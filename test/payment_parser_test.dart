@@ -1,0 +1,101 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:client_tracker/services/payment_text_parser.dart';
+
+void main() {
+  // As text recognition returns the example photo: line breaks, and the
+  // cut-off end of the previous message at the top.
+  const photo = '''
+balance is
+Ksh60,780.00
+EX4AMPO8PA
+Confirmed. on 3/11/26 at
+1:38 PM Ksh45,740.00
+received from DAVID
+SAMPLE
+PAYER
+254700000000.
+Account Number
+Example Student New
+Utility balance is
+Ksh106,520.00
+Sender can't accept replies. Contact
+them directly. Learn more
+''';
+
+  test('the example M-Pesa photo: amount received, not the balances', () {
+    final found = parsePayments(photo);
+    expect(found, hasLength(1));
+    final p = found.single;
+    expect(p.amountCents, 4574000);
+    expect(p.code, 'EX4AMPO8PA');
+    expect(p.payer, 'DAVID SAMPLE PAYER');
+    expect(p.account, 'Example Student');
+    expect(p.time, DateTime(2026, 11, 3, 13, 38));
+    expect(p.method, 'M-Pesa');
+    expect(p.incoming, isTrue);
+    expect(
+      p.note,
+      'M-Pesa · David Sample Payer · Acc: Example Student · EX4AMPO8PA',
+    );
+    // The phone number is not kept.
+    expect(p.note, isNot(contains('2547')));
+  });
+
+  test('several messages in one photo, and OCR mistakes in numbers', () {
+    const two = '''
+EX4AMPO8PA Confirmed. on 3/11/26 at 1:38 PM Ksh45,740.00 received from
+DAVID PAYER 254700000000. Account Number Example New Utility balance is Ksh106,520.00
+UK3JQ12ABC Confirmed. on 3/11/26 at 2:05 PM Ksh1O,5OO.00 received from
+JANE WANJIKU 254711000111. Account Number Brian New Utility balance is Ksh117,020.00
+''';
+    final found = parsePayments(two);
+    expect(found.map((p) => p.amountCents), [4574000, 1050000]);
+    expect(found.map((p) => p.code), ['EX4AMPO8PA', 'UK3JQ12ABC']);
+    expect(found.last.time, DateTime(2026, 11, 3, 14, 5));
+  });
+
+  test('personal M-Pesa "You have received" format', () {
+    final p = parsePayments(
+      'SJK4ABC12D Confirmed.You have received Ksh2,000.00 from JOHN DOE '
+      '0712345678 on 5/11/26 at 9:15 AM New M-PESA balance is Ksh12,345.00. '
+      'Earn interest daily on Ziidi MMF',
+    ).single;
+    expect(p.amountCents, 200000);
+    expect(p.payer, 'JOHN DOE');
+    expect(p.time, DateTime(2026, 11, 5, 9, 15));
+  });
+
+  test('money going out is marked, so it is not counted', () {
+    final p = parsePayments(
+      'SJK4XYZ99Q Confirmed. Ksh500.00 sent to MARY A 0722000000 on 5/11/26 '
+      'at 10:00 AM. New M-PESA balance is Ksh900.00. Transaction cost, Ksh7.00.',
+    ).single;
+    expect(p.amountCents, 50000);
+    expect(p.incoming, isFalse);
+  });
+
+  test('other payment slips: bank and Airtel', () {
+    final bank = parsePayments(
+      'Equity Bank: KES 15,000.00 received from PETER OTIENO. Ref: FT26307ABC9 '
+      'Avail. Bal: KES 230,000.00',
+    ).single;
+    expect(bank.amountCents, 1500000);
+    expect(bank.method, 'Bank');
+    expect(bank.code, 'FT26307ABC9');
+    expect(bank.payer, 'PETER OTIENO');
+
+    final airtel = parsePayments(
+      'Airtel Money: You have received Ksh 3,200 from ALICE K. '
+      'Transaction ID: MP261103XYZ. Your balance is Ksh 8,000.',
+    ).single;
+    expect(airtel.amountCents, 320000);
+    expect(airtel.method, 'Airtel Money');
+    expect(airtel.code, 'MP261103XYZ');
+  });
+
+  test('nothing to find', () {
+    expect(parsePayments(''), isEmpty);
+    expect(parsePayments('Hello, see you tomorrow'), isEmpty);
+    expect(parsePayments('Your balance is Ksh60,780.00'), isEmpty);
+  });
+}
