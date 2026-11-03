@@ -1,0 +1,398 @@
+import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:client_tracker/app.dart';
+import 'package:client_tracker/database/app_database_io.dart';
+import 'package:client_tracker/database/database.dart';
+import 'package:client_tracker/repositories/auth_repository.dart';
+import 'package:client_tracker/repositories/client_count_repository.dart';
+import 'package:client_tracker/repositories/report_repository.dart';
+import 'package:client_tracker/repositories/time_off_repository.dart';
+import 'package:client_tracker/repositories/week_repository.dart';
+import 'package:client_tracker/state/app_state.dart';
+
+import 'test_helpers.dart';
+
+/// Open Reports (no login), the admin password that guards the workspace,
+/// and the Reports page itself.
+void main() {
+  late AppDatabase db;
+
+  setUpAll(() => AuthRepository.iterations = 10);
+  setUp(() => db = openInMemoryDatabase());
+  tearDown(() => db.close());
+
+  Future<void> pumpApp(
+    WidgetTester tester, {
+    bool admin = false,
+    Size size = const Size(1600, 1000),
+  }) async {
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          databaseProvider.overrideWithValue(db),
+          if (admin) adminSessionProvider.overrideWith(SignedInSession.new),
+        ],
+        child: const ClientTrackerApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  int staffId(String name) =>
+      db.raw.select('SELECT id FROM staff WHERE name = ?;', [name]).first['id']!
+          as int;
+
+  // ---------------------------------------------------------------- auth ---
+
+  test('AuthRepository: set, verify and change the admin password', () {
+    final auth = AuthRepository(db);
+    expect(auth.hasAdminPassword, isFalse);
+    expect(auth.verifyAdmin('anything'), isFalse);
+
+    auth.setAdminPassword('first-pass');
+    expect(auth.hasAdminPassword, isTrue);
+    expect(auth.verifyAdmin('first-pass'), isTrue);
+    expect(auth.verifyAdmin('wrong'), isFalse);
+
+    auth.setAdminPassword('second-pass');
+    expect(auth.verifyAdmin('first-pass'), isFalse);
+    expect(auth.verifyAdmin('second-pass'), isTrue);
+
+    // Only a hash is stored, never the password itself.
+    final stored = db.raw.select('SELECT password_hash FROM app_accounts;');
+    expect(stored.single['password_hash'], isNot('second-pass'));
+    expect(() => auth.setAdminPassword('ab'), throwsArgumentError);
+  });
+
+  testWidgets('the app opens on Reports without any login', (tester) async {
+    WeekRepository(db).createWeekFor(DateTime.now());
+    await pumpApp(tester);
+
+    expect(find.text('Latest updates'), findsOneWidget);
+    expect(find.text('View only'), findsOneWidget);
+    // None of the workspace is reachable without the admin password.
+    for (final hidden in [
+      'Weekly tracker',
+      'Overview',
+      'Settings',
+      'New week',
+      'Edit in tracker',
+      'Quick search…',
+    ]) {
+      expect(find.text(hidden), findsNothing, reason: hidden);
+    }
+  });
+
+  testWidgets('the boss sees read-only History and Staff', (tester) async {
+    final week = WeekRepository(db).createWeekFor(DateTime.now());
+    await pumpApp(tester);
+
+    // History: weeks listed with View, but nothing to delete.
+    await tester.tap(find.byIcon(Icons.history));
+    await tester.pumpAndSettle();
+    expect(find.text('View'), findsOneWidget);
+    expect(find.byTooltip('Delete week'), findsNothing);
+
+    // Staff: the team, with no add, rename, deactivate, delete or reorder.
+    await tester.tap(find.byIcon(Icons.groups_2_outlined));
+    await tester.pumpAndSettle();
+    expect(find.text('Team'), findsOneWidget);
+    expect(find.text('Add to the team'), findsNothing);
+    expect(find.byTooltip('Rename'), findsNothing);
+    expect(find.byTooltip('Delete permanently'), findsNothing);
+    expect(find.byIcon(Icons.drag_indicator), findsNothing);
+
+    // View opens that week's detailed report.
+    await tester.tap(find.byIcon(Icons.history));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('View'));
+    await tester.pumpAndSettle();
+    expect(find.text('Quick view'), findsOneWidget); // on Reports now
+    expect(find.text('Mon – Fri'), findsNothing); // History's column
+    expect(find.text('Latest updates'), findsNothing); // Details, not Quick
+    expect(
+      find.textContaining(DateFormat('d MMM').format(week.startDate)),
+      findsWidgets,
+    );
+  });
+
+  testWidgets(
+    'first Admin click creates the password and opens the workspace',
+    (tester) async {
+      await pumpApp(tester);
+      await tester.tap(find.text('Admin'));
+      await tester.pumpAndSettle();
+      expect(find.text('Create the admin password'), findsOneWidget);
+
+      final fields = find.byType(TextField);
+      await tester.enterText(fields.at(0), 'admin-pass');
+      await tester.enterText(fields.at(1), 'admin-pass');
+      await tester.tap(find.text('Create password and sign in'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Clients this month'), findsOneWidget);
+      expect(find.text('Signed in as Admin'), findsOneWidget);
+      expect(AuthRepository(db).verifyAdmin('admin-pass'), isTrue);
+    },
+  );
+
+  testWidgets('admin signs in, then signs out back to Reports', (tester) async {
+    AuthRepository(db).setAdminPassword('admin-pass');
+    await pumpApp(tester);
+
+    await tester.tap(find.text('Admin'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'admin-pass');
+    await tester.tap(find.text('Sign in to workspace'));
+    await tester.pumpAndSettle();
+    expect(find.text('Clients this month'), findsOneWidget);
+
+    await tester.tap(find.text('Sign out'));
+    await tester.pumpAndSettle();
+    expect(find.text('Latest updates'), findsOneWidget);
+    expect(find.text('Weekly tracker'), findsNothing);
+  });
+
+  testWidgets('wrong password is rejected, and Back returns to Reports', (
+    tester,
+  ) async {
+    AuthRepository(db).setAdminPassword('admin-pass');
+    await pumpApp(tester);
+
+    await tester.tap(find.text('Admin'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'nope');
+    await tester.tap(find.text('Sign in to workspace'));
+    await tester.pumpAndSettle();
+    expect(find.text('Wrong password. Try again.'), findsOneWidget);
+
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    expect(find.text('Latest updates'), findsOneWidget);
+    expect(find.text('Clients this month'), findsNothing);
+  });
+
+  // ------------------------------------------------------------- reports ---
+
+  group('ReportRepository', () {
+    test('per-staff and per-day totals exclude days off', () {
+      final weeks = WeekRepository(db);
+      final counts = ClientCountRepository(db);
+      // A fixed past week: Mon 28 Sep – Fri 2 Oct 2026.
+      final week = weeks.createWeekFor(DateTime(2026, 9, 28));
+      final days = weeks.getDays(week.id);
+      void save(int day, String name, int n, int e) => counts.saveCount(
+        dayId: days[day].id,
+        staffId: staffId(name),
+        newClients: n,
+        existingClients: e,
+      );
+      save(0, 'Ellis', 3, 2);
+      save(1, 'Ellis', 1, 0);
+      save(0, 'Devon', 0, 4);
+      save(2, 'Devon', 9, 9); // Devon is off that day — must not count.
+      TimeOffRepository(db)
+          .setDay(dayId: days[2].id, staffId: staffId('Devon'), off: true);
+
+      final r = ReportRepository(db)
+          .report(DateTime(2026, 9, 28), DateTime(2026, 10, 2));
+      expect(r.total, 10);
+      expect(r.newClients, 4);
+      expect(r.existingClients, 6);
+      expect(r.days, hasLength(5));
+      expect(r.days[0].total, 9);
+      expect(r.days[2].total, 0);
+      expect(r.days[2].offCount, 1);
+      expect(r.dailyAverage, closeTo(10 / 5, 0.001));
+      expect(r.staffWithClients, 2);
+
+      // Most clients first.
+      expect(r.staff.first.name, 'Ellis');
+      expect(r.staff.first.total, 6);
+      final devon = r.staff.firstWhere((s) => s.name == 'Devon');
+      expect(devon.total, 4);
+      expect(devon.daysOff, 1);
+      expect(devon.daysWorked, 4);
+      expect(r.lastUpdated, isNotNull);
+    });
+
+    test('a single day and a month range', () {
+      final weeks = WeekRepository(db);
+      final week = weeks.createWeekFor(DateTime(2026, 9, 28));
+      final days = weeks.getDays(week.id);
+      ClientCountRepository(db).saveCount(
+        dayId: days[4].id, // Fri 2 Oct
+        staffId: staffId('Ellis'),
+        newClients: 5,
+        existingClients: 0,
+      );
+      final repo = ReportRepository(db);
+      expect(
+        repo.report(DateTime(2026, 10, 2), DateTime(2026, 10, 2)).total,
+        5,
+      );
+      // September only covers Mon 28 – Wed 30 of that week.
+      final sept = repo.report(DateTime(2026, 9, 1), DateTime(2026, 9, 30));
+      expect(sept.days, hasLength(3));
+      expect(sept.total, 0);
+      expect(
+        repo.report(DateTime(2026, 10, 1), DateTime(2026, 10, 31)).total,
+        5,
+      );
+    });
+  });
+
+  /// The day Quick view treats as "today" (Friday at the weekend).
+  DateTime quickDay() {
+    final now = DateTime.now();
+    final d = DateTime(now.year, now.month, now.day);
+    return d.weekday > 5 ? d.subtract(Duration(days: d.weekday - 5)) : d;
+  }
+
+  void saveOn(DateTime date, String name, int n, int e) {
+    final weeks = WeekRepository(db);
+    final week = weeks.findByDate(date) ?? weeks.createWeekFor(date);
+    final day = weeks
+        .getDays(week.id)
+        .firstWhere(
+          (d) => d.date.day == date.day && d.date.month == date.month,
+        );
+    ClientCountRepository(db).saveCount(
+      dayId: day.id,
+      staffId: staffId(name),
+      newClients: n,
+      existingClients: e,
+    );
+  }
+
+  test('ReportRepository: staff-by-day cells and latest activity', () {
+    final weeks = WeekRepository(db);
+    final week = weeks.createWeekFor(DateTime(2026, 9, 28));
+    final days = weeks.getDays(week.id);
+    final counts = ClientCountRepository(db);
+    counts.saveCount(
+      dayId: days[0].id,
+      staffId: staffId('Ellis'),
+      newClients: 2,
+      existingClients: 1,
+    );
+    counts.saveCount(
+      dayId: days[1].id,
+      staffId: staffId('Devon'),
+      newClients: 0,
+      existingClients: 4,
+    );
+    TimeOffRepository(db)
+        .setDay(dayId: days[2].id, staffId: staffId('Ellis'), off: true);
+
+    // Fixed timestamps: two saves in one test can share a millisecond.
+    db.raw.execute(
+      'UPDATE client_counts SET updated_at = ? WHERE staff_id = ?;',
+      ['2026-09-28T09:00:00.000', staffId('Ellis')],
+    );
+    db.raw.execute(
+      'UPDATE client_counts SET updated_at = ? WHERE staff_id = ?;',
+      ['2026-09-29T11:30:00.000', staffId('Devon')],
+    );
+
+    final r = ReportRepository(db)
+        .report(DateTime(2026, 9, 28), DateTime(2026, 10, 2));
+    expect(r.cellFor(staffId('Ellis'), days[0].id)!.total, 3);
+    expect(r.cellFor(staffId('Ellis'), days[2].id)!.off, isTrue);
+    expect(r.cellFor(staffId('Devon'), days[1].id)!.existingClients, 4);
+    // Only staff-days with clients appear, newest change first.
+    expect(r.activity.map((a) => a.staffName), ['Devon', 'Ellis']);
+  });
+
+  testWidgets(
+    'Quick view shows today: who saw clients, who has not, who is off',
+    (tester) async {
+      final day = quickDay();
+      saveOn(day, 'Ellis', 3, 2);
+      saveOn(day, 'Casey', 0, 1);
+      final weeks = WeekRepository(db);
+      final dayId = weeks
+          .getDays(weeks.findByDate(day)!.id)
+          .firstWhere((d) => d.date.day == day.day)
+          .id;
+      TimeOffRepository(db)
+          .setDay(dayId: dayId, staffId: staffId('Devon'), off: true);
+
+      await pumpApp(tester);
+
+      expect(find.text('Quick view'), findsOneWidget);
+      expect(find.text('6'), findsWidgets); // today's total
+      expect(find.text('2 of 13 working'), findsOneWidget);
+      expect(find.text('No clients yet'), findsOneWidget);
+      expect(find.text('Off'), findsOneWidget);
+      expect(find.text('Devon'), findsOneWidget); // listed under Off
+      expect(find.text('Latest updates'), findsOneWidget);
+      expect(find.textContaining('3 new · 2 existing'), findsWidgets);
+    },
+  );
+
+  testWidgets('Details: week chart, staff-by-day grid, and admin edit link', (
+    tester,
+  ) async {
+    final week = WeekRepository(db).createWeekFor(DateTime.now());
+    final monday = WeekRepository(db).getDays(week.id).first;
+    ClientCountRepository(db).saveCount(
+      dayId: monday.id,
+      staffId: staffId('Ellis'),
+      newClients: 4,
+      existingClients: 3,
+    );
+    await pumpApp(tester, admin: true);
+
+    await tester.tap(find.text('Reports').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Details'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Clients by staff'), findsOneWidget);
+    expect(find.text('Clients by day'), findsOneWidget);
+    expect(find.text('Staff by day'), findsOneWidget);
+    expect(find.text('Day by day'), findsOneWidget);
+    expect(find.text('1 of 14 saw clients'), findsOneWidget);
+    expect(find.text('Avg / day'), findsOneWidget);
+
+    // The grid can switch to New only: Ellis's Monday shows 4.
+    await tester.tap(find.text('New').last);
+    await tester.pumpAndSettle();
+    expect(find.text('4'), findsWidgets);
+
+    await tester.tap(find.text('Edit in tracker'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining(RegExp(r'^Week \d+$')), findsOneWidget);
+  });
+
+  testWidgets('Reports renders at phone width', (tester) async {
+    WeekRepository(db).createWeekFor(DateTime.now());
+    await pumpApp(tester, size: const Size(390, 844));
+    expect(tester.takeException(), isNull);
+    expect(find.text('Latest updates'), findsOneWidget);
+
+    await tester.tap(find.text('Details'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.text('Staff by day'), findsOneWidget);
+  });
+
+  testWidgets('Details month view scrolls sideways without overflow', (
+    tester,
+  ) async {
+    WeekRepository(db).createWeekFor(DateTime.now());
+    await pumpApp(tester);
+    await tester.tap(find.text('Details'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Month'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.text('Staff by day'), findsOneWidget);
+  });
+}
