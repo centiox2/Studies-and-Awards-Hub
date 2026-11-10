@@ -35,7 +35,7 @@ them directly. Learn more
     expect(p.incoming, isTrue);
     expect(
       p.note,
-      'M-Pesa · David Sample Payer · Acc: Example Student · EX4AMPO8PA',
+      'EX4AMPO8PA · M-Pesa · David Sample Payer · Acc: Example Student',
     );
     // The phone number is not kept.
     expect(p.note, isNot(contains('2547')));
