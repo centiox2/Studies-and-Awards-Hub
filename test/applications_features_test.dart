@@ -27,7 +27,7 @@ void main() {
       'Cara Offered,KCBT,Australia,,"${ago(30)}","${ago(5)}",,'
       'To pay school fees,Ellis,\n'
       'Dan Fees,SCU,Australia,,"${ago(40)}",,,To pay school fees,,\n'
-      'Logan Draft,UOW,Australia,,,,,Statement building,Jordan,\n';
+      'Logan Draft,UOW,Australia,,,,,Statement building,Parker,\n';
 
   test('the offer reminder rule', () {
     final repo = ApplicationRepository(db)..importCsv(csv());

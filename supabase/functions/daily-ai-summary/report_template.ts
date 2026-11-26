@@ -66,8 +66,7 @@ const hour = new Intl.DateTimeFormat("en-GB", {
 });
 
 function normalizedName(name: string) {
-  const normalized = name.toLowerCase();
-  return normalized === "jordan" ? "jordan" : normalized;
+  return name.trim().toLowerCase();
 }
 
 function assignees(facts: Data, staff: Data[]) {
@@ -97,9 +96,6 @@ function assignees(facts: Data, staff: Data[]) {
     if (raw) {
       group.labels.add(raw);
       if (group.name === "Unassigned" || /^[A-Z]/.test(raw)) group.name = raw;
-      if (
-        key === "jordan" && (raw === "Jordan" || group.labels.has("Jordan"))
-      ) group.name = "Jordan";
     }
     for (const field of ["total", "updated", "statuses", "coes"] as const) {
       group[field] += value(row[field]);

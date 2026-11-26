@@ -33,7 +33,7 @@ void main() {
       expect(staff.first.name, 'Alex');
       expect(
         staff.map((s) => s.name),
-        containsAll(['Ellis', 'Director/Logan', 'Nico']),
+        containsAll(['Ellis', 'Logan', 'Nico']),
       );
     });
 

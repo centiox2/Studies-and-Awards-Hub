@@ -206,7 +206,7 @@ void main() {
     final csv =
         'Student name,RTO name,Country,Doc submit date,App submitted date,'
         'Offer letter received date,COE issue date,Status,Assignee,To do list\n'
-        'Today Coe,Reach,Australia,,,,"${long(now)}",COE ISSUED/DONE,Quinn,\n'
+        'Today Coe,Reach,Australia,,,,"${long(now)}",COE ISSUED/DONE,Mourine,\n'
         'Today Offer,NPA,Australia,,,"${long(now)}",,To pay school fees,Ellis,\n'
         'Noted Today,WAIFS,Australia,"${long(old)}",,,,Statement building,Ellis,'
         '"${short(now)}- Student sent bank statements"\n'

@@ -163,7 +163,7 @@ Deno.test("Gemini selects a recorded movement and receives no staff or payment d
   }, async (_, request) => {
     const body = String(request?.body);
     assert(
-      !/Jordan|Jordan|Interviews booked|Unspecified|120050|Example Client|Example Editor/
+      !/Jordan|Interviews booked|Unspecified|120050|Example Client|Example Editor/
         .test(
           body,
         ),

@@ -2191,12 +2191,12 @@ void main() {
 
   test('usernames are suggested from names', () {
     expect(AppUser.suggestUsername('Mary Wanjiku'), 'mary.wanjiku');
-    expect(AppUser.suggestUsername('  Director/Logan '), 'director.logan');
-    expect(AppUser.suggestUsername('Morgan Example'), 'morgan.example');
+    expect(AppUser.suggestUsername('  Logan '), 'director.logan');
+    expect(AppUser.suggestUsername('Morgan'), 'morgan.example');
     expect(AppUser.suggestUsername('Jo'), 'jo1');
-    expect(AppUser.suggestUsername('Ellis', taken: ['ellis']), 'ellis2');
+    expect(AppUser.suggestUsername('Ellis', taken: ['ellis']), 'joy2');
     expect(AppUser.suggestUsername('Zoë O’Neil'), 'zoe.oneil');
-    for (final n in ['Mary Wanjiku', 'Director/Logan', 'Jo', 'Zoë O’Neil']) {
+    for (final n in ['Mary Wanjiku', 'Logan', 'Jo', 'Zoë O’Neil']) {
       expect(
         AppUser.usernamePattern.hasMatch(AppUser.suggestUsername(n)),
         true,
