@@ -1001,6 +1001,13 @@ class UiPrefs {
     } catch (_) {}
   }
 
+  /// Forgets one setting.
+  void remove(String name) {
+    try {
+      _db.raw.execute('DELETE FROM sync_state WHERE k = ?;', ['ui.$name']);
+    } catch (_) {}
+  }
+
   /// Forgets every setting whose name starts with [prefix].
   void clearPrefix(String prefix) {
     try {

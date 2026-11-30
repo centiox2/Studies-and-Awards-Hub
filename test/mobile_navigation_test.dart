@@ -44,6 +44,21 @@ void main() {
     addTearDown(container.dispose);
   });
 
+  test('restoring the default order forgets the saved choice', () {
+    final notifier = container.read(mobileNavigationProvider.notifier);
+    notifier.save([AppTab.revenue, AppTab.staff]);
+    expect(container.read(mobileNavigationProvider), [
+      AppTab.revenue,
+      AppTab.staff,
+    ]);
+    notifier.reset();
+    expect(container.read(mobileNavigationProvider), isNull);
+    expect(
+      container.read(uiPrefProvider).get('navigation.bottom.user.1'),
+      isNull,
+    );
+  });
+
   test('custom order persists and switching people keeps separate choices', () {
     const chosen = [AppTab.todo, AppTab.dailyReports, AppTab.applications];
     container.read(mobileNavigationProvider.notifier).save(chosen);

@@ -2,8 +2,8 @@ import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'app_state.dart';
 import '../services/ai_summary_service.dart';
+import 'app_state.dart';
 
 /// The same access rules drive the sidebar, bottom bar and its editor.
 final availableAppTabsProvider = Provider<List<AppTab>>((ref) {
@@ -86,7 +86,7 @@ class MobileNavigationNotifier extends Notifier<List<AppTab>?> {
   }
 
   void reset() {
-    ref.read(uiPrefProvider).set(_key, 'null');
+    ref.read(uiPrefProvider).remove(_key);
     state = null;
   }
 }
