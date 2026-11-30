@@ -656,6 +656,12 @@ grant execute on function
   public.news_article_update(text,bigint,boolean,boolean,text,text[],text,date),
   public.news_collect_now(text,bigint)
   to anon, authenticated;
+-- Supabase grants new public functions to anon and authenticated by
+-- default; the collector's functions are for the service role only.
+revoke all on function
+  public.news_claim(text,uuid), public.news_store(text,uuid,bigint,jsonb,text),
+  public.news_media(text,uuid,bigint,jsonb,text), public.news_finish(text,uuid)
+  from anon, authenticated;
 grant execute on function
   public.news_claim(text,uuid), public.news_store(text,uuid,bigint,jsonb,text),
   public.news_media(text,uuid,bigint,jsonb,text), public.news_finish(text,uuid)
