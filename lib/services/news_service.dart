@@ -12,7 +12,6 @@ enum NewsCountry {
   uk('United Kingdom'),
   germany('Germany'),
   canada('Canada'),
-  usa('United States'),
   newZealand('New Zealand', 'new_zealand'),
   ireland('Ireland'),
   kenya('Kenya'),
@@ -59,6 +58,20 @@ enum SourceKind {
       values.where((k) => k.id == id).firstOrNull ?? official;
 }
 
+/// Why a story is in the highlights at the top of the News page.
+enum NewsHighlight {
+  featured('Featured', 'featured'),
+  important('Important change', 'important'),
+  breaking('Breaking', 'breaking');
+
+  const NewsHighlight(this.label, this.id);
+  final String label;
+  final String id;
+
+  static NewsHighlight? of(String? id) =>
+      values.where((h) => h.id == id).firstOrNull;
+}
+
 /// Where a policy change stands, as the official source puts it.
 enum ChangeStatus {
   proposed('Proposed', 'proposed'),
@@ -96,6 +109,7 @@ class NewsArticle {
     this.sourceKind = SourceKind.official,
     this.hidden = false,
     this.corrected = false,
+    this.highlight,
   });
 
   final int id;
@@ -124,6 +138,9 @@ class NewsArticle {
   /// An official authority, or a news outlet (no status, never highlighted).
   final SourceKind sourceKind;
   bool get isNews => sourceKind == SourceKind.news;
+
+  /// Set on highlights only: why the story is there.
+  final NewsHighlight? highlight;
 
   /// Admin only.
   final bool hidden;
@@ -156,6 +173,7 @@ class NewsArticle {
     sourceKind: SourceKind.of(j['source_kind'] as String?),
     hidden: j['hidden'] == true,
     corrected: j['corrected'] == true,
+    highlight: NewsHighlight.of(j['highlight'] as String?),
   );
 
   Map<String, dynamic> toJson() => {
@@ -180,6 +198,7 @@ class NewsArticle {
     'source_kind': sourceKind.id,
     'hidden': hidden,
     'corrected': corrected,
+    'highlight': highlight?.id,
   };
 
   /// Only links back to the official page are opened.
