@@ -12,7 +12,6 @@ import 'package:client_tracker/screens/ai_summary/ai_summary_screen.dart';
 import 'package:client_tracker/screens/settings/ai_summary_settings.dart';
 import 'package:client_tracker/state/app_state.dart';
 import 'package:client_tracker/state/mobile_navigation.dart';
-import 'package:client_tracker/database/app_database_io.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -230,7 +229,7 @@ void main() {
   for (final role in UserRole.values) {
     for (final granted in [false, true]) {
       test('${role.name}: AI summary requires explicit grant', () async {
-        final db = openInMemoryDatabase();
+        final db = openWorkspaceTestDatabase();
         addTearDown(db.close);
         final container = ProviderContainer(
           overrides: [
@@ -758,7 +757,7 @@ void main() {
     var reads = 0;
     var revoked = false;
     final recheck = Completer<bool>();
-    final db = openInMemoryDatabase();
+    final db = openWorkspaceTestDatabase();
     addTearDown(db.close);
     await tester.pumpWidget(
       ProviderScope(
@@ -969,7 +968,7 @@ void main() {
   testWidgets(
     'Desktop navigation updates when AI access arrives asynchronously',
     (tester) async {
-      final db = openInMemoryDatabase();
+      final db = openWorkspaceTestDatabase();
       addTearDown(db.close);
       SharedPreferences.setMockInitialValues({});
       tester.view.physicalSize = const Size(1440, 1000);

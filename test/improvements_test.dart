@@ -7,7 +7,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:client_tracker/app.dart';
-import 'package:client_tracker/database/app_database_io.dart';
 import 'package:client_tracker/database/database.dart';
 import 'package:client_tracker/repositories/client_count_repository.dart';
 import 'package:client_tracker/repositories/notes_settings_repository.dart';
@@ -28,7 +27,7 @@ void main() {
 
   setUp(() {
     SharedPreferences.setMockInitialValues({});
-    db = openInMemoryDatabase();
+    db = openWorkspaceTestDatabase();
   });
   tearDown(() => db.close());
 
@@ -147,12 +146,11 @@ void main() {
 
   // ------------------------------------------------------------- tracker ---
 
-  testWidgets('+1 adds a client and the Saved time appears', (tester) async {
+  testWidgets('+1 adds a client', (tester) async {
     final week = WeekRepository(db).createWeekFor(DateTime.now());
     await pumpApp(tester);
     await tester.tap(find.text('Weekly tracker').first);
     await tester.pumpAndSettle();
-    expect(find.textContaining('Saved ·'), findsNothing);
 
     // Hover a cell to reveal its "+", then tap it twice.
     final cell = find.byType(TextField).at(0);
@@ -171,7 +169,6 @@ void main() {
       ClientCountRepository(db).countValues(monday.id, first.id).newClients,
       2,
     );
-    expect(find.textContaining('Saved ·'), findsOneWidget);
   });
 
   testWidgets('the tracker opens with today’s first cell ready to type', (
@@ -237,7 +234,7 @@ void main() {
 
     // Round-trip through a backup into a fresh database.
     final json = db.exportToJson();
-    final other = openInMemoryDatabase();
+    final other = openWorkspaceTestDatabase();
     addTearDown(other.close);
     other.restoreFromJson(json);
     final restoredDay = WeekRepository(other).getAllWeeks().first;

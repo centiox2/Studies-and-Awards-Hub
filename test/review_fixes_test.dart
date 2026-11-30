@@ -15,10 +15,12 @@ import 'package:client_tracker/repositories/time_off_repository.dart';
 import 'package:client_tracker/repositories/week_repository.dart';
 import 'package:client_tracker/services/excel_import.dart';
 
+import 'test_helpers.dart';
+
 /// Fixes from the security and bug review.
 void main() {
   late AppDatabase db;
-  setUp(() => db = openInMemoryDatabase());
+  setUp(() => db = openWorkspaceTestDatabase());
   tearDown(() => db.close());
 
   group('CSV upload', () {

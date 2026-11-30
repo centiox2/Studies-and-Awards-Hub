@@ -3,7 +3,6 @@ import 'package:intl/intl.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:client_tracker/app.dart';
-import 'package:client_tracker/database/app_database_io.dart';
 import 'package:client_tracker/database/database.dart';
 import 'package:client_tracker/repositories/auth_repository.dart';
 import 'package:client_tracker/repositories/client_count_repository.dart';
@@ -21,7 +20,7 @@ void main() {
   late AppDatabase db;
 
   setUpAll(() => AuthRepository.iterationsForTests = 10);
-  setUp(() => db = openInMemoryDatabase());
+  setUp(() => db = openWorkspaceTestDatabase());
   tearDown(() => db.close());
 
   Future<void> pumpApp(
@@ -343,7 +342,7 @@ void main() {
       await tester.tap(find.text('Create password and sign in'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Total clients'), findsOneWidget);
+      expect(find.byKey(const ValueKey('overview-page')), findsOneWidget);
       expect(
         find.descendant(
           of: find.byKey(const ValueKey('account-menu')),
@@ -366,7 +365,7 @@ void main() {
     await tester.enterText(find.byType(TextField), 'admin-pass');
     await tester.tap(find.text('Sign in to workspace'));
     await tester.pumpAndSettle();
-    expect(find.text('Total clients'), findsOneWidget);
+    expect(find.byKey(const ValueKey('overview-page')), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('switch-profile')));
     await tester.pumpAndSettle();
@@ -666,17 +665,9 @@ void main() {
     WeekRepository(db).createWeekFor(DateTime.now());
     await pumpApp(tester, size: const Size(390, 844));
     final tabs = find.byKey(const ValueKey('reports-view'));
-    // Near the start of the label: the test font draws letters as wide
-    // blocks, so the last label runs on under the share button.
+    // Phones show the tabs as one segmented control beside Share.
     Future<void> open(String tab) async {
-      final label = find.descendant(of: tabs, matching: find.text(tab));
-      final element = tester.element(label);
-      await Scrollable.of(
-        element,
-        axis: Axis.horizontal,
-      ).position.ensureVisible(element.findRenderObject()!);
-      await tester.pumpAndSettle();
-      await tester.tapAt(tester.getTopLeft(label) + const Offset(6, 6));
+      await tester.tap(find.byKey(ValueKey('tab-$tab')));
       await tester.pumpAndSettle();
     }
 

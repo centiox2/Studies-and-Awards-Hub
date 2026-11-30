@@ -31,7 +31,7 @@ void main() {
 
   setUp(() {
     SharedPreferences.setMockInitialValues({});
-    db = openInMemoryDatabase();
+    db = openWorkspaceTestDatabase();
   });
   tearDown(() => db.close());
 
@@ -144,7 +144,7 @@ void main() {
       expect(counts.changes(weekId: a.id).single.staffName, 'Ellis');
 
       final json = db.exportToJson();
-      final copy = openInMemoryDatabase();
+      final copy = openWorkspaceTestDatabase();
       addTearDown(copy.close);
       copy.restoreFromJson(json);
       expect(ClientCountRepository(copy).changes(), hasLength(2));
@@ -488,7 +488,7 @@ void main() {
       expect(data.warnings, isEmpty);
 
       // Into a fresh database.
-      final fresh = openInMemoryDatabase();
+      final fresh = openWorkspaceTestDatabase();
       addTearDown(fresh.close);
       final staff = StaffRepository(fresh).getAll();
       final targets = {for (final n in data.names) n: suggestTarget(n, staff)};
@@ -614,9 +614,10 @@ void main() {
   test('brand colours drive primary actions', () {
     final light = buildAppTheme(Brightness.light);
     final dark = buildAppTheme(Brightness.dark);
-    // The Studies and Awards navy on light; its gold on dark, navy text.
+    // The Studies and Awards navy on light; its gold on dark, with the
+    // dark background as the text on it.
     expect(light.colorScheme.primary, Dt.brandNavy);
     expect(dark.colorScheme.primary, Dt.brandGold);
-    expect(dark.colorScheme.onPrimary, Dt.brandNavy);
+    expect(dark.colorScheme.onPrimary, Clarity.dark.bg);
   });
 }

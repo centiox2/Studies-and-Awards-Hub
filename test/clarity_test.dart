@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:client_tracker/app.dart';
-import 'package:client_tracker/database/app_database_io.dart';
 import 'package:client_tracker/database/database.dart';
 import 'package:client_tracker/design/app_theme.dart';
 import 'package:client_tracker/repositories/client_count_repository.dart';
@@ -17,7 +16,7 @@ import 'test_helpers.dart';
 
 void main() {
   late AppDatabase db;
-  setUp(() => db = openInMemoryDatabase());
+  setUp(() => db = openWorkspaceTestDatabase());
   tearDown(() => db.close());
 
   Future<void> pumpApp(WidgetTester tester) async {
@@ -39,16 +38,16 @@ void main() {
   test('the Clarity tokens, light and dark', () {
     final light = buildAppTheme(Brightness.light);
     final dark = buildAppTheme(Brightness.dark);
-    expect(light.scaffoldBackgroundColor, const Color(0xFFF8F9FB));
-    expect(dark.scaffoldBackgroundColor, const Color(0xFF13161D));
-    expect(Clarity.of(light).seriesNew, const Color(0xFFE8833A));
-    expect(Clarity.of(light).seriesExisting, const Color(0xFF3B5BDB));
+    expect(light.scaffoldBackgroundColor, const Color(0xFFF7F8FA));
+    expect(dark.scaffoldBackgroundColor, const Color(0xFF0E131A));
+    expect(Clarity.of(light).seriesNew, const Color(0xFFE5873E));
+    expect(Clarity.of(light).seriesExisting, const Color(0xFF5468F0));
     // The brand: navy accent on light, gold on dark.
     expect(Clarity.of(light).accent, Dt.brandNavy);
     expect(Clarity.of(dark).accent, Dt.brandGold);
     // Text styles carry Inter (not Roboto falling back to the system font).
     expect(light.textTheme.bodyMedium!.fontFamily, 'Inter');
-    expect(light.textTheme.headlineMedium!.fontSize, 28);
+    expect(light.textTheme.headlineMedium!.fontSize, 26);
 
     for (final theme in [light, dark]) {
       final colors = Clarity.of(theme);
@@ -66,16 +65,12 @@ void main() {
     }
   });
 
-  test('deltas and tidy chart tops', () {
+  test('deltas and range labels', () {
     expect(deltaVsLast(5, 12).$1, '↓ 7 (58%) vs last week');
     expect(deltaVsLast(5, 12).$2, DeltaTone.down);
     expect(deltaVsLast(15, 12).$1, '↑ 3 (25%) vs last week');
     expect(deltaVsLast(4, 0).$1, '↑ 4 vs last week');
     expect(deltaVsLast(3, 3).$1, 'Same as last week');
-    expect(StackedDayChart.niceTop(17), 20);
-    expect(StackedDayChart.niceTop(0), 20);
-    expect(StackedDayChart.niceTop(43), 80);
-    expect(StackedDayChart.niceTop(4), 4);
     expect(
       shortRangeLabel(DateTime(2026, 11, 9), DateTime(2026, 11, 13)),
       '9 – 13 Nov 2026',
@@ -108,7 +103,8 @@ void main() {
     expect(chart.days.first.newClients, 2);
     expect(chart.days.first.existingClients, 3);
     expect(find.text('Entered'), findsOneWidget);
-    expect(find.text('—'), findsNWidgets(12));
+    // Four days still to enter, one dash each.
+    expect(find.text('—'), findsNWidgets(4));
     expect(find.byKey(const ValueKey('overview-open-week')), findsOneWidget);
     expect(find.text('Staff performance'), findsNothing);
     expect(find.text('Recent weeks'), findsNothing);
@@ -118,16 +114,17 @@ void main() {
   testWidgets('the moon button switches light and dark', (tester) async {
     await pumpApp(tester);
     final app = tester.widget<MaterialApp>(find.byType(MaterialApp));
-    expect(app.themeMode, ThemeMode.system);
+    // Dark first, as designed.
+    expect(app.themeMode, ThemeMode.dark);
     await tester.tap(find.byKey(const ValueKey('theme-toggle')));
     await tester.pumpAndSettle();
     final after = tester.widget<MaterialApp>(find.byType(MaterialApp));
-    expect(after.themeMode, ThemeMode.dark);
+    expect(after.themeMode, ThemeMode.light);
     await tester.tap(find.byKey(const ValueKey('theme-toggle')));
     await tester.pumpAndSettle();
     expect(
       tester.widget<MaterialApp>(find.byType(MaterialApp)).themeMode,
-      ThemeMode.light,
+      ThemeMode.dark,
     );
   });
 
@@ -173,7 +170,7 @@ void main() {
     expect(width(), 248);
     await tester.tap(find.byKey(const ValueKey('sidebar-collapse')));
     await tester.pumpAndSettle();
-    expect(width(), 72);
+    expect(width(), 64);
     // Names are gone; icons still open their pages.
     expect(find.text('WORKSPACE'), findsNothing);
     await tester.tap(find.byKey(const ValueKey('strip-staff')));

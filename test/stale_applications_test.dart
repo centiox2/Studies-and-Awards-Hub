@@ -1,6 +1,7 @@
-import 'package:client_tracker/database/app_database_io.dart';
 import 'package:client_tracker/repositories/application_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'test_helpers.dart';
 
 /// "No change in 14+ days" on Applications: anything the team did counts as
 /// work, so an application someone is working on is never flagged.
@@ -136,7 +137,7 @@ void main() {
   });
 
   test('the newest change for each application is read from the log', () {
-    final db = openInMemoryDatabase();
+    final db = openWorkspaceTestDatabase();
     final repo = ApplicationRepository(db);
     const csv =
         'Student name,RTO name,Country,Status,Assignee,To do list\n'

@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:client_tracker/app.dart';
-import 'package:client_tracker/database/app_database_io.dart';
 import 'package:client_tracker/database/database.dart';
 import 'package:client_tracker/repositories/notes_settings_repository.dart';
 import 'package:client_tracker/repositories/revenue_repository.dart';
@@ -22,7 +21,7 @@ import 'test_helpers.dart';
 
 void main() {
   late AppDatabase db;
-  setUp(() => db = openInMemoryDatabase());
+  setUp(() => db = openWorkspaceTestDatabase());
   tearDown(() => db.close());
 
   DateTime today() {
@@ -83,7 +82,7 @@ void main() {
     expect(queued.first['c'], 1);
 
     final json = db.exportToJson();
-    final other = openInMemoryDatabase();
+    final other = openWorkspaceTestDatabase();
     addTearDown(other.close);
     other.restoreFromJson(json);
     expect(
@@ -104,7 +103,7 @@ void main() {
   test('two devices adding before they sync never pick the same id', () {
     // The phone and the PC each add entries while apart. Ids used to be
     // 1, 2, 3… per device, so online one entry replaced the other.
-    final phone = openInMemoryDatabase();
+    final phone = openWorkspaceTestDatabase();
     addTearDown(phone.close);
     final day = DateTime(2026, 11, 3);
     final pcIds = [
@@ -198,11 +197,16 @@ void main() {
       ..add(today(), 230000);
     await pumpApp(tester, admin: false);
 
-    expect(find.text('Revenue today'), findsOneWidget);
-    // The currency is a small label before the number, like a unit.
-    // Today, this week and this month all show it.
-    expect(find.text('12,300'), findsNWidgets(3));
-    expect(find.text('KSh'), findsNWidgets(3));
+    // On a phone the money joins each card's new/existing line: today,
+    // this week and this month all show the same total.
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('quick-revenue')),
+        matching: find.textContaining('KSh 12,300'),
+      ),
+      findsOneWidget,
+    );
+    expect(find.textContaining('KSh 12,300'), findsNWidgets(3));
 
     await tester.tap(find.byKey(const ValueKey('quick-revenue')));
     await tester.pumpAndSettle();

@@ -2,7 +2,6 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:client_tracker/database/app_database_io.dart';
 import 'package:client_tracker/database/database.dart';
 import 'package:client_tracker/models/staff.dart';
 import 'package:client_tracker/repositories/client_count_repository.dart'
@@ -12,6 +11,8 @@ import 'package:client_tracker/services/auto_backup_store.dart';
 import 'package:client_tracker/state/app_state.dart';
 import 'package:client_tracker/repositories/week_repository.dart';
 import 'package:sqlite3/sqlite3.dart' as sqlite;
+
+import 'test_helpers.dart';
 
 void main() {
   test('migration adds show-zeros column to an existing weeks table', () {
@@ -123,7 +124,7 @@ void main() {
   group('backup restore hardening', () {
     late AppDatabase db;
 
-    setUp(() => db = openInMemoryDatabase());
+    setUp(() => db = openWorkspaceTestDatabase());
     tearDown(() => db.close());
 
     test('unknown table names are rejected', () {
