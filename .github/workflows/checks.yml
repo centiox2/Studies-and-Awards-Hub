@@ -1,0 +1,74 @@
+name: S&A Hub – Checks
+
+# Static analysis and every automated test suite, on each push and pull
+# request. The release builds (Windows, Android) only package what passed
+# here; they don't repeat it all.
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+# Checks only read the code.
+permissions:
+  contents: read
+
+jobs:
+  flutter:
+    name: Flutter analyze and test
+    runs-on: ubuntu-latest
+    steps:
+      # Actions are pinned to a commit (the tag in the comment).
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+
+      - uses: subosito/flutter-action@fd55f4c5af5b953cc57a2be44cb082c8f6635e8e # v2.21.0
+        with:
+          channel: stable
+          # The same Flutter as the release builds.
+          flutter-version: 3.47.9
+          cache: true
+
+      - name: Get packages
+        run: flutter pub get
+
+      - name: Check formatting
+        run: dart format --output=none --set-exit-if-changed lib test tool
+
+      - name: Analyze
+        run: flutter analyze
+
+      - name: Run tests
+        run: flutter test
+
+  supabase:
+    name: Edge function and SQL tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
+        with:
+          deno-version: v2.x
+
+      - name: Type-check the AI summary worker
+        run: deno check supabase/functions/daily-ai-summary/index.ts
+
+      - name: Test the AI summary worker
+        run: deno test supabase/functions/daily-ai-summary/
+
+      # Isolated PGlite databases with Vault/network stubs; they never
+      # contact the live database or Gemini.
+      - name: SQL tests
+        run: |
+          for test in ai_summary_sql_test manual_ai_summary_sql_test security_audit_sql_test; do
+            echo "::group::$test"
+            deno run --node-modules-dir=none --no-lock -A "tool/$test.mjs"
+            echo "::endgroup::"
+          done

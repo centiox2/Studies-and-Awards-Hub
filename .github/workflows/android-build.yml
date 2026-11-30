@@ -93,6 +93,16 @@ jobs:
             exit 1
           fi
 
+      # Every build (any branch) is downloadable from the run's Artifacts for
+      # two weeks; only main replaces the public release below.
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: SAHub-android-release-${{ github.sha }}
+          path: build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
+          retention-days: 14
+
       # Whatever happened above, the key and its passwords leave the runner.
       - name: Remove the signing key
         if: always()
