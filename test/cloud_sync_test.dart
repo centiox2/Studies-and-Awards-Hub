@@ -1406,6 +1406,10 @@ void main() {
       expect(WeekRepository(admin).getAllWeeks(), isEmpty);
       expect(engine.pending, 0);
       expect(cloud.tables.values.every((rows) => rows.isEmpty), isTrue);
+      // An accidental reset online stays recoverable on every device.
+      final copy = engine.recovery;
+      expect(copy, isNotNull);
+      expect(copy!.json, contains('2026-10-12'));
     },
   );
 

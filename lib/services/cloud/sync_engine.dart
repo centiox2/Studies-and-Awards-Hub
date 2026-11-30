@@ -83,6 +83,10 @@ class SyncEngine {
   /// still waiting to be sent (only the newest such copy is kept).
   void _keepRecovery() {
     if (pending == 0 || !_hasWork()) return;
+    _saveRecovery();
+  }
+
+  void _saveRecovery() {
     _setState(_recoveryKey, _db.exportToJson());
     _setState(_recoveryAtKey, DateTime.now().toIso8601String());
   }
@@ -138,9 +142,15 @@ class SyncEngine {
     // A structured snapshot can explicitly clear tables. An empty object
     // says nothing about which tables the server meant to replace.
     if (snap.isEmpty) return false;
-    // Joining for the first time with changes made here offline: the
-    // cloud's data is the team's, but this device's work is kept.
-    if (!connected) _keepRecovery();
+    if (remoteEmpty && !_localIsEmpty()) {
+      // The workspace was cleared online: follow it, but keep a recovery
+      // copy so an accidental reset can't silently wipe every device.
+      _saveRecovery();
+    } else if (!connected) {
+      // Joining for the first time with changes made here offline: the
+      // cloud's data is the team's, but this device's work is kept.
+      _keepRecovery();
+    }
     _replaceLocal(snap);
     _setState(_connectedKey, '1');
     return true;
