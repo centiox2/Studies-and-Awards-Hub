@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'design/app_theme.dart';
+import 'screens/news/news_screen.dart';
 import 'screens/ai_summary/ai_summary_screen.dart';
 import 'screens/daily_reports/daily_reports_screen.dart';
 import 'screens/daily_reports/notifications_sheet.dart';
@@ -434,6 +435,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
     AppTab.reports => const ReportsScreen(),
     AppTab.settings => const SettingsScreen(),
     AppTab.aiSummary => const AiSummaryScreen(),
+    AppTab.news => const NewsScreen(),
   };
 
   /// Every page starts with its Clarity header (title, date, sync). The
