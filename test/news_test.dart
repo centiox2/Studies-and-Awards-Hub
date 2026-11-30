@@ -636,9 +636,7 @@ void main() {
     expect(position(), '2 of 2');
   });
 
-  testWidgets('flags for every country, and no United States', (
-    tester,
-  ) async {
+  testWidgets('flags for every country, and no United States', (tester) async {
     expect(NewsCountry.of('usa'), isNull);
     expect(NewsCountry.values.map((c) => c.id), isNot(contains('usa')));
     await tester.pumpWidget(
