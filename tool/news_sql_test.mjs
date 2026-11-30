@@ -429,4 +429,60 @@ const pages = await one("select public.admin_set_user_pages('admin', 3, array['h
 assert.deepEqual(pages.pages, ["home", "news"]);
 assert.ok((await list("limited")).items.length > 0);
 
+// --- Breaking stories; the United States dropped ------------------------
+await db.exec(
+  readFileSync("supabase/migrations/20261130190000_news_breaking_no_usa.sql", "utf8"),
+);
+assert.equal(await one("select count(*)::int from private.news_sources where country = 'usa'"), 0);
+assert.equal(
+  await one("select count(*)::int from private.news_articles where coalesce(country_override, country) = 'usa'"),
+  0,
+);
+assert.equal((await list("team", { country: "usa" })).items.length, 0);
+await fails(
+  "select public.news_source_save('admin', null, 'US feed', 'usa', 'https://us.example/feed', 'en', null, false, 'news')",
+  [],
+  "check",
+);
+await fails(
+  "select public.news_article_update('admin', $1, null, null, 'usa', null, null, null)",
+  [capsId],
+  "invalid_country",
+);
+const run3 = await one("insert into private.news_runs(trigger) values ('manual') returning id");
+const recent = new Date(Date.now() - 3600_000).toISOString();
+const old = new Date(Date.now() - 10 * 86400_000).toISOString();
+assert.deepEqual(
+  await one("select public.news_store($1, $2, $3, $4::jsonb)", [job, run3, pie.id, JSON.stringify([
+    // About the US only: skipped.
+    { url: "https://thepienews.com/us-f1", guid: "pie-us", title: "US pauses F-1 visa interviews",
+      categories: ["student_visas", "immigration_policy"], student_visa: true, country: "usa", published_at: recent },
+    // Breaking: recent, student visas and money.
+    { url: "https://thepienews.com/uk-threshold", guid: "pie-3", title: "UK financial threshold rises for students",
+      categories: ["student_visas", "financial_requirements"], student_visa: true, country: "uk", published_at: recent },
+    // Recent, but only about universities: not breaking.
+    { url: "https://thepienews.com/rankings", guid: "pie-4", title: "University rankings out",
+      categories: ["university_updates"], country: "uk", published_at: recent },
+    // About fees, but too old to be breaking.
+    { url: "https://thepienews.com/old-fee", guid: "pie-5", title: "Old visa fee story",
+      categories: ["visa_fees"], country: "canada", published_at: old },
+  ])]),
+  { added: 3, without_image: [
+    "https://thepienews.com/uk-threshold", "https://thepienews.com/rankings", "https://thepienews.com/old-fee",
+  ] },
+);
+highlights = await one("select public.news_highlights('team')");
+const why = Object.fromEntries(highlights.map((a) => [a.title, a.highlight]));
+assert.equal(why["UK financial threshold rises for students"], "breaking");
+assert.equal(why["University rankings out"], undefined);
+assert.equal(why["Old visa fee story"], undefined);
+assert.equal(why["US pauses F-1 visa interviews"], undefined);
+const ranks = { featured: 1, important: 2, breaking: 3 };
+assert.deepEqual(
+  highlights.map((a) => ranks[a.highlight]),
+  highlights.map((a) => ranks[a.highlight]).slice().sort(),
+  "featured, then important, then breaking",
+);
+assert.ok(highlights.length <= 8);
+
 console.log("news_sql_test: all checks passed");
