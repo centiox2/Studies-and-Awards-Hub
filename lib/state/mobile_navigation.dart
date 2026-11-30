@@ -24,12 +24,15 @@ final availableAppTabsProvider = Provider<List<AppTab>>((ref) {
           AppTab.history,
           AppTab.staff,
           AppTab.aiSummary,
+          AppTab.news,
           AppTab.settings,
         ];
   final byRole = [
     for (final tab in tabs)
       if ((tab != AppTab.revenue || (role?.seesRevenue ?? false)) &&
           (tab != AppTab.dailyReports || accounts) &&
+          // News is collected online: online accounts only.
+          (tab != AppTab.news || accounts) &&
           (tab != AppTab.aiSummary || aiAccess))
         tab,
   ];

@@ -195,6 +195,7 @@ enum AppTab {
   staff('Staff', Icons.people_outline),
   reports('Reports', Icons.show_chart),
   aiSummary('AI summary', Icons.auto_awesome_outlined),
+  news('News', Icons.newspaper_outlined),
   settings('Settings', Icons.settings_outlined);
 
   const AppTab(this.label, this.icon, [String? shortLabel])

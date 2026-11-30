@@ -932,6 +932,7 @@ List<(String, String)> pagesForRole(UserRole role) => [
   ('history', 'History'),
   ('staff', 'Staff'),
   ('reports', 'Reports'),
+  ('news', 'News'),
   // Settings is always open: everyone has their own part of it.
 ];
 
