@@ -268,46 +268,6 @@ class _EditorialBoardState extends ConsumerState<_EditorialBoard> {
                     ),
                   ],
                   const Spacer(),
-                  const _SavedIndicator(),
-                  const SizedBox(width: 14),
-                  // Shrinks (with an ellipsis) rather than overflowing when
-                  // "Go to this week" and the saved time are both showing.
-                  Flexible(
-                    flex: 100,
-                    child: Text.rich(
-                      key: const ValueKey('week-summary'),
-                      TextSpan(
-                        children: [
-                          TextSpan(
-                            text: '${data.totals.newClients} new',
-                            style: TextStyle(
-                              color: Dt.newGreen(theme.brightness),
-                            ),
-                          ),
-                          const TextSpan(text: ' · '),
-                          TextSpan(
-                            text: '${data.totals.existingClients} existing',
-                            style: TextStyle(
-                              color: Dt.existingBlue(theme.brightness),
-                            ),
-                          ),
-                          TextSpan(
-                            text:
-                                ' · ${data.totals.total} total · '
-                                '${data.totals.dailyAverage.toStringAsFixed(1)}'
-                                ' / day',
-                          ),
-                        ],
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: Dt.tab(theme.textTheme.labelMedium!).copyWith(
-                        color: Dt.textMuted(theme),
-                        fontWeight: FontWeight.w400,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
                   const _ShowZerosToggle(),
                   _WeekMenu(week: data.week),
                 ],
@@ -497,34 +457,6 @@ class _DayOffStatus extends StatelessWidget {
 
 /// Scroll behavior for the analytics rail, which intentionally has no painted
 /// scrollbar because the values are aligned against the panel's right edge.
-/// "✓ Saved · 10:42" after a number is stored — quiet proof that autosave
-/// worked. Empty until the first save in this session.
-class _SavedIndicator extends ConsumerWidget {
-  const _SavedIndicator();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final saved = ref.watch(lastSavedProvider);
-    if (saved == null) return const SizedBox.shrink();
-    final theme = Theme.of(context);
-    final color = Dt.textMuted(theme);
-    return Tooltip(
-      message: 'Numbers save automatically as you type',
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(Icons.check_circle_outline, size: 13, color: color),
-          const SizedBox(width: 5),
-          AnimatedValueText(
-            'Saved · ${DateFormat('HH:mm').format(saved)}',
-            style: Dt.tab(theme.textTheme.labelSmall!).copyWith(color: color),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 /// The tracker's "⋯" menu: week-level actions.
 class _WeekMenu extends ConsumerWidget {
   const _WeekMenu({required this.week});
@@ -960,6 +892,7 @@ class _BoardTable extends ConsumerWidget {
               ),
               for (final d in data.days) dayFooterCell(d),
               Container(
+                key: const ValueKey('week-total'),
                 width: _totalWidth,
                 decoration: BoxDecoration(border: Border(left: border)),
                 alignment: Alignment.center,
