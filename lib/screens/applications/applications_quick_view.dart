@@ -540,18 +540,16 @@ class ApplicationsQuickView extends ConsumerWidget {
                           width: 110,
                           child: Align(
                             alignment: Alignment.centerLeft,
-                            child: p == 'No assignee'
-                                ? Text(
-                                    p,
-                                    style: theme.textTheme.bodySmall?.copyWith(
+                            child: Text(
+                              p,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: p == 'No assignee'
+                                  ? theme.textTheme.bodySmall?.copyWith(
                                       color: muted,
-                                    ),
-                                  )
-                                : TagChip(
-                                    p,
-                                    AirtableTags.assignee(p),
-                                    dense: true,
-                                  ),
+                                    )
+                                  : theme.textTheme.bodyMedium,
+                            ),
                           ),
                         ),
                         Expanded(
@@ -559,7 +557,7 @@ class ApplicationsQuickView extends ConsumerWidget {
                             builder: (context, box) => Align(
                               alignment: Alignment.centerLeft,
                               child: Container(
-                                height: 10,
+                                height: 6,
                                 width:
                                     box.maxWidth *
                                     byAssignee[p]!.length /
@@ -734,26 +732,70 @@ class ApplicationsQuickView extends ConsumerWidget {
             ApplicationRepository.statusRank(x)
                 .compareTo(ApplicationRepository.statusRank(y)),
       );
+    final maxStage = stageCounts.values.fold(1, (m, v) => v > m ? v : m);
     final standPanel = AppPanel(
       title: 'In progress, by stage',
       icon: Icons.linear_scale,
+      compactHeader: true,
       trailingWidget: TextButton(
         onPressed: () => onShowAll(inProgress: true),
         child: Text('List all ${inProgress.length}'),
       ),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 10, 20, 12),
-        child: Wrap(
-          spacing: 8,
-          runSpacing: 8,
+        padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
+        child: Column(
           children: [
-            for (final s in stages)
+            // One row per stage: its name, a bar against the biggest, and
+            // the count. Tap to list it.
+            for (final (i, s) in stages.indexed)
               InkWell(
+                key: ValueKey('stage-$s'),
                 onTap: () => onShowAll(status: s),
-                borderRadius: BorderRadius.circular(99),
-                child: TagChip(
-                  '$s · ${stageCounts[s]}',
-                  AirtableTags.status(s),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(vertical: 10),
+                  decoration: BoxDecoration(
+                    border: i == stages.length - 1
+                        ? null
+                        : Border(
+                            bottom: BorderSide(
+                              color: context.clarity.borderSubtle,
+                            ),
+                          ),
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        flex: 5,
+                        child: Text(
+                          s,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodyMedium,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        flex: 3,
+                        child: ExcludeSemantics(
+                          child: LinearProgressIndicator(
+                            value: stageCounts[s]! / maxStage,
+                            minHeight: 6,
+                            backgroundColor: context.clarity.track,
+                            color: context.clarity.seriesExisting,
+                            borderRadius: BorderRadius.circular(3),
+                          ),
+                        ),
+                      ),
+                      SizedBox(
+                        width: 44,
+                        child: Text(
+                          '${stageCounts[s]}',
+                          textAlign: TextAlign.right,
+                          style: Dt.tab(theme.textTheme.labelLarge!),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
           ],

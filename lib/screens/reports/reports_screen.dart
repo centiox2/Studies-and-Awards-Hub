@@ -221,6 +221,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                       ],
                       selected: _view,
                       onChanged: (v) => setState(() => _view = v),
+                      segmentedWithTrailing: compact,
                       // Only Quick view shares, but the button keeps its
                       // place on every tab: it's taller than the tabs, so
                       // taking it away made the tabs jump up and down.
@@ -701,7 +702,6 @@ class _Tile extends StatelessWidget {
     required this.caption,
     this.color,
     this.footer,
-    this.unit,
   });
 
   final String label;
@@ -711,10 +711,6 @@ class _Tile extends StatelessWidget {
 
   /// Optional extra line, e.g. a "vs last week" comparison.
   final Widget? footer;
-
-  /// Shown small before the value (e.g. "KSh"), so a money figure reads at
-  /// the same weight as the plain numbers beside it.
-  final String? unit;
 
   @override
   Widget build(BuildContext context) {
@@ -748,16 +744,6 @@ class _Tile extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.baseline,
                 textBaseline: TextBaseline.alphabetic,
                 children: [
-                  if (unit != null) ...[
-                    Text(
-                      unit!,
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        color: c.textMuted,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                  ],
                   AnimatedValueText(
                     value,
                     maxLines: 1,

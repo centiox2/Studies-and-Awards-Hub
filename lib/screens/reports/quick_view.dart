@@ -47,14 +47,9 @@ class _QuickView extends ConsumerWidget {
         ref.read(navTabProvider.notifier).set(AppTab.applications);
     // Revenue only for the admin and the director.
     final seesRevenue = ref.watch(seesRevenueProvider);
-    final revenueLastWeek = revenueDay.subtract(const Duration(days: 7));
     final revenue = ref.watch(revenueDaysProvider((revenueDay, revenueDay)));
-    final revenuePrev = ref.watch(
-      revenueDaysProvider((revenueLastWeek, revenueLastWeek)),
-    );
     final currency = ref.watch(currencyProvider);
     final revenueToday = revenue.single;
-    final revenueBefore = revenuePrev.single;
     // This week (Monday on) and this month, by calendar day.
     final revenueMonday = revenueDay.subtract(
       Duration(days: revenueDay.weekday - 1),
@@ -70,20 +65,6 @@ class _QuickView extends ConsumerWidget {
         revenueDay,
       )),
     );
-    Widget revenueTile(String label, List<RevenueDay> days) => InkWell(
-      borderRadius: BorderRadius.circular(Dt.rMd),
-      onTap: () {
-        ref.read(revenueDateProvider.notifier).set(revenueDay);
-        ref.read(navTabProvider.notifier).set(AppTab.revenue);
-      },
-      child: _Tile(
-        label: label,
-        unit: currency,
-        value: formatMoney(sum(days), '').trim(),
-        caption: '${count(days)} ${count(days) == 1 ? 'payment' : 'payments'}',
-      ),
-    );
-
     // Daily reports (online accounts only), so Reports covers every page.
     final user = ref.watch(currentUserProvider);
     final Widget? reportsPanel =
@@ -93,133 +74,113 @@ class _QuickView extends ConsumerWidget {
         : null;
 
     final target = ref.watch(dailyTargetProvider);
-    // A tile footer: the comparison line and/or progress toward the target.
-    Widget? footer(Widget? delta, double? goal, int value) {
-      final bar = goal == null || goal <= 0
-          ? null
-          : _TargetBar(value: value.toDouble(), target: goal);
-      if (delta == null && bar == null) return null;
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [?delta, ?bar],
+    final monthName = DateFormat('MMMM').format(day);
+    void openRevenue() {
+      ref.read(revenueDateProvider.notifier).set(revenueDay);
+      ref.read(navTabProvider.notifier).set(AppTab.revenue);
+    }
+
+    // The money line under a card's clients: the total and how many
+    // payments made it, opening the Revenue page.
+    Widget money(List<RevenueDay> days, {Key? key, String? empty}) {
+      final payments = count(days);
+      return _MoneyLine(
+        key: key,
+        inline: compact,
+        amount: formatMoney(sum(days), currency),
+        caption: payments == 0
+            ? (empty ?? 'No payments')
+            : '$payments ${payments == 1 ? 'payment' : 'payments'}',
+        onTap: openRevenue,
       );
     }
 
-    // The first few tiles are about today (clients, revenue, new,
-    // existing); the rest about the week and month.
-    final todayCount = seesRevenue ? 4 : 3;
-    final tiles = <Widget>[
-      _Tile(
-        label: isToday ? 'Clients today' : 'Clients on $dayName',
+    (String?, DeltaTone) vsLast(int now, Report before, String against) =>
+        before.days.isEmpty
+        ? (null, DeltaTone.neutral)
+        : deltaVsLast(now, before.total, vs: against);
+
+    final (weekDelta, weekTone) = vsLast(
+      weekSoFar.total,
+      lastWeekSoFar,
+      'last week',
+    );
+    final (todayDelta, todayTone) = vsLast(
+      today.total,
+      sameDayLastWeek,
+      lastSameDay,
+    );
+    final cards = <Widget>[
+      _SummaryCard(
+        key: const ValueKey('quick-today'),
+        label: isToday ? 'Today' : DateFormat('EEEE').format(day),
         value: '${today.total}',
-        caption: target == null ? 'New + existing' : 'Target $target',
-        footer: footer(
-          sameDayLastWeek.days.isEmpty
-              ? null
-              : _Delta(
-                  current: today.total,
-                  previous: sameDayLastWeek.total,
-                  against: lastSameDay,
-                ),
-          holiday ? null : target?.toDouble(),
-          today.total,
-        ),
+        caption:
+            todayDelta ??
+            (holiday
+                ? 'Holiday'
+                : target != null
+                ? 'Target $target'
+                : isToday
+                ? 'Day in progress'
+                : 'Clients'),
+        tone: todayDelta == null ? DeltaTone.neutral : todayTone,
+        newClients: today.newClients,
+        existingClients: today.existingClients,
+        inline: compact,
+        footer: seesRevenue
+            ? money(
+                [revenueToday],
+                key: const ValueKey('quick-revenue'),
+                empty: 'No payments yet',
+              )
+            : null,
       ),
-      // Tapping opens the Revenue page on today.
-      if (seesRevenue)
-        InkWell(
-          key: const ValueKey('quick-revenue'),
-          borderRadius: BorderRadius.circular(Dt.rMd),
-          onTap: () {
-            ref.read(revenueDateProvider.notifier).set(revenueDay);
-            ref.read(navTabProvider.notifier).set(AppTab.revenue);
-          },
-          child: _Tile(
-            label: 'Revenue today',
-            unit: currency,
-            value: formatMoney(revenueToday.totalCents, '').trim(),
-            caption: revenueToday.count == 0
-                ? 'No transactions yet'
-                : '${revenueToday.count} '
-                      '${revenueToday.count == 1 ? 'transaction' : 'transactions'}',
-            footer: revenueBefore.count == 0
-                ? null
-                : _Delta(
-                    current: revenueToday.totalCents,
-                    previous: revenueBefore.totalCents,
-                    against: 'last ${DateFormat('EEEE').format(revenueDay)}',
-                    format: (c) => formatMoney(c, currency),
-                  ),
-          ),
-        ),
-      _Tile(
-        label: 'New',
-        value: '${today.newClients}',
-        caption: isToday ? 'Today' : dayName,
-        color: Dt.newGreen(theme.brightness),
-      ),
-      _Tile(
-        label: 'Existing',
-        value: '${today.existingClients}',
-        caption: isToday ? 'Today' : dayName,
-        color: Dt.existingBlue(theme.brightness),
-      ),
-      _Tile(
-        label: 'This week so far',
+      _SummaryCard(
+        key: const ValueKey('quick-week'),
+        label: 'This week',
         value: '${weekSoFar.total}',
-        caption: '${_avg(weekSoFar.dailyAverage)} / day avg',
-        footer: footer(
-          lastWeekSoFar.days.isEmpty
-              ? null
-              : _Delta(
-                  current: weekSoFar.total,
-                  previous: lastWeekSoFar.total,
-                  against: 'last week',
-                ),
-          // The target scales with the working days so far this week.
-          target == null ? null : target * weekSoFar.staffedDaysSoFar * 1.0,
-          weekSoFar.total,
-        ),
+        caption: weekDelta ?? '${_avg(weekSoFar.dailyAverage)} per day',
+        tone: weekTone,
+        newClients: weekSoFar.newClients,
+        existingClients: weekSoFar.existingClients,
+        inline: compact,
+        footer: seesRevenue ? money(revenueWeek) : null,
       ),
-      if (seesRevenue) revenueTile('Revenue this week', revenueWeek),
-      _Tile(
-        label: '${DateFormat('MMMM').format(day)} so far',
+      _SummaryCard(
+        key: const ValueKey('quick-month'),
+        label: monthName,
         value: '${monthSoFar.total}',
-        caption: '${_avg(monthSoFar.dailyAverage)} / day avg',
+        caption: '${_avg(monthSoFar.dailyAverage)} per day',
+        newClients: monthSoFar.newClients,
+        existingClients: monthSoFar.existingClients,
+        inline: compact,
+        footer: seesRevenue ? money(revenueMonth) : null,
       ),
-      if (seesRevenue)
-        revenueTile(
-          'Revenue in ${DateFormat('MMMM').format(revenueDay)}',
-          revenueMonth,
-        ),
       // Applications (the Airtable tracker), when any were uploaded.
-      if (apps.isNotEmpty) ...[
-        InkWell(
+      if (apps.isNotEmpty)
+        _PipelineCard(
           key: const ValueKey('quick-applications'),
-          borderRadius: BorderRadius.circular(Dt.rMd),
           onTap: openApplications,
-          child: _Tile(
-            label: 'Applications in progress',
-            value: '${apps.where((a) => a.inProgress).length}',
-            caption: latestImport == null
-                ? '${apps.length} in the tracker'
-                : '${latestImport.changed + latestImport.added} updated in '
-                      'the last upload',
-          ),
+          rows: [
+            (
+              'Applications in progress',
+              apps.where((a) => a.inProgress).length,
+            ),
+            (
+              'COEs in $monthName',
+              apps.where((a) => thisMonth(a.coeDate)).length,
+            ),
+            (
+              'Offer letters this month',
+              apps.where((a) => thisMonth(a.offerDate)).length,
+            ),
+          ],
+          note: latestImport == null
+              ? '${apps.length} in the tracker'
+              : '${latestImport.changed + latestImport.added} updated in '
+                    'the last upload',
         ),
-        InkWell(
-          borderRadius: BorderRadius.circular(Dt.rMd),
-          onTap: openApplications,
-          child: _Tile(
-            label: 'COEs in ${DateFormat('MMMM').format(revenueDay)}',
-            value: '${apps.where((a) => thisMonth(a.coeDate)).length}',
-            caption:
-                '${apps.where((a) => thisMonth(a.offerDate)).length} offer '
-                'letters this month',
-          ),
-        ),
-      ],
     ];
 
     final whoPanel = _Panel(
@@ -337,40 +298,37 @@ class _QuickView extends ConsumerWidget {
           ),
         ],
         const SizedBox(height: 20),
-        // Clients beside revenue: today first, then the week and month.
-        // Both rows share one column count, so a card for today is the
-        // same size as one for the week or month.
+        // Today, the week, the month and the pipeline side by side: four
+        // across on a wide screen, two on a tablet, one on a phone.
         LayoutBuilder(
           builder: (context, box) {
-            final minWidth = compact ? 150.0 : 190.0;
-            final most = [
-              todayCount,
-              tiles.length - todayCount,
-            ].reduce((a, b) => a > b ? a : b);
-            final cols = ((box.maxWidth + Dt.gap) / (minWidth + Dt.gap))
+            final cols = ((box.maxWidth + Dt.gap) / (240 + Dt.gap))
                 .floor()
-                .clamp(1, most);
+                .clamp(1, cards.length);
+            final perRow = cols == 3 ? 2 : cols;
+            final rows = <List<Widget>>[
+              for (var i = 0; i < cards.length; i += perRow)
+                cards.sublist(i, (i + perRow).clamp(0, cards.length)),
+            ];
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text('TODAY', style: microLabel(theme)),
-                const SizedBox(height: 10),
-                KpiGrid(
-                  orderKey: 'reports.today',
-                  columns: cols,
-                  children: tiles.take(todayCount).toList(),
-                ),
-                const SizedBox(height: 20),
-                Text(
-                  'THIS WEEK & ${DateFormat('MMMM').format(day).toUpperCase()}',
-                  style: microLabel(theme),
-                ),
-                const SizedBox(height: 10),
-                KpiGrid(
-                  orderKey: 'reports.period',
-                  columns: cols,
-                  children: tiles.skip(todayCount).toList(),
-                ),
+                for (final (r, row) in rows.indexed) ...[
+                  if (r > 0) const SizedBox(height: Dt.gap),
+                  IntrinsicHeight(
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        for (var i = 0; i < perRow; i++) ...[
+                          if (i > 0) const SizedBox(width: Dt.gap),
+                          Expanded(
+                            child: i < row.length ? row[i] : const SizedBox(),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ],
               ],
             );
           },
@@ -399,6 +357,278 @@ class _QuickView extends ConsumerWidget {
 }
 
 /// "● Live · Tuesday 13 October · last update 15:49 by Ellis".
+/// One of the Quick view's summary cards: the period's clients as a big
+/// number with a caption, the new/existing split as a bar, then (for
+/// those who see it) the money that came in.
+class _SummaryCard extends StatelessWidget {
+  const _SummaryCard({
+    super.key,
+    required this.label,
+    required this.value,
+    required this.caption,
+    required this.newClients,
+    required this.existingClients,
+    this.tone = DeltaTone.neutral,
+    this.footer,
+    this.inline = false,
+  });
+
+  final String label;
+  final String value;
+  final String caption;
+  final DeltaTone tone;
+  final int newClients;
+  final int existingClients;
+  final Widget? footer;
+
+  /// Phones: the money joins the new/existing line instead of sitting
+  /// under a divider.
+  final bool inline;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final c = context.clarity;
+    final total = newClients + existingClients;
+    final splitLine = Text.rich(
+      TextSpan(
+        children: [
+          TextSpan(
+            text: '$newClients new',
+            style: TextStyle(color: c.seriesNew),
+          ),
+          TextSpan(
+            text: ' · ',
+            style: TextStyle(color: c.textMuted),
+          ),
+          TextSpan(
+            text: '$existingClients existing',
+            style: TextStyle(color: c.seriesExisting),
+          ),
+        ],
+      ),
+      style: Dt.tab(theme.textTheme.bodySmall!),
+    );
+    return _CardShell(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: theme.textTheme.labelMedium?.copyWith(color: c.textMuted),
+          ),
+          const SizedBox(height: 6),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text(
+                value,
+                style: Dt.tab(theme.textTheme.displaySmall!)
+                    .copyWith(height: 1.1),
+              ),
+              const SizedBox(width: 12),
+              Flexible(
+                child: Padding(
+                  padding: const EdgeInsets.only(bottom: 4),
+                  child: Text(
+                    caption,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: switch (tone) {
+                        DeltaTone.up => c.positiveFg,
+                        DeltaTone.down => c.negativeFg,
+                        DeltaTone.neutral => c.textMuted,
+                      },
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          ExcludeSemantics(
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(3),
+              child: SizedBox(
+                height: 6,
+                width: double.infinity,
+                child: total == 0
+                    ? ColoredBox(color: c.track)
+                    : Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          if (newClients > 0)
+                            Expanded(
+                              flex: newClients,
+                              child: ColoredBox(color: c.seriesNew),
+                            ),
+                          if (existingClients > 0)
+                            Expanded(
+                              flex: existingClients,
+                              child: ColoredBox(color: c.seriesExisting),
+                            ),
+                        ],
+                      ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [splitLine, if (inline && footer != null) footer!],
+          ),
+          if (!inline && footer != null) ...[
+            const SizedBox(height: 14),
+            Divider(height: 1, color: c.borderSubtle),
+            const SizedBox(height: 10),
+            footer!,
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// The money line at the foot of a summary card.
+class _MoneyLine extends StatelessWidget {
+  const _MoneyLine({
+    super.key,
+    required this.amount,
+    required this.caption,
+    required this.onTap,
+    this.inline = false,
+  });
+
+  /// On the new/existing line: " · KSh 12,500", muted.
+  final bool inline;
+  final String amount;
+  final String caption;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final c = context.clarity;
+    if (inline) {
+      return InkWell(
+        onTap: onTap,
+        child: Text(
+          ' · $amount',
+          style: Dt.tab(theme.textTheme.bodySmall!)
+              .copyWith(color: c.textMuted),
+        ),
+      );
+    }
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(Dt.rSm),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: Text.rich(
+          TextSpan(
+            children: [
+              TextSpan(
+                text: amount,
+                style: TextStyle(color: c.text, fontWeight: FontWeight.w600),
+              ),
+              TextSpan(
+                text: '  $caption',
+                style: TextStyle(color: c.textMuted),
+              ),
+            ],
+          ),
+          style: Dt.tab(theme.textTheme.bodyMedium!),
+        ),
+      ),
+    );
+  }
+}
+
+/// Applications in a few figures, label on the left, count on the right.
+class _PipelineCard extends StatelessWidget {
+  const _PipelineCard({
+    super.key,
+    required this.rows,
+    required this.note,
+    required this.onTap,
+  });
+
+  final List<(String, int)> rows;
+  final String note;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final c = context.clarity;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(Dt.rMd),
+      child: _CardShell(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'Pipeline',
+              style: theme.textTheme.labelMedium?.copyWith(color: c.textMuted),
+            ),
+            for (final (i, (label, value)) in rows.indexed)
+              Container(
+                padding: const EdgeInsets.symmetric(vertical: 10),
+                decoration: BoxDecoration(
+                  border: i == rows.length - 1
+                      ? null
+                      : Border(bottom: BorderSide(color: c.borderSubtle)),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        label,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: c.textSecondary,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Text('$value', style: Dt.tab(theme.textTheme.titleLarge!)),
+                  ],
+                ),
+              ),
+            Text(
+              note,
+              style: theme.textTheme.bodySmall?.copyWith(color: c.textMuted),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The surface every summary card sits on.
+class _CardShell extends StatelessWidget {
+  const _CardShell({required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.clarity;
+    return FadeSlideIn(
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
+        decoration: BoxDecoration(
+          color: c.surface,
+          border: Border.all(color: c.border),
+          borderRadius: BorderRadius.circular(Dt.rMd),
+        ),
+        child: child,
+      ),
+    );
+  }
+}
+
 class _LiveHeader extends StatelessWidget {
   const _LiveHeader({
     required this.day,
