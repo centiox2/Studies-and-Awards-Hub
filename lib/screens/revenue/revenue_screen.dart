@@ -231,6 +231,7 @@ class _RevenueScreenState extends ConsumerState<RevenueScreen> {
             ? null
             : _AddPanel(
                 phone: phone,
+                wide: viewport.maxWidth >= 1100,
                 currency: currency,
                 amount: _amount,
                 note: _note,
@@ -261,6 +262,8 @@ class _RevenueScreenState extends ConsumerState<RevenueScreen> {
                   if (_error != null) setState(() => _error = null);
                 },
               );
+        // Wide screens: the add bar across the top, the day beside its list.
+        final wide = viewport.maxWidth >= 1100;
         final transactions = AppPanel(
           title: 'Transactions',
           icon: Icons.receipt_long_outlined,
@@ -315,21 +318,6 @@ class _RevenueScreenState extends ConsumerState<RevenueScreen> {
                   ],
                 ),
         );
-        final weekPanel = AppPanel(
-          title: 'Week of ${DateFormat('d MMM').format(monday)}',
-          icon: Icons.bar_chart,
-          trailing: formatMoney(
-            week.fold<int>(0, (s, d) => s + d.totalCents),
-            currency,
-          ),
-          child: _WeekBars(
-            days: week,
-            selected: day,
-            today: today,
-            currency: currency,
-            onSelect: (d) => ref.read(revenueDateProvider.notifier).set(d),
-          ),
-        );
         final monthLine = Text(
           '${DateFormat('MMMM').format(day)} '
           '${isToday ? 'so far' : 'up to ${DateFormat('d MMM').format(day)}'}: '
@@ -340,31 +328,56 @@ class _RevenueScreenState extends ConsumerState<RevenueScreen> {
             color: Dt.textMuted(theme),
           ),
         );
-        // Wide screens: entering on the left, the day's list on the right.
-        final wide = viewport.maxWidth >= 1100;
+        final weekPanel = AppPanel(
+          title: 'Week of ${DateFormat('d MMM').format(monday)}',
+          icon: Icons.bar_chart,
+          trailing: formatMoney(
+            week.fold<int>(0, (s, d) => s + d.totalCents),
+            currency,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _WeekBars(
+                days: week,
+                selected: day,
+                today: today,
+                currency: currency,
+                onSelect: (d) => ref.read(revenueDateProvider.notifier).set(d),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 4, 20, 16),
+                child: monthLine,
+              ),
+            ],
+          ),
+        );
         final dayBody = wide
-            ? Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
+            ? Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Expanded(
-                    flex: 5,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        totalCard,
-                        if (addPanel != null) ...[
-                          const SizedBox(height: 12),
-                          addPanel,
-                        ],
-                        const SizedBox(height: 12),
-                        weekPanel,
-                        const SizedBox(height: 12),
-                        monthLine,
-                      ],
-                    ),
+                  if (addPanel != null) ...[
+                    addPanel,
+                    const SizedBox(height: 14),
+                  ],
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        flex: 2,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            totalCard,
+                            const SizedBox(height: 14),
+                            weekPanel,
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(flex: 3, child: transactions),
+                    ],
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(flex: 6, child: transactions),
                 ],
               )
             : Column(
@@ -379,8 +392,6 @@ class _RevenueScreenState extends ConsumerState<RevenueScreen> {
                   transactions,
                   const SizedBox(height: 12),
                   weekPanel,
-                  const SizedBox(height: 12),
-                  monthLine,
                 ],
               );
         return ListView(
@@ -605,6 +616,7 @@ class _TotalCard extends StatelessWidget {
 class _AddPanel extends StatelessWidget {
   const _AddPanel({
     required this.phone,
+    this.wide = false,
     required this.currency,
     required this.amount,
     required this.note,
@@ -641,6 +653,10 @@ class _AddPanel extends StatelessWidget {
   final VoidCallback onPickTime;
   final VoidCallback onClearTime;
   final bool phone;
+
+  /// Wide screens: one bar across the page (fields, then the ways to read
+  /// a payment message), with no heading.
+  final bool wide;
   final String currency;
   final TextEditingController amount;
   final TextEditingController note;
@@ -747,6 +763,40 @@ class _AddPanel extends StatelessWidget {
           Text('or drag photos onto this page, or press Ctrl+V', style: hint),
       ],
     );
+    if (wide) {
+      return ClarityCard(
+        key: const ValueKey('revenue-add'),
+        padding: const EdgeInsets.fromLTRB(18, 18, 18, 14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(flex: 3, child: amountField),
+                const SizedBox(width: 10),
+                Expanded(flex: 3, child: purposeBox),
+                const SizedBox(width: 10),
+                Expanded(flex: 2, child: dateBox),
+                const SizedBox(width: 10),
+                Expanded(flex: 2, child: timeBox),
+                const SizedBox(width: 10),
+                Expanded(flex: 6, child: noteField),
+                const SizedBox(width: 10),
+                Padding(padding: const EdgeInsets.only(top: 2), child: button),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(child: fromMessage),
+                refundSwitch,
+              ],
+            ),
+          ],
+        ),
+      );
+    }
     return AppPanel(
       title: 'Add a transaction',
       icon: Icons.add_card_outlined,
