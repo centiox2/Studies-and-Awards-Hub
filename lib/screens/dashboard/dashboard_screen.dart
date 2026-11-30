@@ -470,42 +470,51 @@ class _MixPanel extends StatelessWidget {
   }
 }
 
+/// New and existing clients for each of the last four weeks through
+/// [today], recomputed only when the data changes.
+final _clientTrendProvider = Provider.autoDispose
+    .family<List<ChartDay>, DateTime>((ref, today) {
+      ref.watch(dataVersionProvider);
+      final monday = WeekRepository.mondayOf(today);
+      final weeks = ref.read(weekRepositoryProvider);
+      final stats = ref.read(statisticsServiceProvider);
+      final points = <ChartDay>[];
+      for (var offset = 3; offset >= 0; offset--) {
+        final start = DateTime(
+          monday.year,
+          monday.month,
+          monday.day - offset * 7,
+        );
+        final week = weeks.findByStartDate(start);
+        var newClients = 0;
+        var existingClients = 0;
+        if (week != null) {
+          final totals = stats.weekTotals(week).perDay;
+          for (final day in weeks.getDays(week.id)) {
+            if (day.date.isAfter(today)) continue;
+            newClients += totals[day.id]?.newClients ?? 0;
+            existingClients += totals[day.id]?.existingClients ?? 0;
+          }
+        }
+        points.add(
+          ChartDay(
+            date: start,
+            newClients: newClients,
+            existingClients: existingClients,
+          ),
+        );
+      }
+      return points;
+    });
+
 class _ClientTrendPanel extends ConsumerWidget {
   const _ClientTrendPanel();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    ref.watch(dataVersionProvider);
-    final today = DateUtils.dateOnly(DateTime.now());
-    final monday = WeekRepository.mondayOf(today);
-    final weeks = ref.read(weekRepositoryProvider);
-    final stats = ref.read(statisticsServiceProvider);
-    final points = <ChartDay>[];
-    for (var offset = 3; offset >= 0; offset--) {
-      final start = DateTime(
-        monday.year,
-        monday.month,
-        monday.day - offset * 7,
-      );
-      final week = weeks.findByStartDate(start);
-      var newClients = 0;
-      var existingClients = 0;
-      if (week != null) {
-        final totals = stats.weekTotals(week).perDay;
-        for (final day in weeks.getDays(week.id)) {
-          if (day.date.isAfter(today)) continue;
-          newClients += totals[day.id]?.newClients ?? 0;
-          existingClients += totals[day.id]?.existingClients ?? 0;
-        }
-      }
-      points.add(
-        ChartDay(
-          date: start,
-          newClients: newClients,
-          existingClients: existingClients,
-        ),
-      );
-    }
+    final points = ref.watch(
+      _clientTrendProvider(DateUtils.dateOnly(DateTime.now())),
+    );
     return AppPanel(
       key: const ValueKey('overview-client-trend'),
       title: 'Client trend',
@@ -726,6 +735,23 @@ class _RevenueTrendPanel extends ConsumerWidget {
   }
 }
 
+/// Every application, read once per data change and shared by the
+/// Overview's two application panels (rather than a full table read on
+/// each of their rebuilds).
+final _overviewApplicationsProvider = Provider.autoDispose<List<Application>>((
+  ref,
+) {
+  ref.watch(dataVersionProvider);
+  return ref.read(applicationRepositoryProvider).all();
+});
+
+/// The application changes recorded on [day], newest first.
+final _overviewChangesProvider = Provider.autoDispose
+    .family<List<ApplicationChange>, DateTime>((ref, day) {
+      ref.watch(dataVersionProvider);
+      return ref.read(applicationRepositoryProvider).changesOn(day);
+    });
+
 class _ApplicationsPanel extends ConsumerWidget {
   const _ApplicationsPanel();
 
@@ -733,8 +759,7 @@ class _ApplicationsPanel extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final c = context.clarity;
-    ref.watch(dataVersionProvider);
-    final apps = ref.read(applicationRepositoryProvider).all();
+    final apps = ref.watch(_overviewApplicationsProvider);
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
     // The same rule as the Applications page: this calendar month only.
@@ -855,10 +880,10 @@ class _ApplicationActivityPanel extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    ref.watch(dataVersionProvider);
-    final repo = ref.read(applicationRepositoryProvider);
     final today = DateUtils.dateOnly(DateTime.now());
-    final apps = {for (final app in repo.all()) app.key: app};
+    final apps = {
+      for (final app in ref.watch(_overviewApplicationsProvider)) app.key: app,
+    };
     final updates = <String, Set<String>>{};
     final names = <String, String>{};
     void add(String key, String student, String detail) {
@@ -866,7 +891,7 @@ class _ApplicationActivityPanel extends ConsumerWidget {
       updates.putIfAbsent(key, () => {}).add(detail);
     }
 
-    for (final change in repo.changesOn(today)) {
+    for (final change in ref.watch(_overviewChangesProvider(today))) {
       if (change.field.endsWith('_date') &&
           apps.containsKey(change.key) &&
           DateUtils.isSameDay(DateTime.tryParse(change.newValue), today)) {
