@@ -553,9 +553,9 @@ class ThemeModeNotifier extends Notifier<ThemeMode> {
   @override
   ThemeMode build() {
     _load();
-    // Clarity is light-first: light, or dark when the computer is set to
-    // dark — until someone picks one with the moon button.
-    return ThemeMode.system;
+    // The redesign is dark-first: dark until someone picks Light or System
+    // in Settings or with the moon button.
+    return ThemeMode.dark;
   }
 
   Future<void> _load() async {
@@ -563,7 +563,7 @@ class ThemeModeNotifier extends Notifier<ThemeMode> {
     _loaded = true;
 
     final prefs = await SharedPreferences.getInstance();
-    final index = prefs.getInt('themeMode') ?? ThemeMode.system.index;
+    final index = prefs.getInt('themeMode') ?? ThemeMode.dark.index;
     if (index >= 0 && index < ThemeMode.values.length) {
       state = ThemeMode.values[index];
     }
@@ -915,7 +915,8 @@ class SidebarCollapsedNotifier extends Notifier<bool> {
       'SELECT v FROM sync_state WHERE k = ?;',
       [_key],
     );
-    return rows.isNotEmpty && rows.first['v'] == '1';
+    // The icon rail is the default; the full sidebar is opened on purpose.
+    return rows.isEmpty || rows.first['v'] != '0';
   }
 
   void toggle() => set(!state);
