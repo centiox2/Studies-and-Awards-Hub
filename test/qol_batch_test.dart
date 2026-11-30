@@ -116,15 +116,20 @@ void main() {
     final week = weeks.createWeekFor(DateTime(2026, 9, 28));
     final day = weeks.getDays(week.id).first;
     final ellis = staffId('Ellis');
-    ClientCountRepository(
-      db,
-    ).saveCount(dayId: day.id, staffId: ellis, newClients: 7, existingClients: 1);
+    ClientCountRepository(db).saveCount(
+      dayId: day.id,
+      staffId: ellis,
+      newClients: 7,
+      existingClients: 1,
+    );
     final removed = StaffRepository(db).delete(ellis);
     expect(StaffRepository(db).getAll().any((s) => s.id == ellis), isFalse);
 
     removed.restore(db);
     expect(
-      StaffRepository(db).getAll().any((s) => s.id == ellis && s.name == 'Ellis'),
+      StaffRepository(db)
+          .getAll()
+          .any((s) => s.id == ellis && s.name == 'Ellis'),
       isTrue,
     );
     expect(ClientCountRepository(db).weekTotals(week.id).total, 8);

@@ -107,7 +107,9 @@ void main() {
     final weeks = WeekRepository(db);
     final w = weeks.createWeekFor(DateTime(2026, 9, 7));
     final day = weeks.getDays(w.id).first;
-    final ellis = StaffRepository(db).getAll().firstWhere((s) => s.name == 'Ellis');
+    final ellis = StaffRepository(db)
+        .getAll()
+        .firstWhere((s) => s.name == 'Ellis');
     final counts = ClientCountRepository(db, weekRepository: weeks);
     int lines() =>
         db.raw.select('SELECT COUNT(*) AS c FROM count_changes;').first['c']!
