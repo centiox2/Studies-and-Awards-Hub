@@ -5,6 +5,10 @@ import 'package:sqlite3/sqlite3.dart';
 
 import 'database.dart';
 
+/// Where this device keeps its database: per-user application data
+/// (`%LOCALAPPDATA%` on Windows, the app's private support folder
+/// elsewhere), not the user's Documents folder, which is often synced to
+/// OneDrive and visible to other apps.
 String platformDataDirectory(String support) {
   final local = Platform.isWindows
       ? Platform.environment['LOCALAPPDATA']
@@ -14,12 +18,22 @@ String platformDataDirectory(String support) {
       : p.join(support, 'ClientTracker');
 }
 
-/// Move the entire directory so the live database and its WAL stay together.
-void migratePlatformDatabaseDirectory(String legacy, String target) {
+/// Moves the data folder used by versions before 1.9.12 ([legacy]) to
+/// [target] in one rename, so the database, its WAL and the rolling
+/// backups stay together. Returns the folder to open: [target], or
+/// [legacy] when it couldn't be moved (another copy of the app still has
+/// it open, say) so the data is never left unreachable; the move is tried
+/// again at the next launch.
+String resolvePlatformDataDirectory(String legacy, String target) {
   final source = Directory(legacy);
-  if (!source.existsSync() || Directory(target).existsSync()) return;
-  Directory(p.dirname(target)).createSync(recursive: true);
-  source.renameSync(target);
+  if (Directory(target).existsSync() || !source.existsSync()) return target;
+  try {
+    Directory(p.dirname(target)).createSync(recursive: true);
+    source.renameSync(target);
+    return target;
+  } on FileSystemException {
+    return legacy;
+  }
 }
 
 /// Opens the SQLite database on io platforms (Windows, Android, iOS).

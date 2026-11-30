@@ -2,11 +2,20 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
-/// Native credentials are loaded before Riverpod restores the session.
-/// Browser credentials remain in this instance for the lifetime of the tab.
+/// Online session tokens, kept in the platform credential vault (Windows
+/// Credential Manager, Android Keystore, iOS Keychain) and never in the
+/// SQLite database or plain preferences.
+///
+/// Values are loaded once at startup, before Riverpod restores the session,
+/// so reads are synchronous. Writes go to the vault in order in the
+/// background. In the browser there is no vault: tokens live in this
+/// instance only, for the lifetime of the tab.
 class SessionSecrets {
   SessionSecrets([this._storage]);
+
+  static const _prefix = 'sa_hub_session:';
 
   final FlutterSecureStorage? _storage;
   final _values = <String, String>{};
@@ -19,21 +28,23 @@ class SessionSecrets {
       try {
         final saved = await storage.readAll();
         for (final entry in saved.entries) {
-          if (entry.key.startsWith('sa_hub_session:')) {
+          if (entry.key.startsWith(_prefix)) {
             secrets._values[entry.key] = entry.value;
           }
         }
-      } catch (_) {
-        // A credential-vault failure requires a fresh sign-in.
+      } catch (e) {
+        // A credential-vault failure means a fresh sign-in, never a
+        // fallback to plaintext storage.
+        debugPrint('SessionSecrets: vault unavailable (${e.runtimeType})');
       }
     }
     return secrets;
   }
 
-  String? get(String key) => _values['sa_hub_session:$key'];
+  String? get(String key) => _values['$_prefix$key'];
 
   void set(String key, String? value) {
-    final storageKey = 'sa_hub_session:$key';
+    final storageKey = '$_prefix$key';
     if (value == null) {
       _values.remove(storageKey);
     } else {
@@ -49,11 +60,23 @@ class SessionSecrets {
             await storage.write(key: storageKey, value: value);
           }
         })
-        .catchError((Object _) {
+        .catchError((Object e) {
           // Never fall back to a plaintext store when the vault is unavailable.
+          debugPrint('SessionSecrets: vault write failed (${e.runtimeType})');
         });
   }
 
+  /// Profile tokens older versions kept in plain preferences. Startup
+  /// deletes them rather than moving them into the vault: they may already
+  /// have been copied (backups, synced folders), so the profile signs in
+  /// once more and gets a token that never touched plaintext storage.
+  static Future<void> removeLegacyProfileTokens(SharedPreferences prefs) async {
+    for (final key in legacyProfileKeys) {
+      await prefs.remove(key);
+    }
+  }
+
+  /// Where versions before 1.9.12 kept profile tokens.
   static const legacyProfileKeys = [
     'cloud_admin_token',
     'cloud_team_token',
