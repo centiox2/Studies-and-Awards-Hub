@@ -4,7 +4,9 @@ import { collect, type Source } from "./collect.ts";
 
 const url = Deno.env.get("SUPABASE_URL")!;
 const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-const dispatchSecret = Deno.env.get("NEWS_COLLECT_SECRET");
+// Trimmed: a value pasted into the dashboard often carries a stray space
+// or line break.
+const dispatchSecret = Deno.env.get("NEWS_COLLECT_SECRET")?.trim();
 const hexToken = /^[0-9a-f]{64}$/;
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
@@ -40,8 +42,17 @@ Deno.serve(async (req: Request) => {
   if (req.method !== "POST") {
     return new Response("Method not allowed", { status: 405 });
   }
-  if (!dispatchSecret || !hexToken.test(dispatchSecret)) {
-    return new Response("Worker unavailable", { status: 503 });
+  // Says which setup step is missing, never anything about the value.
+  if (!dispatchSecret) {
+    return new Response("Worker unavailable: NEWS_COLLECT_SECRET is not set", {
+      status: 503,
+    });
+  }
+  if (!hexToken.test(dispatchSecret)) {
+    return new Response(
+      "Worker unavailable: NEWS_COLLECT_SECRET must be 64 lower-case hex characters",
+      { status: 503 },
+    );
   }
   const token = req.headers.get("x-news-job-token");
   if (!token || !hexToken.test(token) || !matchesSecret(token)) {
