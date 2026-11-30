@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../state/app_state.dart';
 import '../state/cloud_sync.dart';
+import 'cloud/cloud_api.dart';
 
 /// The countries the News Centre follows, in display order.
 enum NewsCountry {
@@ -343,6 +344,11 @@ class NewsRun {
 /// What the error codes from the server mean, for people.
 String newsErrorMessage(Object error) {
   final text = '$error';
+  // The server answered, but has no News functions yet (PGRST202).
+  if (text.contains('needs_update') || text.contains('PGRST202')) {
+    return 'News isn’t set up on the server yet. An admin needs to apply '
+        'the News update to the online database.';
+  }
   if (text.contains('not_allowed')) {
     return 'Your account doesn’t include the News page. Ask an admin.';
   }
@@ -508,8 +514,14 @@ class NewsFeedState {
   );
 }
 
+/// Retries only network failures, twice and quickly; an answer from the
+/// server (not allowed, needs an update) is shown at once.
+Duration? newsRetry(int count, Object error) =>
+    error is CloudException || count >= 2 ? null : const Duration(seconds: 2);
+
 final newsFeedProvider = AsyncNotifierProvider<NewsFeedNotifier, NewsFeedState>(
   NewsFeedNotifier.new,
+  retry: newsRetry,
 );
 
 class NewsFeedNotifier extends AsyncNotifier<NewsFeedState> {
@@ -621,10 +633,10 @@ final newsHighlightsProvider = FutureProvider.autoDispose<List<NewsArticle>>((
 ) {
   ref.watch(currentUserProvider.select((u) => u?.id));
   return ref.watch(newsServiceProvider).highlights();
-});
+}, retry: newsRetry);
 
 final newsSourcesProvider =
     FutureProvider.autoDispose<(List<NewsSource>, List<NewsRun>)>((ref) {
       ref.watch(currentUserProvider.select((u) => u?.id));
       return ref.watch(newsServiceProvider).sources();
-    });
+    }, retry: newsRetry);

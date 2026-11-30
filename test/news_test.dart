@@ -7,6 +7,7 @@ import 'package:client_tracker/screens/news/news_pictures.dart';
 import 'package:client_tracker/screens/news/news_reader_screen.dart';
 import 'package:client_tracker/screens/news/news_screen.dart';
 import 'package:client_tracker/screens/news/news_sources_screen.dart';
+import 'package:client_tracker/services/cloud/cloud_api.dart';
 import 'package:client_tracker/services/news_reader.dart';
 import 'package:client_tracker/services/news_service.dart';
 import 'package:client_tracker/state/app_state.dart';
@@ -640,6 +641,40 @@ void main() {
     await pump(tester);
     expect(find.text('News isn’t available right now'), findsOneWidget);
     expect(find.textContaining('Ask an admin'), findsOneWidget);
+  });
+
+  testWidgets('server without the News update: said at once, no retries', (
+    tester,
+  ) async {
+    // What the app gets when the online functions don't exist (PGRST202).
+    backend.failWith = CloudException('needs_update');
+    await pump(tester);
+    expect(find.textContaining('isn’t set up on the server yet'), findsOne);
+    expect(find.textContaining('Check your connection'), findsNothing);
+    // One call each; nothing is asked again in the background.
+    await tester.pump(const Duration(seconds: 30));
+    await tester.pumpAndSettle();
+    expect(backend.calls.where((c) => c.$1 == 'news_list'), hasLength(1));
+    expect(backend.calls.where((c) => c.$1 == 'news_highlights'), hasLength(1));
+    // "Try again" shows a refresh arrow, not a plus.
+    expect(
+      find.descendant(
+        of: find.widgetWithText(FilledButton, 'Try again'),
+        matching: find.byIcon(Icons.refresh),
+      ),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Try again'));
+    await tester.pumpAndSettle();
+    expect(backend.calls.where((c) => c.$1 == 'news_list'), hasLength(2));
+  });
+
+  test('network failures are retried twice; server answers never', () {
+    expect(newsRetry(0, Exception('socket')), const Duration(seconds: 2));
+    expect(newsRetry(1, Exception('socket')), isNotNull);
+    expect(newsRetry(2, Exception('socket')), isNull);
+    expect(newsRetry(0, CloudException('needs_update')), isNull);
+    expect(newsRetry(0, CloudException('not_allowed')), isNull);
   });
 
   testWidgets('news outlets: labelled, filterable, with a caution', (
