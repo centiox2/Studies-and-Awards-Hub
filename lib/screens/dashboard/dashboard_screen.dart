@@ -36,16 +36,20 @@ class DashboardScreen extends ConsumerWidget {
         : null;
     final money = revenue ? const _RevenuePanel() : null;
 
+    // Two columns on a wide screen, kept about the same height:
+    // applications and today, then the client graphs and the AI summary.
+    // Press and hold any card to move it.
     final cards = <BoardCard>[
       if (allowed.contains(AppTab.applications))
         const BoardCard('applications', _ApplicationsPanel()),
-      if (tracker)
-        const BoardCard('client-trend', _ClientTrendPanel(), column: 1),
-      if (ref.watch(aiSummaryAccessProvider.select(summaryAccessGranted)))
-        const BoardCard('ai', AiSummaryPreview(bottomPadding: 0), column: 2),
       if (allowed.contains(AppTab.todo) ||
           allowed.contains(AppTab.applications))
-        const BoardCard('todo', _TodayPanel(), column: 2),
+        const BoardCard('todo', _TodayPanel()),
+      if (tracker)
+        const BoardCard('client-trend', _ClientTrendPanel(), column: 1),
+      if (tracker) const BoardCard('client-mix', _MixPanel(), column: 1),
+      if (ref.watch(aiSummaryAccessProvider.select(summaryAccessGranted)))
+        const BoardCard('ai', AiSummaryPreview(bottomPadding: 0), column: 1),
     ];
     return SingleChildScrollView(
       key: const ValueKey('overview-page'),
@@ -95,6 +99,7 @@ class DashboardScreen extends ConsumerWidget {
                 CardBoard(
                   boardKey: 'overview',
                   minColumnWidth: 340,
+                  maxColumns: 2,
                   cards: cards,
                 ),
               ],
@@ -483,8 +488,9 @@ class _OverviewEmpty extends StatelessWidget {
   );
 }
 
-/// Money in: today and this month, then each day of this week as a bar,
-/// net of refunds.
+/// Money in: the month so far as the headline, today and this week as
+/// rows beneath, then each weekday of this week as a small column, net of
+/// refunds.
 class _RevenuePanel extends ConsumerWidget {
   const _RevenuePanel();
 
@@ -503,37 +509,76 @@ class _RevenuePanel extends ConsumerWidget {
       now.day.clamp(1, DateTime(now.year, now.month, 0).day),
     );
     final monday = WeekRepository.mondayOf(today);
+    final friday = monday.add(const Duration(days: 4));
     final month = ref.watch(revenueDaysProvider((first, today)));
     final last = ref.watch(revenueDaysProvider((lastFirst, lastSame)));
-    final week = ref.watch(revenueDaysProvider((monday, today)));
+    final week = ref.watch(
+      revenueDaysProvider((monday, today.isAfter(friday) ? today : friday)),
+    );
     final entries = ref.watch(revenueEntriesProvider(today));
     final monthCents = month.fold(0, (a, d) => a + d.totalCents);
     final lastCents = last.fold(0, (a, d) => a + d.totalCents);
     final todayCents = entries.fold(0, (a, e) => a + e.amountCents);
     final weekCents = week.fold(0, (a, d) => a + d.totalCents);
     final weekPayments = week.fold(0, (a, d) => a + d.count);
+    final monthPayments = month.fold(0, (a, d) => a + d.count);
+    final daysWithMoney = month.where((d) => d.entries > 0).length;
     final (delta, tone) = lastCents == 0
         ? (null, DeltaTone.neutral)
         : deltaVsLast(monthCents, lastCents, vs: 'same days last month');
-    final withMoney = [
+    final money = Dt.money(theme.brightness);
+    final weekdays = [
       for (final d in week)
-        if (d.entries > 0) d,
+        if (d.date.weekday <= DateTime.friday) d,
     ];
-    final without = [
-      for (final d in week)
-        if (d.entries == 0) d,
-    ];
-    final scale = withMoney.fold(
+    final scale = weekdays.fold(
       0,
       (m, d) => d.totalCents.abs() > m ? d.totalCents.abs() : m,
     );
-    final best = withMoney.isEmpty
-        ? null
-        : withMoney.reduce((a, b) => b.totalCents > a.totalCents ? b : a);
-    final money = Dt.money(theme.brightness);
-    void open() => ref.read(appActionsProvider).selectTab(AppTab.revenue);
-    final figure = Dt.tab(theme.textTheme.bodyMedium!);
-    final muted = theme.textTheme.bodyMedium?.copyWith(color: c.textMuted);
+    void open([DateTime? day]) {
+      if (day != null) ref.read(revenueDateProvider.notifier).set(day);
+      ref.read(appActionsProvider).selectTab(AppTab.revenue);
+    }
+
+    final muted = theme.textTheme.bodySmall?.copyWith(color: c.textMuted);
+    final figure = Dt.tab(theme.textTheme.bodyMedium!)
+        .copyWith(fontWeight: FontWeight.w600, color: c.text);
+    Widget row(String label, String value, {String? note, Key? key}) =>
+        Container(
+          key: key,
+          padding: const EdgeInsets.symmetric(vertical: 10),
+          decoration: BoxDecoration(
+            border: Border(top: BorderSide(color: c.borderSubtle)),
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      label,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: c.textSecondary,
+                      ),
+                    ),
+                    if (note != null) Text(note, style: muted),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 160),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerRight,
+                  child: Text(value, style: figure),
+                ),
+              ),
+            ],
+          ),
+        );
+
     return AppPanel(
       key: const ValueKey('overview-revenue'),
       title: 'Money in',
@@ -544,132 +589,206 @@ class _RevenuePanel extends ConsumerWidget {
         onPressed: open,
       ),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+        padding: const EdgeInsets.fromLTRB(20, 4, 20, 16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: FigureStat(
-                    label: 'Today',
-                    value: formatMoney(todayCents, currency),
-                    large: true,
-                  ),
-                ),
-                const SizedBox(width: 24),
-                Expanded(
-                  child: FigureStat(
-                    label: DateFormat('MMMM').format(now),
-                    value: formatMoney(monthCents, currency),
-                    large: true,
-                  ),
-                ),
-              ],
+            FigureStat(
+              label: '${DateFormat('MMMM').format(now)} so far',
+              value: formatMoney(monthCents, currency),
+              caption: delta,
+              tone: tone,
+              large: true,
             ),
-            if (delta != null) ...[
-              const SizedBox(height: 4),
-              Text(
-                delta,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: switch (tone) {
-                    DeltaTone.up => c.positiveFg,
-                    DeltaTone.down => c.negativeFg,
-                    DeltaTone.neutral => c.textMuted,
-                  },
-                ),
-              ),
-            ],
-            const SizedBox(height: 16),
-            Divider(height: 1, color: c.borderSubtle),
             const SizedBox(height: 14),
-            Text(
-              'THIS WEEK · ${formatMoney(weekCents, currency).toUpperCase()} · '
-              '$weekPayments ${weekPayments == 1 ? 'PAYMENT' : 'PAYMENTS'}',
-              style: microLabel(theme),
+            row(
+              'Today',
+              formatMoney(todayCents, currency),
+              note:
+                  '${entries.length} '
+                  '${entries.length == 1 ? 'payment' : 'payments'}',
+              key: const ValueKey('overview-revenue-today'),
             ),
-            const SizedBox(height: 4),
-            for (final d in withMoney)
-              InkWell(
-                key: ValueKey('overview-revenue-${d.date.weekday}'),
-                onTap: () {
-                  ref.read(revenueDateProvider.notifier).set(d.date);
-                  open();
-                },
-                child: Container(
-                  padding: const EdgeInsets.symmetric(vertical: 10),
-                  decoration: BoxDecoration(
-                    border: Border(bottom: BorderSide(color: c.borderSubtle)),
-                  ),
-                  child: Row(
-                    children: [
-                      SizedBox(
-                        width: 44,
-                        child: Text(
-                          DateFormat('EEE').format(d.date),
-                          style: muted,
-                        ),
-                      ),
-                      Expanded(
-                        child: ExcludeSemantics(
-                          child: LinearProgressIndicator(
-                            value: scale == 0 ? 0 : d.totalCents.abs() / scale,
-                            minHeight: 6,
-                            backgroundColor: c.track,
-                            color: d.totalCents < 0 ? c.negativeFg : money,
-                            borderRadius: BorderRadius.circular(3),
+            row(
+              'This week',
+              formatMoney(weekCents, currency),
+              note:
+                  '$weekPayments ${weekPayments == 1 ? 'payment' : 'payments'}',
+            ),
+            row(
+              'Per paying day',
+              daysWithMoney == 0
+                  ? '–'
+                  : formatMoney(monthCents ~/ daysWithMoney, currency),
+              note: '$monthPayments this month',
+            ),
+            const SizedBox(height: 12),
+            // This week, Monday to Friday: one column per day.
+            SizedBox(
+              height: 110,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  for (final d in weekdays)
+                    Expanded(
+                      child: InkWell(
+                        key: ValueKey('overview-revenue-${d.date.weekday}'),
+                        onTap: () => open(d.date),
+                        borderRadius: BorderRadius.circular(Dt.rSm),
+                        child: Tooltip(
+                          message:
+                              '${DateFormat('EEE d MMM').format(d.date)}: '
+                              '${formatMoney(d.totalCents, currency)}',
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 6),
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.end,
+                              children: [
+                                Expanded(
+                                  child: Align(
+                                    alignment: Alignment.bottomCenter,
+                                    child: FractionallySizedBox(
+                                      heightFactor: scale == 0
+                                          ? 0.04
+                                          : (d.totalCents.abs() / scale).clamp(
+                                              0.04,
+                                              1.0,
+                                            ),
+                                      widthFactor: 1,
+                                      child: DecoratedBox(
+                                        decoration: BoxDecoration(
+                                          color: d.entries == 0
+                                              ? c.track
+                                              : d.totalCents < 0
+                                              ? c.negativeFg
+                                              : money,
+                                          borderRadius: BorderRadius.circular(
+                                            3,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(height: 6),
+                                FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Text(
+                                    DateFormat('EEE').format(d.date),
+                                    style: DateUtils.isSameDay(d.date, today)
+                                        ? muted?.copyWith(
+                                            color: c.text,
+                                            fontWeight: FontWeight.w600,
+                                          )
+                                        : muted,
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                       ),
-                      const SizedBox(width: 16),
-                      Text(
-                        formatMoney(d.totalCents, currency),
-                        style: figure.copyWith(
-                          fontWeight: FontWeight.w600,
-                          color: d.totalCents < 0 ? c.negativeFg : c.text,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            if (without.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 10),
-                child: Row(
-                  children: [
-                    Flexible(
-                      child: Text(
-                        without
-                            .map((d) => DateFormat('EEE').format(d.date))
-                            .join(', '),
-                        style: muted,
-                      ),
                     ),
-                    const SizedBox(width: 16),
-                    Text('No payments', style: muted),
-                  ],
-                ),
-              ),
-            if (best != null && withMoney.length > 1) ...[
-              const SizedBox(height: 6),
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      'Best day: ${DateFormat('EEE d MMM').format(best.date)}',
-                      style: theme.textTheme.bodySmall,
-                    ),
-                  ),
-                  Text(
-                    formatMoney(best.totalCents, currency),
-                    style: Dt.tab(theme.textTheme.bodySmall!)
-                        .copyWith(fontWeight: FontWeight.w600, color: c.text),
-                  ),
                 ],
               ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// New against existing clients this week, as shares of the total.
+class _MixPanel extends ConsumerWidget {
+  const _MixPanel();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final c = context.clarity;
+    final data = ref.watch(currentWeekProvider);
+    final n = data?.totals.newClients ?? 0;
+    final e = data?.totals.existingClients ?? 0;
+    final total = n + e;
+    String share(int v) => total == 0 ? '–' : '${(v * 100 / total).round()}%';
+    Widget side(String label, int v, Color color) => Expanded(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 8,
+                height: 8,
+                decoration: BoxDecoration(
+                  color: color,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+              const SizedBox(width: 6),
+              Flexible(child: Text(label, style: theme.textTheme.bodySmall)),
             ],
+          ),
+          const SizedBox(height: 4),
+          Text(share(v), style: Dt.tab(theme.textTheme.headlineSmall!)),
+          Text(
+            '$v ${v == 1 ? 'client' : 'clients'}',
+            style: theme.textTheme.bodySmall?.copyWith(color: c.textMuted),
+          ),
+        ],
+      ),
+    );
+    return AppPanel(
+      key: const ValueKey('client-mix'),
+      title: 'Client mix',
+      compactHeader: true,
+      // Lined up with the "View all" text on the other cards.
+      trailingWidget: Padding(
+        padding: const EdgeInsets.only(right: 8),
+        child: Text(
+          'This week',
+          style: theme.textTheme.bodySmall?.copyWith(color: c.textMuted),
+        ),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 18),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            ExcludeSemantics(
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(3),
+                child: SizedBox(
+                  height: 8,
+                  child: total == 0
+                      ? ColoredBox(color: c.track)
+                      : Row(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            if (n > 0)
+                              Expanded(
+                                flex: n,
+                                child: ColoredBox(color: c.seriesNew),
+                              ),
+                            if (n > 0 && e > 0) const SizedBox(width: 2),
+                            if (e > 0)
+                              Expanded(
+                                flex: e,
+                                child: ColoredBox(color: c.seriesExisting),
+                              ),
+                          ],
+                        ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                side('New', n, c.seriesNew),
+                side('Existing', e, c.seriesExisting),
+              ],
+            ),
           ],
         ),
       ),
