@@ -4,9 +4,13 @@ import 'package:intl/intl.dart';
 import '../design/app_theme.dart';
 import 'motion.dart';
 
-/// A Clarity card with a header: title (16/600) and an optional subtitle on
-/// the left, a caption or legend on the right, a subtle line below. The
-/// app's standard container.
+/// A card's look: the usual surface, or the gold-tinted notice used for
+/// AI output and insights.
+enum PanelTone { normal, notice }
+
+/// A Clarity card with a header: title (14/600) and an optional subtitle on
+/// the left, a caption, legend or link on the right, flowing straight into
+/// the content (no rule under it). The app's standard container.
 class AppPanel extends StatelessWidget {
   const AppPanel({
     super.key,
@@ -17,6 +21,7 @@ class AppPanel extends StatelessWidget {
     this.trailing,
     this.trailingWidget,
     this.compactHeader = false,
+    this.tone = PanelTone.normal,
   });
 
   final String title;
@@ -35,29 +40,32 @@ class AppPanel extends StatelessWidget {
   /// Keep short headings and a single icon action on one row.
   final bool compactHeader;
 
+  /// [PanelTone.notice]: gold-tinted surface and a gold title.
+  final PanelTone tone;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final c = context.clarity;
+    final notice = tone == PanelTone.notice;
     return FadeSlideIn(
       child: Container(
         clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(
-          color: c.surface,
-          border: Border.all(color: c.border),
+          color: notice ? c.noticeBg : c.surface,
+          border: Border.all(color: notice ? c.noticeBorder : c.border),
           borderRadius: BorderRadius.circular(Dt.rMd),
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Container(
-              padding: EdgeInsets.symmetric(
-                horizontal: Dt.s20,
-                vertical: compactHeader ? Dt.s8 : Dt.s12,
-              ),
-              decoration: BoxDecoration(
-                border: Border(bottom: BorderSide(color: c.borderSubtle)),
+            Padding(
+              padding: EdgeInsets.fromLTRB(
+                Dt.s20,
+                compactHeader ? Dt.s12 : Dt.s16,
+                compactHeader ? Dt.s12 : Dt.s20,
+                0,
               ),
               child: LayoutBuilder(
                 builder: (context, constraints) {
@@ -67,7 +75,12 @@ class AppPanel extends StatelessWidget {
                     children: [
                       Semantics(
                         header: true,
-                        child: Text(title, style: theme.textTheme.titleMedium),
+                        child: Text(
+                          title,
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            color: notice ? c.noticeFg : null,
+                          ),
+                        ),
                       ),
                       if (subtitle != null) ...[
                         const SizedBox(height: 4),
@@ -101,7 +114,17 @@ class AppPanel extends StatelessWidget {
                         Expanded(child: heading),
                         if (trailingWidget != null) ...[
                           const SizedBox(width: 12),
-                          trailingWidget!,
+                          // Shrinks rather than overflowing on a phone.
+                          ConstrainedBox(
+                            constraints: BoxConstraints(
+                              maxWidth: constraints.maxWidth * 0.6,
+                            ),
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.centerRight,
+                              child: trailingWidget!,
+                            ),
+                          ),
                         ],
                       ],
                     );
@@ -215,6 +238,8 @@ class StackedDayChart extends StatelessWidget {
     required this.days,
     this.height = 180,
     this.byWeek = false,
+    this.columnDividers = false,
+    this.padding = const EdgeInsets.fromLTRB(20, 20, 20, 12),
   });
 
   final List<ChartDay> days;
@@ -223,20 +248,9 @@ class StackedDayChart extends StatelessWidget {
   final double height;
   final bool byWeek;
 
-  /// A round axis top for [max] with four equal steps of 1, 2 or 5 × 10ⁿ
-  /// (17 → 20, 43 → 80, 120 → 200).
-  static int niceTop(int max) {
-    if (max <= 0) return 20;
-    final raw = max / 4;
-    var unit = 1;
-    while (unit * 10 <= raw) {
-      unit *= 10;
-    }
-    for (final m in [1, 2, 5, 10]) {
-      if (unit * m >= raw) return unit * m * 4;
-    }
-    return unit * 40;
-  }
+  /// A hairline between the columns (the Overview's week).
+  final bool columnDividers;
+  final EdgeInsetsGeometry padding;
 
   @override
   Widget build(BuildContext context) {
@@ -244,7 +258,8 @@ class StackedDayChart extends StatelessWidget {
     final c = context.clarity;
     final now = DateTime.now();
     final max = days.fold<int>(0, (m, d) => d.total > m ? d.total : m);
-    final top = niceTop(max);
+    // The tallest bar fills the plot; its total sits above it.
+    final top = max <= 0 ? 1 : max;
     final dense = days.length > 7;
     const totalH = 20.0;
     final plotH = height;
@@ -277,7 +292,10 @@ class StackedDayChart extends StatelessWidget {
           waitDuration: const Duration(milliseconds: 150),
           child: LayoutBuilder(
             builder: (context, box) {
-              final barW = (box.maxWidth * 0.44).clamp(4.0, 48.0);
+              final barW = (box.maxWidth * (dense ? 0.64 : 0.56)).clamp(
+                4.0,
+                96.0,
+              );
               return Column(
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
@@ -288,7 +306,7 @@ class StackedDayChart extends StatelessWidget {
                         '${d.total}',
                         style: Dt.tab(theme.textTheme.labelSmall!).copyWith(
                           fontWeight: FontWeight.w600,
-                          color: c.textSecondary,
+                          color: c.text,
                           fontSize: dense ? 10.5 : 12,
                         ),
                       ),
@@ -321,60 +339,56 @@ class StackedDayChart extends StatelessWidget {
       );
     }
 
-    final axisW = dense ? 24.0 : 28.0;
+    // No value axis: each bar carries its own total. Faint guides at a
+    // third and two thirds of the height, and, with [columnDividers], a
+    // hairline between the days.
     return Semantics(
       label:
           'Clients per ${byWeek ? 'week' : 'day'}: '
           '${[for (final d in days)
             if (d.total > 0) '${dateFormat.format(d.date)} ${d.newClients} new and ${d.existingClients} existing'].join(', ')}',
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
+        padding: padding,
         child: Column(
           children: [
             SizedBox(
               height: plotH + totalH,
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
+              child: Stack(
                 children: [
-                  // Y-axis: 0, ¼, ½, ¾, top.
-                  SizedBox(
-                    width: axisW,
-                    child: Stack(
-                      clipBehavior: Clip.none,
+                  for (final q in const [1, 2])
+                    Positioned(
+                      left: 0,
+                      right: 0,
+                      bottom: plotH * q / 3,
+                      child: Container(height: 1, color: c.gridline),
+                    ),
+                  if (columnDividers)
+                    Row(
                       children: [
-                        for (var q = 0; q <= 4; q++)
-                          Positioned(
-                            right: 6,
-                            bottom: plotH * q / 4 - 7,
-                            child: Text('${top * q ~/ 4}', style: small),
+                        for (var i = 0; i < days.length; i++)
+                          Expanded(
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                border: Border(
+                                  left: i == 0
+                                      ? BorderSide.none
+                                      : BorderSide(color: c.gridline),
+                                ),
+                              ),
+                              child: const SizedBox.expand(),
+                            ),
                           ),
                       ],
                     ),
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    child: Container(height: 1, color: c.borderStrong),
                   ),
-                  Expanded(
-                    child: Stack(
-                      children: [
-                        for (var q = 1; q <= 4; q++)
-                          Positioned(
-                            left: 0,
-                            right: 0,
-                            bottom: plotH * q / 4,
-                            child: Container(height: 1, color: c.gridline),
-                          ),
-                        Positioned(
-                          left: 0,
-                          right: 0,
-                          bottom: 0,
-                          child: Container(height: 1, color: c.borderStrong),
-                        ),
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.end,
-                          children: [
-                            for (final (i, d) in days.indexed) column(i, d),
-                          ],
-                        ),
-                      ],
-                    ),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [for (final (i, d) in days.indexed) column(i, d)],
                   ),
                 ],
               ),
@@ -382,7 +396,6 @@ class StackedDayChart extends StatelessWidget {
             const SizedBox(height: 8),
             Row(
               children: [
-                SizedBox(width: axisW),
                 for (final d in days)
                   Expanded(
                     child: Center(
