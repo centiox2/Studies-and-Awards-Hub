@@ -10,6 +10,8 @@ import '../../services/news_service.dart';
 import '../../state/app_state.dart';
 import '../../widgets/clarity.dart';
 import '../../widgets/empty_state.dart';
+import 'country_flag.dart';
+import 'news_highlights.dart';
 import 'news_pictures.dart';
 import 'news_reader_screen.dart';
 import 'news_sources_screen.dart';
@@ -138,7 +140,13 @@ class _NewsScreenState extends ConsumerState<NewsScreen> {
           PopupMenuItem(
             key: ValueKey('news-country-${country.id}'),
             value: country.id,
-            child: Text(country.label),
+            child: Row(
+              children: [
+                CountryFlag(country, height: 13),
+                const SizedBox(width: 10),
+                Text(country.label),
+              ],
+            ),
           ),
       ],
       child: Container(
@@ -380,7 +388,7 @@ class _NewsScreenState extends ConsumerState<NewsScreen> {
                   ),
                   const SizedBox(height: 16),
                   filters,
-                  if (query.isDefault) const _Highlights(),
+                  if (query.isDefault) const NewsHighlights(),
                   const SizedBox(height: 16),
                   body,
                 ],
@@ -394,113 +402,6 @@ class _NewsScreenState extends ConsumerState<NewsScreen> {
 }
 
 String _date(DateTime d) => DateFormat('d MMM yyyy').format(d);
-
-/// Featured and recent important changes, above the list.
-class _Highlights extends ConsumerWidget {
-  const _Highlights();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final items = ref.watch(newsHighlightsProvider).value ?? const [];
-    if (items.isEmpty) return const SizedBox.shrink();
-    final theme = Theme.of(context);
-    final c = context.clarity;
-    return Padding(
-      padding: const EdgeInsets.only(top: 18),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text('IMPORTANT CHANGES', style: microLabel(theme)),
-          const SizedBox(height: 10),
-          LayoutBuilder(
-            builder: (context, box) {
-              final cols = box.maxWidth >= 900
-                  ? 3
-                  : box.maxWidth >= 560
-                  ? 2
-                  : 1;
-              final shown = items.take(cols == 1 ? 2 : cols).toList();
-              final cardWidth = (box.maxWidth - Dt.gap * (cols - 1)) / cols;
-              return Wrap(
-                spacing: Dt.gap,
-                runSpacing: Dt.gap,
-                children: [
-                  for (final a in shown)
-                    SizedBox(
-                      width: cardWidth,
-                      child: Material(
-                        clipBehavior: Clip.antiAlias,
-                        color: a.featured ? c.noticeBg : c.surface,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(Dt.rMd),
-                          side: BorderSide(
-                            color: a.featured ? c.noticeBorder : c.border,
-                          ),
-                        ),
-                        child: InkWell(
-                          key: ValueKey('news-highlight-${a.id}'),
-                          borderRadius: BorderRadius.circular(Dt.rMd),
-                          onTap: () => showNewsArticle(context, a),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              NewsPicture(
-                                article: a,
-                                width: cardWidth,
-                                height: cols == 1 ? 120 : 128,
-                                borderRadius: BorderRadius.zero,
-                              ),
-                              Padding(
-                                padding: const EdgeInsets.all(16),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Wrap(
-                                      spacing: 6,
-                                      runSpacing: 6,
-                                      children: [
-                                        if (a.featured)
-                                          const StatusPill(
-                                            'Featured',
-                                            tone: PillTone.accent,
-                                          ),
-                                        if (a.status != null) _StatusPill(a),
-                                      ],
-                                    ),
-                                    const SizedBox(height: 8),
-                                    Text(
-                                      a.title,
-                                      maxLines: 3,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: theme.textTheme.titleSmall,
-                                    ),
-                                    const SizedBox(height: 6),
-                                    _Byline(
-                                      a,
-                                      parts: [
-                                        a.country?.label ?? '',
-                                        _date(a.publishedAt),
-                                        if (a.effectiveDate != null)
-                                          'From ${_date(a.effectiveDate!)}',
-                                      ],
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                ],
-              );
-            },
-          ),
-        ],
-      ),
-    );
-  }
-}
 
 class _StatusPill extends StatelessWidget {
   const _StatusPill(this.article);
@@ -632,7 +533,25 @@ class _Byline extends StatelessWidget {
                 ),
               ),
             ),
-          TextSpan(text: parts.where((s) => s.isNotEmpty).join(' · ')),
+          ...() {
+            // The country's flag goes just before its name.
+            final shown = parts.where((s) => s.isNotEmpty).toList();
+            final country = article.country;
+            return [
+              for (var i = 0; i < shown.length; i++) ...[
+                if (i > 0) const TextSpan(text: ' · '),
+                if (country != null && shown[i] == country.label)
+                  WidgetSpan(
+                    alignment: PlaceholderAlignment.middle,
+                    child: Padding(
+                      padding: const EdgeInsets.only(right: 4),
+                      child: CountryFlag(country, height: 10),
+                    ),
+                  ),
+                TextSpan(text: shown[i]),
+              ],
+            ];
+          }(),
         ],
       ),
       style: theme.textTheme.bodySmall?.copyWith(

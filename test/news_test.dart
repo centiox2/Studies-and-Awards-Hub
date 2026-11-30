@@ -3,6 +3,8 @@ import 'dart:typed_data';
 
 import 'package:client_tracker/database/database.dart';
 import 'package:client_tracker/design/app_theme.dart';
+import 'package:client_tracker/screens/news/country_flag.dart';
+import 'package:client_tracker/screens/news/news_highlights.dart';
 import 'package:client_tracker/screens/news/news_pictures.dart';
 import 'package:client_tracker/screens/news/news_reader_screen.dart';
 import 'package:client_tracker/screens/news/news_screen.dart';
@@ -11,6 +13,7 @@ import 'package:client_tracker/services/cloud/cloud_api.dart';
 import 'package:client_tracker/services/news_reader.dart';
 import 'package:client_tracker/services/news_service.dart';
 import 'package:client_tracker/state/app_state.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -134,6 +137,7 @@ class FakeNewsBackend {
     String? effective,
     bool featured = false,
     bool important = false,
+    bool breaking = false,
     String day = '2026-11-20',
     String? image,
     String? logo,
@@ -158,6 +162,8 @@ class FakeNewsBackend {
     'featured': featured,
     'image_url': image,
     'source_logo': logo,
+    // Only the fake reads this: the server works it out.
+    '_breaking': breaking,
   };
 
   Future<Object?> call(String name, [Map<String, Object?>? params]) async {
@@ -212,11 +218,21 @@ class FakeNewsBackend {
           'more': rows.length > limit,
         };
       case 'news_highlights':
+        String? why(Map<String, dynamic> a) => a['featured'] == true
+            ? 'featured'
+            : a['important'] == true
+            ? 'important'
+            : a['_breaking'] == true
+            ? 'breaking'
+            : null;
+        const rank = {'featured': 0, 'important': 1, 'breaking': 2};
         return [
           for (final a in articles)
-            if (a['featured'] == true || a['important'] == true)
-              {...a, 'saved': saved.contains(a['id'])},
-        ];
+            if (why(a) != null)
+              {...a, 'saved': saved.contains(a['id']), 'highlight': why(a)},
+        ]..sort(
+          (a, b) => rank[a['highlight']]!.compareTo(rank[b['highlight']]!),
+        );
       case 'news_bookmark':
         final id = p['p_article'] as int;
         p['p_saved'] == true ? saved.add(id) : saved.remove(id);
@@ -489,8 +505,167 @@ void main() {
     expect(find.textContaining('From 1 Jul 2027'), findsWidgets);
     // The important change is highlighted above the list.
     expect(find.byKey(const ValueKey('news-highlight-1')), findsOneWidget);
-    expect(find.text('IMPORTANT CHANGES'), findsOneWidget);
+    expect(find.text('IMPORTANT & BREAKING'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('news-highlight-reason-important')),
+      findsOneWidget,
+    );
+    // Its country's flag, in the list and on the card.
+    expect(find.byKey(const ValueKey('news-flag-uk')), findsWidgets);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('highlights: a slideshow of featured, important and breaking', (
+    tester,
+  ) async {
+    backend.articles = [
+      FakeNewsBackend.article(
+        1,
+        title: 'Australia adds onshore charge for student visa applicants',
+        country: 'australia',
+        kind: 'news',
+        source: 'The PIE News',
+        categories: ['student_visas', 'visa_fees'],
+        breaking: true,
+        day: '2026-11-30',
+      ),
+      FakeNewsBackend.article(
+        2,
+        title: 'Student visa financial requirement to rise',
+        important: true,
+        day: '2026-11-28',
+      ),
+      FakeNewsBackend.article(
+        3,
+        title: 'Agent quality framework',
+        featured: true,
+        country: 'canada',
+        day: '2026-11-20',
+      ),
+      FakeNewsBackend.article(4, title: 'Not highlighted', day: '2026-11-29'),
+    ];
+    await pump(tester);
+    Finder slide(int id) => find.byKey(ValueKey('news-highlight-$id'));
+    Finder visible(int id) => find.descendant(
+      of: find.byKey(const ValueKey('news-highlight-pages')),
+      matching: slide(id),
+    );
+    String position() => tester
+        .widget<Text>(find.byKey(const ValueKey('news-highlight-position')))
+        .data!;
+
+    // Featured first, then important, then breaking; one at a time.
+    expect(position(), '1 of 3');
+    expect(visible(3).hitTestable(), findsOneWidget);
+    expect(slide(4), findsNothing);
+    expect(
+      find.byKey(const ValueKey('news-highlight-reason-featured')),
+      findsOneWidget,
+    );
+
+    // The arrows step through, and wrap round.
+    await tester.tap(find.byKey(const ValueKey('news-highlight-next')));
+    await tester.pumpAndSettle();
+    expect(position(), '2 of 3');
+    expect(visible(2).hitTestable(), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('news-highlight-prev')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('news-highlight-prev')));
+    await tester.pumpAndSettle();
+    expect(position(), '3 of 3');
+    expect(visible(1).hitTestable(), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('news-highlight-reason-breaking')),
+      findsOneWidget,
+    );
+    expect(find.byKey(const ValueKey('news-flag-australia')), findsWidgets);
+
+    // A dot jumps straight to its story.
+    await tester.tap(find.byKey(const ValueKey('news-highlight-dot-1')));
+    await tester.pumpAndSettle();
+    expect(position(), '2 of 3');
+
+    // It moves on by itself...
+    await tester.pump(highlightInterval);
+    await tester.pumpAndSettle();
+    expect(position(), '3 of 3');
+    // ...but not while the pointer is over it.
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: tester.getCenter(visible(1)));
+    await tester.pump();
+    await tester.pump(highlightInterval * 2);
+    await tester.pumpAndSettle();
+    expect(position(), '3 of 3');
+    await mouse.moveTo(Offset.zero);
+    await tester.pump(highlightInterval);
+    await tester.pumpAndSettle();
+    expect(position(), '1 of 3');
+    await mouse.removePointer();
+
+    // A swipe works too, and a tap opens the story.
+    await tester.fling(visible(3), const Offset(-400, 0), 1500);
+    await tester.pumpAndSettle();
+    expect(position(), '2 of 3');
+    await tester.tap(visible(2));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('news-open')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('highlights stay still when the system asks for less motion', (
+    tester,
+  ) async {
+    backend.articles = [
+      FakeNewsBackend.article(1, important: true, day: '2026-11-29'),
+      FakeNewsBackend.article(2, featured: true, day: '2026-11-28'),
+    ];
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    await pump(tester);
+    String position() => tester
+        .widget<Text>(find.byKey(const ValueKey('news-highlight-position')))
+        .data!;
+    expect(position(), '1 of 2');
+    await tester.pump(highlightInterval * 3);
+    await tester.pumpAndSettle();
+    expect(position(), '1 of 2');
+    // The arrows still work.
+    await tester.tap(find.byKey(const ValueKey('news-highlight-next')));
+    await tester.pumpAndSettle();
+    expect(position(), '2 of 2');
+  });
+
+  testWidgets('flags for every country, and no United States', (
+    tester,
+  ) async {
+    expect(NewsCountry.of('usa'), isNull);
+    expect(NewsCountry.values.map((c) => c.id), isNot(contains('usa')));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Wrap(
+            key: const ValueKey('flag-sheet'),
+            spacing: 12,
+            runSpacing: 12,
+            children: [
+              for (final c in NewsCountry.values) CountryFlag(c, height: 40),
+            ],
+          ),
+        ),
+      ),
+    );
+    for (final c in NewsCountry.values) {
+      expect(find.byKey(ValueKey('news-flag-${c.id}')), findsOneWidget);
+      expect(find.bySemanticsLabel('${c.label} flag'), findsOneWidget);
+    }
+    expect(tester.takeException(), isNull);
+    if (Platform.environment['UI_REVIEW_CAPTURE'] == '1') {
+      await expectLater(
+        find.byKey(const ValueKey('flag-sheet')),
+        matchesGoldenFile('../tool/shots/review/news-flags.png'),
+      );
+    }
   });
 
   testWidgets('search, country and topic go to the server', (tester) async {
@@ -994,8 +1169,8 @@ void main() {
         ),
         FakeNewsBackend.article(
           3,
-          title: 'USCIS announces FY 2027 inflation increase for certain fees',
-          country: 'usa',
+          title: 'IRCC increases study permit application fee',
+          country: 'canada',
           categories: ['visa_fees'],
           status: 'announced',
           important: true,
