@@ -1,11 +1,12 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:client_tracker/database/app_database_io.dart';
 import 'package:client_tracker/database/database.dart';
 import 'package:client_tracker/repositories/client_count_repository.dart';
 import 'package:client_tracker/repositories/staff_repository.dart';
 import 'package:client_tracker/repositories/time_off_repository.dart';
 import 'package:client_tracker/repositories/week_repository.dart';
 import 'package:client_tracker/services/statistics_service.dart';
+
+import 'test_helpers.dart';
 
 /// Data-layer tests for the time-off feature: marks hide numbers from every
 /// statistic but never delete them, and un-marking restores them.
@@ -16,7 +17,7 @@ void main() {
   late TimeOffRepository timeOff;
 
   setUp(() {
-    db = openInMemoryDatabase();
+    db = openWorkspaceTestDatabase();
     weeks = WeekRepository(db);
     counts = ClientCountRepository(db);
     timeOff = TimeOffRepository(db);

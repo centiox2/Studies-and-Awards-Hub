@@ -14,7 +14,6 @@ import 'package:client_tracker/services/ai_summary_service.dart';
 import 'package:client_tracker/services/todo_service.dart';
 import 'package:client_tracker/screens/daily_reports/report_editor.dart'
     show TaskMode, TaskModeToggle, UrgencyPill;
-import 'package:client_tracker/database/app_database_io.dart';
 import 'package:client_tracker/database/database.dart';
 import 'package:client_tracker/repositories/auth_repository.dart';
 import 'package:client_tracker/repositories/client_count_repository.dart';
@@ -26,6 +25,8 @@ import 'package:client_tracker/services/cloud/supabase_cloud_api.dart';
 import 'package:client_tracker/services/cloud/sync_engine.dart';
 import 'package:client_tracker/state/app_state.dart';
 import 'package:client_tracker/state/cloud_sync.dart';
+
+import 'test_helpers.dart';
 
 /// An in-memory stand-in for the Supabase functions (same rules: anyone
 /// reads, a token is needed to write, the first password claims).
@@ -1293,8 +1294,8 @@ void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues({});
     AuthRepository.iterationsForTests = 10;
-    admin = openInMemoryDatabase();
-    boss = openInMemoryDatabase();
+    admin = openWorkspaceTestDatabase();
+    boss = openWorkspaceTestDatabase();
     cloud = FakeCloud();
   });
   tearDown(() {
@@ -1448,7 +1449,7 @@ void main() {
     final a = SyncEngine(admin, cloud);
     WeekRepository(admin).createWeekFor(DateTime(2026, 10, 12));
     await a.pull(token: token, readToken: token);
-    final other = openInMemoryDatabase();
+    final other = openWorkspaceTestDatabase();
     addTearDown(other.close);
     WeekRepository(other).createWeekFor(DateTime(2026, 9, 7));
     WeekRepository(other).createWeekFor(DateTime(2026, 9, 14));

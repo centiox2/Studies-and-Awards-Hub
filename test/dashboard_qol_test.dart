@@ -3,7 +3,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:client_tracker/app.dart';
-import 'package:client_tracker/database/app_database_io.dart';
 import 'package:client_tracker/database/database.dart';
 import 'package:client_tracker/repositories/application_repository.dart';
 import 'package:client_tracker/repositories/client_count_repository.dart';
@@ -15,6 +14,7 @@ import 'package:client_tracker/state/app_state.dart';
 
 import 'test_helpers.dart';
 
+import 'package:client_tracker/widgets/clarity.dart';
 import 'package:client_tracker/widgets/panels.dart';
 
 import 'package:client_tracker/widgets/week_label.dart';
@@ -23,7 +23,7 @@ import 'package:client_tracker/widgets/week_label.dart';
 void main() {
   late AppDatabase db;
 
-  setUp(() => db = openInMemoryDatabase());
+  setUp(() => db = openWorkspaceTestDatabase());
   tearDown(() => db.close());
 
   Future<void> pumpApp(WidgetTester tester) async {
@@ -232,7 +232,10 @@ void main() {
         findsOneWidget,
       );
       expect(find.byKey(const ValueKey('overview-open-todo')), findsOneWidget);
-      expect(find.byKey(const ValueKey('client-mix')), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('overview-client-trend')),
+        findsOneWidget,
+      );
       expect(
         find.descendant(
           of: find.byKey(const ValueKey('overview-week')),
@@ -274,12 +277,14 @@ void main() {
     final currency = ProviderScope.containerOf(
       tester.element(find.byType(ClientTrackerApp)),
     ).read(currencyProvider);
+    // Money in: today's refund shows as today's figure and as today's
+    // row in the week.
     expect(
-      inPanel('revenue-trend', find.text(formatMoney(5000, currency))),
-      findsOneWidget,
+      inPanel('revenue', find.text(formatMoney(-2500, currency))),
+      findsWidgets,
     );
     expect(
-      inPanel('revenue-trend', find.text(formatMoney(-2500, currency))),
+      find.byKey(ValueKey('overview-revenue-${now.weekday}')),
       findsOneWidget,
     );
     expect(
@@ -301,7 +306,12 @@ void main() {
     final week = WeekRepository(db).createWeekFor(DateTime.now());
     saveMonday(week.id, newClients: 12);
     await pumpApp(tester);
-    expect(find.textContaining(' / day'), findsOneWidget);
+    final perDay = tester.widget<FigureStat>(
+      find.byWidgetPredicate((w) => w is FigureStat && w.label == 'Per day'),
+    );
+    // Twelve clients over the working days entered so far.
+    expect(double.parse(perDay.value), greaterThan(0));
+    expect(find.textContaining('days entered'), findsOneWidget);
   });
 
   testWidgets('week picker switches the tracker week', (tester) async {

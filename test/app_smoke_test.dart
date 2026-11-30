@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:client_tracker/app.dart';
-import 'package:client_tracker/database/app_database_io.dart';
 import 'package:client_tracker/database/database.dart';
 import 'package:client_tracker/repositories/week_repository.dart';
 import 'package:client_tracker/state/app_state.dart';
@@ -15,7 +14,7 @@ void main() {
   late AppDatabase db;
 
   setUp(() {
-    db = openInMemoryDatabase();
+    db = openWorkspaceTestDatabase();
   });
 
   tearDown(() => db.close());
@@ -45,10 +44,11 @@ void main() {
   testWidgets('dashboard shows week stats and staff count on first launch', (
     tester,
   ) async {
+    WeekRepository(db).createWeekFor(DateTime.now());
     await pumpApp(tester);
 
-    expect(find.text('New clients'), findsWidgets);
-    expect(find.text('Total clients'), findsOneWidget);
+    expect(find.byKey(const ValueKey('overview-total')), findsOneWidget);
+    expect(find.text('New'), findsWidgets);
     expect(find.text('Clients this month'), findsNothing);
     expect(find.text('Active staff'), findsOneWidget);
   });
@@ -72,7 +72,7 @@ void main() {
     }
     expect(find.text('Staff performance'), findsNothing);
     expect(find.text('Recent weeks'), findsNothing);
-    expect(find.byKey(const ValueKey('client-mix')), findsOneWidget);
+    expect(find.byKey(const ValueKey('overview-client-trend')), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -92,7 +92,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.textContaining('No week yet'), findsNothing);
-    expect(find.text('Total clients'), findsOneWidget);
+    expect(find.byKey(const ValueKey('overview-total')), findsOneWidget);
   });
 
   testWidgets('New week dialog lists Mon–Fri and creates the week', (
@@ -118,7 +118,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(WeekRepository(db).getAllWeeks(), hasLength(1));
-    expect(find.byKey(const ValueKey('week-summary')), findsOneWidget);
+    expect(find.byKey(const ValueKey('week-total')), findsOneWidget);
   });
 
   testWidgets('tracker board: typing a number updates totals instantly', (
@@ -146,14 +146,13 @@ void main() {
     await tester.enterText(allFields.at(joyIndex * 10), '7');
     await tester.pumpAndSettle();
 
-    // The compact summary line under the stat strip must now show 7 new.
-    final summary = tester
-        .widget<Text>(find.byKey(const ValueKey('week-summary')))
-        .textSpan!
-        .toPlainText();
+    // The week's total at the foot of the board must now read 7.
     expect(
-      summary.startsWith('7 new'),
-      isTrue,
+      find.descendant(
+        of: find.byKey(const ValueKey('week-total')),
+        matching: find.text('7'),
+      ),
+      findsOneWidget,
       reason: 'weekly totals must update instantly',
     );
 

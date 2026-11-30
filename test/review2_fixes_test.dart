@@ -3,7 +3,6 @@ import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:client_tracker/database/app_database_io.dart';
 import 'package:client_tracker/database/database.dart';
 import 'package:client_tracker/models/app_user.dart';
 import 'package:client_tracker/models/text_clip.dart';
@@ -18,11 +17,13 @@ import 'package:client_tracker/screens/weekly_tracker/weekly_tracker_screen.dart
     show isoWeekNumber;
 import 'package:client_tracker/services/cloud/connection_error.dart';
 
+import 'test_helpers.dart';
+
 /// Fixes from the second code review.
 void main() {
   late AppDatabase db;
   setUpAll(() => AuthRepository.iterationsForTests = 10);
-  setUp(() => db = openInMemoryDatabase());
+  setUp(() => db = openWorkspaceTestDatabase());
   tearDown(() => db.close());
 
   group('passwords', () {

@@ -6,7 +6,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:client_tracker/app.dart';
-import 'package:client_tracker/database/app_database_io.dart';
 import 'package:client_tracker/database/database.dart';
 import 'package:client_tracker/repositories/application_repository.dart';
 import 'package:client_tracker/repositories/client_count_repository.dart';
@@ -27,7 +26,7 @@ import 'test_helpers.dart';
 void main() {
   late AppDatabase db;
 
-  setUp(() => db = openInMemoryDatabase());
+  setUp(() => db = openWorkspaceTestDatabase());
   tearDown(() => db.close());
 
   int staffId(String name) =>
@@ -289,19 +288,19 @@ void main() {
           )
           .first,
     );
-    expect(at('todo').dx, greaterThan(at('week').dx));
+    expect(at('todo').dx, greaterThan(at('applications').dx));
 
     // Tests run as Android: press and hold, then drag.
     final gesture = await tester.startGesture(at('todo'));
     await tester.pump(const Duration(milliseconds: 700));
     await gesture.moveBy(const Offset(20, 0));
     await tester.pump();
-    await gesture.moveTo(at('week'));
+    await gesture.moveTo(at('applications'));
     await tester.pump();
     await gesture.up();
     await tester.pumpAndSettle();
 
-    expect(at('todo').dy, lessThan(at('week').dy));
+    expect(at('todo').dy, lessThan(at('applications').dy));
     final saved = db.raw.select(
       "SELECT v FROM sync_state WHERE k = 'ui.board.overview.3';",
     );
@@ -313,7 +312,7 @@ void main() {
     container.read(uiPrefProvider).clearPrefix(CardBoard.prefPrefix);
     container.read(cardOrderVersionProvider.notifier).bump();
     await tester.pumpAndSettle();
-    expect(at('todo').dx, greaterThan(at('week').dx));
+    expect(at('todo').dx, greaterThan(at('applications').dx));
   });
 
   testWidgets('phone bottom bar: Applications where Daily reports was', (
@@ -364,12 +363,12 @@ void main() {
     final lifted = find.byKey(const ValueKey('board-lifted'));
 
     // A click is a click: it never lifts the card, and the card's own
-    // action runs (this one opens the weekly tracker).
+    // action runs (this one opens the to-do list).
     final container = ProviderScope.containerOf(
       tester.element(find.byType(ClientTrackerApp)),
     );
     final click = await tester.startGesture(
-      at('todo'),
+      tester.getCenter(find.text('To-do list')),
       kind: PointerDeviceKind.mouse,
     );
     await tester.pump(const Duration(milliseconds: 60));
@@ -388,7 +387,7 @@ void main() {
     );
     await gesture.moveBy(const Offset(30, 0));
     await tester.pump();
-    await gesture.moveTo(at('week'));
+    await gesture.moveTo(at('applications'));
     await tester.pump();
     expect(lifted, findsNothing);
     await gesture.up();
@@ -407,12 +406,12 @@ void main() {
     final outline =
         tester.widget<DecoratedBox>(lifted).decoration as BoxDecoration;
     expect((outline.border! as Border).top.color, Colors.white);
-    await gesture.moveTo(at('week'));
+    await gesture.moveTo(at('applications'));
     await tester.pump();
     await gesture.up();
     await tester.pumpAndSettle();
     expect(lifted, findsNothing);
-    expect(at('todo').dy, lessThan(at('week').dy));
+    expect(at('todo').dy, lessThan(at('applications').dy));
   }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 
   for (final size in const [Size(390, 844), Size(820, 1180)]) {

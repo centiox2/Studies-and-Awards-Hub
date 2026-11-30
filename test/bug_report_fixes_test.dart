@@ -19,6 +19,8 @@ import 'package:client_tracker/services/payment_text_parser.dart';
 import 'package:client_tracker/services/revenue_export.dart';
 import 'package:client_tracker/widgets/numeric_field.dart';
 
+import 'test_helpers.dart';
+
 const _airtel =
     'Ksh.1500 received from JOHN DOE 0700000002 on 3/11/26 at 2:15 PM via '
     'Airtel Money. New balance Ksh. 3,000.';
@@ -32,7 +34,7 @@ const _bank =
 
 void main() {
   late AppDatabase db;
-  setUp(() => db = openInMemoryDatabase());
+  setUp(() => db = openWorkspaceTestDatabase());
   tearDown(() => db.close());
 
   group('1 & 11: several messages in one paste', () {

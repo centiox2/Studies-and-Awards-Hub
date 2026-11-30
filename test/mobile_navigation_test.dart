@@ -1,5 +1,4 @@
 import 'package:client_tracker/app.dart';
-import 'package:client_tracker/database/app_database_io.dart';
 import 'package:client_tracker/state/app_state.dart';
 import 'package:client_tracker/state/mobile_navigation.dart';
 import 'package:flutter/material.dart';
@@ -7,6 +6,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'test_helpers.dart';
 
 class _Person extends CurrentUserNotifier {
   _Person(this.user);
@@ -32,7 +33,7 @@ void main() {
   late ProviderContainer container;
   setUp(() {
     SharedPreferences.setMockInitialValues({});
-    final db = openInMemoryDatabase();
+    final db = openWorkspaceTestDatabase();
     addTearDown(db.close);
     container = ProviderContainer(
       overrides: [

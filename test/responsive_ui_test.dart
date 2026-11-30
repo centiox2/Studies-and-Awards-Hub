@@ -181,6 +181,10 @@ void main() {
         addTearDown(() => FlutterError.onError = previousErrorHandler);
         final today = DateUtils.dateOnly(DateTime.now());
         SharedPreferences.setMockInitialValues({
+          // Both themes are reviewed, whatever the app's default.
+          'themeMode': mode.contains('dark')
+              ? ThemeMode.dark.index
+              : ThemeMode.light.index,
           'todo_list_device': jsonEncode({
             'team': 'Applications',
             'team_id': 1,
