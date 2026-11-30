@@ -1529,30 +1529,18 @@ class _BrandMark extends StatelessWidget {
   const _BrandMark({this.size = 28});
   final double size;
 
+  // The Studies and Awards logo on its light square, readable on both
+  // themes.
   @override
-  Widget build(BuildContext context) => Semantics(
-    label: '${Dt.companyName} logo',
-    child: Container(
+  Widget build(BuildContext context) => ClipRRect(
+    borderRadius: BorderRadius.circular(size * 0.28),
+    child: Image.asset(
+      Dt.logoAsset,
       key: const ValueKey('brand-logo'),
       width: size,
       height: size,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: context.clarity.brandGold,
-        borderRadius: BorderRadius.circular(size * 0.28),
-      ),
-      child: ExcludeSemantics(
-        child: Text(
-          'S&A',
-          style: TextStyle(
-            fontFamily: Dt.font,
-            fontSize: size * 0.36,
-            fontWeight: FontWeight.w700,
-            letterSpacing: -0.3,
-            color: const Color(0xFF0A0E14),
-          ),
-        ),
-      ),
+      filterQuality: FilterQuality.medium,
+      semanticLabel: '${Dt.companyName} logo',
     ),
   );
 }
