@@ -19,10 +19,10 @@ import 'package:flutter/material.dart';
 ///  6. **Quiet chrome.** 1px borders, no shadows, no gradients.
 abstract final class Dt {
   // ---- Radius -------------------------------------------------------------
-  static const double rSm = 8; // buttons, inputs, menu items
-  static const double rMd = 10; // cards
+  static const double rSm = 9; // buttons, inputs, menu items
+  static const double rMd = 12; // cards
   static const double rLg = 12; // dialogs
-  static const double rTag = 4; // small tags, keyboard hints
+  static const double rTag = 6; // tags, chips, status labels
   static const double rPill = 999; // pills and chips
 
   // ---- Spacing (4px grid) -------------------------------------------------
@@ -64,7 +64,7 @@ abstract final class Dt {
   /// Studies and Awards Limited navy and gold, from the logo (for the logo
   /// and exported documents; screens use [Clarity.accent]).
   static const Color brandNavy = Color(0xFF001A45);
-  static const Color brandGold = Color(0xFFFBBA00);
+  static const Color brandGold = Color(0xFFF5B400);
 
   /// The accent: the brand navy on light, the brand gold on dark.
   static Color brand(Brightness b) => Clarity.forBrightness(b).accent;
@@ -72,7 +72,7 @@ abstract final class Dt {
   /// Money: revenue bars and figures. A clear "cash" green that reads on
   /// both the light and the dark page.
   static Color money(Brightness b) =>
-      b == Brightness.dark ? const Color(0xFF34D399) : const Color(0xFF16A34A);
+      b == Brightness.dark ? const Color(0xFF2FD4A0) : const Color(0xFF0E9F75);
 
   /// Text and icons on [brand].
   static Color onBrand(Brightness b) => Clarity.forBrightness(b).onAccent;
@@ -180,6 +180,7 @@ class Clarity extends ThemeExtension<Clarity> {
     required this.negativeFg,
     required this.focus,
     required this.brandGold,
+    required this.selectedBg,
   });
 
   final Color bg;
@@ -220,78 +221,87 @@ class Clarity extends ThemeExtension<Clarity> {
   /// The logo's gold (snackbar actions; the dark theme's accent).
   final Color brandGold;
 
+  /// The chosen segment of a segmented control.
+  final Color selectedBg;
+
+  /// The light counterpart of [dark]: white surfaces on a pale grey page,
+  /// the same hairline borders and data colours, and the brand navy as the
+  /// accent (gold text is unreadable on white).
   static const light = Clarity(
-    bg: Color(0xFFF8F9FB),
-    chrome: Color(0xFFF0F2F6),
+    bg: Color(0xFFF7F8FA),
+    chrome: Color(0xFFF1F3F6),
     surface: Color(0xFFFFFFFF),
     surfaceRaised: Color(0xFFFFFFFF),
-    border: Color(0xFFDFE3EA),
-    borderSubtle: Color(0xFFEBEDF2),
-    borderStrong: Color(0xFFCCD2DE),
-    text: Color(0xFF151D2D),
-    textSecondary: Color(0xFF3D475A),
-    textMuted: Color(0xFF596579),
-    // Studies and Awards navy (the logo's), for the accent.
+    border: Color(0xFFE3E6EB),
+    borderSubtle: Color(0xFFECEEF2),
+    borderStrong: Color(0xFFD3D8E0),
+    text: Color(0xFF15191F),
+    textSecondary: Color(0xFF3C4350),
+    textMuted: Color(0xFF5F6877),
     accent: Color(0xFF001A45),
     accentHover: Color(0xFF0B2E6B),
-    accentSoft: Color(0xFFE3EAF5),
+    accentSoft: Color(0xFFFFF3CC),
     onAccent: Color(0xFFFFFFFF),
-    seriesNew: Color(0xFFE8833A),
-    seriesExisting: Color(0xFF3B5BDB),
-    seriesThird: Color(0xFF0F9F8F),
-    seriesFourth: Color(0xFF8B5CF6),
-    track: Color(0xFFEEF0F3),
+    seriesNew: Color(0xFFE5873E),
+    seriesExisting: Color(0xFF5468F0),
+    seriesThird: Color(0xFF0E9F75),
+    seriesFourth: Color(0xFFE0517A),
+    track: Color(0xFFECEEF2),
     gridline: Color(0xFFF0F2F5),
-    positiveBg: Color(0xFFECFDF3),
-    positiveFg: Color(0xFF166534),
-    warningBg: Color(0xFFFFF4E5),
-    warningFg: Color(0xFF8A4B08),
-    noticeBg: Color(0xFFFFF8EC),
-    noticeBorder: Color(0xFFF3D9B1),
-    noticeFg: Color(0xFF7A4A06),
-    noticeBtnBorder: Color(0xFFE4C48E),
-    neutralBg: Color(0xFFEDF0F5),
-    neutralFg: Color(0xFF475467),
-    negativeFg: Color(0xFFB42318),
+    positiveBg: Color(0xFFE6F6EE),
+    positiveFg: Color(0xFF16794A),
+    warningBg: Color(0xFFFFF4D6),
+    warningFg: Color(0xFF8A5A00),
+    noticeBg: Color(0xFFFFF9E8),
+    noticeBorder: Color(0xFFF1DE9F),
+    noticeFg: Color(0xFF7A5200),
+    noticeBtnBorder: Color(0xFFE3CB7E),
+    neutralBg: Color(0xFFF0F2F5),
+    neutralFg: Color(0xFF475060),
+    negativeFg: Color(0xFFC42B2B),
     focus: Color(0x40001A45),
-    brandGold: Color(0xFFFBBA00),
+    brandGold: Color(0xFFF5B400),
+    selectedBg: Color(0xFFE9ECF1),
   );
 
+  /// The redesign's palette (designs/SA-Hub-designs): near-black
+  /// blue-grey surfaces separated by hairline borders, the logo's gold as
+  /// the one accent, and colour kept for data and status.
   static const dark = Clarity(
-    bg: Color(0xFF13161D),
-    chrome: Color(0xFF101219),
-    surface: Color(0xFF191D26),
-    surfaceRaised: Color(0xFF202532),
-    border: Color(0xFF2D3442),
-    borderSubtle: Color(0xFF272D3A),
-    borderStrong: Color(0xFF414A5D),
-    text: Color(0xFFEDF0F6),
-    textSecondary: Color(0xFFC1C8D6),
-    textMuted: Color(0xFFA1ACBF),
-    // Studies and Awards gold on dark (navy would vanish), navy text on it.
-    accent: Color(0xFFFBBA00),
-    accentHover: Color(0xFFFFD24D),
-    accentSoft: Color(0x1FFBBA00),
-    onAccent: Color(0xFF001A45),
-    seriesNew: Color(0xFFF0A060),
-    seriesExisting: Color(0xFF6F8BFF),
-    seriesThird: Color(0xFF3CC8B4),
-    seriesFourth: Color(0xFFA78BFA),
-    track: Color(0xFF2A3140),
-    gridline: Color(0xFF272D3A),
-    positiveBg: Color(0xFF12301F),
-    positiveFg: Color(0xFF7EE2A8),
-    warningBg: Color(0xFF3A2A10),
-    warningFg: Color(0xFFF5C77A),
-    noticeBg: Color(0xFF2A2112),
-    noticeBorder: Color(0xFF4A3A1C),
-    noticeFg: Color(0xFFF5C77A),
-    noticeBtnBorder: Color(0xFF5C4824),
-    neutralBg: Color(0xFF242A37),
-    neutralFg: Color(0xFFB8C1CE),
-    negativeFg: Color(0xFFFF8A80),
-    focus: Color(0x59FBBA00),
-    brandGold: Color(0xFFFBBA00),
+    bg: Color(0xFF0E131A),
+    chrome: Color(0xFF0A0E14),
+    surface: Color(0xFF151B24),
+    surfaceRaised: Color(0xFF1A212C),
+    border: Color(0xFF212935),
+    borderSubtle: Color(0xFF1E2631),
+    borderStrong: Color(0xFF2A3342),
+    text: Color(0xFFEEF0F3),
+    textSecondary: Color(0xFFB6BFCC),
+    textMuted: Color(0xFF8D97A6),
+    accent: Color(0xFFF5B400),
+    accentHover: Color(0xFFFFC62E),
+    accentSoft: Color(0xFF2A2410),
+    onAccent: Color(0xFF0E131A),
+    seriesNew: Color(0xFFF0A15E),
+    seriesExisting: Color(0xFF7B8CFF),
+    seriesThird: Color(0xFF2FD4A0),
+    seriesFourth: Color(0xFFFF9DB6),
+    track: Color(0xFF232B37),
+    gridline: Color(0xFF1E2631),
+    positiveBg: Color(0xFF12271F),
+    positiveFg: Color(0xFF4CC38A),
+    warningBg: Color(0xFF2A2410),
+    warningFg: Color(0xFFF5B400),
+    noticeBg: Color(0xFF17150D),
+    noticeBorder: Color(0xFF3A3114),
+    noticeFg: Color(0xFFF5B400),
+    noticeBtnBorder: Color(0xFF3A3114),
+    neutralBg: Color(0xFF1D2530),
+    neutralFg: Color(0xFFB6BFCC),
+    negativeFg: Color(0xFFEF6A6A),
+    focus: Color(0x59F5B400),
+    brandGold: Color(0xFFF5B400),
+    selectedBg: Color(0xFF252D3A),
   );
 
   static Clarity forBrightness(Brightness b) =>
@@ -341,6 +351,7 @@ class Clarity extends ThemeExtension<Clarity> {
       negativeFg: c(negativeFg, other.negativeFg),
       focus: c(focus, other.focus),
       brandGold: c(brandGold, other.brandGold),
+      selectedBg: c(selectedBg, other.selectedBg),
     );
   }
 }
@@ -448,10 +459,10 @@ ThemeData buildAppTheme(Brightness brightness) {
     ),
     // KPI number.
     displaySmall: baseText.displaySmall?.copyWith(
-      fontSize: 32,
+      fontSize: 30,
       fontWeight: FontWeight.w600,
       height: 1.1,
-      letterSpacing: -0.96,
+      letterSpacing: -0.9,
     ),
     headlineLarge: baseText.headlineLarge?.copyWith(
       fontSize: 32,
@@ -461,10 +472,10 @@ ThemeData buildAppTheme(Brightness brightness) {
     ),
     // Page title.
     headlineMedium: baseText.headlineMedium?.copyWith(
-      fontSize: 28,
-      fontWeight: FontWeight.w700,
+      fontSize: 26,
+      fontWeight: FontWeight.w600,
       height: 1.2,
-      letterSpacing: -0.8,
+      letterSpacing: -0.78,
     ),
     headlineSmall: baseText.headlineSmall?.copyWith(
       fontSize: 22,
@@ -479,9 +490,9 @@ ThemeData buildAppTheme(Brightness brightness) {
     ),
     // Card title.
     titleMedium: baseText.titleMedium?.copyWith(
-      fontSize: 16,
+      fontSize: 14,
       fontWeight: FontWeight.w600,
-      letterSpacing: -0.1,
+      letterSpacing: -0.07,
     ),
     titleSmall: baseText.titleSmall?.copyWith(
       letterSpacing: 0,
@@ -605,7 +616,9 @@ ThemeData buildAppTheme(Brightness brightness) {
     inputDecorationTheme: InputDecorationTheme(
       isDense: true,
       filled: true,
-      fillColor: c.surface,
+      // Fields are sunk into the card on dark (the page colour), white on
+      // light.
+      fillColor: light ? c.surface : c.bg,
       hintStyle: TextStyle(
         fontFamily: Dt.font,
         fontSize: 14,
@@ -675,7 +688,9 @@ ThemeData buildAppTheme(Brightness brightness) {
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: ButtonStyle(
         backgroundColor: WidgetStateProperty.resolveWith(
-          (s) => s.contains(WidgetState.hovered) ? c.neutralBg : c.surface,
+          (s) => s.contains(WidgetState.hovered)
+              ? c.neutralBg
+              : Colors.transparent,
         ),
         foregroundColor: WidgetStateProperty.resolveWith(
           (s) => s.contains(WidgetState.disabled) ? c.textMuted : c.text,
@@ -732,13 +747,14 @@ ThemeData buildAppTheme(Brightness brightness) {
     segmentedButtonTheme: SegmentedButtonThemeData(
       style: ButtonStyle(
         elevation: const WidgetStatePropertyAll(0),
-        side: WidgetStatePropertyAll(BorderSide(color: c.neutralBg, width: 3)),
+        // A card-coloured track with the chosen segment raised inside it.
+        side: WidgetStatePropertyAll(BorderSide(color: c.surface, width: 3)),
         shape: WidgetStatePropertyAll(buttonShape),
         backgroundColor: WidgetStateProperty.resolveWith(
-          (s) => s.contains(WidgetState.selected) ? c.surface : c.neutralBg,
+          (s) => s.contains(WidgetState.selected) ? c.selectedBg : c.surface,
         ),
         foregroundColor: WidgetStateProperty.resolveWith(
-          (s) => s.contains(WidgetState.selected) ? c.text : c.textSecondary,
+          (s) => s.contains(WidgetState.selected) ? c.text : c.textMuted,
         ),
         overlayColor: controlOverlay,
         textStyle: WidgetStateProperty.resolveWith(
@@ -804,8 +820,9 @@ ThemeData buildAppTheme(Brightness brightness) {
     ),
 
     navigationBarTheme: NavigationBarThemeData(
-      backgroundColor: c.chrome,
-      indicatorColor: c.accentSoft,
+      backgroundColor: c.bg,
+      // The open page is marked by gold, not a pill behind it.
+      indicatorColor: Colors.transparent,
       indicatorShape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(Dt.rSm),
       ),
