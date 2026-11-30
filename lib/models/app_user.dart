@@ -105,7 +105,7 @@ class AppUser {
 
   static const minPasswordLength = 8;
 
-  /// A sensible username from a person's name: "Mary Wanjiku" →
+  /// A sensible username from a person's name: "Alex Morgan" →
   /// "alex.morgan", "Director/Alex" → "director.alex". Adds 2, 3… when
   /// [taken] already has it.
   static String suggestUsername(
