@@ -759,7 +759,7 @@ class _AppSidebar extends ConsumerWidget {
   final VoidCallback? onSearch;
 
   static const fullWidth = 248.0;
-  static const stripWidth = 72.0;
+  static const stripWidth = 64.0;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -817,6 +817,7 @@ class _AppSidebar extends ConsumerWidget {
       size: 18,
       color: active ? c.accent : c.textMuted,
     );
+    if (strip) return _railItem(context, item, icon, dot, active);
     final content = strip
         ? Stack(
             clipBehavior: Clip.none,
@@ -908,6 +909,59 @@ class _AppSidebar extends ConsumerWidget {
         : tile;
   }
 
+  /// One page in the icon rail: a 36px square, the icon in gold on a soft
+  /// gold tile when it's the open page; the name shows on hover.
+  Widget _railItem(
+    BuildContext context,
+    AppTab item,
+    Icon icon,
+    Widget? dot,
+    bool active,
+  ) {
+    final c = context.clarity;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Center(
+        child: Tooltip(
+          message: item.label,
+          preferBelow: false,
+          verticalOffset: 0,
+          margin: const EdgeInsets.only(left: 56),
+          child: Semantics(
+            selected: active,
+            button: true,
+            label: item.label,
+            child: Material(
+              color: active ? c.accentSoft : Colors.transparent,
+              borderRadius: BorderRadius.circular(Dt.rSm),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                key: ValueKey('strip-${item.name}'),
+                hoverColor: c.text.withValues(alpha: 0.06),
+                onTap: () => onSelect(item),
+                child: SizedBox.square(
+                  dimension: 36,
+                  child: Stack(
+                    clipBehavior: Clip.none,
+                    alignment: Alignment.center,
+                    children: [
+                      Icon(
+                        item.icon,
+                        size: 19,
+                        color: active ? c.accent : icon.color,
+                      ),
+                      if (dot != null) Positioned(right: 2, top: 2, child: dot),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   /// The menu in the middle, scrolling only if the window is very short.
   Widget _menu(BuildContext context, {required bool strip}) => Expanded(
     child: ScrollConfiguration(
@@ -989,61 +1043,77 @@ class _AppSidebar extends ConsumerWidget {
     );
   }
 
-  /// The closed sidebar: a strip of icons (names on hover).
+  /// The icon rail (the default): the mark, the pages, then search,
+  /// settings, opening the full sidebar and who's signed in at the foot.
   Widget _strip(BuildContext context, WidgetRef ref) {
     final c = context.clarity;
     final backupDue = ref.watch(backupDueProvider);
+    Widget railButton({
+      required Key key,
+      required String tooltip,
+      required IconData icon,
+      required VoidCallback onPressed,
+    }) => Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Center(
+        child: IconButton(
+          key: key,
+          tooltip: tooltip,
+          onPressed: onPressed,
+          style: IconButton.styleFrom(
+            fixedSize: const Size.square(36),
+            minimumSize: const Size.square(36),
+            foregroundColor: c.textMuted,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(Dt.rSm),
+            ),
+          ),
+          icon: Icon(icon, size: 19),
+        ),
+      ),
+    );
     return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 18, 12, 14),
+      padding: const EdgeInsets.fromLTRB(0, 16, 0, 16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Center(child: _BrandMark(size: 32)),
-          const SizedBox(height: 12),
-          Center(
-            child: IconButton(
-              key: const ValueKey('sidebar-expand'),
-              tooltip: 'Open sidebar',
-              onPressed: () =>
-                  ref.read(sidebarCollapsedProvider.notifier).set(false),
-              icon: const Icon(Icons.chevron_right_rounded, size: 20),
-            ),
-          ),
-          if (onSearch != null)
-            Center(
-              child: IconButton(
-                key: const ValueKey('strip-search'),
-                tooltip: 'Search (Ctrl K)',
-                onPressed: onSearch,
-                icon: const Icon(Icons.search, size: 18),
-              ),
-            ),
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 10),
-            child: Divider(height: 1, color: c.border),
-          ),
+          const Center(child: _BrandMark(size: 36)),
+          const SizedBox(height: 18),
           _menu(context, strip: true),
           if (backupDue)
             Center(
-              child: IconButton(
-                key: const ValueKey('strip-backup'),
-                tooltip: 'No recent backup — back up now',
-                onPressed: () => backupToFile(context, ref),
-                style: IconButton.styleFrom(
-                  backgroundColor: c.noticeBg,
-                  foregroundColor: c.noticeFg,
-                  side: BorderSide(color: c.noticeBorder),
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: IconButton(
+                  key: const ValueKey('strip-backup'),
+                  tooltip: 'No recent backup — back up now',
+                  onPressed: () => backupToFile(context, ref),
+                  style: IconButton.styleFrom(
+                    backgroundColor: c.noticeBg,
+                    foregroundColor: c.noticeFg,
+                    side: BorderSide(color: c.noticeBorder),
+                  ),
+                  icon: const Icon(Icons.backup_outlined, size: 18),
                 ),
-                icon: const Icon(Icons.backup_outlined, size: 18),
               ),
             ),
-          const SizedBox(height: 8),
+          if (onSearch != null)
+            railButton(
+              key: const ValueKey('strip-search'),
+              tooltip: 'Search (Ctrl K)',
+              icon: Icons.search,
+              onPressed: onSearch!,
+            ),
           for (final item in tabs)
             if (item == AppTab.settings) _navItem(context, item, strip: true),
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 10),
-            child: Divider(height: 1, color: c.border),
+          railButton(
+            key: const ValueKey('sidebar-expand'),
+            tooltip: 'Open sidebar',
+            icon: Icons.keyboard_double_arrow_right_rounded,
+            onPressed: () =>
+                ref.read(sidebarCollapsedProvider.notifier).set(false),
           ),
+          const SizedBox(height: 4),
           const _UserRow(strip: true),
         ],
       ),
@@ -1179,7 +1249,7 @@ class _UserRow extends ConsumerWidget {
     final dark = theme.brightness == Brightness.dark;
     final avatar = CircleAvatar(
       radius: 15,
-      backgroundColor: c.border,
+      backgroundColor: c.selectedBg,
       child: Text(
         initials,
         style: theme.textTheme.labelSmall?.copyWith(
@@ -1227,6 +1297,31 @@ class _UserRow extends ConsumerWidget {
           onPressed: () => ref.read(dataVersionProvider.notifier).bump(),
           child: const Text('Refresh data'),
         ),
+        // The rail keeps only the avatar: light/dark and signing out live
+        // in its menu.
+        if (strip) ...[
+          const Divider(height: 1),
+          MenuItemButton(
+            key: const ValueKey('theme-toggle'),
+            leadingIcon: Icon(
+              dark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
+              size: 16,
+            ),
+            onPressed: () => ref
+                .read(themeModeProvider.notifier)
+                .toggle(MediaQuery.platformBrightnessOf(context)),
+            child: Text(dark ? 'Switch to light' : 'Switch to dark'),
+          ),
+          MenuItemButton(
+            key: ValueKey(user != null ? 'sign-out' : 'switch-profile'),
+            leadingIcon: Icon(
+              user != null ? Icons.logout : Icons.switch_account_outlined,
+              size: 16,
+            ),
+            onPressed: () => ref.read(sessionProvider.notifier).signOut(),
+            child: Text(user != null ? 'Sign out' : 'Switch profile'),
+          ),
+        ],
       ],
       builder: (context, controller, _) => Tooltip(
         message: strip ? name : '',
@@ -1300,12 +1395,7 @@ class _UserRow extends ConsumerWidget {
             onPressed: () => ref.read(sessionProvider.notifier).signOut(),
             icon: const Icon(Icons.switch_account_outlined, size: 18),
           );
-    if (strip) {
-      return Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [account, const SizedBox(height: 4), themeButton, signOut],
-      );
-    }
+    if (strip) return Center(child: account);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 4),
       child: Row(
@@ -1434,22 +1524,35 @@ class _MobileTopBar extends ConsumerWidget {
   );
 }
 
-/// The Studies and Awards logo, on its light square (readable on both
-/// themes).
+/// The S&A mark: the brand gold square with "S&A" in the page colour.
 class _BrandMark extends StatelessWidget {
   const _BrandMark({this.size = 28});
   final double size;
 
   @override
-  Widget build(BuildContext context) => ClipRRect(
-    borderRadius: BorderRadius.circular(Dt.rSm),
-    child: Image.asset(
-      Dt.logoAsset,
+  Widget build(BuildContext context) => Semantics(
+    label: '${Dt.companyName} logo',
+    child: Container(
       key: const ValueKey('brand-logo'),
       width: size,
       height: size,
-      filterQuality: FilterQuality.medium,
-      semanticLabel: '${Dt.companyName} logo',
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: context.clarity.brandGold,
+        borderRadius: BorderRadius.circular(size * 0.28),
+      ),
+      child: ExcludeSemantics(
+        child: Text(
+          'S&A',
+          style: TextStyle(
+            fontFamily: Dt.font,
+            fontSize: size * 0.36,
+            fontWeight: FontWeight.w700,
+            letterSpacing: -0.3,
+            color: const Color(0xFF0A0E14),
+          ),
+        ),
+      ),
     ),
   );
 }
