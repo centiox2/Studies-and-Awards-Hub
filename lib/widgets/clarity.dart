@@ -523,7 +523,7 @@ class StatusPill extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
         color: bg,
-        borderRadius: BorderRadius.circular(Dt.rPill),
+        borderRadius: BorderRadius.circular(Dt.rTag),
       ),
       child: Text(
         label,
@@ -573,8 +573,11 @@ class StatusChip extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 15, color: fg),
-          const SizedBox(width: 6),
+          // Good news is the label alone; anything else keeps its icon.
+          if (tone != PillTone.positive) ...[
+            Icon(icon, size: 15, color: fg),
+            const SizedBox(width: 6),
+          ],
           Text(
             label,
             style: TextStyle(fontFamily: Dt.font, fontSize: 13, color: fg),
@@ -943,6 +946,7 @@ class UnderlineTabs<T> extends StatelessWidget {
     this.trailing,
     this.stackTrailingOnNarrow = false,
     this.wrapTabs = false,
+    this.segmentedWithTrailing = false,
   });
 
   /// (value, label) for each tab.
@@ -957,8 +961,75 @@ class UnderlineTabs<T> extends StatelessWidget {
   final bool stackTrailingOnNarrow;
   final bool wrapTabs;
 
+  /// The trailing widget is small (an icon button), so phones keep the
+  /// segmented control and put it beside.
+  final bool segmentedWithTrailing;
+
+  /// Phones: the tabs as one full-width segmented control (up to four,
+  /// with room for each label), as in the mobile design.
+  Widget? _segmented(BuildContext context) {
+    final width = MediaQuery.sizeOf(context).width;
+    if (width >= 600 || tabs.length > 4) return null;
+    if (trailing != null && !segmentedWithTrailing) return null;
+    if (MediaQuery.textScalerOf(context).scale(14) > 18) return null;
+    final theme = Theme.of(context);
+    final c = context.clarity;
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: c.surface,
+        border: Border.all(color: c.border),
+        borderRadius: BorderRadius.circular(Dt.rMd),
+      ),
+      child: Row(
+        children: [
+          for (final (value, label) in tabs)
+            Expanded(
+              child: Semantics(
+                selected: value == selected,
+                button: true,
+                child: Material(
+                  color: value == selected ? c.selectedBg : Colors.transparent,
+                  borderRadius: BorderRadius.circular(Dt.rSm),
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    key: ValueKey('tab-$label'),
+                    onTap: () => onChanged(value),
+                    child: Container(
+                      constraints: const BoxConstraints(minHeight: 36),
+                      alignment: Alignment.center,
+                      padding: const EdgeInsets.symmetric(horizontal: 6),
+                      child: Text(
+                        label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.labelLarge?.copyWith(
+                          fontWeight: FontWeight.w500,
+                          color: value == selected ? c.text : c.textMuted,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (_segmented(context) case final segmented?) {
+      if (trailing == null) return segmented;
+      return Row(
+        children: [
+          Expanded(child: segmented),
+          const SizedBox(width: 8),
+          trailing!,
+        ],
+      );
+    }
     final theme = Theme.of(context);
     final c = context.clarity;
     final buttons = [
@@ -973,7 +1044,7 @@ class UnderlineTabs<T> extends StatelessWidget {
             child: Container(
               constraints: const BoxConstraints(minHeight: 44),
               alignment: Alignment.center,
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
               decoration: BoxDecoration(
                 border: Border(
                   bottom: BorderSide(
@@ -985,9 +1056,7 @@ class UnderlineTabs<T> extends StatelessWidget {
               child: Text(
                 label,
                 style: theme.textTheme.labelLarge?.copyWith(
-                  fontWeight: value == selected
-                      ? FontWeight.w600
-                      : FontWeight.w500,
+                  fontWeight: FontWeight.w500,
                   color: value == selected ? c.text : c.textMuted,
                 ),
               ),
@@ -996,10 +1065,10 @@ class UnderlineTabs<T> extends StatelessWidget {
         ),
     ];
     final row = wrapTabs
-        ? Wrap(spacing: 8, children: buttons)
+        ? Wrap(children: buttons)
         : SingleChildScrollView(
             scrollDirection: Axis.horizontal,
-            child: Row(spacing: 8, children: buttons),
+            child: Row(children: buttons),
           );
     return DecoratedBox(
       decoration: BoxDecoration(
@@ -1091,11 +1160,17 @@ class FigureStat extends StatelessWidget {
     required this.value,
     this.caption,
     this.tone = DeltaTone.neutral,
+    this.large = false,
+    this.valueColor,
   });
   final String label;
   final String value;
   final String? caption;
   final DeltaTone tone;
+
+  /// The card's headline figure (KPI size) rather than a supporting one.
+  final bool large;
+  final Color? valueColor;
 
   @override
   Widget build(BuildContext context) {
@@ -1116,7 +1191,11 @@ class FigureStat extends StatelessWidget {
           alignment: Alignment.centerLeft,
           child: AnimatedValueText(
             value,
-            style: Dt.tab(theme.textTheme.titleLarge!),
+            style: Dt.tab(
+              large
+                  ? theme.textTheme.displaySmall!.copyWith(fontSize: 28)
+                  : theme.textTheme.titleLarge!,
+            ).copyWith(color: valueColor),
           ),
         ),
         if (caption != null)
