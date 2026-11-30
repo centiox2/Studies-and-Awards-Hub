@@ -288,10 +288,10 @@ void main() {
           )
           .first,
     );
-    expect(at('todo').dx, greaterThan(at('applications').dx));
+    expect(at('client-trend').dx, greaterThan(at('applications').dx));
 
     // Tests run as Android: press and hold, then drag.
-    final gesture = await tester.startGesture(at('todo'));
+    final gesture = await tester.startGesture(at('client-trend'));
     await tester.pump(const Duration(milliseconds: 700));
     await gesture.moveBy(const Offset(20, 0));
     await tester.pump();
@@ -300,9 +300,9 @@ void main() {
     await gesture.up();
     await tester.pumpAndSettle();
 
-    expect(at('todo').dy, lessThan(at('applications').dy));
+    expect(at('client-trend').dy, lessThan(at('applications').dy));
     final saved = db.raw.select(
-      "SELECT v FROM sync_state WHERE k = 'ui.board.overview.3';",
+      "SELECT v FROM sync_state WHERE k = 'ui.board.overview.2';",
     );
     expect(saved, isNotEmpty);
 
@@ -312,7 +312,7 @@ void main() {
     container.read(uiPrefProvider).clearPrefix(CardBoard.prefPrefix);
     container.read(cardOrderVersionProvider.notifier).bump();
     await tester.pumpAndSettle();
-    expect(at('todo').dx, greaterThan(at('applications').dx));
+    expect(at('client-trend').dx, greaterThan(at('applications').dx));
   });
 
   testWidgets('phone bottom bar: Applications where Daily reports was', (
