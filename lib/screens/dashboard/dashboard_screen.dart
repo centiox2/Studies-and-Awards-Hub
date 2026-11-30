@@ -19,73 +19,33 @@ import '../../widgets/card_board.dart';
 import '../ai_summary/ai_summary_screen.dart';
 import '../applications/applications_screen.dart' show showApplicationDetails;
 
-/// The familiar client graphs, with the four requested business areas.
+/// The Overview: the week's clients beside the money that came in, then a
+/// board of cards (pipeline, client trend, AI summary, today) that can be
+/// rearranged by press and hold.
 class DashboardScreen extends ConsumerWidget {
   const DashboardScreen({super.key});
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final colors = context.clarity;
     final allowed = ref.watch(availableAppTabsProvider);
     final tracker = allowed.contains(AppTab.week);
-    final data = tracker ? ref.watch(currentWeekProvider) : null;
-    final previous = tracker ? ref.watch(previousWeekTotalsProvider) : null;
-    final totals = data?.totals;
-    final now = DateTime.now();
-    final isCurrent = data == null || data.dayFor(now) != null;
-    final unit = isCurrent
-        ? 'this week'
-        : 'week of ${DateFormat('d MMM').format(data.week.startDate)}';
+    final revenue = allowed.contains(AppTab.revenue);
     final width = MediaQuery.sizeOf(context).width;
-    void open(AppTab tab) => ref.read(appActionsProvider).selectTab(tab);
-    KpiCard metric(
-      String label,
-      int? value,
-      int? before, {
-      String? average,
-      Color? markerColor,
-    }) {
-      final (caption, tone) = value == null || before == null
-          ? (null, DeltaTone.neutral)
-          : deltaVsLast(value, before);
-      return KpiCard(
-        label: label,
-        value: value == null ? '—' : '$value',
-        unit: average ?? unit,
-        caption: caption,
-        markerColor: markerColor,
-        tone: tone,
-        onTap: () => open(AppTab.week),
-      );
-    }
+
+    final week = tracker
+        ? const _WeekPanel(key: ValueKey('overview-week'))
+        : null;
+    final money = revenue ? const _RevenuePanel() : null;
 
     final cards = <BoardCard>[
-      if (tracker)
-        BoardCard(
-          'week',
-          _ThisWeek(
-            key: const ValueKey('overview-week'),
-            data: data,
-            isCurrent: isCurrent,
-          ),
-        ),
-      if (allowed.contains(AppTab.revenue))
-        const BoardCard('revenue', _RevenuePanel(), column: 1),
       if (allowed.contains(AppTab.applications))
-        const BoardCard('applications', _ApplicationsPanel(), column: 2),
-      if (allowed.contains(AppTab.todo))
-        const BoardCard('todo', _TodoPanel(), column: 1),
-      if (tracker) BoardCard('mix', _MixPanel(data: data, unit: unit)),
+        const BoardCard('applications', _ApplicationsPanel()),
+      if (tracker)
+        const BoardCard('client-trend', _ClientTrendPanel(), column: 1),
       if (ref.watch(aiSummaryAccessProvider.select(summaryAccessGranted)))
         const BoardCard('ai', AiSummaryPreview(bottomPadding: 0), column: 2),
-      if (tracker) const BoardCard('client-trend', _ClientTrendPanel()),
-      if (allowed.contains(AppTab.revenue))
-        const BoardCard('revenue-trend', _RevenueTrendPanel(), column: 1),
-      if (allowed.contains(AppTab.applications))
-        const BoardCard(
-          'application-activity',
-          _ApplicationActivityPanel(),
-          column: 2,
-        ),
+      if (allowed.contains(AppTab.todo) ||
+          allowed.contains(AppTab.applications))
+        const BoardCard('todo', _TodayPanel(), column: 2),
     ];
     return SingleChildScrollView(
       key: const ValueKey('overview-page'),
@@ -104,49 +64,40 @@ class DashboardScreen extends ConsumerWidget {
                 ],
               ),
               const SizedBox(height: Dt.s20),
-              KpiGrid(
-                orderKey: 'overview',
-                minWidth: width < 640 ? 150 : 190,
-                children: [
-                  if (tracker) ...[
-                    metric(
-                      'New clients',
-                      totals?.newClients,
-                      previous?.newClients,
-                      markerColor: colors.seriesNew,
-                    ),
-                    metric(
-                      'Existing clients',
-                      totals?.existingClients,
-                      previous?.existingClients,
-                      markerColor: colors.seriesExisting,
-                    ),
-                    metric(
-                      'Total clients',
-                      totals?.total,
-                      previous?.total,
-                      average: totals == null
-                          ? null
-                          : _formatAverage(totals.dailyAverage),
-                    ),
-                  ],
-                  if (allowed.contains(AppTab.staff))
-                    KpiCard(
-                      key: const ValueKey('overview-staff'),
-                      label: 'Active staff',
-                      value:
-                          '${ref.watch(staffListProvider).where((s) => s.active).length}',
-                      unit: 'team',
-                      onTap: () => open(AppTab.staff),
-                    ),
-                ],
-              ),
-              const SizedBox(height: Dt.gap),
-              CardBoard(
-                boardKey: 'overview',
-                minColumnWidth: 350,
-                cards: cards,
-              ),
+              if (week != null || money != null)
+                LayoutBuilder(
+                  builder: (context, box) {
+                    // Side by side (two thirds and one third) when there's
+                    // room, one above the other otherwise.
+                    if (week != null && money != null && box.maxWidth >= 980) {
+                      return Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(flex: 2, child: week),
+                          const SizedBox(width: Dt.gap),
+                          Expanded(child: money),
+                        ],
+                      );
+                    }
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        ?week,
+                        if (week != null && money != null)
+                          const SizedBox(height: Dt.gap),
+                        ?money,
+                      ],
+                    );
+                  },
+                ),
+              if (cards.isNotEmpty) ...[
+                const SizedBox(height: Dt.gap),
+                CardBoard(
+                  boardKey: 'overview',
+                  minColumnWidth: 340,
+                  cards: cards,
+                ),
+              ],
             ],
           ),
         ),
@@ -155,26 +106,59 @@ class DashboardScreen extends ConsumerWidget {
   }
 }
 
-String _formatAverage(double avg) {
-  final rounded = (avg * 10).round() / 10;
-  return '${rounded == rounded.roundToDouble() ? rounded.toStringAsFixed(0) : rounded.toStringAsFixed(1)} / day';
+/// "View all" in a card's header: opens the page the card summarises.
+class _ViewAll extends StatelessWidget {
+  const _ViewAll({super.key, required this.tooltip, required this.onPressed});
+  final String tooltip;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => Tooltip(
+    message: tooltip,
+    child: TextButton(
+      onPressed: onPressed,
+      style: TextButton.styleFrom(
+        foregroundColor: context.clarity.textMuted,
+        minimumSize: const Size(0, 32),
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        textStyle: Theme.of(context).textTheme.labelMedium
+            ?.copyWith(fontWeight: FontWeight.w400),
+      ),
+      child: const Text('View all'),
+    ),
+  );
 }
 
-class _ThisWeek extends ConsumerWidget {
-  const _ThisWeek({super.key, required this.data, required this.isCurrent});
-  final CurrentWeekData? data;
-  final bool isCurrent;
+String _formatAverage(double avg) {
+  final rounded = (avg * 10).round() / 10;
+  return rounded == rounded.roundToDouble()
+      ? rounded.toStringAsFixed(0)
+      : rounded.toStringAsFixed(1);
+}
+
+/// The week on the Overview: its headline figures, clients per day (new
+/// and existing), and whether each day has been entered.
+class _WeekPanel extends ConsumerWidget {
+  const _WeekPanel({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final c = context.clarity;
-    final data = this.data;
-    final open = IconButton(
+    final data = ref.watch(currentWeekProvider);
+    final previous = ref.watch(previousWeekTotalsProvider);
+    final staffAllowed = ref
+        .watch(availableAppTabsProvider)
+        .contains(AppTab.staff);
+    final activeStaff = ref
+        .watch(staffListProvider)
+        .where((s) => s.active)
+        .length;
+    void openWeek() => ref.read(appActionsProvider).selectTab(AppTab.week);
+    final open = _ViewAll(
       key: const ValueKey('overview-open-week'),
       tooltip: 'Open Weekly tracker',
-      onPressed: () => ref.read(appActionsProvider).selectTab(AppTab.week),
-      icon: const Icon(Icons.arrow_forward, size: 18),
+      onPressed: openWeek,
     );
     if (data == null) {
       return AppPanel(
@@ -190,42 +174,25 @@ class _ThisWeek extends ConsumerWidget {
         ),
       );
     }
-    final days = data.days;
     final today = DateUtils.dateOnly(DateTime.now());
-    final entered = days
-        .where((d) => d.workingRows.any((r) => r.total > 0))
-        .length;
-    final start = data.week.startDate, end = data.week.endDate;
-    final range = start.month == end.month
-        ? '${DateFormat('EEE d').format(start)} – '
-              '${DateFormat('EEE d MMMM').format(end)}'
-        : '${DateFormat('EEE d MMM').format(start)} – '
-              '${DateFormat('EEE d MMM').format(end)}';
-    final phone = MediaQuery.sizeOf(context).width < 640;
+    final days = data.days;
+    final totals = data.totals;
+    bool entered(DayWithCounts d) => d.workingRows.any((r) => r.total > 0);
+    final enteredDays = days.where(entered).length;
+    int newOf(DayWithCounts d) =>
+        d.workingRows.fold(0, (a, r) => a + r.newClients);
+    int existingOf(DayWithCounts d) =>
+        d.workingRows.fold(0, (a, r) => a + r.existingClients);
 
-    final head = theme.textTheme.labelSmall?.copyWith(
-      color: c.textMuted,
-      fontWeight: FontWeight.w500,
-    );
-    final cell = Dt.tab(theme.textTheme.bodyMedium!);
-    final pad = EdgeInsets.symmetric(horizontal: phone ? 14 : 20);
+    (String?, DeltaTone) delta(int now, int? before) =>
+        before == null ? (null, DeltaTone.neutral) : deltaVsLast(now, before);
 
-    Widget num(int? v, {bool bold = false}) => Expanded(
-      flex: 2,
-      child: Text(
-        v == null ? '—' : '$v',
-        textAlign: TextAlign.right,
-        style: cell.copyWith(
-          color: v == null ? c.textMuted : c.text,
-          fontWeight: bold ? FontWeight.w600 : FontWeight.w400,
-        ),
-      ),
-    );
-
-    StatusPill status(DayWithCounts d, bool has) {
+    StatusPill status(DayWithCounts d) {
       final date = DateUtils.dateOnly(d.day.date);
       if (d.isHoliday) return const StatusPill('Holiday');
-      if (has) return const StatusPill('Entered', tone: PillTone.positive);
+      if (entered(d)) {
+        return const StatusPill('Entered', tone: PillTone.positive);
+      }
       if (date == today) {
         return const StatusPill('Due today', tone: PillTone.warning);
       }
@@ -233,238 +200,211 @@ class _ThisWeek extends ConsumerWidget {
       return const StatusPill('Not entered', tone: PillTone.warning);
     }
 
+    final chart = StackedDayChart(
+      height: 150,
+      columnDividers: true,
+      padding: const EdgeInsets.fromLTRB(0, 16, 0, 8),
+      days: [
+        for (final d in days)
+          ChartDay(
+            date: d.day.date,
+            newClients: newOf(d),
+            existingClients: existingOf(d),
+            isHoliday: d.isHoliday,
+          ),
+      ],
+    );
+    final (clientsDelta, clientsTone) = delta(totals.total, previous?.total);
+
     return AppPanel(
-      title: isCurrent
-          ? 'This week'
-          : 'Week of ${DateFormat('d MMM').format(start)}',
-      subtitle: '$range · $entered of ${days.length} days entered',
+      title: 'Week of ${DateFormat('d MMM').format(data.week.startDate)}',
       compactHeader: true,
-      trailingWidget: open,
+      trailingWidget: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [const NewExistingLegend(), const SizedBox(width: 4), open],
+      ),
       child: LayoutBuilder(
-        builder: (context, constraints) {
-          final narrow = constraints.maxWidth < 380;
+        builder: (context, box) {
+          if (box.maxWidth < 600) {
+            // Phones: the total first, the split and pace beside it.
+            return Padding(
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Expanded(
+                        child: FigureStat(
+                          key: const ValueKey('overview-total'),
+                          label: 'Clients',
+                          value: '${totals.total}',
+                          caption: clientsDelta,
+                          tone: clientsTone,
+                          large: true,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Flexible(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            Text.rich(
+                              TextSpan(
+                                children: [
+                                  const TextSpan(text: 'New '),
+                                  TextSpan(
+                                    text: '${totals.newClients}',
+                                    style: TextStyle(
+                                      color: c.seriesNew,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                  const TextSpan(text: ' · Existing '),
+                                  TextSpan(
+                                    text: '${totals.existingClients}',
+                                    style: TextStyle(
+                                      color: c.seriesExisting,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              textAlign: TextAlign.end,
+                              style: Dt.tab(theme.textTheme.bodyMedium!)
+                                  .copyWith(color: c.textMuted),
+                            ),
+                            Text(
+                              [
+                                '${_formatAverage(totals.dailyAverage)} a day',
+                                if (staffAllowed) '$activeStaff staff',
+                              ].join(' · '),
+                              key: staffAllowed
+                                  ? const ValueKey('overview-staff')
+                                  : null,
+                              textAlign: TextAlign.end,
+                              style: theme.textTheme.bodySmall,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  chart,
+                  Center(
+                    child: Text(
+                      enteredDays == days.length
+                          ? 'All ${days.length} days entered'
+                          : '$enteredDays of ${days.length} days entered',
+                      style: theme.textTheme.bodySmall,
+                    ),
+                  ),
+                ],
+              ),
+            );
+          }
+          final (newDelta, newTone) = delta(
+            totals.newClients,
+            previous?.newClients,
+          );
+          final (existingDelta, existingTone) = delta(
+            totals.existingClients,
+            previous?.existingClients,
+          );
+          final figures = <Widget>[
+            FigureStat(
+              key: const ValueKey('overview-total'),
+              label: 'Clients',
+              value: '${totals.total}',
+              caption: clientsDelta,
+              tone: clientsTone,
+              large: true,
+            ),
+            FigureStat(
+              label: 'New',
+              value: '${totals.newClients}',
+              caption: newDelta,
+              tone: newTone,
+              large: true,
+            ),
+            FigureStat(
+              label: 'Existing',
+              value: '${totals.existingClients}',
+              caption: existingDelta,
+              tone: existingTone,
+              large: true,
+            ),
+            FigureStat(
+              label: 'Per day',
+              value: _formatAverage(totals.dailyAverage),
+              caption: '$enteredDays of ${days.length} days entered',
+              large: true,
+            ),
+            if (staffAllowed)
+              FigureStat(
+                key: const ValueKey('overview-staff'),
+                label: 'Active staff',
+                value: '$activeStaff',
+                caption: 'team',
+                large: true,
+              ),
+          ];
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Padding(
-                padding: EdgeInsets.fromLTRB(20, 12, 20, 0),
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: NewExistingLegend(),
+              Container(
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+                decoration: BoxDecoration(
+                  border: Border(bottom: BorderSide(color: c.borderSubtle)),
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    for (final (i, figure) in figures.indexed) ...[
+                      if (i > 0) const SizedBox(width: 16),
+                      Expanded(child: figure),
+                    ],
+                  ],
                 ),
               ),
-              StackedDayChart(
-                height: phone ? 140 : 180,
-                days: [
-                  for (final d in days)
-                    ChartDay(
-                      date: d.day.date,
-                      newClients: d.workingRows.fold(
-                        0,
-                        (a, r) => a + r.newClients,
-                      ),
-                      existingClients: d.workingRows.fold(
-                        0,
-                        (a, r) => a + r.existingClients,
-                      ),
-                      isHoliday: d.isHoliday,
-                    ),
-                ],
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: InkWell(onTap: openWeek, child: chart),
               ),
               Container(
-                padding: pad.add(const EdgeInsets.symmetric(vertical: 12)),
+                padding: const EdgeInsets.fromLTRB(20, 10, 20, 16),
                 decoration: BoxDecoration(
                   border: Border(top: BorderSide(color: c.borderSubtle)),
                 ),
                 child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Expanded(flex: 5, child: Text('Day', style: head)),
-                    if (!narrow)
-                      Expanded(flex: 4, child: Text('Status', style: head)),
-                    Expanded(
-                      flex: 2,
-                      child: Text(
-                        'New',
-                        textAlign: TextAlign.right,
-                        style: head,
+                    for (final d in days)
+                      Expanded(
+                        key: ValueKey('overview-day-${d.day.id}'),
+                        child: Column(
+                          children: [
+                            FittedBox(fit: BoxFit.scaleDown, child: status(d)),
+                            const SizedBox(height: 6),
+                            Text(
+                              entered(d)
+                                  ? '${newOf(d)} new · ${existingOf(d)} existing'
+                                  : '—',
+                              textAlign: TextAlign.center,
+                              maxLines: 2,
+                              style: Dt.tab(theme.textTheme.bodySmall!)
+                                  .copyWith(color: c.textMuted),
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-                    Expanded(
-                      flex: 2,
-                      child: Text(
-                        narrow ? 'Exist.' : 'Existing',
-                        textAlign: TextAlign.right,
-                        style: head,
-                      ),
-                    ),
-                    Expanded(
-                      flex: 2,
-                      child: Text(
-                        'Total',
-                        textAlign: TextAlign.right,
-                        style: head,
-                      ),
-                    ),
                   ],
                 ),
               ),
-              for (final d in days)
-                Builder(
-                  builder: (context) {
-                    final has = d.workingRows.any((r) => r.total > 0);
-                    final n = d.workingRows.fold(0, (a, r) => a + r.newClients);
-                    final e = d.workingRows.fold(
-                      0,
-                      (a, r) => a + r.existingClients,
-                    );
-                    return Container(
-                      key: ValueKey('overview-day-${d.day.id}'),
-                      padding: pad.add(
-                        const EdgeInsets.symmetric(vertical: 12),
-                      ),
-                      decoration: BoxDecoration(
-                        border: Border(top: BorderSide(color: c.borderSubtle)),
-                      ),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            flex: 5,
-                            child: narrow
-                                ? Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        DateFormat('EEE d MMM')
-                                            .format(d.day.date),
-                                        style: cell.copyWith(
-                                          fontWeight: FontWeight.w500,
-                                        ),
-                                      ),
-                                      const SizedBox(height: 4),
-                                      status(d, has),
-                                    ],
-                                  )
-                                : Text(
-                                    DateFormat('EEEE, d MMM')
-                                        .format(d.day.date),
-                                    style: cell.copyWith(
-                                      fontWeight: FontWeight.w500,
-                                    ),
-                                  ),
-                          ),
-                          if (!narrow)
-                            Expanded(
-                              flex: 4,
-                              child: Align(
-                                alignment: Alignment.centerLeft,
-                                child: status(d, has),
-                              ),
-                            ),
-                          num(has ? n : null),
-                          num(has ? e : null),
-                          num(has ? n + e : null, bold: true),
-                        ],
-                      ),
-                    );
-                  },
-                ),
             ],
           );
         },
-      ),
-    );
-  }
-}
-
-/// Who's logged the most this week: each person's new (green) and existing
-
-class _MixPanel extends StatelessWidget {
-  const _MixPanel({required this.data, required this.unit});
-  final CurrentWeekData? data;
-  final String unit;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final c = context.clarity;
-    final n = data?.totals.newClients ?? 0;
-    final e = data?.totals.existingClients ?? 0;
-    final total = n + e;
-    String share(int v) => total == 0 ? '–' : '${(v * 100 / total).round()}%';
-    Widget side(String label, int v, Color color) => Expanded(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                width: 8,
-                height: 8,
-                decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-              ),
-              const SizedBox(width: 6),
-              Flexible(
-                child: Text(
-                  label,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: c.textMuted,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 4),
-          Text(share(v), style: Dt.tab(theme.textTheme.headlineSmall!)),
-          Text(
-            '$v clients',
-            style: theme.textTheme.bodySmall?.copyWith(color: c.textMuted),
-          ),
-        ],
-      ),
-    );
-    return AppPanel(
-      key: const ValueKey('client-mix'),
-      title: 'Client mix',
-      trailing: unit,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 16, 20, 18),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            ClipRRect(
-              borderRadius: BorderRadius.circular(4),
-              child: SizedBox(
-                height: 12,
-                child: total == 0
-                    ? ColoredBox(color: c.track)
-                    : Row(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          if (n > 0)
-                            Expanded(
-                              flex: n,
-                              child: ColoredBox(color: c.seriesNew),
-                            ),
-                          if (n > 0 && e > 0) const SizedBox(width: 2),
-                          if (e > 0)
-                            Expanded(
-                              flex: e,
-                              child: ColoredBox(color: c.seriesExisting),
-                            ),
-                        ],
-                      ),
-              ),
-            ),
-            const SizedBox(height: 14),
-            Row(
-              children: [
-                side('New', n, c.seriesNew),
-                side('Existing', e, c.seriesExisting),
-              ],
-            ),
-          ],
-        ),
       ),
     );
   }
@@ -543,6 +483,8 @@ class _OverviewEmpty extends StatelessWidget {
   );
 }
 
+/// Money in: today and this month, then each day of this week as a bar,
+/// net of refunds.
 class _RevenuePanel extends ConsumerWidget {
   const _RevenuePanel();
 
@@ -560,29 +502,49 @@ class _RevenuePanel extends ConsumerWidget {
       lastFirst.month,
       now.day.clamp(1, DateTime(now.year, now.month, 0).day),
     );
+    final monday = WeekRepository.mondayOf(today);
     final month = ref.watch(revenueDaysProvider((first, today)));
     final last = ref.watch(revenueDaysProvider((lastFirst, lastSame)));
+    final week = ref.watch(revenueDaysProvider((monday, today)));
     final entries = ref.watch(revenueEntriesProvider(today));
     final monthCents = month.fold(0, (a, d) => a + d.totalCents);
     final lastCents = last.fold(0, (a, d) => a + d.totalCents);
     final todayCents = entries.fold(0, (a, e) => a + e.amountCents);
-    final payments = entries.where((e) => e.amountCents > 0).length;
+    final weekCents = week.fold(0, (a, d) => a + d.totalCents);
+    final weekPayments = week.fold(0, (a, d) => a + d.count);
     final (delta, tone) = lastCents == 0
         ? (null, DeltaTone.neutral)
         : deltaVsLast(monthCents, lastCents, vs: 'same days last month');
+    final withMoney = [
+      for (final d in week)
+        if (d.entries > 0) d,
+    ];
+    final without = [
+      for (final d in week)
+        if (d.entries == 0) d,
+    ];
+    final scale = withMoney.fold(
+      0,
+      (m, d) => d.totalCents.abs() > m ? d.totalCents.abs() : m,
+    );
+    final best = withMoney.isEmpty
+        ? null
+        : withMoney.reduce((a, b) => b.totalCents > a.totalCents ? b : a);
+    final money = Dt.money(theme.brightness);
     void open() => ref.read(appActionsProvider).selectTab(AppTab.revenue);
+    final figure = Dt.tab(theme.textTheme.bodyMedium!);
+    final muted = theme.textTheme.bodyMedium?.copyWith(color: c.textMuted);
     return AppPanel(
       key: const ValueKey('overview-revenue'),
       title: 'Money in',
       compactHeader: true,
-      trailingWidget: IconButton(
+      trailingWidget: _ViewAll(
         key: const ValueKey('overview-open-revenue'),
         tooltip: 'Open Revenue',
         onPressed: open,
-        icon: const Icon(Icons.arrow_forward, size: 18),
       ),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 14, 20, 14),
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -593,144 +555,124 @@ class _RevenuePanel extends ConsumerWidget {
                   child: FigureStat(
                     label: 'Today',
                     value: formatMoney(todayCents, currency),
-                    caption:
-                        '$payments ${payments == 1 ? 'payment' : 'payments'}',
+                    large: true,
                   ),
                 ),
-                const SizedBox(width: 12),
+                const SizedBox(width: 24),
                 Expanded(
                   child: FigureStat(
                     label: DateFormat('MMMM').format(now),
                     value: formatMoney(monthCents, currency),
-                    caption: delta,
-                    tone: tone,
+                    large: true,
                   ),
                 ),
               ],
             ),
-            if (entries.isNotEmpty) ...[
-              const SizedBox(height: 12),
-              Divider(height: 1, color: c.borderSubtle),
-              for (final e in entries.take(4))
-                InkWell(
-                  onTap: open,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 7),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            e.note.isEmpty
-                                ? (e.purpose.isEmpty ? 'Payment' : e.purpose)
-                                : e.note,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.bodyMedium,
+            if (delta != null) ...[
+              const SizedBox(height: 4),
+              Text(
+                delta,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: switch (tone) {
+                    DeltaTone.up => c.positiveFg,
+                    DeltaTone.down => c.negativeFg,
+                    DeltaTone.neutral => c.textMuted,
+                  },
+                ),
+              ),
+            ],
+            const SizedBox(height: 16),
+            Divider(height: 1, color: c.borderSubtle),
+            const SizedBox(height: 14),
+            Text(
+              'THIS WEEK · ${formatMoney(weekCents, currency).toUpperCase()} · '
+              '$weekPayments ${weekPayments == 1 ? 'PAYMENT' : 'PAYMENTS'}',
+              style: microLabel(theme),
+            ),
+            const SizedBox(height: 4),
+            for (final d in withMoney)
+              InkWell(
+                key: ValueKey('overview-revenue-${d.date.weekday}'),
+                onTap: () {
+                  ref.read(revenueDateProvider.notifier).set(d.date);
+                  open();
+                },
+                child: Container(
+                  padding: const EdgeInsets.symmetric(vertical: 10),
+                  decoration: BoxDecoration(
+                    border: Border(bottom: BorderSide(color: c.borderSubtle)),
+                  ),
+                  child: Row(
+                    children: [
+                      SizedBox(
+                        width: 44,
+                        child: Text(
+                          DateFormat('EEE').format(d.date),
+                          style: muted,
+                        ),
+                      ),
+                      Expanded(
+                        child: ExcludeSemantics(
+                          child: LinearProgressIndicator(
+                            value: scale == 0 ? 0 : d.totalCents.abs() / scale,
+                            minHeight: 6,
+                            backgroundColor: c.track,
+                            color: d.totalCents < 0 ? c.negativeFg : money,
+                            borderRadius: BorderRadius.circular(3),
                           ),
                         ),
-                        const SizedBox(width: 8),
-                        Text(
-                          formatMoney(e.amountCents, currency),
-                          style: Dt.tab(theme.textTheme.bodyMedium!)
-                              .copyWith(fontWeight: FontWeight.w600),
+                      ),
+                      const SizedBox(width: 16),
+                      Text(
+                        formatMoney(d.totalCents, currency),
+                        style: figure.copyWith(
+                          fontWeight: FontWeight.w600,
+                          color: d.totalCents < 0 ? c.negativeFg : c.text,
                         ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
                 ),
+              ),
+            if (without.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 10),
+                child: Row(
+                  children: [
+                    Flexible(
+                      child: Text(
+                        without
+                            .map((d) => DateFormat('EEE').format(d.date))
+                            .join(', '),
+                        style: muted,
+                      ),
+                    ),
+                    const SizedBox(width: 16),
+                    Text('No payments', style: muted),
+                  ],
+                ),
+              ),
+            if (best != null && withMoney.length > 1) ...[
+              const SizedBox(height: 6),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Best day: ${DateFormat('EEE d MMM').format(best.date)}',
+                      style: theme.textTheme.bodySmall,
+                    ),
+                  ),
+                  Text(
+                    formatMoney(best.totalCents, currency),
+                    style: Dt.tab(theme.textTheme.bodySmall!)
+                        .copyWith(fontWeight: FontWeight.w600, color: c.text),
+                  ),
+                ],
+              ),
             ],
           ],
         ),
       ),
-    );
-  }
-}
-
-class _RevenueTrendPanel extends ConsumerWidget {
-  const _RevenueTrendPanel();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final now = DateTime.now();
-    final today = DateUtils.dateOnly(now);
-    final start = DateTime(now.year, now.month, now.day - 6);
-    final days = ref.watch(revenueDaysProvider((start, today)));
-    final currency = ref.watch(currencyProvider);
-    final theme = Theme.of(context);
-    final c = context.clarity;
-    final net = days.fold(0, (sum, day) => sum + day.totalCents);
-    final payments = days.fold(0, (sum, day) => sum + day.count);
-    final scale = days.fold(
-      0,
-      (max, day) => day.totalCents.abs() > max ? day.totalCents.abs() : max,
-    );
-    final format = DateFormat('EEE d MMM');
-    return AppPanel(
-      key: const ValueKey('overview-revenue-trend'),
-      title: 'Revenue by day',
-      subtitle: 'Last 7 days · net of refunds',
-      child: days.every((day) => day.entries == 0)
-          ? const _OverviewEmpty('No transactions in this period.')
-          : Padding(
-              padding: const EdgeInsets.fromLTRB(20, 14, 20, 18),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  FigureStat(
-                    label: '7-day net',
-                    value: formatMoney(net, currency),
-                    caption:
-                        '$payments ${payments == 1 ? 'payment' : 'payments'}',
-                  ),
-                  const SizedBox(height: 8),
-                  for (final day in days.reversed)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 8),
-                      child: Column(
-                        children: [
-                          Row(
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  format.format(day.date),
-                                  style: theme.textTheme.bodySmall,
-                                ),
-                              ),
-                              Flexible(
-                                child: Text(
-                                  day.entries == 0
-                                      ? '—'
-                                      : formatMoney(day.totalCents, currency),
-                                  textAlign: TextAlign.end,
-                                  style: Dt.tab(theme.textTheme.bodySmall!)
-                                      .copyWith(
-                                        color: day.totalCents < 0
-                                            ? c.negativeFg
-                                            : c.text,
-                                      ),
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 4),
-                          ExcludeSemantics(
-                            child: LinearProgressIndicator(
-                              value: scale == 0
-                                  ? 0
-                                  : day.totalCents.abs() / scale,
-                              backgroundColor: c.track,
-                              color: day.totalCents < 0
-                                  ? c.negativeFg
-                                  : Dt.money(theme.brightness),
-                              borderRadius: BorderRadius.circular(4),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                ],
-              ),
-            ),
     );
   }
 }
@@ -777,14 +719,13 @@ class _ApplicationsPanel extends ConsumerWidget {
       key: const ValueKey('overview-applications'),
       title: 'Application pipeline',
       compactHeader: true,
-      trailingWidget: IconButton(
+      trailingWidget: _ViewAll(
         key: const ValueKey('overview-open-applications'),
         tooltip: 'Open Applications',
         onPressed: open,
-        icon: const Icon(Icons.arrow_forward, size: 18),
       ),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 14, 20, 14),
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 14),
         child: apps.isEmpty
             ? Text(
                 'No applications yet. They come from the Airtable tracker '
@@ -795,11 +736,13 @@ class _ApplicationsPanel extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Expanded(
                         child: FigureStat(
                           label: 'In progress',
                           value: '$inProgress',
+                          caption: 'open now',
                         ),
                       ),
                       Expanded(
@@ -875,223 +818,218 @@ class _ApplicationsPanel extends ConsumerWidget {
   }
 }
 
-class _ApplicationActivityPanel extends ConsumerWidget {
-  const _ApplicationActivityPanel();
+/// What changed in applications on [today], one entry per student:
+/// (the application when it's still listed, the student, what changed).
+List<(Application?, String, List<String>)> _applicationUpdates(
+  WidgetRef ref,
+  DateTime today,
+) {
+  final apps = {
+    for (final app in ref.watch(_overviewApplicationsProvider)) app.key: app,
+  };
+  final updates = <String, Set<String>>{};
+  final names = <String, String>{};
+  void add(String key, String student, String detail) {
+    names.putIfAbsent(key, () => student);
+    updates.putIfAbsent(key, () => {}).add(detail);
+  }
 
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final today = DateUtils.dateOnly(DateTime.now());
-    final apps = {
-      for (final app in ref.watch(_overviewApplicationsProvider)) app.key: app,
-    };
-    final updates = <String, Set<String>>{};
-    final names = <String, String>{};
-    void add(String key, String student, String detail) {
-      names.putIfAbsent(key, () => student);
-      updates.putIfAbsent(key, () => {}).add(detail);
+  for (final change in ref.watch(_overviewChangesProvider(today))) {
+    if (change.field.endsWith('_date') &&
+        apps.containsKey(change.key) &&
+        DateUtils.isSameDay(DateTime.tryParse(change.newValue), today)) {
+      continue;
     }
-
-    for (final change in ref.watch(_overviewChangesProvider(today))) {
-      if (change.field.endsWith('_date') &&
-          apps.containsKey(change.key) &&
-          DateUtils.isSameDay(DateTime.tryParse(change.newValue), today)) {
-        continue;
-      }
-      add(
-        change.key,
-        change.student,
-        change.field == 'removed'
-            ? 'Removed from Airtable'
-            : ApplicationActivity.describe(change),
-      );
-    }
-    for (final app in apps.values) {
-      final milestones = [
-        (app.appDate, 'Application submitted'),
-        (app.offerDate, 'Offer received'),
-        (app.coeDate, 'COE issued'),
-        (app.docDate, 'Documents submitted'),
-      ];
-      for (final (date, label) in milestones) {
-        if (DateUtils.isSameDay(date, today)) add(app.key, app.student, label);
-      }
-      if (app.datedNotes.any((note) => DateUtils.isSameDay(note.$1, today))) {
-        add(app.key, app.student, 'Dated note');
-      }
-    }
-    void open() => ref.read(appActionsProvider).selectTab(AppTab.applications);
-    final theme = Theme.of(context);
-    return AppPanel(
-      key: const ValueKey('overview-application-activity'),
-      title: 'Application updates',
-      compactHeader: true,
-      subtitle:
-          'Today · ${updates.length} ${updates.length == 1 ? 'record' : 'records'}',
-      trailingWidget: IconButton(
-        tooltip: 'Open Applications',
-        onPressed: open,
-        icon: const Icon(Icons.arrow_forward, size: 18),
-      ),
-      child: updates.isEmpty
-          ? const _OverviewEmpty('No application updates recorded today.')
-          : Padding(
-              padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  for (final entry in updates.entries.take(5))
-                    InkWell(
-                      onTap: () {
-                        final app = apps[entry.key];
-                        if (app == null) {
-                          open();
-                        } else {
-                          showApplicationDetails(context, ref, app);
-                        }
-                      },
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 9),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              apps[entry.key]?.student ?? names[entry.key]!,
-                              style: theme.textTheme.labelLarge,
-                            ),
-                            Text(
-                              entry.value.join(' · '),
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                color: context.clarity.textMuted,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  if (updates.length > 5)
-                    Align(
-                      alignment: AlignmentDirectional.centerStart,
-                      child: TextButton(
-                        onPressed: open,
-                        child: const Text('View all updates'),
-                      ),
-                    ),
-                ],
-              ),
-            ),
+    add(
+      change.key,
+      change.student,
+      change.field == 'removed'
+          ? 'Removed from Airtable'
+          : ApplicationActivity.describe(change),
     );
   }
+  for (final app in apps.values) {
+    final milestones = [
+      (app.appDate, 'Application submitted'),
+      (app.offerDate, 'Offer received'),
+      (app.coeDate, 'COE issued'),
+      (app.docDate, 'Documents submitted'),
+    ];
+    for (final (date, label) in milestones) {
+      if (DateUtils.isSameDay(date, today)) add(app.key, app.student, label);
+    }
+    if (app.datedNotes.any((note) => DateUtils.isSameDay(note.$1, today))) {
+      add(app.key, app.student, 'Dated note');
+    }
+  }
+  return [
+    for (final MapEntry(:key, :value) in updates.entries)
+      (apps[key], apps[key]?.student ?? names[key]!, value.toList()),
+  ];
 }
 
-class _TodoPanel extends ConsumerWidget {
-  const _TodoPanel();
+/// Today: the open to-do items and the day's application updates, each
+/// with a one-line status and its first few entries.
+class _TodayPanel extends ConsumerWidget {
+  const _TodayPanel();
+
+  static const _shown = 3;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final items = ref
-        .watch(todoListProvider)
-        .where((t) => !t.deleted && !t.archived)
-        .toList();
-    final loaded = ref.read(todoListProvider.notifier).loaded;
-    final open = items.where((t) => !t.done).toList()
-      ..sort((a, b) {
-        final overdue = (b.overdue ? 1 : 0).compareTo(a.overdue ? 1 : 0);
-        if (overdue != 0) return overdue;
-        final starred = (b.starred ? 1 : 0).compareTo(a.starred ? 1 : 0);
-        if (starred != 0) return starred;
-        return (a.planned ?? DateTime(9999)).compareTo(
-          b.planned ?? DateTime(9999),
-        );
-      });
-    void showList() => ref.read(appActionsProvider).selectTab(AppTab.todo);
     final theme = Theme.of(context);
-    Widget list(String title, List<TodoItem> tasks) => Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text('$title · ${tasks.length}', style: theme.textTheme.labelLarge),
-        const SizedBox(height: 8),
-        if (tasks.isEmpty) const Text('No open items.'),
-        for (final item in tasks.take(5))
-          InkWell(
-            onTap: showList,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Padding(
-                    padding: EdgeInsets.only(top: 2),
-                    child: Icon(Icons.radio_button_unchecked, size: 18),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(item.title, style: theme.textTheme.bodyMedium),
-                        if (item.overdue || item.planned != null)
-                          Text(
-                            item.overdue
-                                ? 'Overdue'
-                                : 'Planned ${DateFormat('d MMM').format(item.planned!)}',
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: item.overdue
-                                  ? context.clarity.warningFg
-                                  : context.clarity.textMuted,
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
+    final c = context.clarity;
+    final allowed = ref.watch(availableAppTabsProvider);
+    final showTodo = allowed.contains(AppTab.todo);
+    final showApps = allowed.contains(AppTab.applications);
+    final today = DateUtils.dateOnly(DateTime.now());
+    void go(AppTab tab) => ref.read(appActionsProvider).selectTab(tab);
+
+    final todos = showTodo
+        ? ref
+              .watch(todoListProvider)
+              .where((t) => !t.deleted && !t.archived && !t.done)
+              .toList()
+        : <TodoItem>[];
+    todos.sort((a, b) {
+      final overdue = (b.overdue ? 1 : 0).compareTo(a.overdue ? 1 : 0);
+      if (overdue != 0) return overdue;
+      final starred = (b.starred ? 1 : 0).compareTo(a.starred ? 1 : 0);
+      if (starred != 0) return starred;
+      return (a.planned ?? DateTime(9999)).compareTo(
+        b.planned ?? DateTime(9999),
+      );
+    });
+    final loaded = ref.read(todoListProvider.notifier).loaded;
+    final updates = showApps
+        ? _applicationUpdates(ref, today)
+        : const <(Application?, String, List<String>)>[];
+
+    Widget heading(String label, String status, Color color, AppTab tab) =>
+        InkWell(
+          onTap: () => go(tab),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            child: Row(
+              children: [
+                Expanded(child: Text(label, style: theme.textTheme.bodyMedium)),
+                const SizedBox(width: 12),
+                Text(
+                  status,
+                  style: theme.textTheme.bodyMedium?.copyWith(color: color),
+                ),
+              ],
             ),
           ),
-        if (tasks.length > 5)
-          TextButton(
-            onPressed: showList,
-            child: Text('View ${tasks.length - 5} more'),
-          ),
-      ],
-    );
-    final personal = open.where((t) => !t.team).toList();
-    final team = open.where((t) => t.team).toList();
-    return InkWell(
-      onTap: showList,
-      child: AppPanel(
-        key: const ValueKey('overview-todo'),
-        title: 'To-do',
-        compactHeader: true,
-        trailingWidget: IconButton(
-          key: const ValueKey('overview-open-todo'),
-          tooltip: 'Open your to-do list',
-          onPressed: showList,
-          icon: const Icon(Icons.arrow_forward, size: 18),
+        );
+    Widget entry(
+      String title,
+      String? detail,
+      Color? detailColor,
+      VoidCallback onTap,
+    ) => InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.only(left: 12, bottom: 10),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.bodySmall?.copyWith(color: c.text),
+            ),
+            if (detail != null)
+              Text(
+                detail,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: detailColor ?? c.textMuted,
+                ),
+              ),
+          ],
         ),
-        child: Padding(
-          padding: const EdgeInsets.all(20),
-          child: !loaded
-              ? const Text('Loading your list…')
-              : Column(
+      ),
+    );
+
+    return AppPanel(
+      key: const ValueKey('overview-todo'),
+      title: 'Today',
+      compactHeader: true,
+      trailingWidget: showTodo
+          ? IconButton(
+              key: const ValueKey('overview-open-todo'),
+              tooltip: 'Open your to-do list',
+              onPressed: () => go(AppTab.todo),
+              icon: const Icon(Icons.arrow_forward, size: 18),
+            )
+          : null,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 10),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (showTodo) ...[
+              Divider(height: 1, color: c.borderSubtle),
+              heading(
+                'To-do list',
+                !loaded
+                    ? 'Loading…'
+                    : todos.isEmpty
+                    ? 'All clear'
+                    : '${todos.length} open',
+                todos.isEmpty && loaded ? c.positiveFg : c.textMuted,
+                AppTab.todo,
+              ),
+              for (final item in todos.take(_shown))
+                entry(
+                  item.title,
+                  item.overdue
+                      ? 'Overdue'
+                      : item.planned == null
+                      ? null
+                      : 'Planned ${DateFormat('d MMM').format(item.planned!)}',
+                  item.overdue ? c.warningFg : null,
+                  () => go(AppTab.todo),
+                ),
+            ],
+            if (showApps)
+              KeyedSubtree(
+                key: const ValueKey('overview-application-activity'),
+                child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    list('Your list', personal),
-                    if (team.isNotEmpty) ...[
-                      const SizedBox(height: 16),
-                      list(
-                        ref.read(todoListProvider.notifier).teamName ??
-                            'Team list',
-                        team,
-                      ),
-                    ],
-                    const SizedBox(height: 12),
-                    Text(
-                      '${items.where((t) => t.done).length} completed',
-                      style: theme.textTheme.bodySmall,
+                    Divider(height: 1, color: c.borderSubtle),
+                    heading(
+                      'Application updates',
+                      '${updates.length} '
+                          '${updates.length == 1 ? 'record' : 'records'} today',
+                      c.textMuted,
+                      AppTab.applications,
                     ),
+                    for (final (app, student, details) in updates.take(_shown))
+                      entry(
+                        student,
+                        details.join(' · '),
+                        null,
+                        () => app == null
+                            ? go(AppTab.applications)
+                            : showApplicationDetails(context, ref, app),
+                      ),
+                    if (updates.length > _shown)
+                      Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: TextButton(
+                          onPressed: () => go(AppTab.applications),
+                          child: Text('View ${updates.length - _shown} more'),
+                        ),
+                      ),
                   ],
                 ),
+              ),
+          ],
         ),
       ),
     );

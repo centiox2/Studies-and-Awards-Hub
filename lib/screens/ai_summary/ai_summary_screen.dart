@@ -68,6 +68,7 @@ class AiSummaryPreview extends ConsumerWidget {
       padding: EdgeInsets.only(bottom: bottomPadding),
       child: AppPanel(
         title: 'AI daily summary',
+        tone: PanelTone.notice,
         compactHeader: true,
         trailingWidget: IconButton(
           onPressed: () =>
@@ -76,7 +77,7 @@ class AiSummaryPreview extends ConsumerWidget {
           icon: const Icon(Icons.arrow_forward, size: 18),
         ),
         child: Padding(
-          padding: const EdgeInsets.all(20),
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
           child: state.when(
             loading: () => const Text('Loading AI summary…'),
             error: (_, _) => const Text(
