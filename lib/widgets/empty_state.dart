@@ -12,6 +12,7 @@ class EmptyState extends StatelessWidget {
     this.message,
     this.actionLabel,
     this.onAction,
+    this.actionIcon,
   });
 
   final IconData icon;
@@ -19,6 +20,10 @@ class EmptyState extends StatelessWidget {
   final String? message;
   final String? actionLabel;
   final VoidCallback? onAction;
+
+  /// The action's icon. Unset: a refresh arrow for "Try again", a plus for
+  /// anything else ("Add client").
+  final IconData? actionIcon;
 
   @override
   Widget build(BuildContext context) {
@@ -63,7 +68,13 @@ class EmptyState extends StatelessWidget {
               const SizedBox(height: Dt.s20),
               FilledButton.icon(
                 onPressed: onAction,
-                icon: const Icon(Icons.add, size: 16),
+                icon: Icon(
+                  actionIcon ??
+                      (actionLabel!.toLowerCase().startsWith('try again')
+                          ? Icons.refresh
+                          : Icons.add),
+                  size: 16,
+                ),
                 label: Text(actionLabel!),
               ),
             ],
