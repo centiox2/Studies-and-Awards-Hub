@@ -557,3 +557,21 @@ Deno.test("news: a fee must be about visas or applications", () => {
       .includes("visa_fees"),
   );
 });
+
+Deno.test("news about the United States only is not kept", () => {
+  const feed = `<?xml version="1.0"?><rss version="2.0"><channel>
+  <item><title>US pauses F-1 student visa interviews</title>
+    <link>https://thepienews.com/us</link><description>USCIS and the State Department.</description></item>
+  <item><title>UK and US compete for Kenyan students</title>
+    <link>https://thepienews.com/uk-us</link><description>Both countries.</description></item>
+  <item><title>Canada caps study permits again</title>
+    <link>https://thepienews.com/ca</link><description>IRCC.</description></item>
+  </channel></rss>`;
+  const news = { ...source("https://thepienews.com/feed/"), kind: "news" };
+  const kept = prepare(news, feed);
+  assertEquals(kept.map((i) => i.url), [
+    "https://thepienews.com/uk-us",
+    "https://thepienews.com/ca",
+  ]);
+  assertEquals(kept[0].country, null, "two destinations: left to the source");
+});

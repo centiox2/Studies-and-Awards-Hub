@@ -52,6 +52,8 @@ const maxItems = 100;
 // Official pages read for pictures per source and run (new articles only).
 const maxPages = 6;
 const userAgent = "SAHubNewsCollector/1.0 (+official sources only)";
+// News stories about only these destinations are not kept.
+const skippedDestinations = new Set(["usa"]);
 
 /** Downloads a feed with a time limit and a size cap. */
 export async function download(
@@ -93,6 +95,9 @@ export function prepare(source: Source, xml: string): StoredItem[] {
     // A news report is not the official wording: no status, no date.
     const news = source.kind === "news";
     const label = classify(item.title, item.summary, news);
+    const country = news ? destination(item.title, item.summary) : null;
+    // Destinations the agency does not send students to.
+    if (country !== null && skippedDestinations.has(country)) continue;
     out.push({
       url: item.url,
       guid: item.guid,
@@ -105,7 +110,7 @@ export function prepare(source: Source, xml: string): StoredItem[] {
       student_visa: label.studentVisa,
       important: news ? false : label.important,
       image_url: item.image,
-      country: news ? destination(item.title, item.summary) : null,
+      country,
     });
     if (out.length >= maxItems) break;
   }
