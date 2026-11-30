@@ -11,6 +11,6 @@ Future<AppDatabase> openPlatformDatabase(String directory) async {
 /// False: neither the browser nor a file backend is in use.
 bool get isWebDatabase => false;
 
-void migratePlatformDatabaseDirectory(String legacy, String target) {}
+String resolvePlatformDataDirectory(String legacy, String target) => target;
 
 String platformDataDirectory(String support) => support;

@@ -1,8 +1,3 @@
-import 'package:shared_preferences/shared_preferences.dart';
-
-import 'repositories/auth_repository.dart';
-import 'services/session_secrets.dart';
-
 import 'package:flutter/foundation.dart'
     show TargetPlatform, defaultTargetPlatform, kIsWeb;
 import 'package:flutter/material.dart';
@@ -10,15 +5,18 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app.dart';
 import 'config/cloud_config.dart';
 import 'database/database_bootstrap.dart';
 import 'design/app_theme.dart';
+import 'repositories/auth_repository.dart';
 import 'repositories/revenue_repository.dart';
 import 'services/app_diagnostic_log.dart';
 import 'services/app_info.dart';
 import 'services/error_reporter.dart';
+import 'services/session_secrets.dart';
 import 'state/providers.dart';
 
 Future<void> main() async {
@@ -60,10 +58,10 @@ Future<void> main() async {
         (await getApplicationDocumentsDirectory()).path,
         'ClientTracker',
       );
-      dataDir = platformDataDirectory(
-        (await getApplicationSupportDirectory()).path,
+      dataDir = resolvePlatformDataDirectory(
+        legacy,
+        platformDataDirectory((await getApplicationSupportDirectory()).path),
       );
-      migratePlatformDatabaseDirectory(legacy, dataDir);
     }
     db = await openAppDatabase(dataDir);
     AppDiagnosticLog.record(DiagnosticEvent.storageReady);
@@ -75,11 +73,13 @@ Future<void> main() async {
 
   final secrets = await SessionSecrets.load();
   try {
-    final prefs = await SharedPreferences.getInstance();
-    for (final key in SessionSecrets.legacyProfileKeys) {
-      await prefs.remove(key);
-    }
-  } catch (_) {}
+    await SessionSecrets.removeLegacyProfileTokens(
+      await SharedPreferences.getInstance(),
+    );
+  } catch (e, stack) {
+    // Retried at the next launch; the app still opens.
+    ErrorReporter.record(e, stack);
+  }
 
   // Automatic backups run daily from the app itself (autoBackupProvider).
 
