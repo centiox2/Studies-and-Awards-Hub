@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../design/app_theme.dart';
+import '../../widgets/kept_pages.dart';
 import '../../services/news_service.dart';
 import 'country_flag.dart';
 import 'news_pictures.dart';
@@ -43,6 +44,7 @@ class _NewsHighlightsState extends ConsumerState<NewsHighlights> {
     if (count < 2 || MediaQuery.disableAnimationsOf(context)) return;
     _timer = Timer.periodic(highlightInterval, (_) {
       if (!mounted || _hovered || !_pages.hasClients) return;
+      if (!PageActivity.read(context)) return;
       _go((_index + 1) % count, count);
     });
   }

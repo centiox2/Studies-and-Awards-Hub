@@ -73,15 +73,17 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
     super.initState();
     // Opened from History's "View report": show that week in Details.
     final requested = ref.read(reportWeekRequestProvider);
-    if (requested != null) {
-      _view = _View.details;
-      _period = ReportPeriod.week;
-      _anchor = requested;
-      // Cleared after the build, so a later visit opens on Quick view.
-      Future.microtask(
-        () => ref.read(reportWeekRequestProvider.notifier).set(null),
-      );
-    }
+    if (requested != null) _openWeek(requested);
+  }
+
+  void _openWeek(DateTime day) {
+    _view = _View.details;
+    _period = ReportPeriod.week;
+    _anchor = day;
+    // Cleared after the build, so the request is only acted on once.
+    Future.microtask(() {
+      if (mounted) ref.read(reportWeekRequestProvider.notifier).set(null);
+    });
   }
 
   (DateTime, DateTime) get _range {
@@ -190,6 +192,11 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // The page may already be open in the background when History asks
+    // for a week.
+    ref.listen(reportWeekRequestProvider, (_, day) {
+      if (day != null) setState(() => _openWeek(day));
+    });
     final report = ref.watch(reportProvider(_range));
     final previous = ref.watch(reportProvider(_previousRange));
     // Admin and admin team can jump from a report to edit its week.

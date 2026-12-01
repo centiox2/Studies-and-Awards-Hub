@@ -13,6 +13,7 @@ import '../../state/app_state.dart';
 import '../../widgets/clarity.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/panels.dart';
+import '../../widgets/kept_pages.dart';
 import 'notifications_sheet.dart';
 import 'report_editor.dart';
 import 'task_composer.dart';
@@ -71,10 +72,27 @@ class _DailyReportsScreenState extends ConsumerState<DailyReportsScreen> {
   void initState() {
     super.initState();
     _onFocusRequest(ref.read(reportFocusProvider));
-    _live = Timer.periodic(
-      liveEvery,
-      (_) => ref.read(reportBadgeProvider.notifier).refresh(),
-    );
+    _live = Timer.periodic(liveEvery, (_) {
+      // Kept open in the background: the shell's badge check is enough.
+      if (mounted && PageActivity.read(context)) {
+        ref.read(reportBadgeProvider.notifier).refresh();
+      }
+    });
+  }
+
+  bool _active = true;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final active = PageActivity.of(context);
+    // Back on this page: catch up at once instead of at the next tick.
+    if (active && !_active) {
+      Future.microtask(() {
+        if (mounted) ref.read(reportBadgeProvider.notifier).refresh();
+      });
+    }
+    _active = active;
   }
 
   @override
@@ -1036,7 +1054,23 @@ class _ReviewTabState extends ConsumerState<_ReviewTab> {
     super.initState();
     _load();
     // Picks up new submissions even when the count stays the same.
-    _timer = Timer.periodic(const Duration(seconds: 30), (_) => _load());
+    _timer = Timer.periodic(const Duration(seconds: 30), (_) {
+      if (mounted && PageActivity.read(context)) _load();
+    });
+  }
+
+  bool _active = true;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final active = PageActivity.of(context);
+    if (active && !_active) {
+      Future.microtask(() {
+        if (mounted) _load();
+      });
+    }
+    _active = active;
   }
 
   @override

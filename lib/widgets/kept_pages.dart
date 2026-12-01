@@ -1,0 +1,168 @@
+import 'package:flutter/material.dart';
+
+import 'motion.dart';
+
+/// Whether the page this widget is on is the one showing. Pages that are
+/// kept open in the background ([KeptPages]) pause their timers with it.
+/// Anything outside [KeptPages] counts as showing.
+class PageActivity extends InheritedWidget {
+  const PageActivity({super.key, required this.active, required super.child});
+
+  final bool active;
+
+  /// Whether the page is showing; rebuilds (and calls
+  /// `didChangeDependencies`) when that changes.
+  static bool of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<PageActivity>()?.active ??
+      true;
+
+  /// Whether the page is showing, without listening for changes (for timer
+  /// callbacks).
+  static bool read(BuildContext context) =>
+      context.getInheritedWidgetOfExactType<PageActivity>()?.active ?? true;
+
+  @override
+  bool updateShouldNotify(PageActivity oldWidget) => oldWidget.active != active;
+}
+
+/// Shows one page at a time, and keeps the last few visited pages alive
+/// (hidden, not painted, not focusable, animations stopped), so going back
+/// to one is instant and keeps its scroll position, filters and loaded
+/// data. Building a page from scratch on every visit was what made
+/// switching pages feel slow.
+class KeptPages<T extends Object> extends StatefulWidget {
+  const KeptPages({
+    super.key,
+    required this.current,
+    required this.builder,
+    this.keep = 4,
+    this.allowed,
+  });
+
+  final T current;
+  final Widget Function(T page) builder;
+
+  /// How many pages stay alive, the current one included.
+  final int keep;
+
+  /// Pages no longer in this list are dropped at once.
+  final Iterable<T>? allowed;
+
+  @override
+  State<KeptPages<T>> createState() => _KeptPagesState<T>();
+}
+
+class _KeptPagesState<T extends Object> extends State<KeptPages<T>>
+    with SingleTickerProviderStateMixin {
+  /// Kept pages in the order they were first opened (their order in the
+  /// stack never changes, so none is rebuilt from scratch).
+  final _pages = <T>[];
+
+  /// Least recently shown first.
+  final _recent = <T>[];
+
+  /// The widget each hidden page was last built with. Handing Flutter the
+  /// same widget again means a hidden page isn't rebuilt when the shell is.
+  final _built = <T, Widget>{};
+  final _scrolls = <T, ScrollController>{};
+
+  late final AnimationController _fade = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 150),
+    value: 1,
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    _show(widget.current);
+  }
+
+  @override
+  void didUpdateWidget(KeptPages<T> old) {
+    super.didUpdateWidget(old);
+    final allowed = widget.allowed?.toSet();
+    if (allowed != null) {
+      for (final page in [..._pages]) {
+        if (!allowed.contains(page) && page != widget.current) _drop(page);
+      }
+    }
+    if (old.current != widget.current) {
+      _show(widget.current);
+      _fade.duration = Motion.of(context, const Duration(milliseconds: 150));
+      _fade.forward(from: 0);
+    }
+  }
+
+  void _show(T page) {
+    if (!_pages.contains(page)) _pages.add(page);
+    _recent
+      ..remove(page)
+      ..add(page);
+    while (_recent.length > widget.keep) {
+      _drop(_recent.first);
+    }
+  }
+
+  void _drop(T page) {
+    _pages.remove(page);
+    _recent.remove(page);
+    _built.remove(page);
+    // Disposed after the frame: the page still holds it until it's gone.
+    final scroll = _scrolls.remove(page);
+    if (scroll != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => scroll.dispose());
+    }
+  }
+
+  @override
+  void dispose() {
+    _fade.dispose();
+    for (final scroll in _scrolls.values) {
+      scroll.dispose();
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final current = widget.current;
+    _built[current] = widget.builder(current);
+    return Stack(
+      fit: StackFit.expand,
+      alignment: Alignment.topCenter,
+      children: [
+        for (final page in _pages)
+          KeyedSubtree(
+            key: ValueKey(page),
+            child: _wrap(page, page == current),
+          ),
+      ],
+    );
+  }
+
+  /// Every page gets the same wrappers whether it's showing or not, so
+  /// switching never changes the shape of its tree (which would rebuild
+  /// it from scratch).
+  Widget _wrap(T page, bool active) => Offstage(
+    offstage: !active,
+    child: TickerMode(
+      enabled: active,
+      child: ExcludeFocus(
+        excluding: !active,
+        child: PageActivity(
+          active: active,
+          // Each page scrolls on its own: hidden pages must not share
+          // the shell's primary scroll controller with the visible one.
+          child: PrimaryScrollController(
+            controller: _scrolls.putIfAbsent(page, ScrollController.new),
+            child: FadeTransition(
+              opacity: active ? _fade : kAlwaysCompleteAnimation,
+              child: RepaintBoundary(child: _built[page]!),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+}

@@ -10,6 +10,7 @@ import '../../services/todo_service.dart';
 import '../../state/app_state.dart';
 import '../../widgets/clarity.dart';
 import '../../widgets/empty_state.dart';
+import '../../widgets/kept_pages.dart';
 import '../applications/applications_screen.dart' show showApplicationDetails;
 import '../daily_reports/report_editor.dart' show reportSnack;
 import '../daily_reports/task_composer.dart' show LinesFormatter;
@@ -63,8 +64,25 @@ class _TodoScreenState extends ConsumerState<TodoScreen> {
       if (mounted) ref.read(todoListProvider.notifier).refresh();
     });
     _live = Timer.periodic(const Duration(seconds: 30), (_) {
-      if (mounted) ref.read(todoListProvider.notifier).refresh();
+      if (mounted && PageActivity.read(context)) {
+        ref.read(todoListProvider.notifier).refresh();
+      }
     });
+  }
+
+  bool _active = true;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final active = PageActivity.of(context);
+    // Back on this page (kept open in the background): fetch at once.
+    if (active && !_active) {
+      Future.microtask(() {
+        if (mounted) ref.read(todoListProvider.notifier).refresh();
+      });
+    }
+    _active = active;
   }
 
   @override

@@ -10,6 +10,7 @@ import '../../services/app_diagnostic_log.dart';
 import '../../services/cloud/cloud_api.dart';
 import '../../state/app_state.dart';
 import '../../widgets/panels.dart';
+import '../../widgets/kept_pages.dart';
 import 'report_document.dart';
 import 'template_report_document.dart';
 
@@ -63,7 +64,10 @@ class AiSummaryPreview extends ConsumerWidget {
     if (!ref.watch(aiSummaryAccessProvider.select(summaryAccessGranted))) {
       return const SizedBox.shrink();
     }
-    final state = ref.watch(_overviewSummaryProvider);
+    // Overview kept open in the background doesn't look for new reports.
+    final state = ref.watch(
+      PageActivity.of(context) ? _overviewSummaryProvider : aiSummariesProvider,
+    );
     return Padding(
       padding: EdgeInsets.only(bottom: bottomPadding),
       child: AppPanel(

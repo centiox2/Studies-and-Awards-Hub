@@ -37,6 +37,7 @@ import 'services/app_diagnostic_log.dart';
 import 'screens/settings/about_section.dart';
 import 'state/cloud_sync.dart';
 import 'widgets/motion.dart';
+import 'widgets/kept_pages.dart';
 import 'widgets/sync_status.dart';
 import 'widgets/numeric_field.dart';
 import 'widgets/app_page_header.dart';
@@ -423,7 +424,24 @@ class _HomeShellState extends ConsumerState<HomeShell> {
     return KeyEventResult.ignored;
   }
 
-  Widget _page(AppTab tab) => switch (tab) {
+  /// Each page's widget and the settings it was made with. Handing a kept
+  /// page the same widget again spares it a full rebuild on every visit.
+  final _pageCache = <AppTab, (Object?, Widget)>{};
+
+  Widget _page(AppTab tab) {
+    final config = switch (tab) {
+      AppTab.revenue => ref.read(isAdminProvider),
+      AppTab.applications || AppTab.history || AppTab.staff => _isViewer,
+      _ => null,
+    };
+    final cached = _pageCache[tab];
+    if (cached != null && cached.$1 == config) return cached.$2;
+    final page = _newPage(tab);
+    _pageCache[tab] = (config, page);
+    return page;
+  }
+
+  Widget _newPage(AppTab tab) => switch (tab) {
     AppTab.home => const DashboardScreen(),
     AppTab.dailyReports => const DailyReportsScreen(),
     AppTab.todo => const TodoScreen(),
@@ -616,8 +634,10 @@ class _HomeShellState extends ConsumerState<HomeShell> {
       focusNode: _focusNode,
       autofocus: true,
       onKeyEvent: (_, event) => _handleKey(event),
-      child: FadeThroughSwitcher(
-        child: KeyedSubtree(key: ValueKey(tab), child: _withHeader(tab)),
+      child: KeptPages<AppTab>(
+        current: tab,
+        allowed: allowed,
+        builder: _withHeader,
       ),
     );
 
