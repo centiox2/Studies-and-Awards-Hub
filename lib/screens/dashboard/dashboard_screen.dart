@@ -18,6 +18,7 @@ import '../../widgets/panels.dart';
 import '../../widgets/card_board.dart';
 import '../ai_summary/ai_summary_screen.dart';
 import '../applications/applications_screen.dart' show showApplicationDetails;
+import 'overview_cards.dart';
 
 /// The Overview: the week's clients beside the money that came in, then a
 /// board of cards (pipeline, client trend, AI summary, today) that can be
@@ -50,6 +51,13 @@ class DashboardScreen extends ConsumerWidget {
       if (tracker) const BoardCard('client-mix', _MixPanel(), column: 1),
       if (ref.watch(aiSummaryAccessProvider.select(summaryAccessGranted)))
         const BoardCard('ai', AiSummaryPreview(bottomPadding: 0), column: 1),
+      if (allowed.contains(AppTab.news))
+        const BoardCard('news', NewsHeadlinesPanel(), column: 1),
+      if (tracker) const BoardCard('top-staff', TopStaffPanel()),
+      if (allowed.contains(AppTab.applications)) ...[
+        const BoardCard('destinations', DestinationsPanel(), column: 1),
+        const BoardCard('workload', WorkloadPanel()),
+      ],
     ];
     return SingleChildScrollView(
       key: const ValueKey('overview-page'),
@@ -111,29 +119,6 @@ class DashboardScreen extends ConsumerWidget {
   }
 }
 
-/// "View all" in a card's header: opens the page the card summarises.
-class _ViewAll extends StatelessWidget {
-  const _ViewAll({super.key, required this.tooltip, required this.onPressed});
-  final String tooltip;
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) => Tooltip(
-    message: tooltip,
-    child: TextButton(
-      onPressed: onPressed,
-      style: TextButton.styleFrom(
-        foregroundColor: context.clarity.textMuted,
-        minimumSize: const Size(0, 32),
-        padding: const EdgeInsets.symmetric(horizontal: 8),
-        textStyle: Theme.of(context).textTheme.labelMedium
-            ?.copyWith(fontWeight: FontWeight.w400),
-      ),
-      child: const Text('View all'),
-    ),
-  );
-}
-
 String _formatAverage(double avg) {
   final rounded = (avg * 10).round() / 10;
   return rounded == rounded.roundToDouble()
@@ -160,7 +145,7 @@ class _WeekPanel extends ConsumerWidget {
         .where((s) => s.active)
         .length;
     void openWeek() => ref.read(appActionsProvider).selectTab(AppTab.week);
-    final open = _ViewAll(
+    final open = OverviewViewAll(
       key: const ValueKey('overview-open-week'),
       tooltip: 'Open Weekly tracker',
       onPressed: openWeek,
@@ -583,7 +568,7 @@ class _RevenuePanel extends ConsumerWidget {
       key: const ValueKey('overview-revenue'),
       title: 'Money in',
       compactHeader: true,
-      trailingWidget: _ViewAll(
+      trailingWidget: OverviewViewAll(
         key: const ValueKey('overview-open-revenue'),
         tooltip: 'Open Revenue',
         onPressed: open,
@@ -796,16 +781,6 @@ class _MixPanel extends ConsumerWidget {
   }
 }
 
-/// Every application, read once per data change and shared by the
-/// Overview's two application panels (rather than a full table read on
-/// each of their rebuilds).
-final _overviewApplicationsProvider = Provider.autoDispose<List<Application>>((
-  ref,
-) {
-  ref.watch(dataVersionProvider);
-  return ref.read(applicationRepositoryProvider).all();
-});
-
 /// The application changes recorded on [day], newest first.
 final _overviewChangesProvider = Provider.autoDispose
     .family<List<ApplicationChange>, DateTime>((ref, day) {
@@ -820,7 +795,7 @@ class _ApplicationsPanel extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final c = context.clarity;
-    final apps = ref.watch(_overviewApplicationsProvider);
+    final apps = ref.watch(overviewApplicationsProvider);
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
     // The same rule as the Applications page: this calendar month only.
@@ -838,7 +813,7 @@ class _ApplicationsPanel extends ConsumerWidget {
       key: const ValueKey('overview-applications'),
       title: 'Application pipeline',
       compactHeader: true,
-      trailingWidget: _ViewAll(
+      trailingWidget: OverviewViewAll(
         key: const ValueKey('overview-open-applications'),
         tooltip: 'Open Applications',
         onPressed: open,
@@ -944,7 +919,7 @@ List<(Application?, String, List<String>)> _applicationUpdates(
   DateTime today,
 ) {
   final apps = {
-    for (final app in ref.watch(_overviewApplicationsProvider)) app.key: app,
+    for (final app in ref.watch(overviewApplicationsProvider)) app.key: app,
   };
   final updates = <String, Set<String>>{};
   final names = <String, String>{};
