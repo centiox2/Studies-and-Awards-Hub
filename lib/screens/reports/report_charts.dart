@@ -373,3 +373,154 @@ class _StaffDayMatrixState extends State<_StaffDayMatrix> {
     );
   }
 }
+
+/// A chart's value scale: a round top and step, so the gridlines fall on
+/// round numbers (0, 5, 10, 15; or 0, 250, 500…). Counts only get whole
+/// steps.
+({double top, double step}) _niceScale(double max, {bool whole = true}) {
+  if (max <= 0) return (top: whole ? 4 : 1, step: whole ? 1 : 0.25);
+  final raw = max / 4;
+  final mag = math.pow(10, (math.log(raw) / math.ln10).floor()).toDouble();
+  final norm = raw / mag;
+  final steps = whole
+      ? const [1.0, 2.0, 5.0, 10.0]
+      : const [1.0, 2.0, 2.5, 5.0, 10.0];
+  var step = steps.firstWhere((s) => norm <= s) * mag;
+  if (whole && step < 1) step = 1;
+  return (top: (max / step).ceil() * step, step: step);
+}
+
+/// "1,200" as "1.2k", for axis labels.
+String _axisCount(double v) {
+  if (v.abs() >= 1000) {
+    final k = v / 1000;
+    return '${k == k.roundToDouble() ? k.round() : k.toStringAsFixed(1)}k';
+  }
+  return v == v.roundToDouble() ? '${v.round()}' : v.toStringAsFixed(1);
+}
+
+/// Gridlines and a value axis behind a bar chart: the bars sit on a
+/// baseline [baseFromBottom] up from the bottom, and [plotH] tall is
+/// [scale]'s top.
+class _ChartGrid extends StatelessWidget {
+  const _ChartGrid({
+    required this.height,
+    required this.plotH,
+    required this.baseFromBottom,
+    required this.scale,
+    required this.format,
+    required this.child,
+  });
+
+  final double height;
+  final double plotH;
+  final double baseFromBottom;
+  final ({double top, double step}) scale;
+  final String Function(double) format;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final c = context.clarity;
+    final ticks = <double>[
+      for (var t = 0.0; t <= scale.top + scale.step / 1000; t += scale.step) t,
+    ];
+    double y(double t) => height - baseFromBottom - plotH * t / scale.top;
+    final style = Dt.tab(theme.textTheme.labelSmall!)
+        .copyWith(color: c.textMuted, fontSize: 10, height: 1);
+    // As wide as the widest label ("KSh 150k" needs more than "15").
+    final scaler = MediaQuery.textScalerOf(context);
+    var widest = 0.0;
+    for (final t in ticks) {
+      final painter = TextPainter(
+        text: TextSpan(text: format(t), style: style),
+        textDirection: Directionality.of(context),
+        textScaler: scaler,
+      )..layout();
+      widest = math.max(widest, painter.width);
+      painter.dispose();
+    }
+    final axisWidth = (widest + 8).clamp(24.0, 84.0);
+    return SizedBox(
+      height: height,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SizedBox(
+            width: axisWidth,
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                for (final t in ticks)
+                  Positioned(
+                    right: 6,
+                    left: 0,
+                    top: y(t) - 6,
+                    height: 12,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerRight,
+                      child: Text(
+                        format(t),
+                        key: ValueKey('chart-axis-${format(t)}'),
+                        style: style,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          Expanded(
+            child: CustomPaint(
+              painter: _GridPainter(
+                lines: [for (final t in ticks) y(t)],
+                grid: c.border.withValues(alpha: 0.6),
+                base: c.textMuted.withValues(alpha: 0.7),
+              ),
+              child: child,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _GridPainter extends CustomPainter {
+  _GridPainter({required this.lines, required this.grid, required this.base});
+
+  /// Heights of the lines from the top; the first is the baseline.
+  final List<double> lines;
+  final Color grid;
+  final Color base;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final dashed = Paint()
+      ..color = grid
+      ..strokeWidth = 1;
+    for (final y in lines.skip(1)) {
+      for (var x = 0.0; x < size.width; x += 7) {
+        canvas.drawLine(
+          Offset(x, y),
+          Offset(math.min(x + 3.5, size.width), y),
+          dashed,
+        );
+      }
+    }
+    if (lines.isNotEmpty) {
+      canvas.drawLine(
+        Offset(0, lines.first),
+        Offset(size.width, lines.first),
+        Paint()
+          ..color = base
+          ..strokeWidth = 1,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_GridPainter old) =>
+      old.grid != grid || old.base != base || !listEquals(old.lines, lines);
+}

@@ -228,7 +228,7 @@ class _TrendMetricPanel extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _ValueBars(bars: bars, color: color, height: 160),
+          _ValueBars(bars: bars, color: color, height: 170, axisFormat: format),
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 0, 20, 14),
             child: Column(
