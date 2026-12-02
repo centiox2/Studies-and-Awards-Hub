@@ -62,6 +62,9 @@ export interface Digest {
   items: Item[];
   watch: string[];
   checked: { suggested: number; kept: number };
+  /** False when Google Search wasn't allowed and only collected articles
+   * were sorted. */
+  search: boolean;
 }
 
 /** A suggestion from the model, before checking. */
@@ -91,9 +94,12 @@ export class ResearchError extends Error {
 const destinationNames =
   "Australia, the United Kingdom, Canada, Germany, New Zealand and Ireland";
 
-export function instructions(date: string): string {
+export function instructions(date: string, search = true): string {
   return [
     `You research news for an education agency in Nairobi, Kenya that sends Kenyan students to study in ${destinationNames}. Today is ${date} (Africa/Nairobi).`,
+    ...(search ? [] : [
+      "Web search is not available for this run. Sort only the collected articles you are given: refer to each by its article_id, give no url, and add no other stories. Judge them by the topics below.",
+    ]),
     "Use Google Search to find news published in the last three days (prefer today and yesterday) that could affect the business for better or worse. Look for: student visa rules, processing times and refusal rates; visa and tuition fees, proof of funds and blocked accounts; work rights and post-study work; caps or quotas on international students; changes at universities and colleges that recruit Kenyans; scholarships open to Kenyans; flights, embassies, VFS and visa centres in Nairobi; the Kenyan shilling against the pound, euro, and Canadian, Australian and New Zealand dollars; Kenyan government changes to passports, HELB, KUCCPS, KNEC or study abroad; and safety, politics or the economy in destination countries where it touches students.",
     "Also sort the collected articles you are given (refer to one by its article_id).",
     "Leave out anything older than seven days, news about the United States only, opinion pieces, adverts, and stories with no clear effect on the agency or its students.",
@@ -324,6 +330,7 @@ export function digest(
   reply: Record<string, unknown>,
   items: Item[],
   suggested: number,
+  search = true,
 ): Digest {
   const overview = str(reply.overview, 1200);
   const watch = (Array.isArray(reply.watch) ? reply.watch : [])
@@ -339,5 +346,6 @@ export function digest(
     items: sorted,
     watch,
     checked: { suggested, kept: items.length },
+    search,
   };
 }
