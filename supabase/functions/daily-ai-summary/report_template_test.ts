@@ -188,7 +188,13 @@ Deno.test("Gemini selects a recorded movement and receives no staff or payment d
     JSON.stringify(
       (output as ReturnType<typeof buildTemplateReport>).template.quick,
     ),
-    /2 status changes/,
+    /"Status Changes"\],"rows":\[\["5","KSh 1,200\.50","2"\]/,
+  );
+  assert.match(
+    JSON.stringify(
+      (output as ReturnType<typeof buildTemplateReport>).template.quick,
+    ),
+    /3 applications edited/,
   );
   assert(table?.kind === "table");
   assert.deepEqual(table.columns, ["Time (EAT)", "Client", "From", "To"]);

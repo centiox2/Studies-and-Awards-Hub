@@ -1,10 +1,10 @@
 import 'dart:math' as math;
 
-import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RenderAbstractViewport;
 
 import '../../design/app_theme.dart';
+import '../../repositories/application_repository.dart';
 import '../../widgets/clarity.dart';
 
 /// A responsive report with a persistent index when the viewport has room.
@@ -16,7 +16,13 @@ class ReportReader extends StatefulWidget {
     required this.detailed,
     required this.header,
     this.fallback,
+    this.brief,
+    this.highlights = const [],
   });
+
+  /// The day in a sentence or two, and its wins, above the sections.
+  final String? brief;
+  final List<String> highlights;
 
   final Map? template;
   final String? reportDate;
@@ -155,11 +161,22 @@ class _ReportReaderState extends State<ReportReader> {
               child: _SectionCard(title: entry.key, blocks: entry.value),
             ),
         ];
+        final brief = widget.brief?.trim() ?? '';
         final document = switch (widget.fallback) {
           final fallback? => fallback,
           null when active != null => Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: cards,
+            children: [
+              if (brief.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 18),
+                  child: _BriefCard(
+                    brief: brief,
+                    highlights: widget.highlights,
+                  ),
+                ),
+              ...cards,
+            ],
           ),
           null when widget.detailed => const Text(
             'No detailed sections were recorded for this date.',
@@ -309,6 +326,65 @@ class _ReportReaderState extends State<ReportReader> {
   }
 }
 
+/// The day in brief: what the report found, then the day's wins.
+class _BriefCard extends StatelessWidget {
+  const _BriefCard({required this.brief, required this.highlights});
+  final String brief;
+  final List<String> highlights;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = context.clarity;
+    return Container(
+      key: const ValueKey('report-brief'),
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: colors.noticeBg,
+        border: Border.all(color: colors.noticeBorder),
+        borderRadius: BorderRadius.circular(Dt.rMd),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'IN BRIEF',
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: colors.noticeFg,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 1,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(brief, style: theme.textTheme.bodyLarge),
+          if (highlights.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            for (final h in highlights.take(4))
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.only(top: 2),
+                      child: Icon(
+                        Icons.check_circle_outline,
+                        size: 16,
+                        color: colors.positiveFg,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(child: Text(h, style: theme.textTheme.bodyMedium)),
+                  ],
+                ),
+              ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
 class _DesktopIndex extends StatelessWidget {
   const _DesktopIndex({
     required this.titles,
@@ -378,17 +454,20 @@ List<Map> _blocks(Object? value) =>
 String _title(Map block) =>
     '${block['text'] ?? ''}'.replaceFirst(RegExp(r'^\d+\.\s*'), '');
 
-/// Older saved templates use the same blocks but group several sections together.
+/// The report's sections, in reading order. Saved reports used several
+/// names over time; each maps onto one of these.
+const reportSections = [
+  'Summary',
+  'Needs attention',
+  'Application moves today',
+  'New application dates',
+  'Where applications stand',
+  'Who handles applications',
+  'Staff activity',
+  'Data notes',
+];
+
 Map<String, List<Map>> _sections(Map template) {
-  const order = [
-    'Summary',
-    'Needs attention',
-    'Pipeline overview',
-    'Staff activity',
-    'Status changes today',
-    'Milestones and dates',
-    'Data notes',
-  ];
   final sections = <String, List<Map>>{};
   String? section;
   for (final block in _blocks(template['detailed'])) {
@@ -396,20 +475,21 @@ Map<String, List<Map>> _sections(Map template) {
       section = switch (_title(block).toLowerCase()) {
         'summary' => 'Summary',
         'needs attention' => 'Needs attention',
-        'pipeline overview' => 'Pipeline overview',
-        'staff activity' => 'Staff activity',
         'status changes today' ||
-        'application activity today' => 'Status changes today',
-        'milestones and dates' => 'Milestones and dates',
+        'application activity today' => 'Application moves today',
+        'milestones and dates' => 'New application dates',
+        'pipeline overview' => 'Where applications stand',
+        'who is handling applications' => 'Who handles applications',
+        'staff activity' => 'Staff activity',
         'data notes' => 'Data notes',
         _ => null,
       };
       if (section != null) sections.putIfAbsent(section, () => []);
       continue;
     }
-    if (section == 'Status changes today' &&
+    if (section == 'Application moves today' &&
         _title(block) == 'Milestones and dates') {
-      section = 'Milestones and dates';
+      section = 'New application dates';
       sections.putIfAbsent(section, () => []);
       continue;
     }
@@ -427,10 +507,27 @@ Map<String, List<Map>> _sections(Map template) {
     }
   }
   return {
-    for (final title in order)
+    for (final title in reportSections)
       if (sections.containsKey(title)) title: sections[title]!,
   };
 }
+
+/// Plainer names for the report's figures.
+const _figureNames = {
+  'Applications with logged updates': 'Applications edited (any change)',
+  'Staff with recorded activity': 'Staff active',
+  'COE dates newly logged': 'New COE dates entered',
+  'COE issued (dated today)': 'COEs dated today',
+  'New offer dates logged': 'New offer dates entered',
+  'Any logged update': 'Applications edited',
+  'To-do or follow-up updates': 'Notes or follow-ups edited',
+  'Follow-up updates': 'Notes or follow-ups edited',
+  'Status changed': 'Status changed',
+};
+
+String _figure(Object? label) =>
+    _figureNames['$label'] ??
+    '$label'.replaceFirst('To-do or follow-up', 'Follow-up');
 
 bool _keepAlert(String line) =>
     !line.contains('overdue ·') && !line.startsWith('0 daily reports');
@@ -494,7 +591,8 @@ class _SectionCard extends StatelessWidget {
         .whereType<String>()
         .toList();
     final rows = (block['rows'] as List? ?? []).whereType<List>().toList();
-    if (headers.firstOrNull == 'Status' && title == 'Pipeline overview') {
+    if (headers.firstOrNull == 'Status' &&
+        title == 'Where applications stand') {
       return _Pipeline(rows: rows);
     }
     if (headers.firstOrNull == 'Time (EAT)') {
@@ -516,7 +614,7 @@ class _SectionCard extends StatelessWidget {
                       'Team to-do items completed',
                       'Revenue details',
                     }.contains(row[0]))
-                  ('${row[0]}', '${row[1]}'),
+                  (_figure(row[0]), '${row[1]}'),
             ],
           ),
           if (attention != null)
@@ -527,15 +625,11 @@ class _SectionCard extends StatelessWidget {
         ],
       );
     }
-    if (title == 'Milestones and dates' && headers.length == 2) {
+    if (title == 'New application dates' && headers.length == 2) {
       return _MetricTiles(
         items: [
           for (final row in rows)
-            if (row.length > 1)
-              (
-                '${row[0]}'.replaceFirst('To-do or follow-up', 'Follow-up'),
-                '${row[1]}',
-              ),
+            if (row.length > 1) (_figure(row[0]), '${row[1]}'),
         ],
       );
     }
@@ -746,14 +840,16 @@ class _StatusTimeline extends StatelessWidget {
   }
 }
 
+/// Where an application is: still moving, done, paused or stopped.
 enum _PipelineStage {
-  completed('COE, CAS or visa granted'),
-  onHold('On hold or IELTS redo'),
-  closed('Withdrawn'),
-  inProgress('In progress');
+  inProgress('In progress', 'still moving through the steps'),
+  completed('Done', 'COE or CAS issued, or visa granted'),
+  onHold('On hold', 'paused'),
+  closed('Stopped', 'withdrawn, dropped out or refunded');
 
-  const _PipelineStage(this.label);
+  const _PipelineStage(this.label, this.meaning);
   final String label;
+  final String meaning;
 
   static _PipelineStage of(String status) {
     final value = status.toLowerCase().trim();
@@ -762,17 +858,32 @@ enum _PipelineStage {
         value == 'visa granted') {
       return completed;
     }
-    if (value == 'on hold' || value == 'to redo ielts') return onHold;
-    if (value == 'withdrawn') return closed;
+    if (value == 'on hold') return onHold;
+    if (const {
+      'withdrawn',
+      'drop out',
+      'dropped out',
+      'refunded',
+    }.contains(value)) {
+      return closed;
+    }
     return inProgress;
   }
 
   Color color(BuildContext context) => switch (this) {
     completed => context.clarity.positiveFg,
-    onHold => context.clarity.negativeFg,
+    onHold => context.clarity.warningFg,
     closed => context.clarity.textMuted,
     inProgress => context.clarity.accent,
   };
+}
+
+/// The order a student goes through the steps (unknown ones last).
+int _stepRank(String status) {
+  final i = ApplicationRepository.statusOrder.indexWhere(
+    (s) => s.toLowerCase() == status.toLowerCase().trim(),
+  );
+  return i < 0 ? 999 : i;
 }
 
 class _Pipeline extends StatelessWidget {
@@ -792,128 +903,107 @@ class _Pipeline extends StatelessWidget {
     final total = counts.fold(0, (sum, row) => sum + row.$2);
     final colors = context.clarity;
     final theme = Theme.of(context);
-    final segments = [
+    final groups = {
       for (final stage in _PipelineStage.values)
-        (
-          stage.color(context),
-          counts
-                  .where((row) => _PipelineStage.of(row.$1) == stage)
-                  .fold(0, (sum, row) => sum + row.$2) /
-              total,
+        stage:
+            [
+              for (final row in counts)
+                if (_PipelineStage.of(row.$1) == stage) row,
+            ]..sort((a, b) {
+              final r = _stepRank(a.$1).compareTo(_stepRank(b.$1));
+              return r != 0 ? r : b.$2.compareTo(a.$2);
+            }),
+    };
+    int sum(_PipelineStage s) => groups[s]!.fold(0, (t, r) => t + r.$2);
+    final most = counts.fold(0, (m, r) => r.$2 > m ? r.$2 : m);
+
+    // One bar for the whole tracker, split by group.
+    final bar = ClipRRect(
+      borderRadius: BorderRadius.circular(4),
+      child: SizedBox(
+        height: 10,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final stage in _PipelineStage.values)
+              if (sum(stage) > 0)
+                Expanded(
+                  flex: sum(stage),
+                  child: ColoredBox(color: stage.color(context)),
+                ),
+          ],
         ),
-    ];
-    final chart = Center(
-      child: SizedBox.square(
-        dimension: 190,
-        child: CustomPaint(
-          painter: _PipelineRing(segments),
-          child: Center(
-            child: Padding(
-              padding: const EdgeInsets.all(32),
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      '$total',
-                      style: theme.textTheme.headlineMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
+      ),
+    );
+
+    Widget group(_PipelineStage stage) {
+      final rows = groups[stage]!;
+      if (rows.isEmpty) return const SizedBox.shrink();
+      return Padding(
+        key: ValueKey('pipeline-${stage.name}'),
+        padding: const EdgeInsets.only(top: 16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.circle, size: 9, color: stage.color(context)),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    stage.label,
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
                     ),
-                    Text(
-                      'applications',
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: colors.textMuted,
-                      ),
-                    ),
-                  ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  '${sum(stage)} · ${(sum(stage) * 100 / total).round()}%',
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
+            Padding(
+              padding: const EdgeInsets.only(left: 17, top: 2),
+              child: Text(
+                stage.meaning,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: colors.textMuted,
                 ),
               ),
             ),
-          ),
-        ),
-      ),
-    );
-    Widget dot(Color color) => Icon(Icons.circle, size: 9, color: color);
-    final legend = Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        for (final (status, count) in counts)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 3),
-            child: Row(
-              children: [
-                dot(_PipelineStage.of(status).color(context)),
-                const SizedBox(width: 8),
-                Expanded(child: Text(status, style: theme.textTheme.bodySmall)),
-                const SizedBox(width: 8),
-                Text('$count', style: theme.textTheme.labelMedium),
-              ],
-            ),
-          ),
-        const SizedBox(height: 10),
-        Wrap(
-          spacing: 12,
-          runSpacing: 4,
-          children: [
-            for (final stage in _PipelineStage.values)
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  dot(stage.color(context)),
-                  const SizedBox(width: 4),
-                  Flexible(
-                    child: Text(stage.label, style: theme.textTheme.labelSmall),
+            // A group of one status needs no breakdown.
+            if (rows.length > 1)
+              for (final (status, count) in rows)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8, left: 17),
+                  child: Meter(
+                    label: status,
+                    value: count,
+                    max: most,
+                    color: stage.color(context),
                   ),
-                ],
-              ),
+                ),
           ],
         ),
-      ],
-    );
+      );
+    }
+
     return Padding(
-      padding: const EdgeInsets.only(top: 10),
-      child: LayoutBuilder(
-        builder: (context, box) =>
-            box.maxWidth < MediaQuery.textScalerOf(context).scale(515)
-            ? Column(children: [chart, const SizedBox(height: 16), legend])
-            : Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  chart,
-                  const SizedBox(width: 22),
-                  Expanded(child: legend),
-                ],
-              ),
+      padding: const EdgeInsets.only(top: 6),
+      child: Column(
+        key: const ValueKey('report-pipeline'),
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ExcludeSemantics(child: bar),
+          for (final stage in _PipelineStage.values) group(stage),
+        ],
       ),
     );
   }
-}
-
-class _PipelineRing extends CustomPainter {
-  const _PipelineRing(this.segments);
-  final List<(Color, double)> segments;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    const stroke = 24.0;
-    final rect = (Offset.zero & size).deflate(stroke / 2);
-    final paint = Paint()
-      ..strokeWidth = stroke
-      ..style = PaintingStyle.stroke;
-    var start = -math.pi / 2;
-    for (final (color, fraction) in segments) {
-      if (fraction <= 0) continue;
-      final sweep = fraction * 2 * math.pi;
-      canvas.drawArc(rect, start, sweep, false, paint..color = color);
-      start += sweep;
-    }
-  }
-
-  @override
-  bool shouldRepaint(_PipelineRing oldDelegate) =>
-      !listEquals(segments, oldDelegate.segments);
 }
 
 class _ReportBlock extends StatelessWidget {

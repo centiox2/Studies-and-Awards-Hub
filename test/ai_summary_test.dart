@@ -369,7 +369,6 @@ void main() {
         await tester.pumpAndSettle();
 
         final picker = find.byKey(const ValueKey('report-date-picker'));
-        final details = find.byKey(const ValueKey('report-detailed-view'));
         final initialPosition = tester.getTopLeft(picker);
         final initialElement = tester.element(picker);
         final title = find.text('AI summary');
@@ -383,11 +382,10 @@ void main() {
           expect(initialPosition.dx, greaterThan(tester.getTopRight(title).dx));
           expect(initialPosition.dy, lessThan(tester.getBottomLeft(cutoff).dy));
         }
-        expect(find.text('Today at a Glance'), findsOneWidget);
-
-        await tester.tap(details);
-        await tester.pumpAndSettle();
-        expect(tester.getTopLeft(picker), initialPosition);
+        // One page: no Quick View / Detailed switch, the brief then the
+        // sections.
+        expect(find.text('Quick View'), findsNothing);
+        expect(find.byKey(const ValueKey('report-brief')), findsOneWidget);
         expect(find.text('Today at a Glance'), findsNothing);
 
         await tester.tap(picker);
@@ -396,14 +394,12 @@ void main() {
         await tester.pumpAndSettle();
         expect(tester.getTopLeft(picker), initialPosition);
         expect(tester.element(picker), same(initialElement));
-        expect(tester.widget<ChoiceChip>(details).selected, isTrue);
         expect(find.text('1. Weekly tracker'), findsOneWidget);
 
         await tester.tap(picker);
         await tester.pumpAndSettle();
         await tester.tap(find.text('18 Nov 2026').last);
         await tester.pumpAndSettle();
-        expect(tester.widget<ChoiceChip>(details).selected, isTrue);
         expect(tester.getTopLeft(picker), initialPosition);
         expect(find.text('1. Weekly tracker'), findsNothing);
         expect(tester.takeException(), isNull);
@@ -841,9 +837,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(ClarityCard), findsOneWidget);
       expect(find.text('Executive summary'), findsOneWidget);
-      expect(find.text('KSh 12,500'), findsOneWidget);
-      await tester.tap(find.byKey(const ValueKey('report-detailed-view')));
-      await tester.pumpAndSettle();
+      // The figure tiles and the revenue section both show it.
+      expect(find.text('KSh 12,500'), findsWidgets);
       expect(find.byType(ClarityCard), findsOneWidget);
       expect(find.text('1. Weekly tracker'), findsOneWidget);
       expect(find.text('4. Staff'), findsOneWidget);
@@ -882,13 +877,8 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.text('Quick View'), findsOneWidget);
-      expect(find.text('KSh 1,200.50', skipOffstage: false), findsOneWidget);
-      final details = find.byKey(const ValueKey('report-detailed-view'));
-      await tester.ensureVisible(details);
-      await tester.pumpAndSettle();
-      await tester.tap(details);
-      await tester.pumpAndSettle();
+      expect(find.text('Quick View'), findsNothing);
+      expect(find.text('KSh 1,200.50', skipOffstage: false), findsWidgets);
       final index = find.byKey(const ValueKey('report-section-index'));
       await tester.drag(
         find.byKey(const ValueKey('report-reading-column')),
@@ -911,6 +901,72 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+  testWidgets('applications read as groups, sections in reading order', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1280, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final data = templateFixture();
+    final row = (data['summaries'] as List).first as Map;
+    final blocks = (row['content']['template'] as Map)['detailed'] as List;
+    final pipeline = blocks.firstWhere(
+      (b) => b is Map && b['columns'] is List && b['columns'][0] == 'Status',
+    ) as Map;
+    pipeline['rows'] = [
+      ['Awaiting offer letter', '4'],
+      ['Statement building', '6'],
+      ['COE issued / done, proceed to visa', '20'],
+      ['Visa Granted', '2'],
+      ['On hold', '3'],
+      ['To redo IELTS', '1'],
+      ['Withdrawn', '1'],
+    ];
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          aiSummaryAccessProvider.overrideWith((ref) async => true),
+          aiSummariesProvider.overrideWith((ref) async => data),
+        ],
+        child: const MaterialApp(home: Scaffold(body: AiSummaryScreen())),
+      ),
+    );
+    await tester.pumpAndSettle();
+    Finder inGroup(String group, String text) => find.descendant(
+      of: find.byKey(ValueKey('pipeline-$group')),
+      matching: find.text(text),
+    );
+    // Still moving (IELTS redo is a step, not a pause), in step order.
+    expect(inGroup('inProgress', '11 · 30%'), findsOneWidget);
+    expect(inGroup('inProgress', 'To redo IELTS'), findsOneWidget);
+    expect(
+      tester.getTopLeft(inGroup('inProgress', 'Statement building')).dy,
+      lessThan(
+        tester.getTopLeft(inGroup('inProgress', 'Awaiting offer letter')).dy,
+      ),
+    );
+    expect(inGroup('completed', '22 · 59%'), findsOneWidget);
+    expect(inGroup('onHold', '3 · 8%'), findsOneWidget);
+    expect(inGroup('closed', '1 · 3%'), findsOneWidget);
+    // The day in brief comes first, then the sections in reading order.
+    final titles = [
+      'Summary',
+      'Needs attention',
+      'Application moves today',
+      'New application dates',
+      'Where applications stand',
+      'Staff activity',
+    ];
+    final tops = [
+      for (final t in titles)
+        tester.getTopLeft(find.byKey(ValueKey('report-jump-$t'))).dy,
+    ];
+    expect(tops, [...tops]..sort());
+    expect(find.byKey(const ValueKey('report-brief')), findsOneWidget);
+    expect(find.text('Example Editor'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('desktop report index scrolls and selects its section', (
     tester,
   ) async {
@@ -933,9 +989,9 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('report-detailed-view')));
-    await tester.pumpAndSettle();
-    final jump = find.byKey(const ValueKey('report-jump-Status changes today'));
+    final jump = find.byKey(
+      const ValueKey('report-jump-Application moves today'),
+    );
     expect(jump.hitTestable(), findsOneWidget);
     await tester.tap(jump);
     await tester.pumpAndSettle();
@@ -994,10 +1050,7 @@ void main() {
       expect(find.text('AI summary'), findsOneWidget);
       await tester.tap(find.text('AI summary'));
       await tester.pumpAndSettle();
-      expect(
-        find.byKey(const ValueKey('report-detailed-view')),
-        findsOneWidget,
-      );
+      expect(find.byKey(const ValueKey('report-date-picker')), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );
