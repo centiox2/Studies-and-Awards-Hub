@@ -43,6 +43,7 @@ class FakeTodayBackend {
   var status = 'ready';
   String? error;
   String? errorDetail;
+  String provider = 'gemini';
   String today = '2026-12-02';
   Map<String, dynamic>? digest = {
     'date': '2026-12-02',
@@ -64,6 +65,7 @@ class FakeTodayBackend {
     'enabled': false,
     'configured': false,
     'model': 'gemini-3.5-flash',
+    'openrouter_model': 'perplexity/sonar',
   };
   Object? failConfigure;
 
@@ -83,6 +85,7 @@ class FakeTodayBackend {
           'status': status,
           'error': error,
           'error_detail': errorDetail,
+          'provider': provider,
           'digest': digest,
           'days': digest == null ? [] : [digest!['date'], '2026-12-01'],
         };
@@ -94,10 +97,24 @@ class FakeTodayBackend {
         return settings;
       case 'news_ai_configure':
         if (failConfigure != null) throw failConfigure!;
+        final openRouter = p['p_provider'] == 'openrouter';
+        final gemini =
+            (settings['gemini_configured'] ?? settings['configured']) == true ||
+            (!openRouter && p['p_key'] != null);
+        final router =
+            settings['openrouter_configured'] == true ||
+            (openRouter && p['p_key'] != null);
         settings = {
+          ...settings,
           'enabled': p['p_enabled'],
-          'configured': settings['configured'] == true || p['p_key'] != null,
-          'model': p['p_model'],
+          'provider': p['p_provider'],
+          'gemini_configured': gemini,
+          'openrouter_configured': router,
+          'configured': openRouter ? router : gemini,
+          if (openRouter)
+            'openrouter_model': p['p_model']
+          else
+            'model': p['p_model'],
         };
         return null;
     }
@@ -349,6 +366,27 @@ void main() {
     expect(find.textContaining('Turn on billing'), findsOneWidget);
   });
 
+  testWidgets('OpenRouter failures and briefs name OpenRouter', (tester) async {
+    backend
+      ..provider = 'openrouter'
+      ..status = 'failed'
+      ..error = 'openrouter_rate_limited'
+      ..errorDetail = 'Rate limit exceeded: free-models-per-day';
+    backend.digest!['provider'] = 'openrouter';
+    (backend.digest!['content'] as Map)['search'] = false;
+    await pump(tester, admin: true);
+    await openToday(tester);
+    expect(find.textContaining('free models allow only'), findsOneWidget);
+    expect(
+      find.textContaining(
+        'OpenRouter said: “Rate limit exceeded: free-models-per-day”',
+      ),
+      findsOneWidget,
+    );
+    expect(find.textContaining('the OpenRouter model gave no'), findsOneWidget);
+    expect(find.textContaining('Turn on billing'), findsNothing);
+  });
+
   testWidgets('earlier briefs can be opened', (tester) async {
     await pump(tester);
     await openToday(tester);
@@ -448,5 +486,48 @@ void main() {
       find.text('Check the Gemini API key and try again.'),
       findsOneWidget,
     );
+  });
+
+  testWidgets('settings: OpenRouter has its own key and model', (tester) async {
+    backend.settings = {
+      'enabled': true,
+      'provider': 'gemini',
+      'configured': true,
+      'gemini_configured': true,
+      'openrouter_configured': false,
+      'model': 'gemini-3.5-flash-lite',
+      'openrouter_model': 'perplexity/sonar',
+    };
+    await pump(tester, admin: true, home: const NewsAiSettings());
+    expect(find.text('Key saved'), findsOneWidget);
+    await tester.tap(find.text('OpenRouter'));
+    await tester.pumpAndSettle();
+    expect(find.text('OpenRouter API key'), findsOneWidget);
+    expect(find.text('Key required'), findsOneWidget);
+    await tester.enterText(
+      find.byKey(const ValueKey('news-ai-model-openrouter')),
+      'perplexity/sonar:free',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('news-ai-key')),
+      'sk-or-test-key-not-real-000000000',
+    );
+    await tester.tap(find.byKey(const ValueKey('news-ai-save')));
+    await tester.pumpAndSettle();
+    final saved = backend.calls.lastWhere((c) => c.$1 == 'news_ai_configure');
+    expect(saved.$2['p_provider'], 'openrouter');
+    expect(saved.$2['p_model'], 'perplexity/sonar:free');
+    expect(saved.$2['p_key'], 'sk-or-test-key-not-real-000000000');
+    expect(saved.$2['p_enabled'], isTrue);
+    expect(find.text('News AI settings saved.'), findsOneWidget);
+    expect(find.text('Key saved'), findsOneWidget);
+    expect(find.text('sk-or-test-key-not-real-000000000'), findsNothing);
+    // Gemini's key and model are kept.
+    expect(backend.settings['gemini_configured'], isTrue);
+    expect(backend.settings['model'], 'gemini-3.5-flash-lite');
+    await tester.tap(find.text('Gemini'));
+    await tester.pumpAndSettle();
+    expect(find.text('Gemini API key'), findsOneWidget);
+    expect(find.text('Key saved'), findsOneWidget);
   });
 }

@@ -184,7 +184,7 @@ class _BriefState extends ConsumerState<_Brief> {
           text:
               '${newsAiErrorMessage(today.error)}'
               '${digest == null ? '' : ' The last brief is shown.'}'
-              '${widget.admin && today.errorDetail != null ? '\nGoogle said: “${today.errorDetail}”' : ''}',
+              '${widget.admin && today.errorDetail != null ? '\n${today.provider == 'openrouter' ? 'OpenRouter' : 'Google'} said: “${today.errorDetail}”' : ''}',
         ),
       if (digest != null &&
           today.isOld &&
@@ -239,11 +239,16 @@ class _BriefState extends ConsumerState<_Brief> {
             key: const ValueKey('news-today-no-search'),
             icon: Icons.travel_explore,
             color: c.warningFg,
-            text:
-                'Made without web search: Google didn’t allow Google Search '
-                'on the News AI key’s plan, so this brief only sorts the '
-                'articles the app collected from its news sources. '
-                '${widget.admin ? 'Turn on billing for the key’s Google project to add web research.' : 'An admin can turn on web research.'}',
+            text: digest.provider == 'openrouter'
+                ? 'Made without web search: the OpenRouter model gave no '
+                      'sources, so this brief only sorts the articles the '
+                      'app collected from its news sources. '
+                      '${widget.admin ? 'Choose a model that searches the web (such as perplexity/sonar) in Settings.' : 'An admin can choose a model that searches the web.'}'
+                : 'Made without web search: Google didn’t allow Google '
+                      'Search on the News AI key’s plan, so this brief only '
+                      'sorts the articles the app collected from its news '
+                      'sources. '
+                      '${widget.admin ? 'Turn on billing for the key’s Google project, or use OpenRouter in Settings.' : 'An admin can turn on web research.'}',
           ),
         _Card(
           key: const ValueKey('news-today-overview'),

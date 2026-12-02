@@ -97,6 +97,7 @@ class NewsDigest {
     required this.items,
     required this.watch,
     this.searched = true,
+    this.provider = 'gemini',
   });
 
   final DateTime date;
@@ -105,9 +106,13 @@ class NewsDigest {
   final List<DigestItem> items;
   final List<String> watch;
 
-  /// False when Google Search wasn't allowed on the key's plan and only
-  /// the articles the app collected were sorted.
+  /// False when the model didn't search the web (not allowed on the key's
+  /// plan, or it gave no sources) and only the articles the app collected
+  /// were sorted.
   final bool searched;
+
+  /// `gemini` or `openrouter`: which service wrote the brief.
+  final String provider;
 
   List<DigestItem> of(NewsImpact impact) => [
     for (final i in items)
@@ -127,6 +132,7 @@ class NewsDigest {
       ],
       watch: [for (final w in content['watch'] as List? ?? const []) '$w'],
       searched: content['search'] != false,
+      provider: j['provider'] == 'openrouter' ? 'openrouter' : 'gemini',
     );
   }
 }
@@ -140,6 +146,7 @@ class NewsToday {
     required this.status,
     required this.error,
     this.errorDetail,
+    this.provider = 'gemini',
     required this.digest,
     required this.days,
   });
@@ -152,8 +159,12 @@ class NewsToday {
   final String status;
   final String? error;
 
-  /// What Google said when it refused (the quota's name or its message).
+  /// What the provider said when it refused (the quota's name or its
+  /// message).
   final String? errorDetail;
+
+  /// `gemini` or `openrouter`: the provider chosen in Settings.
+  final String provider;
 
   /// The brief for the chosen day, or the latest before it.
   final NewsDigest? digest;
@@ -173,6 +184,7 @@ class NewsToday {
     status: j['status'] as String? ?? 'waiting',
     error: j['error'] as String?,
     errorDetail: j['error_detail'] as String?,
+    provider: j['provider'] == 'openrouter' ? 'openrouter' : 'gemini',
     digest: j['digest'] is Map
         ? NewsDigest.fromJson(Map<String, dynamic>.from(j['digest'] as Map))
         : null,
@@ -202,7 +214,26 @@ String newsAiErrorMessage(String? code) => switch (code) {
   'gemini_model_unavailable' =>
     'The News AI model isn’t available. An admin can change it in Settings.',
   'news_ai_key_required' => 'Add a News AI key in Settings.',
-  'gemini_timeout' || 'timeout' => 'The research took too long. Try again.',
+  'openrouter_key_rejected' =>
+    'OpenRouter refused the News AI key. An admin can replace it in '
+        'Settings.',
+  'openrouter_no_credits' =>
+    'OpenRouter says the account has no credits for this model. Choose a '
+        'free model in Settings, or add credits on OpenRouter.',
+  'openrouter_rate_limited' =>
+    'OpenRouter’s limit for this model was reached (free models allow only '
+        'a few requests a minute and a day). Try again later.',
+  'openrouter_model_unavailable' =>
+    'OpenRouter doesn’t offer that model. An admin can check the model id '
+        'in Settings.',
+  'openrouter_temporarily_unavailable' =>
+    'The OpenRouter model is busy or down. Try again shortly.',
+  'openrouter_request_invalid' =>
+    'OpenRouter refused the request. An admin can check the model in '
+        'Settings.',
+  'gemini_timeout' ||
+  'openrouter_timeout' ||
+  'timeout' => 'The research took too long. Try again.',
   _ => 'Today’s research didn’t finish. Try again later.',
 };
 
