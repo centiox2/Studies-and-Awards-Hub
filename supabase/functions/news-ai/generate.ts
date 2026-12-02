@@ -15,6 +15,63 @@ import {
 
 const transient = new Set([408, 500, 502, 503, 504]);
 
+/**
+ * Why Gemini said 429, from Google's error details: no quota at all on
+ * this key's plan (a new free key often has none for some models or for
+ * Google Search), a per-minute limit, or a daily one. `detail` names the
+ * quota (no key, prompt or reply text).
+ */
+export function quotaReason(body: string): {
+  code: string;
+  retryMs: number;
+  detail: string | null;
+} {
+  let error: {
+    message?: string;
+    details?: {
+      "@type"?: string;
+      violations?: {
+        quotaId?: string;
+        quotaMetric?: string;
+        quotaValue?: string;
+        quotaDimensions?: { model?: string };
+      }[];
+      retryDelay?: string;
+    }[];
+  } = {};
+  try {
+    error = JSON.parse(body)?.error ?? {};
+  } catch {
+    // No details: a plain quota error.
+  }
+  const details = Array.isArray(error.details) ? error.details : [];
+  const violations = details.flatMap((d) =>
+    Array.isArray(d.violations) ? d.violations : []
+  );
+  const delay = details.find((d) => typeof d.retryDelay === "string")
+    ?.retryDelay;
+  const seconds = delay ? Number.parseFloat(delay) : NaN;
+  const retryMs = Number.isFinite(seconds) ? Math.ceil(seconds * 1000) : 30_000;
+  const first = violations[0];
+  // Google's own words when it names no quota (they carry no secrets;
+  // anything that isn't plain text is dropped).
+  const said = typeof error.message === "string"
+    ? error.message.replace(/[^\w .,:;/()'"-]/g, "").trim().slice(0, 180)
+    : "";
+  const detail = first
+    ? [first.quotaId ?? first.quotaMetric, first.quotaDimensions?.model]
+      .filter((x) => typeof x === "string" && /^[\w./:-]{1,120}$/.test(x))
+      .join(" · ").slice(0, 200) || null
+    : said || null;
+  const none = violations.some((v) => v.quotaValue === "0") ||
+    /\blimit:\s*0\b/.test(error.message ?? "");
+  if (none) return { code: "gemini_no_quota", retryMs, detail };
+  if (violations.some((v) => /PerMinute/i.test(v.quotaId ?? ""))) {
+    return { code: "gemini_rate_limited", retryMs, detail };
+  }
+  return { code: "gemini_quota_exceeded", retryMs, detail };
+}
+
 export async function research(
   job: Job,
   check: (url: string) => Promise<Checked>,
@@ -73,6 +130,19 @@ export async function research(
         continue;
       }
       throw new ResearchError("gemini_timeout");
+    }
+    if (response.status === 429) {
+      const quota = quotaReason(await response.text().catch(() => ""));
+      // A per-minute limit clears soon: wait once if there's time.
+      if (
+        quota.code === "gemini_rate_limited" && attempt < 2 &&
+        quota.retryMs <= 40_000 &&
+        Date.now() + quota.retryMs < deadline - 30_000
+      ) {
+        await sleep(quota.retryMs);
+        continue;
+      }
+      throw new ResearchError(quota.code, quota.detail);
     }
     if (!response.ok) {
       await response.body?.cancel();

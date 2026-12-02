@@ -79,7 +79,11 @@ export interface Suggestion {
 }
 
 export class ResearchError extends Error {
-  constructor(public readonly code: string) {
+  /** [detail]: which quota or limit, when the provider says (no secrets). */
+  constructor(
+    public readonly code: string,
+    public readonly detail: string | null = null,
+  ) {
     super(code);
   }
 }

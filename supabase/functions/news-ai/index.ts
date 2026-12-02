@@ -75,6 +75,7 @@ Deno.serve(async (req: Request) => {
       p_job_token: token,
       p_run: run,
       p_error: code,
+      p_detail: error instanceof ResearchError ? error.detail : null,
     }).catch(() => {});
     return Response.json({ status: "failed", code }, { status: 502 });
   }
