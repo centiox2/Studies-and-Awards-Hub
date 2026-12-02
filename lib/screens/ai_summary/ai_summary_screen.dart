@@ -134,7 +134,9 @@ class AiSummaryScreen extends ConsumerStatefulWidget {
 
 class _AiSummaryScreenState extends ConsumerState<AiSummaryScreen> {
   String? _selectedDate;
-  bool _detailed = false;
+  // One page: the brief, then every section (there is no separate quick
+  // view any more).
+  static const _detailed = true;
   int? _readerId;
   Map<String, dynamic>? _loadedData;
 
@@ -223,7 +225,6 @@ class _AiSummaryScreenState extends ConsumerState<AiSummaryScreen> {
         date: date,
         cutoff: cutoff,
         detailed: _detailed,
-        onView: (value) => setState(() => _detailed = value),
         onDate: (value) => setState(() => _selectedDate = value),
         onRefresh: data == null
             ? null
@@ -232,6 +233,11 @@ class _AiSummaryScreenState extends ConsumerState<AiSummaryScreen> {
         refreshFailed: state.hasError && data != null,
       ),
       fallback: fallback,
+      brief: content?['brief'] is String ? content!['brief'] as String : null,
+      highlights: [
+        for (final h in (content?['highlights'] as List? ?? const []))
+          if (h is String && h.trim().isNotEmpty) h,
+      ],
     );
   }
 }
@@ -259,7 +265,6 @@ class _ReportHeader extends StatelessWidget {
     this.date,
     this.cutoff,
     this.detailed = false,
-    this.onView,
     this.onDate,
     this.onRefresh,
     this.refreshing = false,
@@ -271,7 +276,6 @@ class _ReportHeader extends StatelessWidget {
   final String? date;
   final String? cutoff;
   final bool detailed;
-  final ValueChanged<bool>? onView;
   final ValueChanged<String?>? onDate;
   final VoidCallback? onRefresh;
   final bool refreshing;
@@ -335,21 +339,6 @@ class _ReportHeader extends StatelessWidget {
       ],
     );
 
-    ChoiceChip viewChip(String label, bool isDetailed) {
-      final selected = detailed == isDetailed;
-      return ChoiceChip(
-        key: ValueKey(
-          isDetailed ? 'report-detailed-view' : 'report-summary-view',
-        ),
-        label: Text(label),
-        selected: selected,
-        selectedColor: colors.accentSoft,
-        side: BorderSide(color: selected ? colors.accent : colors.border),
-        showCheckmark: false,
-        onSelected: (_) => onView?.call(isDetailed),
-      );
-    }
-
     return LayoutBuilder(
       builder: (context, box) {
         final scaler = MediaQuery.textScalerOf(context);
@@ -394,8 +383,6 @@ class _ReportHeader extends StatelessWidget {
                   ),
                 ),
               ),
-              viewChip('Quick View', false),
-              viewChip('Detailed report', true),
             ],
             if (canGenerate) AiGenerateReportButton(data: reportState!),
           ],

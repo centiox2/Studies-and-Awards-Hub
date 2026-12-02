@@ -148,7 +148,7 @@ void main() {
     (AppTab.settings, 'settings-data', ['Data']),
     (AppTab.settings, 'settings-team', ['Team']),
     (AppTab.settings, 'settings-ai', ['Team']),
-    (AppTab.aiSummary, 'ai-detailed-report', ['Detailed report']),
+    (AppTab.aiSummary, 'ai-detailed-report', []),
     (AppTab.settings, 'settings-about', ['About']),
     (AppTab.settings, 'settings-diagnostics', ['Diagnostics']),
     (AppTab.dailyReports, 'daily-submissions', ['My submissions']),

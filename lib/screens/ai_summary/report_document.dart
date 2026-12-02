@@ -147,7 +147,8 @@ class ReportDocument extends StatelessWidget {
                 },
               ),
               divider(),
-              if (!detailed) ...[
+              // One page: the summary first, then each area in detail.
+              ...[
                 heading('Executive summary'),
                 _Prose('${content['brief'] ?? ''}', emphasis: true),
                 divider(),
@@ -172,7 +173,9 @@ class ReportDocument extends StatelessWidget {
                   content['actions'],
                   empty: 'No additional actions were suggested.',
                 ),
-              ] else ...[
+              ],
+              divider(),
+              ...[
                 heading(
                   'Detailed report',
                   caption: 'Recorded figures, findings and suggested follow-up for each business area.',

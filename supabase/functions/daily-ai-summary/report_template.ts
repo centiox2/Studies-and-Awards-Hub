@@ -346,22 +346,22 @@ export function buildTemplateReport(
   const staffCount = `${count(people.length)} of ${count(staff.active)}`;
   const quick: Block[] = [
     heading("Today at a Glance"),
-    table(["Clients", "Net Revenue", "Applications Updated"], [
+    // Status changes are what moved; edits to notes are counted apart, so
+    // a day of note-taking doesn't read as a day of progress.
+    table(["Clients", "Net Revenue", "Status Changes"], [
       [
         count(clients.today),
         money(revenue.today_cents),
-        count(updates.applications_touched),
+        count(
+          hasStatusEvents ? statusEvents.length : updates.statuses_changed,
+        ),
       ],
       [
         `${count(clients.today_new)} new · ${
           count(clients.today_existing)
         } existing`,
         `${plural(payments, "payment")} · ${plural(refunds, "refund")}`,
-        hasStatusEvents
-          ? plural(statusEvents.length, "status change")
-          : `${
-            plural(value(updates.statuses_changed), "application")
-          } changed status`,
+        `${plural(value(updates.applications_touched), "application")} edited`,
       ],
     ]),
     heading("Running Totals"),
@@ -400,6 +400,10 @@ export function buildTemplateReport(
           } refunded`,
           `${money(revenue.month_net_cents)} month to date`,
         ].join("\n"),
+      ],
+      [
+        "Application status changes",
+        count(hasStatusEvents ? statusEvents.length : updates.statuses_changed),
       ],
       ["Applications with logged updates", count(updates.applications_touched)],
       ["Staff with recorded activity", staffCount],
