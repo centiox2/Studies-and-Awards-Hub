@@ -1,5 +1,7 @@
-// One run: ask Gemini (with Google Search) for the day's stories, then
-// check every link and date before anything is kept.
+// One run: ask Gemini (with Google Search), or OpenRouter when that is the
+// chosen provider, for the day's stories, then check every link and date
+// before anything is kept.
+import { researchOpenRouter } from "./openrouter.ts";
 import {
   type Checked,
   type Digest,
@@ -86,6 +88,9 @@ export async function research(
   sleep: (ms: number) => Promise<void> = (ms) =>
     new Promise((resolve) => setTimeout(resolve, ms)),
 ): Promise<Digest> {
+  if (job.provider === "openrouter") {
+    return researchOpenRouter(job, check, request, sleep);
+  }
   // The function may run about 150 s in all.
   const started = Date.now();
   try {
