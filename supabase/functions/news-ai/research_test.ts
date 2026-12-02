@@ -1,0 +1,371 @@
+import { checkLink, pageDate } from "./check.ts";
+import { research } from "./generate.ts";
+import {
+  type Checked,
+  digest,
+  groundedSites,
+  type Job,
+  parseReply,
+  ResearchError,
+  suggestions,
+  verify,
+} from "./research.ts";
+
+function assert(value: unknown, message = "assertion failed"): asserts value {
+  if (!value) throw new Error(message);
+}
+function equal<T>(actual: T, expected: T) {
+  const a = JSON.stringify(actual);
+  const e = JSON.stringify(expected);
+  if (a !== e) throw new Error(`expected ${e}, got ${a}`);
+}
+
+const job: Job = {
+  date: "2026-12-02",
+  model: "gemini-3.5-flash",
+  key: "test-key-not-real-000000",
+  articles: [{
+    id: 7,
+    title: "Student visa fee rises",
+    summary: "The fee rises from April.",
+    url: "https://www.gov.uk/government/news/fee",
+    source: "UK Visas and Immigration (GOV.UK)",
+    country: "uk",
+    published_at: "2026-12-01T09:00:00Z",
+  }],
+};
+
+const reachable = (date: string | null) => (url: string) =>
+  Promise.resolve<Checked>({ url, date });
+
+Deno.test("the reply is read even inside code fences", () => {
+  const reply = parseReply('```json\n{"overview":"x","items":[]}\n```');
+  equal(reply.overview, "x");
+  let failed = false;
+  try {
+    parseReply("no json here");
+  } catch (error) {
+    failed = error instanceof ResearchError && error.code === "invalid_reply";
+  }
+  assert(failed);
+});
+
+Deno.test("malformed suggestions are dropped, fields are trimmed", () => {
+  const found = suggestions({
+    items: [
+      { title: "  Visa  rule ", why: "Fewer refusals", impact: "GOOD" },
+      { title: "No why" },
+      "nonsense",
+      { title: "x", why: "y", country: "New Zealand", article_id: 1.5 },
+    ],
+  });
+  equal(found.length, 2);
+  equal(found[0].title, "Visa rule");
+  equal(found[0].impact, "good");
+  equal(found[1].country, "new_zealand");
+  equal(found[1].article_id, null);
+});
+
+Deno.test("collected articles keep their own link and date", async () => {
+  const items = await verify(
+    job,
+    [{
+      title: "made up title",
+      summary: "",
+      why: "Costs rise for UK applicants.",
+      impact: "bad",
+      country: "kenya",
+      topic: "costs",
+      article_id: 7,
+      url: "https://invented.example/elsewhere",
+    }],
+    new Set(),
+    () => {
+      throw new Error("collected articles are not fetched");
+    },
+  );
+  equal(items.length, 1);
+  equal(items[0].url, "https://www.gov.uk/government/news/fee");
+  equal(items[0].title, "Student visa fee rises");
+  equal(items[0].country, "uk");
+  equal(items[0].date_checked, true);
+  equal(items[0].summary, "The fee rises from April.");
+});
+
+Deno.test("old stories are dropped by the page's own date", async () => {
+  const base = {
+    title: "Canada caps permits",
+    summary: "s",
+    why: "w",
+    impact: "bad",
+    country: "canada",
+    topic: "visas",
+    url: "https://www.cbc.ca/news/caps-2026",
+    published: "2026-12-01",
+  };
+  equal(
+    (await verify(job, [base], new Set(), reachable("2025-01-10"))).length,
+    0,
+  );
+  const fresh = await verify(job, [base], new Set(), reachable("2026-11-30"));
+  equal(fresh.length, 1);
+  equal(fresh[0].published_at, "2026-11-30");
+  equal(fresh[0].date_checked, true);
+  // No date on the page: the model's date, marked unchecked.
+  const unchecked = await verify(job, [base], new Set(), reachable(null));
+  equal(unchecked[0].published_at, "2026-12-01");
+  equal(unchecked[0].date_checked, false);
+  // No date anywhere: dropped.
+  equal(
+    (await verify(
+      job,
+      [{ ...base, published: undefined }],
+      new Set(),
+      reachable(null),
+    )).length,
+    0,
+  );
+});
+
+Deno.test("links that don't open are kept only from searched sites", async () => {
+  const s = {
+    title: "UK graduate route",
+    summary: "s",
+    why: "w",
+    impact: "watch",
+    country: "uk",
+    topic: "work",
+    url: "https://www.bbc.co.uk/news/articles/abc",
+    published: "2026-12-02",
+  };
+  const blocked = () => Promise.resolve<Checked>({ url: null, date: null });
+  equal((await verify(job, [s], new Set(), blocked)).length, 0);
+  equal((await verify(job, [s], new Set(["bbc.co.uk"]), blocked)).length, 1);
+  // Home pages and search redirects are never kept.
+  equal(
+    (await verify(
+      job,
+      [{ ...s, url: "https://www.bbc.co.uk/news" }],
+      new Set(["bbc.co.uk"]),
+      reachable("2026-12-02"),
+    )).length,
+    0,
+  );
+  equal(
+    (await verify(
+      job,
+      [{
+        ...s,
+        url: "https://vertexaisearch.cloud.google.com/grounding-api-redirect/x",
+      }],
+      new Set(["vertexaisearch.cloud.google.com"]),
+      blocked,
+    )).length,
+    0,
+  );
+});
+
+Deno.test("duplicates are dropped and unknown labels fall back", async () => {
+  const s = {
+    title: "t",
+    summary: "s",
+    why: "w",
+    impact: "amazing",
+    country: "mars",
+    topic: "gossip",
+    url: "https://news.example.com/story?utm=1",
+    published: "2026-12-02",
+  };
+  const items = await verify(
+    job,
+    [s, { ...s, url: "https://news.example.com/story" }],
+    new Set(),
+    reachable(null),
+  );
+  equal(items.length, 1);
+  equal(items[0].impact, "watch");
+  equal(items[0].country, "international");
+  equal(items[0].topic, "other");
+});
+
+Deno.test("the brief puts bad news first and says when there is none", () => {
+  const item = (impact: "good" | "bad" | "watch") => ({
+    title: impact,
+    summary: "",
+    why: "",
+    impact,
+    country: "uk" as const,
+    topic: "visas" as const,
+    url: `https://x.example/${impact}`,
+    source: "x",
+    published_at: "2026-12-02",
+    date_checked: true,
+    article_id: null,
+  });
+  const d = digest(
+    { overview: "", watch: ["a", "", "b", "c", "d"] },
+    [item("good"), item("watch"), item("bad")],
+    5,
+  );
+  equal(d.items.map((i) => i.impact), ["bad", "good", "watch"]);
+  equal(d.watch, ["a", "b", "c"]);
+  equal(d.checked, { suggested: 5, kept: 3 });
+  assert(d.overview.length > 0);
+  assert(digest({}, [], 0).overview.startsWith("No new stories"));
+});
+
+Deno.test("searched sites come from grounding titles and links", () => {
+  const sites = groundedSites({
+    groundingMetadata: {
+      groundingChunks: [
+        {
+          web: {
+            uri: "https://vertexaisearch.cloud.google.com/r/1",
+            title: "bbc.co.uk",
+          },
+        },
+        {
+          web: {
+            uri: "https://www.ircc.canada.ca/x",
+            title: "Some page title",
+          },
+        },
+      ],
+    },
+  });
+  assert(sites.hosts.has("bbc.co.uk"));
+  assert(sites.hosts.has("ircc.canada.ca"));
+  assert(!sites.hosts.has("vertexaisearch.cloud.google.com"));
+  equal(sites.links.length, 2);
+});
+
+Deno.test("page dates come from meta tags, JSON-LD or <time>", () => {
+  equal(
+    pageDate(
+      '<meta property="article:published_time" content="2026-12-01T08:00:00+03:00">',
+    ),
+    "2026-12-01",
+  );
+  equal(
+    pageDate('<meta content="2026-11-29" name="date">'),
+    "2026-11-29",
+  );
+  equal(pageDate('{"datePublished":"2026-11-30T10:00:00Z"}'), "2026-11-30");
+  equal(pageDate('<time datetime="2026-12-02">today</time>'), "2026-12-02");
+  equal(pageDate("<p>no date</p>"), null);
+});
+
+Deno.test("checkLink follows the page and refuses failures", async () => {
+  const ok = await checkLink(
+    "https://a.example/s",
+    (_input, _init) =>
+      Promise.resolve(
+        Object.defineProperty(
+          new Response('<meta name="date" content="2026-12-01">', {
+            headers: { "content-type": "text/html" },
+          }),
+          "url",
+          { value: "https://b.example/final" },
+        ),
+      ),
+  );
+  equal(ok, { url: "https://b.example/final", date: "2026-12-01" });
+  const missing = await checkLink(
+    "https://a.example/s",
+    () => Promise.resolve(new Response("gone", { status: 404 })),
+  );
+  equal(missing, { url: null, date: null });
+});
+
+function gemini(reply: unknown, status = 200, finishReason = "STOP") {
+  return new Response(
+    JSON.stringify({
+      candidates: [{
+        finishReason,
+        content: {
+          parts: [{ thought: true, text: "thinking" }, {
+            text: typeof reply === "string" ? reply : JSON.stringify(reply),
+          }],
+        },
+        groundingMetadata: {
+          groundingChunks: [{
+            web: { uri: "https://www.bbc.co.uk/n/1", title: "bbc.co.uk" },
+          }],
+        },
+      }],
+    }),
+    { status },
+  );
+}
+
+Deno.test("a run asks with Google Search and keeps only checked items", async () => {
+  const requests: Record<string, unknown>[] = [];
+  const result = await research(
+    job,
+    (url) =>
+      Promise.resolve<Checked>(
+        url.includes("invented") ? { url: null, date: null } : {
+          url,
+          date: "2026-12-01",
+        },
+      ),
+    (_input, init) => {
+      requests.push(JSON.parse(String(init?.body)));
+      return Promise.resolve(gemini({
+        overview: "Costs are rising in the UK.",
+        items: [
+          { title: "a", why: "w", impact: "bad", article_id: 7 },
+          {
+            title: "b",
+            why: "w",
+            impact: "good",
+            url: "https://www.bbc.co.uk/news/articles/b",
+            published: "2026-12-02",
+          },
+          {
+            title: "c",
+            why: "w",
+            impact: "good",
+            url: "https://invented.example/c",
+            published: "2026-12-02",
+          },
+        ],
+        watch: ["Fee changes in April"],
+      }));
+    },
+  );
+  equal(requests.length, 1);
+  equal((requests[0].tools as unknown[])[0], { google_search: {} });
+  equal(result.items.map((i) => i.title), ["Student visa fee rises", "b"]);
+  equal(result.checked, { suggested: 3, kept: 2 });
+  equal(result.overview, "Costs are rising in the UK.");
+});
+
+Deno.test("errors from Gemini become plain codes", async () => {
+  for (
+    const [status, code] of [[429, "gemini_quota_exceeded"], [
+      403,
+      "gemini_key_rejected",
+    ], [404, "gemini_model_unavailable"]] as const
+  ) {
+    let got = "";
+    try {
+      await research(
+        job,
+        reachable(null),
+        () => Promise.resolve(new Response("{}", { status })),
+        () => Promise.resolve(),
+      );
+    } catch (error) {
+      got = error instanceof ResearchError ? error.code : "other";
+    }
+    equal(got, code);
+  }
+  let bad = "";
+  try {
+    await research({ ...job, model: "gpt-4" }, reachable(null));
+  } catch (error) {
+    bad = error instanceof ResearchError ? error.code : "other";
+  }
+  equal(bad, "gemini_model_unavailable");
+});
