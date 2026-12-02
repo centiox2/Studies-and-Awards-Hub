@@ -284,40 +284,6 @@ class _TrendsViewState extends ConsumerState<_TrendsView> {
         ),
       ],
     ];
-    Widget grid(List<Widget> panels) {
-      if (widget.compact) {
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            for (final (i, p) in panels.indexed) ...[
-              if (i > 0) const SizedBox(height: 12),
-              p,
-            ],
-          ],
-        );
-      }
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          for (var i = 0; i < panels.length; i += 2) ...[
-            if (i > 0) const SizedBox(height: 12),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(child: panels[i]),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: i + 1 < panels.length
-                      ? panels[i + 1]
-                      : const SizedBox(),
-                ),
-              ],
-            ),
-          ],
-        ],
-      );
-    }
-
     final staffPanel = _Panel(
       title: 'Staff: last 4 weeks vs the 4 before',
       icon: Icons.trending_up,
@@ -337,23 +303,32 @@ class _TrendsViewState extends ConsumerState<_TrendsView> {
         const SizedBox(height: 12),
         outlook,
         const SizedBox(height: 12),
-        grid(metricPanels),
-        const SizedBox(height: 12),
-        if (widget.compact) ...[
-          weekdayPanel,
-          const SizedBox(height: 12),
-          staffPanel,
-        ] else
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(child: weekdayPanel),
-              const SizedBox(width: 12),
-              Expanded(child: staffPanel),
-            ],
-          ),
-        const SizedBox(height: 12),
-        monthPanel,
+        // Each column stacks on its own, so a short card leaves no gap, and
+        // any card can be held and dragged somewhere else.
+        CardBoard(
+          boardKey: 'reports.trends',
+          maxColumns: 2,
+          minColumnWidth: 420,
+          cards: [
+            for (final (i, p) in metricPanels.indexed)
+              BoardCard((p.key! as ValueKey<String>).value, p, column: i % 2),
+            BoardCard(
+              'trend-weekdays',
+              weekdayPanel,
+              column: metricPanels.length % 2,
+            ),
+            BoardCard(
+              'trend-staff',
+              staffPanel,
+              column: (metricPanels.length + 1) % 2,
+            ),
+            BoardCard(
+              'trend-months',
+              monthPanel,
+              column: metricPanels.length % 2,
+            ),
+          ],
+        ),
       ],
     );
   }
@@ -482,10 +457,15 @@ class _BucketBars extends StatelessWidget {
     const valueH = 16.0;
     const labelH = 28.0;
     final plotH = height - valueH - labelH - 8;
+    final scale = _niceScale(max.toDouble());
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 12, 20, 10),
-      child: SizedBox(
+      padding: const EdgeInsets.fromLTRB(12, 12, 20, 10),
+      child: _ChartGrid(
         height: height,
+        plotH: plotH,
+        baseFromBottom: labelH + 1,
+        scale: scale,
+        format: _axisCount,
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
@@ -511,7 +491,7 @@ class _BucketBars extends StatelessWidget {
                       ),
                       const SizedBox(height: 4),
                       () {
-                        final h = max == 0 ? 0.0 : plotH * b.total / max;
+                        final h = max == 0 ? 0.0 : plotH * b.total / scale.top;
                         final nh = b.total == 0
                             ? 0.0
                             : h * b.newClients / b.total;
@@ -549,7 +529,8 @@ class _BucketBars extends StatelessWidget {
                           ),
                         );
                       }(),
-                      Container(height: 1, color: scheme.outline),
+                      // The baseline is drawn by the grid.
+                      const SizedBox(height: 1),
                       SizedBox(
                         height: labelH,
                         child: Center(

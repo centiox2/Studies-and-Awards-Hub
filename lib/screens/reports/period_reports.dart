@@ -36,11 +36,15 @@ class _ValueBars extends StatelessWidget {
     required this.bars,
     required this.color,
     this.height = 170,
+    this.axisFormat,
   });
 
   final List<_ValueBar> bars;
   final Color color;
   final double height;
+
+  /// How the axis shows a value (counts by default).
+  final String Function(double)? axisFormat;
 
   @override
   Widget build(BuildContext context) {
@@ -51,10 +55,15 @@ class _ValueBars extends StatelessWidget {
     const valueH = 16.0;
     const labelH = 28.0;
     final plotH = height - valueH - labelH - 8;
+    final scale = _niceScale(max);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 12, 20, 10),
-      child: SizedBox(
+      padding: const EdgeInsets.fromLTRB(12, 12, 20, 10),
+      child: _ChartGrid(
         height: height,
+        plotH: plotH,
+        baseFromBottom: labelH + 6,
+        scale: scale,
+        format: axisFormat ?? _axisCount,
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
@@ -86,7 +95,7 @@ class _ValueBars extends StatelessWidget {
                           width: double.infinity,
                           height: max <= 0
                               ? 0
-                              : (plotH * (b.value / max)).clamp(
+                              : (plotH * (b.value / scale.top)).clamp(
                                   b.value > 0 ? 2.0 : 0.0,
                                   plotH,
                                 ),
@@ -710,6 +719,7 @@ class _RevenueReport extends ConsumerWidget {
       child: _ValueBars(
         key: const ValueKey('revenue-chart'),
         color: c.positiveFg,
+        axisFormat: (v) => formatMoneyShort(v.round(), currency),
         bars: [
           for (final b in buckets)
             if (b.$1.weekday <= DateTime.friday ||

@@ -9,6 +9,8 @@ import 'package:client_tracker/repositories/staff_repository.dart';
 import 'package:client_tracker/repositories/week_repository.dart';
 import 'package:client_tracker/screens/reports/reports_screen.dart';
 import 'package:client_tracker/state/app_state.dart';
+import 'package:client_tracker/widgets/card_board.dart';
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -278,5 +280,73 @@ void main() {
       }
       expect(tester.takeException(), isNull);
     });
+
+    testWidgets('Trends charts have a value axis, and cards can be moved', (
+      tester,
+    ) async {
+      final weeks = WeekRepository(db);
+      final week = weeks.createWeekFor(DateTime.now());
+      ClientCountRepository(db).saveCount(
+        dayId: weeks.getDays(week.id).first.id,
+        staffId: StaffRepository(db).getAll().first.id,
+        newClients: 7,
+        existingClients: 4,
+        log: false,
+      );
+      seedApplications();
+      await pumpReports(tester);
+      await openTab(tester, 'Trends');
+      // Round steps from 0 up, whatever the day of the month.
+      final clients = find.byKey(const ValueKey('trend-clients'));
+      final ticks = tester
+          .widgetList<Text>(
+            find.descendant(
+              of: clients,
+              matching: find.byWidgetPredicate(
+                (w) =>
+                    w is Text &&
+                    w.key is ValueKey<String> &&
+                    (w.key! as ValueKey<String>).value.startsWith(
+                      'chart-axis-',
+                    ),
+              ),
+            ),
+          )
+          .map((t) => int.parse(t.data!))
+          .toList();
+      expect(ticks.first, 0);
+      expect(ticks.length, greaterThanOrEqualTo(3));
+      final step = ticks[1] - ticks[0];
+      expect([1, 2, 5].any((m) => step % m == 0), isTrue);
+      for (var k = 1; k < ticks.length; k++) {
+        expect(ticks[k] - ticks[k - 1], step);
+      }
+
+      Offset at(String id) =>
+          tester.getTopLeft(find.byKey(ValueKey('board-card-$id')));
+      expect(at('trend-staff').dy, greaterThan(at('trend-clients').dy));
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('board-card-trend-staff')),
+      );
+      await tester.pumpAndSettle();
+      final gesture = await tester.startGesture(
+        tester.getCenter(find.byKey(const ValueKey('board-card-trend-staff'))),
+        kind: PointerDeviceKind.mouse,
+      );
+      await tester.pump(const Duration(milliseconds: CardBoard.holdMs + 50));
+      await gesture.moveBy(const Offset(30, 0));
+      await tester.pump();
+      await gesture.moveTo(
+        tester.getTopLeft(
+              find.byKey(const ValueKey('board-card-trend-clients')),
+            ) +
+            const Offset(40, 40),
+      );
+      await tester.pump();
+      await gesture.up();
+      await tester.pumpAndSettle();
+      expect(at('trend-staff').dy, lessThan(at('trend-clients').dy));
+      expect(tester.takeException(), isNull);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
   });
 }
