@@ -133,6 +133,7 @@ class NewsToday {
     required this.enabled,
     required this.status,
     required this.error,
+    this.errorDetail,
     required this.digest,
     required this.days,
   });
@@ -144,6 +145,9 @@ class NewsToday {
   /// 'waiting', 'running', 'ready' or 'failed' (today's run).
   final String status;
   final String? error;
+
+  /// What Google said when it refused (the quota's name or its message).
+  final String? errorDetail;
 
   /// The brief for the chosen day, or the latest before it.
   final NewsDigest? digest;
@@ -162,6 +166,7 @@ class NewsToday {
     enabled: j['enabled'] == true,
     status: j['status'] as String? ?? 'waiting',
     error: j['error'] as String?,
+    errorDetail: j['error_detail'] as String?,
     digest: j['digest'] is Map
         ? NewsDigest.fromJson(Map<String, dynamic>.from(j['digest'] as Map))
         : null,
@@ -179,7 +184,15 @@ String newsAiErrorMessage(String? code) => switch (code) {
   'gemini_key_rejected' =>
     'The News AI key was refused. An admin can replace it in Settings.',
   'gemini_quota_exceeded' =>
-    'The News AI key has reached its usage limit. Try again later.',
+    'Google refused the News AI key: its Google project has no usage '
+        'left on its plan. Check the plan and billing for that project, or '
+        'use a key from another project.',
+  'gemini_no_quota' =>
+    'The News AI key’s Google project has no allowance for this model or '
+        'for Google Search. Turn on billing for that project, or change the '
+        'model in Settings.',
+  'gemini_rate_limited' =>
+    'Too many requests to Google in a minute. Try again shortly.',
   'gemini_model_unavailable' =>
     'The News AI model isn’t available. An admin can change it in Settings.',
   'news_ai_key_required' => 'Add a News AI key in Settings.',

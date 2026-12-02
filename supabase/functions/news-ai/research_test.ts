@@ -369,3 +369,79 @@ Deno.test("errors from Gemini become plain codes", async () => {
   }
   equal(bad, "gemini_model_unavailable");
 });
+
+Deno.test("a 429 says whether the plan has no quota or a limit was hit", async () => {
+  const { quotaReason } = await import("./generate.ts");
+  const zero = quotaReason(JSON.stringify({
+    error: {
+      message:
+        "Quota exceeded for metric: x, limit: 0, model: gemini-3.5-flash",
+      details: [{
+        "@type": "type.googleapis.com/google.rpc.QuotaFailure",
+        violations: [{
+          quotaId: "GenerateRequestsPerDayPerProjectPerModel-FreeTier",
+          quotaValue: "0",
+          quotaDimensions: { model: "gemini-3.5-flash" },
+        }],
+      }, { retryDelay: "12s" }],
+    },
+  }));
+  equal(zero.code, "gemini_no_quota");
+  equal(
+    zero.detail,
+    "GenerateRequestsPerDayPerProjectPerModel-FreeTier · gemini-3.5-flash",
+  );
+  equal(zero.retryMs, 12000);
+  const minute = quotaReason(JSON.stringify({
+    error: {
+      details: [{
+        violations: [{
+          quotaId: "GenerateRequestsPerMinutePerProjectPerModel",
+        }],
+      }],
+    },
+  }));
+  equal(minute.code, "gemini_rate_limited");
+  equal(quotaReason("not json").code, "gemini_quota_exceeded");
+  const plain = quotaReason(JSON.stringify({
+    error: {
+      message: "Resource has been exhausted (e.g. check quota).",
+      status: "RESOURCE_EXHAUSTED",
+    },
+  }));
+  equal(plain.code, "gemini_quota_exceeded");
+  equal(plain.detail, "Resource has been exhausted (e.g. check quota).");
+});
+
+Deno.test("a per-minute limit is waited out once", async () => {
+  let calls = 0;
+  const waits: number[] = [];
+  const result = await research(
+    job,
+    reachable(null),
+    () => {
+      calls++;
+      return Promise.resolve(
+        calls === 1
+          ? new Response(
+            JSON.stringify({
+              error: {
+                details: [{
+                  violations: [{ quotaId: "RequestsPerMinute" }],
+                }, { retryDelay: "3s" }],
+              },
+            }),
+            { status: 429 },
+          )
+          : gemini({ overview: "o", items: [] }),
+      );
+    },
+    (ms) => {
+      waits.push(ms);
+      return Promise.resolve();
+    },
+  );
+  equal(calls, 2);
+  equal(waits, [3000]);
+  equal(result.overview, "o");
+});

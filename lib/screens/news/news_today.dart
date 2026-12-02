@@ -183,7 +183,8 @@ class _BriefState extends ConsumerState<_Brief> {
           color: c.warningFg,
           text:
               '${newsAiErrorMessage(today.error)}'
-              '${digest == null ? '' : ' The last brief is shown.'}',
+              '${digest == null ? '' : ' The last brief is shown.'}'
+              '${widget.admin && today.errorDetail != null ? '\nGoogle said: “${today.errorDetail}”' : ''}',
         ),
       if (digest != null &&
           today.isOld &&

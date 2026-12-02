@@ -42,6 +42,7 @@ class FakeTodayBackend {
   var enabled = true;
   var status = 'ready';
   String? error;
+  String? errorDetail;
   String today = '2026-12-02';
   Map<String, dynamic>? digest = {
     'date': '2026-12-02',
@@ -81,6 +82,7 @@ class FakeTodayBackend {
           'enabled': enabled,
           'status': status,
           'error': error,
+          'error_detail': errorDetail,
           'digest': digest,
           'days': digest == null ? [] : [digest!['date'], '2026-12-01'],
         };
@@ -318,8 +320,25 @@ void main() {
     await pump(tester);
     await openToday(tester);
     expect(find.byKey(const ValueKey('news-today-failed')), findsOneWidget);
-    expect(find.textContaining('usage limit'), findsOneWidget);
+    expect(find.textContaining('no usage left'), findsOneWidget);
     expect(find.textContaining('The last brief is shown.'), findsOneWidget);
+  });
+
+  testWidgets('a refused key says why, and admins see Google’s words', (
+    tester,
+  ) async {
+    backend
+      ..status = 'failed'
+      ..error = 'gemini_quota_exceeded'
+      ..errorDetail = 'You exceeded your current quota.';
+    await pump(tester, admin: true);
+    await openToday(tester);
+    expect(find.textContaining('Check the plan and billing'), findsOneWidget);
+    expect(find.textContaining('Try again later'), findsNothing);
+    expect(
+      find.textContaining('Google said: “You exceeded your current quota.”'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('earlier briefs can be opened', (tester) async {
