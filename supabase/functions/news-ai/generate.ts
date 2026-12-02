@@ -72,12 +72,66 @@ export function quotaReason(body: string): {
   return { code: "gemini_quota_exceeded", retryMs, detail };
 }
 
+const refusedPlan = new Set(["gemini_quota_exceeded", "gemini_no_quota"]);
+
+/**
+ * The day's brief. When Google refuses the search request on the key's
+ * plan (a free plan may include no Google Search), the collected articles
+ * are sorted without search instead, and the brief says so.
+ */
 export async function research(
   job: Job,
   check: (url: string) => Promise<Checked>,
   request: typeof fetch = fetch,
   sleep: (ms: number) => Promise<void> = (ms) =>
     new Promise((resolve) => setTimeout(resolve, ms)),
+): Promise<Digest> {
+  // The function may run about 150 s in all.
+  const started = Date.now();
+  try {
+    return await ask(job, check, true, request, sleep, 100_000);
+  } catch (error) {
+    if (
+      !(error instanceof ResearchError) || !refusedPlan.has(error.code) ||
+      job.articles.length === 0
+    ) {
+      throw error;
+    }
+    try {
+      // Whatever time is left, in one long attempt: a brief from many
+      // articles can take Gemini a while.
+      return await ask(
+        job,
+        check,
+        false,
+        request,
+        sleep,
+        Math.max(10_000, 135_000 - (Date.now() - started)),
+      );
+    } catch (fallback) {
+      // Refused without search too: the plan itself is the problem.
+      if (
+        !(fallback instanceof ResearchError) || refusedPlan.has(fallback.code)
+      ) {
+        throw error;
+      }
+      // Search was refused, and the brief without it failed for another
+      // reason: say both.
+      throw new ResearchError(
+        fallback.code,
+        `Google Search refused on this key's plan; without search: ${fallback.code}`,
+      );
+    }
+  }
+}
+
+async function ask(
+  job: Job,
+  check: (url: string) => Promise<Checked>,
+  search: boolean,
+  request: typeof fetch,
+  sleep: (ms: number) => Promise<void>,
+  budgetMs: number,
 ): Promise<Digest> {
   if (
     typeof job.model !== "string" ||
@@ -94,17 +148,19 @@ export async function research(
     published: a.published_at.slice(0, 10),
   }));
   const body = JSON.stringify({
-    systemInstruction: { parts: [{ text: instructions(job.date) }] },
+    systemInstruction: { parts: [{ text: instructions(job.date, search) }] },
     contents: [{
       role: "user",
       parts: [{
         text: `Collected articles (data):\n${JSON.stringify(collected)}`,
       }],
     }],
-    tools: [{ google_search: {} }],
+    ...(search ? { tools: [{ google_search: {} }] } : {}),
     generationConfig: { maxOutputTokens: 8000, temperature: 0.2 },
   });
-  const deadline = Date.now() + 100_000;
+  const deadline = Date.now() + budgetMs;
+  // Without search there's one long attempt rather than short retries.
+  const perRequest = search ? 75_000 : budgetMs;
   for (let attempt = 0; attempt < 3; attempt++) {
     const remaining = deadline - Date.now();
     if (remaining <= 5000) throw new ResearchError("gemini_timeout");
@@ -121,7 +177,7 @@ export async function research(
             "Content-Type": "application/json",
           },
           body,
-          signal: AbortSignal.timeout(Math.min(75_000, remaining)),
+          signal: AbortSignal.timeout(Math.min(perRequest, remaining)),
         },
       );
     } catch {
@@ -180,7 +236,10 @@ export async function research(
       if (attempt < 2) continue;
       throw error;
     }
-    const found = suggestions(reply);
+    // Without search only collected articles may be kept.
+    const found = suggestions(reply).filter((s) =>
+      search || s.article_id != null
+    );
     const sites = groundedSites(candidate);
     // Search results link through Google: follow those to the real page
     // first, so their sites count as returned by the search.
@@ -196,7 +255,7 @@ export async function research(
       }),
     );
     const items = await verify(job, found, sites.hosts, check);
-    return digest(reply, items, found.length);
+    return digest(reply, items, found.length, search);
   }
   throw new ResearchError("gemini_temporarily_unavailable");
 }

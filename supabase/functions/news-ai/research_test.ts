@@ -445,3 +445,83 @@ Deno.test("a per-minute limit is waited out once", async () => {
   equal(waits, [3000]);
   equal(result.overview, "o");
 });
+
+Deno.test("when search is refused, collected articles are sorted instead", async () => {
+  const bodies: Record<string, unknown>[] = [];
+  const result = await research(
+    job,
+    reachable("2026-12-02"),
+    (_input, init) => {
+      const body = JSON.parse(String(init?.body));
+      bodies.push(body);
+      return Promise.resolve(
+        body.tools
+          ? new Response(
+            JSON.stringify({ error: { message: "check your plan" } }),
+            { status: 429 },
+          )
+          : gemini({
+            overview: "From the collected articles.",
+            items: [
+              { title: "a", why: "w", impact: "bad", article_id: 7 },
+              // Not a collected article: dropped without search.
+              {
+                title: "b",
+                why: "w",
+                impact: "good",
+                url: "https://www.bbc.co.uk/news/articles/b",
+                published: "2026-12-02",
+              },
+            ],
+          }),
+      );
+    },
+    () => Promise.resolve(),
+  );
+  equal(bodies.length, 2);
+  assert(bodies[0].tools);
+  assert(!bodies[1].tools);
+  equal(result.search, false);
+  equal(result.items.map((i) => i.article_id), [7]);
+});
+
+Deno.test("refused with and without search: the plan error is kept", async () => {
+  let code = "";
+  try {
+    await research(
+      job,
+      reachable(null),
+      () =>
+        Promise.resolve(
+          new Response(JSON.stringify({ error: { message: "plan" } }), {
+            status: 429,
+          }),
+        ),
+      () => Promise.resolve(),
+    );
+  } catch (error) {
+    code = error instanceof ResearchError ? error.code : "other";
+  }
+  equal(code, "gemini_quota_exceeded");
+});
+
+Deno.test("search refused, then another failure: both are said", async () => {
+  let got: ResearchError | null = null;
+  try {
+    await research(
+      job,
+      reachable(null),
+      (_input, init) =>
+        Promise.resolve(
+          JSON.parse(String(init?.body)).tools
+            ? new Response("{}", { status: 429 })
+            : new Response("{}", { status: 404 }),
+        ),
+      () => Promise.resolve(),
+    );
+  } catch (error) {
+    got = error as ResearchError;
+  }
+  equal(got?.code, "gemini_model_unavailable");
+  assert(got?.detail?.includes("Google Search refused"));
+});

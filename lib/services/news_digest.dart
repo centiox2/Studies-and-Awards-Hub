@@ -96,6 +96,7 @@ class NewsDigest {
     required this.overview,
     required this.items,
     required this.watch,
+    this.searched = true,
   });
 
   final DateTime date;
@@ -103,6 +104,10 @@ class NewsDigest {
   final String overview;
   final List<DigestItem> items;
   final List<String> watch;
+
+  /// False when Google Search wasn't allowed on the key's plan and only
+  /// the articles the app collected were sorted.
+  final bool searched;
 
   List<DigestItem> of(NewsImpact impact) => [
     for (final i in items)
@@ -121,6 +126,7 @@ class NewsDigest {
           if (i is Map) DigestItem.fromJson(Map<String, dynamic>.from(i)),
       ],
       watch: [for (final w in content['watch'] as List? ?? const []) '$w'],
+      searched: content['search'] != false,
     );
   }
 }

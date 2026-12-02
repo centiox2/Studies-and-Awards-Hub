@@ -234,6 +234,17 @@ class _BriefState extends ConsumerState<_Brief> {
         header,
         const SizedBox(height: 12),
         ...notices,
+        if (!digest.searched)
+          _Notice(
+            key: const ValueKey('news-today-no-search'),
+            icon: Icons.travel_explore,
+            color: c.warningFg,
+            text:
+                'Made without web search: Google didn’t allow Google Search '
+                'on the News AI key’s plan, so this brief only sorts the '
+                'articles the app collected from its news sources. '
+                '${widget.admin ? 'Turn on billing for the key’s Google project to add web research.' : 'An admin can turn on web research.'}',
+          ),
         _Card(
           key: const ValueKey('news-today-overview'),
           child: Column(

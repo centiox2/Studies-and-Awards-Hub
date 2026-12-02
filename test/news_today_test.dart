@@ -341,6 +341,14 @@ void main() {
     );
   });
 
+  testWidgets('a brief made without web search says so', (tester) async {
+    (backend.digest!['content'] as Map)['search'] = false;
+    await pump(tester, admin: true);
+    await openToday(tester);
+    expect(find.byKey(const ValueKey('news-today-no-search')), findsOneWidget);
+    expect(find.textContaining('Turn on billing'), findsOneWidget);
+  });
+
   testWidgets('earlier briefs can be opened', (tester) async {
     await pump(tester);
     await openToday(tester);
