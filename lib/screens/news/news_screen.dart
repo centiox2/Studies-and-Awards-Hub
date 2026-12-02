@@ -15,6 +15,7 @@ import 'news_highlights.dart';
 import 'news_pictures.dart';
 import 'news_reader_screen.dart';
 import 'news_sources_screen.dart';
+import 'news_today.dart';
 
 /// Opens an article's official page in the browser. A provider so tests
 /// can see what would be opened.
@@ -54,6 +55,7 @@ class _NewsScreenState extends ConsumerState<NewsScreen> {
   }
 
   void _maybeLoadMore() {
+    if (ref.read(newsQueryProvider).view == NewsView.today) return;
     if (_scroll.position.extentAfter < 400) {
       unawaited(
         ref.read(newsFeedProvider.notifier).loadMore().catchError((_) {}),
@@ -75,7 +77,11 @@ class _NewsScreenState extends ConsumerState<NewsScreen> {
     final theme = Theme.of(context);
     final c = context.clarity;
     final query = ref.watch(newsQueryProvider);
-    final feed = ref.watch(newsFeedProvider);
+    final todayView = query.view == NewsView.today;
+    // The Today tab has its own data: the list isn't loaded behind it.
+    final feed = todayView
+        ? const AsyncValue<NewsFeedState>.data(NewsFeedState())
+        : ref.watch(newsFeedProvider);
     final admin = ref.watch(isAdminProvider);
     final width = MediaQuery.sizeOf(context).width;
     final pad = clarityHPad(context);
@@ -160,9 +166,12 @@ class _NewsScreenState extends ConsumerState<NewsScreen> {
           children: [
             Icon(Icons.public, size: 16, color: c.textMuted),
             const SizedBox(width: 6),
-            Text(
-              query.country?.label ?? 'All countries',
-              style: theme.textTheme.labelLarge,
+            Flexible(
+              child: Text(
+                query.country?.label ?? 'All countries',
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.labelLarge,
+              ),
             ),
             Icon(Icons.expand_more, size: 16, color: c.textMuted),
           ],
@@ -204,11 +213,17 @@ class _NewsScreenState extends ConsumerState<NewsScreen> {
           children: [
             Icon(Icons.feed_outlined, size: 16, color: c.textMuted),
             const SizedBox(width: 6),
-            Text(switch (query.kind) {
-              null => 'All sources',
-              SourceKind.official => 'Official',
-              SourceKind.news => 'News outlets',
-            }, style: theme.textTheme.labelLarge),
+            Flexible(
+              child: Text(
+                switch (query.kind) {
+                  null => 'All sources',
+                  SourceKind.official => 'Official',
+                  SourceKind.news => 'News outlets',
+                },
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.labelLarge,
+              ),
+            ),
             Icon(Icons.expand_more, size: 16, color: c.textMuted),
           ],
         ),
@@ -344,6 +359,15 @@ class _NewsScreenState extends ConsumerState<NewsScreen> {
 
     return RefreshIndicator(
       onRefresh: () async {
+        if (todayView) {
+          try {
+            ref.invalidate(newsTodayProvider);
+            await ref.read(newsTodayProvider.future);
+          } catch (_) {
+            // The tab shows the error.
+          }
+          return;
+        }
         ref.invalidate(newsHighlightsProvider);
         await ref.refresh(newsFeedProvider.future).catchError((_) {
           return const NewsFeedState();
@@ -363,6 +387,7 @@ class _NewsScreenState extends ConsumerState<NewsScreen> {
                   UnderlineTabs<NewsView>(
                     key: const ValueKey('news-view'),
                     tabs: const [
+                      (NewsView.today, 'Today'),
                       (NewsView.latest, 'Latest'),
                       (NewsView.important, 'Important'),
                       (NewsView.saved, 'Saved'),
@@ -387,10 +412,14 @@ class _NewsScreenState extends ConsumerState<NewsScreen> {
                         : null,
                   ),
                   const SizedBox(height: 16),
-                  filters,
-                  if (query.isDefault) const NewsHighlights(),
-                  const SizedBox(height: 16),
-                  body,
+                  if (todayView)
+                    const NewsTodayView()
+                  else ...[
+                    filters,
+                    if (query.isDefault) const NewsHighlights(),
+                    const SizedBox(height: 16),
+                    body,
+                  ],
                 ],
               ),
             ),

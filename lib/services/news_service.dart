@@ -5,6 +5,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../state/app_state.dart';
 import '../state/cloud_sync.dart';
 import 'cloud/cloud_api.dart';
+import 'news_digest.dart';
+
+export 'news_digest.dart';
 
 /// The countries the News Centre follows, in display order.
 enum NewsCountry {
@@ -269,7 +272,7 @@ class NewsQuery {
   int get hashCode => Object.hash(text, country, category, view, kind);
 }
 
-enum NewsView { latest, important, saved }
+enum NewsView { today, latest, important, saved }
 
 class NewsPage {
   const NewsPage(this.items, {required this.more});
@@ -382,6 +385,12 @@ String newsErrorMessage(Object error) {
   if (text.contains('invalid_url')) {
     return 'Enter the feed’s full https:// address.';
   }
+  if (text.contains('research_running')) {
+    return 'Research is already running. It takes a minute or two.';
+  }
+  if (text.contains('news_ai_key_required')) {
+    return 'Add a News AI key in Settings first.';
+  }
   if (text.contains('job_not_configured')) {
     return 'Collection isn’t set up on the server yet.';
   }
@@ -488,6 +497,36 @@ class NewsService {
 
   Future<void> collectNow({int? source}) =>
       _call('news_collect_now', {'p_source': source});
+
+  /// The day's news brief (today when [day] is null).
+  Future<NewsToday> today({DateTime? day}) async => NewsToday.fromJson(
+    Map<String, dynamic>.from(
+      await _call('news_today', {
+        if (day != null) 'p_date': day.toIso8601String().substring(0, 10),
+      }) as Map,
+    ),
+  );
+
+  /// Admin: start today's research now.
+  Future<void> researchNow() => _call('news_ai_research_now');
+
+  /// Admin: the News AI's settings (never the key itself).
+  Future<Map<String, dynamic>> aiSettings() async =>
+      Map<String, dynamic>.from(await _call('news_ai_settings') as Map);
+
+  /// Admin: saves the News AI settings; [key] replaces the saved key.
+  Future<void> configureAi({
+    required bool enabled,
+    required String model,
+    String? key,
+  }) {
+    final replacement = key?.trim();
+    return _call('news_ai_configure', {
+      'p_enabled': enabled,
+      'p_model': model.trim(),
+      if (replacement != null && replacement.isNotEmpty) 'p_key': replacement,
+    });
+  }
 }
 
 final newsServiceProvider = Provider<NewsService>(
