@@ -6,6 +6,7 @@ import '../../design/app_theme.dart';
 import '../../repositories/application_repository.dart';
 import '../../services/news_service.dart';
 import '../../state/app_state.dart';
+import '../../state/mobile_navigation.dart';
 import '../../widgets/clarity.dart';
 import '../../widgets/panels.dart';
 import '../news/country_flag.dart';
@@ -118,14 +119,17 @@ class TopStaffPanel extends ConsumerWidget {
     ]..sort((a, b) => b.total.compareTo(a.total));
     final top = rows.take(overviewRankRows).toList();
     final max = top.isEmpty ? 0 : top.first.total;
+    final canTrack = ref.watch(availableAppTabsProvider).contains(AppTab.week);
     return AppPanel(
       key: const ValueKey('overview-top-staff'),
       title: 'Top staff this week',
       compactHeader: true,
       trailingWidget: OverviewViewAll(
         key: const ValueKey('overview-open-staff-week'),
-        tooltip: 'Open Weekly tracker',
-        onPressed: () => ref.read(appActionsProvider).selectTab(AppTab.week),
+        tooltip: canTrack ? 'Open Weekly tracker' : 'Open Reports',
+        onPressed: () => ref
+            .read(appActionsProvider)
+            .selectTab(canTrack ? AppTab.week : AppTab.reports),
       ),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(20, 4, 20, 14),

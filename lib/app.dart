@@ -105,6 +105,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
 
   AppTab _visibleTab(AppTab requested, List<AppTab> allowed, bool isViewer) {
     if (allowed.contains(requested)) return requested;
+    if (isViewer && allowed.contains(AppTab.home)) return AppTab.home;
     if (isViewer && allowed.contains(AppTab.reports)) {
       return AppTab.reports;
     }

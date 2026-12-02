@@ -18,6 +18,14 @@ import '../../widgets/panels.dart';
 import '../../widgets/card_board.dart';
 import '../ai_summary/ai_summary_screen.dart';
 import '../applications/applications_screen.dart' show showApplicationDetails;
+import '../reports/reports_screen.dart'
+    show
+        QuickSummary,
+        WhoTodayPanel,
+        ApplicationUpdatesPanel,
+        LatestUpdatesPanel,
+        showDailySummary;
+import '../../widgets/today_reports_panel.dart';
 import 'overview_cards.dart';
 
 /// The Overview: the week's clients beside the money that came in, then a
@@ -29,6 +37,8 @@ class DashboardScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final allowed = ref.watch(availableAppTabsProvider);
     final tracker = allowed.contains(AppTab.week);
+    // Client numbers without the tracker itself (Director, Team).
+    final clients = tracker || allowed.contains(AppTab.reports);
     final revenue = allowed.contains(AppTab.revenue);
     final width = MediaQuery.sizeOf(context).width;
 
@@ -48,12 +58,21 @@ class DashboardScreen extends ConsumerWidget {
         const BoardCard('todo', _TodayPanel()),
       if (tracker)
         const BoardCard('client-trend', _ClientTrendPanel(), column: 1),
-      if (tracker) const BoardCard('client-mix', _MixPanel(), column: 1),
+      if (clients) const BoardCard('client-mix', _MixPanel(), column: 1),
       if (ref.watch(aiSummaryAccessProvider.select(summaryAccessGranted)))
         const BoardCard('ai', AiSummaryPreview(bottomPadding: 0), column: 1),
+      // From what used to be Reports › Quick view.
+      if (clients) const BoardCard('who', WhoTodayPanel()),
+      if (allowed.contains(AppTab.applications))
+        const BoardCard('app-updates', ApplicationUpdatesPanel(), column: 1),
+      if (ref.watch(accountsEnabledProvider) &&
+          (ref.watch(currentUserProvider)?.mayOpen(AppTab.dailyReports.name) ??
+              false))
+        const BoardCard('daily-reports', TodayReportsPanel()),
+      if (clients) const BoardCard('activity', LatestUpdatesPanel(), column: 1),
       if (allowed.contains(AppTab.news))
         const BoardCard('news', NewsHeadlinesPanel(), column: 1),
-      if (tracker) const BoardCard('top-staff', TopStaffPanel()),
+      if (clients) const BoardCard('top-staff', TopStaffPanel()),
       if (allowed.contains(AppTab.applications)) ...[
         const BoardCard('destinations', DestinationsPanel(), column: 1),
         const BoardCard('workload', WorkloadPanel()),
@@ -71,11 +90,20 @@ class DashboardScreen extends ConsumerWidget {
               AppPageHeader(
                 tab: AppTab.home,
                 actions: [
+                  if (clients)
+                    OutlinedButton.icon(
+                      key: const ValueKey('share-summary'),
+                      onPressed: () => showDailySummary(context),
+                      icon: const Icon(Icons.ios_share, size: 16),
+                      label: Text(width < 600 ? 'Share' : 'Share summary'),
+                    ),
                   if (tracker)
                     WeekRangeButton(canStart: ref.watch(canEditProvider)),
                 ],
               ),
               const SizedBox(height: Dt.s20),
+              const QuickSummary(),
+              const SizedBox(height: Dt.gap),
               if (week != null || money != null)
                 LayoutBuilder(
                   builder: (context, box) {
@@ -1008,9 +1036,12 @@ class _TodayPanel extends ConsumerWidget {
               children: [
                 Expanded(child: Text(label, style: theme.textTheme.bodyMedium)),
                 const SizedBox(width: 12),
-                Text(
-                  status,
-                  style: theme.textTheme.bodyMedium?.copyWith(color: color),
+                Flexible(
+                  child: Text(
+                    status,
+                    textAlign: TextAlign.right,
+                    style: theme.textTheme.bodyMedium?.copyWith(color: color),
+                  ),
                 ),
               ],
             ),

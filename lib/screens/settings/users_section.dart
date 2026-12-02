@@ -923,7 +923,7 @@ class _UserDialogState extends ConsumerState<_UserDialog> {
 /// The pages an account with [role] can be given, as (AppTab name, label),
 /// in menu order.
 List<(String, String)> pagesForRole(UserRole role) => [
-  if (role.canEdit) ('home', 'Overview'),
+  ('home', 'Overview'),
   ('dailyReports', 'Daily reports'),
   ('todo', 'To-do'),
   if (role.canEdit) ('week', 'Weekly tracker'),

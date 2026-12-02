@@ -1,17 +1,23 @@
 part of 'reports_screen.dart';
 
-/// "What's going on right now": today's numbers against the same day last
-/// week, who is seeing clients, who hasn't yet and who's off, the week so
-/// far, and the latest updates. Today means the last weekday at weekends.
-class _QuickView extends ConsumerWidget {
-  const _QuickView({super.key, required this.compact});
+/// A day's or a period's average, without a needless ".0".
+String _avgText(double v) =>
+    v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(1);
 
-  final bool compact;
+/// The day "today" means for client numbers: the last weekday at weekends.
+DateTime _quickDay() => _lastWeekday(DateTime.now());
+
+/// "What's going on right now", at the top of the Overview: the live line,
+/// the day's note, then today, this week and this month against last week
+/// (with the money for those who see it) and the application pipeline.
+class QuickSummary extends ConsumerWidget {
+  const QuickSummary({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
-    final day = _lastWeekday(DateTime.now());
+    final compact = MediaQuery.sizeOf(context).width < 760;
+    final day = _quickDay();
     final isToday = _sameDay(day, DateTime.now());
     final monday = day.subtract(Duration(days: day.weekday - 1));
     final lastWeekDay = day.subtract(const Duration(days: 7));
@@ -30,7 +36,6 @@ class _QuickView extends ConsumerWidget {
     );
     final monthSoFar = ref.watch(reportProvider((firstOfMonth, day)));
 
-    final dayName = isToday ? 'today' : DateFormat('EEEE').format(day);
     final lastSameDay = 'last ${DateFormat('EEEE').format(day)}';
     final tracked = today.days.isNotEmpty;
     final holiday = tracked && today.days.first.isHoliday;
@@ -38,8 +43,12 @@ class _QuickView extends ConsumerWidget {
     // Revenue is by calendar day: today's money, even at the weekend.
     final now = DateTime.now();
     final revenueDay = DateTime(now.year, now.month, now.day);
+    ref.watch(dataVersionProvider);
+    final allowed = ref.watch(availableAppTabsProvider);
     final appRepo = ref.read(applicationRepositoryProvider);
-    final apps = appRepo.all();
+    final apps = allowed.contains(AppTab.applications)
+        ? appRepo.all()
+        : const <Application>[];
     final latestImport = appRepo.latestImport;
     bool thisMonth(DateTime? d) =>
         d != null && d.year == now.year && d.month == now.month;
@@ -65,13 +74,6 @@ class _QuickView extends ConsumerWidget {
         revenueDay,
       )),
     );
-    // Daily reports (online accounts only), so Reports covers every page.
-    final user = ref.watch(currentUserProvider);
-    final Widget? reportsPanel =
-        ref.watch(accountsEnabledProvider) &&
-            (user?.mayOpen(AppTab.dailyReports.name) ?? false)
-        ? const TodayReportsPanel()
-        : null;
 
     final target = ref.watch(dailyTargetProvider);
     final monthName = DateFormat('MMMM').format(day);
@@ -110,53 +112,58 @@ class _QuickView extends ConsumerWidget {
       sameDayLastWeek,
       lastSameDay,
     );
+    // Client numbers: anyone with the tracker or Reports.
+    final tracker =
+        allowed.contains(AppTab.week) || allowed.contains(AppTab.reports);
     final cards = <Widget>[
-      _SummaryCard(
-        key: const ValueKey('quick-today'),
-        label: isToday ? 'Today' : DateFormat('EEEE').format(day),
-        value: '${today.total}',
-        caption:
-            todayDelta ??
-            (holiday
-                ? 'Holiday'
-                : target != null
-                ? 'Target $target'
-                : isToday
-                ? 'Day in progress'
-                : 'Clients'),
-        tone: todayDelta == null ? DeltaTone.neutral : todayTone,
-        newClients: today.newClients,
-        existingClients: today.existingClients,
-        inline: compact,
-        footer: seesRevenue
-            ? money(
-                [revenueToday],
-                key: const ValueKey('quick-revenue'),
-                empty: 'No payments yet',
-              )
-            : null,
-      ),
-      _SummaryCard(
-        key: const ValueKey('quick-week'),
-        label: 'This week',
-        value: '${weekSoFar.total}',
-        caption: weekDelta ?? '${_avg(weekSoFar.dailyAverage)} per day',
-        tone: weekTone,
-        newClients: weekSoFar.newClients,
-        existingClients: weekSoFar.existingClients,
-        inline: compact,
-        footer: seesRevenue ? money(revenueWeek) : null,
-      ),
-      _SummaryCard(
-        key: const ValueKey('quick-month'),
-        label: monthName,
-        value: '${monthSoFar.total}',
-        caption: '${_avg(monthSoFar.dailyAverage)} per day',
-        newClients: monthSoFar.newClients,
-        existingClients: monthSoFar.existingClients,
-        inline: compact,
-        footer: seesRevenue ? money(revenueMonth) : null,
-      ),
+      if (tracker) ...[
+        _SummaryCard(
+          key: const ValueKey('quick-today'),
+          label: isToday ? 'Today' : DateFormat('EEEE').format(day),
+          value: '${today.total}',
+          caption:
+              todayDelta ??
+              (holiday
+                  ? 'Holiday'
+                  : target != null
+                  ? 'Target $target'
+                  : isToday
+                  ? 'Day in progress'
+                  : 'Clients'),
+          tone: todayDelta == null ? DeltaTone.neutral : todayTone,
+          newClients: today.newClients,
+          existingClients: today.existingClients,
+          inline: compact,
+          footer: seesRevenue
+              ? money(
+                  [revenueToday],
+                  key: const ValueKey('quick-revenue'),
+                  empty: 'No payments yet',
+                )
+              : null,
+        ),
+        _SummaryCard(
+          key: const ValueKey('quick-week'),
+          label: 'This week',
+          value: '${weekSoFar.total}',
+          caption: weekDelta ?? '${_avgText(weekSoFar.dailyAverage)} per day',
+          tone: weekTone,
+          newClients: weekSoFar.newClients,
+          existingClients: weekSoFar.existingClients,
+          inline: compact,
+          footer: seesRevenue ? money(revenueWeek) : null,
+        ),
+        _SummaryCard(
+          key: const ValueKey('quick-month'),
+          label: monthName,
+          value: '${monthSoFar.total}',
+          caption: '${_avgText(monthSoFar.dailyAverage)} per day',
+          newClients: monthSoFar.newClients,
+          existingClients: monthSoFar.existingClients,
+          inline: compact,
+          footer: seesRevenue ? money(revenueMonth) : null,
+        ),
+      ],
       // Applications (the Airtable tracker), when any were uploaded.
       if (apps.isNotEmpty)
         _PipelineCard(
@@ -182,100 +189,14 @@ class _QuickView extends ConsumerWidget {
                     'the last upload',
         ),
     ];
-
-    final whoPanel = _Panel(
-      title: isToday ? 'Who’s seeing clients today' : 'Clients on $dayName',
-      icon: Icons.person_search_outlined,
-      trailing: tracked && !holiday
-          ? '${today.staffWithClients} of '
-                '${today.staff.where((s) => s.daysOff == 0).length} working'
-          : null,
-      child: !tracked
-          ? const _Empty(period: ReportPeriod.day)
-          : holiday
-          ? const _Note('Holiday — the whole team is off.')
-          : _WhoToday(
-              key: const ValueKey('quick-client-activity'),
-              report: today,
-            ),
-    );
-
-    final weekPanel = _Panel(
-      title: 'This week',
-      icon: Icons.bar_chart,
-      trailingWidget: const _Legend(),
-      child: week.days.isEmpty
-          ? const _Empty(period: ReportPeriod.week)
-          : Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _DayBars(days: week.days, height: 170),
-                _WeekFacts(week: week),
-              ],
-            ),
-    );
-
-    final activityPanel = _Panel(
-      title: 'Latest updates',
-      icon: Icons.history_toggle_off,
-      child: _Activity(entries: week.activity.take(8).toList()),
-    );
-
-    // What moved in the latest applications upload.
-    final appChanges = latestImport == null
-        ? const <ApplicationChange>[]
-        : appRepo.changesFor(latestImport.id);
-    final byStudent = <String, List<ApplicationChange>>{};
-    for (final c in appChanges) {
-      byStudent.putIfAbsent(c.key, () => []).add(c);
-    }
-    final applicationsPanel = latestImport == null
-        ? null
-        : _Panel(
-            title: 'Application updates',
-            icon: Icons.school_outlined,
-            trailing: DateFormat('d MMM, h:mm a').format(latestImport.at),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 10),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (byStudent.isEmpty)
-                    _Note(
-                      latestImport.added == latestImport.total
-                          ? '${latestImport.total} applications loaded. The '
-                                'next upload will show what changed.'
-                          : 'Nothing changed in the last upload.',
-                    )
-                  else
-                    for (final e in byStudent.entries.take(6))
-                      ApplicationUpdateRow(
-                        student: e.value.first.student,
-                        changes: e.value,
-                        dense: true,
-                        onTap: openApplications,
-                      ),
-                  if (byStudent.length > 6 || byStudent.isEmpty)
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: TextButton(
-                        onPressed: openApplications,
-                        child: Text(
-                          byStudent.length > 6
-                              ? 'See all ${byStudent.length} updates'
-                              : 'Open applications',
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          );
+    if (cards.isEmpty) return const SizedBox.shrink();
 
     return Column(
+      key: const ValueKey('quick-summary'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _LiveHeader(day: day, isToday: isToday, latest: week.activity),
+        if (tracker)
+          _LiveHeader(day: day, isToday: isToday, latest: week.activity),
         if (today.days.firstOrNull?.note case final note?) ...[
           const SizedBox(height: 8),
           Row(
@@ -297,7 +218,7 @@ class _QuickView extends ConsumerWidget {
             ],
           ),
         ],
-        const SizedBox(height: 20),
+        const SizedBox(height: 14),
         // Today, the week, the month and the pipeline side by side: four
         // across on a wide screen, two on a tablet, one on a phone.
         LayoutBuilder(
@@ -333,27 +254,118 @@ class _QuickView extends ConsumerWidget {
             );
           },
         ),
-        const SizedBox(height: 24),
-        // Press and hold any card to move it, like Overview.
-        CardBoard(
-          boardKey: 'reports.quick',
-          maxColumns: 2,
-          cards: [
-            BoardCard('who', whoPanel),
-            if (applicationsPanel != null)
-              BoardCard('applications', applicationsPanel),
-            BoardCard('week', weekPanel, column: 1),
-            if (reportsPanel != null)
-              BoardCard('reports', reportsPanel, column: 1),
-            BoardCard('activity', activityPanel, column: 1),
-          ],
-        ),
       ],
     );
   }
+}
 
-  static String _avg(double v) =>
-      v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(1);
+/// Who is seeing clients today, who hasn't yet, and who's off.
+class WhoTodayPanel extends ConsumerWidget {
+  const WhoTodayPanel({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final day = _quickDay();
+    final isToday = _sameDay(day, DateTime.now());
+    final today = ref.watch(reportProvider((day, day)));
+    final tracked = today.days.isNotEmpty;
+    final holiday = tracked && today.days.first.isHoliday;
+    final dayName = isToday ? 'today' : DateFormat('EEEE').format(day);
+    return _Panel(
+      title: isToday ? 'Who’s seeing clients today' : 'Clients on $dayName',
+      icon: Icons.person_search_outlined,
+      trailing: tracked && !holiday
+          ? '${today.staffWithClients} of '
+                '${today.staff.where((s) => s.daysOff == 0).length} working'
+          : null,
+      child: !tracked
+          ? const _Empty(period: ReportPeriod.day)
+          : holiday
+          ? const _Note('Holiday — the whole team is off.')
+          : _WhoToday(
+              key: const ValueKey('quick-client-activity'),
+              report: today,
+            ),
+    );
+  }
+}
+
+/// The latest client-count entries this week.
+class LatestUpdatesPanel extends ConsumerWidget {
+  const LatestUpdatesPanel({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final day = _quickDay();
+    final monday = day.subtract(Duration(days: day.weekday - 1));
+    final week = ref.watch(
+      reportProvider((monday, monday.add(const Duration(days: 4)))),
+    );
+    return _Panel(
+      title: 'Latest updates',
+      icon: Icons.history_toggle_off,
+      child: _Activity(entries: week.activity.take(8).toList()),
+    );
+  }
+}
+
+/// What moved in the latest applications upload.
+class ApplicationUpdatesPanel extends ConsumerWidget {
+  const ApplicationUpdatesPanel({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    ref.watch(dataVersionProvider);
+    final appRepo = ref.read(applicationRepositoryProvider);
+    final latestImport = appRepo.latestImport;
+    void openApplications() =>
+        ref.read(navTabProvider.notifier).set(AppTab.applications);
+    if (latestImport == null) return const SizedBox.shrink();
+    final byStudent = <String, List<ApplicationChange>>{};
+    for (final c in appRepo.changesFor(latestImport.id)) {
+      byStudent.putIfAbsent(c.key, () => []).add(c);
+    }
+    return _Panel(
+      title: 'Application updates',
+      icon: Icons.school_outlined,
+      trailing: DateFormat('d MMM, h:mm a').format(latestImport.at),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 10),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (byStudent.isEmpty)
+              _Note(
+                latestImport.added == latestImport.total
+                    ? '${latestImport.total} applications loaded. The '
+                          'next upload will show what changed.'
+                    : 'Nothing changed in the last upload.',
+              )
+            else
+              for (final e in byStudent.entries.take(6))
+                ApplicationUpdateRow(
+                  student: e.value.first.student,
+                  changes: e.value,
+                  dense: true,
+                  onTap: openApplications,
+                ),
+            if (byStudent.length > 6 || byStudent.isEmpty)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton(
+                  onPressed: openApplications,
+                  child: Text(
+                    byStudent.length > 6
+                        ? 'See all ${byStudent.length} updates'
+                        : 'Open applications',
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 /// "● Live · Tuesday 13 October · last update 15:49 by Ellis".
@@ -911,66 +923,6 @@ class _Bar extends StatelessWidget {
             ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-/// Busiest day and top person of the week, under the chart.
-class _WeekFacts extends StatelessWidget {
-  const _WeekFacts({required this.week});
-  final Report week;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final busiest = week.days.fold<ReportDay?>(
-      null,
-      (b, d) => d.total > (b?.total ?? 0) ? d : b,
-    );
-    final topStaff = week.staff.firstOrNull;
-    final style = theme.textTheme.labelSmall?.copyWith(
-      color: theme.colorScheme.onSurfaceVariant,
-    );
-    final strong = style?.copyWith(
-      color: theme.colorScheme.onSurface,
-      fontWeight: FontWeight.w600,
-    );
-    if (busiest == null) return const SizedBox(height: 4);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
-      child: Wrap(
-        spacing: 16,
-        runSpacing: 4,
-        children: [
-          Text.rich(
-            TextSpan(
-              children: [
-                const TextSpan(text: 'Busiest day  '),
-                TextSpan(
-                  text:
-                      '${DateFormat('EEEE').format(busiest.date)} '
-                      '(${busiest.total})',
-                  style: strong,
-                ),
-              ],
-            ),
-            style: style,
-          ),
-          if (topStaff != null && topStaff.total > 0)
-            Text.rich(
-              TextSpan(
-                children: [
-                  const TextSpan(text: 'Most clients  '),
-                  TextSpan(
-                    text: '${topStaff.name} (${topStaff.total})',
-                    style: strong,
-                  ),
-                ],
-              ),
-              style: style,
-            ),
-        ],
       ),
     );
   }

@@ -95,7 +95,7 @@ class _TrendsViewState extends ConsumerState<_TrendsView> {
       ),
       _Tile(
         label: 'Average per day',
-        value: _QuickView._avg(report.dailyAverage),
+        value: _avgText(report.dailyAverage),
         caption: '${report.staffedDaysSoFar} working days',
       ),
       _Tile(
@@ -103,7 +103,7 @@ class _TrendsViewState extends ConsumerState<_TrendsView> {
         value: busiest == null ? '–' : dayName(busiest.weekday),
         caption: busiest == null
             ? ''
-            : '${_QuickView._avg(busiest.average)} clients a day',
+            : '${_avgText(busiest.average)} clients a day',
       ),
       _Tile(
         label: 'Best month',
@@ -127,9 +127,9 @@ class _TrendsViewState extends ConsumerState<_TrendsView> {
               padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
               child: Text(
                 '${dayName(busiest.weekday)} is usually the busiest day '
-                '(${_QuickView._avg(busiest.average)} clients) and '
+                '(${_avgText(busiest.average)} clients) and '
                 '${dayName(quietest.weekday)} the quietest '
-                '(${_QuickView._avg(quietest.average)}). Average per working '
+                '(${_avgText(quietest.average)}). Average per working '
                 'day; holidays are skipped.',
                 style: theme.textTheme.labelSmall?.copyWith(
                   color: Dt.textMuted(theme),
@@ -163,6 +163,161 @@ class _TrendsViewState extends ConsumerState<_TrendsView> {
       ),
     );
 
+    // Clients, applications and revenue month by month, with pace and
+    // estimates.
+    final monthStarts = <DateTime>[
+      for (
+        var m = DateTime(from.year, from.month);
+        !m.isAfter(today);
+        m = DateTime(m.year, m.month + 1)
+      )
+        m,
+    ];
+    String key(DateTime d) => '${d.year}-${d.month}';
+    TrendSeries series(Map<String, double> byMonth, DateTime? since) =>
+        TrendSeries(
+          months: monthStarts,
+          values: [for (final m in monthStarts) byMonth[key(m)] ?? 0],
+          today: today,
+          since: since,
+        );
+    final clientSeries = series({
+      for (final b in months) key(b.start): b.total.toDouble(),
+    }, ref.watch(firstTrackedDayProvider));
+    final allowed = ref.watch(availableAppTabsProvider);
+    ref.watch(dataVersionProvider);
+    final apps = allowed.contains(AppTab.applications)
+        ? ref.read(applicationRepositoryProvider).all()
+        : const <Application>[];
+    TrendSeries appSeries(DateTime? Function(Application) date) {
+      final byMonth = <String, double>{};
+      DateTime? earliest;
+      for (final a in apps) {
+        final d = date(a);
+        if (d == null || d.isAfter(today)) continue;
+        if (earliest == null || d.isBefore(earliest)) earliest = d;
+        if (d.isBefore(from)) continue;
+        byMonth[key(d)] = (byMonth[key(d)] ?? 0) + 1;
+      }
+      // The tracker's dates go back to its first record: whole months from
+      // that month on count.
+      return series(
+        byMonth,
+        earliest == null ? null : DateTime(earliest.year, earliest.month),
+      );
+    }
+
+    final sent = appSeries((a) => a.appDate);
+    final offers = appSeries((a) => a.offerDate);
+    final coes = appSeries((a) => a.coeDate);
+    final seesRevenue = ref.watch(seesRevenueProvider);
+    final currency = ref.watch(currencyProvider);
+    final revenueRepo = ref.read(revenueRepositoryProvider);
+    final revenueSeries = seesRevenue
+        ? series({
+            for (final m in revenueRepo.monthsBetween(from, today))
+              key(m.date): m.totalCents.toDouble(),
+          }, revenueRepo.firstDate)
+        : null;
+    String whole(double v) => v.round().toString();
+    String money(double v) => formatMoneyShort(v.round(), currency);
+    final c = context.clarity;
+
+    final outlook = _OutlookPanel(
+      items: [
+        ('Clients', clientSeries, whole),
+        if (apps.isNotEmpty) ...[
+          ('Applications sent', sent, whole),
+          ('Offer letters', offers, whole),
+          ('COEs', coes, whole),
+        ],
+        if (revenueSeries != null) ('Revenue', revenueSeries, money),
+      ],
+    );
+    final metricPanels = <Widget>[
+      _TrendMetricPanel(
+        key: const ValueKey('trend-clients'),
+        title: 'Clients: pace and estimate',
+        icon: Icons.people_outline,
+        series: clientSeries,
+        format: whole,
+        unit: 'clients',
+        color: c.seriesExisting,
+      ),
+      if (revenueSeries != null)
+        _TrendMetricPanel(
+          key: const ValueKey('trend-revenue'),
+          title: 'Revenue by month',
+          icon: Icons.payments_outlined,
+          series: revenueSeries,
+          format: money,
+          unit: 'in revenue',
+          color: c.positiveFg,
+        ),
+      if (apps.isNotEmpty) ...[
+        _TrendMetricPanel(
+          key: const ValueKey('trend-applications'),
+          title: 'Applications sent by month',
+          icon: Icons.send_outlined,
+          series: sent,
+          format: whole,
+          unit: 'applications',
+          color: c.accent,
+        ),
+        _TrendMetricPanel(
+          key: const ValueKey('trend-offers'),
+          title: 'Offer letters by month',
+          icon: Icons.mark_email_read_outlined,
+          series: offers,
+          format: whole,
+          unit: 'offer letters',
+          color: c.seriesExisting,
+        ),
+        _TrendMetricPanel(
+          key: const ValueKey('trend-coes'),
+          title: 'COEs by month',
+          icon: Icons.verified_outlined,
+          series: coes,
+          format: whole,
+          unit: 'COEs',
+          color: c.seriesNew,
+        ),
+      ],
+    ];
+    Widget grid(List<Widget> panels) {
+      if (widget.compact) {
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final (i, p) in panels.indexed) ...[
+              if (i > 0) const SizedBox(height: 12),
+              p,
+            ],
+          ],
+        );
+      }
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (var i = 0; i < panels.length; i += 2) ...[
+            if (i > 0) const SizedBox(height: 12),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(child: panels[i]),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: i + 1 < panels.length
+                      ? panels[i + 1]
+                      : const SizedBox(),
+                ),
+              ],
+            ),
+          ],
+        ],
+      );
+    }
+
     final staffPanel = _Panel(
       title: 'Staff: last 4 weeks vs the 4 before',
       icon: Icons.trending_up,
@@ -179,6 +334,10 @@ class _TrendsViewState extends ConsumerState<_TrendsView> {
           columns: widget.compact ? 2 : tiles.length,
           children: tiles,
         ),
+        const SizedBox(height: 12),
+        outlook,
+        const SizedBox(height: 12),
+        grid(metricPanels),
         const SizedBox(height: 12),
         if (widget.compact) ...[
           weekdayPanel,
@@ -240,8 +399,8 @@ class _WeekdayChart extends StatelessWidget {
                       index: a.weekday,
                       child: Tooltip(
                         message:
-                            '${_QuickView._avg(a.newAverage)} new · '
-                            '${_QuickView._avg(a.existingAverage)} existing a day\n'
+                            '${_avgText(a.newAverage)} new · '
+                            '${_avgText(a.existingAverage)} existing a day\n'
                             'over ${a.days} working '
                             '${a.days == 1 ? 'day' : 'days'}',
                         child: LayoutBuilder(
@@ -282,7 +441,7 @@ class _WeekdayChart extends StatelessWidget {
                   SizedBox(
                     width: 64,
                     child: Text(
-                      a.days == 0 ? '–' : _QuickView._avg(a.average),
+                      a.days == 0 ? '–' : _avgText(a.average),
                       textAlign: TextAlign.right,
                       style: _num(
                         theme,
@@ -336,7 +495,7 @@ class _BucketBars extends StatelessWidget {
                   message:
                       '${tooltip(b.start)}\n${b.newClients} new · '
                       '${b.existingClients} existing\n'
-                      '${_QuickView._avg(b.dailyAverage)} a day',
+                      '${_avgText(b.dailyAverage)} a day',
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.end,
                     children: [
@@ -482,7 +641,7 @@ class _BucketTable extends StatelessWidget {
                 _count(theme, b.total, bold: true),
                 if (!compact)
                   Text(
-                    b.staffedDays == 0 ? '–' : _QuickView._avg(b.dailyAverage),
+                    b.staffedDays == 0 ? '–' : _avgText(b.dailyAverage),
                     style: _num(theme, color: Dt.textMuted(theme)),
                   ),
                 _ChangeCell(current: b.total, previous: prev, percent: true),

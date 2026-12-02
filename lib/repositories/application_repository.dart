@@ -376,9 +376,15 @@ class ApplicationRepository {
 
   /// Changes recorded on a local calendar day, newest first. Device imports
   /// store local times and cloud imports can include a UTC offset.
-  List<ApplicationChange> changesOn(DateTime day) {
-    final start = DateTime(day.year, day.month, day.day);
-    final end = DateTime(day.year, day.month, day.day + 1);
+  List<ApplicationChange> changesOn(DateTime day) => changesBetween(day, day);
+
+  /// The changes recorded from [first] to [last] (whole days, local time),
+  /// newest first.
+  List<ApplicationChange> changesBetween(DateTime first, DateTime last) {
+    final start = DateTime(first.year, first.month, first.day);
+    final end = DateTime(last.year, last.month, last.day + 1);
+    final day = start;
+    final days = end.difference(start).inDays;
     // Narrow the text index scan before comparing instants. Allow for an
     // offset on either side of the international date line.
     String bound(int offset) => DateTime(
@@ -389,7 +395,7 @@ class ApplicationRepository {
     final changes = _db.raw
         .select(
           'SELECT * FROM application_changes WHERE changed_at >= ? AND changed_at < ?',
-          [bound(-2), bound(3)],
+          [bound(-2), bound(days + 2)],
         )
         .map(ApplicationChange.fromRow)
         .where((c) => !c.at.isBefore(start) && c.at.isBefore(end))

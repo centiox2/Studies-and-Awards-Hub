@@ -16,6 +16,8 @@ final availableAppTabsProvider = Provider<List<AppTab>>((ref) {
   final tabs = role?.canEdit == true
       ? AppTab.values
       : const [
+          // Overview holds what Reports' Quick view used to.
+          AppTab.home,
           AppTab.dailyReports,
           AppTab.todo,
           AppTab.reports,
@@ -40,7 +42,10 @@ final availableAppTabsProvider = Provider<List<AppTab>>((ref) {
     for (final tab in byRole)
       if (tab == AppTab.aiSummary ||
           tab == AppTab.settings ||
-          (user?.mayOpen(tab.name) ?? true))
+          (user?.mayOpen(tab.name) ?? true) ||
+          // Quick view moved from Reports to the Overview: whoever may
+          // open Reports keeps it.
+          (tab == AppTab.home && (user?.mayOpen(AppTab.reports.name) ?? true)))
         tab,
   ];
 });
