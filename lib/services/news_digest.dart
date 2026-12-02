@@ -132,7 +132,10 @@ class NewsDigest {
       ],
       watch: [for (final w in content['watch'] as List? ?? const []) '$w'],
       searched: content['search'] != false,
-      provider: j['provider'] == 'openrouter' ? 'openrouter' : 'gemini',
+      // From the brief itself: the day's row names the latest run, which
+      // may be another provider's. Briefs from before this was stored
+      // were all Gemini's.
+      provider: content['provider'] == 'openrouter' ? 'openrouter' : 'gemini',
     );
   }
 }
@@ -226,6 +229,10 @@ String newsAiErrorMessage(String? code) => switch (code) {
   'openrouter_model_unavailable' =>
     'OpenRouter doesn’t offer that model. An admin can check the model id '
         'in Settings.',
+  'openrouter_model_not_chat' =>
+    'That OpenRouter model can’t write the brief (it isn’t a chat model). '
+        'An admin can choose a chat model, such as perplexity/sonar, in '
+        'Settings.',
   'openrouter_temporarily_unavailable' =>
     'The OpenRouter model is busy or down. Try again shortly.',
   'openrouter_request_invalid' =>

@@ -88,9 +88,24 @@ export async function research(
   sleep: (ms: number) => Promise<void> = (ms) =>
     new Promise((resolve) => setTimeout(resolve, ms)),
 ): Promise<Digest> {
-  if (job.provider === "openrouter") {
-    return researchOpenRouter(job, check, request, sleep);
-  }
+  const brief = job.provider === "openrouter"
+    ? await researchOpenRouter(job, check, request, sleep)
+    : await researchGemini(job, check, request, sleep);
+  // The brief keeps who wrote it: a later run on the same day may use
+  // another provider before it replaces this brief.
+  return {
+    ...brief,
+    provider: job.provider === "openrouter" ? "openrouter" : "gemini",
+    model: job.model,
+  };
+}
+
+async function researchGemini(
+  job: Job,
+  check: (url: string) => Promise<Checked>,
+  request: typeof fetch,
+  sleep: (ms: number) => Promise<void>,
+): Promise<Digest> {
   // The function may run about 150 s in all.
   const started = Date.now();
   try {

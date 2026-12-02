@@ -38,6 +38,14 @@ export function errorCode(status: number, message: string | null): string {
   if (status === 402) return "openrouter_no_credits";
   if (status === 429) return "openrouter_rate_limited";
   if (status === 404) return "openrouter_model_unavailable";
+  // A model OpenRouter lists but that can't chat (Perplexity's
+  // "decisions" models, for example).
+  if (
+    status === 400 && message &&
+    /cannot be used with the chat\/completions/i.test(message)
+  ) {
+    return "openrouter_model_not_chat";
+  }
   if (
     status === 400 && message && /model/i.test(message) &&
     /(not a valid|not found|no endpoints|unavailable|does not exist)/i.test(

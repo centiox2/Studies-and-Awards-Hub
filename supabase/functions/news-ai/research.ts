@@ -68,6 +68,9 @@ export interface Digest {
   /** False when the model didn't search the web (not allowed on the key's
    * plan, or no sources returned) and only collected articles were kept. */
   search: boolean;
+  /** Which service and model wrote it (set once the run is done). */
+  provider?: "gemini" | "openrouter";
+  model?: string;
 }
 
 /** A suggestion from the model, before checking. */

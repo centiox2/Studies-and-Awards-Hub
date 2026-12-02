@@ -373,7 +373,9 @@ void main() {
       ..error = 'openrouter_rate_limited'
       ..errorDetail = 'Rate limit exceeded: free-models-per-day';
     backend.digest!['provider'] = 'openrouter';
-    (backend.digest!['content'] as Map)['search'] = false;
+    (backend.digest!['content'] as Map)
+      ..['search'] = false
+      ..['provider'] = 'openrouter';
     await pump(tester, admin: true);
     await openToday(tester);
     expect(find.textContaining('free models allow only'), findsOneWidget);
@@ -385,6 +387,23 @@ void main() {
     );
     expect(find.textContaining('the OpenRouter model gave no'), findsOneWidget);
     expect(find.textContaining('Turn on billing'), findsNothing);
+  });
+
+  testWidgets('a failed OpenRouter run doesn’t relabel Gemini’s brief', (
+    tester,
+  ) async {
+    backend
+      ..provider = 'openrouter'
+      ..status = 'failed'
+      ..error = 'openrouter_model_not_chat';
+    // The day's row names the failed run; the brief inside is Gemini's.
+    backend.digest!['provider'] = 'openrouter';
+    (backend.digest!['content'] as Map)['search'] = false;
+    await pump(tester, admin: true);
+    await openToday(tester);
+    expect(find.textContaining('isn’t a chat model'), findsOneWidget);
+    expect(find.textContaining('Google didn’t allow'), findsOneWidget);
+    expect(find.textContaining('the OpenRouter model gave no'), findsNothing);
   });
 
   testWidgets('earlier briefs can be opened', (tester) async {
