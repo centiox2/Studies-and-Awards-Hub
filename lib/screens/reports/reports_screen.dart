@@ -13,24 +13,40 @@ import '../../services/export_actions.dart';
 import '../../services/print_views.dart';
 import '../../services/report_export.dart';
 import '../../state/app_state.dart';
-import '../../widgets/card_board.dart';
+import '../../state/mobile_navigation.dart';
 import '../../widgets/clarity.dart';
-import '../../widgets/today_reports_panel.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/motion.dart';
 import '../../widgets/panels.dart';
+import '../../services/ai_summary_service.dart';
+import '../ai_summary/ai_summary_screen.dart' show AiSummaryScreen;
 import '../applications/applications_screen.dart' show ApplicationUpdateRow;
+import '../dashboard/overview_cards.dart' show rankCounts, destinationCountry;
+import '../news/country_flag.dart';
 
 part 'quick_view.dart';
 part 'report_charts.dart';
 part 'report_trends.dart';
 part 'staff_profile.dart';
 part 'daily_summary.dart';
+part 'period_reports.dart';
+part 'trend_outlook.dart';
 
 enum ReportPeriod { day, week, month, year }
 
-/// The three ways to look at the numbers.
-enum _View { quick, details, trends }
+/// What Reports covers: clients (the period report), applications,
+/// revenue, longer-term trends and the AI summary. "What's going on now"
+/// is on the Overview.
+enum _View {
+  details('Clients'),
+  applications('Applications'),
+  revenue('Revenue'),
+  trends('Trends'),
+  aiSummary('AI summary');
+
+  const _View(this.label);
+  final String label;
+}
 
 /// Who saw how many clients, for a day, a week or a month. Open to anyone
 /// without signing in (read-only); the admin also gets "Edit in tracker".
@@ -47,7 +63,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
   // Remembered on this device (Settings-free): the page reopens as left.
   late _View _viewSaved = ref
       .read(uiPrefProvider)
-      .pick('reports.view', _View.values, _View.quick);
+      .pick('reports.view', _View.values, _View.details);
   _View get _view => _viewSaved;
   set _view(_View v) {
     _viewSaved = v;
@@ -206,10 +222,73 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
     final yearly = _period == ReportPeriod.year;
     final prior = previous.days.isEmpty ? null : previous;
 
+    // Only the parts this person may see.
+    final allowed = ref.watch(availableAppTabsProvider);
+    final views = [
+      _View.details,
+      if (allowed.contains(AppTab.applications)) _View.applications,
+      if (ref.watch(seesRevenueProvider)) _View.revenue,
+      _View.trends,
+      if (ref.watch(aiSummaryAccessProvider.select(summaryAccessGranted)))
+        _View.aiSummary,
+    ];
+    final view = views.contains(_view) ? _view : _View.details;
+    final periodic =
+        view == _View.details ||
+        view == _View.applications ||
+        view == _View.revenue;
+
     return LayoutBuilder(
       builder: (context, viewport) {
         final compact = viewport.maxWidth < 760;
         final pad = clarityHPad(context);
+        final tabs = UnderlineTabs<_View>(
+          key: const ValueKey('reports-view'),
+          tabs: [for (final v in views) (v, v.label)],
+          selected: view,
+          onChanged: (v) => setState(() => _view = v),
+          segmentedWithTrailing: compact,
+        );
+        // The AI summary scrolls on its own, under the tabs.
+        if (view == _View.aiSummary) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: EdgeInsets.fromLTRB(pad, 18, pad, 0),
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      maxWidth: Dt.contentMaxWidth,
+                    ),
+                    child: tabs,
+                  ),
+                ),
+              ),
+              const Expanded(child: AiSummaryScreen()),
+            ],
+          );
+        }
+        final toolbar = _Toolbar(
+          period: _period,
+          label: _label,
+          isCurrent: _isCurrent,
+          lastUpdated: report.lastUpdated,
+          onPeriod: (p) => setState(() => _period = p),
+          vsLastYear: _vsLastYear,
+          onVsLastYear: (v) => setState(() => _vsLastYear = v),
+          onStep: _step,
+          onToday: () => setState(() => _anchor = _lastWeekday(DateTime.now())),
+          editWeekId:
+              isAdmin &&
+                  view == _View.details &&
+                  (_period == ReportPeriod.day || _period == ReportPeriod.week)
+              ? report.days.firstOrNull?.weekId
+              : null,
+          report: report,
+          previous: prior,
+          forClients: view == _View.details,
+        );
         return ListView(
           padding: EdgeInsets.fromLTRB(pad, 18, pad, 28),
           children: [
@@ -219,75 +298,36 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    UnderlineTabs<_View>(
-                      key: const ValueKey('reports-view'),
-                      tabs: const [
-                        (_View.quick, 'Quick view'),
-                        (_View.details, 'Details'),
-                        (_View.trends, 'Trends'),
-                      ],
-                      selected: _view,
-                      onChanged: (v) => setState(() => _view = v),
-                      segmentedWithTrailing: compact,
-                      // Only Quick view shares, but the button keeps its
-                      // place on every tab: it's taller than the tabs, so
-                      // taking it away made the tabs jump up and down.
-                      trailing: Visibility(
-                        visible: _view == _View.quick,
-                        maintainSize: true,
-                        maintainAnimation: true,
-                        maintainState: true,
-                        child: compact
-                            ? IconButton(
-                                key: const ValueKey('share-summary'),
-                                tooltip: 'Share summary',
-                                onPressed: () => showDailySummary(context),
-                                icon: const Icon(Icons.ios_share),
-                              )
-                            : OutlinedButton.icon(
-                                key: const ValueKey('share-summary'),
-                                onPressed: () => showDailySummary(context),
-                                icon: const Icon(Icons.ios_share),
-                                label: const Text('Share summary'),
-                              ),
-                      ),
-                    ),
+                    tabs,
                     const SizedBox(height: 16),
-                    if (_view != _View.details)
-                      FadeThroughSwitcher(
-                        child: _view == _View.quick
-                            ? _QuickView(
-                                key: const ValueKey('quick'),
-                                compact: compact,
-                              )
-                            : _TrendsView(
-                                key: const ValueKey('trends'),
-                                compact: compact,
-                              ),
+                    if (periodic) ...[toolbar, const SizedBox(height: 14)],
+                    if (view == _View.trends)
+                      _TrendsView(
+                        key: const ValueKey('trends'),
+                        compact: compact,
+                      )
+                    else if (view == _View.applications)
+                      _ApplicationsReport(
+                        key: const ValueKey('applications-report'),
+                        from: _range.$1,
+                        to: _range.$2,
+                        previousFrom: _previousRange.$1,
+                        previousTo: _previousRange.$2,
+                        against: _previousLabel,
+                        compact: compact,
+                      )
+                    else if (view == _View.revenue)
+                      _RevenueReport(
+                        key: const ValueKey('revenue-report'),
+                        from: _range.$1,
+                        to: _range.$2,
+                        previousFrom: _previousRange.$1,
+                        previousTo: _previousRange.$2,
+                        against: _previousLabel,
+                        period: _period,
+                        compact: compact,
                       )
                     else ...[
-                      _Toolbar(
-                        period: _period,
-                        label: _label,
-                        isCurrent: _isCurrent,
-                        lastUpdated: report.lastUpdated,
-                        onPeriod: (p) => setState(() => _period = p),
-                        vsLastYear: _vsLastYear,
-                        onVsLastYear: (v) => setState(() => _vsLastYear = v),
-                        onStep: _step,
-                        onToday: () => setState(
-                          () => _anchor = _lastWeekday(DateTime.now()),
-                        ),
-                        editWeekId:
-                            isAdmin &&
-                                (_period == ReportPeriod.day ||
-                                    _period == ReportPeriod.week)
-                            ? report.days.firstOrNull?.weekId
-                            : null,
-                        report: report,
-                        previous: prior,
-                      ),
-                      const SizedBox(height: 14),
                       _Kpis(
                         target: ref.watch(dailyTargetProvider),
                         report: report,
@@ -329,6 +369,10 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                                 compact: compact,
                               ),
                       ),
+                      if (ranged && !yearly) ...[
+                        const SizedBox(height: 12),
+                        _ActiveStaffPanel(report: report),
+                      ],
                       if (ranged && yearly) ...[
                         const SizedBox(height: 12),
                         _Panel(
@@ -400,7 +444,12 @@ class _Toolbar extends ConsumerWidget {
     required this.editWeekId,
     required this.report,
     this.previous,
+    this.forClients = true,
   });
+
+  /// The client report: its downloads, last entry and "Edit in tracker".
+  /// Applications and Revenue only use the period.
+  final bool forClients;
 
   /// The comparison period (for the downloads).
   final Report? previous;
@@ -481,7 +530,7 @@ class _Toolbar extends ConsumerWidget {
       ],
     );
     final muted = Dt.textMuted(theme);
-    final lastEntry = lastUpdated == null
+    final lastEntry = lastUpdated == null || !forClients
         ? null
         : Text(
             'Last entry ${_relative(lastUpdated!)}',
@@ -558,16 +607,18 @@ class _Toolbar extends ConsumerWidget {
               ],
             ),
           ),
-          const SizedBox(height: 6),
-          // Two equal halves: the same height whether or not "Edit in
-          // tracker" is offered, and never too wide for a phone.
-          Row(
-            children: [
-              Expanded(child: download),
-              const SizedBox(width: 10),
-              Expanded(child: edit ?? const SizedBox()),
-            ],
-          ),
+          if (forClients) ...[
+            const SizedBox(height: 6),
+            // Two equal halves: the same height whether or not "Edit in
+            // tracker" is offered, and never too wide for a phone.
+            Row(
+              children: [
+                Expanded(child: download),
+                const SizedBox(width: 10),
+                Expanded(child: edit ?? const SizedBox()),
+              ],
+            ),
+          ],
         ],
       );
     }
@@ -587,8 +638,7 @@ class _Toolbar extends ConsumerWidget {
           children: [
             ?lastEntry,
             if (compare != null) ...[const SizedBox(width: 10), compare],
-            const SizedBox(width: 10),
-            download,
+            if (forClients) ...[const SizedBox(width: 10), download],
             if (edit != null) ...[const SizedBox(width: 10), edit],
           ],
         ),
@@ -1066,7 +1116,7 @@ class _StaffTable extends StatelessWidget {
                     child: Text(
                       s.daysWorked == 0 || s.total == 0
                           ? '–'
-                          : _QuickView._avg(s.total / s.daysWorked),
+                          : _avgText(s.total / s.daysWorked),
                       style: _num(
                         theme,
                         color: s.daysWorked == 0 || s.total == 0

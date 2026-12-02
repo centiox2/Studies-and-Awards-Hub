@@ -50,6 +50,23 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  /// Reports, then one of its tabs ("Clients", "Trends"…).
+  Future<void> openReports(WidgetTester tester, [String? tab]) async {
+    ProviderScope.containerOf(tester.element(find.byType(HomeShell)))
+        .read(navTabProvider.notifier)
+        .set(AppTab.reports);
+    await tester.pumpAndSettle();
+    if (tab != null) {
+      await tester.tap(
+        find.descendant(
+          of: find.byKey(const ValueKey('reports-view')),
+          matching: find.text(tab),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+  }
+
   int staffId(String name) =>
       db.raw.select('SELECT id FROM staff WHERE name = ?;', [name]).first['id']!
           as int;
@@ -88,6 +105,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('profile-director')));
     await tester.pumpAndSettle();
 
+    expect(find.byKey(const ValueKey('overview-page')), findsOneWidget);
     expect(find.text('Latest updates'), findsOneWidget);
     expect(
       find.descendant(
@@ -100,7 +118,6 @@ void main() {
     // Nothing that changes data.
     for (final hidden in [
       'Weekly tracker',
-      'Overview',
       'New week',
       'Edit in tracker',
       // Settings is open to everyone, but only with their own part.
@@ -319,9 +336,9 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('View'));
     await tester.pumpAndSettle();
-    expect(find.text('Quick view'), findsOneWidget); // on Reports now
+    expect(find.byKey(const ValueKey('reports-view')), findsOneWidget);
     expect(find.text('Mon – Fri'), findsNothing); // History's column
-    expect(find.text('Latest updates'), findsNothing); // Details, not Quick
+    expect(find.text('Clients by staff'), findsOneWidget); // Clients tab
     expect(
       find.textContaining(DateFormat('d MMM').format(week.startDate)),
       findsWidgets,
@@ -540,7 +557,7 @@ void main() {
 
       await pumpApp(tester);
 
-      expect(find.text('Quick view'), findsOneWidget);
+      expect(find.byKey(const ValueKey('quick-summary')), findsOneWidget);
       expect(find.text('6'), findsWidgets); // today's total
       expect(find.text('2 of 13 working'), findsOneWidget);
       expect(find.text('No clients yet'), findsOneWidget);
@@ -619,21 +636,13 @@ void main() {
       existingClients: 3,
     );
     await pumpApp(tester, admin: true);
-
-    await tester.tap(
-      find.descendant(
-        of: find.byKey(const ValueKey('sidebar')),
-        matching: find.text('Reports'),
-      ),
-    );
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Details'));
-    await tester.pumpAndSettle();
+    await openReports(tester, 'Clients');
 
     expect(find.text('Clients by staff'), findsOneWidget);
     expect(find.text('Clients by day'), findsOneWidget);
     expect(find.text('Staff by day'), findsOneWidget);
     expect(find.text('Day by day'), findsOneWidget);
+    expect(find.text('Staff active by day'), findsOneWidget);
     expect(find.text('1 of 14 saw clients'), findsOneWidget);
     expect(find.text('Avg / day'), findsOneWidget);
 
@@ -653,8 +662,7 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.text('Latest updates'), findsOneWidget);
 
-    await tester.tap(find.text('Details'));
-    await tester.pumpAndSettle();
+    await openReports(tester, 'Clients');
     expect(tester.takeException(), isNull);
     expect(find.text('Staff by day'), findsOneWidget);
   });
@@ -664,6 +672,7 @@ void main() {
   ) async {
     WeekRepository(db).createWeekFor(DateTime.now());
     await pumpApp(tester, size: const Size(390, 844));
+    await openReports(tester);
     final tabs = find.byKey(const ValueKey('reports-view'));
     // Phones show the tabs as one segmented control beside Share.
     Future<void> open(String tab) async {
@@ -671,26 +680,20 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    final quick = tester.getRect(tabs);
-    for (final tab in ['Details', 'Trends', 'Quick view']) {
+    final first = tester.getRect(tabs);
+    for (final tab in ['Applications', 'Revenue', 'Trends', 'Clients']) {
       await open(tab);
-      expect(tester.getRect(tabs), quick, reason: 'moved on $tab');
+      expect(tester.getRect(tabs), first, reason: 'moved on $tab');
     }
-    // Share keeps its place but only Quick view can use it.
-    final share = find.byKey(const ValueKey('share-summary'));
-    await open('Trends');
-    expect(share.hitTestable(), findsNothing);
-    await open('Quick view');
-    expect(share.hitTestable(), findsOneWidget);
   });
 
-  testWidgets('every Quick view card can be moved', (tester) async {
+  testWidgets('every former Quick view card can be moved', (tester) async {
     WeekRepository(db).createWeekFor(DateTime.now());
     await pumpApp(tester, size: const Size(1440, 1000));
     final board = find.byType(CardBoard);
     expect(board, findsOneWidget);
     final cards = tester.widget<CardBoard>(board).cards.map((c) => c.id);
-    expect(cards, containsAll(['who', 'week', 'activity']));
+    expect(cards, containsAll(['who', 'activity']));
   });
 
   testWidgets('Details month view scrolls sideways without overflow', (
@@ -698,8 +701,7 @@ void main() {
   ) async {
     WeekRepository(db).createWeekFor(DateTime.now());
     await pumpApp(tester);
-    await tester.tap(find.text('Details'));
-    await tester.pumpAndSettle();
+    await openReports(tester, 'Clients');
     await tester.tap(find.text('Month'));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);

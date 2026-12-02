@@ -12,7 +12,7 @@ String buildDailySummary({
   ({int today, int todayCount, int week, int month})? revenue,
   String currency = 'KSh',
 }) {
-  String avg(double v) => _QuickView._avg(v);
+  String avg(double v) => _avgText(v);
   String plural(int n, String one, String many) => n == 1 ? one : many;
   final dayName = DateFormat('EEEE').format(day);
   final b = StringBuffer()

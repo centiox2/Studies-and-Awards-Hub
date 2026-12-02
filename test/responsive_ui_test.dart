@@ -140,7 +140,9 @@ void main() {
     (AppTab.revenue, 'revenue-insights', ['Insights']),
     (AppTab.applications, 'applications-list', ['All applications']),
     (AppTab.applications, 'applications-table', ['Table']),
-    (AppTab.reports, 'reports-details', ['Details']),
+    (AppTab.reports, 'reports-details', ['Clients']),
+    (AppTab.reports, 'reports-applications', ['Applications']),
+    (AppTab.reports, 'reports-revenue', ['Revenue']),
     (AppTab.reports, 'reports-trends', ['Trends']),
     (AppTab.settings, 'settings-workspace', ['Workspace']),
     (AppTab.settings, 'settings-data', ['Data']),
@@ -152,7 +154,7 @@ void main() {
     (AppTab.dailyReports, 'daily-submissions', ['My submissions']),
     (AppTab.dailyReports, 'task-composer-dialog', ['Add with details']),
     (AppTab.history, 'new-week-dialog', ['New week']),
-    (AppTab.reports, 'report-staff-dialog', ['Ellis']),
+    (AppTab.home, 'report-staff-dialog', ['Ellis']),
     (AppTab.todo, 'todo-history', ['History']),
     (AppTab.applications, 'application-details', ['Brian Sample']),
     (AppTab.settings, 'navigation-editor', ['Customize bottom bar']),
@@ -272,6 +274,11 @@ void main() {
               ? find.byKey(ValueKey('settings-cat-${label.toLowerCase()}'))
               : tab == AppTab.todo
               ? find.byKey(const ValueKey('todo-history'))
+              : tab == AppTab.reports
+              ? find.descendant(
+                  of: find.byKey(const ValueKey('reports-view')),
+                  matching: find.text(label),
+                )
               : name == 'report-staff-dialog'
               ? find.descendant(
                   of: find.byKey(const ValueKey('quick-client-activity')),

@@ -181,7 +181,8 @@ void main() {
     await pumpApp(tester, UserRole.team);
     expect(find.byKey(const ValueKey('quick-applications')), findsOneWidget);
     expect(find.text('Applications in progress'), findsOneWidget);
-    expect(find.text('Application updates'), findsOneWidget);
+    // The upload's changes (and Today's application line).
+    expect(find.text('Application updates'), findsWidgets);
     expect(find.text('To pay school fees'), findsWidgets);
     await tester.tap(find.byKey(const ValueKey('quick-applications')));
     await tester.pumpAndSettle();

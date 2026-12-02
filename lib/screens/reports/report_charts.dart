@@ -54,10 +54,10 @@ class _Delta extends StatelessWidget {
 
 /// Reports' per-day chart: the shared [StackedDayChart] fed from a report.
 class _DayBars extends StatelessWidget {
-  const _DayBars({required this.days, this.height = 180});
+  const _DayBars({required this.days});
 
   final List<ReportDay> days;
-  final double height;
+  static const height = 180.0;
 
   @override
   Widget build(BuildContext context) => StackedDayChart(

@@ -54,7 +54,7 @@ class _StaffProfileDialog extends ConsumerWidget {
         ),
         _Tile(
           label: 'Average per day worked',
-          value: _QuickView._avg(profile.dailyAverage),
+          value: _avgText(profile.dailyAverage),
           caption: '${s.daysWorked} days worked',
         ),
         _Tile(

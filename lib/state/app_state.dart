@@ -73,7 +73,7 @@ class CurrentUserNotifier extends Notifier<AppUser?> {
               ? AppTab.home
               : user.role == UserRole.team
               ? AppTab.dailyReports
-              : AppTab.reports,
+              : AppTab.home,
         );
     state = user;
   }
@@ -162,9 +162,7 @@ class SessionNotifier extends Notifier<UserRole?> {
 
   /// Opens [role] (its password, if any, already checked).
   void open(UserRole role) {
-    ref
-        .read(navTabProvider.notifier)
-        .set(role.canEdit ? AppTab.home : AppTab.reports);
+    ref.read(navTabProvider.notifier).set(AppTab.home);
     state = role;
   }
 

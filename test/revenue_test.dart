@@ -206,7 +206,13 @@ void main() {
       ),
       findsOneWidget,
     );
-    expect(find.textContaining('KSh 12,300'), findsNWidgets(3));
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('quick-summary')),
+        matching: find.textContaining('KSh 12,300'),
+      ),
+      findsNWidgets(3),
+    );
 
     await tester.tap(find.byKey(const ValueKey('quick-revenue')));
     await tester.pumpAndSettle();

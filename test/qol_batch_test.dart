@@ -279,7 +279,8 @@ void main() {
     tester,
   ) async {
     WeekRepository(db).createWeekFor(DateTime.now());
-    await pumpApp(tester);
+    // Tall enough to show the board under today's summary.
+    await pumpApp(tester, size: const Size(1600, 2600));
     Offset at(String label) => tester.getCenter(
       find
           .descendant(
@@ -350,7 +351,7 @@ void main() {
     tester,
   ) async {
     WeekRepository(db).createWeekFor(DateTime.now());
-    await pumpApp(tester);
+    await pumpApp(tester, size: const Size(1600, 2600));
     Offset at(String label) => tester.getCenter(
       find
           .descendant(
@@ -422,8 +423,6 @@ void main() {
       ProviderScope.containerOf(tester.element(find.byType(ClientTrackerApp)))
           .read(navTabProvider.notifier)
           .set(AppTab.reports);
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Details'));
       await tester.pumpAndSettle();
 
       final tops = <String, double>{};

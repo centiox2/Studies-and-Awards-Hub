@@ -123,6 +123,14 @@ class RevenueRepository {
 
   /// Monthly totals from [from]'s month to [to]'s month, every month
   /// included (0 when nothing came in), oldest first.
+  /// The day of the earliest entry (null when there are none).
+  DateTime? get firstDate {
+    final v = _db.raw
+        .select('SELECT MIN(date) AS d FROM revenue_entries;')
+        .first['d'];
+    return v == null ? null : DateTime.parse(v as String);
+  }
+
   List<RevenueDay> monthsBetween(DateTime from, DateTime to) {
     final rows = _db.raw.select(
       'SELECT substr(date, 1, 7) AS m, SUM(amount_cents) AS total, '

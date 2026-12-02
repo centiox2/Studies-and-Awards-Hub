@@ -384,7 +384,9 @@ void main() {
     }
     await pumpApp(tester, admin: false);
 
-    await tester.tap(find.text('Details'));
+    ProviderScope.containerOf(tester.element(find.byType(ClientTrackerApp)))
+        .read(navTabProvider.notifier)
+        .set(AppTab.reports);
     await tester.pumpAndSettle();
     // Per-staff change vs last week.
     expect(find.text('Change'), findsOneWidget);
