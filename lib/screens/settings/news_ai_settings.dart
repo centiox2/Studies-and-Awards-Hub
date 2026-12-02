@@ -7,8 +7,9 @@ import '../../services/news_service.dart';
 import '../../widgets/clarity.dart';
 import '../../widgets/panels.dart';
 
-/// Admin: the News AI's own Gemini key, model and daily research. The key
-/// goes to the server's vault and is never shown again.
+/// Admin: which AI researches the news (Gemini, or a model on OpenRouter
+/// such as Perplexity's Sonar), its key, model and the daily research.
+/// Each provider's key goes to the server's vault and is never shown again.
 class NewsAiSettings extends ConsumerStatefulWidget {
   const NewsAiSettings({super.key});
   @override
@@ -17,21 +18,35 @@ class NewsAiSettings extends ConsumerStatefulWidget {
 
 class _NewsAiSettingsState extends ConsumerState<NewsAiSettings> {
   final _key = TextEditingController();
-  final _model = TextEditingController();
+  final _geminiModel = TextEditingController();
+  final _openRouterModel = TextEditingController();
+  String _provider = 'gemini';
   bool _seeded = false, _enabled = false, _busy = false, _replacing = false;
   bool _error = false;
   String? _message;
 
+  bool get _openRouter => _provider == 'openrouter';
+  String get _providerName => _openRouter ? 'OpenRouter' : 'Gemini';
+  TextEditingController get _model =>
+      _openRouter ? _openRouterModel : _geminiModel;
+
   @override
   void dispose() {
     _key.dispose();
-    _model.dispose();
+    _geminiModel.dispose();
+    _openRouterModel.dispose();
     super.dispose();
   }
+
+  static bool _keySaved(Map<String, dynamic> data, String provider) =>
+      provider == 'openrouter'
+      ? data['openrouter_configured'] == true
+      : (data['gemini_configured'] ?? data['configured']) == true;
 
   Future<void> _save({required bool configured}) async {
     if (_busy) return;
     final replacement = _key.text.trim();
+    final provider = _provider;
     setState(() {
       _busy = true;
       _message = null;
@@ -40,7 +55,12 @@ class _NewsAiSettingsState extends ConsumerState<NewsAiSettings> {
     try {
       await ref
           .read(newsServiceProvider)
-          .configureAi(enabled: _enabled, model: _model.text, key: replacement);
+          .configureAi(
+            enabled: _enabled,
+            model: _model.text,
+            key: replacement,
+            provider: provider,
+          );
       if (!mounted) return;
       _key.clear();
       final confirmed = await ref.refresh(newsAiSettingsProvider.future);
@@ -48,12 +68,13 @@ class _NewsAiSettingsState extends ConsumerState<NewsAiSettings> {
       if (!mounted) return;
       final missing =
           (configured || replacement.isNotEmpty) &&
-          confirmed['configured'] != true;
+          !_keySaved(confirmed, provider);
       setState(() {
         _replacing = false;
         _error = missing;
         _message = missing
-            ? 'Settings saved, but the server reports no News AI key.'
+            ? 'Settings saved, but the server reports no '
+                  '${provider == 'openrouter' ? 'OpenRouter' : 'Gemini'} key.'
             : 'News AI settings saved.';
       });
     } catch (error) {
@@ -62,11 +83,16 @@ class _NewsAiSettingsState extends ConsumerState<NewsAiSettings> {
         _error = true;
         _message = switch (error) {
           CloudException(code: 'news_ai_key_required') =>
-            'Add a Gemini API key to turn on the daily research.',
+            'Add an $_providerName API key to turn on the daily research.',
           CloudException(code: 'invalid_key') =>
-            'Check the Gemini API key and try again.',
+            'Check the $_providerName API key and try again.',
           CloudException(code: 'invalid_model') =>
-            'Enter a valid Gemini model name.',
+            _openRouter
+                ? 'Enter the model id as OpenRouter shows it, for example '
+                      'perplexity/sonar.'
+                : 'Enter a valid Gemini model name.',
+          CloudException(code: 'invalid_provider') =>
+            'Choose Gemini or OpenRouter.',
           _ => newsErrorMessage(error),
         };
       });
@@ -101,20 +127,25 @@ class _NewsAiSettingsState extends ConsumerState<NewsAiSettings> {
                   ],
                 ),
                 data: (data) {
-                  final configured = data['configured'] == true;
                   if (!_seeded) {
                     _enabled = data['enabled'] == true;
-                    _model.text = '${data['model'] ?? ''}';
+                    _provider = data['provider'] == 'openrouter'
+                        ? 'openrouter'
+                        : 'gemini';
+                    _geminiModel.text = '${data['model'] ?? ''}';
+                    _openRouterModel.text = '${data['openrouter_model'] ?? ''}';
                     _seeded = true;
                   }
+                  final configured = _keySaved(data, _provider);
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       const Text(
-                        'A separate Gemini key for the News page. It searches '
-                        'the web at 6:40 am and 1:40 pm (Nairobi) for news '
-                        'that could help or hurt the agency, checks each '
-                        'link and date, and writes the Today brief.',
+                        'The AI for the News page, with its own key. It '
+                        'searches the web at 6:40 am and 1:40 pm (Nairobi) '
+                        'for news that could help or hurt the agency, '
+                        'checks each link and date, and writes the Today '
+                        'brief.',
                       ),
                       const SizedBox(height: 12),
                       SwitchListTile(
@@ -127,13 +158,56 @@ class _NewsAiSettingsState extends ConsumerState<NewsAiSettings> {
                             : (v) => setState(() => _enabled = v),
                       ),
                       const SizedBox(height: 8),
+                      Text('Provider', style: theme.textTheme.titleSmall),
+                      const SizedBox(height: 8),
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: SegmentedButton<String>(
+                          key: const ValueKey('news-ai-provider'),
+                          segments: const [
+                            ButtonSegment(
+                              value: 'gemini',
+                              label: Text('Gemini'),
+                            ),
+                            ButtonSegment(
+                              value: 'openrouter',
+                              label: Text('OpenRouter'),
+                            ),
+                          ],
+                          selected: {_provider},
+                          onSelectionChanged: _busy
+                              ? null
+                              : (v) => setState(() {
+                                  _provider = v.first;
+                                  _replacing = false;
+                                  _key.clear();
+                                  _message = null;
+                                }),
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        _openRouter
+                            ? 'Runs the model you name on OpenRouter. '
+                                  'Perplexity models (such as '
+                                  'perplexity/sonar) search the web and '
+                                  'list their sources; with other models '
+                                  'the brief sorts only the collected '
+                                  'articles. Free models have tight daily '
+                                  'limits.'
+                            : 'Gemini with Google Search. If the key\'s '
+                                  'plan doesn\'t allow Google Search, the '
+                                  'brief sorts only the collected articles.',
+                        style: theme.textTheme.bodySmall,
+                      ),
+                      const SizedBox(height: 16),
                       Wrap(
                         spacing: 12,
                         runSpacing: 8,
                         crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
                           Text(
-                            'Gemini API key',
+                            '$_providerName API key',
                             style: theme.textTheme.titleSmall,
                           ),
                           StatusPill(
@@ -167,21 +241,31 @@ class _NewsAiSettingsState extends ConsumerState<NewsAiSettings> {
                           obscureText: true,
                           enableSuggestions: false,
                           autocorrect: false,
-                          decoration: const InputDecoration(
+                          decoration: InputDecoration(
                             labelText: 'New API key',
-                            helperText:
-                                'Use a key with Google Search grounding. It is '
-                                'kept on the server and never shown again.',
+                            helperText: _openRouter
+                                ? 'From openrouter.ai/keys. It is kept on the '
+                                      'server and never shown again.'
+                                : 'Use a key with Google Search grounding. '
+                                      'It is kept on the server and never '
+                                      'shown again.',
                           ),
                         ),
                       ],
                       const SizedBox(height: 16),
                       TextField(
-                        key: const ValueKey('news-ai-model'),
+                        key: ValueKey('news-ai-model-$_provider'),
                         controller: _model,
                         enabled: !_busy,
-                        decoration: const InputDecoration(
-                          labelText: 'Gemini model',
+                        decoration: InputDecoration(
+                          labelText: '$_providerName model',
+                          hintText: _openRouter
+                              ? 'perplexity/sonar'
+                              : 'gemini-3.5-flash-lite',
+                          helperText: _openRouter
+                              ? 'The model id as OpenRouter shows it, '
+                                    'including any :free ending.'
+                              : null,
                         ),
                       ),
                       const SizedBox(height: 16),

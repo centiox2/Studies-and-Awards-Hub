@@ -514,16 +514,20 @@ class NewsService {
   Future<Map<String, dynamic>> aiSettings() async =>
       Map<String, dynamic>.from(await _call('news_ai_settings') as Map);
 
-  /// Admin: saves the News AI settings; [key] replaces the saved key.
+  /// Admin: saves the News AI settings. [provider] is `gemini` or
+  /// `openrouter`; [model] and [key] are that provider's, and [key]
+  /// replaces its saved key. The other provider's settings are kept.
   Future<void> configureAi({
     required bool enabled,
     required String model,
     String? key,
+    String provider = 'gemini',
   }) {
     final replacement = key?.trim();
     return _call('news_ai_configure', {
       'p_enabled': enabled,
       'p_model': model.trim(),
+      'p_provider': provider,
       if (replacement != null && replacement.isNotEmpty) 'p_key': replacement,
     });
   }
