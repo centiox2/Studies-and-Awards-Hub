@@ -143,6 +143,20 @@ Deno.test("OpenRouter errors become plain codes with its message", async () => {
     errorCode(400, "perplexity/nope is not a valid model ID"),
     "openrouter_model_unavailable",
   );
+  equal(
+    errorCode(
+      400,
+      "perplexity/pplx-decider-flash-v1.3:free is a decisions model and cannot be used with the chat/completions endpoint.",
+    ),
+    "openrouter_model_not_chat",
+  );
+});
+
+Deno.test("the brief says which provider and model wrote it", async () => {
+  const { request } = openRouter(ok(["https://www.canada.ca/x"]));
+  const result = await research(job, unreachable, request, noSleep);
+  equal(result.provider, "openrouter");
+  equal(result.model, "perplexity/sonar");
 });
 
 Deno.test("a rate limit is waited out once, then reported", async () => {
