@@ -17,7 +17,7 @@ import 'test_helpers.dart';
 void main() {
   test('migration adds show-zeros column to an existing weeks table', () {
     final raw = sqlite.sqlite3.openInMemory();
-    addTearDown(raw.dispose);
+    addTearDown(raw.close);
     raw.execute('''
       CREATE TABLE weeks (
         id INTEGER PRIMARY KEY AUTOINCREMENT,

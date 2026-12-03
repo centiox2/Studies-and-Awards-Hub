@@ -19,6 +19,10 @@ final databaseProvider = Provider<AppDatabase>((ref) {
   throw UnimplementedError('Override in main() with the real database.');
 });
 
+/// This device's database key (64 hex digits), or null (the browser, and
+/// tests): it also seals backups made before a backup password is set.
+final databaseKeyProvider = Provider<String?>((ref) => null);
+
 final staffRepositoryProvider = Provider<StaffRepository>(
   (ref) => StaffRepository(ref.watch(databaseProvider)),
 );
@@ -69,7 +73,10 @@ final exportServiceProvider = Provider<ExportService>((ref) {
 });
 
 final backupServiceProvider = Provider<BackupService>(
-  (ref) => BackupService(ref.watch(databaseProvider)),
+  (ref) => BackupService(
+    ref.watch(databaseProvider),
+    deviceKey: ref.watch(databaseKeyProvider),
+  ),
 );
 
 // ---- Count-edit undo ----------------------------------------------------

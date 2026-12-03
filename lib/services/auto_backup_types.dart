@@ -35,6 +35,9 @@ abstract class AutoBackupStore {
   Future<void> save(String name, String json);
 
   Future<String?> read(String id);
+
+  /// Replaces the contents of the backup [id] (to encrypt an older one).
+  Future<void> rewrite(String id, String text) async {}
 }
 
 class DisabledAutoBackupStore extends AutoBackupStore {

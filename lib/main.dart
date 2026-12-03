@@ -15,6 +15,9 @@ import 'repositories/auth_repository.dart';
 import 'repositories/revenue_repository.dart';
 import 'services/app_diagnostic_log.dart';
 import 'services/app_info.dart';
+import 'services/backup_crypto.dart';
+import 'services/backup_service.dart';
+import 'services/database_key_store.dart';
 import 'services/error_reporter.dart';
 import 'services/session_secrets.dart';
 import 'state/providers.dart';
@@ -48,9 +51,18 @@ Future<void> main() async {
           TargetPlatform.fuchsia => 'This device',
         };
 
+  await _start();
+}
+
+/// Opens the database and runs the app (again after a locked database is
+/// unlocked or set aside).
+Future<void> _start() async {
   // path_provider has no web implementation; the browser backend stores its
   // database in IndexedDB and ignores the directory entirely.
   AppDatabase db;
+  // Device builds encrypt the database with a key kept in secure storage.
+  final keys = kIsWeb ? null : DatabaseKeyStore();
+  String? dbKey;
   try {
     var dataDir = '/client_tracker';
     if (!kIsWeb) {
@@ -63,8 +75,14 @@ Future<void> main() async {
         platformDataDirectory((await getApplicationSupportDirectory()).path),
       );
     }
-    db = await openAppDatabase(dataDir);
+    // The rolling copy waits until the window is up (below).
+    db = await openAppDatabase(dataDir, keys: keys, rollingBackup: false);
+    dbKey = await keys?.read();
     AppDiagnosticLog.record(DiagnosticEvent.storageReady);
+  } on DatabaseLockedException catch (e, stack) {
+    ErrorReporter.record(e, stack, source: DiagnosticEvent.startupError);
+    runApp(_LockedDatabaseApp(path: e.path, keys: keys!));
+    return;
   } catch (e, stack) {
     ErrorReporter.record(e, stack, source: DiagnosticEvent.startupError);
     runApp(_StartupErrorApp(error: e));
@@ -82,11 +100,21 @@ Future<void> main() async {
   }
 
   // Automatic backups run daily from the app itself (autoBackupProvider).
+  // A copy of the database key, sealed for the backup password, stays next
+  // to the database in case the key is ever lost.
+  if (dbKey != null) {
+    BackupService(db, deviceKey: dbKey).saveKeyRecovery(dbKey);
+  }
+  // This launch's rolling copy, on a background thread once the app is up.
+  WidgetsBinding.instance.addPostFrameCallback(
+    (_) => startRollingBackup(db.file, key: dbKey),
+  );
 
   runApp(
     ProviderScope(
       overrides: [
         databaseProvider.overrideWithValue(db),
+        databaseKeyProvider.overrideWithValue(dbKey),
         authRepositoryProvider.overrideWithValue(AuthRepository(db, secrets)),
       ],
       child: const ClientTrackerApp(),
@@ -173,6 +201,169 @@ class _StartupErrorApp extends StatelessWidget {
                   ),
                 ),
               ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The database is encrypted and this device's key doesn't open it: the
+/// key can be recovered with the backup password, or the file set aside so
+/// the app starts with an empty database (and fills again from online).
+class _LockedDatabaseApp extends StatefulWidget {
+  const _LockedDatabaseApp({required this.path, required this.keys});
+
+  final String path;
+  final DatabaseKeyStore keys;
+
+  @override
+  State<_LockedDatabaseApp> createState() => _LockedDatabaseAppState();
+}
+
+class _LockedDatabaseAppState extends State<_LockedDatabaseApp> {
+  final _password = TextEditingController();
+  bool _busy = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _password.dispose();
+    super.dispose();
+  }
+
+  Future<void> _unlock() async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final key = await BackupService.recoverKey(widget.path, _password.text);
+      await widget.keys.save(key);
+      await _start();
+    } on BackupCryptoException catch (e) {
+      setState(
+        () => _error = e.code == 'wrong_password'
+            ? 'That isn’t the backup password.'
+            : 'The key’s recovery copy is damaged.',
+      );
+    } catch (e) {
+      setState(() => _error = '$e');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _startOver(BuildContext context) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Start with an empty database?'),
+        content: const Text(
+          'The locked database is kept in the data folder (renamed, not '
+          'deleted), but the app starts empty. Data that was synced online '
+          'comes back after signing in; anything only on this device can '
+          'be brought back by restoring a backup.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Start empty'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    setState(() => _busy = true);
+    try {
+      setAsideLockedDatabase(widget.path);
+      await _start();
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _error = '$e';
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final recoverable = BackupService.hasKeyRecovery(widget.path);
+    return MaterialApp(
+      debugShowCheckedModeBanner: false,
+      theme: buildAppTheme(Brightness.light),
+      darkTheme: buildAppTheme(Brightness.dark),
+      home: Builder(
+        builder: (context) => Scaffold(
+          body: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 480),
+              child: Padding(
+                padding: const EdgeInsets.all(Dt.s32),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const Icon(Icons.lock_outline, size: 40),
+                    const SizedBox(height: Dt.s16),
+                    Text(
+                      'The database is locked',
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.headlineSmall,
+                    ),
+                    const SizedBox(height: Dt.s8),
+                    Text(
+                      recoverable
+                          ? 'This device’s data is encrypted, and its key '
+                                'is missing from this computer’s secure '
+                                'storage. Enter the backup password to '
+                                'unlock it.'
+                          : 'This device’s data is encrypted, and its key '
+                                'is missing from this computer’s secure '
+                                'storage. No backup password was set when '
+                                'it was encrypted, so it can’t be unlocked '
+                                'here.',
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: Dt.s16),
+                    if (recoverable) ...[
+                      TextField(
+                        key: const ValueKey('locked-password'),
+                        controller: _password,
+                        obscureText: true,
+                        enabled: !_busy,
+                        decoration: InputDecoration(
+                          labelText: 'Backup password',
+                          errorText: _error,
+                        ),
+                        onSubmitted: (_) => _unlock(),
+                      ),
+                      const SizedBox(height: 12),
+                      FilledButton(
+                        key: const ValueKey('locked-unlock'),
+                        onPressed: _busy ? null : _unlock,
+                        child: Text(_busy ? 'Unlocking…' : 'Unlock'),
+                      ),
+                      const SizedBox(height: 8),
+                    ] else if (_error != null) ...[
+                      Text(_error!, textAlign: TextAlign.center),
+                      const SizedBox(height: 8),
+                    ],
+                    TextButton(
+                      key: const ValueKey('locked-start-over'),
+                      onPressed: _busy ? null : () => _startOver(context),
+                      child: const Text('Start with an empty database'),
+                    ),
+                  ],
+                ),
+              ),
             ),
           ),
         ),

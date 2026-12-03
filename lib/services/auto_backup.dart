@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../state/providers.dart';
 import 'app_diagnostic_log.dart';
 import 'auto_backup_store.dart';
+import 'backup_crypto.dart';
 
 export 'auto_backup_store.dart' show AutoBackupEntry;
 
@@ -62,6 +63,24 @@ class AutoBackupController extends Notifier<AutoBackupState> {
     if (!ref.mounted) return;
     _open(folder);
     await _refresh();
+    await _sealOlder();
+  }
+
+  /// Backups saved before encryption: encrypted where they are.
+  Future<void> _sealOlder() async {
+    final service = ref.read(backupServiceProvider);
+    if (!service.encrypts) return;
+    for (final entry in state.entries) {
+      try {
+        final text = await _store.read(entry.id);
+        if (text == null || BackupCrypto.parse(text) != null) continue;
+        await _store.rewrite(entry.id, await service.seal(text));
+      } catch (_) {
+        // Tried again at the next start.
+      }
+      if (!ref.mounted) return;
+    }
+    await service.sealOldSafetyCopies();
   }
 
   void _open(String? folder) {
@@ -115,7 +134,7 @@ class AutoBackupController extends Notifier<AutoBackupState> {
     var ok = true;
     AppDiagnosticLog.record(DiagnosticEvent.backupStarted);
     try {
-      final result = ref.read(backupServiceProvider).backup();
+      final result = await ref.read(backupServiceProvider).backup();
       await _store.save(result.suggestedName, result.json);
       AppDiagnosticLog.record(DiagnosticEvent.backupSaved);
     } catch (e, stack) {
