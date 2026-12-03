@@ -435,7 +435,7 @@ class _LatestNotificationsState extends ConsumerState<_LatestNotifications> {
   Future<void> _load() async {
     final seq = ++_seq;
     try {
-      final items = await ref.read(dailyReportsProvider).notifications();
+      final items = await ref.read(reportNotificationsProvider).load();
       if (!mounted || seq != _seq) return;
       setState(() {
         _items = items;

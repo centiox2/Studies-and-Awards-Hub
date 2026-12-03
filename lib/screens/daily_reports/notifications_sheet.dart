@@ -166,7 +166,7 @@ class _NotificationsState extends ConsumerState<_Notifications> {
 
   Future<void> _load() async {
     try {
-      final items = await ref.read(dailyReportsProvider).notifications();
+      final items = await ref.read(reportNotificationsProvider).load();
       if (!mounted) return;
       setState(() {
         _items = items;

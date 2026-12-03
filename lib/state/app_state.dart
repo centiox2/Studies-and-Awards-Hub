@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -79,8 +81,12 @@ class CurrentUserNotifier extends Notifier<AppUser?> {
   }
 
   /// Their latest details from the online database (a new name, say).
+  /// Nothing changes (and nothing reloads) when they're the same.
   void update(AppUser user) {
-    if (state?.id == user.id) state = user;
+    final now = state;
+    if (now?.id != user.id) return;
+    if (jsonEncode(now!.toJson()) == jsonEncode(user.toJson())) return;
+    state = user;
   }
 
   void signedOut() {

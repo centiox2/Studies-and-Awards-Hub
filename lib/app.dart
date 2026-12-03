@@ -182,7 +182,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
       // switched off, the password not reset), and another 30 days.
       final sync = ref.read(cloudSyncProvider.notifier);
       await sync.ready;
-      if (mounted) await sync.checkSession();
+      if (mounted) await sync.checkSession(unlessRecent: true);
       return;
     }
     final auth = ref.read(authRepositoryProvider);
@@ -560,7 +560,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
   /// Shows the newest unread notification for a few seconds.
   Future<void> _announceNotification() async {
     try {
-      final items = await ref.read(dailyReportsProvider).notifications();
+      final items = await ref.read(reportNotificationsProvider).load();
       final n = items.where((i) => !i.read).firstOrNull;
       if (n == null || !mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
