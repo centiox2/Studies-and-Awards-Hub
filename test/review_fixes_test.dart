@@ -151,20 +151,20 @@ void main() {
       'INSERT OR REPLACE INTO user_signins (username, user_json, token, '
       "remembered, updated_at) VALUES ('old', '{}', 'old-token', 1, 'now');",
     );
-    old.dispose();
+    old.close();
 
     // The app is still open (changes may be only in the WAL).
     makeRollingBackup(path);
     live.close();
 
     final copy = sqlite3.open('$path.bak1');
-    addTearDown(copy.dispose);
+    addTearDown(copy.close);
     expect(copy.select('SELECT * FROM weeks;'), hasLength(1));
     expect(copy.select('SELECT * FROM user_signins;'), isEmpty);
     expect(copy.select('SELECT * FROM app_accounts;'), isEmpty);
     expect(copy.select('SELECT * FROM profile_passwords;'), isEmpty);
     final older = sqlite3.open('$path.bak3');
-    addTearDown(older.dispose);
+    addTearDown(older.close);
     expect(older.select('SELECT * FROM user_signins;'), isEmpty);
     expect(File('$path.bak.tmp').existsSync(), isFalse);
     expect(

@@ -7,7 +7,11 @@ import 'database.dart';
 /// from the app's `web/` folder and the database file persists in IndexedDB,
 /// so entries survive closing the tab. Exposed through a conditional import
 /// in `database_bootstrap.dart`.
-Future<AppDatabase> openPlatformDatabase(String directory) async {
+Future<AppDatabase> openPlatformDatabase(
+  String directory, {
+  String? key,
+  bool rollingBackup = true,
+}) async {
   assert(kIsWeb);
 
   final fs = await IndexedDbFileSystem.open(dbName: 'client_tracker_db');
@@ -31,3 +35,14 @@ bool get isWebDatabase => true;
 String resolvePlatformDataDirectory(String legacy, String target) => target;
 
 String platformDataDirectory(String support) => support;
+
+/// Not on this platform: the browser's database isn't encrypted.
+bool hasEncryptedDatabase(String directory) => false;
+
+String databaseFileIn(String directory) => '$directory/client_tracker.db';
+
+/// Nothing to set aside on this platform.
+void setAsideLockedDatabase(String path) {}
+
+/// Nothing to copy on this platform.
+Future<void> startRollingBackup(String dbPath, {String? key}) async {}

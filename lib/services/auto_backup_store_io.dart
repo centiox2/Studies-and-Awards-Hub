@@ -90,6 +90,14 @@ class _FolderStore extends AutoBackupStore {
   }
 
   @override
+  Future<void> rewrite(String id, String text) async {
+    if (!p.isWithin(folder, id)) return;
+    // Over the old contents, so the plain text isn't left in the file's
+    // blocks (best effort on SSDs and synced folders).
+    File(id).writeAsStringSync(text, flush: true);
+  }
+
+  @override
   Future<String?> read(String id) async {
     // Only files inside the backup folder.
     if (!p.isWithin(folder, id)) return null;

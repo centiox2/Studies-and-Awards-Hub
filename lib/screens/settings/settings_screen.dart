@@ -24,7 +24,10 @@ import '../../widgets/motion.dart';
 import '../auth/login_screen.dart' show showChangeOwnPassword;
 import '../history/change_history_dialog.dart';
 import '../reports/reports_screen.dart' show showStaffProfile;
+import '../../services/backup_crypto.dart';
+import '../../services/backup_service.dart';
 import 'about_section.dart';
+import 'backup_password_section.dart';
 import 'ai_summary_settings.dart';
 import 'news_ai_settings.dart';
 import 'airtable_section.dart';
@@ -399,6 +402,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         ),
       ),
       const _OnlineSyncSection(),
+      if (admin) const BackupPasswordSection(),
       _AutoBackupSection(onRestore: _restoreJson),
       _Section(
         title: 'Import from Excel',
@@ -681,9 +685,38 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     await _restoreJson(utf8.decode(bytes));
   });
 
-  /// Confirms, then replaces all data with [json] (a backup's contents).
-  Future<void> _restoreJson(String json, {String? from}) async {
+  /// Opens a backup file's [text] (asking for the backup password when it
+  /// needs one). Null when cancelled or it can't be opened (said why).
+  Future<String?> _openBackup(String text) async {
+    final service = ref.read(backupServiceProvider);
+    String? password;
+    String? error;
+    while (true) {
+      if (BackupService.needsPassword(text)) {
+        password = await askBackupPassword(context, error: error);
+        if (password == null || !mounted) return null;
+      }
+      try {
+        return await service.open(text, password: password);
+      } on BackupCryptoException catch (e) {
+        if (e.code == 'wrong_password' && mounted) {
+          error = backupErrorMessage(e);
+          continue;
+        }
+        if (mounted) {
+          ScaffoldMessenger.of(context)
+              .showSnackBar(SnackBar(content: Text(backupErrorMessage(e))));
+        }
+        return null;
+      }
+    }
+  }
+
+  /// Confirms, then replaces all data with the backup in [text].
+  Future<void> _restoreJson(String text, {String? from}) async {
     if (!mounted) return;
+    final json = await _openBackup(text);
+    if (json == null || !mounted) return;
 
     // Double-confirm: restore replaces everything.
     final confirmed = await showDialog<bool>(
@@ -714,19 +747,20 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     // restore only once it's saved.
     if (kIsWeb) {
       final stamp = DateTime.now().toIso8601String().substring(0, 16);
+      final copy = await ref.read(backupServiceProvider).currentSealed();
+      if (!mounted) return;
       final saved = await deliverFile(
         context,
         dialogTitle: 'Save a safety copy first',
         fileName: 'before_restore_${stamp.replaceAll(':', '-')}.json',
         extension: 'json',
-        bytes: Uint8List.fromList(
-          utf8.encode(ref.read(backupServiceProvider).currentJson()),
-        ),
+        bytes: Uint8List.fromList(utf8.encode(copy)),
       );
       if (!saved || !mounted) return;
     }
 
-    ref.read(backupServiceProvider).restoreJson(json);
+    await ref.read(backupServiceProvider).restoreJson(json);
+    ref.read(backupPasswordVersionProvider.notifier).bump();
     ref.read(dataVersionProvider.notifier).bump();
     // The restored database has different week ids — clear the selection
     // so the dashboard/tracker fall back to the newest week instead of

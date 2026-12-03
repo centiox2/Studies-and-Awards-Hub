@@ -1,4 +1,4 @@
-/// SQLite data layer (package:sqlite3 + sqlite3_flutter_libs).
+/// SQLite data layer (package:sqlite3, built with SQLite3 Multiple Ciphers).
 ///
 /// Platform bootstrap lives in `app_database_io.dart` (Windows / Android /
 /// iOS) and `app_database_web.dart` (browser build), selected by the
@@ -8,6 +8,9 @@
 /// - WAL mode for durable, crash-safe writes on io platforms.
 /// - `PRAGMA foreign_keys = ON` on every connection.
 /// - Totals are never stored; they are derived from `client_counts` rows.
+/// - On io platforms the database file is encrypted (SQLCipher format:
+///   AES-256 with HMAC-SHA512 page authentication) with a random 256-bit
+///   key kept in the system's secure storage.
 /// - On io platforms, a rotating rolling backup of the database file is made
 ///   (`client_tracker.db.bak1` … `bak5`, one per app launch) so a corrupt
 ///   write can never destroy more than the last few sessions.
@@ -24,6 +27,17 @@ class DatabaseExceptionApp implements Exception {
 
   @override
   String toString() => 'DatabaseExceptionApp: $message';
+}
+
+/// The database file is encrypted and this device's key doesn't open it
+/// (the key was lost, or the file came from another device).
+class DatabaseLockedException implements Exception {
+  const DatabaseLockedException(this.path);
+  final String path;
+
+  @override
+  String toString() =>
+      'The database is encrypted and this device’s key does not open it.';
 }
 
 class AppDatabase {
@@ -496,7 +510,7 @@ class AppDatabase {
       db.execute('ROLLBACK');
       rethrow;
     } finally {
-      stmt.dispose();
+      stmt.close();
     }
   }
 
@@ -727,5 +741,5 @@ class AppDatabase {
     for (final col in row.keys) col: row[col],
   };
 
-  void close() => _db.dispose();
+  void close() => _db.close();
 }

@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:path/path.dart' as p;
 import 'package:sqlite3/sqlite3.dart';
@@ -38,13 +39,41 @@ String resolvePlatformDataDirectory(String legacy, String target) {
 
 /// Opens the SQLite database on io platforms (Windows, Android, iOS).
 /// Exposed through a conditional import in `database_bootstrap.dart`.
-AppDatabase openPlatformDatabase(String directory) {
+///
+/// With [key] (64 hex digits, this device's database key) the file is
+/// encrypted: a database from before encryption, and its rolling copies,
+/// are encrypted in place first. Throws [DatabaseLockedException] when the
+/// file is encrypted and [key] doesn't open it.
+///
+/// [rollingBackup]: make this launch's rolling copy first. The app passes
+/// false and calls [startRollingBackup] once its window is up, so the copy
+/// (seconds, for a large database) never delays opening.
+AppDatabase openPlatformDatabase(
+  String directory, {
+  String? key,
+  bool rollingBackup = true,
+}) {
   Directory(directory).createSync(recursive: true);
-  final dbPath = p.join(directory, 'client_tracker.db');
+  final dbPath = databaseFileIn(directory);
 
-  makeRollingBackup(dbPath);
+  if (key != null) {
+    _checkKey(key);
+    if (isPlainDatabase(dbPath)) encryptDatabaseFile(dbPath, key);
+    for (var i = 1; i <= AppDatabase.rollingBackupCount; i++) {
+      final copy = '$dbPath.bak$i';
+      if (!isPlainDatabase(copy)) continue;
+      try {
+        encryptDatabaseFile(copy, key);
+      } catch (_) {
+        // An unreadable old copy is no use: it mustn't stay readable.
+        _deleteQuietly(copy);
+      }
+    }
+  }
 
-  final raw = sqlite3.open(dbPath);
+  if (rollingBackup) makeRollingBackup(dbPath, key: key);
+
+  final raw = key == null ? sqlite3.open(dbPath) : openKeyed(dbPath, key);
   try {
     raw.execute('PRAGMA journal_mode = WAL;');
     raw.execute('PRAGMA foreign_keys = ON;');
@@ -68,8 +97,161 @@ AppDatabase openPlatformDatabase(String directory) {
     }
     return AppDatabase.internal(dbPath, raw);
   } catch (e) {
-    raw.dispose();
+    raw.close();
     rethrow;
+  }
+}
+
+String databaseFileIn(String directory) =>
+    p.join(directory, 'client_tracker.db');
+
+/// True when [directory] holds a database that is encrypted (so only its
+/// own key opens it).
+bool hasEncryptedDatabase(String directory) {
+  final file = File(databaseFileIn(directory));
+  return file.existsSync() &&
+      file.lengthSync() > 0 &&
+      !isPlainDatabase(file.path);
+}
+
+/// Moves a database this device can't open (with its journal files and
+/// its key's recovery copy) aside as `client_tracker.db.locked-<time>`, so
+/// a new one can start. Nothing is deleted: it can still be opened later
+/// if its key turns up.
+void setAsideLockedDatabase(String path) {
+  final stamp = DateTime.now().millisecondsSinceEpoch;
+  for (final suffix in ['', '-wal', '-shm', '.keylock']) {
+    final f = File('$path$suffix');
+    if (f.existsSync()) f.renameSync('$path.locked-$stamp$suffix');
+  }
+}
+
+void _checkKey(String key) {
+  if (!RegExp(r'^[0-9a-f]{64}$').hasMatch(key)) {
+    throw ArgumentError('A database key is 64 hex digits.');
+  }
+}
+
+/// Sets the encryption on a newly opened connection: SQLCipher's format
+/// (version 4: AES-256-CBC, HMAC-SHA512 per page) with a raw 256-bit key,
+/// so no password stretching is needed.
+void applyDatabaseKey(Database db, String key) {
+  db.execute("PRAGMA cipher = 'sqlcipher';");
+  db.execute('PRAGMA legacy = 4;');
+  db.execute("PRAGMA key = \"x'$key'\";");
+}
+
+/// Opens the encrypted database at [path] with [key], or throws
+/// [DatabaseLockedException] when the key doesn't open it.
+Database openKeyed(String path, String key) {
+  final db = sqlite3.open(path);
+  try {
+    applyDatabaseKey(db, key);
+    db.select('SELECT count(*) FROM sqlite_master;');
+    return db;
+  } on SqliteException catch (e) {
+    db.close();
+    // 26: "file is not a database" — what a wrong key looks like.
+    if (e.resultCode == 26) throw DatabaseLockedException(path);
+    rethrow;
+  } catch (_) {
+    db.close();
+    rethrow;
+  }
+}
+
+/// True when [path] is an unencrypted SQLite file.
+bool isPlainDatabase(String path) {
+  final file = File(path);
+  if (!file.existsSync() || file.lengthSync() < 16) return false;
+  final raf = file.openSync();
+  try {
+    return String.fromCharCodes(raf.readSync(16)) == 'SQLite format 3\u0000';
+  } finally {
+    raf.closeSync();
+  }
+}
+
+/// Encrypts the unencrypted database at [path] in place with [key]. A copy
+/// is kept until the encrypted file has been opened and checked, then
+/// overwritten and removed; if anything fails the original is put back.
+void encryptDatabaseFile(String path, String key) {
+  _checkKey(key);
+  final safety = '$path.encrypting';
+  _deleteQuietly(safety);
+  // Everything in the write-ahead log goes into the file first.
+  final plain = sqlite3.open(path);
+  try {
+    plain.execute('PRAGMA busy_timeout = 5000;');
+    plain.execute('PRAGMA wal_checkpoint(TRUNCATE);');
+    plain.execute('PRAGMA journal_mode = DELETE;');
+  } finally {
+    plain.close();
+  }
+  File(path).copySync(safety);
+  try {
+    final db = sqlite3.open(path);
+    try {
+      db.execute("PRAGMA cipher = 'sqlcipher';");
+      db.execute('PRAGMA legacy = 4;');
+      db.execute("PRAGMA rekey = \"x'$key'\";");
+    } finally {
+      db.close();
+    }
+    if (isPlainDatabase(path)) {
+      throw StateError('The database was not encrypted.');
+    }
+    final check = openKeyed(path, key);
+    try {
+      final ok = check.select('PRAGMA quick_check;').first.values.first;
+      if (ok != 'ok') throw StateError('Encrypted database failed its check.');
+    } finally {
+      check.close();
+    }
+  } catch (_) {
+    File(safety).copySync(path);
+    _deleteQuietly(safety);
+    rethrow;
+  }
+  _wipe(safety);
+  for (final leftover in ['$path-wal', '$path-shm', '$path-journal']) {
+    _wipe(leftover);
+  }
+}
+
+/// Overwrites a file with zeros before deleting it (best effort: an SSD or
+/// a synced folder may still keep older copies of its blocks).
+void _wipe(String path) {
+  try {
+    final f = File(path);
+    if (!f.existsSync()) return;
+    final raf = f.openSync(mode: FileMode.append);
+    try {
+      final length = raf.lengthSync();
+      raf.setPositionSync(0);
+      const chunk = 1 << 16;
+      final zeros = List<int>.filled(chunk, 0);
+      for (var at = 0; at < length; at += chunk) {
+        raf.writeFromSync(zeros, 0, at + chunk > length ? length - at : chunk);
+      }
+      raf.flushSync();
+    } finally {
+      raf.closeSync();
+    }
+    f.deleteSync();
+  } catch (_) {
+    _deleteQuietly(path);
+  }
+}
+
+/// This launch's rolling copy, made on a background thread (its own
+/// connection reads a consistent snapshot while the app keeps working).
+Future<void> startRollingBackup(String dbPath, {String? key}) async {
+  if (dbPath == ':memory:') return;
+  try {
+    await Isolate.run(() => makeRollingBackup(dbPath, key: key));
+  } catch (_) {
+    // Best effort, like the copy itself.
   }
 }
 
@@ -81,20 +263,27 @@ AppDatabase openPlatformDatabase(String directory) {
 /// open. Sign-ins kept on this device (online tokens, offline password
 /// checks) are taken out of each copy: a backup file must not let anyone
 /// sign in as the person. Best-effort: never blocks the app from starting.
-void makeRollingBackup(String dbPath) {
+///
+/// With [key], the copies are encrypted with it like the database.
+void makeRollingBackup(String dbPath, {String? key}) {
   final tmp = '$dbPath.bak.tmp';
   try {
     if (!File(dbPath).existsSync()) return;
-    _scrubOldBackups(dbPath);
+    _scrubOldBackups(dbPath, key);
     _deleteQuietly(tmp);
-    final src = sqlite3.open(dbPath);
+    final src = key == null ? sqlite3.open(dbPath) : openKeyed(dbPath, key);
     try {
       src.execute('PRAGMA busy_timeout = 5000;');
+      // An encrypted database's copy is encrypted with the same key.
       src.execute("VACUUM INTO '${tmp.replaceAll("'", "''")}';");
     } finally {
-      src.dispose();
+      src.close();
     }
-    if (!scrubSignIns(tmp)) {
+    if (key != null && isPlainDatabase(tmp)) {
+      _wipe(tmp);
+      return;
+    }
+    if (!scrubSignIns(tmp, key: key)) {
       _deleteQuietly(tmp);
       return;
     }
@@ -111,9 +300,11 @@ void makeRollingBackup(String dbPath) {
 
 /// Takes the kept sign-ins out of the database file at [path], overwriting
 /// them on disk. True when the file holds none afterwards.
-bool scrubSignIns(String path) {
+bool scrubSignIns(String path, {String? key}) {
   try {
-    final db = sqlite3.open(path);
+    final db = key == null || isPlainDatabase(path)
+        ? sqlite3.open(path)
+        : openKeyed(path, key);
     try {
       final tables = db.select(
         "SELECT name FROM sqlite_master WHERE type = 'table' "
@@ -127,7 +318,7 @@ bool scrubSignIns(String path) {
       db.execute('VACUUM;');
       return true;
     } finally {
-      db.dispose();
+      db.close();
     }
   } catch (_) {
     return false;
@@ -135,13 +326,13 @@ bool scrubSignIns(String path) {
 }
 
 /// Copies made before sign-ins were taken out: cleaned once.
-void _scrubOldBackups(String dbPath) {
+void _scrubOldBackups(String dbPath, String? key) {
   final marker = File('$dbPath.bak.clean.v2');
   if (marker.existsSync()) return;
   var all = true;
   for (var i = 1; i <= AppDatabase.rollingBackupCount; i++) {
     final f = File('$dbPath.bak$i');
-    if (f.existsSync() && !scrubSignIns(f.path)) all = false;
+    if (f.existsSync() && !scrubSignIns(f.path, key: key)) all = false;
   }
   if (all) marker.writeAsStringSync('1');
 }

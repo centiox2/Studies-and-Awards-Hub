@@ -8,6 +8,7 @@ import 'package:intl/intl.dart';
 import '../models/staff.dart';
 import '../state/app_state.dart';
 import '../state/cloud_sync.dart';
+import 'backup_service.dart';
 import 'file_delivery.dart';
 
 /// Saves [bytes] as [fileName] (save dialog on desktop, download on the
@@ -49,8 +50,9 @@ Future<bool> deliverFile(
 /// only online too: daily reports with their history and comments,
 /// departments, accounts (never their passwords) and the activity log.
 Future<void> backupToFile(BuildContext context, WidgetRef ref) async {
-  final result = ref.read(backupServiceProvider).backup();
-  var json = result.json;
+  final service = ref.read(backupServiceProvider);
+  final fileName = BackupService.fileName(DateTime.now());
+  var json = service.plainJson();
   var online = false;
   if (ref.read(accountsEnabledProvider) && ref.read(isAdminProvider)) {
     try {
@@ -63,11 +65,13 @@ Future<void> backupToFile(BuildContext context, WidgetRef ref) async {
       // Offline: the device's data is still worth saving; say what's missing.
     }
   }
+  // Encrypted (with the online part inside) before it's written anywhere.
+  json = await service.seal(json);
   if (!context.mounted) return;
   final saved = await deliverFile(
     context,
     dialogTitle: 'Back up data',
-    fileName: result.suggestedName,
+    fileName: fileName,
     extension: 'json',
     // UTF-8: codeUnits would silently corrupt non-ASCII staff names.
     bytes: Uint8List.fromList(utf8.encode(json)),
