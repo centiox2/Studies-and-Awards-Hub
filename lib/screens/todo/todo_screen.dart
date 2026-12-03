@@ -13,7 +13,7 @@ import '../../widgets/empty_state.dart';
 import '../../widgets/kept_pages.dart';
 import '../applications/applications_screen.dart' show showApplicationDetails;
 import '../daily_reports/report_editor.dart' show reportSnack;
-import '../daily_reports/task_composer.dart' show LinesFormatter;
+import '../daily_reports/add_box.dart' show LinesFormatter;
 import 'todo_editor.dart';
 import 'todo_row.dart';
 import 'todo_send.dart';

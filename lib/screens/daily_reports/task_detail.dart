@@ -1,0 +1,1153 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
+
+import '../../design/app_theme.dart';
+import '../../services/daily_reports_service.dart';
+import '../../state/app_state.dart';
+import 'report_editor.dart';
+import 'report_ui.dart';
+
+/// From this width the task opens as a panel on the right; narrower, it
+/// fills the screen with a back arrow.
+const double _panelFrom = 600;
+
+/// A task in full, to read and change: its status, urgency, due date,
+/// details and counts, who it's for, the timeline, and what can be done
+/// with it (Mark done, Approve or Return, Delete). True when it changed.
+Future<bool> showReportDetails(
+  BuildContext context, {
+  required ReportsMeta meta,
+  required ActivityReport report,
+}) async {
+  final phone = MediaQuery.sizeOf(context).width < _panelFrom;
+  if (phone) {
+    return await Navigator.of(context).push<bool>(
+          MaterialPageRoute(
+            builder: (_) => _TaskDetail(meta: meta, task: report, page: true),
+          ),
+        ) ??
+        false;
+  }
+  return await showGeneralDialog<bool>(
+        context: context,
+        barrierDismissible: true,
+        barrierLabel: 'Close',
+        barrierColor: const Color(0x730A0E14),
+        transitionDuration: const Duration(milliseconds: 180),
+        pageBuilder: (_, _, _) => Align(
+          alignment: Alignment.centerRight,
+          child: _TaskDetail(meta: meta, task: report, page: false),
+        ),
+        transitionBuilder: (_, animation, _, child) => SlideTransition(
+          position: Tween(begin: const Offset(0.15, 0), end: Offset.zero)
+              .animate(
+                CurvedAnimation(parent: animation, curve: Curves.easeOutCubic),
+              ),
+          child: FadeTransition(opacity: animation, child: child),
+        ),
+      ) ??
+      false;
+}
+
+/// One line of the timeline.
+typedef _Entry = ({
+  DateTime at,
+  String who,
+  String text,
+  ReportComment? comment,
+});
+
+final _dayTime = DateFormat('EEE d MMM, HH:mm');
+final _time = DateFormat('HH:mm');
+final _longDay = DateFormat('EEE d MMM y');
+
+class _TaskDetail extends ConsumerStatefulWidget {
+  const _TaskDetail({
+    required this.meta,
+    required this.task,
+    required this.page,
+  });
+
+  final ReportsMeta meta;
+  final ActivityReport task;
+
+  /// Full screen (phones) rather than a side panel.
+  final bool page;
+
+  @override
+  ConsumerState<_TaskDetail> createState() => _TaskDetailState();
+}
+
+class _TaskDetailState extends ConsumerState<_TaskDetail> {
+  late ActivityReport _task = widget.task;
+  late final _title = TextEditingController(text: _task.description);
+  late final _details = TextEditingController(text: _task.details);
+  late final _reference = TextEditingController(text: _task.reference);
+  late final _blocker = TextEditingController(text: _task.blocker);
+  late TaskUrgency _urgency = _task.urgency;
+  late DateTime? _due = _task.dueDate;
+  late Map<String, int> _counts = {..._task.outputs};
+  final _comment = TextEditingController();
+  final _returnNote = TextEditingController();
+
+  List<ReportComment>? _comments;
+  List<ReportChange>? _history;
+  bool _busy = false;
+  bool _changed = false;
+  bool _blocking = false;
+  bool _confirmDelete = false;
+  bool _returning = false;
+  String? _error;
+  String? _returnError;
+
+  ReportsMeta get meta => widget.meta;
+  DateTime get _today => meta.today;
+  Department? get _dept => meta.department(_task.departmentId);
+
+  bool get _mine => _task.userId == meta.myId;
+  bool get _admin => ref.read(isAdminProvider);
+  bool get _sent =>
+      _task.review == ReviewState.submitted ||
+      _task.review == ReviewState.approved;
+
+  /// Title, details, urgency, due date and counts can be changed.
+  bool get _canEdit =>
+      !_task.pending &&
+      ((_mine && !_sent) || _task.assignedBy == meta.myId || _admin);
+
+  /// An assigned task keeps the title it was given.
+  bool get _canRename => _canEdit && (!_task.isAssigned || !_mine);
+
+  bool get _canFinish => _mine && !_sent;
+
+  bool get _canDelete =>
+      _task.assignedBy == meta.myId ||
+      _admin ||
+      (_mine && !_task.isAssigned && _task.review != ReviewState.approved);
+
+  bool get _canReview =>
+      _task.review == ReviewState.submitted && canReviewTask(meta, _task);
+
+  bool get _canTakeBack =>
+      _mine && _task.review == ReviewState.submitted && _task.isSaved;
+
+  @override
+  void initState() {
+    super.initState();
+    for (final c in [_title, _details, _reference]) {
+      c.addListener(() => setState(() {}));
+    }
+    _load();
+  }
+
+  @override
+  void dispose() {
+    for (final c in [
+      _title,
+      _details,
+      _reference,
+      _blocker,
+      _comment,
+      _returnNote,
+    ]) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    final id = _task.id;
+    if (id == null || !_task.isSaved) {
+      setState(() {
+        _comments = const [];
+        _history = const [];
+      });
+      return;
+    }
+    final service = ref.read(dailyReportsProvider);
+    service
+        .comments(id)
+        .then((c) {
+          if (mounted) setState(() => _comments = c);
+        })
+        .catchError((_) {
+          if (mounted) setState(() => _comments = const []);
+        });
+    service
+        .history(id)
+        .then((h) {
+          if (mounted) setState(() => _history = h);
+        })
+        .catchError((_) {
+          if (mounted) setState(() => _history = const []);
+        });
+  }
+
+  void _snack(String text) => reportSnack(ScaffoldMessenger.of(context), text);
+
+  void _close() => Navigator.of(context).pop(_changed);
+
+  // ------------------------------------------------------------ Editing ---
+
+  Map<String, int> get _outputs => {
+    for (final e in _counts.entries)
+      if (e.value > 0) e.key: e.value,
+  };
+
+  bool _sameCounts(Map<String, int> a, Map<String, int> b) {
+    final x = {
+      for (final e in a.entries)
+        if (e.value > 0) e.key: e.value,
+    };
+    final y = {
+      for (final e in b.entries)
+        if (e.value > 0) e.key: e.value,
+    };
+    return x.length == y.length && x.entries.every((e) => y[e.key] == e.value);
+  }
+
+  bool get _dirty =>
+      _canEdit &&
+      (_title.text.trim() != _task.description ||
+          _details.text != _task.details ||
+          _reference.text != _task.reference ||
+          _urgency != _task.urgency ||
+          _due != _task.dueDate ||
+          !_sameCounts(_counts, _task.outputs));
+
+  /// The task with what's typed here.
+  ActivityReport _edited() => _task.copyWith(
+    description: _title.text.trim(),
+    details: _details.text,
+    reference: _reference.text,
+    urgency: _urgency,
+    dueDate: _due,
+    outputs: _outputs,
+  );
+
+  void _took(ActivityReport saved) {
+    setState(() {
+      _task = saved;
+      _changed = true;
+      _busy = false;
+      _error = null;
+      _urgency = saved.urgency;
+      _due = saved.dueDate;
+      _counts = {...saved.outputs};
+      if (_title.text.trim() != saved.description) {
+        _title.text = saved.description;
+      }
+      if (_details.text != saved.details) _details.text = saved.details;
+      if (_reference.text != saved.reference) {
+        _reference.text = saved.reference;
+      }
+      _blocker.text = saved.blocker;
+    });
+    _load();
+  }
+
+  Future<bool> _run(Future<ActivityReport> Function() work) async {
+    if (_busy) return false;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      _took(await work());
+      return true;
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _error = describeReportError(e);
+        });
+      }
+      return false;
+    }
+  }
+
+  Future<void> _saveEdits() async {
+    if (_title.text.trim().isEmpty) {
+      setState(() => _error = 'Give the task a title.');
+      return;
+    }
+    final outbox = ref.read(reportOutboxProvider.notifier);
+    if (await _run(() async => (await outbox.save(_edited())).task)) {
+      _snack(_task.pending ? savedMessage(_task) : 'Changes saved');
+    }
+  }
+
+  void _discard() => _took(_task);
+
+  Future<void> _setStatus(ReportStatus s) async {
+    if (s == ReportStatus.blocked) {
+      setState(() {
+        _blocking = true;
+        _blocker.text = _task.blocker;
+      });
+      return;
+    }
+    setState(() => _blocking = false);
+    final outbox = ref.read(reportOutboxProvider.notifier);
+    if (await _run(() async => (await outbox.save(_task.withStatus(s))).task)) {
+      _snack('Set to ${s.label}');
+    }
+  }
+
+  Future<void> _saveBlocked() async {
+    final why = _blocker.text.trim();
+    if (why.isEmpty) {
+      setState(() => _error = 'Say what is blocking it, so someone can help.');
+      return;
+    }
+    final outbox = ref.read(reportOutboxProvider.notifier);
+    if (await _run(
+      () async => (await outbox.save(
+        _task.copyWith(status: ReportStatus.blocked, blocker: why),
+      )).task,
+    )) {
+      setState(() => _blocking = false);
+      _snack('Set to Blocked');
+    }
+  }
+
+  Future<void> _pickDue() async {
+    final initial = _due ?? _today.add(const Duration(days: 1));
+    final first = DateTime(_today.year - 1);
+    final last = DateTime(_today.year + 2);
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: initial,
+      firstDate: initial.isBefore(first) ? initial : first,
+      lastDate: initial.isAfter(last) ? initial : last,
+      helpText: 'Due date',
+    );
+    if (picked != null) setState(() => _due = picked);
+  }
+
+  // ------------------------------------------------------------ Actions ---
+
+  /// Sends it for review, with anything changed here.
+  Future<void> _markDone() async {
+    if (_title.text.trim().isEmpty) {
+      setState(() => _error = 'Give the task a title.');
+      return;
+    }
+    final actions = TaskActions(context, ref);
+    final outbox = ref.read(reportOutboxProvider.notifier);
+    SaveOutcome? outcome;
+    final ok = await _run(() async {
+      outcome = await outbox.save(
+        _edited().copyWith(status: ReportStatus.done),
+        submit: true,
+      );
+      return outcome!.task;
+    });
+    if (ok && mounted) {
+      actions.submitted(outcome!);
+      _close();
+    }
+  }
+
+  Future<void> _takeBack() async {
+    final service = ref.read(dailyReportsProvider);
+    if (await _run(() => service.withdraw(_task.id!))) {
+      _snack('Back on your list');
+    }
+  }
+
+  Future<void> _again() async {
+    final saved = await showReportEditor(context, meta: meta, template: _task);
+    if (saved != null && mounted) {
+      _changed = true;
+      _snack(savedMessage(saved));
+    }
+  }
+
+  Future<void> _approve() async {
+    final service = ref.read(dailyReportsProvider);
+    if (await _run(() => service.review(_task.id!, approve: true))) {
+      _snack('Approved');
+    }
+  }
+
+  Future<void> _return() async {
+    final note = _returnNote.text.trim();
+    if (note.isEmpty) {
+      setState(() => _returnError = 'Add a comment so they know what to fix.');
+      return;
+    }
+    final service = ref.read(dailyReportsProvider);
+    if (await _run(
+      () => service.review(_task.id!, approve: false, comment: note),
+    )) {
+      setState(() {
+        _returning = false;
+        _returnNote.clear();
+      });
+      _snack('Returned with your comment');
+    }
+  }
+
+  void _delete() {
+    final actions = TaskActions(context, ref);
+    Navigator.of(context).pop(true);
+    actions.delete(_task);
+  }
+
+  Future<void> _sendComment() async {
+    final id = _task.id;
+    final body = _comment.text.trim();
+    if (id == null || body.isEmpty || _busy) return;
+    setState(() => _busy = true);
+    try {
+      final all = await ref.read(dailyReportsProvider).addComment(id, body);
+      if (!mounted) return;
+      setState(() {
+        _comments = all;
+        _comment.clear();
+        _changed = true;
+      });
+    } catch (e) {
+      if (mounted) _snack(describeReportError(e));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _deleteComment(ReportComment c) async {
+    try {
+      await ref.read(dailyReportsProvider).deleteComment(c.id);
+      _changed = true;
+      _load();
+    } catch (e) {
+      if (mounted) _snack(describeReportError(e));
+    }
+  }
+
+  // ------------------------------------------------------------- Layout ---
+
+  String _name(String n, {int? id}) =>
+      id != null && id == meta.myId ? 'You' : (n.isEmpty ? 'Someone' : n);
+
+  String _when(DateTime at) {
+    final day = DateTime(at.year, at.month, at.day);
+    if (day == _today) return 'Today ${_time.format(at)}';
+    if (day == _today.subtract(const Duration(days: 1))) {
+      return 'Yesterday ${_time.format(at)}';
+    }
+    return _dayTime.format(at);
+  }
+
+  List<_Entry> get _timeline {
+    final t = _task;
+    final entries = <_Entry>[];
+    final created = _history?.where((h) => h.action == 'created').firstOrNull;
+    final createdAt = created?.changedAt ?? t.createdAt;
+    if (createdAt != null) {
+      final owner = _mine ? 'you' : _name(t.userName);
+      entries.add((
+        at: createdAt,
+        who: t.isAssigned
+            ? _name(t.assignedByName, id: t.assignedBy)
+            : _name(t.userName, id: t.userId),
+        text: t.isAssigned ? 'assigned this to $owner' : 'created this task',
+        comment: null,
+      ));
+    }
+    for (final c in _comments ?? const <ReportComment>[]) {
+      final who = _name(c.userName, id: c.userId);
+      final body = c.body.trim();
+      entries.add((
+        at: c.createdAt,
+        who: who,
+        text: switch (c.kind) {
+          CommentKind.submitted =>
+            'sent it for review${body.isEmpty ? '' : ': “$body”'}',
+          CommentKind.approved =>
+            'approved it${body.isEmpty ? '' : ': “$body”'}',
+          CommentKind.returned =>
+            'returned it${body.isEmpty ? '' : ': “$body”'}',
+          CommentKind.comment => '“$body”',
+        },
+        comment: c.kind == CommentKind.comment ? c : null,
+      ));
+    }
+    entries.sort((a, b) => a.at.compareTo(b.at));
+    return entries;
+  }
+
+  String get _who {
+    final t = _task;
+    final parts = <String>[
+      _mine
+          ? 'For you'
+          : 'For ${[t.userName, t.departmentName].where((s) => s.isNotEmpty).join(', ')}',
+      if (t.isAssigned)
+        t.assignedBy == meta.myId
+            ? 'Assigned by you'
+            : 'Assigned by ${t.assignedByName.isEmpty ? 'a manager' : t.assignedByName}',
+    ];
+    return parts.join(' · ');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final c = Clarity.of(theme);
+    final body = _body(theme, c);
+    final actions = _actions(theme, c);
+    final content = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Expanded(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(24, 20, 24, 24),
+            child: body,
+          ),
+        ),
+        if (actions != null)
+          Container(
+            decoration: BoxDecoration(
+              color: c.surface,
+              border: Border(top: BorderSide(color: c.border)),
+            ),
+            padding: const EdgeInsets.fromLTRB(24, 12, 24, 12),
+            child: SafeArea(top: false, child: actions),
+          ),
+      ],
+    );
+    final shortcuts = CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.escape): _close,
+        if (_dirty) ...{
+          const SingleActivator(LogicalKeyboardKey.keyS, control: true):
+              _saveEdits,
+          const SingleActivator(LogicalKeyboardKey.keyS, meta: true):
+              _saveEdits,
+        },
+      },
+      child: content,
+    );
+    if (widget.page) {
+      return PopScope(
+        canPop: false,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop) _close();
+        },
+        child: Scaffold(
+          backgroundColor: c.surface,
+          appBar: AppBar(
+            leading: IconButton(
+              key: const ValueKey('detail-close'),
+              tooltip: 'Back',
+              onPressed: _close,
+              icon: const Icon(Icons.arrow_back),
+            ),
+            title: const Text('Task'),
+          ),
+          body: shortcuts,
+        ),
+      );
+    }
+    final width = MediaQuery.sizeOf(context).width;
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _close();
+      },
+      child: Material(
+        color: c.surface,
+        elevation: 0,
+        child: Container(
+          width: width < 560 ? width : 480,
+          height: double.infinity,
+          decoration: BoxDecoration(
+            border: Border(left: BorderSide(color: c.border)),
+          ),
+          child: SafeArea(left: false, child: shortcuts),
+        ),
+      ),
+    );
+  }
+
+  Widget _label(ThemeData theme, String text) => Padding(
+    padding: const EdgeInsets.only(top: 18, bottom: 6),
+    child: Text(
+      text,
+      style: theme.textTheme.titleSmall?.copyWith(
+        fontSize: 14,
+        fontWeight: FontWeight.w700,
+      ),
+    ),
+  );
+
+  Widget _body(ThemeData theme, Clarity c) {
+    final t = _task;
+    final muted = theme.textTheme.bodySmall?.copyWith(
+      color: c.textMuted,
+      fontSize: 13,
+    );
+    final dept = _dept;
+    final open = t.status.isOpen && !_sent;
+    final facts = [
+      dueText(t, _today),
+      if (t.review != ReviewState.none) sentText(t, _today),
+      if (t.reviewedAt != null && t.review != ReviewState.submitted)
+        '${t.review == ReviewState.approved ? 'Approved' : 'Returned'} '
+            '${_when(t.reviewedAt!)}'
+            '${t.reviewedByName.isEmpty ? '' : ' by ${t.reviewedByName}'}',
+    ].where((s) => s.isNotEmpty).join(' · ');
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            StatusTag.of(t, theme),
+            const SizedBox(width: 10),
+            if (t.isSaved)
+              Text(
+                'Task ${t.ref}',
+                key: const ValueKey('task-id'),
+                style: muted,
+              ),
+            const Spacer(),
+            if (!widget.page)
+              OutlinedButton(
+                key: const ValueKey('detail-close'),
+                onPressed: _close,
+                child: const Text('Close'),
+              ),
+          ],
+        ),
+        const SizedBox(height: 14),
+        if (_canRename)
+          TextField(
+            key: const ValueKey('detail-title'),
+            controller: _title,
+            enabled: !_busy,
+            maxLength: 300,
+            minLines: 1,
+            maxLines: 3,
+            textCapitalization: TextCapitalization.sentences,
+            style: theme.textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.w700,
+              fontSize: 17,
+            ),
+            decoration: const InputDecoration(
+              counterText: '',
+              hintText: 'Task title',
+            ),
+          )
+        else
+          SelectableText(
+            t.description,
+            style: theme.textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.w700,
+              fontSize: 17,
+              height: 1.3,
+            ),
+          ),
+        const SizedBox(height: 6),
+        Text(_who, style: muted),
+        if (t.pending) ...[
+          const SizedBox(height: 10),
+          Text(
+            'Not sent yet. It’s saved on this device and sent when you’re '
+            'back online.',
+            style: muted,
+          ),
+        ],
+        if (t.review == ReviewState.returned) ...[
+          const SizedBox(height: 12),
+          _note(
+            theme,
+            'Returned for changes',
+            '${t.reviewedByName.isEmpty ? 'Reviewer' : t.reviewedByName}: '
+                '“${t.lastReviewNote.isEmpty ? '—' : t.lastReviewNote}”',
+            negativeTag(theme),
+          ),
+        ],
+        if (t.review == ReviewState.approved &&
+            t.lastReviewNote.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          _note(
+            theme,
+            'Approved',
+            '${t.reviewedByName.isEmpty ? 'Reviewer' : t.reviewedByName}: '
+                '“${t.lastReviewNote}”',
+            (bg: c.positiveBg, fg: c.positiveFg),
+          ),
+        ],
+        if (open && (_mine || _canEdit) && !t.pending) ...[
+          _label(theme, 'Status'),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final s in ReportStatus.working)
+                FilterPill(
+                  key: ValueKey('detail-status-${s.code}'),
+                  label: s.label,
+                  selected: _blocking
+                      ? s == ReportStatus.blocked
+                      : t.status == s,
+                  onTap: _busy ? () {} : () => _setStatus(s),
+                ),
+            ],
+          ),
+          if (_blocking) ...[
+            const SizedBox(height: 10),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: TextField(
+                    key: const ValueKey('detail-blocker'),
+                    controller: _blocker,
+                    autofocus: true,
+                    enabled: !_busy,
+                    maxLength: 1000,
+                    textCapitalization: TextCapitalization.sentences,
+                    onSubmitted: (_) => _saveBlocked(),
+                    decoration: const InputDecoration(
+                      isDense: true,
+                      counterText: '',
+                      hintText: 'Why is it blocked? (required)',
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                FilledButton(
+                  key: const ValueKey('detail-blocker-save'),
+                  onPressed: _busy ? null : _saveBlocked,
+                  child: const Text('Save'),
+                ),
+              ],
+            ),
+          ] else if (t.status == ReportStatus.blocked &&
+              t.blocker.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Text(
+              'Blocked: ${t.blocker}',
+              style: muted?.copyWith(color: negativeTag(theme).fg),
+            ),
+          ],
+        ] else if (t.status == ReportStatus.blocked &&
+            t.blocker.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          Text(
+            'Blocked: ${t.blocker}',
+            style: muted?.copyWith(color: negativeTag(theme).fg),
+          ),
+        ],
+        if (facts.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          Text(
+            facts,
+            style: muted?.copyWith(
+              color: t.isOverdue(_today) ? negativeTag(theme).fg : null,
+            ),
+          ),
+        ],
+        if (_canEdit) ...[
+          const SizedBox(height: 16),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: DropdownButtonFormField<TaskUrgency>(
+                  key: const ValueKey('detail-urgency'),
+                  initialValue: _urgency,
+                  isExpanded: true,
+                  decoration: const InputDecoration(
+                    labelText: 'Urgency',
+                    isDense: true,
+                  ),
+                  items: [
+                    for (final u in TaskUrgency.values)
+                      DropdownMenuItem(value: u, child: Text(u.label)),
+                  ],
+                  onChanged: _busy
+                      ? null
+                      : (u) => setState(() => _urgency = u ?? _urgency),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: InkWell(
+                  key: const ValueKey('detail-due'),
+                  onTap: _busy ? null : _pickDue,
+                  borderRadius: BorderRadius.circular(Dt.rSm),
+                  child: InputDecorator(
+                    decoration: InputDecoration(
+                      labelText: 'Due date',
+                      isDense: true,
+                      suffixIcon: _due == null
+                          ? const Icon(Icons.event, size: 18)
+                          : IconButton(
+                              key: const ValueKey('detail-due-clear'),
+                              tooltip: 'No due date',
+                              onPressed: () => setState(() => _due = null),
+                              icon: const Icon(Icons.close, size: 16),
+                            ),
+                    ),
+                    child: Text(
+                      _due == null ? 'None' : _longDay.format(_due!),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          TextField(
+            key: const ValueKey('detail-details'),
+            controller: _details,
+            enabled: !_busy,
+            minLines: 3,
+            maxLines: 8,
+            maxLength: 4000,
+            textCapitalization: TextCapitalization.sentences,
+            decoration: const InputDecoration(
+              labelText: 'Details',
+              alignLabelWithHint: true,
+              counterText: '',
+              hintText: 'What was done, what’s left, anything to know',
+            ),
+          ),
+          TextField(
+            key: const ValueKey('detail-reference'),
+            controller: _reference,
+            enabled: !_busy,
+            maxLength: 200,
+            decoration: const InputDecoration(
+              labelText: 'Reference (optional)',
+              isDense: true,
+              helperText: 'A student or case reference. No passport numbers.',
+              counterText: '',
+            ),
+          ),
+        ] else ...[
+          if (t.details.trim().isNotEmpty) ...[
+            _label(theme, 'Details'),
+            SelectableText(
+              t.details,
+              style: theme.textTheme.bodyMedium?.copyWith(height: 1.45),
+            ),
+          ],
+          if (t.reference.trim().isNotEmpty) ...[
+            _label(theme, 'Reference'),
+            SelectableText(t.reference),
+          ],
+        ],
+        if (dept != null && dept.outputs.isNotEmpty) ...[
+          _label(theme, 'Department counts'),
+          for (final o in dept.outputs)
+            if (_canEdit)
+              CountStepper(
+                key: ValueKey('detail-count-${o.key}'),
+                label: o.label,
+                value: _counts[o.key] ?? 0,
+                enabled: !_busy,
+                onChanged: (v) => setState(() => _counts[o.key] = v),
+              )
+            else
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 3),
+                child: Row(
+                  children: [
+                    Expanded(child: Text(o.label)),
+                    Text(
+                      '${t.outputs[o.key] ?? 0}',
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                  ],
+                ),
+              ),
+        ] else if (t.outputs.isNotEmpty) ...[
+          _label(theme, 'Counts'),
+          Text(countsText(t, dept)),
+        ],
+        if (_dirty) ...[
+          const SizedBox(height: 12),
+          Wrap(
+            alignment: WrapAlignment.end,
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              TextButton(
+                key: const ValueKey('detail-discard'),
+                onPressed: _busy ? null : _discard,
+                child: const Text('Discard changes'),
+              ),
+              OutlinedButton(
+                key: const ValueKey('detail-save'),
+                onPressed: _busy ? null : _saveEdits,
+                child: const Text('Save changes'),
+              ),
+            ],
+          ),
+        ],
+        if (_error != null) ...[
+          const SizedBox(height: 8),
+          Text(
+            _error!,
+            key: const ValueKey('detail-error'),
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: negativeTag(theme).fg,
+            ),
+          ),
+        ],
+        _label(theme, 'Timeline'),
+        if (_comments == null)
+          const LinearProgressIndicator()
+        else ...[
+          for (final e in _timeline) _entry(theme, c, e),
+          if (_timeline.isEmpty) Text('Nothing yet.', style: muted),
+          if (t.isSaved) ...[
+            const SizedBox(height: 8),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: TextField(
+                    key: const ValueKey('comment-field'),
+                    controller: _comment,
+                    enabled: !_busy,
+                    minLines: 1,
+                    maxLines: 4,
+                    maxLength: 1000,
+                    textCapitalization: TextCapitalization.sentences,
+                    onSubmitted: (_) => _sendComment(),
+                    decoration: const InputDecoration(
+                      isDense: true,
+                      counterText: '',
+                      hintText: 'Add a comment',
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                OutlinedButton(
+                  key: const ValueKey('comment-send'),
+                  onPressed: _busy ? null : _sendComment,
+                  child: const Text('Send'),
+                ),
+              ],
+            ),
+          ],
+        ],
+      ],
+    );
+  }
+
+  Widget _note(ThemeData theme, String label, String text, TagColors colors) =>
+      Container(
+        padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+        decoration: BoxDecoration(
+          color: colors.bg,
+          borderRadius: BorderRadius.circular(Dt.rSm),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              label,
+              style: theme.textTheme.labelSmall?.copyWith(
+                color: colors.fg,
+                fontWeight: FontWeight.w700,
+                fontSize: 12,
+              ),
+            ),
+            const SizedBox(height: 2),
+            Text(text, style: theme.textTheme.bodyMedium),
+          ],
+        ),
+      );
+
+  Widget _entry(ThemeData theme, Clarity c, _Entry e) {
+    final mineToDelete =
+        e.comment != null && (e.comment!.userId == meta.myId || _admin);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: Text.rich(
+              TextSpan(
+                children: [
+                  TextSpan(
+                    text: e.who,
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                  TextSpan(text: ' ${e.text} '),
+                  TextSpan(
+                    text: '· ${_when(e.at)}',
+                    style: TextStyle(color: c.textMuted),
+                  ),
+                ],
+              ),
+              style: theme.textTheme.bodySmall?.copyWith(
+                fontSize: 13,
+                height: 1.4,
+              ),
+            ),
+          ),
+          if (mineToDelete)
+            IconButton(
+              tooltip: 'Delete comment',
+              visualDensity: VisualDensity.compact,
+              onPressed: () => _deleteComment(e.comment!),
+              icon: const Icon(Icons.delete_outline, size: 16),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget? _actions(ThemeData theme, Clarity c) {
+    final t = _task;
+    if (_confirmDelete) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Text('Delete this task?'),
+          const SizedBox(height: 8),
+          Wrap(
+            alignment: WrapAlignment.end,
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              OutlinedButton(
+                onPressed: () => setState(() => _confirmDelete = false),
+                child: const Text('Keep it'),
+              ),
+              OutlinedButton(
+                key: const ValueKey('confirm-delete-task'),
+                style: dangerOutline(theme),
+                onPressed: _delete,
+                child: const Text('Delete task'),
+              ),
+            ],
+          ),
+        ],
+      );
+    }
+    if (_returning) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          TextField(
+            key: const ValueKey('review-comment'),
+            controller: _returnNote,
+            autofocus: true,
+            enabled: !_busy,
+            minLines: 2,
+            maxLines: 4,
+            maxLength: 1000,
+            textCapitalization: TextCapitalization.sentences,
+            onChanged: (_) {
+              if (_returnError != null) setState(() => _returnError = null);
+            },
+            decoration: const InputDecoration(
+              counterText: '',
+              hintText: 'What should change? (required)',
+            ),
+          ),
+          if (_returnError != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(
+                _returnError!,
+                key: const ValueKey('review-error'),
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: negativeTag(theme).fg,
+                ),
+              ),
+            ),
+          const SizedBox(height: 8),
+          Wrap(
+            alignment: WrapAlignment.end,
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              OutlinedButton(
+                onPressed: _busy
+                    ? null
+                    : () => setState(() {
+                        _returning = false;
+                        _returnError = null;
+                      }),
+                child: const Text('Cancel'),
+              ),
+              FilledButton(
+                key: const ValueKey('review-confirm'),
+                onPressed: _busy ? null : _return,
+                child: const Text('Return with comment'),
+              ),
+            ],
+          ),
+        ],
+      );
+    }
+    final main = <Widget>[
+      if (_canFinish && !t.pending)
+        FilledButton(
+          key: const ValueKey('detail-done'),
+          onPressed: _busy ? null : _markDone,
+          child: Text(
+            t.review == ReviewState.returned ? 'Send again' : 'Mark done',
+          ),
+        ),
+      if (_canReview) ...[
+        FilledButton(
+          key: const ValueKey('approve-report'),
+          onPressed: _busy ? null : _approve,
+          child: const Text('Approve'),
+        ),
+        OutlinedButton(
+          key: const ValueKey('return-report'),
+          style: dangerOutline(theme),
+          onPressed: _busy ? null : () => setState(() => _returning = true),
+          child: const Text('Return with comment'),
+        ),
+      ],
+      if (_canTakeBack)
+        OutlinedButton(
+          key: const ValueKey('withdraw-report'),
+          onPressed: _busy ? null : _takeBack,
+          child: const Text('Take back'),
+        ),
+      if (_mine && t.status == ReportStatus.done && t.isSaved)
+        OutlinedButton(
+          key: const ValueKey('repeat-report'),
+          onPressed: _busy ? null : _again,
+          child: const Text('Do again'),
+        ),
+    ];
+    final delete = _canDelete && t.isSaved
+        ? OutlinedButton(
+            key: const ValueKey('delete-report'),
+            onPressed: _busy
+                ? null
+                : () => setState(() => _confirmDelete = true),
+            child: const Text('Delete'),
+          )
+        : null;
+    if (main.isEmpty && delete == null) return null;
+    return Row(
+      children: [
+        Expanded(child: Wrap(spacing: 8, runSpacing: 8, children: main)),
+        ?delete,
+      ],
+    );
+  }
+}

@@ -68,7 +68,16 @@ ReportsStart _reports() {
       myDepartmentId: 1,
       scope: ReportScope.all,
       canAssign: true,
-      departments: const [Department(id: 1, name: 'Applications')],
+      departments: const [
+        Department(
+          id: 1,
+          name: 'Applications',
+          outputs: [
+            OutputField('applications_submitted', 'Applications submitted'),
+            OutputField('offers_received', 'Offers received'),
+          ],
+        ),
+      ],
       people: const [],
     ),
     badge: const ReportBadge(),
@@ -88,7 +97,27 @@ ReportsStart _reports() {
         description: 'Confirm offer letter with the admissions team',
         dueDate: today.subtract(const Duration(days: 1)),
         status: ReportStatus.blocked,
+        urgency: TaskUrgency.high,
         blocker: 'Waiting for confirmation',
+      ),
+      ActivityReport(
+        id: 4,
+        userId: 1,
+        departmentId: 1,
+        description: 'Prepare visa checklist for Brian Sample',
+        dueDate: today.add(const Duration(days: 2)),
+        assignedBy: 2,
+        assignedByName: 'Ellis',
+      ),
+      ActivityReport(
+        id: 5,
+        userId: 1,
+        departmentId: 1,
+        description: 'Update student file for Grace Otieno',
+        status: ReportStatus.inProgress,
+        review: ReviewState.returned,
+        reviewedByName: 'Ellis',
+        lastReviewNote: 'Add the passport expiry date',
       ),
     ],
     submissions: [
@@ -100,6 +129,8 @@ ReportsStart _reports() {
         date: today,
         status: ReportStatus.done,
         review: ReviewState.submitted,
+        outputs: const {'applications_submitted': 1},
+        submittedAt: DateTime.now(),
       ),
     ],
   );
@@ -151,8 +182,13 @@ void main() {
     (AppTab.aiSummary, 'ai-detailed-report', []),
     (AppTab.settings, 'settings-about', ['About']),
     (AppTab.settings, 'settings-diagnostics', ['Diagnostics']),
-    (AppTab.dailyReports, 'daily-submissions', ['My submissions']),
-    (AppTab.dailyReports, 'task-composer-dialog', ['Add with details']),
+    (AppTab.dailyReports, 'daily-submissions', ['Sent for review']),
+    (AppTab.dailyReports, 'task-form-dialog', ['More details']),
+    (
+      AppTab.dailyReports,
+      'daily-task-detail',
+      ['Follow up outstanding university application documents'],
+    ),
     (AppTab.history, 'new-week-dialog', ['New week']),
     (AppTab.home, 'report-staff-dialog', ['Ellis']),
     (AppTab.todo, 'todo-history', ['History']),
@@ -268,6 +304,7 @@ void main() {
         await tester.pumpAndSettle();
         for (var label in steps) {
           if (label == 'All' && size.width >= 600) label = 'All transactions';
+          if (label == 'Sent for review' && size.width < 600) label = 'Sent';
           final target = label == 'Customize bottom bar'
               ? find.byKey(const ValueKey('customize-navigation'))
               : tab == AppTab.settings

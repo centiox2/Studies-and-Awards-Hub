@@ -77,8 +77,8 @@ class _WrapUpState extends ConsumerState<_WrapUp> {
         setState(() {
           _busy = false;
           _error =
-              '${t.ref}: ${describeReportError(e)}'
-              '${_done.isEmpty ? '' : ' The others were submitted.'}';
+              '“${t.description}”: ${describeReportError(e)}'
+              '${_done.isEmpty ? '' : ' The others were sent.'}';
           _ticked.removeAll([for (final o in _done) o.task.id]);
         });
         return;
@@ -109,8 +109,8 @@ class _WrapUpState extends ConsumerState<_WrapUp> {
             children: [
               Text(
                 'Tick what you finished today '
-                '(${taskDay(today, today: today)}). They’re submitted '
-                'together; the rest stay on your list.',
+                '(${taskDay(today, today: today)}). Tasks you were doing '
+                'are ticked already. The rest stay on your list.',
                 style: muted,
               ),
               const SizedBox(height: 8),
@@ -129,19 +129,21 @@ class _WrapUpState extends ConsumerState<_WrapUp> {
                               : _ticked.remove(t.id),
                         ),
                   title: Text(
-                    '${t.ref}  ${t.description}',
+                    t.description,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                   ),
                   subtitle: Text(
-                    t.review == ReviewState.returned
-                        ? 'Returned to you'
-                        : t.status.label,
+                    [
+                      t.review == ReviewState.returned
+                          ? 'Returned to you'
+                          : t.status.label,
+                      if (t.urgency == TaskUrgency.high ||
+                          t.urgency == TaskUrgency.urgent)
+                        t.urgency.label,
+                    ].join(' · '),
                     style: muted,
                   ),
-                  secondary: t.urgency == TaskUrgency.normal
-                      ? null
-                      : UrgencyPill(t.urgency),
                 ),
                 if (_ticked.contains(t.id) && _outputsFor(t).isNotEmpty)
                   Padding(
@@ -194,20 +196,19 @@ class _WrapUpState extends ConsumerState<_WrapUp> {
                 : () => Navigator.pop(context, _done.isEmpty ? null : _done),
             child: const Text('Cancel'),
           ),
-          FilledButton.icon(
+          FilledButton(
             key: const ValueKey('wrap-submit'),
             onPressed: _busy || _ticked.isEmpty ? null : _submit,
-            icon: _busy
+            child: _busy
                 ? const SizedBox.square(
                     dimension: 14,
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
-                : const Icon(Icons.send, size: 16),
-            label: Text(
-              _ticked.isEmpty
-                  ? 'Submit'
-                  : 'Submit ${_ticked.length} task${_ticked.length == 1 ? '' : 's'}',
-            ),
+                : Text(
+                    _ticked.isEmpty
+                        ? 'Send for review'
+                        : 'Send ${_ticked.length} for review',
+                  ),
           ),
         ],
       ),
