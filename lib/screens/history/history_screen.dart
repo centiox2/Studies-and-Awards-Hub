@@ -82,82 +82,88 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
       builder: (context, viewport) {
         final pad = clarityHPad(context);
         final compact = viewport.maxWidth < 760;
-        return Scrollbar(
-          controller: _scroll,
-          thumbVisibility: true,
-          child: ListView(
-            controller: _scroll,
-            padding: EdgeInsets.fromLTRB(pad, 18, pad, 28),
-            children: [
-              Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(
-                    maxWidth: Dt.contentMaxWidth,
+        Widget column(Widget child) => Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: Dt.contentMaxWidth),
+            child: child,
+          ),
+        );
+        final top = Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Wrap(
+              spacing: 12,
+              runSpacing: 10,
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                _SearchField(
+                  controller: _searchController,
+                  query: _query,
+                  onChanged: (v) => setState(() => _query = v),
+                  onClear: () {
+                    _searchController.clear();
+                    setState(() => _query = '');
+                  },
+                ),
+                Text(
+                  _query.isEmpty
+                      ? '${weeks.length} '
+                            '${weeks.length == 1 ? 'week' : 'weeks'} '
+                            'recorded'
+                      : '${filtered.length} of ${weeks.length} '
+                            'weeks match',
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: Dt.textMuted(theme),
                   ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Wrap(
-                        spacing: 12,
-                        runSpacing: 10,
-                        alignment: WrapAlignment.spaceBetween,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          _SearchField(
-                            controller: _searchController,
-                            query: _query,
-                            onChanged: (v) => setState(() => _query = v),
-                            onClear: () {
-                              _searchController.clear();
-                              setState(() => _query = '');
-                            },
-                          ),
-                          Text(
-                            _query.isEmpty
-                                ? '${weeks.length} '
-                                      '${weeks.length == 1 ? 'week' : 'weeks'} '
-                                      'recorded'
-                                : '${filtered.length} of ${weeks.length} '
-                                      'weeks match',
-                            style: theme.textTheme.labelSmall?.copyWith(
-                              color: Dt.textMuted(theme),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 14),
-                      if (filtered.isEmpty)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 24),
-                          child: Text(
-                            'No weeks match "$_query".',
-                            textAlign: TextAlign.center,
-                            style: theme.textTheme.bodyMedium?.copyWith(
-                              color: Dt.textMuted(theme),
-                            ),
-                          ),
-                        )
-                      else
-                        for (final (i, g) in groups.indexed) ...[
-                          FadeSlideIn(
-                            index: i,
-                            child: _MonthPanel(
-                              month: g.month,
-                              weeks: g.weeks,
-                              compact: compact,
-                              now: now,
-                              openLabel: widget.readOnly ? 'View' : 'Open',
-                              onOpen: _openWeek,
-                              onDelete: widget.readOnly ? null : _confirmDelete,
-                            ),
-                          ),
-                          const SizedBox(height: 12),
-                        ],
-                    ],
+                ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            if (filtered.isEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 24),
+                child: Text(
+                  'No weeks match "$_query".',
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: Dt.textMuted(theme),
                   ),
                 ),
               ),
-            ],
+          ],
+        );
+        // Month panels are built as they scroll into view: a year of weeks
+        // used to be built (and laid out) all at once on every visit.
+        return Scrollbar(
+          controller: _scroll,
+          thumbVisibility: true,
+          child: ListView.builder(
+            controller: _scroll,
+            padding: EdgeInsets.fromLTRB(pad, 18, pad, 28),
+            itemCount: 1 + (filtered.isEmpty ? 0 : groups.length),
+            itemBuilder: (context, i) {
+              if (i == 0) return column(top);
+              final g = groups[i - 1];
+              return column(
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: FadeSlideIn(
+                    key: ValueKey(g.month),
+                    index: i - 1,
+                    child: _MonthPanel(
+                      month: g.month,
+                      weeks: g.weeks,
+                      compact: compact,
+                      now: now,
+                      openLabel: widget.readOnly ? 'View' : 'Open',
+                      onOpen: _openWeek,
+                      onDelete: widget.readOnly ? null : _confirmDelete,
+                    ),
+                  ),
+                ),
+              );
+            },
           ),
         );
       },

@@ -638,6 +638,12 @@ class _HomeShellState extends ConsumerState<HomeShell> {
       child: KeptPages<AppTab>(
         current: tab,
         allowed: allowed,
+        // Every page stays once opened: hidden ones are paused (no
+        // rebuilds, timers or animations), and coming back is instant.
+        keep: AppTab.values.length,
+        // The tracker's grid of editors: going back to it is the most
+        // common switch, and pausing it made that slow.
+        keepRunning: const {AppTab.week},
         builder: _withHeader,
       ),
     );

@@ -277,7 +277,9 @@ void main() {
       expect(tester.state(find.byType(ApplicationsScreen)), same(before));
     });
 
-    testWidgets('only the last few pages are kept', (tester) async {
+    testWidgets('visited pages stay open, only the current one active', (
+      tester,
+    ) async {
       final container = await pumpApp(tester);
       final nav = container.read(navTabProvider.notifier);
       for (final tab in [
@@ -290,16 +292,17 @@ void main() {
         nav.set(tab);
         await tester.pumpAndSettle();
       }
+      // Going back to a page is instant: none was dropped.
       expect(
         find.byType(ApplicationsScreen, skipOffstage: false),
-        findsNothing,
+        findsOneWidget,
       );
       final active = tester
           .widgetList<PageActivity>(
             find.byType(PageActivity, skipOffstage: false),
           )
           .toList();
-      expect(active.length, 4);
+      expect(active.length, 6); // the five visited and the start page
       expect(active.where((p) => p.active).length, 1);
     });
 
