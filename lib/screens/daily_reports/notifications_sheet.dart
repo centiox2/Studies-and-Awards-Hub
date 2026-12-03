@@ -30,10 +30,17 @@ class ReportBell extends ConsumerWidget {
       final red = negativeTag(theme);
       return Tooltip(
         message: tooltip,
-        child: OutlinedButton(
+        // As the other pages' header buttons: an icon and a word.
+        child: OutlinedButton.icon(
           key: const ValueKey('report-bell'),
           onPressed: () => showReportNotifications(context, ref),
-          child: Row(
+          icon: Icon(
+            unread > 0
+                ? Icons.notifications_active_outlined
+                : Icons.notifications_none,
+            size: 16,
+          ),
+          label: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
               const Text('Notifications'),

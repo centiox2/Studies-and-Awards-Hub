@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 
 import '../../design/app_theme.dart';
 import '../../state/app_state.dart';
+import '../../widgets/clarity.dart';
 
 /// The small building blocks the Daily reports pages share: tags, rows in a
 /// bordered list, summary tiles and filter pills.
@@ -77,7 +78,8 @@ class StatusTag extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
     constraints: BoxConstraints(minWidth: minWidth),
-    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+    // The same size and type as the app's status pills.
+    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
     decoration: BoxDecoration(
       color: colors.bg,
       borderRadius: BorderRadius.circular(Dt.rTag),
@@ -86,11 +88,12 @@ class StatusTag extends StatelessWidget {
       text,
       maxLines: 1,
       textAlign: TextAlign.center,
-      style: Theme.of(context).textTheme.labelSmall?.copyWith(
-        color: colors.fg,
+      style: TextStyle(
+        fontFamily: Dt.font,
         fontSize: 12,
-        fontWeight: FontWeight.w600,
-        height: 1.2,
+        fontWeight: FontWeight.w500,
+        color: colors.fg,
+        height: 1.3,
       ),
     ),
   );
@@ -165,12 +168,9 @@ class ReportHeading extends StatelessWidget {
     final title = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          text,
-          style: theme.textTheme.titleSmall?.copyWith(
-            fontSize: 15,
-            fontWeight: FontWeight.w700,
-          ),
+        Semantics(
+          header: true,
+          child: Text(text, style: theme.textTheme.titleMedium),
         ),
         if (subtitle != null)
           Text(
@@ -388,7 +388,7 @@ class ReportRow extends StatelessWidget {
   }
 }
 
-/// A number with a word under it ("3 / To do").
+/// A figure as on the app's other pages: the word, then the number.
 class SummaryTile extends StatelessWidget {
   const SummaryTile(
     this.value,
@@ -404,48 +404,12 @@ class SummaryTile extends StatelessWidget {
   final Color? color;
 
   @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final c = Clarity.of(theme);
-    return Material(
-      color: c.surface,
-      borderRadius: BorderRadius.circular(Dt.rMd),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(Dt.rMd),
-        child: Container(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-          decoration: BoxDecoration(
-            border: Border.all(color: c.border),
-            borderRadius: BorderRadius.circular(Dt.rMd),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                '$value',
-                style: theme.textTheme.headlineSmall?.copyWith(
-                  fontSize: 24,
-                  fontWeight: FontWeight.w700,
-                  color: value == 0 ? null : color,
-                  fontFeatures: const [FontFeature.tabularFigures()],
-                ),
-              ),
-              Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  fontSize: 13,
-                  color: c.textMuted,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => KpiCard(
+    label: label,
+    value: '$value',
+    valueColor: value == 0 ? null : color,
+    onTap: onTap,
+  );
 }
 
 /// Tiles in equal columns; two to a row on narrow screens.
@@ -473,7 +437,7 @@ class SummaryRow extends StatelessWidget {
   );
 }
 
-/// A rounded filter button; the chosen one is filled.
+/// A filter chip, as elsewhere in the app; the chosen one is tinted.
 class FilterPill extends StatelessWidget {
   const FilterPill({
     super.key,
@@ -487,40 +451,13 @@ class FilterPill extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final c = Clarity.of(theme);
-    return Semantics(
-      selected: selected,
-      button: true,
-      child: Material(
-        color: selected ? c.accent : c.surface,
-        shape: StadiumBorder(
-          side: BorderSide(color: selected ? c.accent : c.border),
-        ),
-        child: InkWell(
-          customBorder: const StadiumBorder(),
-          onTap: onTap,
-          child: Container(
-            constraints: const BoxConstraints(minHeight: 36),
-            padding: const EdgeInsets.symmetric(horizontal: 14),
-            child: Align(
-              widthFactor: 1,
-              heightFactor: 1,
-              child: Text(
-                label,
-                style: theme.textTheme.labelLarge?.copyWith(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: selected ? c.onAccent : c.text,
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => ChoiceChip(
+    // The app's filter chips: the chosen one tinted in the accent.
+    label: Text(label),
+    selected: selected,
+    showCheckmark: false,
+    onSelected: (_) => onTap(),
+  );
 }
 
 /// Filter pills in a row that wraps.

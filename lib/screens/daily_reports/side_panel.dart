@@ -4,6 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../design/app_theme.dart';
 import '../../services/daily_reports_service.dart';
 import '../../state/app_state.dart';
+import '../../widgets/clarity.dart';
+import '../../widgets/panels.dart';
+import '../dashboard/overview_cards.dart' show OverviewViewAll;
 import 'notifications_sheet.dart';
 import 'report_editor.dart';
 import 'report_ui.dart';
@@ -63,46 +66,28 @@ class _Card extends StatelessWidget {
     required this.title,
     required this.child,
     this.trailing,
+    this.caption,
   });
 
   final String title;
   final Widget? trailing;
+
+  /// A short caption on the right ("From Mon 30 Nov").
+  final String? caption;
   final Widget child;
 
+  // The app's standard card, as on the Overview.
   @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final c = Clarity.of(theme);
-    return Container(
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-      decoration: BoxDecoration(
-        color: c.surface,
-        border: Border.all(color: c.border),
-        borderRadius: BorderRadius.circular(Dt.rMd),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  title,
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-              ?trailing,
-            ],
-          ),
-          const SizedBox(height: 8),
-          child,
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) => AppPanel(
+    title: title,
+    trailing: caption,
+    trailingWidget: trailing,
+    compactHeader: trailing != null,
+    child: Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+      child: child,
+    ),
+  );
 }
 
 /// One line in a card: a title, a quieter line under it, tappable.
@@ -379,36 +364,18 @@ class _ThisWeek extends StatelessWidget {
     ];
 
     Widget figure(String key, int n, String label, Color? color) => Expanded(
-      child: Column(
+      child: FigureStat(
         key: ValueKey('week-$key'),
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            '$n',
-            style: theme.textTheme.titleLarge?.copyWith(
-              fontSize: 20,
-              fontWeight: FontWeight.w700,
-              color: n == 0 ? null : color,
-              fontFeatures: const [FontFeature.tabularFigures()],
-            ),
-          ),
-          Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: theme.textTheme.bodySmall?.copyWith(color: c.textMuted),
-          ),
-        ],
+        label: label,
+        value: '$n',
+        valueColor: n == 0 ? null : color,
       ),
     );
 
     return _Card(
       key: const ValueKey('panel-this-week'),
       title: 'This week',
-      trailing: Text(
-        'From ${taskDay(monday, today: today)}',
-        style: theme.textTheme.bodySmall?.copyWith(color: c.textMuted),
-      ),
+      caption: 'From ${taskDay(monday, today: today)}',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -424,33 +391,15 @@ class _ThisWeek extends StatelessWidget {
             ),
           ),
           if (counts.isNotEmpty) ...[
-            const SizedBox(height: 10),
-            Divider(height: 1, color: c.border),
-            const SizedBox(height: 6),
-            for (final (label, n) in counts)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 3, horizontal: 4),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        label,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          fontSize: 13,
-                        ),
-                      ),
-                    ),
-                    Text(
-                      '$n',
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                        fontFeatures: const [FontFeature.tabularFigures()],
-                      ),
-                    ),
-                  ],
-                ),
+            const SizedBox(height: 12),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              child: ListRows(
+                rows: [
+                  for (final (label, n) in counts) (label, null, '$n', null),
+                ],
               ),
+            ),
           ],
         ],
       ),
@@ -545,19 +494,13 @@ class _LatestNotificationsState extends ConsumerState<_LatestNotifications> {
     return _Card(
       key: const ValueKey('panel-notifications'),
       title: unread == 0 ? 'Notifications' : 'Notifications ($unread new)',
-      trailing: TextButton(
+      trailing: OverviewViewAll(
         key: const ValueKey('panel-notifications-all'),
-        style: TextButton.styleFrom(
-          visualDensity: VisualDensity.compact,
-          padding: const EdgeInsets.symmetric(horizontal: 8),
-          minimumSize: const Size(0, 28),
-          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        ),
+        tooltip: 'All notifications',
         onPressed: () async {
           await showReportNotifications(context, ref);
           if (mounted) _load();
         },
-        child: const Text('See all'),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
