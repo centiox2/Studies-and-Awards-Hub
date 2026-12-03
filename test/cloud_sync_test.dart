@@ -2335,7 +2335,13 @@ void main() {
     expect(picked(tester, 'task-mode-todo'), isTrue);
     await tester.tap(find.byKey(const ValueKey('task-mode-done')));
     await tester.pump();
-    expect(find.textContaining('Mon 9 Nov'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.textContaining('Mon 9 Nov'),
+      ),
+      findsOneWidget,
+    );
     await tester.enterText(
       find.byKey(const ValueKey('report-description')),
       'Lodged visa applications',
@@ -2544,7 +2550,13 @@ void main() {
     );
     await tester.tap(find.byKey(const ValueKey('report-bell')));
     await settle(tester);
-    expect(find.text('Grace assigned you a task'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('notifications-list')),
+        matching: find.text('Grace assigned you a task'),
+      ),
+      findsOneWidget,
+    );
     expect(find.text('NEW'), findsOneWidget);
     // Read only once she says so.
     expect(
@@ -3759,6 +3771,132 @@ void main() {
     container.dispose();
   });
 
+  testWidgets('daily reports: the side panel on wide screens', (tester) async {
+    cloud.addUser('zawadi', 'zawadi-pass1', name: 'Zawadi', departmentId: 2);
+    cloud.addUser(
+      'grace',
+      'grace-pass-1',
+      name: 'Grace',
+      departmentId: 2,
+      reportAccess: ReportAccess.head,
+    );
+    seedReport(
+      50,
+      1,
+      2,
+      status: 'to_do',
+      due: '2026-11-08',
+      description: 'Overdue checklist',
+    );
+    seedReport(
+      51,
+      1,
+      2,
+      status: 'in_progress',
+      due: '2026-11-09',
+      description: 'Call the embassy',
+    );
+    seedReport(
+      52,
+      1,
+      2,
+      status: 'to_do',
+      due: '2026-11-25',
+      description: 'Plan the December fair',
+    );
+    seedReport(53, 1, 2, description: 'Lodged visas');
+    final returned = seedReport(54, 1, 2, description: 'Fix the student file');
+    returned['review'] = 'returned';
+    returned['status'] = 'in_progress';
+    returned['report_date'] = null;
+    cloud.notifications.add({
+      'id': 95,
+      'user_id': 1,
+      'kind': 'comment',
+      'report_id': 51,
+      'actor_id': 2,
+      'body': 'Ring before noon',
+      'created_at': '2026-11-09T08:00:00Z',
+      'read': false,
+    });
+    var container = await pumpAccounts(
+      tester,
+      boss,
+      size: const Size(1600, 1400),
+    );
+    await signIn(tester, 'zawadi', 'zawadi-pass1');
+    await settle(tester);
+    Finder inPanel(String key, Finder f) =>
+        find.descendant(of: find.byKey(ValueKey(key)), matching: f);
+
+    expect(find.byKey(const ValueKey('side-panel')), findsOneWidget);
+    // Needs you: what came back. Not a reviewer, so nothing to review.
+    expect(find.byKey(const ValueKey('panel-returned-54')), findsOneWidget);
+    expect(find.byKey(const ValueKey('panel-to-review')), findsNothing);
+    // Coming up: overdue and due today; not what's weeks away.
+    expect(inPanel('panel-coming-up', find.text('Overdue')), findsOneWidget);
+    expect(find.byKey(const ValueKey('panel-due-50')), findsOneWidget);
+    expect(find.byKey(const ValueKey('panel-due-51')), findsOneWidget);
+    expect(find.byKey(const ValueKey('panel-due-52')), findsNothing);
+    // This week: the one sent this week.
+    expect(inPanel('week-sent', find.text('1')), findsOneWidget);
+    // The newest notifications, unread marked.
+    expect(
+      inPanel('panel-notifications', find.text('Notifications (1 new)')),
+      findsOneWidget,
+    );
+
+    // A returned task opens its details.
+    await tester.tap(find.byKey(const ValueKey('panel-returned-54')));
+    await settle(tester);
+    expect(
+      inPanel('task-detail', find.text('Fix the student file')),
+      findsWidgets,
+    );
+    await tester.tap(find.byKey(const ValueKey('detail-close')));
+    await settle(tester);
+
+    // A notification is read and opens its task.
+    await tester.tap(find.byKey(const ValueKey('panel-notification-95')));
+    await settle(tester);
+    expect(cloud.notifications.last['read'], isTrue);
+    expect(find.byKey(const ValueKey('task-detail')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('detail-close')));
+    await settle(tester);
+    expect(
+      inPanel('panel-notifications', find.text('Notifications')),
+      findsOneWidget,
+    );
+    container.dispose();
+
+    // Grace: work waiting for her review, one tap to the list.
+    await tester.pumpWidget(const SizedBox());
+    container = await pumpAccounts(tester, boss, size: const Size(1600, 1400));
+    await signIn(tester, 'grace', 'grace-pass-1');
+    await settle(tester);
+    await openReportsTab(tester, 'Your day');
+    expect(
+      inPanel('panel-to-review', find.text('1 task waiting for your review')),
+      findsOneWidget,
+    );
+    await tester.tap(find.byKey(const ValueKey('panel-to-review')));
+    await settle(tester);
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('review-waiting')),
+        matching: taskTitle('Lodged visas'),
+      ),
+      findsOneWidget,
+    );
+
+    // Narrower: no room, so no panel.
+    tester.view.physicalSize = const Size(1100, 1400);
+    await settle(tester);
+    expect(find.byKey(const ValueKey('side-panel')), findsNothing);
+    expect(tester.takeException(), isNull);
+    container.dispose();
+  });
+
   testWidgets('daily reports fit a phone', (tester) async {
     cloud.addUser('amina', 'amina-pass-1', name: 'Amina', departmentId: 2);
     cloud.addUser(
@@ -3842,7 +3980,13 @@ void main() {
     }
 
     await openDone();
-    expect(find.textContaining('Mon 9 Nov'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.textContaining('Mon 9 Nov'),
+      ),
+      findsOneWidget,
+    );
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
 
@@ -4693,7 +4837,13 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('report-10')));
     await settle(tester);
     expect(
-      find.textContaining('Start with the Australian ones', findRichText: true),
+      find.descendant(
+        of: find.byKey(const ValueKey('task-detail')),
+        matching: find.textContaining(
+          'Start with the Australian ones',
+          findRichText: true,
+        ),
+      ),
       findsOneWidget,
     );
     await tester.enterText(
