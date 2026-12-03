@@ -145,6 +145,7 @@ class FakeCloud implements CloudApi {
   @override
   Future<Map<String, List<Map<String, Object?>>>> snapshot(String token) async {
     _online();
+    calls.add('snapshot');
     duringRead?.call();
     final role = tokens.contains(token)
         ? 'admin'
@@ -313,6 +314,7 @@ class FakeCloud implements CloudApi {
   @override
   Future<String> usersStatus() async {
     _online();
+    calls.add('users_status');
     return users.isEmpty ? 'empty' : 'ready';
   }
 
@@ -355,7 +357,9 @@ class FakeCloud implements CloudApi {
   @override
   Future<AppUser> userSession(String token) async {
     _online();
-    return users[_tokenUser(token)]!;
+    calls.add('user_session');
+    // A new copy each time, as from the real server.
+    return AppUser.fromJson(users[_tokenUser(token)]!.toJson());
   }
 
   @override
@@ -3771,6 +3775,47 @@ void main() {
     container.dispose();
   });
 
+  testWidgets('signing in loads each thing once', (tester) async {
+    cloud.addUser('zawadi', 'zawadi-pass1', name: 'Zawadi', departmentId: 2);
+    final container = await pumpAccounts(
+      tester,
+      boss,
+      size: const Size(1600, 1400),
+    );
+    cloud.calls.clear();
+    await signIn(tester, 'zawadi', 'zawadi-pass1');
+    await settle(tester);
+    // The session check after the app opens, a few seconds on.
+    await tester.pump(const Duration(seconds: 5));
+    await settle(tester);
+    int n(String name) => cloud.calls.where((c) => c == name).length;
+    expect(n('users_status'), 1, reason: cloud.calls.join(', '));
+    expect(n('snapshot'), 1, reason: cloud.calls.join(', '));
+    // Just signed in: no need to check the sign-in again.
+    expect(n('user_session'), 0, reason: cloud.calls.join(', '));
+    expect(n('user_session_touch'), 1, reason: cloud.calls.join(', '));
+    expect(n('report_start'), 1, reason: cloud.calls.join(', '));
+    // The fake's report_start reads the badge inside it (one call online).
+    expect(n('report_badge') - n('report_start'), lessThanOrEqualTo(1));
+    expect(n('todo_sync'), lessThanOrEqualTo(1));
+
+    // The same person's record, read again: nothing reloads.
+    cloud.calls.clear();
+    await tester.runAsync(() async {
+      final sync = container.read(cloudSyncProvider.notifier);
+      final user = container.read(currentUserProvider)!;
+      container
+          .read(currentUserProvider.notifier)
+          .update(AppUser.fromJson(user.toJson()));
+      await sync.syncNow();
+    });
+    await settle(tester);
+    expect(n('report_start'), 0, reason: cloud.calls.join(', '));
+    expect(n('report_badge'), 0, reason: cloud.calls.join(', '));
+    expect(n('snapshot'), 1, reason: cloud.calls.join(', '));
+    container.dispose();
+  });
+
   testWidgets('daily reports: the side panel on wide screens', (tester) async {
     cloud.addUser('zawadi', 'zawadi-pass1', name: 'Zawadi', departmentId: 2);
     cloud.addUser(
@@ -3867,6 +3912,29 @@ void main() {
       inPanel('panel-notifications', find.text('Notifications')),
       findsOneWidget,
     );
+    // A new one arrives: the pop-up and the panel share one request.
+    cloud.notifications.add({
+      'id': 96,
+      'user_id': 1,
+      'kind': 'comment',
+      'report_id': 51,
+      'actor_id': 2,
+      'body': 'And the visa office',
+      'created_at': '2026-11-09T09:00:00Z',
+      'read': false,
+    });
+    final before = cloud.calls.where((c) => c == 'report_notifications').length;
+    await tester.runAsync(
+      () => container.read(reportBadgeProvider.notifier).refresh(),
+    );
+    await settle(tester);
+    expect(
+      cloud.calls.where((c) => c == 'report_notifications').length - before,
+      1,
+    );
+    expect(find.byKey(const ValueKey('panel-notification-96')), findsOneWidget);
+    expect(find.byKey(const ValueKey('notification-snack')), findsOneWidget);
+
     container.dispose();
 
     // Grace: work waiting for her review, one tap to the list.
@@ -3990,9 +4058,10 @@ void main() {
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
 
-    // Left open overnight: the app notices the new day (data version).
+    // Left open overnight: the app's clock notices the new day and says
+    // the reports changed (as the shell does at midnight).
     cloud.reportsToday = DateTime(2026, 11, 10);
-    container.read(dataVersionProvider.notifier).bump();
+    container.read(reportsChangedProvider.notifier).bump();
     await tester.pump(const Duration(milliseconds: 500));
     await settle(tester);
 

@@ -151,8 +151,12 @@ class CloudSyncController extends Notifier<CloudSyncState> {
   Future<void> get ready =>
       _api == null ? Future.value() : _tokensLoaded.future;
 
-  /// A change arrived while downloading: download again after.
+  /// Asked for while downloading: download again after, but only when
+  /// it can bring something new — a change arrived online
+  /// ([_changedDuring]), or the sign-in changed since the download began.
   bool _again = false;
+  bool _changedDuring = false;
+  (String?, String?)? _tokensUsed;
   Timer? _pingTimer;
   Timer? _flushTimer;
   Timer? _heartbeat;
@@ -238,16 +242,20 @@ class CloudSyncController extends Notifier<CloudSyncState> {
   /// Downloads the latest data (sending waiting changes first).
   Future<void> syncNow() => _connect();
 
-  Future<void> _connect() async {
+  /// [remote]: because something changed online.
+  Future<void> _connect({bool remote = false}) async {
     final engine = _engine;
     final api = _api;
     if (engine == null || api == null) return;
     if (_connecting) {
       _again = true;
+      if (remote) _changedDuring = true;
       return;
     }
     _connecting = true;
     _again = false;
+    _changedDuring = false;
+    _tokensUsed = null;
     final elapsed = Stopwatch()..start();
     AppDiagnosticLog.record(DiagnosticEvent.syncChanged, 'download_started');
     try {
@@ -256,6 +264,7 @@ class CloudSyncController extends Notifier<CloudSyncState> {
           : (await api.adminStatus()) == 'claimed';
       if (_accounts && !await _finishOfflineSignIn(api)) return;
       final read = _readToken;
+      _tokensUsed = (read, _pushToken);
       // Before a profile is open there is nothing to read with.
       final changed = read != null
           ? await engine.pull(token: _pushToken, readToken: read)
@@ -292,7 +301,12 @@ class CloudSyncController extends Notifier<CloudSyncState> {
       }
     } finally {
       _connecting = false;
-      if (_again && ref.mounted) unawaited(_connect());
+      // Signing in asks to download twice (the sign-in, then the profile
+      // it opens) a moment apart: the first already used the new sign-in.
+      final again =
+          _again && (_changedDuring || _tokensUsed != (_readToken, _pushToken));
+      _again = false;
+      if (again && ref.mounted) unawaited(_connect(remote: _changedDuring));
     }
   }
 
@@ -354,7 +368,7 @@ class CloudSyncController extends Notifier<CloudSyncState> {
   void _onRemote(CloudChange change) {
     _pingTimer?.cancel();
     _pingTimer = Timer(const Duration(milliseconds: 800), () {
-      if (ref.mounted) _connect();
+      if (ref.mounted) _connect(remote: true);
     });
   }
 
@@ -596,10 +610,19 @@ class CloudSyncController extends Notifier<CloudSyncState> {
   /// Checks the person's sign-in online: their latest details (a new name
   /// shows straight away) and another 30 days (or a day). Signs them out
   /// if it has ended; offline, nothing changes.
-  Future<void> checkSession() async {
+  /// [unlessRecent]: skipped when the sign-in was just made or checked
+  /// (the app opening straight after signing in).
+  Future<void> checkSession({bool unlessRecent = false}) async {
     final api = _api;
     final token = _userToken;
     if (!_accounts || api == null || token == null) return;
+    // Just signed in (or just checked): the sign-in is known to be good.
+    final last = _lastSessionCheck;
+    if (unlessRecent &&
+        last != null &&
+        DateTime.now().difference(last) < const Duration(minutes: 1)) {
+      return;
+    }
     _lastSessionCheck = DateTime.now();
     try {
       final user = await api.userSession(token);

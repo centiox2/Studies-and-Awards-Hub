@@ -280,16 +280,23 @@ class ReportsChangedNotifier extends Notifier<int> {
   void bump() => state++;
 }
 
+/// Who is signed in and may open Daily reports (their id), else null. Only
+/// this, so a refreshed record for the same person reloads nothing.
+final _reportsPerson = Provider<int?>((ref) {
+  final user = ref.watch(currentUserProvider);
+  return user == null || !user.mayOpen('dailyReports') ? null : user.id;
+});
+
 /// Whether daily reports can be asked for now: accounts on, someone signed
 /// in, and the connection up. The signed-in id, else null.
 int? _reportsUser(Ref ref) {
   if (!ref.watch(accountsEnabledProvider)) return null;
-  final user = ref.watch(currentUserProvider);
-  if (user == null || !user.mayOpen('dailyReports')) return null;
+  final me = ref.watch(_reportsPerson);
+  if (me == null) return null;
   if (!ref.watch(cloudSyncProvider.select((s) => s.phase == SyncPhase.live))) {
     return null;
   }
-  return user.id;
+  return me;
 }
 
 /// What the Daily reports page opens with, kept up to date in the
@@ -312,14 +319,14 @@ class ReportStartNotifier extends Notifier<ReportsStart?> {
 
   @override
   ReportsStart? build() {
+    // Not the tracker's local data: Daily reports lives online only, and a
+    // sync after signing in would load it all again for nothing.
     ref.watch(reportsChangedProvider);
-    ref.watch(dataVersionProvider);
-    final user = ref.watch(currentUserProvider);
-    if (user == null || !user.mayOpen('dailyReports')) {
+    final me = ref.watch(_reportsPerson);
+    if (me == null) {
       _seq++;
       return null;
     }
-    final me = user.id;
     final online = _reportsUser(ref);
     // The copy saved on this device first, then the latest.
     final current = stateOrNull;
@@ -335,8 +342,7 @@ class ReportStartNotifier extends Notifier<ReportsStart?> {
     try {
       final raw = (await SharedPreferences.getInstance()).getString(_key(me));
       if (!ref.mounted || raw == null || stateOrNull != null) return;
-      final user = ref.read(currentUserProvider);
-      if (user?.id != me || user?.mayOpen('dailyReports') != true) return;
+      if (ref.read(_reportsPerson) != me) return;
       final start = ReportsStart.fromJson(
         (jsonDecode(raw) as Map).cast<String, Object?>(),
       );
@@ -401,6 +407,29 @@ class ReportBadgeNotifier extends Notifier<ReportBadge?> {
     } catch (_) {
       // Offline for a moment: keep the last counts.
     }
+  }
+}
+
+/// The newest notifications. Whoever asks at the same moment (the bell's
+/// pop-up, the side panel, the list) shares one request.
+final reportNotificationsProvider = Provider<ReportNotificationsLoader>(
+  ReportNotificationsLoader.new,
+);
+
+class ReportNotificationsLoader {
+  ReportNotificationsLoader(this._ref);
+  final Ref _ref;
+  Future<List<ReportNotification>>? _loading;
+
+  Future<List<ReportNotification>> load() {
+    final now = _loading;
+    if (now != null) return now;
+    final next = _ref.read(dailyReportsProvider).notifications();
+    _loading = next;
+    next.then((_) {}, onError: (_) {}).whenComplete(() {
+      if (identical(_loading, next)) _loading = null;
+    });
+    return next;
   }
 }
 
