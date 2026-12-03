@@ -37,6 +37,13 @@ class ApplicationsQuickView extends ConsumerWidget {
 
   static DateTime _day(DateTime t) => DateTime(t.year, t.month, t.day);
 
+  // The step dates, as functions that are the same object on every call
+  // (they key the day counts in [build]).
+  static DateTime? _docDate(Application a) => a.docDate;
+  static DateTime? _appDate(Application a) => a.appDate;
+  static DateTime? _offerDate(Application a) => a.offerDate;
+  static DateTime? _coeDate(Application a) => a.coeDate;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
@@ -49,8 +56,21 @@ class ApplicationsQuickView extends ConsumerWidget {
 
     // ---- Today ----
     bool on(DateTime? d, DateTime day) => d != null && _day(d) == day;
+    // Each step date counted by day in one pass over the applications (the
+    // tiles and the week table ask for dozens of counts).
+    final tallies = <DateTime? Function(Application), Map<DateTime, int>>{};
+    Map<DateTime, int> tally(DateTime? Function(Application) f) =>
+        tallies[f] ??= () {
+          final counts = <DateTime, int>{};
+          for (final a in apps) {
+            final d = f(a);
+            if (d == null) continue;
+            counts.update(_day(d), (n) => n + 1, ifAbsent: () => 1);
+          }
+          return counts;
+        }();
     int countOn(DateTime? Function(Application) f, DateTime day) =>
-        apps.where((a) => on(f(a), day)).length;
+        tally(f)[day] ?? 0;
     final uploadedToday = imports.any((i) => _day(i.at.toLocal()) == today);
     final todaysChanges = repo.changesOn(today);
     final notesToday = [
@@ -64,33 +84,31 @@ class ApplicationsQuickView extends ConsumerWidget {
     }.length;
 
     String weekCaption(DateTime? Function(Application) f) {
-      final n = apps.where((a) {
-        final d = f(a);
-        return d != null &&
-            !_day(d).isBefore(monday) &&
-            !_day(d).isAfter(today);
-      }).length;
+      var n = 0;
+      for (final MapEntry(key: d, value: count) in tally(f).entries) {
+        if (!d.isBefore(monday) && !d.isAfter(today)) n += count;
+      }
       return '$n this week';
     }
 
     final tiles = [
       KpiCard(
         label: 'Applications submitted',
-        value: '${countOn((a) => a.appDate, today)}',
+        value: '${countOn(_appDate, today)}',
         unit: 'today',
-        caption: weekCaption((a) => a.appDate),
+        caption: weekCaption(_appDate),
       ),
       KpiCard(
         label: 'Offer letters',
-        value: '${countOn((a) => a.offerDate, today)}',
+        value: '${countOn(_offerDate, today)}',
         unit: 'today',
-        caption: weekCaption((a) => a.offerDate),
+        caption: weekCaption(_offerDate),
       ),
       KpiCard(
         label: 'COEs issued',
-        value: '${countOn((a) => a.coeDate, today)}',
+        value: '${countOn(_coeDate, today)}',
         unit: 'today',
-        caption: weekCaption((a) => a.coeDate),
+        caption: weekCaption(_coeDate),
       ),
       KpiCard(
         label: 'Students updated',
@@ -194,10 +212,13 @@ class ApplicationsQuickView extends ConsumerWidget {
       )
         d,
     ];
-    int notesOn(DateTime day) => apps.fold(
-      0,
-      (n, a) => n + a.datedNotes.where((x) => x.$1 == day).length,
-    );
+    final notesByDay = <DateTime, int>{};
+    for (final a in apps) {
+      for (final (d, _) in a.datedNotes) {
+        notesByDay.update(d, (n) => n + 1, ifAbsent: () => 1);
+      }
+    }
+    int notesOn(DateTime day) => notesByDay[day] ?? 0;
     final weekPanel = AppPanel(
       title: 'This week',
       icon: Icons.date_range_outlined,
@@ -245,10 +266,10 @@ class ApplicationsQuickView extends ConsumerWidget {
                     ),
                   ),
                   for (final n in [
-                    countOn((a) => a.docDate, d),
-                    countOn((a) => a.appDate, d),
-                    countOn((a) => a.offerDate, d),
-                    countOn((a) => a.coeDate, d),
+                    countOn(_docDate, d),
+                    countOn(_appDate, d),
+                    countOn(_offerDate, d),
+                    countOn(_coeDate, d),
                     notesOn(d),
                   ])
                     Text(

@@ -51,12 +51,19 @@ class Application {
 
   /// The to-do lines that start with a date ("03/11/2026- Student to pay
   /// fee"), day first as the team writes them: what was noted when.
-  List<(DateTime, String)> get datedNotes {
+  /// Worked out once per application (the screens ask often).
+  List<(DateTime, String)> get datedNotes =>
+      _datedNotes[this] ??= List.unmodifiable(_readDatedNotes());
+
+  static final _datedNotes = Expando<List<(DateTime, String)>>();
+  static final _datedLine = RegExp(
+    r'^\s*(\d{1,2})[/.-](\d{1,2})[/.-](\d{4}|\d{2})\s*[-:–]?\s*(.*)$',
+  );
+
+  List<(DateTime, String)> _readDatedNotes() {
     final out = <(DateTime, String)>[];
     for (final line in todo.split('\n')) {
-      final m = RegExp(
-        r'^\s*(\d{1,2})[/.-](\d{1,2})[/.-](\d{4}|\d{2})\s*[-:–]?\s*(.*)$',
-      ).firstMatch(line);
+      final m = _datedLine.firstMatch(line);
       if (m == null) continue;
       final d = int.parse(m[1]!), mo = int.parse(m[2]!);
       var y = int.parse(m[3]!);
@@ -89,12 +96,16 @@ class Application {
   /// it sits in the line ("03/11/2026- Paid", "Called 5/11/26", "Paid on
   /// 4-11-2026"), day first as the team writes them, with the line it's on.
   /// The follow-up's lines come second in each pair: (date, line, followUp).
-  List<(DateTime, String, bool)> get noteDates => [
-    for (final line in todo.split('\n'))
-      for (final d in datesIn(line)) (d, line.trim(), false),
-    for (final line in followUp.split('\n'))
-      for (final d in datesIn(line)) (d, line.trim(), true),
-  ];
+  /// Worked out once per application.
+  List<(DateTime, String, bool)> get noteDates =>
+      _noteDates[this] ??= List.unmodifiable([
+        for (final line in todo.split('\n'))
+          for (final d in datesIn(line)) (d, line.trim(), false),
+        for (final line in followUp.split('\n'))
+          for (final d in datesIn(line)) (d, line.trim(), true),
+      ]);
+
+  static final _noteDates = Expando<List<(DateTime, String, bool)>>();
 
   static final _anyDate = RegExp(
     // Not inside a longer run of numbers ("1/2/3/4"); a dash or full stop
@@ -140,8 +151,21 @@ class Application {
         : null,
   );
 
-  static DateTime? _date(Object? v) =>
-      v is String && v.isNotEmpty ? DateTime.tryParse(v) : null;
+  static DateTime? _date(Object? v) {
+    if (v is! String || v.isEmpty) return null;
+    // Stored as "yyyy-MM-dd": read straight off, without the general parser
+    // (thousands are read each time the list loads).
+    if (v.length == 10 && v.codeUnitAt(4) == 45 && v.codeUnitAt(7) == 45) {
+      final y = int.tryParse(v.substring(0, 4));
+      final m = int.tryParse(v.substring(5, 7));
+      final d = int.tryParse(v.substring(8, 10));
+      if (y != null && m != null && d != null) {
+        final t = DateTime(y, m, d);
+        if (t.month == m && t.day == d) return t;
+      }
+    }
+    return DateTime.tryParse(v);
+  }
 }
 
 /// One upload of the CSV.
@@ -333,12 +357,25 @@ class ApplicationRepository {
 
   // ---- Reading -------------------------------------------------------------
 
-  List<Application> all() => [
-    for (final r in _db.raw.select(
-      'SELECT * FROM applications ORDER BY position, id;',
-    ))
-      Application.fromRow(r),
-  ];
+  /// Every application, in the file's order. Read from the database again
+  /// only after something in it changed: the screens ask on every rebuild,
+  /// and reading thousands of rows each time made them slow.
+  List<Application> all() {
+    final version = _db.raw.select('SELECT total_changes() AS n;').first['n'];
+    final cached = _allCache[_db];
+    if (cached != null && cached.$1 == version) return [...cached.$2];
+    final apps = [
+      for (final r in _db.raw.select(
+        'SELECT * FROM applications ORDER BY position, id;',
+      ))
+        Application.fromRow(r),
+    ];
+    // Not mid-transaction: what's read there could still be rolled back.
+    if (_db.raw.autocommit) _allCache[_db] = (version, apps);
+    return [...apps];
+  }
+
+  static final _allCache = Expando<(Object?, List<Application>)>();
 
   bool get isEmpty =>
       _db.raw.select('SELECT 1 FROM applications LIMIT 1;').isEmpty;
@@ -916,28 +953,35 @@ class ApplicationActivity {
     ApplicationChange? change,
   }) {
     final t = _d(today);
-    final found = <ApplicationActivity>[];
-    void add(DateTime? at, String what) {
+    // The newest so far; its words are only put together for the winner
+    // (this runs for every application on each Applications visit).
+    DateTime? best;
+    String Function()? bestWhat;
+    void add(DateTime? at, String Function() what) {
       if (at == null) return;
       final d = _d(at);
-      if (!d.isAfter(t)) found.add(ApplicationActivity(d, what));
+      if (d.isAfter(t)) return;
+      if (best == null || d.isAfter(best!)) {
+        best = d;
+        bestWhat = what;
+      }
     }
 
     // A recorded change says the most, so it's listed first and wins ties.
-    if (change != null) add(change.at, describe(change));
+    if (change != null) add(change.at, () => describe(change));
     for (final (d, line, follow) in a.noteDates) {
-      add(d, '${follow ? 'Follow-up' : 'To do'}: ${_oneLine(line)}');
+      add(d, () => '${follow ? 'Follow-up' : 'To do'}: ${_oneLine(line)}');
     }
-    add(a.coeDate, 'COE / CAS issued');
-    add(a.offerDate, 'Offer letter received');
-    add(a.appDate, 'Application submitted');
-    add(a.docDate, 'Documents submitted');
+    add(a.coeDate, () => 'COE / CAS issued');
+    add(a.offerDate, () => 'Offer letter received');
+    add(a.appDate, () => 'Application submitted');
+    add(a.docDate, () => 'Documents submitted');
     // Last, so anything more telling on the same day wins: nothing is known
     // from before an application came into the tracker, so it's never
     // counted as waiting longer than that.
-    add(a.updatedAt, 'No change since it came into the tracker');
-    if (found.isEmpty) return null;
-    return found.reduce((x, y) => y.day.isAfter(x.day) ? y : x);
+    add(a.updatedAt, () => 'No change since it came into the tracker');
+    final day = best;
+    return day == null ? null : ApplicationActivity(day, bestWhat!());
   }
 
   /// A change in words.
