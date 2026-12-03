@@ -38,13 +38,9 @@ class DailyReportsScreen extends ConsumerStatefulWidget {
 
 enum _Tab { day, sent, review, team }
 
-/// The page's content stays this wide at most, so lines are easy to read.
-const double _pageWidth = 880;
-
-/// The side panel shows when there's room for it beside the content.
-const double _panelGap = 24;
-const double _panelMin = 300;
-const double _panelMax = 420;
+/// From this content width the side panel sits beside the page (two
+/// thirds and one third, as on the Overview); narrower, there's no panel.
+const double _panelFrom = 1000;
 
 class _DailyReportsScreenState extends ConsumerState<DailyReportsScreen> {
   _Tab? _tab;
@@ -209,10 +205,7 @@ class _DailyReportsScreenState extends ConsumerState<DailyReportsScreen> {
           0.0,
           Dt.contentMaxWidth,
         );
-        final room = frame - _pageWidth - _panelGap;
-        final panelWidth = phone || room < _panelMin
-            ? 0.0
-            : room.clamp(_panelMin, _panelMax).toDouble();
+        final withPanel = !phone && frame >= _panelFrom;
         final showSearch = _searchOpen || _query.isNotEmpty;
         final searchField = TextField(
           key: const ValueKey('task-search'),
@@ -260,58 +253,53 @@ class _DailyReportsScreenState extends ConsumerState<DailyReportsScreen> {
           child: SingleChildScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
             padding: EdgeInsets.fromLTRB(pad, 4, pad, 48),
-            // Lined up with the page title above, at a readable width.
+            // Full width under the page title, as on the app's other pages.
             child: _Frame(
-              child: _WithPanel(
-                width: panelWidth,
-                panel: panelWidth == 0
-                    ? null
-                    : ReportSidePanel(
-                        start: start,
-                        toReview: waiting,
-                        onOpen: (t) => _openTask(context, ref, meta, t),
-                        onReview: () => setState(() {
-                          _tab = _Tab.review;
-                          if (_query.isNotEmpty || _searchOpen) {
-                            _searchDebounce?.cancel();
-                            _search.clear();
-                            _query = '';
-                            _searchOpen = false;
-                          }
-                        }),
-                      ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    UnderlineTabs<_Tab>(
-                      key: const ValueKey('reports-tab'),
-                      wrapTabs: phone,
-                      tabs: tabs,
-                      selected: tab,
-                      trailing: tools,
-                      segmentedWithTrailing: true,
-                      onChanged: (v) => setState(() => _tab = v),
-                    ),
-                    if (showSearch) ...[
-                      const SizedBox(height: 12),
-                      searchField,
-                    ],
-                    const SizedBox(height: 20),
-                    if (_query.isNotEmpty)
-                      _SearchResults(meta: meta, query: _query)
-                    else
-                      switch (tab) {
-                        _Tab.day => _YourDay(
-                          start: start,
-                          phone: phone,
-                          addFocus: _addFocus,
-                        ),
-                        _Tab.sent => _SentTab(start: start),
-                        _Tab.review => _ReviewTab(meta: meta),
-                        _Tab.team => _TeamTab(meta: meta, phone: phone),
-                      },
-                  ],
-                ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  UnderlineTabs<_Tab>(
+                    key: const ValueKey('reports-tab'),
+                    wrapTabs: phone,
+                    tabs: tabs,
+                    selected: tab,
+                    trailing: tools,
+                    segmentedWithTrailing: true,
+                    onChanged: (v) => setState(() => _tab = v),
+                  ),
+                  if (showSearch) ...[const SizedBox(height: 12), searchField],
+                  const SizedBox(height: 20),
+                  _WithPanel(
+                    panel: !withPanel
+                        ? null
+                        : ReportSidePanel(
+                            start: start,
+                            toReview: waiting,
+                            onOpen: (t) => _openTask(context, ref, meta, t),
+                            onReview: () => setState(() {
+                              _tab = _Tab.review;
+                              if (_query.isNotEmpty || _searchOpen) {
+                                _searchDebounce?.cancel();
+                                _search.clear();
+                                _query = '';
+                                _searchOpen = false;
+                              }
+                            }),
+                          ),
+                    child: _query.isNotEmpty
+                        ? _SearchResults(meta: meta, query: _query)
+                        : switch (tab) {
+                            _Tab.day => _YourDay(
+                              start: start,
+                              phone: phone,
+                              addFocus: _addFocus,
+                            ),
+                            _Tab.sent => _SentTab(start: start),
+                            _Tab.review => _ReviewTab(meta: meta),
+                            _Tab.team => _TeamTab(meta: meta, phone: phone),
+                          },
+                  ),
+                ],
               ),
             ),
           ),
@@ -321,40 +309,29 @@ class _DailyReportsScreenState extends ConsumerState<DailyReportsScreen> {
   }
 }
 
-/// The page's content at its readable width, with the side panel beside
-/// it when there's room ([width] > 0).
+/// The page, with the side panel on its right when there's room: two
+/// thirds and one third, as the Overview's main and side cards.
 class _WithPanel extends StatelessWidget {
-  const _WithPanel({
-    required this.child,
-    required this.width,
-    required this.panel,
-  });
+  const _WithPanel({required this.child, required this.panel});
 
   final Widget child;
-  final double width;
   final Widget? panel;
 
   @override
   Widget build(BuildContext context) {
-    final content = ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: _pageWidth),
-      child: child,
-    );
-    if (panel == null || width == 0) return content;
+    if (panel == null) return child;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
       children: [
-        SizedBox(width: _pageWidth, child: child),
-        const SizedBox(width: _panelGap),
-        SizedBox(width: width, child: panel),
+        Expanded(flex: 2, child: child),
+        const SizedBox(width: Dt.gap),
+        Expanded(child: panel!),
       ],
     );
   }
 }
 
-/// Where the page's header is (centred at the app's widest), with the
-/// content on its left under the title.
+/// Where the page's header is (centred at the app's widest).
 class _Frame extends StatelessWidget {
   const _Frame({required this.child});
   final Widget child;
@@ -387,7 +364,7 @@ class _Skeleton extends StatelessWidget {
     final pad = clarityHPad(context);
     return _Frame(
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: _pageWidth),
+        constraints: const BoxConstraints(maxWidth: 880),
         child: Padding(
           key: const ValueKey('reports-skeleton'),
           padding: EdgeInsets.fromLTRB(pad, 16, pad, 16),
@@ -1969,11 +1946,33 @@ class _TeamTabState extends ConsumerState<_TeamTab> {
         if (_departmentId == null || p.departmentId == _departmentId) p,
     ];
 
-    final periodPills = FilterPills<_Period>(
-      keyPrefix: 'period',
-      options: [for (final p in _Period.values) (p, p.label)],
-      selected: _period,
-      onChanged: _setPeriod,
+    // The period picker the Reports page uses.
+    final periodPills = Align(
+      alignment: Alignment.centerLeft,
+      child: SegmentedButton<_Period>(
+        segments: [
+          for (final p in _Period.values)
+            ButtonSegment(
+              value: p,
+              label: Text(p.label, key: ValueKey('period-${p.name}')),
+            ),
+        ],
+        selected: {_period},
+        showSelectedIcon: false,
+        expandedInsets: widget.phone ? EdgeInsets.zero : null,
+        style: widget.phone ? Dt.phoneSegments : null,
+        // Tapping Dates… again picks other dates; the others stay chosen.
+        emptySelectionAllowed: true,
+        onSelectionChanged: (s) {
+          if (s.isNotEmpty) {
+            _setPeriod(s.first);
+          } else if (_period == _Period.custom) {
+            _setPeriod(_Period.custom);
+          } else {
+            setState(() {});
+          }
+        },
+      ),
     );
     final dropdowns = [
       if (meta.scope == ReportScope.all)
@@ -2011,10 +2010,11 @@ class _TeamTabState extends ConsumerState<_TeamTab> {
       runSpacing: 8,
       children: [
         if (meta.canAssign)
-          OutlinedButton(
+          OutlinedButton.icon(
             key: const ValueKey('assign-task'),
             onPressed: _assign,
-            child: const Text('Assign a task'),
+            icon: const Icon(Icons.add, size: 16),
+            label: const Text('Assign a task'),
           ),
         MenuAnchor(
           menuChildren: [
@@ -2031,19 +2031,20 @@ class _TeamTabState extends ConsumerState<_TeamTab> {
               child: const Text('Excel (.xlsx)'),
             ),
           ],
-          builder: (context, controller, _) => OutlinedButton(
+          builder: (context, controller, _) => OutlinedButton.icon(
             key: const ValueKey('export-report'),
             onPressed: summary == null || _exporting
                 ? null
                 : () => controller.isOpen
                       ? controller.close()
                       : controller.open(),
-            child: _exporting
+            icon: _exporting
                 ? const SizedBox.square(
                     dimension: 14,
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
-                : const Text('Export'),
+                : const Icon(Icons.download, size: 16),
+            label: const Text('Export'),
           ),
         ),
       ],
