@@ -7,7 +7,7 @@ import 'package:flutter/foundation.dart'
 /// pubspec.yaml (a test checks), so Settings, the "What's new" window and
 /// the installers all say the same.
 abstract final class AppInfo {
-  static const version = '1.9.20';
+  static const version = '2.0.0';
 
   /// Show "What's new" after an update (the real app only; tests leave it
   /// off so it never covers the screen under test).
@@ -39,6 +39,14 @@ abstract final class AppInfo {
 
   /// Newest first.
   static const releases = <Release>[
+    Release('2.0.0', 'December 2026', [
+      'Daily reports is rebuilt: Your day, Sent for review, To review and Team, with each task opening in a side panel.',
+      'Reviewers approve in one tap or return work with a comment; returned work comes back with Send again.',
+      'On wide screens a side panel shows what needs you, what is due, your week and the newest notifications.',
+      'The Overview gains staff, destination, workload and news cards, and the Quick view now lives there.',
+      'A News tab with an in-app reader, breaking-news highlights and a daily AI brief.',
+      'The database and backups on this device are encrypted, and visited pages stay open for instant switching.',
+    ]),
     Release('1.9.20', 'November 2026', [
       'Navigation, headers and tabs share a clearer look in light and dark mode.',
       'Overview metrics use the same colours as their charts and support keyboard activation.',
