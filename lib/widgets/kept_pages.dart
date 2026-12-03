@@ -35,8 +35,9 @@ class KeptPages<T extends Object> extends StatefulWidget {
     super.key,
     required this.current,
     required this.builder,
-    this.keep = 4,
+    this.keep = 8,
     this.allowed,
+    this.keepRunning = const {},
   });
 
   final T current;
@@ -47,6 +48,12 @@ class KeptPages<T extends Object> extends StatefulWidget {
 
   /// Pages no longer in this list are dropped at once.
   final Iterable<T>? allowed;
+
+  /// Pages that aren't paused while hidden. Pausing and resuming rebuilds
+  /// every text field on a page (each follows [TickerMode] for its
+  /// cursor), which on a grid of editors costs more than letting the
+  /// hidden page keep up with changes.
+  final Set<T> keepRunning;
 
   @override
   State<KeptPages<T>> createState() => _KeptPagesState<T>();
@@ -147,7 +154,7 @@ class _KeptPagesState<T extends Object> extends State<KeptPages<T>>
   Widget _wrap(T page, bool active) => Offstage(
     offstage: !active,
     child: TickerMode(
-      enabled: active,
+      enabled: active || widget.keepRunning.contains(page),
       child: ExcludeFocus(
         excluding: !active,
         child: PageActivity(
