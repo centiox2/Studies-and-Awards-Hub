@@ -73,10 +73,9 @@ jobs:
           WINDOWS_CERT_PFX_BASE64: ${{ secrets.WINDOWS_CERT_PFX_BASE64 }}
           WINDOWS_CERT_PASSWORD: ${{ secrets.WINDOWS_CERT_PASSWORD }}
         run: |
+          # Until a certificate is added, every build (main included, by the
+          # owner's choice) is unsigned: Windows SmartScreen warns on install.
           if (-not $env:WINDOWS_CERT_PFX_BASE64 -or -not $env:WINDOWS_CERT_PASSWORD) {
-            if ($env:GITHUB_REF -eq "refs/heads/main") {
-              throw "Production installers require a Windows signing certificate."
-            }
             Write-Output "::warning::No Windows code-signing certificate in the secrets (WINDOWS_CERT_PFX_BASE64, WINDOWS_CERT_PASSWORD): the app and installer are not signed."
             exit 0
           }
@@ -167,7 +166,7 @@ jobs:
           gh release create installer-latest installer/Output/SAHubSetup.exe `
             --target "$env:GITHUB_SHA" `
             --title "S&A Hub for Windows $version ($short)" `
-            --notes "Windows installer built from $env:GITHUB_REF_NAME at $short. Download SAHubSetup.exe and run it; it upgrades an existing install in place." `
+            --notes "Windows installer built from $env:GITHUB_REF_NAME at $short. Download SAHubSetup.exe and run it; it upgrades an existing install in place.$(if (-not $env:SIGN_THUMB) { ' This installer is not code-signed, so Windows may warn before it runs: choose More info, then Run anyway.' })" `
             --latest
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
