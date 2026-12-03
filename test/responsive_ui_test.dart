@@ -58,6 +58,34 @@ void _seed(AppDatabase db) {
       .add(today, 1250000, note: 'M-Pesa · Brian Sample · UK123ABCDEFG');
 }
 
+/// The online calls the Daily reports side panel makes: two
+/// notifications; anything else is offline, as before.
+Future<Object?> _reportCalls(String name, [Map<String, Object?>? p]) async {
+  if (name != 'report_notifications') throw Exception('offline');
+  final now = DateTime.now().toUtc();
+  return [
+    {
+      'id': 2,
+      'kind': 'returned',
+      'created_at': now.subtract(const Duration(minutes: 40)).toIso8601String(),
+      'report_id': 5,
+      'body': 'Add the passport expiry date',
+      'read': false,
+      'actor_name': 'Ellis',
+      'task': 'Update student file for Grace Otieno',
+    },
+    {
+      'id': 1,
+      'kind': 'assigned',
+      'created_at': now.subtract(const Duration(hours: 3)).toIso8601String(),
+      'report_id': 4,
+      'read': true,
+      'actor_name': 'Ellis',
+      'task': 'Prepare visa checklist for Brian Sample',
+    },
+  ];
+}
+
 ReportsStart _reports() {
   final today = DateUtils.dateOnly(DateTime.now());
   return ReportsStart(
@@ -285,6 +313,9 @@ void main() {
                     name == 'settings-ai',
               ),
               reportViewProvider.overrideWithValue(_reports()),
+              dailyReportsProvider.overrideWithValue(
+                DailyReportsService(_reportCalls),
+              ),
               aiSummaryAccessProvider.overrideWith((ref) async => true),
               aiSummariesProvider.overrideWith(
                 (ref) async => templateFixture(),

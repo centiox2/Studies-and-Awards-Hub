@@ -25,7 +25,12 @@ Future<bool> showReportDetails(
   if (phone) {
     return await Navigator.of(context).push<bool>(
           MaterialPageRoute(
-            builder: (_) => _TaskDetail(meta: meta, task: report, page: true),
+            builder: (_) => _TaskDetail(
+              key: const ValueKey('task-detail'),
+              meta: meta,
+              task: report,
+              page: true,
+            ),
           ),
         ) ??
         false;
@@ -38,7 +43,12 @@ Future<bool> showReportDetails(
         transitionDuration: const Duration(milliseconds: 180),
         pageBuilder: (_, _, _) => Align(
           alignment: Alignment.centerRight,
-          child: _TaskDetail(meta: meta, task: report, page: false),
+          child: _TaskDetail(
+            key: const ValueKey('task-detail'),
+            meta: meta,
+            task: report,
+            page: false,
+          ),
         ),
         transitionBuilder: (_, animation, _, child) => SlideTransition(
           position: Tween(begin: const Offset(0.15, 0), end: Offset.zero)
@@ -65,6 +75,7 @@ final _longDay = DateFormat('EEE d MMM y');
 
 class _TaskDetail extends ConsumerStatefulWidget {
   const _TaskDetail({
+    super.key,
     required this.meta,
     required this.task,
     required this.page,

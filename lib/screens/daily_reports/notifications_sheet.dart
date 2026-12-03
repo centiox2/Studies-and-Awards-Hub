@@ -124,6 +124,21 @@ Future<void> showReportNotifications(BuildContext context, WidgetRef ref) {
   );
 }
 
+/// The task a notification is about, as it is now; null when it was
+/// deleted or can no longer be seen. Usually it comes with the
+/// notification, so it opens at once.
+Future<ActivityReport?> notificationTask(
+  DailyReportsService service,
+  ReportNotification n,
+) async {
+  final id = n.reportId;
+  if (id == null) return null;
+  if (n.report case final task?) return task;
+  if (n.task.isEmpty) return null;
+  final found = await service.list(ReportFilter(search: '#$id', limit: 1));
+  return found.where((t) => t.id == id).firstOrNull;
+}
+
 class _Notifications extends ConsumerStatefulWidget {
   const _Notifications({required this.sheet});
   final bool sheet;
@@ -195,14 +210,7 @@ class _NotificationsState extends ConsumerState<_Notifications> {
     try {
       final start = ref.read(reportStartProvider);
       final meta = start?.meta ?? await service.meta();
-      // The task comes with the notification, so it opens at once.
-      var task = n.report;
-      if (task == null && n.task.isNotEmpty) {
-        final found = await service.list(
-          ReportFilter(search: '#$id', limit: 1),
-        );
-        task = found.where((t) => t.id == id).firstOrNull;
-      }
+      final task = await notificationTask(service, n);
       if (!mounted) return;
       if (task == null) {
         reportSnack(messenger, 'That task has been deleted.');
@@ -254,6 +262,7 @@ class _NotificationsState extends ConsumerState<_Notifications> {
             itemBuilder: (context, i) => _item(theme, c, items[i]),
           );
     final body = Column(
+      key: const ValueKey('notifications-list'),
       mainAxisSize: widget.sheet ? MainAxisSize.max : MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [

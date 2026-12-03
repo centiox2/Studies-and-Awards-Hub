@@ -16,6 +16,7 @@ import '../../widgets/kept_pages.dart';
 import 'add_box.dart';
 import 'report_editor.dart';
 import 'report_ui.dart';
+import 'side_panel.dart';
 import 'task_detail.dart';
 import 'wrap_up.dart';
 
@@ -39,6 +40,11 @@ enum _Tab { day, sent, review, team }
 
 /// The page's content stays this wide at most, so lines are easy to read.
 const double _pageWidth = 880;
+
+/// The side panel shows when there's room for it beside the content.
+const double _panelGap = 24;
+const double _panelMin = 300;
+const double _panelMax = 420;
 
 class _DailyReportsScreenState extends ConsumerState<DailyReportsScreen> {
   _Tab? _tab;
@@ -199,6 +205,14 @@ class _DailyReportsScreenState extends ConsumerState<DailyReportsScreen> {
         var tab = _tab ?? _firstTab(meta);
         if (!tabs.any((t) => t.$1 == tab)) tab = _Tab.day;
         final pad = clarityHPad(context);
+        final frame = (viewport.maxWidth - pad * 2).clamp(
+          0.0,
+          Dt.contentMaxWidth,
+        );
+        final room = frame - _pageWidth - _panelGap;
+        final panelWidth = phone || room < _panelMin
+            ? 0.0
+            : room.clamp(_panelMin, _panelMax).toDouble();
         final showSearch = _searchOpen || _query.isNotEmpty;
         final searchField = TextField(
           key: const ValueKey('task-search'),
@@ -248,8 +262,24 @@ class _DailyReportsScreenState extends ConsumerState<DailyReportsScreen> {
             padding: EdgeInsets.fromLTRB(pad, 4, pad, 48),
             // Lined up with the page title above, at a readable width.
             child: _Frame(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: _pageWidth),
+              child: _WithPanel(
+                width: panelWidth,
+                panel: panelWidth == 0
+                    ? null
+                    : ReportSidePanel(
+                        start: start,
+                        toReview: waiting,
+                        onOpen: (t) => _openTask(context, ref, meta, t),
+                        onReview: () => setState(() {
+                          _tab = _Tab.review;
+                          if (_query.isNotEmpty || _searchOpen) {
+                            _searchDebounce?.cancel();
+                            _search.clear();
+                            _query = '';
+                            _searchOpen = false;
+                          }
+                        }),
+                      ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -287,6 +317,38 @@ class _DailyReportsScreenState extends ConsumerState<DailyReportsScreen> {
           ),
         );
       },
+    );
+  }
+}
+
+/// The page's content at its readable width, with the side panel beside
+/// it when there's room ([width] > 0).
+class _WithPanel extends StatelessWidget {
+  const _WithPanel({
+    required this.child,
+    required this.width,
+    required this.panel,
+  });
+
+  final Widget child;
+  final double width;
+  final Widget? panel;
+
+  @override
+  Widget build(BuildContext context) {
+    final content = ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: _pageWidth),
+      child: child,
+    );
+    if (panel == null || width == 0) return content;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        SizedBox(width: _pageWidth, child: child),
+        const SizedBox(width: _panelGap),
+        SizedBox(width: width, child: panel),
+      ],
     );
   }
 }
