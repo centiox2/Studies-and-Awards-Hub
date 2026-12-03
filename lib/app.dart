@@ -500,6 +500,10 @@ class _HomeShellState extends ConsumerState<HomeShell> {
         if (canEdit && !narrow) newWeek(),
       ],
       AppTab.history => [if (canEdit) newWeek()],
+      // Desktop only: narrower windows have the bell in the top bar.
+      AppTab.dailyReports when MediaQuery.sizeOf(context).width >= 1050 => [
+        const ReportBell(labelled: true),
+      ],
       AppTab.revenue when !narrow => [
         OutlinedButton.icon(
           key: const ValueKey('header-change-log'),

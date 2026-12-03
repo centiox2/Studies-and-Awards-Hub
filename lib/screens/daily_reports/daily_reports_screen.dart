@@ -12,22 +12,22 @@ import '../../services/export_actions.dart';
 import '../../state/app_state.dart';
 import '../../widgets/clarity.dart';
 import '../../widgets/empty_state.dart';
-import '../../widgets/panels.dart';
 import '../../widgets/kept_pages.dart';
-import 'notifications_sheet.dart';
+import 'add_box.dart';
 import 'report_editor.dart';
-import 'task_composer.dart';
+import 'report_ui.dart';
+import 'task_detail.dart';
 import 'wrap_up.dart';
 
 /// Daily reports, as tasks.
 ///
-/// - My tasks: your to-do list. Add what you're going to do or are doing,
-///   with a status your manager sees; submit each when it's done.
-/// - My submissions: what you've submitted, by day, and how it was reviewed.
-/// - Review (heads, managers, admins, the director, and anyone who
+/// - Your day: add work, see your open tasks with one main action each
+///   (Mark done), what came back to you, and what you sent today.
+/// - Sent for review: what you've sent over the last 60 days, by day.
+/// - To review (heads, managers, admins, the director, and anyone who
 ///   assigned work): approve submitted work or return it with a comment.
-/// - Team (the same people): everyone's tasks, who has reported, figures,
-///   assigning tasks and exports.
+/// - Team (the same people): figures, who has reported, department totals,
+///   everyone's tasks, assigning and exports.
 class DailyReportsScreen extends ConsumerStatefulWidget {
   const DailyReportsScreen({super.key});
 
@@ -35,12 +35,16 @@ class DailyReportsScreen extends ConsumerStatefulWidget {
   ConsumerState<DailyReportsScreen> createState() => _DailyReportsScreenState();
 }
 
-enum _Tab { tasks, submissions, review, team }
+enum _Tab { day, sent, review, team }
+
+/// The page's content stays this wide at most, so lines are easy to read.
+const double _pageWidth = 880;
 
 class _DailyReportsScreenState extends ConsumerState<DailyReportsScreen> {
   _Tab? _tab;
   final _search = TextEditingController();
   final _searchFocus = FocusNode(debugLabel: 'task search');
+  final _addFocus = FocusNode(debugLabel: 'add a task');
   Timer? _searchDebounce;
   String _query = '';
 
@@ -100,18 +104,23 @@ class _DailyReportsScreenState extends ConsumerState<DailyReportsScreen> {
     _live?.cancel();
     _search.dispose();
     _searchFocus.dispose();
+    _addFocus.dispose();
     _searchDebounce?.cancel();
     super.dispose();
   }
 
-  /// N or the 4 pm reminder: My tasks, cursor in the quick line. /: the
-  /// search box.
+  /// N or the 4 pm reminder: Your day, cursor in the add box. /: search.
   void _onFocusRequest(ReportFocus? f) {
     if (f == ReportFocus.quickLine) {
-      _tab = _Tab.tasks;
+      _tab = _Tab.day;
       _query = '';
       _search.clear();
       _searchOpen = false;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        _addFocus.requestFocus();
+        ref.read(reportFocusProvider.notifier).done();
+      });
     } else if (f == ReportFocus.search) {
       _searchOpen = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -123,7 +132,7 @@ class _DailyReportsScreenState extends ConsumerState<DailyReportsScreen> {
   }
 
   static _Tab _firstTab(ReportsMeta meta) =>
-      meta.seesOthers && meta.myDepartmentId == null ? _Tab.team : _Tab.tasks;
+      meta.seesOthers && meta.myDepartmentId == null ? _Tab.team : _Tab.day;
 
   void _onSearch(String text) {
     _searchDebounce?.cancel();
@@ -146,8 +155,8 @@ class _DailyReportsScreenState extends ConsumerState<DailyReportsScreen> {
         _snack(context, 'Something saved offline couldn’t be sent: $why');
       }
     });
-    // Something changed elsewhere (work submitted for review, a task
-    // returned or assigned): reload what's shown.
+    // Something changed elsewhere (work sent for review, a task returned
+    // or assigned): reload what's shown.
     ref.listen(reportBadgeProvider, (before, after) {
       if (before == null || after == null) return;
       if (before.toReview != after.toReview || after.unread > before.unread) {
@@ -170,28 +179,27 @@ class _DailyReportsScreenState extends ConsumerState<DailyReportsScreen> {
       return const _Skeleton();
     }
     final meta = start.meta;
-    final theme = Theme.of(context);
-    final c = Clarity.of(theme);
-    final tabs = <(_Tab, String)>[
-      (
-        _Tab.tasks,
-        'My tasks${start.tasks.isEmpty ? '' : ' (${start.tasks.length})'}',
-      ),
-      (_Tab.submissions, 'My submissions'),
-      if (meta.reviews)
-        (
-          _Tab.review,
-          'Review${(badge?.toReview ?? 0) == 0 ? '' : ' (${badge!.toReview})'}',
-        ),
-      if (meta.seesOthers) (_Tab.team, 'Team'),
-    ];
-    var tab = _tab ?? _firstTab(meta);
-    if (!tabs.any((t) => t.$1 == tab)) tab = _Tab.tasks;
 
     return LayoutBuilder(
       builder: (context, viewport) {
         final phone = viewport.maxWidth < 600;
+        final waiting = badge?.toReview ?? 0;
+        final tabs = <(_Tab, String)>[
+          (_Tab.day, 'Your day'),
+          (_Tab.sent, phone ? 'Sent' : 'Sent for review'),
+          if (meta.reviews)
+            (
+              _Tab.review,
+              phone
+                  ? 'Review${waiting == 0 ? '' : ' $waiting'}'
+                  : 'To review${waiting == 0 ? '' : ' ($waiting)'}',
+            ),
+          if (meta.seesOthers) (_Tab.team, 'Team'),
+        ];
+        var tab = _tab ?? _firstTab(meta);
+        if (!tabs.any((t) => t.$1 == tab)) tab = _Tab.day;
         final pad = clarityHPad(context);
+        final showSearch = _searchOpen || _query.isNotEmpty;
         final searchField = TextField(
           key: const ValueKey('task-search'),
           controller: _search,
@@ -204,7 +212,7 @@ class _DailyReportsScreenState extends ConsumerState<DailyReportsScreen> {
           decoration: InputDecoration(
             isDense: true,
             prefixIcon: const Icon(Icons.search, size: 18),
-            hintText: 'Words, a name or #123',
+            hintText: 'Search tasks: words, a name or #123',
             suffixIcon: IconButton(
               key: const ValueKey('search-close'),
               tooltip: 'Close search',
@@ -213,84 +221,62 @@ class _DailyReportsScreenState extends ConsumerState<DailyReportsScreen> {
             ),
           ),
         );
-        final searchButton = IconButton(
-          key: const ValueKey('search-open'),
-          tooltip: 'Search tasks (/)',
-          onPressed: _openSearch,
-          icon: const Icon(Icons.search, size: 20),
+        final tools = Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (!showSearch)
+              IconButton(
+                key: const ValueKey('search-open'),
+                tooltip: 'Search tasks (/)',
+                onPressed: _openSearch,
+                icon: const Icon(Icons.search, size: 20),
+              ),
+            if (!phone)
+              IconButton(
+                key: const ValueKey('reports-refresh'),
+                tooltip: 'Refresh',
+                onPressed: () =>
+                    ref.read(reportStartProvider.notifier).refresh(),
+                icon: const Icon(Icons.refresh, size: 20),
+              ),
+          ],
         );
-        final showSearch = _searchOpen || _query.isNotEmpty;
         return RefreshIndicator(
           onRefresh: () => ref.read(reportStartProvider.notifier).refresh(),
           child: SingleChildScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: EdgeInsets.fromLTRB(pad, 14, pad, 28),
-            child: Center(
+            padding: EdgeInsets.fromLTRB(pad, 4, pad, 48),
+            // Lined up with the page title above, at a readable width.
+            child: _Frame(
               child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: Dt.contentMaxWidth),
+                constraints: const BoxConstraints(maxWidth: _pageWidth),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Row(
-                      children: [
-                        Icon(
-                          Icons.apartment_outlined,
-                          size: 16,
-                          color: c.textMuted,
-                        ),
-                        const SizedBox(width: 6),
-                        Expanded(
-                          child: Text(
-                            [
-                              meta.myName,
-                              meta.myDepartment?.name ??
-                                  (meta.seesOthers
-                                      ? 'Every department'
-                                      : 'No department yet'),
-                            ].where((s) => s.isNotEmpty).join(' · '),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.bodyMedium?.copyWith(
-                              color: c.textMuted,
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                        ),
-                        if (!phone && showSearch) ...[
-                          SizedBox(width: 320, child: searchField),
-                          const SizedBox(width: 4),
-                        ] else if (!showSearch)
-                          searchButton,
-                        IconButton(
-                          key: const ValueKey('reports-refresh'),
-                          tooltip: 'Refresh',
-                          onPressed: () =>
-                              ref.read(reportStartProvider.notifier).refresh(),
-                          icon: const Icon(Icons.refresh, size: 20),
-                        ),
-                        // Phones have the bell in the top bar.
-                        if (!phone) const ReportBell(),
-                      ],
-                    ),
-                    if (phone && showSearch) ...[
-                      const SizedBox(height: 8),
-                      searchField,
-                    ],
-                    const SizedBox(height: 6),
                     UnderlineTabs<_Tab>(
                       key: const ValueKey('reports-tab'),
                       wrapTabs: phone,
                       tabs: tabs,
                       selected: tab,
+                      trailing: tools,
+                      segmentedWithTrailing: true,
                       onChanged: (v) => setState(() => _tab = v),
                     ),
-                    const SizedBox(height: 14),
+                    if (showSearch) ...[
+                      const SizedBox(height: 12),
+                      searchField,
+                    ],
+                    const SizedBox(height: 20),
                     if (_query.isNotEmpty)
                       _SearchResults(meta: meta, query: _query)
                     else
                       switch (tab) {
-                        _Tab.tasks => _MyTasks(start: start, phone: phone),
-                        _Tab.submissions => _MySubmissions(start: start),
+                        _Tab.day => _YourDay(
+                          start: start,
+                          phone: phone,
+                          addFocus: _addFocus,
+                        ),
+                        _Tab.sent => _SentTab(start: start),
                         _Tab.review => _ReviewTab(meta: meta),
                         _Tab.team => _TeamTab(meta: meta, phone: phone),
                       },
@@ -305,6 +291,21 @@ class _DailyReportsScreenState extends ConsumerState<DailyReportsScreen> {
   }
 }
 
+/// Where the page's header is (centred at the app's widest), with the
+/// content on its left under the title.
+class _Frame extends StatelessWidget {
+  const _Frame({required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: Dt.contentMaxWidth),
+      child: Align(alignment: Alignment.topLeft, child: child),
+    ),
+  );
+}
+
 /// Grey shapes where the page will be, while the first copy loads.
 class _Skeleton extends StatelessWidget {
   const _Skeleton();
@@ -315,27 +316,30 @@ class _Skeleton extends StatelessWidget {
     Widget box(double h, {double? w}) => Container(
       height: h,
       width: w,
-      margin: const EdgeInsets.only(bottom: 10),
+      margin: const EdgeInsets.only(bottom: 12),
       decoration: BoxDecoration(
         color: c.track,
         borderRadius: BorderRadius.circular(Dt.rMd),
       ),
     );
     final pad = clarityHPad(context);
-    return Padding(
-      key: const ValueKey('reports-skeleton'),
-      padding: EdgeInsets.fromLTRB(pad, 16, pad, 16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          box(18, w: 220),
-          box(34, w: 380),
-          const SizedBox(height: 8),
-          box(44),
-          box(84),
-          box(84),
-          box(84),
-        ],
+    return _Frame(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: _pageWidth),
+        child: Padding(
+          key: const ValueKey('reports-skeleton'),
+          padding: EdgeInsets.fromLTRB(pad, 16, pad, 16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              box(36, w: 380),
+              const SizedBox(height: 8),
+              box(56),
+              box(72),
+              box(180),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -359,69 +363,103 @@ List<ActivityReport> _byUrgency(Iterable<ActivityReport> tasks) =>
       return (b.id ?? 0).compareTo(a.id ?? 0);
     });
 
+/// Blocked or overdue first, then by urgency and due date.
+List<ActivityReport> _openOrder(Iterable<ActivityReport> tasks, DateTime t) {
+  final sorted = _byUrgency(tasks);
+  bool first(ActivityReport x) =>
+      x.status == ReportStatus.blocked || x.isOverdue(t);
+  return [...sorted.where(first), ...sorted.where((x) => !first(x))];
+}
+
 void _snack(BuildContext context, String text) =>
     reportSnack(ScaffoldMessenger.of(context), text);
 
-/// A titled group of task cards.
-class _Section extends StatelessWidget {
-  const _Section({
-    required this.title,
-    required this.children,
-    this.color,
-    this.icon,
-    this.trailing,
-    super.key,
-  });
-
-  final String title;
-  final List<Widget> children;
-  final Color? color;
-  final IconData? icon;
-  final Widget? trailing;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final c = Clarity.of(theme);
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 14),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8, left: 2),
-            child: Row(
-              children: [
-                if (icon != null) ...[
-                  Icon(icon, size: 16, color: color ?? c.textSecondary),
-                  const SizedBox(width: 6),
-                ],
-                Expanded(
-                  child: Text(
-                    title,
-                    style: theme.textTheme.titleSmall?.copyWith(
-                      color: color,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-                ?trailing,
-              ],
-            ),
-          ),
-          ...children,
-        ],
-      ),
-    );
+/// Who gave it to them ("Assigned by Ellis"), when someone did.
+String _assignedText(ActivityReport t, ReportsMeta meta) {
+  if (!t.isAssigned) return '';
+  if (t.assignedBy == meta.myId) {
+    return t.userId == meta.myId ? '' : 'Assigned by you';
   }
+  return 'Assigned by ${t.assignedByName.isEmpty ? 'a manager' : t.assignedByName}';
 }
 
-/// Opens a task; true when it changed.
-Future<bool> _openTask(
+/// Opens a task. One saved on this device only opens once it's sent;
+/// one refused online offers to discard it.
+Future<void> _openTask(
   BuildContext context,
+  WidgetRef ref,
   ReportsMeta meta,
-  ActivityReport task,
-) => showReportDetails(context, meta: meta, report: task);
+  ActivityReport t,
+) async {
+  if (!t.pending) {
+    await showReportDetails(context, meta: meta, report: t);
+    return;
+  }
+  final outbox = ref.read(reportOutboxProvider.notifier);
+  final why = outbox.refusals[t.id];
+  if (why == null) {
+    _snack(
+      context,
+      'Not sent yet. It opens once you’re back online and it has been sent.',
+    );
+    return;
+  }
+  final discard = await showDialog<bool>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: const Text('Not sent'),
+      content: Text(
+        '“${t.description}” couldn’t be saved online: $why\n\n'
+        'It stays on this device and is tried again with the others. '
+        'Discard it if it isn’t needed any more.',
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context, false),
+          child: const Text('Keep'),
+        ),
+        FilledButton(
+          key: const ValueKey('discard-queued'),
+          onPressed: () => Navigator.pop(context, true),
+          child: const Text('Discard'),
+        ),
+      ],
+    ),
+  );
+  if (discard == true && t.id != null) outbox.cancel(t.id!);
+}
+
+/// A row for a task in the team, search and review lists.
+Widget _taskRow(
+  BuildContext context,
+  WidgetRef ref,
+  ReportsMeta meta,
+  ActivityReport t, {
+  bool showPerson = true,
+}) {
+  final theme = Theme.of(context);
+  final today = meta.today;
+  return ReportRow(
+    tapKey: t.id == null ? null : ValueKey('report-${t.id}'),
+    leading: StatusTag.of(t, theme),
+    title: t.description,
+    urgency: t.urgency,
+    meta: [
+      if (showPerson && t.userId != meta.myId)
+        [t.userName, t.departmentName].where((s) => s.isNotEmpty).join(', '),
+      if (t.review == ReviewState.none)
+        dueText(t, today)
+      else
+        sentText(t, today),
+      _assignedText(t, meta),
+      if (t.status == ReportStatus.blocked && t.blocker.isNotEmpty)
+        'Blocked: ${t.blocker}',
+      countsText(t, meta.department(t.departmentId)),
+    ],
+    metaColor: t.isOverdue(today) ? negativeTag(theme).fg : null,
+    onTap: () => _openTask(context, ref, meta, t),
+  );
+}
 
 // --------------------------------------------------------------- Search ---
 
@@ -472,180 +510,70 @@ class _SearchResultsState extends ConsumerState<_SearchResults> {
     final results = _results;
     if (_error != null) return Text(describeReportError(_error!), style: muted);
     if (results == null) return const LinearProgressIndicator();
-    return _Section(
+    return Column(
       key: const ValueKey('search-results'),
-      title:
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ReportHeading(
           '${results.length} task${results.length == 1 ? '' : 's'} '
           'matching “${widget.query}”',
-      icon: Icons.search,
-      children: [
-        if (results.isEmpty)
-          Text(
+        ),
+        const SizedBox(height: 8),
+        ReportList(
+          empty: const ListEmpty(
             'Nothing matches. Try fewer words, a person’s name, or a task '
             'number like #12.',
-            style: muted,
           ),
-        for (final t in results)
-          TaskCard(
-            task: t,
-            meta: widget.meta,
-            showPerson: t.userId != widget.meta.myId,
-            onTap: () => _openTask(context, widget.meta, t),
-          ),
+          children: [
+            for (final t in results) _taskRow(context, ref, widget.meta, t),
+          ],
+        ),
       ],
     );
   }
 }
 
-// ------------------------------------------------------------- My tasks ---
+// ------------------------------------------------------------- Your day ---
 
-class _MyTasks extends ConsumerStatefulWidget {
-  const _MyTasks({required this.start, required this.phone});
+class _YourDay extends ConsumerStatefulWidget {
+  const _YourDay({
+    required this.start,
+    required this.phone,
+    required this.addFocus,
+  });
+
   final ReportsStart start;
   final bool phone;
+  final FocusNode addFocus;
 
   @override
-  ConsumerState<_MyTasks> createState() => _MyTasksState();
+  ConsumerState<_YourDay> createState() => _YourDayState();
 }
 
-class _MyTasksState extends ConsumerState<_MyTasks> {
-  final _quickFocus = FocusNode(debugLabel: 'quick line');
+class _YourDayState extends ConsumerState<_YourDay> {
+  ReportsMeta get meta => widget.start.meta;
 
-  /// The list itself: Esc in the quick line comes here, so N, / and the
+  /// The list itself: Esc in the add box comes here, so N, / and the
   /// arrow keys work.
   final _pageFocus = FocusNode(debugLabel: 'my tasks', skipTraversal: true);
 
-  /// One per card, for moving between them with the arrow keys.
-  final Map<int, FocusNode> _cardFocus = {};
-
-  ReportsMeta get meta => widget.start.meta;
-
-  @override
-  void initState() {
-    super.initState();
-    if (ref.read(reportFocusProvider) == ReportFocus.quickLine) {
-      _focusQuickLine();
-    }
-  }
+  /// One per row, for moving between them with the arrow keys.
+  final Map<int, FocusNode> _rowFocus = {};
 
   @override
   void dispose() {
-    _quickFocus.dispose();
     _pageFocus.dispose();
-    for (final f in _cardFocus.values) {
+    for (final f in _rowFocus.values) {
       f.dispose();
     }
     super.dispose();
   }
 
-  Future<void> _add(TaskMode? mode) async {
-    final actions = TaskActions(context, ref);
-    final saved = await showReportEditor(context, meta: meta, mode: mode);
-    if (saved != null && mounted) {
-      final o = (task: saved, queued: saved.pending);
-      saved.isSubmitted
-          ? actions.submitted(o, created: true)
-          : actions.added(o);
-    }
-  }
+  FocusNode _focusFor(ActivityReport t) =>
+      _rowFocus.putIfAbsent(t.id!, () => FocusNode(debugLabel: 'task ${t.id}'));
 
-  Future<void> _setStatus(ActivityReport t, ReportStatus s) async {
-    if (s == ReportStatus.blocked) {
-      // Needs to say what's blocking it.
-      await showReportEditor(
-        context,
-        meta: meta,
-        existing: t.withStatus(ReportStatus.blocked),
-      );
-      return;
-    }
-    await TaskActions(context, ref).setStatus(t, s);
-  }
-
-  Future<void> _tick(ActivityReport t) =>
-      finishTask(context, ref, meta: meta, task: t);
-
-  Future<void> _details(ActivityReport t) =>
-      finishTask(context, ref, meta: meta, task: t, details: true);
-
-  void _open(ActivityReport t) {
-    if (t.pending) {
-      final outbox = ref.read(reportOutboxProvider.notifier);
-      final why = outbox.refusals[t.id];
-      if (why == null) {
-        _snack(
-          context,
-          'This one is waiting to be sent. It opens once you’re back online.',
-        );
-        return;
-      }
-      // Refused online: kept here until the person decides.
-      showDialog<bool>(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: const Text('Not sent'),
-          content: Text(
-            '“${t.description}” couldn’t be saved online: $why\n\n'
-            'It stays on this device and is tried again with the others. '
-            'Discard it if it isn’t needed any more.',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: const Text('Keep'),
-            ),
-            FilledButton(
-              key: const ValueKey('discard-queued'),
-              onPressed: () => Navigator.pop(context, true),
-              child: const Text('Discard'),
-            ),
-          ],
-        ),
-      ).then((discard) {
-        if (discard == true && t.id != null) outbox.cancel(t.id!);
-      });
-      return;
-    }
-    _openTask(context, meta, t);
-  }
-
-  List<Widget> _actions(ActivityReport t) => [
-    if (t.status == ReportStatus.blocked)
-      OutlinedButton(
-        key: ValueKey('unblock-${t.id}'),
-        onPressed: () => _setStatus(t, ReportStatus.inProgress),
-        child: const Text('Unblock'),
-      ),
-    if (t.review == ReviewState.returned)
-      // What was sent is filled in already; change what was asked for.
-      FilledButton.tonalIcon(
-        key: ValueKey('submit-${t.id}'),
-        style: FilledButton.styleFrom(visualDensity: VisualDensity.compact),
-        onPressed: () => _details(t),
-        icon: const Icon(Icons.send, size: 16),
-        label: const Text('Resubmit'),
-      )
-    else
-      TextButton.icon(
-        key: ValueKey('submit-${t.id}'),
-        style: TextButton.styleFrom(
-          visualDensity: VisualDensity.compact,
-          padding: const EdgeInsets.symmetric(horizontal: 8),
-          textStyle: Theme.of(context).textTheme.labelMedium,
-        ),
-        onPressed: () => _details(t),
-        icon: const Icon(Icons.edit_note, size: 16),
-        label: const Text('Submit with details'),
-      ),
-  ];
-
-  FocusNode _focusFor(ActivityReport t) => _cardFocus.putIfAbsent(
-    t.id!,
-    () => FocusNode(debugLabel: 'task ${t.id}'),
-  );
-
-  /// Up / Down move between cards, Space ticks one, Enter opens it.
-  Widget _card(ActivityReport t, List<ActivityReport> order) {
+  /// Up / Down move between rows, Space marks one done, Enter opens it.
+  Widget _keys(ActivityReport t, List<ActivityReport> order, Widget row) {
     final node = _focusFor(t);
     return Focus(
       skipTraversal: true,
@@ -664,278 +592,531 @@ class _MyTasksState extends ConsumerState<_MyTasks> {
         if (key == LogicalKeyboardKey.arrowUp) {
           i > 0
               ? _focusFor(order[i - 1]).requestFocus()
-              : _quickFocus.requestFocus();
+              : widget.addFocus.requestFocus();
           return KeyEventResult.handled;
         }
         if (key == LogicalKeyboardKey.space && event is KeyDownEvent) {
-          if (!t.pending) _tick(t);
+          if (!(t.pending && t.isSubmitted)) _done(t);
           return KeyEventResult.handled;
         }
         return KeyEventResult.ignored;
       },
-      child: TaskCard(
-        task: t,
-        meta: meta,
-        focusNode: node,
-        onTap: () => _open(t),
-        // Its section says its state; ticking it finishes it.
-        inSection: true,
-        onTick: t.pending && t.isSubmitted ? null : () => _tick(t),
-        actions: t.pending ? const [] : _actions(t),
-      ),
+      child: row,
     );
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final c = Clarity.of(theme);
-    final muted = theme.textTheme.bodySmall?.copyWith(color: c.textMuted);
-    ref.listen(reportFocusProvider, (_, f) {
-      if (f == ReportFocus.quickLine) _focusQuickLine();
-    });
-    final tasks = widget.start.tasks;
-    final returned = _byUrgency(
-      tasks.where((t) => t.review == ReviewState.returned),
-    );
-    final rest = tasks.where((t) => t.review != ReviewState.returned);
-    final blocked = _byUrgency(
-      rest.where((t) => t.status == ReportStatus.blocked),
-    );
-    final doing = _byUrgency(
-      rest.where((t) => t.status == ReportStatus.inProgress),
-    );
-    final todo = _byUrgency(rest.where((t) => t.status == ReportStatus.toDo));
-    final order = [...returned, ...blocked, ...doing, ...todo];
-    final today = meta.today;
-    final doneToday = widget.start.submissions
-        .where((s) => s.date == today)
-        .toList();
-    final needsReport = meta.myDepartmentId != null;
-    // Finished work saved offline, not sent yet.
-    final waiting = widget.start.submissions.where((s) => s.pending).toList();
-    final submittedToday = doneToday.where((s) => !s.pending).toList();
-    final quickAdd = TaskComposer(
+  Future<void> _more(String typed) async {
+    final actions = TaskActions(context, ref);
+    final saved = await showReportEditor(
+      context,
       meta: meta,
-      inputFocus: _quickFocus,
-      onDown: order.isEmpty
-          ? null
-          : () => _focusFor(order.first).requestFocus(),
-      onEscape: _pageFocus.requestFocus,
+      title: typed.isEmpty ? null : typed,
     );
-
-    final buttons = Wrap(
-      spacing: 8,
-      runSpacing: 8,
-      children: [
-        OutlinedButton.icon(
-          key: const ValueKey('add-activity'),
-          onPressed: () => _add(null),
-          icon: const Icon(Icons.edit_note, size: 16),
-          label: const Text('Add with details'),
-        ),
-        if (order.any((t) => !t.pending))
-          OutlinedButton.icon(
-            key: const ValueKey('wrap-up'),
-            onPressed: () => _wrapUp(order),
-            icon: const Icon(Icons.done_all, size: 16),
-            label: const Text('Wrap up my day'),
-          ),
-      ],
-    );
-
-    final todayBar = Container(
-      key: const ValueKey('my-today'),
-      padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
-      decoration: BoxDecoration(
-        color: doneToday.isEmpty && needsReport ? c.warningBg : c.positiveBg,
-        borderRadius: BorderRadius.circular(Dt.rMd),
-      ),
-      child: Row(
-        children: [
-          Icon(
-            doneToday.isEmpty ? Icons.edit_note : Icons.task_alt,
-            size: 18,
-            color: doneToday.isEmpty && needsReport
-                ? c.warningFg
-                : c.positiveFg,
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              doneToday.isEmpty
-                  ? 'Today, ${taskDay(today, today: today)} · nothing submitted yet'
-                  : 'Today, ${taskDay(today, today: today)} · '
-                        '${doneToday.length} submitted · '
-                        '${doneToday.where((s) => s.review == ReviewState.approved).length} approved',
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: doneToday.isEmpty && needsReport
-                    ? c.warningFg
-                    : c.positiveFg,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-
-    return Focus(
-      focusNode: _pageFocus,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (!needsReport)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: Text(
-                'You aren’t in a department, so you aren’t expected to report '
-                'daily — but you can still keep your own tasks here.',
-                style: muted,
-              ),
-            ),
-          todayBar,
-          const SizedBox(height: 12),
-          quickAdd,
-          const SizedBox(height: 10),
-          buttons,
-          const SizedBox(height: 18),
-          if (waiting.isNotEmpty)
-            _Section(
-              key: const ValueKey('section-waiting'),
-              title: 'Waiting to send (${waiting.length})',
-              icon: Icons.cloud_upload_outlined,
-              trailing: Text('Sent when you’re back online', style: muted),
-              children: [
-                for (final t in waiting)
-                  TaskCard(task: t, meta: meta, onTap: () => _open(t)),
-              ],
-            ),
-          if (tasks.isEmpty && waiting.isEmpty)
-            const PanelEmpty(
-              icon: Icons.checklist_outlined,
-              title: 'Your list is clear',
-              message:
-                  'Add what you’re going to do today above. Tasks your '
-                  'manager assigns you show here too, with their urgency.',
-            ),
-          if (returned.isNotEmpty)
-            _Section(
-              key: const ValueKey('section-returned'),
-              title: 'Returned to you (${returned.length})',
-              icon: Icons.undo,
-              color: theme.colorScheme.error,
-              children: [for (final t in returned) _card(t, order)],
-            ),
-          if (blocked.isNotEmpty)
-            _Section(
-              key: const ValueKey('section-blocked'),
-              title: 'Blocked (${blocked.length})',
-              icon: Icons.block,
-              color: theme.colorScheme.error,
-              children: [for (final t in blocked) _card(t, order)],
-            ),
-          if (doing.isNotEmpty)
-            _Section(
-              key: const ValueKey('section-doing'),
-              title: 'Doing (${doing.length})',
-              icon: Icons.timelapse,
-              color: Dt.existingBlue(theme.brightness),
-              children: [for (final t in doing) _card(t, order)],
-            ),
-          if (todo.isNotEmpty)
-            _Section(
-              key: const ValueKey('section-todo'),
-              title: 'To do (${todo.length})',
-              icon: Icons.radio_button_unchecked,
-              children: [for (final t in todo) _card(t, order)],
-            ),
-          if (submittedToday.isNotEmpty)
-            _Section(
-              key: const ValueKey('section-today'),
-              title: 'Submitted today (${submittedToday.length})',
-              icon: Icons.task_alt,
-              color: Dt.statusGreen(theme.brightness),
-              children: [
-                for (final t in submittedToday)
-                  TaskCard(task: t, meta: meta, onTap: () => _open(t)),
-              ],
-            ),
-        ],
-      ),
-    );
+    if (saved != null && mounted) {
+      final o = (task: saved, queued: saved.pending);
+      saved.isSubmitted
+          ? actions.submitted(o, created: true)
+          : actions.added(o);
+    }
   }
 
-  void _focusQuickLine() {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      _quickFocus.requestFocus();
-      ref.read(reportFocusProvider.notifier).done();
-    });
+  Future<void> _setStatus(ActivityReport t, ReportStatus s) async {
+    if (s == ReportStatus.blocked) {
+      final why = await _askWhyBlocked(context, t);
+      if (why == null || !mounted) return;
+      await TaskActions(
+        context,
+        ref,
+      ).setStatus(t.copyWith(blocker: why), ReportStatus.blocked);
+      return;
+    }
+    await TaskActions(context, ref).setStatus(t, s);
   }
 
-  Future<void> _wrapUp(List<ActivityReport> order) async {
+  Future<void> _done(ActivityReport t) =>
+      finishTask(context, ref, meta: meta, task: t);
+
+  Future<void> _takeBack(ActivityReport t) async {
+    try {
+      await ref.read(dailyReportsProvider).withdraw(t.id!);
+      if (mounted) _snack(context, 'Back on your list');
+    } catch (e) {
+      if (mounted) _snack(context, describeReportError(e));
+    }
+  }
+
+  Future<void> _wrapUp(List<ActivityReport> open) async {
     final actions = TaskActions(context, ref);
     final all = await showWrapUp(
       context,
       meta: meta,
       tasks: [
-        for (final t in order)
+        for (final t in open)
           if (!t.pending) t,
       ],
     );
     if (all == null || all.isEmpty || !mounted) return;
     final queued = all.where((o) => o.queued).length;
     actions.snack(
-      'Submitted ${all.length} task${all.length == 1 ? '' : 's'}'
-      '${queued == 0 ? '' : ' ($queued waiting to send)'}',
+      'Sent ${all.length} task${all.length == 1 ? '' : 's'} for review'
+      '${queued == 0 ? '' : ' ($queued not sent yet)'}',
       onUndo: () => actions.undoAll(all),
     );
   }
-}
 
-// ------------------------------------------------------ My submissions ---
+  Widget _statusMenu(ActivityReport t) => MenuAnchor(
+    menuChildren: [
+      for (final s in ReportStatus.working)
+        MenuItemButton(
+          key: ValueKey('status-${t.id}-${s.code}'),
+          leadingIcon: Icon(s == t.status ? Icons.check : null, size: 18),
+          onPressed: s == t.status ? null : () => _setStatus(t, s),
+          child: Text(s == ReportStatus.blocked ? 'Blocked…' : s.label),
+        ),
+    ],
+    builder: (context, controller, _) => OutlinedButton(
+      key: ValueKey('status-menu-${t.id}'),
+      onPressed: () =>
+          controller.isOpen ? controller.close() : controller.open(),
+      child: const Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [Text('Status'), Icon(Icons.arrow_drop_down, size: 18)],
+      ),
+    ),
+  );
 
-enum _SubFilter {
-  all('All'),
-  waiting('Awaiting review'),
-  approved('Approved'),
-  returned('Returned');
+  Widget _openRow(ActivityReport t) {
+    final theme = Theme.of(context);
+    final today = meta.today;
+    final c = Clarity.of(theme);
+    return ReportRow(
+      key: ValueKey('open-${t.id}'),
+      tapKey: ValueKey('report-${t.id}'),
+      focusNode: t.id == null ? null : _focusFor(t),
+      leading: StatusTag.of(t, theme),
+      title: t.description,
+      urgency: t.urgency,
+      meta: [
+        dueText(t, today),
+        _assignedText(t, meta),
+        if (t.status == ReportStatus.blocked && t.blocker.isNotEmpty)
+          'Blocked: ${t.blocker}',
+      ],
+      metaColor: t.isOverdue(today) ? negativeTag(theme).fg : null,
+      actions: [
+        if (t.pending)
+          StatusTag('Not sent yet', (
+            bg: c.warningBg,
+            fg: c.warningFg,
+          ), key: ValueKey('pending-${t.id}'))
+        else
+          _statusMenu(t),
+        FilledButton(
+          key: ValueKey('submit-${t.id}'),
+          onPressed: () => _done(t),
+          child: const Text('Mark done'),
+        ),
+      ],
+      onTap: () => _openTask(context, ref, meta, t),
+    );
+  }
 
-  const _SubFilter(this.label);
-  final String label;
-}
+  Widget _returnedCard(ActivityReport t) {
+    final theme = Theme.of(context);
+    final c = Clarity.of(theme);
+    final red = negativeTag(theme);
+    final who = t.reviewedByName.isEmpty ? 'Reviewer' : t.reviewedByName;
+    final text = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Returned for changes',
+          style: theme.textTheme.labelSmall?.copyWith(
+            color: red.fg,
+            fontSize: 12,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text.rich(
+          TextSpan(
+            children: [
+              TextSpan(text: t.description),
+              ?urgencySpan(t.urgency, theme),
+            ],
+          ),
+          style: theme.textTheme.bodyLarge?.copyWith(
+            fontSize: 15,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          '$who: “${t.lastReviewNote.isEmpty ? '—' : t.lastReviewNote}”',
+          style: theme.textTheme.bodyMedium?.copyWith(color: c.textSecondary),
+        ),
+      ],
+    );
+    final button = FilledButton(
+      key: ValueKey('submit-${t.id}'),
+      onPressed: () => _done(t),
+      child: const Text('Send again'),
+    );
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Material(
+        color: red.bg,
+        shape: RoundedRectangleBorder(
+          side: BorderSide(color: c.negativeFg),
+          borderRadius: BorderRadius.circular(Dt.rMd),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          key: ValueKey('report-${t.id}'),
+          onTap: () => _openTask(context, ref, meta, t),
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: LayoutBuilder(
+              builder: (context, box) => box.maxWidth >= rowWide
+                  ? Row(
+                      children: [
+                        Expanded(child: text),
+                        const SizedBox(width: 16),
+                        button,
+                      ],
+                    )
+                  : Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        text,
+                        const SizedBox(height: 12),
+                        Align(alignment: Alignment.centerRight, child: button),
+                      ],
+                    ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 
-class _MySubmissions extends StatefulWidget {
-  const _MySubmissions({required this.start});
-  final ReportsStart start;
+  Widget _sentRow(ActivityReport t) {
+    final theme = Theme.of(context);
+    final dept = meta.department(t.departmentId);
+    return ReportRow(
+      tapKey: ValueKey('report-${t.id}'),
+      leading: StatusTag.of(t, theme),
+      title: t.description,
+      urgency: t.urgency,
+      meta: [
+        t.pending ? 'Sent when you’re back online' : sentText(t, meta.today),
+        countsText(t, dept),
+      ],
+      actions: [
+        if (!t.pending && t.isSaved && t.review == ReviewState.submitted)
+          OutlinedButton(
+            key: ValueKey('undo-${t.id}'),
+            onPressed: () => _takeBack(t),
+            child: const Text('Undo'),
+          ),
+      ],
+      onTap: () => _openTask(context, ref, meta, t),
+    );
+  }
 
-  @override
-  State<_MySubmissions> createState() => _MySubmissionsState();
-}
-
-class _MySubmissionsState extends State<_MySubmissions> {
-  var _filter = _SubFilter.all;
+  String get _greeting {
+    final h = DateTime.now().hour;
+    return h < 12
+        ? 'Good morning.'
+        : h < 17
+        ? 'Good afternoon.'
+        : 'Good evening.';
+  }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final c = Clarity.of(theme);
     final muted = theme.textTheme.bodySmall?.copyWith(color: c.textMuted);
+    final today = meta.today;
+    final tasks = widget.start.tasks;
+    final returned = _byUrgency(
+      tasks.where((t) => t.review == ReviewState.returned),
+    );
+    final open = _openOrder(
+      tasks.where((t) => t.review != ReviewState.returned),
+      today,
+    );
+    final sentToday = [
+      for (final s in widget.start.submissions)
+        if (s.pending || s.date == today) s,
+    ];
+    int count(ReportStatus s) => open.where((t) => t.status == s).length;
+    final wrappable = [
+      for (final t in [...returned, ...open])
+        if (!t.pending && t.status != ReportStatus.blocked) t,
+    ];
+    final canWrap = wrappable.isNotEmpty;
+    final wrap = OutlinedButton(
+      key: const ValueKey('wrap-up'),
+      onPressed: () => _wrapUp(wrappable),
+      child: const Text('Wrap up my day'),
+    );
+
+    final summary = [
+      (count(ReportStatus.toDo), 'To do', null),
+      (count(ReportStatus.inProgress), 'Doing', doingTag(theme).fg),
+      (count(ReportStatus.blocked), 'Blocked', negativeTag(theme).fg),
+      (sentToday.length, 'Sent today', c.positiveFg),
+    ];
+
+    return Focus(
+      focusNode: _pageFocus,
+      child: Column(
+        key: const ValueKey('my-today'),
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (meta.myDepartmentId == null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: Text(
+                'You aren’t in a department, so you aren’t expected to report '
+                'daily, but you can still keep your own tasks here.',
+                style: muted,
+              ),
+            ),
+          AddBox(
+            meta: meta,
+            focusNode: widget.addFocus,
+            onMore: _more,
+            onEscape: _pageFocus.requestFocus,
+            onDown: open.isEmpty
+                ? null
+                : () => _focusFor(open.first).requestFocus(),
+          ),
+          const SizedBox(height: 20),
+          if (widget.phone)
+            Wrap(
+              key: const ValueKey('day-summary'),
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final (n, label, color) in summary)
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 6,
+                    ),
+                    decoration: BoxDecoration(
+                      color: c.surface,
+                      border: Border.all(color: c.border),
+                      borderRadius: BorderRadius.circular(Dt.rPill),
+                    ),
+                    child: Text.rich(
+                      TextSpan(
+                        children: [
+                          TextSpan(
+                            text: '$n ',
+                            style: TextStyle(
+                              fontWeight: FontWeight.w700,
+                              color: n == 0 ? null : color,
+                            ),
+                          ),
+                          TextSpan(text: label),
+                        ],
+                      ),
+                      style: theme.textTheme.bodySmall?.copyWith(fontSize: 13),
+                    ),
+                  ),
+              ],
+            )
+          else
+            SummaryRow(
+              key: const ValueKey('day-summary'),
+              tiles: [
+                for (final (n, label, color) in summary)
+                  SummaryTile(n, label, color: color),
+              ],
+            ),
+          const SizedBox(height: 20),
+          if (returned.isNotEmpty)
+            Column(
+              key: const ValueKey('section-returned'),
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [for (final t in returned) _returnedCard(t)],
+            ),
+          ReportHeading(
+            'Your open tasks',
+            trailing: canWrap && !widget.phone ? wrap : null,
+          ),
+          const SizedBox(height: 8),
+          ReportList(
+            key: const ValueKey('section-open'),
+            empty: ListEmpty(
+              tasks.isEmpty && sentToday.isEmpty
+                  ? '$_greeting Nothing on your list yet. Type your first task '
+                        'above to get started.'
+                  : 'Nothing open. Add a task above when something comes up.',
+            ),
+            children: [for (final t in open) _keys(t, open, _openRow(t))],
+          ),
+          if (canWrap && widget.phone) ...[
+            const SizedBox(height: 12),
+            SizedBox(width: double.infinity, child: wrap),
+          ],
+          if (sentToday.isNotEmpty) ...[
+            const SizedBox(height: 24),
+            const ReportHeading('Sent today'),
+            const SizedBox(height: 8),
+            ReportList(
+              key: const ValueKey('section-today'),
+              children: [for (final t in sentToday) _sentRow(t)],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Asks why [t] is blocked; null when cancelled.
+Future<String?> _askWhyBlocked(BuildContext context, ActivityReport t) =>
+    showDialog<String>(
+      context: context,
+      builder: (_) => _BlockedDialog(task: t),
+    );
+
+class _BlockedDialog extends StatefulWidget {
+  const _BlockedDialog({required this.task});
+  final ActivityReport task;
+
+  @override
+  State<_BlockedDialog> createState() => _BlockedDialogState();
+}
+
+class _BlockedDialogState extends State<_BlockedDialog> {
+  late final _why = TextEditingController(text: widget.task.blocker);
+  String? _error;
+
+  @override
+  void dispose() {
+    _why.dispose();
+    super.dispose();
+  }
+
+  void _save() {
+    final why = _why.text.trim();
+    if (why.isEmpty) {
+      setState(() => _error = 'Say what is blocking it, so someone can help.');
+      return;
+    }
+    Navigator.pop(context, why);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return AlertDialog(
+      title: const Text('Why is it blocked?'),
+      content: SizedBox(
+        width: 420,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              widget.task.description,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              key: const ValueKey('block-reason'),
+              controller: _why,
+              autofocus: true,
+              maxLength: 1000,
+              minLines: 1,
+              maxLines: 3,
+              textCapitalization: TextCapitalization.sentences,
+              onSubmitted: (_) => _save(),
+              decoration: InputDecoration(
+                hintText: 'The problem, and the help you need',
+                counterText: '',
+                errorText: _error,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'Your manager sees this.',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: Dt.textMuted(theme),
+              ),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          key: const ValueKey('block-save'),
+          onPressed: _save,
+          child: const Text('Save'),
+        ),
+      ],
+    );
+  }
+}
+
+// ------------------------------------------------------ Sent for review ---
+
+enum _SentFilter {
+  all('All'),
+  waiting('Waiting'),
+  approved('Approved'),
+  returned('Returned');
+
+  const _SentFilter(this.label);
+  final String label;
+}
+
+class _SentTab extends ConsumerStatefulWidget {
+  const _SentTab({required this.start});
+  final ReportsStart start;
+
+  @override
+  ConsumerState<_SentTab> createState() => _SentTabState();
+}
+
+class _SentTabState extends ConsumerState<_SentTab> {
+  var _filter = _SentFilter.all;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final c = Clarity.of(theme);
+    final muted = theme.textTheme.bodySmall?.copyWith(
+      color: c.textMuted,
+      fontSize: 13,
+    );
     final meta = widget.start.meta;
     final all = [
       ...widget.start.submissions,
       for (final t in widget.start.tasks)
         if (t.review == ReviewState.returned) t,
     ];
+    int count(ReviewState r) => all.where((s) => s.review == r).length;
     final shown =
         [
           for (final s in all)
             if (switch (_filter) {
-              _SubFilter.all => true,
-              _SubFilter.waiting => s.review == ReviewState.submitted,
-              _SubFilter.approved => s.review == ReviewState.approved,
-              _SubFilter.returned => s.review == ReviewState.returned,
+              _SentFilter.all => true,
+              _SentFilter.waiting => s.review == ReviewState.submitted,
+              _SentFilter.approved => s.review == ReviewState.approved,
+              _SentFilter.returned => s.review == ReviewState.returned,
             })
               s,
         ]..sort((a, b) {
@@ -943,7 +1124,7 @@ class _MySubmissionsState extends State<_MySubmissions> {
           if (x == null || y == null) return (b.id ?? 0).compareTo(a.id ?? 0);
           return y.compareTo(x);
         });
-    // By the day each was submitted for.
+    // By the day each was sent for.
     final days = <DateTime, List<ActivityReport>>{};
     for (final s in shown) {
       final at = s.submittedAt;
@@ -953,51 +1134,51 @@ class _MySubmissionsState extends State<_MySubmissions> {
       days.putIfAbsent(d, () => []).add(s);
     }
     final dept = meta.myDepartment;
-    int count(ReviewState r) => all.where((s) => s.review == r).length;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Wrap(
-          spacing: 6,
-          runSpacing: 6,
-          children: [
-            for (final f in _SubFilter.values)
-              ChoiceChip(
-                key: ValueKey('subs-${f.name}'),
-                label: Text(switch (f) {
-                  _SubFilter.all => 'All (${all.length})',
-                  _SubFilter.waiting =>
+        Text('Your submissions from the last 60 days', style: muted),
+        const SizedBox(height: 12),
+        FilterPills<_SentFilter>(
+          keyPrefix: 'subs',
+          options: [
+            for (final f in _SentFilter.values)
+              (
+                f,
+                switch (f) {
+                  _SentFilter.all => 'All (${all.length})',
+                  _SentFilter.waiting =>
                     '${f.label} (${count(ReviewState.submitted)})',
-                  _SubFilter.approved =>
+                  _SentFilter.approved =>
                     '${f.label} (${count(ReviewState.approved)})',
-                  _SubFilter.returned =>
+                  _SentFilter.returned =>
                     '${f.label} (${count(ReviewState.returned)})',
-                }),
-                selected: _filter == f,
-                onSelected: (_) => setState(() => _filter = f),
+                },
               ),
           ],
+          selected: _filter,
+          onChanged: (f) => setState(() => _filter = f),
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 20),
         if (shown.isEmpty)
-          PanelEmpty(
-            icon: Icons.outbox_outlined,
-            title: all.isEmpty ? 'Nothing submitted yet' : 'None here',
-            message: all.isEmpty
-                ? 'When you submit a task it shows here with the day it was '
-                      'submitted, and whether it was approved.'
-                : null,
+          ReportList(
+            empty: ListEmpty(
+              all.isEmpty
+                  ? 'Nothing sent yet. When you mark a task done it shows '
+                        'here, with how it was reviewed.'
+                  : 'None here.',
+            ),
+            children: const [],
           ),
-        for (final entry in days.entries)
-          _Section(
-            key: ValueKey('day-${dateKey(entry.key)}'),
-            title: entry.key == meta.today
+        for (final entry in days.entries) ...[
+          ReportHeading(
+            entry.key == meta.today
                 ? 'Today · ${taskDay(entry.key, today: meta.today)}'
                 : entry.key == meta.today.subtract(const Duration(days: 1))
                 ? 'Yesterday · ${taskDay(entry.key, today: meta.today)}'
                 : DateFormat('EEEE d MMMM').format(entry.key),
-            icon: Icons.event_note_outlined,
+            key: ValueKey('day-${dateKey(entry.key)}'),
             trailing: Text(
               [
                 '${entry.value.length} task${entry.value.length == 1 ? '' : 's'}',
@@ -1005,15 +1186,42 @@ class _MySubmissionsState extends State<_MySubmissions> {
               ].join(' · '),
               style: muted,
             ),
+          ),
+          const SizedBox(height: 8),
+          ReportList(
             children: [
               for (final t in entry.value)
-                TaskCard(
-                  task: t,
-                  meta: meta,
-                  onTap: () => _openTask(context, meta, t),
+                ReportRow(
+                  tapKey: ValueKey('report-${t.id}'),
+                  leading: StatusTag.of(t, theme),
+                  title: t.description,
+                  urgency: t.urgency,
+                  meta: [
+                    t.pending
+                        ? 'Sent when you’re back online'
+                        : sentText(t, meta.today),
+                    countsText(t, meta.department(t.departmentId)),
+                  ],
+                  notes: [
+                    if (t.review == ReviewState.returned)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: Text(
+                          '${t.reviewedByName.isEmpty ? 'Reviewer' : t.reviewedByName}: '
+                          '“${t.lastReviewNote.isEmpty ? '—' : t.lastReviewNote}”',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            fontSize: 13,
+                            color: negativeTag(theme).fg,
+                          ),
+                        ),
+                      ),
+                  ],
+                  onTap: () => _openTask(context, ref, meta, t),
                 ),
             ],
           ),
+          const SizedBox(height: 20),
+        ],
       ],
     );
   }
@@ -1030,7 +1238,7 @@ List<String> _outputTotals(List<ActivityReport> tasks, Department? dept) {
   ];
 }
 
-// --------------------------------------------------------------- Review ---
+// ------------------------------------------------------------ To review ---
 
 class _ReviewTab extends ConsumerStatefulWidget {
   const _ReviewTab({required this.meta});
@@ -1044,10 +1252,16 @@ class _ReviewTabState extends ConsumerState<_ReviewTab> {
   List<ActivityReport>? _waiting;
   List<ActivityReport>? _reviewed;
   Object? _error;
-  int? _person;
   int _seq = 0;
-
   Timer? _timer;
+
+  final Set<int> _selected = {};
+  final Set<int> _busy = {};
+
+  /// The task a return comment is being written for.
+  int? _returning;
+  final _note = TextEditingController();
+  String? _noteError;
 
   @override
   void initState() {
@@ -1076,6 +1290,7 @@ class _ReviewTabState extends ConsumerState<_ReviewTab> {
   @override
   void dispose() {
     _timer?.cancel();
+    _note.dispose();
     super.dispose();
   }
 
@@ -1090,7 +1305,7 @@ class _ReviewTabState extends ConsumerState<_ReviewTab> {
             reviewedByMe: true,
             reviews: const [ReviewState.approved, ReviewState.returned],
             from: widget.meta.today.subtract(const Duration(days: 14)),
-            limit: 60,
+            limit: 30,
           ),
         ),
       ]);
@@ -1099,17 +1314,189 @@ class _ReviewTabState extends ConsumerState<_ReviewTab> {
         _waiting = r[0];
         _reviewed = r[1];
         _error = null;
+        _selected.retainAll({for (final t in r[0]) ?t.id});
       });
     } catch (e) {
       if (mounted && seq == _seq) setState(() => _error = e);
     }
   }
 
-  Future<void> _review(ActivityReport t, bool approve) async {
-    final saved = await reviewTask(context, ref, task: t, approve: approve);
-    if (saved != null && mounted) {
-      _snack(context, approve ? '${t.ref} approved' : '${t.ref} returned');
+  Future<bool> _review(ActivityReport t, {String comment = ''}) async {
+    final approve = comment.isEmpty;
+    setState(() => _busy.add(t.id!));
+    try {
+      await ref
+          .read(dailyReportsProvider)
+          .review(t.id!, approve: approve, comment: comment);
+      return true;
+    } catch (e) {
+      if (mounted) _snack(context, describeReportError(e));
+      return false;
+    } finally {
+      if (mounted) setState(() => _busy.remove(t.id));
     }
+  }
+
+  Future<void> _approve(ActivityReport t) async {
+    if (await _review(t) && mounted) {
+      setState(() => _selected.remove(t.id));
+      _snack(context, 'Approved “${t.description}”');
+    }
+  }
+
+  Future<void> _approveSelected(List<ActivityReport> shown) async {
+    final picked = [
+      for (final t in shown)
+        if (_selected.contains(t.id)) t,
+    ];
+    var done = 0;
+    for (final t in picked) {
+      if (!await _review(t)) break;
+      done++;
+    }
+    if (!mounted) return;
+    setState(() => _selected.clear());
+    _snack(context, 'Approved $done task${done == 1 ? '' : 's'}');
+  }
+
+  Future<void> _return(ActivityReport t) async {
+    final note = _note.text.trim();
+    if (note.isEmpty) {
+      setState(() => _noteError = 'Add a comment so they know what to fix.');
+      return;
+    }
+    if (await _review(t, comment: note) && mounted) {
+      setState(() {
+        _returning = null;
+        _note.clear();
+        _selected.remove(t.id);
+      });
+      _snack(context, 'Returned “${t.description}” with your comment');
+    }
+  }
+
+  Widget _returnBox(ActivityReport t) {
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        TextField(
+          key: const ValueKey('review-comment'),
+          controller: _note,
+          autofocus: true,
+          minLines: 2,
+          maxLines: 4,
+          maxLength: 1000,
+          textCapitalization: TextCapitalization.sentences,
+          onChanged: (_) {
+            if (_noteError != null) setState(() => _noteError = null);
+          },
+          decoration: const InputDecoration(
+            counterText: '',
+            hintText: 'What should change? (required)',
+          ),
+        ),
+        if (_noteError != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text(
+              _noteError!,
+              key: const ValueKey('review-error'),
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: negativeTag(theme).fg,
+              ),
+            ),
+          ),
+        const SizedBox(height: 8),
+        Wrap(
+          alignment: WrapAlignment.end,
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            OutlinedButton(
+              onPressed: () => setState(() {
+                _returning = null;
+                _noteError = null;
+                _note.clear();
+              }),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              key: const ValueKey('review-confirm'),
+              onPressed: _busy.contains(t.id) ? null : () => _return(t),
+              child: const Text('Return with comment'),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _row(ActivityReport t) {
+    final theme = Theme.of(context);
+    final c = Clarity.of(theme);
+    final meta = widget.meta;
+    final busy = _busy.contains(t.id);
+    return ReportRow(
+      tapKey: ValueKey('report-${t.id}'),
+      leading: SizedBox(
+        width: 24,
+        height: 24,
+        child: Checkbox(
+          key: ValueKey('select-${t.id}'),
+          value: _selected.contains(t.id),
+          semanticLabel: 'Select ${t.description}',
+          onChanged: (on) => setState(
+            () => on == true ? _selected.add(t.id!) : _selected.remove(t.id),
+          ),
+        ),
+      ),
+      title: t.description,
+      urgency: t.urgency,
+      meta: [
+        sentText(t, meta.today),
+        countsText(t, meta.department(t.departmentId)),
+        _assignedText(t, meta),
+      ],
+      notes: [
+        if (t.details.trim().isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text(
+              t.details.trim(),
+              maxLines: 3,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.bodySmall?.copyWith(
+                fontSize: 13,
+                color: c.textSecondary,
+              ),
+            ),
+          ),
+      ],
+      actions: _returning == t.id
+          ? const []
+          : [
+              OutlinedButton(
+                key: ValueKey('return-${t.id}'),
+                style: dangerOutline(theme),
+                onPressed: busy
+                    ? null
+                    : () => setState(() {
+                        _returning = t.id;
+                        _noteError = null;
+                        _note.clear();
+                      }),
+                child: const Text('Return with comment'),
+              ),
+              FilledButton(
+                key: ValueKey('approve-${t.id}'),
+                onPressed: busy ? null : () => _approve(t),
+                child: const Text('Approve'),
+              ),
+            ],
+      below: _returning == t.id ? _returnBox(t) : null,
+      onTap: () => _openTask(context, ref, meta, t),
+    );
   }
 
   @override
@@ -1117,7 +1504,10 @@ class _ReviewTabState extends ConsumerState<_ReviewTab> {
     ref.listen(reportsChangedProvider, (_, _) => _load());
     final theme = Theme.of(context);
     final c = Clarity.of(theme);
-    final muted = theme.textTheme.bodySmall?.copyWith(color: c.textMuted);
+    final muted = theme.textTheme.bodySmall?.copyWith(
+      color: c.textMuted,
+      fontSize: 13,
+    );
     final meta = widget.meta;
     final waiting = _waiting;
     if (waiting == null) {
@@ -1125,97 +1515,72 @@ class _ReviewTabState extends ConsumerState<_ReviewTab> {
           ? Text(describeReportError(_error!), style: muted)
           : const LinearProgressIndicator();
     }
-    final people = {
-      for (final t in waiting)
-        if (t.userId != null) t.userId!: t.userName,
-    };
-    final shown =
-        _byUrgency(waiting.where((t) => _person == null || t.userId == _person))
-          ..sort((a, b) {
-            // Oldest submission first within the same urgency.
-            final u = _urgencyRank(a.urgency)
-                .compareTo(_urgencyRank(b.urgency));
-            if (u != 0) return u;
-            return (a.submittedAt ?? DateTime(0)).compareTo(
-              b.submittedAt ?? DateTime(0),
-            );
-          });
+    // Oldest sent first, grouped by person.
+    final shown = [...waiting]
+      ..sort(
+        (a, b) => (a.submittedAt ?? DateTime(0)).compareTo(
+          b.submittedAt ?? DateTime(0),
+        ),
+      );
+    final people = <int?, List<ActivityReport>>{};
+    for (final t in shown) {
+      people.putIfAbsent(t.userId, () => []).add(t);
+    }
+    final picked = _selected.length;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (people.length > 1)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 10),
-            child: Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: [
-                ChoiceChip(
-                  label: Text('Everyone (${waiting.length})'),
-                  selected: _person == null,
-                  onSelected: (_) => setState(() => _person = null),
-                ),
-                for (final p in people.entries)
-                  ChoiceChip(
-                    label: Text(
-                      '${p.value} (${waiting.where((t) => t.userId == p.key).length})',
-                    ),
-                    selected: _person == p.key,
-                    onSelected: (_) => setState(() => _person = p.key),
-                  ),
-              ],
-            ),
-          ),
-        _Section(
-          key: const ValueKey('review-waiting'),
-          title: 'Waiting for your review (${shown.length})',
-          icon: Icons.hourglass_top,
-          color: shown.isEmpty ? null : c.warningFg,
+        Row(
           children: [
-            if (shown.isEmpty)
-              const PanelEmpty(
-                icon: Icons.inbox_outlined,
-                title: 'Nothing waiting',
-                message:
-                    'Work your team submits shows here to approve or return.',
-              ),
-            for (final t in shown)
-              TaskCard(
-                task: t,
-                meta: meta,
-                showPerson: true,
-                onTap: () => _openTask(context, meta, t),
-                actions: [
-                  OutlinedButton.icon(
-                    key: ValueKey('return-${t.id}'),
-                    onPressed: () => _review(t, false),
-                    icon: const Icon(Icons.undo, size: 16),
-                    label: const Text('Return'),
-                  ),
-                  FilledButton.icon(
-                    key: ValueKey('approve-${t.id}'),
-                    onPressed: () => _review(t, true),
-                    icon: const Icon(Icons.check, size: 16),
-                    label: const Text('Approve'),
-                  ),
-                ],
+            Expanded(
+              child: Text('Work waiting for your decision', style: muted),
+            ),
+            if (shown.isNotEmpty)
+              FilledButton(
+                key: const ValueKey('approve-selected'),
+                onPressed: picked == 0 || _busy.isNotEmpty
+                    ? null
+                    : () => _approveSelected(shown),
+                child: Text('Approve selected ($picked)'),
               ),
           ],
         ),
-        if ((_reviewed ?? const []).isNotEmpty)
-          _Section(
-            title: 'Reviewed by you, last 2 weeks',
-            icon: Icons.history,
+        const SizedBox(height: 16),
+        Column(
+          key: const ValueKey('review-waiting'),
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (shown.isEmpty)
+              const ReportList(
+                empty: ListEmpty('Nothing waiting. You’re all caught up.'),
+                children: [],
+              ),
+            for (final entry in people.entries) ...[
+              ReportHeading(
+                entry.value.first.userName.isEmpty
+                    ? 'Someone'
+                    : entry.value.first.userName,
+                subtitle: entry.value.first.departmentName.isEmpty
+                    ? null
+                    : entry.value.first.departmentName,
+              ),
+              const SizedBox(height: 8),
+              ReportList(children: [for (final t in entry.value) _row(t)]),
+              const SizedBox(height: 20),
+            ],
+          ],
+        ),
+        if ((_reviewed ?? const []).isNotEmpty) ...[
+          const SizedBox(height: 8),
+          const ReportHeading('Reviewed by you, last 2 weeks'),
+          const SizedBox(height: 8),
+          ReportList(
             children: [
-              for (final t in _reviewed!)
-                TaskCard(
-                  task: t,
-                  meta: meta,
-                  showPerson: true,
-                  onTap: () => _openTask(context, meta, t),
-                ),
+              for (final t in _reviewed!) _taskRow(context, ref, meta, t),
             ],
           ),
+        ],
       ],
     );
   }
@@ -1224,20 +1589,19 @@ class _ReviewTabState extends ConsumerState<_ReviewTab> {
 // ----------------------------------------------------------------- Team ---
 
 enum _Period {
-  today('Today', 'Today'),
-  week('This week', 'Week'),
-  month('This month', 'Month'),
-  custom('Dates…', 'Dates…');
+  today('Today'),
+  week('This week'),
+  month('This month'),
+  custom('Dates…');
 
-  const _Period(this.label, this.short);
+  const _Period(this.label);
   final String label;
-  final String short;
 }
 
 enum _TaskFilter {
   open('Open'),
-  submitted('Submitted'),
-  waiting('Awaiting review'),
+  submitted('Sent'),
+  waiting('Waiting'),
   approved('Approved'),
   blocked('Blocked'),
   overdue('Overdue'),
@@ -1329,7 +1693,7 @@ class _TeamTabState extends ConsumerState<_TeamTab> {
   }
 
   /// Open, blocked, overdue and "assigned by me" are about now; the
-  /// others are about what was submitted in the period.
+  /// others are about what was sent in the period.
   ReportFilter get _listFilter {
     final dated =
         _filter == _TaskFilter.submitted ||
@@ -1406,6 +1770,11 @@ class _TeamTabState extends ConsumerState<_TeamTab> {
     } catch (e) {
       if (mounted && seq == _entriesSeq) setState(() => _error = e);
     }
+  }
+
+  void _show(_TaskFilter f) {
+    setState(() => _filter = f);
+    _reloadEntries();
   }
 
   String get _periodLabel {
@@ -1493,7 +1862,7 @@ class _TeamTabState extends ConsumerState<_TeamTab> {
       assignTo: _userId,
     );
     if (saved == null || !mounted) return;
-    _snack(context, 'Task assigned to ${saved.userName}');
+    _snack(context, 'Assigned to ${saved.userName}. They’ve been notified.');
   }
 
   Future<void> _copyReminder(List<ComplianceRow> notYet) async {
@@ -1502,16 +1871,24 @@ class _TeamTabState extends ConsumerState<_TeamTab> {
         ? names.first
         : '${names.sublist(0, names.length - 1).join(', ')} and ${names.last}';
     final text =
-        'Hi $list, a reminder to submit today’s work in ${Dt.appName} '
-        '(Daily reports › My tasks). Thank you!';
+        'Hi $list, a reminder to send today’s work in ${Dt.appName} '
+        '(Daily reports › Your day). Thank you!';
     await Clipboard.setData(ClipboardData(text: text));
     if (!mounted) return;
     _snack(
       context,
       'Reminder for ${names.length} '
-      '${names.length == 1 ? 'person' : 'people'} copied — paste it in '
+      '${names.length == 1 ? 'person' : 'people'} copied. Paste it in '
       'WhatsApp or email.',
     );
+  }
+
+  void _pickPerson(int? id) {
+    setState(() {
+      _userId = id;
+      if (id != null) _filter = _TaskFilter.open;
+    });
+    _load();
   }
 
   @override
@@ -1521,7 +1898,7 @@ class _TeamTabState extends ConsumerState<_TeamTab> {
     final c = Clarity.of(theme);
     final muted = theme.textTheme.bodySmall?.copyWith(
       color: c.textMuted,
-      height: 1.4,
+      fontSize: 13,
     );
     final summary = _summary;
     final entries = _entries;
@@ -1530,71 +1907,52 @@ class _TeamTabState extends ConsumerState<_TeamTab> {
         if (_departmentId == null || p.departmentId == _departmentId) p,
     ];
 
-    final filters = Wrap(
-      spacing: 8,
-      runSpacing: 8,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      children: [
-        SizedBox(
-          width: widget.phone ? double.infinity : null,
-          child: SegmentedButton<_Period>(
-            key: const ValueKey('report-period'),
-            style: widget.phone ? Dt.phoneSegments : null,
-            segments: [
-              for (final p in _Period.values)
-                ButtonSegment(
-                  value: p,
-                  label: Text(widget.phone ? p.short : p.label),
-                ),
-            ],
-            selected: {_period},
-            showSelectedIcon: false,
-            onSelectionChanged: (v) => _setPeriod(v.first),
-          ),
-        ),
-        if (meta.scope == ReportScope.all)
-          _Dropdown<int?>(
-            key: const ValueKey('report-department'),
-            fill: widget.phone,
-            value: _departmentId,
-            items: {
-              null: 'All departments',
-              for (final d in meta.departments) d.id: d.name,
-            },
-            onChanged: (v) {
-              setState(() {
-                _departmentId = v;
-                if (_userId != null &&
-                    !meta.people.any(
-                      (p) => p.id == _userId && p.departmentId == v,
-                    )) {
-                  _userId = null;
-                }
-              });
-              _load();
-            },
-          ),
+    final periodPills = FilterPills<_Period>(
+      keyPrefix: 'period',
+      options: [for (final p in _Period.values) (p, p.label)],
+      selected: _period,
+      onChanged: _setPeriod,
+    );
+    final dropdowns = [
+      if (meta.scope == ReportScope.all)
         _Dropdown<int?>(
-          key: const ValueKey('report-person'),
+          key: const ValueKey('report-department'),
           fill: widget.phone,
-          value: _userId,
-          items: {null: 'Everyone', for (final p in people) p.id: p.fullName},
+          value: _departmentId,
+          items: {
+            null: 'All departments',
+            for (final d in meta.departments) d.id: d.name,
+          },
           onChanged: (v) {
-            setState(() => _userId = v);
+            setState(() {
+              _departmentId = v;
+              if (_userId != null &&
+                  !meta.people.any(
+                    (p) => p.id == _userId && p.departmentId == v,
+                  )) {
+                _userId = null;
+              }
+            });
             _load();
           },
         ),
-        if (_loading)
-          const SizedBox.square(
-            dimension: 16,
-            child: CircularProgressIndicator(strokeWidth: 2),
-          ),
+      _Dropdown<int?>(
+        key: const ValueKey('report-person'),
+        fill: widget.phone,
+        value: _userId,
+        items: {null: 'Everyone', for (final p in people) p.id: p.fullName},
+        onChanged: _pickPerson,
+      ),
+    ];
+    final buttons = Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: [
         if (meta.canAssign)
-          FilledButton.icon(
+          OutlinedButton(
             key: const ValueKey('assign-task'),
             onPressed: _assign,
-            icon: const Icon(Icons.assignment_ind_outlined, size: 16),
-            label: const Text('Assign task'),
+            child: const Text('Assign a task'),
           ),
         MenuAnchor(
           menuChildren: [
@@ -1611,22 +1969,55 @@ class _TeamTabState extends ConsumerState<_TeamTab> {
               child: const Text('Excel (.xlsx)'),
             ),
           ],
-          builder: (context, controller, _) => OutlinedButton.icon(
+          builder: (context, controller, _) => OutlinedButton(
             key: const ValueKey('export-report'),
             onPressed: summary == null || _exporting
                 ? null
                 : () => controller.isOpen
                       ? controller.close()
                       : controller.open(),
-            icon: _exporting
+            child: _exporting
                 ? const SizedBox.square(
                     dimension: 14,
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
-                : const Icon(Icons.download_outlined, size: 16),
-            label: const Text('Export'),
+                : const Text('Export'),
           ),
         ),
+      ],
+    );
+    final controls = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (widget.phone) ...[
+          periodPills,
+          const SizedBox(height: 10),
+          for (final d in dropdowns) ...[d, const SizedBox(height: 8)],
+          buttons,
+        ] else ...[
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(child: periodPills),
+              const SizedBox(width: 12),
+              buttons,
+            ],
+          ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              ...dropdowns,
+              if (_loading)
+                const SizedBox.square(
+                  dimension: 16,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
+            ],
+          ),
+        ],
       ],
     );
 
@@ -1634,7 +2025,7 @@ class _TeamTabState extends ConsumerState<_TeamTab> {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          filters,
+          controls,
           const SizedBox(height: 24),
           if (_error != null)
             Text(describeReportError(_error!), style: muted)
@@ -1645,7 +2036,7 @@ class _TeamTabState extends ConsumerState<_TeamTab> {
     }
 
     final s = summary;
-    final submittedToday = [
+    final reported = [
       for (final r in s.compliance)
         if (r.submittedToday) r,
     ];
@@ -1654,12 +2045,14 @@ class _TeamTabState extends ConsumerState<_TeamTab> {
         if (!r.submittedToday) r,
     ];
     final todayOnly = _from == _to && _to == meta.today;
+    // Today: who hasn't sent anything comes first.
+    final compliance = todayOnly ? [...notYet, ...reported] : s.compliance;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        filters,
-        const SizedBox(height: 6),
+        controls,
+        const SizedBox(height: 8),
         Text(
           '$_periodLabel · ${s.workingDays} working '
           'day${s.workingDays == 1 ? '' : 's'}',
@@ -1669,163 +2062,143 @@ class _TeamTabState extends ConsumerState<_TeamTab> {
           const SizedBox(height: 6),
           Text(describeReportError(_error!), style: muted),
         ],
-        const SizedBox(height: 12),
-        LayoutBuilder(
-          builder: (context, box) {
-            void show(_TaskFilter f) {
-              setState(() => _filter = f);
-              _reloadEntries();
-            }
-
-            final stats = [
-              _Stat(
-                'Submitted',
-                s.submitted,
-                key: const ValueKey('stat-total'),
-                hint: 'Tasks submitted in the period',
-                onTap: () => show(_TaskFilter.submitted),
-              ),
-              _Stat(
-                'Approved',
-                s.reviewed(ReviewState.approved),
-                good: true,
-                onTap: () => show(_TaskFilter.approved),
-              ),
-              _Stat(
-                'To review',
-                s.reviewed(ReviewState.submitted),
-                warn: true,
-                hint: 'Submitted, waiting for review',
-                onTap: () => show(_TaskFilter.waiting),
-              ),
-              _Stat(
-                'Open now',
-                s.open,
-                hint: 'Not finished yet, any date',
-                onTap: () => show(_TaskFilter.open),
-              ),
-              // Older tasks only: work can't be marked Blocked any more.
-              if (s.count(ReportStatus.blocked) > 0)
-                _Stat(
-                  'Blocked',
-                  s.count(ReportStatus.blocked),
-                  alert: true,
-                  onTap: () => show(_TaskFilter.blocked),
-                ),
-              _Stat(
-                'Overdue',
-                s.overdue.length,
-                alert: true,
-                key: const ValueKey('stat-overdue'),
-                onTap: () => show(_TaskFilter.overdue),
-              ),
-            ];
-            const gap = 10.0;
-            final cols = box.maxWidth >= 860
-                ? 6
-                : box.maxWidth >= 460
-                ? 3
-                : 2;
-            final w = (box.maxWidth - gap * (cols - 1)) / cols;
-            return Wrap(
-              spacing: gap,
-              runSpacing: gap,
-              children: [for (final st in stats) SizedBox(width: w, child: st)],
-            );
-          },
-        ),
-        const SizedBox(height: 12),
-        AppPanel(
-          title: 'Who has reported',
-          icon: Icons.how_to_reg_outlined,
-          trailing: todayOnly
-              ? '${submittedToday.length} of ${s.compliance.length} today'
-              : null,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 14, 20, 16),
-            child: s.compliance.isEmpty
-                ? Text(
-                    'Nobody is in a department yet. Set each person’s '
-                    'department in Settings › Users.',
-                    style: muted,
-                  )
-                : todayOnly
-                ? Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Text('Submitted today', style: microLabel(theme)),
-                      const SizedBox(height: 6),
-                      _names(submittedToday, theme, done: true),
-                      const SizedBox(height: 12),
-                      Row(
-                        children: [
-                          Text('Not yet', style: microLabel(theme)),
-                          Expanded(
-                            child: Align(
-                              alignment: Alignment.centerRight,
-                              child: notYet.isEmpty
-                                  ? null
-                                  : TextButton.icon(
-                                      key: const ValueKey('copy-reminder'),
-                                      onPressed: () => _copyReminder(notYet),
-                                      icon: const Icon(Icons.copy, size: 14),
-                                      label: const Text(
-                                        'Copy reminder',
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
-                                    ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 6),
-                      _names(notYet, theme, done: false),
-                    ],
-                  )
-                : Column(
-                    children: [
-                      for (final r in s.compliance)
-                        _ComplianceRow(row: r, workingDays: s.workingDays),
-                    ],
-                  ),
-          ),
-        ),
-        const SizedBox(height: 12),
-        AppPanel(
-          title: 'Departments',
-          icon: Icons.apartment_outlined,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 10, 20, 12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (s.departments.isEmpty)
-                  Text('No departments.', style: muted),
-                for (final d in s.departments)
-                  _DepartmentRow(
-                    summary: d,
-                    department: meta.department(d.id),
-                    onTap: meta.scope == ReportScope.all
-                        ? () {
-                            setState(() {
-                              _departmentId = d.id;
-                              _userId = null;
-                            });
-                            _load();
-                          }
-                        : null,
-                  ),
-              ],
-            ),
-          ),
-        ),
         const SizedBox(height: 16),
-        _Section(
-          key: const ValueKey('team-tasks'),
-          title:
-              'Tasks · ${_filter.label}${entries == null ? '' : ' (${entries.length})'}',
-          icon: Icons.list_alt_outlined,
+        SummaryRow(
+          tiles: [
+            SummaryTile(
+              s.submitted,
+              'Sent',
+              key: const ValueKey('stat-total'),
+              onTap: () => _show(_TaskFilter.submitted),
+            ),
+            SummaryTile(
+              s.reviewed(ReviewState.approved),
+              'Approved',
+              color: c.positiveFg,
+              onTap: () => _show(_TaskFilter.approved),
+            ),
+            SummaryTile(s.open, 'Open', onTap: () => _show(_TaskFilter.open)),
+            SummaryTile(
+              s.count(ReportStatus.blocked),
+              'Blocked',
+              color: negativeTag(theme).fg,
+              onTap: () => _show(_TaskFilter.blocked),
+            ),
+            SummaryTile(
+              s.overdue.length,
+              'Overdue',
+              key: const ValueKey('stat-overdue'),
+              color: negativeTag(theme).fg,
+              onTap: () => _show(_TaskFilter.overdue),
+            ),
+          ],
+        ),
+        const SizedBox(height: 24),
+        ReportHeading(
+          'Who has reported',
+          subtitle: todayOnly && s.compliance.isNotEmpty
+              ? '${reported.length} of ${s.compliance.length} today'
+              : null,
+          trailing: todayOnly && notYet.isNotEmpty
+              ? TextButton(
+                  key: const ValueKey('copy-reminder'),
+                  onPressed: () => _copyReminder(notYet),
+                  child: const Text('Copy reminder'),
+                )
+              : null,
+        ),
+        const SizedBox(height: 8),
+        ReportList(
+          key: const ValueKey('who-reported'),
+          empty: const ListEmpty(
+            'Nobody is in a department yet. Set each person’s department in '
+            'Settings › Users.',
+          ),
+          children: [
+            for (final r in compliance)
+              ReportRow(
+                tapKey: ValueKey('person-${r.id}'),
+                title: r.fullName,
+                meta: [r.departmentName, if (r.open > 0) '${r.open} open'],
+                actions: [
+                  if (todayOnly)
+                    r.submittedToday
+                        ? StatusTag('Reported (${r.entries})', (
+                            bg: c.positiveBg,
+                            fg: c.positiveFg,
+                          ))
+                        : StatusTag('Not yet', (
+                            bg: c.warningBg,
+                            fg: c.warningFg,
+                          ))
+                  else
+                    StatusTag(
+                      '${r.daysSubmitted} of ${s.workingDays} days',
+                      r.daysSubmitted >= s.workingDays && s.workingDays > 0
+                          ? (bg: c.positiveBg, fg: c.positiveFg)
+                          : (bg: c.neutralBg, fg: c.neutralFg),
+                    ),
+                ],
+                onTap: () => _pickPerson(r.id),
+              ),
+          ],
+        ),
+        const SizedBox(height: 24),
+        const ReportHeading('Department totals'),
+        const SizedBox(height: 8),
+        ReportList(
+          empty: const ListEmpty('No departments.'),
+          children: [
+            for (final d in s.departments)
+              ReportRow(
+                tapKey: ValueKey('department-total-${d.id}'),
+                title: d.name,
+                meta: [
+                  '${d.activities} sent',
+                  '${d.completed} approved',
+                  if (d.awaiting > 0) '${d.awaiting} waiting',
+                  '${d.open} open',
+                  if (d.blocked > 0) '${d.blocked} blocked',
+                ],
+                notes: [
+                  if (d.outputs.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 2),
+                      child: Text(
+                        [
+                          for (final e in d.outputs.entries)
+                            '${meta.department(d.id)?.outputLabel(e.key) ?? e.key}: ${e.value}',
+                        ].join(' · '),
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                ],
+                onTap: meta.scope == ReportScope.all
+                    ? () {
+                        setState(() {
+                          _departmentId = d.id;
+                          _userId = null;
+                        });
+                        _load();
+                      }
+                    : null,
+              ),
+          ],
+        ),
+        const SizedBox(height: 24),
+        ReportHeading(
+          'Tasks',
+          subtitle: switch (_filter) {
+            _TaskFilter.open =>
+              'Everything on people’s lists now, most urgent first.',
+            _TaskFilter.mine => 'Tasks you assigned that aren’t done yet.',
+            _TaskFilter.overdue ||
+            _TaskFilter.blocked => 'From any date, not only this period.',
+            _ => 'Sent in this period.',
+          },
           trailing: PopupMenuButton<TaskUrgency?>(
             key: const ValueKey('team-urgency'),
             tooltip: 'Urgency',
@@ -1836,120 +2209,47 @@ class _TeamTabState extends ConsumerState<_TeamTab> {
             itemBuilder: (_) => [
               const PopupMenuItem(value: null, child: Text('Any urgency')),
               for (final u in TaskUrgency.values)
-                PopupMenuItem(
-                  value: u,
-                  child: Row(
-                    children: [
-                      Icon(
-                        Icons.circle,
-                        size: 12,
-                        color: u.color(theme.brightness),
-                      ),
-                      const SizedBox(width: 10),
-                      Text(u.label),
-                    ],
-                  ),
-                ),
+                PopupMenuItem(value: u, child: Text(u.label)),
             ],
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (_urgency == null)
-                  Text('Any urgency', style: muted)
-                else
-                  UrgencyPill(_urgency!),
-                Icon(Icons.arrow_drop_down, size: 18, color: c.textMuted),
-              ],
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    _urgency == null ? 'Any urgency' : _urgency!.label,
+                    style: muted,
+                  ),
+                  Icon(Icons.arrow_drop_down, size: 18, color: c.textMuted),
+                ],
+              ),
             ),
           ),
-          children: [
-            Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: [
-                for (final f in _TaskFilter.values)
-                  if (f != _TaskFilter.mine || meta.canAssign)
-                    ChoiceChip(
-                      key: ValueKey('entries-${f.name}'),
-                      label: Text(f.label),
-                      selected: _filter == f,
-                      onSelected: (_) {
-                        setState(() => _filter = f);
-                        _reloadEntries();
-                      },
-                    ),
-              ],
-            ),
-            const SizedBox(height: 6),
-            Text(switch (_filter) {
-              _TaskFilter.open =>
-                'Everything on people’s lists now, most urgent first.',
-              _TaskFilter.mine => 'Tasks you assigned that aren’t done yet.',
-              _TaskFilter.overdue ||
-              _TaskFilter.blocked => 'From any date, not only this period.',
-              _ => 'Submitted in this period.',
-            }, style: muted),
-            const SizedBox(height: 10),
-            if (entries == null)
-              const LinearProgressIndicator()
-            else if (entries.isEmpty)
-              Text('No tasks match.', style: muted)
-            else
+        ),
+        const SizedBox(height: 10),
+        FilterPills<_TaskFilter>(
+          keyPrefix: 'entries',
+          options: [
+            for (final f in _TaskFilter.values)
+              if (f != _TaskFilter.mine || meta.canAssign) (f, f.label),
+          ],
+          selected: _filter,
+          onChanged: _show,
+        ),
+        const SizedBox(height: 12),
+        if (entries == null)
+          const LinearProgressIndicator()
+        else
+          ReportList(
+            key: const ValueKey('team-tasks'),
+            empty: const ListEmpty('No tasks match.'),
+            children: [
               for (final t
                   in _filter == _TaskFilter.open || _filter == _TaskFilter.mine
-                      ? _byUrgency(entries)
+                      ? _openOrder(entries, meta.today)
                       : entries)
-                TaskCard(
-                  task: t,
-                  meta: meta,
-                  showPerson: true,
-                  onTap: () => _openTask(context, meta, t),
-                ),
-          ],
-        ),
-      ],
-    );
-  }
-
-  Widget _names(
-    List<ComplianceRow> rows,
-    ThemeData theme, {
-    required bool done,
-  }) {
-    if (rows.isEmpty) {
-      return Text(
-        done ? 'Nobody yet.' : 'Everyone has submitted.',
-        style: theme.textTheme.bodySmall?.copyWith(color: Dt.textMuted(theme)),
-      );
-    }
-    return Wrap(
-      spacing: 6,
-      runSpacing: 6,
-      children: [
-        for (final r in rows)
-          ActionChip(
-            avatar: Icon(
-              done ? Icons.check_circle : Icons.schedule,
-              size: 16,
-              color: done
-                  ? Dt.statusGreen(theme.brightness)
-                  : theme.colorScheme.error,
-            ),
-            label: Text(
-              [
-                r.fullName,
-                if (r.departmentName.isNotEmpty) r.departmentName,
-                if (r.open > 0) '${r.open} open',
-              ].join(' · '),
-            ),
-            visualDensity: VisualDensity.compact,
-            onPressed: () {
-              setState(() {
-                _userId = r.id;
-                _filter = _TaskFilter.open;
-              });
-              _load();
-            },
+                _taskRow(context, ref, meta, t),
+            ],
           ),
       ],
     );
@@ -1974,7 +2274,7 @@ class _Dropdown<T> extends StatelessWidget {
   Widget build(BuildContext context) => ConstrainedBox(
     constraints: fill
         ? const BoxConstraints(minWidth: double.infinity)
-        : const BoxConstraints(maxWidth: 260),
+        : const BoxConstraints(maxWidth: 260, minWidth: 200),
     child: DropdownButtonFormField<T>(
       key: ValueKey(value),
       initialValue: items.containsKey(value) ? value : items.keys.first,
@@ -1991,190 +2291,4 @@ class _Dropdown<T> extends StatelessWidget {
       onChanged: (v) => onChanged(v as T),
     ),
   );
-}
-
-class _Stat extends StatelessWidget {
-  const _Stat(
-    this.label,
-    this.value, {
-    super.key,
-    this.alert = false,
-    this.warn = false,
-    this.good = false,
-    this.hint,
-    this.onTap,
-  });
-
-  final String label;
-  final int value;
-  final bool alert;
-  final bool warn;
-  final bool good;
-  final String? hint;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final c = Clarity.of(theme);
-    final color = value == 0
-        ? scheme.onSurface
-        : alert
-        ? scheme.error
-        : warn
-        ? c.warningFg
-        : good
-        ? Dt.statusGreen(theme.brightness)
-        : scheme.onSurface;
-    final tile = Material(
-      color: c.surface,
-      borderRadius: BorderRadius.circular(Dt.rMd),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(Dt.rMd),
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
-          decoration: BoxDecoration(
-            border: Border.all(color: c.border),
-            borderRadius: BorderRadius.circular(Dt.rMd),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                label.toUpperCase(),
-                style: microLabel(theme),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-              const SizedBox(height: 4),
-              Text(
-                '$value',
-                style: theme.textTheme.headlineSmall?.copyWith(
-                  color: color,
-                  fontWeight: FontWeight.w700,
-                  fontFeatures: const [FontFeature.tabularFigures()],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-    return hint == null ? tile : Tooltip(message: hint, child: tile);
-  }
-}
-
-class _ComplianceRow extends StatelessWidget {
-  const _ComplianceRow({required this.row, required this.workingDays});
-
-  final ComplianceRow row;
-  final int workingDays;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final muted = theme.textTheme.bodySmall?.copyWith(
-      color: Dt.textMuted(theme),
-    );
-    final full = workingDays > 0 && row.daysSubmitted >= workingDays;
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Row(
-        children: [
-          Icon(
-            full ? Icons.check_circle : Icons.timelapse,
-            size: 16,
-            color: full
-                ? Dt.statusGreen(theme.brightness)
-                : theme.colorScheme.onSurfaceVariant,
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              row.departmentName.isEmpty
-                  ? row.fullName
-                  : '${row.fullName} · ${row.departmentName}',
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
-          Text(
-            '${row.daysSubmitted} of $workingDays days · '
-            '${row.entries} task${row.entries == 1 ? '' : 's'}'
-            '${row.open > 0 ? ' · ${row.open} open' : ''}',
-            style: muted,
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _DepartmentRow extends StatelessWidget {
-  const _DepartmentRow({
-    required this.summary,
-    required this.department,
-    this.onTap,
-  });
-
-  final DepartmentSummary summary;
-  final Department? department;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final muted = theme.textTheme.bodySmall?.copyWith(
-      color: Dt.textMuted(theme),
-    );
-    final d = summary;
-    final outputs = [
-      for (final e in d.outputs.entries)
-        '${department?.outputLabel(e.key) ?? e.key} ${e.value}',
-    ].join(' · ');
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(Dt.rSm),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 4),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    d.name,
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-                Text(
-                  '${d.activities} submitted',
-                  style: theme.textTheme.bodySmall,
-                ),
-              ],
-            ),
-            const SizedBox(height: 2),
-            Text(
-              [
-                '${d.completed} approved',
-                if (d.awaiting > 0) '${d.awaiting} to review',
-                '${d.open} open',
-                if (d.blocked > 0) '${d.blocked} blocked',
-                '${d.people} reporting',
-              ].join(' · '),
-              style: muted,
-            ),
-            if (outputs.isNotEmpty) ...[
-              const SizedBox(height: 2),
-              Text(outputs, style: theme.textTheme.bodySmall),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
 }

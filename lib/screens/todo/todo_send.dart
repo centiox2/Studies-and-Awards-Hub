@@ -6,7 +6,7 @@ import '../../design/app_theme.dart';
 import '../../services/daily_reports_service.dart';
 import '../../services/todo_service.dart';
 import '../../state/app_state.dart';
-import '../daily_reports/report_editor.dart' show showReportDetails;
+import '../daily_reports/task_detail.dart' show showReportDetails;
 
 /// Whether this person can send to-dos to Daily reports (signed in, with
 /// the Daily reports page).

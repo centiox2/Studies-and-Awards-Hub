@@ -8,6 +8,7 @@ import 'package:intl/intl.dart';
 import '../../design/app_theme.dart';
 import '../../services/daily_reports_service.dart';
 import '../../state/app_state.dart';
+import 'report_ui.dart';
 
 final _dayFormat = DateFormat('EEE d MMM');
 final _dayYearFormat = DateFormat('EEE d MMM y');
@@ -82,8 +83,8 @@ ScaffoldFeatureController<SnackBar, SnackBarClosedReason> reportSnack(
 String savedMessage(ActivityReport saved) => saved.pending
     ? 'Saved on this device. It’s sent when you’re back online.'
     : saved.isSubmitted
-    ? '${saved.ref} submitted for review'
-    : 'Added ${saved.ref} to your list';
+    ? 'Sent for review'
+    : 'Added to your list';
 
 /// The task actions that offer Undo afterwards instead of asking first.
 /// Holds what it needs, so Undo still works after the page or dialog that
@@ -157,7 +158,7 @@ class TaskActions {
     var undone = false;
     final shown = reportSnack(
       messenger,
-      'Deleted task ${t.ref}',
+      'Task deleted',
       onUndo: () {
         undone = true;
         _hidden.show(id);
@@ -179,9 +180,7 @@ class TaskActions {
     try {
       final o = await _outbox.save(t.withStatus(s));
       snack(
-        o.queued
-            ? savedMessage(o.task)
-            : '${t.ref} is now ${s.label.toLowerCase()}',
+        o.queued ? savedMessage(o.task) : 'Set to ${s.label}',
         onUndo: () async {
           if (o.queued && !t.isSaved) {
             await _outbox.save(o.task.withStatus(t.status));
@@ -305,495 +304,29 @@ class UrgencyPill extends StatelessWidget {
   }
 }
 
-/// From this width a card's labels and buttons sit beside its title.
-const double _wide = 520;
-
-/// One task as a card: its number, urgency label,
-/// title, who and when, where it is, and what can be done next.
-class TaskCard extends StatelessWidget {
-  const TaskCard({
-    super.key,
-    required this.task,
-    required this.meta,
-    this.onTap,
-    this.showPerson = false,
-    this.actions = const [],
-    this.onStatus,
-    this.onTick,
-    this.focusNode,
-    this.inSection = false,
-  });
-
-  final ActivityReport task;
-  final ReportsMeta meta;
-  final VoidCallback? onTap;
-
-  /// Shows whose task it is (in team and review lists).
-  final bool showPerson;
-
-  /// Buttons along the bottom (Start, Submit, Approve…).
-  final List<Widget> actions;
-
-  /// Set: the status pill is a menu that changes the status in one tap.
-  final ValueChanged<ReportStatus>? onStatus;
-
-  /// Set: a tick box before the title finishes the task in one tap.
-  final VoidCallback? onTick;
-
-  /// Listed under a heading that already says its state (To do, Returned
-  /// to you…): no status or Returned label on the card.
-  final bool inSection;
-
-  /// For moving between cards with the arrow keys.
-  final FocusNode? focusNode;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final c = Clarity.of(theme);
-    final muted = theme.textTheme.bodySmall?.copyWith(
-      color: c.textMuted,
-      height: 1.35,
-    );
-    final t = task;
-    final today = meta.today;
-    final dept = meta.department(t.departmentId);
-    final overdue = t.isOverdue(today);
-    final dueToday = t.isDueToday(today);
-
-    final info = <InlineSpan>[];
-    void add(String text, {Color? color, bool bold = false}) {
-      if (info.isNotEmpty) info.add(const TextSpan(text: '  ·  '));
-      info.add(
-        TextSpan(
-          text: text,
-          style: color == null && !bold
-              ? null
-              : TextStyle(
-                  color: color,
-                  fontWeight: bold ? FontWeight.w600 : null,
-                ),
-        ),
-      );
-    }
-
-    if (showPerson && t.userName.isNotEmpty) {
-      add(t.userName, bold: true);
-      if (t.departmentName.isNotEmpty) add(t.departmentName);
-    }
-    if (t.isAssigned && t.assignedBy != meta.myId) {
-      add('From ${t.assignedByName.isEmpty ? 'a manager' : t.assignedByName}');
-    } else if (t.isAssigned && t.userId != meta.myId) {
-      add('Assigned by you');
-    }
-    if (t.dueDate != null && t.status.isOpen) {
-      add(
-        overdue
-            ? 'Overdue · was due ${taskDay(t.dueDate!, today: today)}'
-            : dueToday
-            ? 'Due today'
-            : 'Due ${taskDay(t.dueDate!, today: today)}',
-        color: overdue ? scheme.error : null,
-        bold: overdue || dueToday,
-      );
-    }
-    // A returned task isn't a submission any more: what matters is that it
-    // came back (said in the note below).
-    final submitted =
-        t.review == ReviewState.none || t.review == ReviewState.returned
-        ? ''
-        : submittedLabel(t);
-    if (submitted.isNotEmpty) add(submitted);
-    if (t.reference.isNotEmpty) add('Ref ${t.reference}');
-    if (t.commentCount > 0) {
-      if (info.isNotEmpty) info.add(const TextSpan(text: '  ·  '));
-      info.add(
-        WidgetSpan(
-          alignment: PlaceholderAlignment.middle,
-          child: Icon(Icons.chat_bubble_outline, size: 12, color: c.textMuted),
-        ),
-      );
-      info.add(TextSpan(text: ' ${t.commentCount}'));
-    }
-
-    final outputs = [
-      for (final e in t.outputs.entries)
-        '${dept?.outputLabel(e.key) ?? e.key.replaceAll('_', ' ')} ${e.value}',
-    ].join('  ·  ');
-
-    Widget statusPill() {
-      final pill = TaskPill(
-        t.status.label,
-        statusColor(t.status, theme),
-        icon: t.status.icon,
-        trailingIcon: onStatus == null ? null : Icons.arrow_drop_down,
-      );
-      if (onStatus == null) return pill;
-      return PopupMenuButton<ReportStatus>(
-        key: t.id == null ? null : ValueKey('status-menu-${t.id}'),
-        tooltip: 'Change status',
-        initialValue: t.status,
-        onSelected: (s) {
-          if (s != t.status) onStatus!(s);
-        },
-        itemBuilder: (_) => [
-          for (final s in ReportStatus.working)
-            PopupMenuItem(
-              value: s,
-              child: Row(
-                children: [
-                  Icon(s.icon, size: 16, color: statusColor(s, theme)),
-                  const SizedBox(width: 10),
-                  Text(s.label),
-                ],
-              ),
-            ),
-        ],
-        child: pill,
-      );
-    }
-
-    Widget note(String label, String text, Color color, Color bg) => Container(
-      margin: const EdgeInsets.only(top: 8),
-      padding: const EdgeInsets.fromLTRB(10, 7, 10, 8),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(Dt.rSm),
-      ),
-      child: Text.rich(
-        TextSpan(
-          children: [
-            TextSpan(
-              text: '$label  ',
-              style: TextStyle(fontWeight: FontWeight.w700, color: color),
-            ),
-            TextSpan(text: text),
-          ],
-        ),
-        maxLines: 3,
-        overflow: TextOverflow.ellipsis,
-        style: theme.textTheme.bodySmall?.copyWith(height: 1.35),
-      ),
-    );
-
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: Material(
-        color: c.surface,
-        borderRadius: BorderRadius.circular(Dt.rMd),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          key: t.id == null ? null : ValueKey('report-${t.id}'),
-          focusNode: focusNode,
-          onTap: onTap,
-          child: Container(
-            decoration: BoxDecoration(
-              border: Border.all(color: c.border),
-              borderRadius: BorderRadius.circular(Dt.rMd),
-            ),
-            padding: EdgeInsets.fromLTRB(onTick == null ? 14 : 4, 10, 12, 10),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (onTick != null)
-                  Padding(
-                    padding: const EdgeInsets.only(right: 2),
-                    child: SizedBox(
-                      width: 36,
-                      height: 24,
-                      child: Checkbox(
-                        key: ValueKey('tick-${t.id}'),
-                        value: false,
-                        visualDensity: VisualDensity.compact,
-                        materialTapTargetSize: MaterialTapTargetSize.padded,
-                        semanticLabel: 'Done: submit ${t.description}',
-                        onChanged: (_) => onTick!(),
-                      ),
-                    ),
-                  ),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      LayoutBuilder(
-                        builder: (context, box) {
-                          final title = Text.rich(
-                            TextSpan(
-                              children: [
-                                if (t.id != null)
-                                  TextSpan(
-                                    text: '${t.ref}  ',
-                                    style: TextStyle(
-                                      color: c.textMuted,
-                                      fontWeight: FontWeight.w600,
-                                      fontFeatures: const [
-                                        FontFeature.tabularFigures(),
-                                      ],
-                                    ),
-                                  ),
-                                TextSpan(text: t.description),
-                              ],
-                            ),
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.bodyMedium?.copyWith(
-                              fontWeight: FontWeight.w600,
-                              height: 1.3,
-                            ),
-                          );
-                          final narrow = box.maxWidth < _wide;
-                          final pillList = <Widget>[
-                            if (t.pending)
-                              TaskPill(
-                                'Waiting to send',
-                                c.textMuted,
-                                key: ValueKey('pending-${t.id}'),
-                                icon: Icons.cloud_upload_outlined,
-                              ),
-                            if (t.urgency != TaskUrgency.normal)
-                              UrgencyPill(t.urgency),
-                            // Returned work shows Returned only, not the
-                            // status it was put back to.
-                            if (t.review == ReviewState.none && !inSection)
-                              statusPill(),
-                            if (t.review != ReviewState.none &&
-                                !(t.pending && t.isSubmitted) &&
-                                !(inSection &&
-                                    t.review == ReviewState.returned))
-                              TaskPill(
-                                t.review == ReviewState.submitted
-                                    ? 'Awaiting review'
-                                    : t.review.label,
-                                reviewColor(t.review, theme),
-                                icon: switch (t.review) {
-                                  ReviewState.approved => Icons.verified,
-                                  ReviewState.returned => Icons.undo,
-                                  _ => Icons.hourglass_top,
-                                },
-                              ),
-                          ];
-                          final pills = Wrap(
-                            spacing: 6,
-                            runSpacing: 4,
-                            alignment: WrapAlignment.end,
-                            children: pillList,
-                          );
-                          // Narrow (phones): the labels and buttons go under
-                          // the title, on one line when they fit.
-                          if (narrow) {
-                            return Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                title,
-                                if (pillList.isNotEmpty || actions.isNotEmpty)
-                                  const SizedBox(height: 6),
-                                if (pillList.isNotEmpty || actions.isNotEmpty)
-                                  Wrap(
-                                    spacing: 6,
-                                    runSpacing: 6,
-                                    crossAxisAlignment:
-                                        WrapCrossAlignment.center,
-                                    children: [...pillList, ...actions],
-                                  ),
-                              ],
-                            );
-                          }
-                          return Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Expanded(child: title),
-                              const SizedBox(width: 8),
-                              pills,
-                              for (final a in actions) ...[
-                                const SizedBox(width: 6),
-                                a,
-                              ],
-                            ],
-                          );
-                        },
-                      ),
-                      if (info.isNotEmpty) ...[
-                        const SizedBox(height: 4),
-                        Text.rich(TextSpan(children: info), style: muted),
-                      ],
-                      if (t.details.isNotEmpty) ...[
-                        const SizedBox(height: 6),
-                        Text(
-                          t.details,
-                          maxLines: 3,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            height: 1.4,
-                          ),
-                        ),
-                      ],
-                      if (outputs.isNotEmpty) ...[
-                        const SizedBox(height: 4),
-                        Text(
-                          outputs,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: c.textSecondary,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                      ],
-                      if (t.status == ReportStatus.blocked &&
-                          t.blocker.isNotEmpty)
-                        note(
-                          'Blocked:',
-                          t.blocker,
-                          scheme.error,
-                          scheme.error.withValues(alpha: 0.08),
-                        ),
-                      if (t.review == ReviewState.returned)
-                        note(
-                          'Returned${t.reviewedByName.isEmpty ? '' : ' by ${t.reviewedByName}'}:',
-                          t.lastReviewNote.isEmpty ? '—' : t.lastReviewNote,
-                          scheme.error,
-                          scheme.error.withValues(alpha: 0.08),
-                        ),
-                      if (t.review == ReviewState.approved &&
-                          t.lastReviewNote.isNotEmpty)
-                        note(
-                          'Approved${t.reviewedByName.isEmpty ? '' : ' by ${t.reviewedByName}'}:',
-                          t.lastReviewNote,
-                          Dt.statusGreen(theme.brightness),
-                          c.positiveBg,
-                        ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 // -------------------------------------------------------------- Editor ---
 
-/// What a new task of your own is: finished (submitted for review) or on
-/// your list to do.
+/// What a new task of your own starts as: on your list to do, being done
+/// now, or finished already (sent for review).
 enum TaskMode {
-  done('Done', Icons.check_circle_outline),
-  todo('To do', Icons.radio_button_unchecked);
+  todo('To do'),
+  doing('Doing'),
+  done('Done, send for review');
 
-  const TaskMode(this.label, this.icon);
+  const TaskMode(this.label);
   final String label;
-  final IconData icon;
 
-  /// The one remembered by [name] ("doing", from older versions, is To do).
-  static TaskMode named(String? name) => name == done.name ? done : todo;
+  /// The one remembered by [name] (To do when unknown).
+  static TaskMode named(String? name) =>
+      values.where((m) => m.name == name).firstOrNull ?? todo;
 }
 
 /// The status a new task of that kind gets.
-ReportStatus statusOf(TaskMode m) =>
-    m == TaskMode.done ? ReportStatus.done : ReportStatus.toDo;
-
-/// Done or To do, as two buttons side by side. Each button's key is
-/// "[keyPrefix]-done" / "[keyPrefix]-todo".
-class TaskModeToggle extends StatelessWidget {
-  const TaskModeToggle({
-    super.key,
-    required this.value,
-    required this.onChanged,
-    required this.keyPrefix,
-    this.dense = false,
-  });
-
-  final TaskMode value;
-  final ValueChanged<TaskMode>? onChanged;
-  final String keyPrefix;
-
-  /// Smaller, for a line in a list.
-  final bool dense;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final c = Clarity.of(theme);
-    final h = dense ? 26.0 : 36.0;
-    Widget button(TaskMode m) {
-      final on = m == value;
-      final color = m == TaskMode.done
-          ? Dt.statusGreen(theme.brightness)
-          : theme.colorScheme.onSurface;
-      return Semantics(
-        button: true,
-        selected: on,
-        child: InkWell(
-          key: ValueKey('$keyPrefix-${m.name}'),
-          borderRadius: BorderRadius.circular(Dt.rPill),
-          onTap: onChanged == null || on ? null : () => onChanged!(m),
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 140),
-            constraints: BoxConstraints(minHeight: h - 4),
-            padding: EdgeInsets.symmetric(horizontal: dense ? 9 : 14),
-            decoration: BoxDecoration(
-              color: on
-                  ? (m == TaskMode.done
-                        ? color.withValues(alpha: 0.14)
-                        : c.surface)
-                  : Colors.transparent,
-              borderRadius: BorderRadius.circular(Dt.rPill),
-              boxShadow: on && m == TaskMode.todo
-                  ? [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.08),
-                        blurRadius: 2,
-                        offset: const Offset(0, 1),
-                      ),
-                    ]
-                  : null,
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  on && m == TaskMode.done ? Icons.check_circle : m.icon,
-                  size: dense ? 13 : 16,
-                  color: on ? color : c.textMuted,
-                ),
-                SizedBox(width: dense ? 4 : 6),
-                Flexible(
-                  child: Text(
-                    m.label,
-                    style:
-                        (dense
-                                ? theme.textTheme.labelSmall
-                                : theme.textTheme.labelLarge)
-                            ?.copyWith(
-                              color: on ? color : c.textMuted,
-                              fontWeight: on
-                                  ? FontWeight.w600
-                                  : FontWeight.w500,
-                            ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      );
-    }
-
-    return Container(
-      key: ValueKey(keyPrefix),
-      padding: const EdgeInsets.all(2),
-      decoration: BoxDecoration(
-        color: c.track,
-        borderRadius: BorderRadius.circular(Dt.rPill),
-      ),
-      child: Wrap(
-        runSpacing: 2,
-        children: [for (final m in TaskMode.values) button(m)],
-      ),
-    );
-  }
-}
+ReportStatus statusOf(TaskMode m) => switch (m) {
+  TaskMode.todo => ReportStatus.toDo,
+  TaskMode.doing => ReportStatus.inProgress,
+  TaskMode.done => ReportStatus.done,
+};
 
 /// Adds a task (or changes [existing]).
 ///
@@ -813,6 +346,7 @@ Future<ActivityReport?> showReportEditor(
   int? assignTo,
   TaskMode? mode,
   ReportDraft? draft,
+  String? title,
 }) => showDialog<ActivityReport>(
   context: context,
   barrierDismissible: false,
@@ -825,6 +359,7 @@ Future<ActivityReport?> showReportEditor(
     assignTo: assignTo,
     mode: mode,
     draft: draft,
+    title: title,
   ),
 );
 
@@ -856,6 +391,7 @@ class _ReportEditor extends ConsumerStatefulWidget {
     this.assignTo,
     this.mode,
     this.draft,
+    this.title,
   });
 
   /// Where it was opened from (to open it again with Undo).
@@ -866,9 +402,12 @@ class _ReportEditor extends ConsumerStatefulWidget {
   final bool assign;
   final int? assignTo;
 
-  /// Null: the one used last.
+  /// Null: To do.
   final TaskMode? mode;
   final ReportDraft? draft;
+
+  /// What a new task's title starts as (typed in the add box).
+  final String? title;
 
   @override
   ConsumerState<_ReportEditor> createState() => _ReportEditorState();
@@ -882,9 +421,16 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
   late final ActivityReport? _full = _draft?.task ?? _e;
   late final bool _assign = (_draft?.assign ?? widget.assign) && _e == null;
   late final ReportChoices _choices = ref.read(reportChoicesProvider);
+  // A copy of finished work ("Do again") is finished work too.
   late TaskMode _mode =
-      _draft?.mode ?? widget.mode ?? TaskMode.named(_choices.mode);
-  late final _title = TextEditingController(text: _from?.description);
+      _draft?.mode ??
+      widget.mode ??
+      (widget.template?.status == ReportStatus.done
+          ? TaskMode.done
+          : TaskMode.todo);
+  late final _title = TextEditingController(
+    text: _from?.description ?? widget.title,
+  );
   late final _details = TextEditingController(text: _full?.details);
   late final _reference = TextEditingController(text: _from?.reference);
   late final _blocker = TextEditingController(text: _full?.blocker);
@@ -906,13 +452,6 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
       o.key: _full?.outputs[o.key] ?? 0,
   };
 
-  /// Urgency, due date, notes and reference show (new tasks of your own
-  /// keep them behind "More" unless something is already in them).
-  late bool _more =
-      !_isNew ||
-      _details.text.isNotEmpty ||
-      _reference.text.isNotEmpty ||
-      _due != null;
   bool _busy = false;
   String? _error;
 
@@ -1054,9 +593,7 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
     final outbox = ref.read(reportOutboxProvider.notifier);
     if (_isNew && !_assign) {
       unawaited(
-        ref
-            .read(reportChoicesProvider.notifier)
-            .remember(mode: _mode.name, urgency: _urgency),
+        ref.read(reportChoicesProvider.notifier).remember(urgency: _urgency),
       );
     }
     try {
@@ -1136,41 +673,41 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
   }
 
   Widget _label(ThemeData theme, String text) => Padding(
-    padding: const EdgeInsets.only(top: 14, bottom: 6),
-    child: Text(text.toUpperCase(), style: microLabel(theme)),
+    padding: const EdgeInsets.only(top: 16, bottom: 8),
+    child: Text(
+      text,
+      style: theme.textTheme.titleSmall?.copyWith(
+        fontSize: 14,
+        fontWeight: FontWeight.w700,
+      ),
+    ),
   );
 
   Widget _dialog(BuildContext context, ThemeData theme) {
     final c = Clarity.of(theme);
     final muted = theme.textTheme.bodySmall?.copyWith(color: c.textMuted);
     final dept = _dept;
-    final showOutputs =
-        dept != null &&
-        dept.outputs.isNotEmpty &&
-        !_assign &&
-        (_submitting || !_isNew);
+    final showOutputs = dept != null && dept.outputs.isNotEmpty && !_assign;
     final showDue = !_submitting;
     final blocked = !_isNew && !_assign && _status == ReportStatus.blocked;
     final title = _assign
         ? 'Assign a task'
         : !_isNew
-        ? 'Edit task ${_e!.ref}'
-        : _mode == TaskMode.done
-        ? 'Add activity'
+        ? 'Edit task'
         : 'Add a task';
     final primary = _assign
         ? (_people.length > 1 ? 'Assign to ${_people.length}' : 'Assign')
         : !_isNew
         ? 'Save'
         : _mode == TaskMode.done
-        ? 'Submit'
-        : 'Add to my list';
+        ? 'Send for review'
+        : 'Add task';
 
     return AlertDialog(
       title: Text(title),
       scrollable: true,
       content: SizedBox(
-        width: 580,
+        width: 520,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1187,7 +724,7 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
                   borderRadius: BorderRadius.circular(Dt.rSm),
                 ),
                 child: Text(
-                  'Saved ${[for (final a in _added) a.ref].join(', ')}. '
+                  'Added ${_added.length == 1 ? '“${_added.single.description}”' : '${_added.length} tasks'}. '
                   'Add the next one, or close when you’re done.',
                   key: const ValueKey('added-list'),
                   style: theme.textTheme.bodySmall?.copyWith(
@@ -1195,175 +732,84 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
                   ),
                 ),
               ),
-            if (_isNew && !_assign) ...[
-              Align(
-                alignment: Alignment.centerLeft,
-                child: TaskModeToggle(
-                  keyPrefix: 'task-mode',
-                  value: _mode,
-                  onChanged: _busy ? null : (m) => setState(() => _mode = m),
-                ),
-              ),
-              const SizedBox(height: 6),
-              Text(switch (_mode) {
-                TaskMode.done =>
-                  'Work you’ve finished. It’s submitted for today '
-                      '(${taskDay(_today, today: _today)}) and goes for review.',
-                TaskMode.todo =>
-                  'Goes on your list to do later. Your manager can see it.',
-              }, style: muted),
-              const SizedBox(height: 10),
-            ],
             if (_assign) ..._peoplePicker(theme, muted),
             TextField(
               key: const ValueKey('report-description'),
               controller: _title,
-              autofocus: _isNew && !_assign,
+              autofocus: !_assign,
               enabled: !_busy,
               maxLength: 300,
               textCapitalization: TextCapitalization.sentences,
               textInputAction: TextInputAction.next,
               decoration: InputDecoration(
-                labelText: 'Task',
+                labelText: 'Task title',
+                counterText: '',
                 hintText: _mode == TaskMode.done && !_assign
                     ? 'What you did, e.g. Followed up 12 applications'
                     : 'What needs doing, e.g. Follow up the pending COEs',
               ),
             ),
-            if (!_isNew && !_assign) ...[
+            const SizedBox(height: 12),
+            TextField(
+              key: const ValueKey('report-details'),
+              controller: _details,
+              enabled: !_busy,
+              minLines: 2,
+              maxLines: 6,
+              maxLength: 4000,
+              textCapitalization: TextCapitalization.sentences,
+              decoration: InputDecoration(
+                labelText: 'Details (optional)',
+                alignLabelWithHint: true,
+                counterText: '',
+                hintText: _submitting
+                    ? 'What was done, for the reviewer'
+                    : _assign
+                    ? 'Instructions, what “done” looks like'
+                    : 'Anything to remember about it',
+              ),
+            ),
+            if (!_assign) ...[
               _label(theme, 'Status'),
               Wrap(
-                spacing: 6,
-                runSpacing: 6,
-                children: [
-                  for (final s in ReportStatus.working)
-                    ChoiceChip(
-                      key: ValueKey('status-${s.code}'),
-                      showCheckmark: false,
-                      avatar: Icon(
-                        s.icon,
-                        size: 16,
-                        color: statusColor(s, theme),
-                      ),
-                      label: Text(s.label),
-                      selected: _status == s,
-                      onSelected: _busy
-                          ? null
-                          : (_) => setState(() => _status = s),
-                    ),
-                ],
+                spacing: 8,
+                runSpacing: 8,
+                children: _isNew
+                    ? [
+                        for (final m in TaskMode.values)
+                          FilterPill(
+                            key: ValueKey('task-mode-${m.name}'),
+                            label: m.label,
+                            selected: _mode == m,
+                            onTap: _busy
+                                ? () {}
+                                : () => setState(() => _mode = m),
+                          ),
+                      ]
+                    : [
+                        for (final s in ReportStatus.working)
+                          FilterPill(
+                            key: ValueKey('status-${s.code}'),
+                            label: s.label,
+                            selected: _status == s,
+                            onTap: _busy
+                                ? () {}
+                                : () => setState(() => _status = s),
+                          ),
+                      ],
               ),
-            ],
-            if (!_more && !_assign)
-              Padding(
-                padding: const EdgeInsets.only(top: 2),
-                child: Wrap(
-                  spacing: 6,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    Tooltip(
-                      message: _submitting
-                          ? 'Urgency, notes and a reference'
-                          : 'Urgency, a due date, notes and a reference',
-                      child: TextButton.icon(
-                        key: const ValueKey('report-more'),
-                        onPressed: _busy
-                            ? null
-                            : () => setState(() => _more = true),
-                        icon: const Icon(Icons.expand_more, size: 18),
-                        label: const Text('More details'),
-                      ),
-                    ),
-                    if (_urgency != TaskUrgency.normal) UrgencyPill(_urgency),
-                  ],
-                ),
-              ),
-            if (_more || _assign) ...[
-              _label(theme, 'Urgency'),
-              Wrap(
-                spacing: 6,
-                runSpacing: 6,
-                children: [
-                  for (final u in TaskUrgency.values)
-                    ChoiceChip(
-                      key: ValueKey('urgency-${u.code}'),
-                      showCheckmark: false,
-                      avatar: Icon(
-                        Icons.circle,
-                        size: 12,
-                        color: u.color(theme.brightness),
-                      ),
-                      label: Text(u.label),
-                      selected: _urgency == u,
-                      selectedColor: u
-                          .color(theme.brightness)
-                          .withValues(alpha: 0.18),
-                      onSelected: _busy
-                          ? null
-                          : (_) => setState(() => _urgency = u),
-                    ),
-                ],
-              ),
-              if (showDue) ...[
-                _label(theme, 'Due'),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    for (final (label, day) in _quickDues)
-                      ChoiceChip(
-                        key: ValueKey('due-$label'),
-                        label: Text(label),
-                        selected: _due == day,
-                        onSelected: _busy
-                            ? null
-                            : (_) => setState(
-                                () => _due = _due == day ? null : day,
-                              ),
-                      ),
-                    ActionChip(
-                      key: const ValueKey('report-due'),
-                      avatar: const Icon(Icons.event, size: 16),
-                      label: Text(
-                        _due == null || _quickDues.any((q) => q.$2 == _due)
-                            ? 'Pick a date'
-                            : taskDay(_due!, today: _today),
-                      ),
-                      onPressed: _busy ? null : _pickDue,
-                    ),
-                    if (_due != null)
-                      TextButton(
-                        onPressed: _busy
-                            ? null
-                            : () => setState(() => _due = null),
-                        child: const Text('No due date'),
-                      ),
-                  ],
-                ),
-                if (_due != null)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 4),
-                    child: Text(
-                      'Due ${_dayYearFormat.format(_due!)}',
-                      style: muted,
-                    ),
+              if (_submitting)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Text(
+                    'Dated today (${taskDay(_today, today: _today)}) and '
+                    'sent to your manager to review.',
+                    style: muted,
                   ),
-              ],
-            ],
-            if (showOutputs) ...[
-              _label(theme, 'Counts (where you can count them)'),
-              for (final o in dept.outputs)
-                _Stepper(
-                  key: ValueKey('output-${o.key}'),
-                  label: o.label,
-                  value: _outputs[o.key] ?? 0,
-                  enabled: !_busy,
-                  onChanged: (v) => setState(() => _outputs[o.key] = v),
                 ),
             ],
             if (blocked) ...[
-              const SizedBox(height: 12),
+              const SizedBox(height: 10),
               TextField(
                 key: const ValueKey('report-blocker'),
                 controller: _blocker,
@@ -1373,44 +819,77 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
                 maxLength: 1000,
                 textCapitalization: TextCapitalization.sentences,
                 decoration: const InputDecoration(
-                  labelText: 'What’s blocking it',
+                  labelText: 'Why is it blocked? (required)',
                   hintText: 'The problem, and the help you need',
+                  counterText: '',
                 ),
               ),
             ],
-            if (_assign && !_more)
-              Align(
-                alignment: Alignment.centerLeft,
-                child: TextButton.icon(
-                  key: const ValueKey('report-more'),
-                  onPressed: _busy ? null : () => setState(() => _more = true),
-                  icon: const Icon(Icons.expand_more, size: 18),
-                  label: const Text('Instructions, reference'),
+            _label(theme, 'Urgency'),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final u in TaskUrgency.values)
+                  FilterPill(
+                    key: ValueKey('urgency-${u.code}'),
+                    label: u.label,
+                    selected: _urgency == u,
+                    onTap: _busy ? () {} : () => setState(() => _urgency = u),
+                  ),
+              ],
+            ),
+            if (showDue) ...[
+              _label(theme, 'Due date'),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  for (final (label, day) in _quickDues)
+                    FilterPill(
+                      key: ValueKey('due-$label'),
+                      label: label,
+                      selected: _due == day,
+                      onTap: _busy
+                          ? () {}
+                          : () =>
+                                setState(() => _due = _due == day ? null : day),
+                    ),
+                  FilterPill(
+                    key: const ValueKey('report-due'),
+                    label: _due == null || _quickDues.any((q) => q.$2 == _due)
+                        ? 'Pick a date…'
+                        : taskDay(_due!, today: _today),
+                    selected:
+                        _due != null && !_quickDues.any((q) => q.$2 == _due),
+                    onTap: _busy ? () {} : _pickDue,
+                  ),
+                ],
+              ),
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Text(
+                  _due == null
+                      ? 'No due date'
+                      : 'Due ${_dayYearFormat.format(_due!)}',
+                  style: muted,
                 ),
               ),
-            if (_more) ...[
-              const SizedBox(height: 12),
-              TextField(
-                key: const ValueKey('report-details'),
-                controller: _details,
-                enabled: !_busy,
-                minLines: 2,
-                maxLines: 6,
-                maxLength: 4000,
-                textCapitalization: TextCapitalization.sentences,
-                decoration: InputDecoration(
-                  labelText: _submitting
-                      ? 'What you did (optional)'
-                      : 'Notes (optional)',
-                  hintText: _submitting
-                      ? 'Details the reviewer should know'
-                      : _assign
-                      ? 'Instructions, what “done” looks like'
-                      : 'Anything to remember about it',
-                ),
-              ),
-              _referenceField(),
             ],
+            if (showOutputs) ...[
+              _label(theme, 'Department counts'),
+              for (final o in dept.outputs)
+                CountStepper(
+                  key: ValueKey('output-${o.key}'),
+                  label: o.label,
+                  value: _outputs[o.key] ?? 0,
+                  enabled: !_busy,
+                  onChanged: (v) => setState(() => _outputs[o.key] = v),
+                ),
+            ],
+            const SizedBox(height: 8),
+            _referenceField(),
             if (_error != null) ...[
               const SizedBox(height: 8),
               Text(
@@ -1430,10 +909,10 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
           child: Text(_added.isEmpty ? 'Cancel' : 'Close'),
         ),
         if (_isNew)
-          TextButton(
+          OutlinedButton(
             key: const ValueKey('report-save-another'),
             onPressed: _busy ? null : () => _save(another: true),
-            child: const Text('Save & add another'),
+            child: const Text('Save and add another'),
           ),
         FilledButton(
           key: const ValueKey('report-save'),
@@ -1580,91 +1059,6 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
   }
 }
 
-/// A count with − and + buttons, and a box to type it.
-class _Stepper extends StatefulWidget {
-  const _Stepper({
-    super.key,
-    required this.label,
-    required this.value,
-    required this.onChanged,
-    this.enabled = true,
-  });
-
-  final String label;
-  final int value;
-  final ValueChanged<int> onChanged;
-  final bool enabled;
-
-  @override
-  State<_Stepper> createState() => _StepperState();
-}
-
-class _StepperState extends State<_Stepper> {
-  late final _text = TextEditingController(
-    text: widget.value == 0 ? '' : '${widget.value}',
-  );
-
-  @override
-  void didUpdateWidget(_Stepper old) {
-    super.didUpdateWidget(old);
-    final shown = int.tryParse(_text.text) ?? 0;
-    if (shown != widget.value) {
-      _text.text = widget.value == 0 ? '' : '${widget.value}';
-    }
-  }
-
-  @override
-  void dispose() {
-    _text.dispose();
-    super.dispose();
-  }
-
-  void _set(int v) {
-    final next = v.clamp(0, 99999);
-    _text.text = next == 0 ? '' : '$next';
-    widget.onChanged(next);
-  }
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: 4),
-    child: Row(
-      children: [
-        Expanded(child: Text(widget.label)),
-        IconButton(
-          tooltip: 'One less',
-          visualDensity: VisualDensity.compact,
-          onPressed: widget.enabled && widget.value > 0
-              ? () => _set(widget.value - 1)
-              : null,
-          icon: const Icon(Icons.remove_circle_outline, size: 20),
-        ),
-        SizedBox(
-          width: 64,
-          child: TextField(
-            controller: _text,
-            enabled: widget.enabled,
-            textAlign: TextAlign.center,
-            keyboardType: TextInputType.number,
-            inputFormatters: [
-              FilteringTextInputFormatter.digitsOnly,
-              LengthLimitingTextInputFormatter(5),
-            ],
-            decoration: const InputDecoration(isDense: true, hintText: '0'),
-            onChanged: (t) => widget.onChanged(int.tryParse(t) ?? 0),
-          ),
-        ),
-        IconButton(
-          tooltip: 'One more',
-          visualDensity: VisualDensity.compact,
-          onPressed: widget.enabled ? () => _set(widget.value + 1) : null,
-          icon: const Icon(Icons.add_circle_outline, size: 20),
-        ),
-      ],
-    ),
-  );
-}
-
 // -------------------------------------------------------------- Submit ---
 
 /// Marks [task] done and sends it for review, after the person says what
@@ -1765,7 +1159,7 @@ class _SubmitDialogState extends ConsumerState<_SubmitDialog> {
         ? t.assignedByName
         : 'your department head or manager';
     return AlertDialog(
-      title: Text('${_returned ? 'Resubmit' : 'Submit'} ${t.ref}'),
+      title: Text(_returned ? 'Send again' : 'Send for review'),
       scrollable: true,
       content: SizedBox(
         width: 540,
@@ -1788,7 +1182,7 @@ class _SubmitDialogState extends ConsumerState<_SubmitDialog> {
               const SizedBox(height: 6),
               Text(
                 'What you sent before is filled in. Change what was asked '
-                'for and resubmit.',
+                'for and send it again.',
                 style: muted,
               ),
               const SizedBox(height: 12),
@@ -1828,10 +1222,15 @@ class _SubmitDialogState extends ConsumerState<_SubmitDialog> {
             ),
             const SizedBox(height: 12),
             if (dept != null && dept.outputs.isNotEmpty) ...[
-              Text('COUNTS', style: microLabel(theme)),
+              Text(
+                'Department counts',
+                style: theme.textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
               const SizedBox(height: 6),
               for (final o in dept.outputs)
-                _Stepper(
+                CountStepper(
                   key: ValueKey('submit-output-${o.key}'),
                   label: o.label,
                   value: _outputs[o.key] ?? 0,
@@ -1884,7 +1283,7 @@ class _SubmitDialogState extends ConsumerState<_SubmitDialog> {
                   child: CircularProgressIndicator(strokeWidth: 2),
                 )
               : const Icon(Icons.send, size: 16),
-          label: Text(_returned ? 'Resubmit' : 'Submit'),
+          label: Text(_returned ? 'Send again' : 'Send for review'),
         ),
       ],
     );
@@ -2025,545 +1424,6 @@ class _ReviewDialogState extends ConsumerState<_ReviewDialog> {
           child: Text(approve ? 'Approve' : 'Return'),
         ),
       ],
-    );
-  }
-}
-
-// ------------------------------------------------------------- Details ---
-
-/// A task in full: what was asked and done, where it is, the review
-/// timeline with comments, and its history. True when it changed.
-Future<bool> showReportDetails(
-  BuildContext context, {
-  required ReportsMeta meta,
-  required ActivityReport report,
-}) async =>
-    await showDialog<bool>(
-      context: context,
-      builder: (_) => _ReportDetails(meta: meta, report: report),
-    ) ??
-    false;
-
-class _ReportDetails extends ConsumerStatefulWidget {
-  const _ReportDetails({required this.meta, required this.report});
-
-  final ReportsMeta meta;
-  final ActivityReport report;
-
-  @override
-  ConsumerState<_ReportDetails> createState() => _ReportDetailsState();
-}
-
-class _ReportDetailsState extends ConsumerState<_ReportDetails> {
-  late ActivityReport _task = widget.report;
-  List<ReportChange>? _history;
-  List<ReportComment>? _comments;
-  final _comment = TextEditingController();
-  bool _sending = false;
-  bool _changed = false;
-
-  @override
-  void dispose() {
-    _comment.dispose();
-    super.dispose();
-  }
-
-  @override
-  void initState() {
-    super.initState();
-    _loadComments();
-    final id = _task.id;
-    if (id != null) {
-      ref
-          .read(dailyReportsProvider)
-          .history(id)
-          .then((h) {
-            if (mounted) setState(() => _history = h);
-          })
-          .catchError((_) {
-            if (mounted) setState(() => _history = const []);
-          });
-    }
-  }
-
-  Future<void> _loadComments() async {
-    final id = _task.id;
-    if (id == null) return;
-    try {
-      final c = await ref.read(dailyReportsProvider).comments(id);
-      if (mounted) setState(() => _comments = c);
-    } catch (_) {
-      if (mounted) setState(() => _comments = const []);
-    }
-  }
-
-  void _snack(String text) => reportSnack(ScaffoldMessenger.of(context), text);
-
-  Future<void> _sendComment() async {
-    final id = _task.id;
-    final body = _comment.text.trim();
-    if (id == null || body.isEmpty || _sending) return;
-    setState(() => _sending = true);
-    try {
-      final all = await ref.read(dailyReportsProvider).addComment(id, body);
-      if (!mounted) return;
-      setState(() {
-        _comments = all;
-        _comment.clear();
-        _changed = true;
-      });
-    } catch (e) {
-      if (mounted) _snack(describeReportError(e));
-    } finally {
-      if (mounted) setState(() => _sending = false);
-    }
-  }
-
-  Future<void> _deleteComment(ReportComment c) async {
-    try {
-      await ref.read(dailyReportsProvider).deleteComment(c.id);
-      _changed = true;
-      await _loadComments();
-    } catch (e) {
-      if (mounted) _snack(describeReportError(e));
-    }
-  }
-
-  bool get _mine => _task.userId == widget.meta.myId;
-  bool get _admin => ref.read(isAdminProvider);
-
-  bool get _canEdit =>
-      (_mine &&
-          _task.review != ReviewState.submitted &&
-          _task.review != ReviewState.approved) ||
-      _task.assignedBy == widget.meta.myId ||
-      _admin;
-
-  bool get _canDelete =>
-      _task.assignedBy == widget.meta.myId ||
-      _admin ||
-      (_mine && !_task.isAssigned && _task.review != ReviewState.approved);
-
-  bool get _canSubmit =>
-      _mine &&
-      _task.review != ReviewState.submitted &&
-      _task.review != ReviewState.approved;
-
-  bool get _canReview =>
-      _task.review == ReviewState.submitted &&
-      canReviewTask(widget.meta, _task);
-
-  void _after(ActivityReport saved) {
-    setState(() {
-      _task = saved;
-      _changed = true;
-    });
-    _loadComments();
-  }
-
-  Future<void> _edit() async {
-    final saved = await showReportEditor(
-      context,
-      meta: widget.meta,
-      existing: _task,
-    );
-    if (saved != null && mounted) _after(saved);
-  }
-
-  /// A new task starting as a copy of this one (repeat work).
-  Future<void> _again() async {
-    final saved = await showReportEditor(
-      context,
-      meta: widget.meta,
-      template: _task,
-    );
-    if (saved != null && mounted) {
-      _changed = true;
-      _snack(
-        saved.isSubmitted
-            ? '${saved.ref} submitted for today'
-            : 'Added ${saved.ref} to your list',
-      );
-    }
-  }
-
-  Future<void> _submit() async {
-    final actions = TaskActions(context, ref);
-    final o = await showSubmitDialog(context, meta: widget.meta, task: _task);
-    if (o != null && mounted) {
-      _after(o.task);
-      actions.submitted(o);
-    }
-  }
-
-  /// Takes back a submission that hasn't been reviewed yet.
-  Future<void> _withdraw() async {
-    try {
-      final saved = await ref.read(dailyReportsProvider).withdraw(_task.id!);
-      if (mounted) {
-        _after(saved);
-        _snack('${saved.ref} is back on your list');
-      }
-    } catch (e) {
-      if (mounted) _snack(describeReportError(e));
-    }
-  }
-
-  Future<void> _review(bool approve) async {
-    final saved = await reviewTask(context, ref, task: _task, approve: approve);
-    if (saved != null && mounted) {
-      _after(saved);
-      _snack(approve ? '${saved.ref} approved' : '${saved.ref} returned');
-    }
-  }
-
-  /// Closes and deletes it, with Undo.
-  void _delete() {
-    final actions = TaskActions(context, ref);
-    Navigator.pop(context, true);
-    actions.delete(_task);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final c = Clarity.of(theme);
-    final muted = theme.textTheme.bodySmall?.copyWith(color: c.textMuted);
-    final t = _task;
-    final meta = widget.meta;
-    final dept = meta.department(t.departmentId);
-    Widget field(String label, String value, {Color? color}) =>
-        value.trim().isEmpty
-        ? const SizedBox.shrink()
-        : Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(label.toUpperCase(), style: microLabel(theme)),
-                const SizedBox(height: 3),
-                SelectableText(
-                  value,
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: color,
-                    height: 1.4,
-                  ),
-                ),
-              ],
-            ),
-          );
-    final history = _history;
-    final facts = <(String, String)>[
-      // Your own task: no need to say it's yours.
-      if (!_mine)
-        (
-          'Person',
-          [t.userName, t.departmentName].where((s) => s.isNotEmpty).join(' · '),
-        ),
-      if (t.isAssigned)
-        (
-          'Assigned by',
-          t.assignedByName.isEmpty ? 'A manager' : t.assignedByName,
-        ),
-      if (t.createdAt != null) ('Added', taskStamp(t.createdAt!)),
-      if (t.dueDate != null)
-        (
-          'Due',
-          '${_dayYearFormat.format(t.dueDate!)}'
-              '${t.isOverdue(meta.today) ? ' · overdue' : ''}',
-        ),
-      if (t.review != ReviewState.none)
-        (
-          t.review == ReviewState.returned ? 'Last submitted' : 'Submitted',
-          submittedLabel(t).replaceFirst('Submitted ', ''),
-        ),
-      if (t.reviewedAt != null && t.review != ReviewState.submitted)
-        (
-          t.review == ReviewState.approved ? 'Approved' : 'Returned',
-          '${taskStamp(t.reviewedAt!)}'
-              '${t.reviewedByName.isEmpty ? '' : ' by ${t.reviewedByName}'}',
-        ),
-      if (t.reference.isNotEmpty) ('Reference', t.reference),
-    ];
-
-    return AlertDialog(
-      titlePadding: const EdgeInsets.fromLTRB(24, 20, 24, 0),
-      title: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: [
-              TaskPill(t.ref, c.textMuted, key: const ValueKey('task-id')),
-              if (t.urgency != TaskUrgency.normal) UrgencyPill(t.urgency),
-              if (t.review == ReviewState.none)
-                TaskPill(
-                  t.status.label,
-                  statusColor(t.status, theme),
-                  icon: t.status.icon,
-                ),
-              if (t.review != ReviewState.none)
-                TaskPill(
-                  t.review == ReviewState.submitted
-                      ? 'Awaiting review'
-                      : t.review.label,
-                  reviewColor(t.review, theme),
-                ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          SelectableText(
-            t.description,
-            style: theme.textTheme.titleMedium?.copyWith(height: 1.3),
-          ),
-        ],
-      ),
-      scrollable: true,
-      content: SizedBox(
-        width: 560,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Container(
-              padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
-              decoration: BoxDecoration(
-                color: c.bg,
-                borderRadius: BorderRadius.circular(Dt.rSm),
-              ),
-              child: Column(
-                children: [
-                  for (final (label, value) in facts)
-                    if (value.isNotEmpty)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 2),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            SizedBox(
-                              width: 104,
-                              child: Text(label, style: muted),
-                            ),
-                            Expanded(
-                              child: Text(
-                                value,
-                                style: theme.textTheme.bodySmall?.copyWith(
-                                  fontWeight: FontWeight.w500,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 14),
-            field(
-              t.review == ReviewState.none
-                  ? 'Notes'
-                  : _mine
-                  ? 'What you did'
-                  : 'What they did',
-              t.details,
-            ),
-            field(
-              'Counts',
-              [
-                for (final e in t.outputs.entries)
-                  '${dept?.outputLabel(e.key) ?? e.key}: ${e.value}',
-              ].join('\n'),
-            ),
-            if (t.status == ReportStatus.blocked)
-              field('Blocked by', t.blocker, color: theme.colorScheme.error),
-            Text('TIMELINE AND COMMENTS', style: microLabel(theme)),
-            const SizedBox(height: 6),
-            if (_comments == null)
-              const LinearProgressIndicator()
-            else ...[
-              if (_comments!.isEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 6),
-                  child: Text(
-                    'Nothing yet. Ask a question or leave feedback.',
-                    style: muted,
-                  ),
-                ),
-              for (final cm in _comments!) _timelineItem(theme, cm),
-              const SizedBox(height: 4),
-              TextField(
-                key: const ValueKey('comment-field'),
-                controller: _comment,
-                enabled: !_sending,
-                minLines: 1,
-                maxLines: 4,
-                maxLength: 1000,
-                textCapitalization: TextCapitalization.sentences,
-                onSubmitted: (_) => _sendComment(),
-                decoration: InputDecoration(
-                  isDense: true,
-                  counterText: '',
-                  hintText: 'Add a comment',
-                  suffixIcon: IconButton(
-                    key: const ValueKey('comment-send'),
-                    tooltip: 'Send',
-                    onPressed: _sending ? null : _sendComment,
-                    icon: const Icon(Icons.send, size: 18),
-                  ),
-                ),
-              ),
-            ],
-            Theme(
-              data: theme.copyWith(dividerColor: Colors.transparent),
-              child: ExpansionTile(
-                key: const ValueKey('task-history'),
-                tilePadding: EdgeInsets.zero,
-                childrenPadding: const EdgeInsets.only(bottom: 6),
-                expandedCrossAxisAlignment: CrossAxisAlignment.start,
-                title: Text('HISTORY', style: microLabel(theme)),
-                children: [
-                  if (history == null)
-                    const LinearProgressIndicator()
-                  else if (history.isEmpty)
-                    Text('No history available.', style: muted)
-                  else
-                    for (final h in history)
-                      Text(
-                        '${h.label} by ${h.changedBy.isEmpty ? 'a deleted account' : h.changedBy} · ${taskStamp(h.changedAt)}',
-                        style: muted,
-                      ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-      actionsOverflowButtonSpacing: 6,
-      actions: [
-        if (_canDelete)
-          TextButton(
-            key: const ValueKey('delete-report'),
-            onPressed: _delete,
-            child: const Text('Delete'),
-          ),
-        if (_mine && _task.status == ReportStatus.done)
-          TextButton(
-            key: const ValueKey('repeat-report'),
-            onPressed: _again,
-            child: const Text('Do again'),
-          ),
-        // Returned to you: Resubmit is where it's changed.
-        if (_canEdit && !(_mine && t.review == ReviewState.returned))
-          OutlinedButton(
-            key: const ValueKey('edit-report'),
-            onPressed: _edit,
-            child: const Text('Edit'),
-          ),
-        if (_mine && t.isSubmitted && t.isSaved)
-          TextButton(
-            key: const ValueKey('withdraw-report'),
-            onPressed: _withdraw,
-            child: const Text('Take back'),
-          ),
-        if (_canReview) ...[
-          OutlinedButton.icon(
-            key: const ValueKey('return-report'),
-            onPressed: () => _review(false),
-            icon: const Icon(Icons.undo, size: 16),
-            label: const Text('Return'),
-          ),
-          FilledButton.icon(
-            key: const ValueKey('approve-report'),
-            onPressed: () => _review(true),
-            icon: const Icon(Icons.check, size: 16),
-            label: const Text('Approve'),
-          ),
-        ],
-        if (_canSubmit)
-          FilledButton.icon(
-            key: const ValueKey('submit-report'),
-            onPressed: _submit,
-            icon: const Icon(Icons.send, size: 16),
-            label: Text(
-              t.review == ReviewState.returned ? 'Resubmit' : 'Submit',
-            ),
-          ),
-        TextButton(
-          onPressed: () => Navigator.pop(context, _changed),
-          child: const Text('Close'),
-        ),
-      ],
-    );
-  }
-
-  Widget _timelineItem(ThemeData theme, ReportComment cm) {
-    final c = Clarity.of(theme);
-    final (icon, color, verb) = switch (cm.kind) {
-      CommentKind.submitted => (
-        Icons.outbox_outlined,
-        c.warningFg,
-        'submitted it',
-      ),
-      CommentKind.approved => (
-        Icons.verified,
-        Dt.statusGreen(theme.brightness),
-        'approved it',
-      ),
-      CommentKind.returned => (
-        Icons.undo,
-        theme.colorScheme.error,
-        'returned it',
-      ),
-      CommentKind.comment => (Icons.chat_bubble_outline, c.textMuted, ''),
-    };
-    final who = cm.userName.isEmpty ? 'A deleted account' : cm.userName;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Padding(
-            padding: const EdgeInsets.only(top: 2),
-            child: Icon(icon, size: 16, color: color),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text.rich(
-              TextSpan(
-                children: [
-                  TextSpan(
-                    text: who,
-                    style: const TextStyle(fontWeight: FontWeight.w600),
-                  ),
-                  if (verb.isNotEmpty)
-                    TextSpan(
-                      text: ' $verb',
-                      style: TextStyle(
-                        color: color,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  TextSpan(
-                    text: '   ${taskStamp(cm.createdAt)}',
-                    style: TextStyle(color: c.textMuted, fontSize: 12),
-                  ),
-                  if (cm.body.isNotEmpty) TextSpan(text: '\n${cm.body}'),
-                ],
-              ),
-              style: theme.textTheme.bodySmall?.copyWith(height: 1.45),
-            ),
-          ),
-          if (cm.kind == CommentKind.comment &&
-              (cm.userId == widget.meta.myId || _admin))
-            IconButton(
-              tooltip: 'Delete comment',
-              visualDensity: VisualDensity.compact,
-              onPressed: () => _deleteComment(cm),
-              icon: const Icon(Icons.delete_outline, size: 16),
-            ),
-        ],
-      ),
     );
   }
 }

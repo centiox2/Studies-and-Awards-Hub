@@ -662,26 +662,39 @@ class ReportNotification {
   /// longer visible).
   final ActivityReport? report;
 
-  /// One line: who did what.
+  /// One line: who did what (the task's title is in [detail]).
   String get title {
     final who = actorName.isEmpty ? 'Someone' : actorName;
-    final ref = reportId == null ? '' : ' #$reportId';
     return switch (kind) {
       NotificationKind.assigned =>
         body.startsWith('Updated: ')
-            ? '$who updated a task for you$ref'
-            : '$who assigned you a task$ref',
-      NotificationKind.reassigned => '$who gave your task$ref to someone else',
-      NotificationKind.submitted => '$who submitted a task you assigned$ref',
-      NotificationKind.approved => '$who approved your task$ref',
-      NotificationKind.returned => '$who returned your task$ref',
-      NotificationKind.comment => '$who commented on task$ref',
-      NotificationKind.blocked => '$who is blocked on task$ref',
-      NotificationKind.dueToday => 'Task$ref is due today',
-      NotificationKind.overdue => 'Task$ref is overdue',
+            ? '$who updated a task for you'
+            : '$who assigned you a task',
+      NotificationKind.reassigned => '$who gave your task to someone else',
+      NotificationKind.submitted => '$who sent a task you assigned for review',
+      NotificationKind.approved => '$who approved your task',
+      NotificationKind.returned => '$who returned your task',
+      NotificationKind.comment => '$who commented on a task',
+      NotificationKind.blocked => '$who is blocked on a task',
+      NotificationKind.dueToday => 'A task is due today',
+      NotificationKind.overdue => 'A task is overdue',
       NotificationKind.reminder => 'Daily report reminder',
     };
   }
+
+  /// The same notification, read.
+  ReportNotification asRead() => ReportNotification(
+    id: id,
+    kind: kind,
+    createdAt: createdAt,
+    reportId: reportId,
+    body: body,
+    read: true,
+    actorName: actorName,
+    task: task,
+    urgency: urgency,
+    report: report,
+  );
 
   /// The detail under the title: the note or comment, else the task.
   String get detail {
@@ -690,7 +703,10 @@ class ReportNotification {
         kind == NotificationKind.blocked ||
         kind == NotificationKind.approved ||
         kind == NotificationKind.reminder) {
-      return body.isNotEmpty ? body : task;
+      if (body.isEmpty) return task;
+      return task.isEmpty || kind == NotificationKind.reminder
+          ? body
+          : '“$task”: $body';
     }
     return task.isNotEmpty ? task : body.replaceFirst('Updated: ', '');
   }
