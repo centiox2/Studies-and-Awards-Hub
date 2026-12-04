@@ -146,8 +146,22 @@ String summaryStatus(Map<String, dynamic> data) {
   if (data['enabled'] != true) {
     return 'The daily schedule is off. Admin can generate a report at any time.';
   }
+  if (summaryMissed(data)) {
+    return data['can_generate'] == true
+        ? 'Today’s scheduled report didn’t run. Generate it now. If this '
+              'happens again, check the daily-ai-summary function in Supabase.'
+        : 'Today’s scheduled report didn’t run. Admin can generate it.';
+  }
   return 'The next summary will be prepared after 5 pm (Nairobi), at 5:05 pm.';
 }
+
+/// Today's scheduled report should have been made by now and wasn't (the
+/// server says so after 5:45 pm Nairobi): shown as a warning.
+bool summaryMissed(Map<String, dynamic> data) =>
+    data['missed'] == true &&
+    data['enabled'] == true &&
+    data['configured'] == true &&
+    !const {'queued', 'running', 'ready', 'failed'}.contains(data['status']);
 
 bool summaryAccessGranted(AsyncValue<bool> access) =>
     !access.hasError && !access.isReloading && access.value == true;
