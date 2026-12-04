@@ -97,7 +97,7 @@ class SupabaseCloudApi implements CloudApi {
       throw CloudException('other', 'Unexpected answer from $fn: $e');
     } on PostgrestException catch (e) {
       // PGRST202 means this database lacks the requested migration.
-      final code = e.code == 'PGRST202' ? 'needs_update' : codeOf(e.message);
+      final code = errorCode(e.code, e.message);
       trace?.finish(
         failure: e.message.contains('DELETE requires a WHERE clause')
             ? 'delete_requires_filter'
@@ -112,6 +112,20 @@ class SupabaseCloudApi implements CloudApi {
       trace?.finish(failure: error.runtimeType.toString());
       rethrow;
     }
+  }
+
+  /// Postgres codes for "another job has it right now": a lock that wasn't
+  /// free (55P03), a deadlock (40P01) or a clash (40001). Worth trying
+  /// again in a moment.
+  static const busyCodes = {'55P03', '40P01', '40001'};
+
+  /// The app's code for a database error: its server code first (PGRST202
+  /// means this database lacks the requested function), else the refusal
+  /// code in its message.
+  static String errorCode(String? serverCode, String message) {
+    if (serverCode == 'PGRST202') return 'needs_update';
+    if (busyCodes.contains(serverCode)) return 'busy';
+    return codeOf(message);
   }
 
   /// Reads an answer of an unexpected shape as a refusal ("other"), not a

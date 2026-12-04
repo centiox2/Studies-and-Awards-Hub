@@ -3,7 +3,8 @@ import 'package:flutter/material.dart';
 import 'motion.dart';
 
 /// Whether the page this widget is on is the one showing. Pages that are
-/// kept open in the background ([KeptPages]) pause their timers with it.
+/// kept open in the background ([KeptPages]) pause their timers with it,
+/// as does every page while the window is hidden ([KeptPages.paused]).
 /// Anything outside [KeptPages] counts as showing.
 class PageActivity extends InheritedWidget {
   const PageActivity({super.key, required this.active, required super.child});
@@ -38,6 +39,7 @@ class KeptPages<T extends Object> extends StatefulWidget {
     this.keep = 8,
     this.allowed,
     this.keepRunning = const {},
+    this.paused = false,
   });
 
   final T current;
@@ -54,6 +56,10 @@ class KeptPages<T extends Object> extends StatefulWidget {
   /// cursor), which on a grid of editors costs more than letting the
   /// hidden page keep up with changes.
   final Set<T> keepRunning;
+
+  /// The window is hidden: no page counts as showing ([PageActivity]),
+  /// so their checks for news pause, and catch up when it's back.
+  final bool paused;
 
   @override
   State<KeptPages<T>> createState() => _KeptPagesState<T>();
@@ -158,7 +164,7 @@ class _KeptPagesState<T extends Object> extends State<KeptPages<T>>
       child: ExcludeFocus(
         excluding: !active,
         child: PageActivity(
-          active: active,
+          active: active && !widget.paused,
           // Each page scrolls on its own: hidden pages must not share
           // the shell's primary scroll controller with the visible one.
           child: PrimaryScrollController(

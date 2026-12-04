@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../state/app_state.dart';
+import '../state/app_visibility.dart';
 import '../state/cloud_sync.dart';
 import 'cloud/cloud_api.dart';
 import 'cloud/connection_error.dart';
@@ -376,7 +377,7 @@ class ReportStartNotifier extends Notifier<ReportsStart?> {
 
 /// The counts on the Daily reports menu item and the bell: unread
 /// notifications and work waiting for review. Checked about once a minute
-/// while online, and whenever tasks change.
+/// while online and the window can be seen, and whenever tasks change.
 final reportBadgeProvider = NotifierProvider<ReportBadgeNotifier, ReportBadge?>(
   ReportBadgeNotifier.new,
 );
@@ -394,7 +395,12 @@ class ReportBadgeNotifier extends Notifier<ReportBadge?> {
     _timer?.cancel();
     ref.onDispose(() => _timer?.cancel());
     if (me == null) return null;
-    _timer = Timer.periodic(every, (_) => refresh());
+    _timer = Timer.periodic(every, (_) {
+      if (ref.read(appVisibleProvider)) refresh();
+    });
+    ref.listen(appVisibleProvider, (before, visible) {
+      if (visible && before == false) refresh();
+    });
     unawaited(refresh());
     return stateOrNull;
   }

@@ -391,6 +391,9 @@ String newsErrorMessage(Object error) {
   if (text.contains('news_ai_key_required')) {
     return 'Add a News AI key in Settings first.';
   }
+  if (error is CloudException && error.code == 'busy') {
+    return 'The server is busy with another News job. Try again in a minute.';
+  }
   if (text.contains('job_not_configured')) {
     return 'Collection isn’t set up on the server yet.';
   }
