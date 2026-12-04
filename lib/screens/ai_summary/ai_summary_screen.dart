@@ -97,7 +97,16 @@ class AiSummaryPreview extends ConsumerWidget {
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(summaryStatus(data)),
+                  Text(
+                    summaryStatus(data),
+                    key: const ValueKey('summary-status'),
+                    style: summaryMissed(data)
+                        ? TextStyle(
+                            color: context.clarity.warningFg,
+                            fontWeight: FontWeight.w600,
+                          )
+                        : null,
+                  ),
                   if (data['can_generate'] == true) ...[
                     const SizedBox(height: 12),
                     AiGenerateReportButton(data: data),
@@ -338,7 +347,22 @@ class _ReportHeader extends StatelessWidget {
         ],
         if (status != null) ...[
           const SizedBox(height: 4),
-          Semantics(liveRegion: true, child: Text(status, style: factsStyle)),
+          Semantics(
+            liveRegion: true,
+            child: Text(
+              status,
+              key: const ValueKey('summary-page-status'),
+              style:
+                  !refreshFailed &&
+                      reportState != null &&
+                      summaryMissed(reportState)
+                  ? factsStyle?.copyWith(
+                      color: colors.warningFg,
+                      fontWeight: FontWeight.w600,
+                    )
+                  : factsStyle,
+            ),
+          ),
         ],
       ],
     );

@@ -10,6 +10,7 @@ import 'package:client_tracker/widgets/clarity.dart';
 import 'package:client_tracker/services/ai_summary_service.dart';
 import 'package:client_tracker/screens/ai_summary/ai_summary_screen.dart';
 import 'package:client_tracker/screens/settings/ai_summary_settings.dart';
+import 'package:client_tracker/design/app_theme.dart';
 import 'package:client_tracker/state/app_state.dart';
 import 'package:client_tracker/services/cloud/cloud_api.dart';
 import 'package:client_tracker/state/app_visibility.dart';
@@ -708,6 +709,75 @@ void main() {
     await tester.pumpAndSettle();
     expect(reads, 2);
     expect(find.text('New scheduled report.'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpAndSettle();
+  });
+
+  test('a missed scheduled report reads as a warning', () {
+    Map<String, dynamic> today({
+      String status = 'waiting',
+      bool missed = true,
+      bool admin = true,
+      bool enabled = true,
+    }) => {
+      'status': status,
+      'missed': missed,
+      'can_generate': admin,
+      'enabled': enabled,
+      'configured': true,
+    };
+    expect(summaryMissed(today()), isTrue);
+    expect(summaryStatus(today()), contains('didn’t run. Generate it now'));
+    expect(
+      summaryStatus(today(admin: false)),
+      'Today’s scheduled report didn’t run. Admin can generate it.',
+    );
+    // Not yet late, already made, being made, or the schedule off.
+    expect(summaryMissed(today(missed: false)), isFalse);
+    expect(summaryMissed(today(status: 'ready')), isFalse);
+    expect(summaryMissed(today(status: 'running')), isFalse);
+    expect(summaryMissed(today(enabled: false)), isFalse);
+    expect(
+      summaryStatus(today(missed: false)),
+      startsWith('The next summary will be prepared'),
+    );
+  });
+
+  testWidgets('Overview and the summary page warn about a missed report', (
+    tester,
+  ) async {
+    Map<String, dynamic> missed() => summaryFixture()
+      ..['status'] = 'waiting'
+      ..['missed'] = true;
+    Future<void> show(Widget body) async {
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            aiSummaryAccessProvider.overrideWith((ref) async => true),
+            aiSummariesProvider.overrideWith((ref) async => missed()),
+          ],
+          child: MaterialApp(
+            theme: buildAppTheme(Brightness.light),
+            home: Scaffold(body: body),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    await show(const AiSummaryPreview());
+    final card = tester.widget<Text>(
+      find.byKey(const ValueKey('summary-status')),
+    );
+    expect(card.data, contains('didn’t run'));
+    expect(card.style?.fontWeight, FontWeight.w600);
+
+    await show(const AiSummaryScreen());
+    final page = tester.widget<Text>(
+      find.byKey(const ValueKey('summary-page-status')),
+    );
+    expect(page.data, contains('didn’t run'));
+    expect(page.style?.fontWeight, FontWeight.w600);
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pumpAndSettle();
   });
