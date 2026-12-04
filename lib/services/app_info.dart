@@ -7,7 +7,7 @@ import 'package:flutter/foundation.dart'
 /// pubspec.yaml (a test checks), so Settings, the "What's new" window and
 /// the installers all say the same.
 abstract final class AppInfo {
-  static const version = '2.0.2';
+  static const version = '2.0.3';
 
   /// Show "What's new" after an update (the real app only; tests leave it
   /// off so it never covers the screen under test).
@@ -39,6 +39,9 @@ abstract final class AppInfo {
 
   /// Newest first.
   static const releases = <Release>[
+    Release('2.0.3', 'December 2026', [
+      'Opening and closing the sidebar is smooth: the page moves with it, and the menu fades into the strip of icons.',
+    ]),
     Release('2.0.2', 'December 2026', [
       'While the window is minimised the app stops checking for updates, and catches up as soon as it’s back.',
       'Fewer background checks, and a calmer retry when the connection drops.',
