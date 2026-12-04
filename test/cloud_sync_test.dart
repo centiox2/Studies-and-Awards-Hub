@@ -1548,6 +1548,17 @@ void main() {
     );
   });
 
+  test('a database busy with another job reads as busy', () {
+    expect(
+      SupabaseCloudApi.errorCode('55P03', 'could not obtain lock on row'),
+      'busy',
+    );
+    expect(SupabaseCloudApi.errorCode('40P01', 'deadlock detected'), 'busy');
+    expect(SupabaseCloudApi.errorCode('PGRST202', 'not found'), 'needs_update');
+    expect(SupabaseCloudApi.errorCode('P0001', 'not_allowed'), 'not_allowed');
+    expect(SupabaseCloudApi.errorCode('XX000', 'something else'), 'other');
+  });
+
   test('a fresh copy from an empty cloud changes nothing', () async {
     final token = await cloud.claim('pass1234');
     WeekRepository(admin).createWeekFor(DateTime(2026, 10, 12));

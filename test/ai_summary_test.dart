@@ -11,6 +11,9 @@ import 'package:client_tracker/services/ai_summary_service.dart';
 import 'package:client_tracker/screens/ai_summary/ai_summary_screen.dart';
 import 'package:client_tracker/screens/settings/ai_summary_settings.dart';
 import 'package:client_tracker/state/app_state.dart';
+import 'package:client_tracker/services/cloud/cloud_api.dart';
+import 'package:client_tracker/state/app_visibility.dart';
+import 'package:client_tracker/widgets/kept_pages.dart';
 import 'package:client_tracker/state/mobile_navigation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -701,12 +704,134 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(reads, 1);
-    await tester.pump(const Duration(minutes: 1));
+    await tester.pump(overviewSummaryEvery);
     await tester.pumpAndSettle();
     expect(reads, 2);
     expect(find.text('New scheduled report.'), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pumpAndSettle();
+  });
+
+  test('a request that fails is tried again three times, slowly', () {
+    final offline = Exception('offline');
+    expect(summaryRetry(0, offline), const Duration(seconds: 5));
+    expect(summaryRetry(1, offline), const Duration(seconds: 10));
+    expect(summaryRetry(2, offline), const Duration(seconds: 20));
+    expect(summaryRetry(3, offline), isNull);
+    // An answer from the server is shown at once.
+    expect(summaryRetry(0, CloudException('not_allowed')), isNull);
+    expect(
+      summaryRetry(0, StateError('Access has not been assigned.')),
+      isNull,
+    );
+  });
+
+  testWidgets('the window hidden: no checks; back: one at once', (
+    tester,
+  ) async {
+    var accessChecks = 0;
+    var offline = false;
+    final db = openWorkspaceTestDatabase();
+    addTearDown(db.close);
+    addTearDown(
+      () => tester.binding.handleAppLifecycleStateChanged(
+        AppLifecycleState.resumed,
+      ),
+    );
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          databaseProvider.overrideWithValue(db),
+          accountsEnabledProvider.overrideWithValue(true),
+          currentUserProvider.overrideWith(
+            () => _Person(
+              AppUser(
+                id: 1,
+                username: 'person',
+                fullName: 'Person',
+                role: UserRole.admin,
+              ),
+            ),
+          ),
+          aiSummaryServiceProvider.overrideWithValue(
+            AiSummaryService((name, [args]) async {
+              expect(name, 'ai_summary_access');
+              accessChecks++;
+              if (offline) throw Exception('offline');
+              return true;
+            }),
+          ),
+        ],
+        child: MaterialApp(
+          home: Consumer(
+            builder: (_, ref, _) => Text(
+              '${ref.watch(aiSummaryAccessProvider).value}',
+              key: const ValueKey('access'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(accessChecks, 1);
+    // Not every minute any more.
+    await tester.pump(const Duration(minutes: 1));
+    expect(accessChecks, 1);
+
+    // Minimised: due again, but nothing is asked.
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    await tester.pump();
+    final container = ProviderScope.containerOf(
+      tester.element(find.byKey(const ValueKey('access'))),
+    );
+    expect(container.read(appVisibleProvider), isFalse);
+    await tester.pump(summaryAccessEvery * 3);
+    expect(accessChecks, 1);
+
+    // Back: checked at once.
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    await tester.pump();
+    expect(container.read(appVisibleProvider), isTrue);
+    await tester.pumpAndSettle();
+    expect(accessChecks, 2);
+
+    // Offline: four tries over about half a minute, not a burst.
+    offline = true;
+    await tester.pump(summaryAccessEvery);
+    await tester.pump();
+    expect(accessChecks, 3);
+    await tester.pump(const Duration(seconds: 4));
+    expect(accessChecks, 3);
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(seconds: 5));
+    }
+    expect(accessChecks, 6);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('pages count as not showing while the window is hidden', (
+    tester,
+  ) async {
+    final seen = <bool>[];
+    Widget pages(bool paused) => MaterialApp(
+      home: KeptPages<int>(
+        current: 1,
+        paused: paused,
+        builder: (_) => Builder(
+          builder: (context) {
+            seen.add(PageActivity.of(context));
+            return const SizedBox();
+          },
+        ),
+      ),
+    );
+    await tester.pumpWidget(pages(false));
+    expect(seen.last, isTrue);
+    await tester.pumpWidget(pages(true));
+    await tester.pumpAndSettle();
+    expect(seen.last, isFalse);
   });
 
   testWidgets('A failed refresh preserves the selected archive', (
@@ -795,7 +920,7 @@ void main() {
     expect(archive, findsOneWidget);
     expect(reads, 1);
 
-    await tester.pump(const Duration(minutes: 1));
+    await tester.pump(summaryAccessEvery);
     await tester.pump();
     expect(accessChecks, 2);
     expect(reads, 1);
@@ -811,7 +936,7 @@ void main() {
     expect(archive, findsOneWidget);
 
     revoked = true;
-    await tester.pump(const Duration(minutes: 1));
+    await tester.pump(summaryAccessEvery);
     await tester.pumpAndSettle();
     expect(accessChecks, 3);
     expect(reads, 2);

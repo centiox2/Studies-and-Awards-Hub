@@ -3,7 +3,9 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../state/app_state.dart';
+import '../state/app_visibility.dart';
 import '../state/cloud_sync.dart';
+import 'cloud/cloud_api.dart';
 import 'app_diagnostic_log.dart';
 
 final aiSummaryServiceProvider = Provider(
@@ -50,10 +52,33 @@ class AiSummaryService {
   }
 }
 
-void _refresh(Ref ref, [Duration interval = const Duration(minutes: 1)]) {
-  final timer = Timer(interval, () => ref.invalidateSelf());
+/// Checks again after [interval]; while the window is hidden, as soon as
+/// it's back instead.
+void _refresh(Ref ref, Duration interval) {
+  final timer = Timer(interval, () {
+    if (!ref.mounted) return;
+    if (ref.read(appVisibleProvider)) {
+      ref.invalidateSelf();
+      return;
+    }
+    ref.listen(appVisibleProvider, (_, visible) {
+      if (visible) ref.invalidateSelf();
+    });
+  });
   ref.onDispose(timer.cancel);
 }
+
+/// How often access to the summary is checked again: it changes only when
+/// an admin grants or removes it.
+const summaryAccessEvery = Duration(minutes: 10);
+
+/// A request that didn't get through is tried again three times, slowly
+/// (5, 10, then 20 seconds on); an answer from the server, or a page that
+/// may not be shown, is not. Coming back online loads it again anyway.
+Duration? summaryRetry(int count, Object error) =>
+    error is CloudException || error is StateError || count >= 3
+    ? null
+    : Duration(seconds: 5 << count);
 
 final aiSummaryAccessProvider = FutureProvider.autoDispose<bool>((ref) async {
   if (!ref.watch(accountsEnabledProvider) ||
@@ -71,13 +96,13 @@ final aiSummaryAccessProvider = FutureProvider.autoDispose<bool>((ref) async {
   });
   try {
     final granted = await ref.watch(aiSummaryServiceProvider).access();
-    if (ref.mounted) _refresh(ref);
+    if (ref.mounted) _refresh(ref, summaryAccessEvery);
     return granted;
   } catch (_) {
     failed = true;
     rethrow;
   }
-});
+}, retry: summaryRetry);
 final aiSummariesProvider = FutureProvider.autoDispose<Map<String, dynamic>>((
   ref,
 ) async {
@@ -93,7 +118,7 @@ final aiSummariesProvider = FutureProvider.autoDispose<Map<String, dynamic>>((
     _refresh(ref, const Duration(seconds: 3));
   }
   return result;
-});
+}, retry: summaryRetry);
 final aiSummarySettingsProvider =
     FutureProvider.autoDispose<Map<String, dynamic>>((ref) async {
       ref.watch(currentUserProvider);

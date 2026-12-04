@@ -30,6 +30,7 @@ import 'screens/staff_management/staff_management_screen.dart';
 import 'screens/weekly_tracker/new_week_dialog.dart';
 import 'screens/weekly_tracker/weekly_tracker_screen.dart';
 import 'state/app_state.dart';
+import 'state/app_visibility.dart';
 import 'state/mobile_navigation.dart';
 import 'services/auto_backup.dart';
 import 'services/error_reporter.dart';
@@ -144,7 +145,10 @@ class _HomeShellState extends ConsumerState<HomeShell> {
     AppDiagnosticLog.record(DiagnosticEvent.pageOpened, _activeTab.name);
     _clock = Timer.periodic(const Duration(minutes: 1), (_) {
       // The to-do list: things given to you arrive, now and then.
-      if (++_ticks % 2 == 0) ref.read(todoListProvider.notifier).refresh();
+      // Not while the window is hidden: it catches up when it's back.
+      if (++_ticks % 2 == 0 && ref.read(appVisibleProvider)) {
+        ref.read(todoListProvider.notifier).refresh();
+      }
       final now = _dateOnly(DateTime.now());
       if (now != _today) {
         // A new day: the daily report reminder checks again.
@@ -155,6 +159,11 @@ class _HomeShellState extends ConsumerState<HomeShell> {
         _today = now;
         ref.read(dataVersionProvider.notifier).bump();
         ref.read(autoBackupProvider.notifier).ensureToday();
+      }
+    });
+    ref.listenManual(appVisibleProvider, (before, visible) {
+      if (visible && before == false) {
+        ref.read(todoListProvider.notifier).refresh();
       }
     });
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -648,6 +657,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
         // The tracker's grid of editors: going back to it is the most
         // common switch, and pausing it made that slow.
         keepRunning: const {AppTab.week},
+        paused: !ref.watch(appVisibleProvider),
         builder: _withHeader,
       ),
     );

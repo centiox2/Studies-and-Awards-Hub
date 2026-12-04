@@ -41,6 +41,10 @@ Map<String, Map> _reports(Object? value) {
   return rows;
 }
 
+/// How often Overview looks for a new summary while it's showing: one is
+/// made once a day (or when an admin asks for one).
+const overviewSummaryEvery = Duration(minutes: 5);
+
 // Only Overview needs to discover a report generated elsewhere while its
 // preview is open. The full report reader keeps its own refresh behavior.
 final _overviewSummaryProvider = Provider.autoDispose((ref) {
@@ -48,7 +52,7 @@ final _overviewSummaryProvider = Provider.autoDispose((ref) {
   final status = state.value?['status'];
   final generating = status == 'queued' || status == 'running';
   if (!state.isLoading && (!generating || state.hasError)) {
-    final timer = Timer(const Duration(minutes: 1), () {
+    final timer = Timer(overviewSummaryEvery, () {
       ref.invalidate(aiSummariesProvider);
     });
     ref.onDispose(timer.cancel);

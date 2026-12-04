@@ -246,6 +246,13 @@ class FakeNewsBackend {
 }
 
 void main() {
+  test('a busy server says to try again, not "check your connection"', () {
+    final busy = newsErrorMessage(CloudException('busy', 'lock not available'));
+    expect(busy, contains('busy'));
+    expect(busy, contains('Try again'));
+    expect(busy, isNot(contains('connection')));
+  });
+
   late AppDatabase db;
   late FakeNewsBackend backend;
   late List<Uri> opened;
