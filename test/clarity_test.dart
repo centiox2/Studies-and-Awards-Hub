@@ -8,6 +8,7 @@ import 'package:client_tracker/repositories/client_count_repository.dart';
 import 'package:client_tracker/repositories/staff_repository.dart';
 import 'package:client_tracker/repositories/week_repository.dart';
 import 'package:client_tracker/state/app_state.dart';
+import 'package:client_tracker/widgets/kept_pages.dart';
 import 'package:client_tracker/widgets/clarity.dart';
 import 'package:client_tracker/widgets/panels.dart';
 import 'package:client_tracker/widgets/week_label.dart';
@@ -168,9 +169,19 @@ void main() {
     double width() =>
         tester.getSize(find.byKey(const ValueKey('sidebar'))).width;
     expect(width(), 248);
+    // The page beside it moves with its edge, all the way.
+    final page = find.byWidgetPredicate((w) => w is KeptPages);
+    double pageLeft() => tester.getTopLeft(page.first).dx;
+    final gap = pageLeft() - width();
     await tester.tap(find.byKey(const ValueKey('sidebar-collapse')));
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(milliseconds: 40));
+      expect(pageLeft() - width(), closeTo(gap, 1));
+      expect(tester.takeException(), isNull);
+    }
     await tester.pumpAndSettle();
     expect(width(), 64);
+    expect(pageLeft() - width(), closeTo(gap, 1));
     // Names are gone; icons still open their pages.
     expect(find.text('WORKSPACE'), findsNothing);
     await tester.tap(find.byKey(const ValueKey('strip-staff')));

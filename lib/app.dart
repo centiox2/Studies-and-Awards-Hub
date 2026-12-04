@@ -734,10 +734,10 @@ class _HomeShellState extends ConsumerState<HomeShell> {
       );
     }
 
-    // The page takes its final width at once, and the sidebar slides over a
-    // strip of its own colour. Squeezing the page frame by frame as the
-    // sidebar opened or closed laid every card and chart out again on each
-    // frame, which made it feel slow.
+    // The page takes its final width at once (laid out once, not on every
+    // frame: squeezing it frame by frame laid every card and chart out
+    // again, which was slow), and slides with the sidebar's edge, so the
+    // two move together as one.
     final sideWidth = ref.watch(sidebarCollapsedProvider)
         ? _AppSidebar.stripWidth
         : _AppSidebar.fullWidth;
@@ -746,14 +746,16 @@ class _HomeShellState extends ConsumerState<HomeShell> {
         children: [
           Positioned.fill(
             left: sideWidth,
-            child: RepaintBoundary(child: content),
-          ),
-          Positioned(
-            left: 0,
-            top: 0,
-            bottom: 0,
-            width: sideWidth,
-            child: ColoredBox(color: context.clarity.chrome),
+            child: TweenAnimationBuilder<double>(
+              tween: Tween(end: sideWidth),
+              duration: Motion.of(context, _AppSidebar.duration),
+              curve: _AppSidebar.curve,
+              builder: (_, edge, page) => Transform.translate(
+                offset: Offset(edge - sideWidth, 0),
+                child: page,
+              ),
+              child: RepaintBoundary(child: content),
+            ),
           ),
           Positioned(
             left: 0,
@@ -804,25 +806,52 @@ class _AppSidebar extends ConsumerWidget {
   static const fullWidth = 248.0;
   static const stripWidth = 64.0;
 
+  /// Opening and closing: the sidebar and the page beside it move together.
+  static const duration = Duration(milliseconds: 240);
+  static const curve = Curves.easeInOutCubic;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final collapsed = ref.watch(sidebarCollapsedProvider);
     final c = context.clarity;
+    // Each layout keeps its own width while the sidebar opens or closes:
+    // the edge reveals or covers it (nothing is squeezed or laid out again
+    // on each frame), and the menu and the strip of icons fade into each
+    // other.
+    Widget fixed(double width, Widget child) => OverflowBox(
+      alignment: Alignment.topLeft,
+      minWidth: width,
+      maxWidth: width,
+      child: child,
+    );
     return AnimatedContainer(
       key: const ValueKey('sidebar'),
-      duration: Motion.of(context, Motion.fast),
-      curve: Motion.curve,
+      duration: Motion.of(context, duration),
+      curve: curve,
       width: collapsed ? stripWidth : fullWidth,
       decoration: BoxDecoration(
         color: c.chrome,
         border: Border(right: BorderSide(color: c.border)),
       ),
       clipBehavior: Clip.hardEdge,
-      // The layout follows the real width, so nothing is squeezed while the
-      // sidebar opens or closes.
-      child: LayoutBuilder(
-        builder: (context, box) =>
-            box.maxWidth < 200 ? _strip(context, ref) : _full(context, ref),
+      child: AnimatedSwitcher(
+        duration: Motion.of(context, duration),
+        switchInCurve: const Interval(0.25, 1, curve: Curves.easeOut),
+        switchOutCurve: const Interval(0.5, 1, curve: Curves.easeIn),
+        layoutBuilder: (current, previous) => Stack(
+          alignment: Alignment.topLeft,
+          fit: StackFit.expand,
+          children: [...previous, ?current],
+        ),
+        child: collapsed
+            ? KeyedSubtree(
+                key: const ValueKey('sidebar-strip'),
+                child: fixed(stripWidth, _strip(context, ref)),
+              )
+            : KeyedSubtree(
+                key: const ValueKey('sidebar-full'),
+                child: fixed(fullWidth, _full(context, ref)),
+              ),
       ),
     );
   }
