@@ -1,3 +1,4 @@
+import '../database/fast_dates.dart';
 import '../database/database.dart';
 import '../models/staff.dart';
 import 'week_repository.dart';
@@ -272,9 +273,7 @@ class ClientCountRepository {
     required String at,
   }) {
     // The latest entry for this cell, if it's recent enough to merge into.
-    final since = DateTime.parse(at)
-        .subtract(changeMergeWindow)
-        .toIso8601String();
+    final since = parseStamp(at).subtract(changeMergeWindow).toIso8601String();
     final recent = _db.raw.select(
       '''
       SELECT id, old_new, old_existing FROM count_changes
@@ -338,12 +337,12 @@ class ClientCountRepository {
       for (final r in rows)
         CountChange(
           staffName: (r['staff_name'] as String?) ?? 'Staff #${r['staff_id']}',
-          day: DateTime.parse(r['date']! as String),
+          day: parseStamp(r['date']! as String),
           oldNew: r['old_new']! as int,
           oldExisting: r['old_existing']! as int,
           newNew: r['new_new']! as int,
           newExisting: r['new_existing']! as int,
-          changedAt: DateTime.parse(r['changed_at']! as String),
+          changedAt: parseStamp(r['changed_at']! as String),
         ),
     ];
   }
@@ -368,51 +367,77 @@ class ClientCountRepository {
   /// Totals for one week: new / existing / combined, daily average and
   /// per-day breakdown. Derived on the fly from `client_counts`; time-off
   /// marks exclude their staff-day numbers.
-  WeekTotals weekTotals(int weekId) {
+  WeekTotals weekTotals(int weekId) =>
+      _weekTotals(weekId)[weekId] ??
+      const WeekTotals(
+        newClients: 0,
+        existingClients: 0,
+        dailyAverage: 0,
+        perDay: {},
+      );
+
+  /// [weekTotals] for every week at once (History): two queries in all,
+  /// instead of two for each week.
+  Map<int, WeekTotals> allWeekTotals() => _weekTotals(null);
+
+  /// Totals by week id, for one week or (null) all of them.
+  Map<int, WeekTotals> _weekTotals(int? weekId) {
+    final one = weekId != null;
     final dayRows = _db.raw.select(
       '''
       SELECT wd.id            AS day_id,
+             wd.week_id       AS week_id,
              MIN(wd.date)     AS date,
              COALESCE(SUM(cc.new_clients), 0)      AS new_total,
              COALESCE(SUM(cc.existing_clients), 0) AS existing_total
       FROM work_days wd
       LEFT JOIN client_counts cc ON cc.day_id = wd.id
-      WHERE wd.week_id = ? AND (cc.id IS NULL OR $_notOff)
+      WHERE ${one ? 'wd.week_id = ? AND' : ''} (cc.id IS NULL OR $_notOff)
       GROUP BY wd.id
       ORDER BY MIN(wd.date);
     ''',
-      [weekId],
+      [?weekId],
     );
 
     final today = _dateKey(DateTime.now());
-    final perDay = <int, DayTotals>{};
-    var newTotal = 0, existingTotal = 0, soFar = 0;
+    final staffedDays = {
+      for (final r in _db.raw.select(
+        'SELECT wd.week_id AS week_id, COUNT(*) AS c FROM work_days wd '
+        'WHERE ${one ? 'wd.week_id = ? AND' : ''} wd.date <= ? '
+        'AND $_staffedDay GROUP BY wd.week_id;',
+        [?weekId, today],
+      ))
+        r['week_id']! as int: r['c']! as int,
+    };
+    final perWeek = <int, ({Map<int, DayTotals> perDay, List<int> sums})>{};
     for (final r in dayRows) {
+      final w = perWeek.putIfAbsent(
+        r['week_id']! as int,
+        () => (perDay: <int, DayTotals>{}, sums: [0, 0, 0]),
+      );
       final n = r['new_total']! as int;
       final e = r['existing_total']! as int;
-      perDay[r['day_id']! as int] = DayTotals(
+      w.perDay[r['day_id']! as int] = DayTotals(
         newClients: n,
         existingClients: e,
       );
-      newTotal += n;
-      existingTotal += e;
+      w.sums[0] += n;
+      w.sums[1] += e;
       // The average only counts days up to today, so numbers typed ahead
       // for a later day can't inflate it.
-      if ((r['date']! as String).compareTo(today) <= 0) soFar += n + e;
+      if ((r['date']! as String).compareTo(today) <= 0) w.sums[2] += n + e;
     }
-    final days =
-        _db.raw.select(
-              'SELECT COUNT(*) AS c FROM work_days wd '
-              'WHERE wd.week_id = ? AND wd.date <= ? AND $_staffedDay;',
-              [weekId, today],
-            ).first['c']!
-            as int;
-    return WeekTotals(
-      newClients: newTotal,
-      existingClients: existingTotal,
-      dailyAverage: days == 0 ? 0 : soFar / days,
-      perDay: perDay,
-    );
+    return {
+      for (final MapEntry(key: id, value: w) in perWeek.entries)
+        id: WeekTotals(
+          newClients: w.sums[0],
+          existingClients: w.sums[1],
+          dailyAverage: (staffedDays[id] ?? 0) == 0
+              ? 0
+              : w.sums[2] / staffedDays[id]!,
+          perDay: w.perDay,
+        ),
+    };
   }
 
   /// Per-staff totals for a whole week (the staff summary table). Includes

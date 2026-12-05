@@ -78,6 +78,11 @@ AppDatabase openPlatformDatabase(
     raw.execute('PRAGMA journal_mode = WAL;');
     raw.execute('PRAGMA foreign_keys = ON;');
     raw.execute('PRAGMA busy_timeout = 5000;');
+    // A larger page cache (16 MB, from 2 MB): the file is encrypted, so
+    // every page read again from disk is decrypted again; sorting and
+    // grouping stays in memory. Neither changes what is stored or when.
+    raw.execute('PRAGMA cache_size = -16384;');
+    raw.execute('PRAGMA temp_store = MEMORY;');
     final hasSignIns = raw
         .select(
           "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'user_signins';",

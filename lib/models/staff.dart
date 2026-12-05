@@ -5,6 +5,8 @@
 /// month/day-swap data-entry bug can never happen here.
 library;
 
+import '../database/fast_dates.dart';
+
 /// A staff member. Rows are never hard-coded; they live in the `staff` table.
 class Staff {
   const Staff({
@@ -55,7 +57,7 @@ class Staff {
     name: row['name']! as String,
     active: (row['active']! as int) != 0,
     displayOrder: row['display_order']! as int,
-    createdAt: DateTime.parse(row['created_at']! as String),
+    createdAt: parseStamp(row['created_at']! as String),
   );
 
   @override
@@ -268,5 +270,4 @@ DateTime _parseDateKey(String s) => _dateKeyCache.putIfAbsent(s, () {
 
 final _dateKeyCache = <String, DateTime>{};
 
-DateTime _asDateTime(Object v) =>
-    v is DateTime ? v : DateTime.parse(v as String);
+DateTime _asDateTime(Object v) => v is DateTime ? v : parseStamp(v as String);

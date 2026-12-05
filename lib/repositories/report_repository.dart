@@ -1,3 +1,4 @@
+import '../database/fast_dates.dart';
 import '../database/database.dart';
 
 /// Detailed numbers for any date range (a day, a week or a month) — the
@@ -14,7 +15,7 @@ class ReportRepository {
     final v = _db.raw
         .select('SELECT MIN(date) AS d FROM work_days;')
         .first['d'];
-    return v == null ? null : DateTime.parse(v as String);
+    return v == null ? null : parseStamp(v as String);
   }
 
   Report report(DateTime from, DateTime to) {
@@ -55,7 +56,7 @@ class ReportRepository {
 
     final days = <int, _DayAcc>{};
     final staff = <int, _StaffAcc>{};
-    final cells = <String, ReportCell>{};
+    final cells = <(int, int), ReportCell>{};
     final entries = <({int staffId, DateTime date, int n, int e, String at})>[];
     String? lastUpdated;
 
@@ -64,7 +65,7 @@ class ReportRepository {
       final date = r['date']! as String;
       final day = days.putIfAbsent(
         dayId,
-        () => _DayAcc(dayId, DateTime.parse(date), r['week_id']! as int),
+        () => _DayAcc(dayId, parseStamp(date), r['week_id']! as int),
       );
       final staffId = r['staff_id'] as int?;
       if (staffId == null) continue;
@@ -96,7 +97,7 @@ class ReportRepository {
         }
         entries.add((
           staffId: staffId,
-          date: DateTime.parse(date),
+          date: parseStamp(date),
           n: n,
           e: e,
           at: at,
@@ -144,7 +145,6 @@ class ReportRepository {
               : a.displayOrder.compareTo(b.displayOrder);
         });
 
-    entries.sort((a, b) => b.at.compareTo(a.at));
     String nameOf(int id) => staffInfo[id]?['name'] as String? ?? 'Staff #$id';
 
     return Report(
@@ -153,18 +153,23 @@ class ReportRepository {
       days: dayList,
       staff: staffList,
       cells: cells,
-      activity: [
-        for (final x in entries)
-          ReportActivity(
-            staffName: nameOf(x.staffId),
-            date: x.date,
-            newClients: x.n,
-            existingClients: x.e,
-            updatedAt: DateTime.parse(x.at),
-          ),
-      ],
+      // Built when first read (a week's Overview does; a year's report
+      // doesn't): sorting and dating ten thousand entries isn't free.
+      buildActivity: () {
+        entries.sort((a, b) => b.at.compareTo(a.at));
+        return [
+          for (final x in entries)
+            ReportActivity(
+              staffName: nameOf(x.staffId),
+              date: x.date,
+              newClients: x.n,
+              existingClients: x.e,
+              updatedAt: parseStamp(x.at),
+            ),
+        ];
+      },
       staffedDaysSoFar: staffedDaysSoFar,
-      lastUpdated: lastUpdated == null ? null : DateTime.parse(lastUpdated),
+      lastUpdated: lastUpdated == null ? null : parseStamp(lastUpdated),
     );
   }
 }
@@ -176,17 +181,20 @@ class Report {
     required this.days,
     required this.staff,
     required this.cells,
-    required this.activity,
+    required this.buildActivity,
     required this.staffedDaysSoFar,
     required this.lastUpdated,
   });
 
   /// One staff member's numbers on one day: [cellFor].
-  final Map<String, ReportCell> cells;
+  final Map<(int, int), ReportCell> cells;
 
   /// Staff-days with clients, most recently updated first ("latest
   /// activity"). Counts are running totals, so each row is the latest tally.
-  final List<ReportActivity> activity;
+  late final List<ReportActivity> activity = buildActivity();
+
+  /// Makes [activity] the first time it's read.
+  final List<ReportActivity> Function() buildActivity;
 
   ReportCell? cellFor(int staffId, int dayId) =>
       cells[ReportCell.key(staffId, dayId)];
@@ -481,7 +489,7 @@ class ReportCell {
     required this.off,
   });
 
-  static String key(int staffId, int dayId) => '$staffId:$dayId';
+  static (int, int) key(int staffId, int dayId) => (staffId, dayId);
 
   final int newClients;
   final int existingClients;

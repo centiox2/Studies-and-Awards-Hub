@@ -498,11 +498,18 @@ class WeekSummary {
 final historyProvider = Provider<List<WeekSummary>>((ref) {
   ref.watch(dataVersionProvider);
   final weeks = ref.read(weekRepositoryProvider);
-  final stats = ref.read(statisticsServiceProvider);
-  return weeks
-      .getAllWeeks()
-      .map((w) => WeekSummary(week: w, totals: stats.weekTotals(w)))
-      .toList();
+  // Every week's totals in one read, not two queries per week.
+  final totals = ref.read(clientCountRepositoryProvider).allWeekTotals();
+  const none = WeekTotals(
+    newClients: 0,
+    existingClients: 0,
+    dailyAverage: 0,
+    perDay: {},
+  );
+  return [
+    for (final w in weeks.getAllWeeks())
+      WeekSummary(week: w, totals: totals[w.id] ?? none),
+  ];
 });
 
 /// When a backup file was last saved on this device (shared_preferences),
