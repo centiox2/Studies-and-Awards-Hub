@@ -1,3 +1,5 @@
+import '../../widgets/motion.dart';
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -281,9 +283,10 @@ class _NewsScreenState extends ConsumerState<NewsScreen> {
     );
 
     final body = feed.when(
+      // The shape of the feed while it loads.
       loading: () => const Padding(
-        padding: EdgeInsets.all(40),
-        child: Center(child: CircularProgressIndicator()),
+        padding: EdgeInsets.symmetric(vertical: 16),
+        child: Skeleton(cards: 2, lines: 6),
       ),
       error: (error, _) => EmptyState(
         icon: Icons.cloud_off_outlined,
@@ -625,7 +628,7 @@ class _SaveButton extends ConsumerWidget {
 /// The article: what the official source says, where it's from, and a
 /// link to read it in full there.
 Future<void> showNewsArticle(BuildContext context, NewsArticle article) =>
-    showDialog<void>(
+    showAppDialog<void>(
       context: context,
       builder: (_) => _ArticleDialog(articleId: article.id, initial: article),
     );
@@ -861,7 +864,7 @@ class _ArticleDialog extends ConsumerWidget {
 /// Admin: feature or hide an article, and correct its country, topics,
 /// status and effective date.
 Future<void> showNewsArticleEditor(BuildContext context, NewsArticle article) =>
-    showDialog<void>(
+    showAppDialog<void>(
       context: context,
       builder: (_) => _ArticleEditor(article: article),
     );

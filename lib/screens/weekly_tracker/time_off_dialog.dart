@@ -1,3 +1,5 @@
+import '../../widgets/motion.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -16,7 +18,7 @@ Future<void> showTimeOffDialog(
   required int staffId,
   required String staffName,
 }) {
-  return showDialog<void>(
+  return showAppDialog<void>(
     context: context,
     builder: (_) => _TimeOffDialog(staffId: staffId, staffName: staffName),
   );

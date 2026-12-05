@@ -1,3 +1,5 @@
+import '../../widgets/motion.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -165,7 +167,7 @@ Future<String?> _promptName(
   String? initial,
 }) {
   final controller = TextEditingController(text: initial ?? '');
-  return showDialog<String>(
+  return showAppDialog<String>(
     context: context,
     builder: (context) => AlertDialog(
       title: Text(title),
@@ -327,7 +329,7 @@ class _StaffTable extends ConsumerWidget {
     WidgetRef ref,
     Staff member,
   ) async {
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showAppDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: Text('Delete ${member.name}?'),

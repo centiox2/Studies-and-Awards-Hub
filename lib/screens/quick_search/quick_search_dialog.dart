@@ -1,3 +1,5 @@
+import '../../widgets/motion.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -18,7 +20,7 @@ import '../reports/reports_screen.dart' show showStaffProfile;
 
 /// Opens the Ctrl+K quick search: find a client (and open their card), a
 /// staff member's record, a week, a payment or a page.
-Future<void> showQuickSearch(BuildContext context) => showDialog<void>(
+Future<void> showQuickSearch(BuildContext context) => showAppDialog<void>(
   context: context,
   barrierColor: Colors.black54,
   builder: (_) => const _QuickSearchDialog(),

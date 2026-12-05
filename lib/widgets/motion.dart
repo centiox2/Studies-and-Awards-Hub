@@ -308,3 +308,216 @@ class _LiveDotState extends State<LiveDot> with SingleTickerProviderStateMixin {
     );
   }
 }
+
+/// [showDialog] with the app's entrance: the dialog fades in and settles
+/// from 96% to full size (a fade alone reads as flat), and leaves faster
+/// than it came. Use it for every dialog so they all move alike.
+Future<T?> showAppDialog<T>({
+  required BuildContext context,
+  required WidgetBuilder builder,
+  bool barrierDismissible = true,
+  Color? barrierColor,
+}) {
+  final off = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+  return showDialog<T>(
+    context: context,
+    barrierDismissible: barrierDismissible,
+    barrierColor: barrierColor,
+    animationStyle: off
+        ? AnimationStyle.noAnimation
+        : const AnimationStyle(
+            duration: Duration(milliseconds: 220),
+            reverseDuration: Duration(milliseconds: 140),
+          ),
+    builder: (context) => _DialogEntrance(child: builder(context)),
+  );
+}
+
+class _DialogEntrance extends StatelessWidget {
+  const _DialogEntrance({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final animation = ModalRoute.of(context)?.animation;
+    if (animation == null) return child;
+    return ScaleTransition(
+      scale: Tween(begin: 0.96, end: 1.0).animate(
+        CurvedAnimation(
+          parent: animation,
+          curve: Curves.easeOutCubic,
+          reverseCurve: Curves.easeInCubic,
+        ),
+      ),
+      child: child,
+    );
+  }
+}
+
+/// A card being dragged: lifted off the page — a touch larger, tilted,
+/// with a soft shadow — easing into that pose as it's picked up.
+class LiftedDrag extends StatelessWidget {
+  const LiftedDrag({super.key, required this.child, required this.width});
+
+  final Widget child;
+  final double width;
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: Motion.of(context, Motion.fast),
+      curve: Motion.curve,
+      child: SizedBox(width: width, child: child),
+      builder: (context, t, child) => Transform.rotate(
+        angle: -0.025 * t,
+        child: Transform.scale(
+          scale: 1 + 0.03 * t,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(8),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(
+                    alpha: (dark ? 0.5 : 0.14) * t,
+                  ),
+                  blurRadius: 24 * t,
+                  offset: Offset(0, 10 * t),
+                ),
+              ],
+            ),
+            child: child,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Placeholder shapes while something loads, with a soft light passing
+/// over them (still when the device asks for less motion).
+class Skeleton extends StatefulWidget {
+  const Skeleton({super.key, this.lines = 3, this.cards = 0});
+
+  /// Text-like bars.
+  final int lines;
+
+  /// Card-like blocks above the lines.
+  final int cards;
+
+  @override
+  State<Skeleton> createState() => _SkeletonState();
+}
+
+class _SkeletonState extends State<Skeleton>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _sweep = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1400),
+  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final still = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    if (still) {
+      _sweep.stop();
+    } else if (!_sweep.isAnimating) {
+      _sweep.repeat();
+    }
+  }
+
+  @override
+  void dispose() {
+    _sweep.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final dark = theme.brightness == Brightness.dark;
+    final base = dark ? const Color(0xFF1C1D20) : const Color(0xFFEDEDEF);
+    final shine = dark ? const Color(0xFF26272B) : const Color(0xFFF7F7F8);
+    Widget bar(double widthFactor, double height) => FractionallySizedBox(
+      alignment: Alignment.centerLeft,
+      widthFactor: widthFactor,
+      child: Container(
+        height: height,
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(height > 20 ? 8 : 4),
+        ),
+      ),
+    );
+    const widths = [0.92, 0.7, 0.84, 0.55, 0.76, 0.64];
+    final shapes = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (var i = 0; i < widget.cards; i++) ...[
+          bar(1, 88),
+          const SizedBox(height: 12),
+        ],
+        for (var i = 0; i < widget.lines; i++) ...[
+          bar(widths[i % widths.length], 12),
+          const SizedBox(height: 12),
+        ],
+      ],
+    );
+    return Semantics(
+      label: 'Loading',
+      child: ExcludeSemantics(
+        child: RepaintBoundary(
+          child: AnimatedBuilder(
+            animation: _sweep,
+            child: shapes,
+            builder: (context, child) => ShaderMask(
+              blendMode: BlendMode.srcIn,
+              shaderCallback: (rect) {
+                final x = -1.0 + 3.0 * _sweep.value;
+                return LinearGradient(
+                  begin: Alignment(x - 1, 0),
+                  end: Alignment(x + 1, 0),
+                  colors: [base, shine, base],
+                  stops: const [0.25, 0.5, 0.75],
+                ).createShader(rect);
+              },
+              child: child,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A selected row's fill (sidebar pages, settings categories) that fades
+/// in and out instead of jumping.
+class AnimatedHighlight extends StatelessWidget {
+  const AnimatedHighlight({
+    super.key,
+    required this.on,
+    required this.color,
+    required this.radius,
+    required this.child,
+  });
+
+  final bool on;
+  final Color color;
+  final double radius;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => AnimatedContainer(
+    duration: Motion.of(context, Motion.fast),
+    curve: Motion.curve,
+    decoration: BoxDecoration(
+      // Fading to the same colour, clear: no grey in between.
+      color: on ? color : color.withValues(alpha: 0),
+      borderRadius: BorderRadius.circular(radius),
+    ),
+    child: child,
+  );
+}

@@ -1,3 +1,5 @@
+import '../../widgets/motion.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -29,7 +31,7 @@ Future<bool> showTodoEditor(
   TodoItem item, {
   bool isNew = false,
 }) async =>
-    await showDialog<bool>(
+    await showAppDialog<bool>(
       context: context,
       builder: (_) => _TodoEditor(item: item, isNew: isNew),
     ) ??
@@ -562,7 +564,7 @@ class _TodoEditorState extends ConsumerState<_TodoEditor> {
 /// Gives a copy of [t] to a colleague the person picks.
 Future<void> giveTodo(BuildContext context, WidgetRef ref, TodoItem t) async {
   final messenger = ScaffoldMessenger.of(context);
-  final person = await showDialog<TodoPerson>(
+  final person = await showAppDialog<TodoPerson>(
     context: context,
     builder: (_) => const _PeoplePicker(),
   );
@@ -684,8 +686,10 @@ class _PeoplePickerState extends ConsumerState<_PeoplePicker> {
 
 /// The person's to-do choices: the end-of-day reminder and when done
 /// items leave the list.
-Future<void> showTodoSettings(BuildContext context) =>
-    showDialog<void>(context: context, builder: (_) => const _TodoSettings());
+Future<void> showTodoSettings(BuildContext context) => showAppDialog<void>(
+  context: context,
+  builder: (_) => const _TodoSettings(),
+);
 
 class _TodoSettings extends ConsumerWidget {
   const _TodoSettings();

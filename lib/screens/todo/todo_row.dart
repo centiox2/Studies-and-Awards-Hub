@@ -1,3 +1,5 @@
+import '../../widgets/motion.dart';
+
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
@@ -204,19 +206,25 @@ class TodoRow extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        t.title,
-                        style: theme.textTheme.bodyMedium?.copyWith(
+                      // Ticking it off greys the title out smoothly.
+                      AnimatedDefaultTextStyle(
+                        duration: Motion.of(context, Motion.medium),
+                        curve: Motion.curve,
+                        style: theme.textTheme.bodyMedium!.copyWith(
                           color: t.done
                               ? c.textMuted
                               : t.overdue
                               ? theme.colorScheme.error
-                              : null,
+                              : c.text,
                           decoration: t.done
                               ? TextDecoration.lineThrough
-                              : null,
-                          fontWeight: t.isNew ? FontWeight.w600 : null,
+                              : TextDecoration.none,
+                          decorationColor: c.textMuted,
+                          fontWeight: t.isNew
+                              ? FontWeight.w600
+                              : FontWeight.w400,
                         ),
+                        child: Text(t.title),
                       ),
                       if (details.isNotEmpty)
                         Padding(

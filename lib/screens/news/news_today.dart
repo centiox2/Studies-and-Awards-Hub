@@ -1,3 +1,5 @@
+import '../../widgets/motion.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -23,8 +25,8 @@ class NewsTodayView extends ConsumerWidget {
           skipLoadingOnRefresh: true,
           skipLoadingOnReload: true,
           loading: () => const Padding(
-            padding: EdgeInsets.all(40),
-            child: Center(child: CircularProgressIndicator()),
+            padding: EdgeInsets.symmetric(vertical: 16),
+            child: Skeleton(cards: 1, lines: 5),
           ),
           error: (error, _) => EmptyState(
             icon: Icons.cloud_off_outlined,

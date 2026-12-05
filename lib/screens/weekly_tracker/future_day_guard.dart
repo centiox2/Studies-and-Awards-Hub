@@ -1,3 +1,5 @@
+import '../../widgets/motion.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -52,7 +54,7 @@ Future<bool> confirmFutureDayEdit(
     return _confirmPastWeekEdit(context, ref, date);
   }
   final dayName = DateFormat('EEEE').format(date);
-  final ok = await showDialog<bool>(
+  final ok = await showAppDialog<bool>(
     context: context,
     builder: (context) => AlertDialog(
       title: Text('$dayName hasn’t happened yet'),
@@ -87,7 +89,7 @@ Future<bool> _confirmPastWeekEdit(
   final range =
       '${DateFormat('d MMM').format(monday)} – '
       '${DateFormat('d MMM y').format(friday)}';
-  final ok = await showDialog<bool>(
+  final ok = await showAppDialog<bool>(
     context: context,
     builder: (context) => AlertDialog(
       key: const ValueKey('past-week-warning'),

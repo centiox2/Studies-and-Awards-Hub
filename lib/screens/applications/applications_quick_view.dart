@@ -1,3 +1,5 @@
+import '../../widgets/motion.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -1000,7 +1002,7 @@ Future<void> showHandling(
   required List<Application> unassigned,
   required DateTime? Function(Application) lastActivity,
   required DateTime today,
-}) => showDialog<void>(
+}) => showAppDialog<void>(
   context: context,
   builder: (context) {
     final theme = Theme.of(context);
@@ -1162,7 +1164,7 @@ class MonthlyByAssignee extends StatelessWidget {
     final total = perMonth.fold<int>(0, (s, l) => s + l.length);
     final top = perMonth.fold<int>(1, (m, l) => l.length > m ? l.length : m);
 
-    void showMonth(int i) => showDialog<void>(
+    void showMonth(int i) => showAppDialog<void>(
       context: context,
       builder: (context) => AlertDialog(
         title: Text(

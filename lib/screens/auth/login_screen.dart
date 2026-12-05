@@ -1,3 +1,5 @@
+import '../../widgets/motion.dart';
+
 import 'dart:async';
 
 import 'package:flutter/foundation.dart' show kIsWeb;
@@ -765,7 +767,7 @@ String? newPasswordProblem(String password, String again) {
 
 /// The signed-in person changes their own password (account menu).
 Future<void> showChangeOwnPassword(BuildContext context) async {
-  final changed = await showDialog<bool>(
+  final changed = await showAppDialog<bool>(
     context: context,
     builder: (_) => const _ChangeOwnPasswordDialog(),
   );

@@ -1,3 +1,5 @@
+import 'widgets/motion.dart';
+
 import 'package:flutter/foundation.dart'
     show TargetPlatform, defaultTargetPlatform, kIsWeb;
 import 'package:flutter/material.dart';
@@ -259,7 +261,7 @@ class _LockedDatabaseAppState extends State<_LockedDatabaseApp> {
   }
 
   Future<void> _startOver(BuildContext context) async {
-    final ok = await showDialog<bool>(
+    final ok = await showAppDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: const Text('Start with an empty database?'),

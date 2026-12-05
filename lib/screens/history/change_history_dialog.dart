@@ -1,3 +1,5 @@
+import '../../widgets/motion.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -13,7 +15,7 @@ Future<void> showChangeHistory(
   BuildContext context, {
   int? weekId,
   String? title,
-}) => showDialog<void>(
+}) => showAppDialog<void>(
   context: context,
   builder: (_) => _ChangeHistoryDialog(weekId: weekId, title: title),
 );

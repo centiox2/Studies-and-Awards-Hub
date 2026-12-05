@@ -102,7 +102,7 @@ String buildDailySummary({
 }
 
 /// Shows today's summary with a Copy button.
-Future<void> showDailySummary(BuildContext context) => showDialog<void>(
+Future<void> showDailySummary(BuildContext context) => showAppDialog<void>(
   context: context,
   builder: (_) => const _DailySummaryDialog(),
 );

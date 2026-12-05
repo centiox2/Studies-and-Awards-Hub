@@ -1,3 +1,5 @@
+import '../../widgets/motion.dart';
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -451,7 +453,7 @@ Future<void> _openTask(
     );
     return;
   }
-  final discard = await showDialog<bool>(
+  final discard = await showAppDialog<bool>(
     context: context,
     builder: (context) => AlertDialog(
       title: const Text('Not sent'),
@@ -1142,7 +1144,7 @@ Widget _urgencyChoice(TaskUrgency u) => Row(
 
 /// Asks why [t] is blocked; null when cancelled.
 Future<String?> _askWhyBlocked(BuildContext context, ActivityReport t) =>
-    showDialog<String>(
+    showAppDialog<String>(
       context: context,
       builder: (_) => _BlockedDialog(task: t),
     );

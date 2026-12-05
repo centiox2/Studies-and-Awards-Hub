@@ -1,3 +1,4 @@
+import '../../widgets/motion.dart';
 import '../todo/quick_todo.dart';
 
 import 'dart:convert';
@@ -100,7 +101,7 @@ class _ApplicationsScreenState extends ConsumerState<ApplicationsScreen> {
       final removing = repo.wouldRemove(text);
       final stored = repo.all().length;
       if (removing > 0 && (removing >= 10 || removing * 4 >= stored)) {
-        final go = await showDialog<bool>(
+        final go = await showAppDialog<bool>(
           context: context,
           builder: (context) => AlertDialog(
             title: const Text('Remove applications?'),
@@ -144,7 +145,7 @@ class _ApplicationsScreenState extends ConsumerState<ApplicationsScreen> {
       );
     } on ApplicationCsvException catch (e) {
       if (!mounted) return;
-      await showDialog<void>(
+      await showAppDialog<void>(
         context: context,
         builder: (context) => AlertDialog(
           title: const Text('Couldn’t read that file'),
@@ -1334,7 +1335,7 @@ Future<void> showApplicationDetails(
   Application a,
 ) {
   final history = ref.read(applicationRepositoryProvider).historyOf(a.key);
-  return showDialog<void>(
+  return showAppDialog<void>(
     context: context,
     builder: (context) {
       final theme = Theme.of(context);

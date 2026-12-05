@@ -1,3 +1,5 @@
+import '../../widgets/motion.dart';
+
 import 'dart:math';
 
 import 'package:flutter/material.dart';
@@ -89,7 +91,7 @@ class _UsersSectionState extends ConsumerState<UsersSection> {
   }
 
   Future<void> _edit([AppUser? user]) async {
-    final result = await showDialog<({AppUser user, String? password})>(
+    final result = await showAppDialog<({AppUser user, String? password})>(
       context: context,
       builder: (_) => _UserDialog(
         user: user,
@@ -115,7 +117,7 @@ class _UsersSectionState extends ConsumerState<UsersSection> {
   }
 
   Future<void> _resetPassword(AppUser user) async {
-    final ok = await showDialog<bool>(
+    final ok = await showAppDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: Text('Reset ${user.fullName}’s password?'),
@@ -161,7 +163,7 @@ class _UsersSectionState extends ConsumerState<UsersSection> {
   /// reports would go too, so switching the account off (which keeps
   /// them) is offered first.
   Future<void> _delete(AppUser user) async {
-    final ok = await showDialog<bool>(
+    final ok = await showAppDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: Text('Delete ${user.fullName}’s account?'),
@@ -201,7 +203,7 @@ class _UsersSectionState extends ConsumerState<UsersSection> {
           .firstMatch(e.detail ?? '')
           ?.group(1);
       if (!mounted) return;
-      final choice = await showDialog<String>(
+      final choice = await showAppDialog<String>(
         context: context,
         builder: (context) => AlertDialog(
           title: Text('${user.fullName} has daily reports'),
@@ -257,7 +259,7 @@ class _UsersSectionState extends ConsumerState<UsersSection> {
 
   Future<void> _setActive(AppUser user, bool active, {bool ask = true}) async {
     if (!active && ask) {
-      final ok = await showDialog<bool>(
+      final ok = await showAppDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
           title: Text('Switch off ${user.fullName}’s account?'),
@@ -951,7 +953,7 @@ Future<void> _showCredentials(
   required String password,
 }) {
   final text = 'Username: ${user.username}\nTemporary password: $password';
-  return showDialog<void>(
+  return showAppDialog<void>(
     context: context,
     builder: (context) {
       final theme = Theme.of(context);

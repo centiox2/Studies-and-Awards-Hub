@@ -3,7 +3,7 @@ part of 'reports_screen.dart';
 /// One staff member's record: totals, average per day worked, best day,
 /// week by week, which weekdays they're busiest and their latest days.
 Future<void> showStaffProfile(BuildContext context, int staffId) =>
-    showDialog<void>(
+    showAppDialog<void>(
       context: context,
       builder: (_) => _StaffProfileDialog(staffId: staffId),
     );

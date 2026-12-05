@@ -1,3 +1,5 @@
+import '../../widgets/motion.dart';
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -21,7 +23,7 @@ Future<void> showQuickTodo(
 }) async {
   final ref = ProviderScope.containerOf(context, listen: false);
   if (!ref.read(availableAppTabsProvider).contains(AppTab.todo)) return;
-  await showDialog<void>(
+  await showAppDialog<void>(
     context: context,
     builder: (_) =>
         _QuickTodo(title: title, clientKey: clientKey, clientName: clientName),

@@ -1,3 +1,5 @@
+import '../../widgets/motion.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
@@ -413,45 +415,47 @@ class ReportRow extends StatelessWidget {
         ...notes,
       ],
     );
-    return LayoutBuilder(
-      builder: (context, box) {
-        final wide = box.maxWidth >= rowWide;
-        final head = Row(
-          crossAxisAlignment: wide
-              ? CrossAxisAlignment.center
-              : CrossAxisAlignment.start,
-          children: [
-            if (leading != null) ...[leading!, const SizedBox(width: 12)],
-            Expanded(child: text),
-            if (wide)
-              for (final a in actions) ...[const SizedBox(width: 8), a],
-          ],
-        );
-        return InkWell(
-          key: tapKey,
-          focusNode: focusNode,
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                head,
-                if (!wide && actions.isNotEmpty) ...[
-                  const SizedBox(height: 10),
-                  Wrap(
-                    alignment: WrapAlignment.end,
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: actions,
-                  ),
+    return FadeSlideIn(
+      child: LayoutBuilder(
+        builder: (context, box) {
+          final wide = box.maxWidth >= rowWide;
+          final head = Row(
+            crossAxisAlignment: wide
+                ? CrossAxisAlignment.center
+                : CrossAxisAlignment.start,
+            children: [
+              if (leading != null) ...[leading!, const SizedBox(width: 12)],
+              Expanded(child: text),
+              if (wide)
+                for (final a in actions) ...[const SizedBox(width: 8), a],
+            ],
+          );
+          return InkWell(
+            key: tapKey,
+            focusNode: focusNode,
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  head,
+                  if (!wide && actions.isNotEmpty) ...[
+                    const SizedBox(height: 10),
+                    Wrap(
+                      alignment: WrapAlignment.end,
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: actions,
+                    ),
+                  ],
+                  if (below != null) ...[const SizedBox(height: 10), below!],
                 ],
-                if (below != null) ...[const SizedBox(height: 10), below!],
-              ],
+              ),
             ),
-          ),
-        );
-      },
+          );
+        },
+      ),
     );
   }
 }
