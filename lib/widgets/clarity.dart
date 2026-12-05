@@ -127,18 +127,12 @@ class ClarityCard extends StatelessWidget {
     final c = context.clarity;
     final radius = BorderRadius.circular(Dt.rMd);
     if (onTap != null) {
-      return Material(
+      return _TapCard(
         color: color ?? c.surface,
-        shape: RoundedRectangleBorder(
-          borderRadius: radius,
-          side: BorderSide(color: borderColor ?? c.border),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          borderRadius: radius,
-          onTap: onTap,
-          child: Padding(padding: padding, child: child),
-        ),
+        border: borderColor ?? c.border,
+        hoverBorder: borderColor ?? c.borderStrong,
+        onTap: onTap!,
+        child: Padding(padding: padding, child: child),
       );
     }
     return Container(
@@ -150,6 +144,55 @@ class ClarityCard extends StatelessWidget {
         borderRadius: radius,
       ),
       child: child,
+    );
+  }
+}
+
+/// A card that opens something: its edge firms up under the pointer.
+class _TapCard extends StatefulWidget {
+  const _TapCard({
+    required this.color,
+    required this.border,
+    required this.hoverBorder,
+    required this.onTap,
+    required this.child,
+  });
+
+  final Color color;
+  final Color border;
+  final Color hoverBorder;
+  final VoidCallback onTap;
+  final Widget child;
+
+  @override
+  State<_TapCard> createState() => _TapCardState();
+}
+
+class _TapCardState extends State<_TapCard> {
+  bool _hover = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final radius = BorderRadius.circular(Dt.rMd);
+    return AnimatedContainer(
+      duration: Motion.of(context, Motion.fast),
+      curve: Motion.curve,
+      decoration: BoxDecoration(
+        color: widget.color,
+        borderRadius: radius,
+        border: Border.all(color: _hover ? widget.hoverBorder : widget.border),
+      ),
+      child: Material(
+        type: MaterialType.transparency,
+        borderRadius: radius,
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          borderRadius: radius,
+          onTap: widget.onTap,
+          onHover: (h) => setState(() => _hover = h),
+          child: widget.child,
+        ),
+      ),
     );
   }
 }

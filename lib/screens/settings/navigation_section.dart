@@ -1,3 +1,5 @@
+import '../../widgets/motion.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -28,7 +30,7 @@ class NavigationSection extends ConsumerWidget {
             const SizedBox(height: 12),
             OutlinedButton.icon(
               key: const ValueKey('customize-navigation'),
-              onPressed: () => showDialog<void>(
+              onPressed: () => showAppDialog<void>(
                 context: context,
                 builder: (_) => const _NavigationEditor(),
               ),

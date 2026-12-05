@@ -1,3 +1,5 @@
+import '../../widgets/motion.dart';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
@@ -261,24 +263,30 @@ class _Column extends StatelessWidget {
                     ),
                   ),
                 ),
-              for (final t in tasks)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: _draggable(
-                    t,
-                    _Card(
-                      task: t,
-                      column: column,
-                      meta: meta,
-                      onTap: () => onOpen(t),
-                      onStatus: (s) => onStatus(t, s),
-                      menu: _CardMenu(
+              // Keyed by task: a card that lands in this column (moved,
+              // added) fades up into place; the rest stay put.
+              for (final (i, t) in tasks.indexed)
+                FadeSlideIn(
+                  key: ValueKey('enter-${t.id ?? t.hashCode}'),
+                  index: i,
+                  child: Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: _draggable(
+                      t,
+                      _Card(
                         task: t,
-                        onOpen: () => onOpen(t),
-                        onMove: (to) => onMove(t, to),
-                        onTakeBack: onTakeBack == null
-                            ? null
-                            : () => onTakeBack!(t),
+                        column: column,
+                        meta: meta,
+                        onTap: () => onOpen(t),
+                        onStatus: (s) => onStatus(t, s),
+                        menu: _CardMenu(
+                          task: t,
+                          onOpen: () => onOpen(t),
+                          onMove: (to) => onMove(t, to),
+                          onTakeBack: onTakeBack == null
+                              ? null
+                              : () => onTakeBack!(t),
+                        ),
                       ),
                     ),
                   ),
@@ -323,12 +331,10 @@ class _Column extends StatelessWidget {
   Widget _draggable(ActivityReport t, Widget card) {
     final movable = BoardColumn.values.any((to) => canMoveOnBoard(t, to));
     if (!movable) return card;
+    // Picked up: the card lifts off the board.
     final feedback = Material(
       color: Colors.transparent,
-      child: SizedBox(
-        width: cardWidth,
-        child: Opacity(opacity: .9, child: card),
-      ),
+      child: LiftedDrag(width: cardWidth, child: card),
     );
     final ghost = Opacity(opacity: .35, child: card);
     final touch = switch (defaultTargetPlatform) {

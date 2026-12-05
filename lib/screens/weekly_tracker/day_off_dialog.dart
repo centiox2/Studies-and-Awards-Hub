@@ -1,3 +1,5 @@
+import '../../widgets/motion.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -13,7 +15,7 @@ import '../../state/app_state.dart';
 /// it, marking someone off never deletes their numbers — they're hidden and
 /// excluded from totals until the mark is removed.
 Future<void> showDayOffDialog(BuildContext context, {required int dayId}) {
-  return showDialog<void>(
+  return showAppDialog<void>(
     context: context,
     builder: (_) => _DayOffDialog(dayId: dayId),
   );

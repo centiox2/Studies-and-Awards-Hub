@@ -1,9 +1,11 @@
+import '../../widgets/motion.dart';
+
 import 'package:flutter/material.dart';
 
 import '../../design/app_theme.dart';
 
 /// The "?" help sheet: every keyboard shortcut the app supports.
-Future<void> showShortcutsDialog(BuildContext context) => showDialog<void>(
+Future<void> showShortcutsDialog(BuildContext context) => showAppDialog<void>(
   context: context,
   builder: (_) => const _ShortcutsDialog(),
 );

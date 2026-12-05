@@ -625,7 +625,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       '${DateFormat('dd/MM').format(w.endDate)})';
 
   Future<void> _changePassword() async {
-    final saved = await showDialog<bool>(
+    final saved = await showAppDialog<bool>(
       context: context,
       builder: (_) => const _PasswordDialog(),
     );
@@ -719,7 +719,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     if (json == null || !mounted) return;
 
     // Double-confirm: restore replaces everything.
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showAppDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: const Text('Replace all data?'),
@@ -873,7 +873,7 @@ class _OnlineSyncSection extends ConsumerWidget {
               if (s.phase == SyncPhase.error || s.pending > 0)
                 TextButton(
                   onPressed: () async {
-                    final ok = await showDialog<bool>(
+                    final ok = await showAppDialog<bool>(
                       context: context,
                       builder: (context) => AlertDialog(
                         title: const Text('Download a fresh copy?'),
@@ -928,7 +928,7 @@ Future<void> _createRecoveryCode(BuildContext context, WidgetRef ref) async {
   final sync = ref.read(cloudSyncProvider.notifier);
   final had = await sync.hasRecoveryCode();
   if (!context.mounted) return;
-  final go = await showDialog<bool>(
+  final go = await showAppDialog<bool>(
     context: context,
     builder: (context) => AlertDialog(
       title: const Text('Recovery code'),
@@ -969,7 +969,7 @@ Future<void> _createRecoveryCode(BuildContext context, WidgetRef ref) async {
     );
     return;
   }
-  await showDialog<void>(
+  await showAppDialog<void>(
     context: context,
     barrierDismissible: false,
     builder: (context) => AlertDialog(
@@ -1167,31 +1167,36 @@ class _CategoryTile extends StatelessWidget {
     final theme = Theme.of(context);
     return Padding(
       padding: const EdgeInsets.only(bottom: 2),
-      child: Material(
-        color: selected ? c.selectedBg : Colors.transparent,
-        borderRadius: BorderRadius.circular(Dt.rSm),
-        child: InkWell(
-          key: ValueKey('settings-cat-${cat.id}'),
+      child: AnimatedHighlight(
+        on: selected,
+        color: c.selectedBg,
+        radius: Dt.rSm,
+        child: Material(
+          color: Colors.transparent,
           borderRadius: BorderRadius.circular(Dt.rSm),
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            child: Row(
-              children: [
-                Icon(
-                  cat.icon,
-                  size: 18,
-                  color: selected ? c.text : c.textMuted,
-                ),
-                const SizedBox(width: 10),
-                Text(
-                  cat.label,
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-                    color: selected ? c.text : c.textSecondary,
+          child: InkWell(
+            key: ValueKey('settings-cat-${cat.id}'),
+            borderRadius: BorderRadius.circular(Dt.rSm),
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              child: Row(
+                children: [
+                  Icon(
+                    cat.icon,
+                    size: 18,
+                    color: selected ? c.text : c.textMuted,
                   ),
-                ),
-              ],
+                  const SizedBox(width: 10),
+                  Text(
+                    cat.label,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                      color: selected ? c.text : c.textSecondary,
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -1484,7 +1489,7 @@ class _ProfilesSectionState extends ConsumerState<_ProfilesSection> {
   }
 
   Future<void> _setPassword(UserRole role) async {
-    final password = await showDialog<String>(
+    final password = await showAppDialog<String>(
       context: context,
       builder: (_) => _ProfilePasswordDialog(role: role),
     );

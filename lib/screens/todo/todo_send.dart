@@ -1,3 +1,5 @@
+import '../../widgets/motion.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -54,7 +56,7 @@ Future<void> openSentTask(BuildContext context, WidgetRef ref, int id) async {
 /// for today (with their notes and counts); the rest go on the Daily
 /// reports list as To do. Returns how many were sent.
 Future<int?> showSendTodos(BuildContext context, List<TodoItem> items) =>
-    showDialog<int>(
+    showAppDialog<int>(
       context: context,
       builder: (_) => _SendDialog(items: items),
     );

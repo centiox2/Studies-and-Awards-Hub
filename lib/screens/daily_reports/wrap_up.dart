@@ -1,3 +1,5 @@
+import '../../widgets/motion.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -14,7 +16,7 @@ Future<List<SaveOutcome>?> showWrapUp(
   BuildContext context, {
   required ReportsMeta meta,
   required List<ActivityReport> tasks,
-}) => showDialog<List<SaveOutcome>>(
+}) => showAppDialog<List<SaveOutcome>>(
   context: context,
   builder: (_) => _WrapUp(meta: meta, tasks: tasks),
 );

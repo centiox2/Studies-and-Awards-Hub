@@ -1,3 +1,5 @@
+import '../../widgets/motion.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -43,7 +45,7 @@ Future<String?> askBackupPassword(
   String? error,
 }) {
   final controller = TextEditingController();
-  return showDialog<String>(
+  return showAppDialog<String>(
     context: context,
     builder: (dialogContext) => AlertDialog(
       title: Text(title),
@@ -98,7 +100,7 @@ class _BackupPasswordSectionState extends ConsumerState<BackupPasswordSection> {
   bool _error = false;
 
   Future<void> _setPassword({required bool change}) async {
-    final result = await showDialog<(String, String?)>(
+    final result = await showAppDialog<(String, String?)>(
       context: context,
       builder: (_) => _PasswordDialog(change: change),
     );

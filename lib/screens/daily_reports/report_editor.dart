@@ -1,3 +1,5 @@
+import '../../widgets/motion.dart';
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -347,7 +349,7 @@ Future<ActivityReport?> showReportEditor(
   TaskMode? mode,
   ReportDraft? draft,
   String? title,
-}) => showDialog<ActivityReport>(
+}) => showAppDialog<ActivityReport>(
   context: context,
   barrierDismissible: false,
   builder: (_) => _ReportEditor(
@@ -1068,7 +1070,7 @@ Future<SaveOutcome?> showSubmitDialog(
   BuildContext context, {
   required ReportsMeta meta,
   required ActivityReport task,
-}) => showDialog<SaveOutcome>(
+}) => showAppDialog<SaveOutcome>(
   context: context,
   barrierDismissible: false,
   builder: (_) => _SubmitDialog(meta: meta, task: task),
@@ -1300,7 +1302,7 @@ Future<ActivityReport?> reviewTask(
   WidgetRef ref, {
   required ActivityReport task,
   required bool approve,
-}) => showDialog<ActivityReport>(
+}) => showAppDialog<ActivityReport>(
   context: context,
   builder: (_) => _ReviewDialog(task: task, approve: approve),
 );

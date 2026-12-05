@@ -1,3 +1,5 @@
+import '../../widgets/motion.dart';
+
 import 'dart:math' as math;
 import 'dart:typed_data';
 
@@ -120,7 +122,7 @@ Future<void> importPaymentPhotos(
   // Reading takes a moment (a few seconds per photo): show progress.
   final done = ValueNotifier(0);
   final navigator = Navigator.of(context);
-  showDialog<void>(
+  showAppDialog<void>(
     context: context,
     barrierDismissible: false,
     builder: (_) => AlertDialog(
@@ -240,7 +242,7 @@ Future<String?> _textDialog(
   String? photoPath,
 }) {
   final controller = TextEditingController(text: initial);
-  return showDialog<String>(
+  return showAppDialog<String>(
     context: context,
     builder: (context) {
       final size = MediaQuery.sizeOf(context);
@@ -345,7 +347,7 @@ class _ZoomPhoto extends StatelessWidget {
 }
 
 /// The photo full-screen (phones), zoomable.
-Future<void> _showPhoto(BuildContext context, _Source s) => showDialog<void>(
+Future<void> _showPhoto(BuildContext context, _Source s) => showAppDialog<void>(
   context: context,
   builder: (context) => Dialog.fullscreen(
     child: Scaffold(
@@ -453,7 +455,7 @@ Future<void> _review(
   DateTime day,
   List<_Source> sources,
 ) async {
-  final chosen = await showDialog<List<_Candidate>>(
+  final chosen = await showAppDialog<List<_Candidate>>(
     context: context,
     builder: (_) => _ReviewDialog(
       sources: sources,
@@ -652,7 +654,7 @@ class _ReviewDialogState extends State<_ReviewDialog> {
   /// Every detail of one payment as fields: amount, date, time, who paid,
   /// code, method, purpose — beside its photo.
   Future<void> _details(_Candidate c) async {
-    final saved = await showDialog<bool>(
+    final saved = await showAppDialog<bool>(
       context: context,
       builder: (_) => _DetailsDialog(
         candidate: c,

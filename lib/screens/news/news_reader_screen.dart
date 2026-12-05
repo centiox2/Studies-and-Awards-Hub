@@ -1,3 +1,5 @@
+import '../../widgets/motion.dart';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -180,12 +182,9 @@ class NewsReaderScreen extends ConsumerWidget {
                       padding: const EdgeInsets.symmetric(vertical: 40),
                       child: Column(
                         children: [
-                          const SizedBox(
-                            width: 22,
-                            height: 22,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          ),
-                          const SizedBox(height: 12),
+                          // The article's shape while it loads.
+                          const Skeleton(lines: 6),
+                          const SizedBox(height: 4),
                           Text(
                             'Loading the article from ${a.url.host}…',
                             style: theme.textTheme.bodySmall?.copyWith(

@@ -579,6 +579,15 @@ ThemeData buildAppTheme(Brightness brightness) {
     highlightColor: c.text.withValues(alpha: 0.06),
     focusColor: c.focus,
     splashColor: Colors.transparent,
+    // Pages pushed on top (a task, an article) slide in a little and fade,
+    // the page underneath easing back: the same on Windows and Android.
+    pageTransitionsTheme: const PageTransitionsTheme(
+      builders: {
+        TargetPlatform.android: FadeForwardsPageTransitionsBuilder(),
+        TargetPlatform.windows: FadeForwardsPageTransitionsBuilder(),
+        TargetPlatform.linux: FadeForwardsPageTransitionsBuilder(),
+      },
+    ),
 
     cardTheme: CardThemeData(
       elevation: 0,

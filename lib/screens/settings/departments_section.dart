@@ -1,3 +1,5 @@
+import '../../widgets/motion.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -40,7 +42,7 @@ class _DepartmentsSectionState extends ConsumerState<DepartmentsSection> {
   }
 
   Future<void> _edit([Department? department]) async {
-    final saved = await showDialog<Department>(
+    final saved = await showAppDialog<Department>(
       context: context,
       builder: (_) => _DepartmentDialog(department: department),
     );

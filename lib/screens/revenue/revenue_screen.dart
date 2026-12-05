@@ -1,3 +1,5 @@
+import '../../widgets/motion.dart';
+
 import 'package:desktop_drop/desktop_drop.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -1254,7 +1256,7 @@ Future<void> showEditRevenueDialog(
       at.minute,
     );
   }
-  await showDialog<void>(
+  await showAppDialog<void>(
     context: context,
     builder: (context) => StatefulBuilder(
       builder: (context, setState) {
@@ -1403,7 +1405,7 @@ Future<void> showEditRevenueDialog(
 Future<void> showRevenueHistory(BuildContext context, WidgetRef ref) {
   final changes = ref.read(revenueRepositoryProvider).changes();
   final currency = ref.read(currencyProvider);
-  return showDialog<void>(
+  return showAppDialog<void>(
     context: context,
     builder: (context) {
       final theme = Theme.of(context);
@@ -1516,7 +1518,7 @@ Future<RevenueEntry?> showRevenueSearch(
   BuildContext context,
   WidgetRef ref, {
   String initial = '',
-}) => showDialog<RevenueEntry>(
+}) => showAppDialog<RevenueEntry>(
   context: context,
   builder: (_) => _SearchDialog(initial: initial),
 );

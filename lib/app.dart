@@ -937,28 +937,33 @@ class _AppSidebar extends ConsumerWidget {
           );
     final tile = Padding(
       padding: const EdgeInsets.only(bottom: 1),
-      child: Material(
-        color: active ? c.selectedBg : Colors.transparent,
-        borderRadius: BorderRadius.circular(Dt.rSm),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          key: strip ? ValueKey('strip-${item.name}') : null,
+      child: AnimatedHighlight(
+        on: active,
+        color: c.selectedBg,
+        radius: Dt.rSm,
+        child: Material(
+          color: Colors.transparent,
           borderRadius: BorderRadius.circular(Dt.rSm),
-          hoverColor: c.text.withValues(alpha: 0.05),
-          onTap: () => onSelect(item),
-          child: Semantics(
-            selected: active,
-            button: true,
-            label: strip ? item.label : null,
-            child: ConstrainedBox(
-              constraints: BoxConstraints(
-                minHeight: strip
-                    ? 40
-                    : MediaQuery.textScalerOf(context).scale(13) + 21,
-              ),
-              child: Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: content,
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            key: strip ? ValueKey('strip-${item.name}') : null,
+            borderRadius: BorderRadius.circular(Dt.rSm),
+            hoverColor: c.text.withValues(alpha: 0.05),
+            onTap: () => onSelect(item),
+            child: Semantics(
+              selected: active,
+              button: true,
+              label: strip ? item.label : null,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  minHeight: strip
+                      ? 40
+                      : MediaQuery.textScalerOf(context).scale(13) + 21,
+                ),
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: content,
+                ),
               ),
             ),
           ),
@@ -999,27 +1004,33 @@ class _AppSidebar extends ConsumerWidget {
             selected: active,
             button: true,
             label: item.label,
-            child: Material(
-              color: active ? c.selectedBg : Colors.transparent,
-              borderRadius: BorderRadius.circular(Dt.rSm),
-              clipBehavior: Clip.antiAlias,
-              child: InkWell(
-                key: ValueKey('strip-${item.name}'),
-                hoverColor: c.text.withValues(alpha: 0.06),
-                onTap: () => onSelect(item),
-                child: SizedBox.square(
-                  dimension: 36,
-                  child: Stack(
-                    clipBehavior: Clip.none,
-                    alignment: Alignment.center,
-                    children: [
-                      Icon(
-                        item.icon,
-                        size: 19,
-                        color: active ? c.text : icon.color,
-                      ),
-                      if (dot != null) Positioned(right: 2, top: 2, child: dot),
-                    ],
+            child: AnimatedHighlight(
+              on: active,
+              color: c.selectedBg,
+              radius: Dt.rSm,
+              child: Material(
+                color: Colors.transparent,
+                borderRadius: BorderRadius.circular(Dt.rSm),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  key: ValueKey('strip-${item.name}'),
+                  hoverColor: c.text.withValues(alpha: 0.06),
+                  onTap: () => onSelect(item),
+                  child: SizedBox.square(
+                    dimension: 36,
+                    child: Stack(
+                      clipBehavior: Clip.none,
+                      alignment: Alignment.center,
+                      children: [
+                        Icon(
+                          item.icon,
+                          size: 19,
+                          color: active ? c.text : icon.color,
+                        ),
+                        if (dot != null)
+                          Positioned(right: 2, top: 2, child: dot),
+                      ],
+                    ),
                   ),
                 ),
               ),

@@ -1,3 +1,5 @@
+import '../../widgets/motion.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -20,7 +22,7 @@ Future<void> importFromExcel(BuildContext context, WidgetRef ref) async {
     data = parseExcelImport(bytes);
   } on ExcelImportException catch (e) {
     if (!context.mounted) return;
-    await showDialog<void>(
+    await showAppDialog<void>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Couldn’t read that file'),
@@ -36,7 +38,7 @@ Future<void> importFromExcel(BuildContext context, WidgetRef ref) async {
     return;
   }
   if (!context.mounted) return;
-  final outcome = await showDialog<ImportOutcome>(
+  final outcome = await showAppDialog<ImportOutcome>(
     context: context,
     builder: (_) => ImportPreviewDialog(data: data),
   );

@@ -81,8 +81,14 @@ class _KeptPagesState<T extends Object> extends State<KeptPages<T>>
 
   late final AnimationController _fade = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 150),
+    duration: const Duration(milliseconds: 240),
     value: 1,
+  );
+
+  /// The page coming in: fades up and rises a few pixels into place.
+  late final Animation<double> _enter = CurvedAnimation(
+    parent: _fade,
+    curve: Curves.easeOutCubic,
   );
 
   @override
@@ -102,7 +108,7 @@ class _KeptPagesState<T extends Object> extends State<KeptPages<T>>
     }
     if (old.current != widget.current) {
       _show(widget.current);
-      _fade.duration = Motion.of(context, const Duration(milliseconds: 150));
+      _fade.duration = Motion.of(context, const Duration(milliseconds: 240));
       _fade.forward(from: 0);
     }
   }
@@ -169,8 +175,8 @@ class _KeptPagesState<T extends Object> extends State<KeptPages<T>>
           // the shell's primary scroll controller with the visible one.
           child: PrimaryScrollController(
             controller: _scrolls.putIfAbsent(page, ScrollController.new),
-            child: FadeTransition(
-              opacity: active ? _fade : kAlwaysCompleteAnimation,
+            child: _Enter(
+              animation: active ? _enter : kAlwaysCompleteAnimation,
               child: RepaintBoundary(child: _built[page]!),
             ),
           ),
@@ -178,4 +184,21 @@ class _KeptPagesState<T extends Object> extends State<KeptPages<T>>
       ),
     ),
   );
+}
+
+/// Fades [child] in and lifts it 8px into place as [animation] runs.
+class _Enter extends AnimatedWidget {
+  const _Enter({required Animation<double> animation, required this.child})
+    : super(listenable: animation);
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = (listenable as Animation<double>).value;
+    return Opacity(
+      opacity: t,
+      child: Transform.translate(offset: Offset(0, 8 * (1 - t)), child: child),
+    );
+  }
 }

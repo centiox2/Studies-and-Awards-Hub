@@ -1,3 +1,5 @@
+import '../../widgets/motion.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -13,7 +15,7 @@ Future<int?> showNewWeekDialog(
   WidgetRef ref, {
   DateTime? initialMonday,
 }) async {
-  final result = await showDialog<_NewWeekResult>(
+  final result = await showAppDialog<_NewWeekResult>(
     context: context,
     builder: (_) => _NewWeekDialog(initialMonday: initialMonday),
   );

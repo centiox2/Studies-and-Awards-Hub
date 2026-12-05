@@ -1,3 +1,5 @@
+import '../../widgets/motion.dart';
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -57,7 +59,7 @@ class _ProfilePickerScreenState extends ConsumerState<ProfilePickerScreen> {
       ref.read(sessionProvider.notifier).open(role);
       return;
     }
-    final ok = await showDialog<bool>(
+    final ok = await showAppDialog<bool>(
       context: context,
       builder: (_) => _PasswordDialog(role: role),
     );

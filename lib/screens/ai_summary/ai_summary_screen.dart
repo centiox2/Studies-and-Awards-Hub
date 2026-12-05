@@ -1,3 +1,5 @@
+import '../../widgets/motion.dart';
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -213,10 +215,7 @@ class _AiSummaryScreenState extends ConsumerState<AiSummaryScreen> {
     final fallback = switch ((data, row, template)) {
       (null, _, _) =>
         state.isLoading
-            ? const Align(
-                alignment: AlignmentDirectional.topStart,
-                child: CircularProgressIndicator(),
-              )
+            ? const Skeleton(cards: 1, lines: 8)
             : _ReportNotice(
                 message: 'Unable to load AI summaries.',
                 onRetry: () => ref.invalidate(aiSummariesProvider),
