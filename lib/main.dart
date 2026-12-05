@@ -17,6 +17,7 @@ import 'services/app_diagnostic_log.dart';
 import 'services/app_info.dart';
 import 'services/backup_crypto.dart';
 import 'services/backup_service.dart';
+import 'services/daily_reports_service.dart';
 import 'services/database_key_store.dart';
 import 'services/error_reporter.dart';
 import 'services/session_secrets.dart';
@@ -38,6 +39,8 @@ Future<void> main() async {
     CloudConfig.active ? 'configured' : 'offline_build',
   );
   AppInfo.showWhatsNew = true;
+  // Your day opens as a board on wide screens until someone picks List.
+  ReportBoardNotifier.byDefault = true;
   // Recorded with each revenue change, so the history says where it came
   // from.
   RevenueRepository.deviceLabel = kIsWeb

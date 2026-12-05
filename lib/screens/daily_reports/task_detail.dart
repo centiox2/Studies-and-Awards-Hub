@@ -780,7 +780,22 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
                   ),
                   items: [
                     for (final u in TaskUrgency.values)
-                      DropdownMenuItem(value: u, child: Text(u.label)),
+                      DropdownMenuItem(
+                        value: u,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            UrgencyIcon(u, labelled: false),
+                            const SizedBox(width: 6),
+                            Flexible(
+                              child: Text(
+                                u.label,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                   ],
                   onChanged: _busy
                       ? null

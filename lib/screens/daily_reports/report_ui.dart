@@ -99,6 +99,49 @@ class StatusTag extends StatelessWidget {
   );
 }
 
+/// Urgency as signal bars, the same everywhere a task shows: one bar for
+/// low, two for normal, three for high (amber) and urgent (red). With a
+/// tooltip, and read out, unless a word beside it already says it.
+class UrgencyIcon extends StatelessWidget {
+  const UrgencyIcon(this.u, {super.key, this.size = 16, this.labelled = true});
+
+  final TaskUrgency u;
+  final double size;
+
+  /// False where the urgency's name is written beside it (a menu item).
+  final bool labelled;
+
+  static (IconData, Color) look(TaskUrgency u, Clarity c) => switch (u) {
+    TaskUrgency.low => (Icons.signal_cellular_alt_1_bar, c.textMuted),
+    TaskUrgency.normal => (Icons.signal_cellular_alt_2_bar, c.textMuted),
+    TaskUrgency.high => (Icons.signal_cellular_alt, c.warningFg),
+    TaskUrgency.urgent => (Icons.signal_cellular_alt, c.negativeFg),
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final (icon, color) = look(u, Clarity.of(Theme.of(context)));
+    final mark = Icon(
+      icon,
+      size: size,
+      color: color,
+      semanticLabel: labelled ? '${u.label} urgency' : null,
+    );
+    return labelled
+        ? Tooltip(message: '${u.label} urgency', child: mark)
+        : ExcludeSemantics(child: mark);
+  }
+}
+
+/// The urgency bars before a title, in line with its first line.
+InlineSpan urgencyMark(TaskUrgency u) => WidgetSpan(
+  alignment: PlaceholderAlignment.middle,
+  child: Padding(
+    padding: const EdgeInsets.only(right: 6),
+    child: UrgencyIcon(u),
+  ),
+);
+
 /// "High" or "Urgent" after a title, quietly. Nothing for normal and low.
 InlineSpan? urgencySpan(TaskUrgency u, ThemeData theme) {
   if (u != TaskUrgency.high && u != TaskUrgency.urgent) return null;
@@ -270,7 +313,7 @@ class ReportRow extends StatelessWidget {
     super.key,
     required this.title,
     this.leading,
-    this.urgency = TaskUrgency.normal,
+    this.urgency,
     this.meta = const [],
     this.metaColor,
     this.notes = const [],
@@ -283,7 +326,10 @@ class ReportRow extends StatelessWidget {
 
   final Widget? leading;
   final String title;
-  final TaskUrgency urgency;
+
+  /// A task's urgency, shown as bars before the title (none for rows
+  /// that aren't tasks, such as a department).
+  final TaskUrgency? urgency;
 
   /// Joined with " · " under the title.
   final List<String> meta;
@@ -319,8 +365,9 @@ class ReportRow extends StatelessWidget {
         Text.rich(
           TextSpan(
             children: [
+              if (urgency case final u?) urgencyMark(u),
               TextSpan(text: title),
-              ?urgencySpan(urgency, theme),
+              if (urgency case final u?) ?urgencySpan(u, theme),
             ],
           ),
           maxLines: 3,
@@ -444,15 +491,20 @@ class FilterPill extends StatelessWidget {
     required this.label,
     required this.selected,
     required this.onTap,
+    this.avatar,
   });
 
   final String label;
   final bool selected;
   final VoidCallback onTap;
 
+  /// Before the label (the urgency bars on urgency choices).
+  final Widget? avatar;
+
   @override
   Widget build(BuildContext context) => ChoiceChip(
     // The app's filter chips: the chosen one tinted in the accent.
+    avatar: avatar,
     label: Text(label),
     selected: selected,
     showCheckmark: false,

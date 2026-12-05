@@ -17,6 +17,7 @@ import 'add_box.dart';
 import 'report_editor.dart';
 import 'report_ui.dart';
 import 'side_panel.dart';
+import 'task_board.dart';
 import 'task_detail.dart';
 import 'wrap_up.dart';
 
@@ -205,7 +206,13 @@ class _DailyReportsScreenState extends ConsumerState<DailyReportsScreen> {
           0.0,
           Dt.contentMaxWidth,
         );
-        final withPanel = !phone && frame >= _panelFrom;
+        // The board needs the width: no side panel beside it.
+        final board =
+            !phone &&
+            tab == _Tab.day &&
+            _query.isEmpty &&
+            ref.watch(reportBoardProvider);
+        final withPanel = !phone && frame >= _panelFrom && !board;
         final showSearch = _searchOpen || _query.isNotEmpty;
         final searchField = TextField(
           key: const ValueKey('task-search'),
@@ -292,6 +299,7 @@ class _DailyReportsScreenState extends ConsumerState<DailyReportsScreen> {
                             _Tab.day => _YourDay(
                               start: start,
                               phone: phone,
+                              board: board,
                               addFocus: _addFocus,
                             ),
                             _Tab.sent => _SentTab(start: start),
@@ -579,11 +587,15 @@ class _YourDay extends ConsumerStatefulWidget {
     required this.start,
     required this.phone,
     required this.addFocus,
+    this.board = false,
   });
 
   final ReportsStart start;
   final bool phone;
   final FocusNode addFocus;
+
+  /// Shown as a board of columns rather than a list.
+  final bool board;
 
   @override
   ConsumerState<_YourDay> createState() => _YourDayState();
@@ -674,6 +686,80 @@ class _YourDayState extends ConsumerState<_YourDay> {
 
   Future<void> _done(ActivityReport t) =>
       finishTask(context, ref, meta: meta, task: t);
+
+  /// Dropped on another column of the board.
+  Future<void> _move(ActivityReport t, BoardColumn to) async {
+    final status = to.status;
+    if (status != null) return _setStatus(t, status);
+    if (to == BoardColumn.review) return _done(t);
+  }
+
+  /// The board's columns: returned work first under To do; work sent for
+  /// review; what was approved in the last 7 days.
+  Map<BoardColumn, List<ActivityReport>> _columns(
+    List<ActivityReport> returned,
+    List<ActivityReport> open,
+  ) {
+    final today = meta.today;
+    final weekAgo = today.subtract(const Duration(days: 6));
+    // Times come from the server in UTC: the day is the local one.
+    DateTime? day(DateTime? d) {
+      if (d == null) return null;
+      final l = d.toLocal();
+      return DateTime(l.year, l.month, l.day);
+    }
+
+    final sent = widget.start.submissions;
+    bool recent(ActivityReport s) {
+      final d = day(s.reviewedAt) ?? day(s.submittedAt) ?? s.date;
+      return d != null && !d.isBefore(weekAgo);
+    }
+
+    return {
+      BoardColumn.toDo: [
+        ...returned,
+        ...open.where((t) => t.status == ReportStatus.toDo),
+      ],
+      BoardColumn.doing: [
+        ...open.where((t) => t.status == ReportStatus.inProgress),
+      ],
+      BoardColumn.blocked: [
+        ...open.where((t) => t.status == ReportStatus.blocked),
+      ],
+      BoardColumn.review: [
+        for (final s in sent)
+          if (s.isSubmitted) s,
+      ],
+      BoardColumn.approved: [
+        for (final s in sent)
+          if (s.review == ReviewState.approved && recent(s)) s,
+      ],
+    };
+  }
+
+  /// List or board (wide screens), remembered.
+  Widget _viewSwitch() {
+    final board = widget.board;
+    return SegmentedButton<bool>(
+      key: const ValueKey('view-switch'),
+      showSelectedIcon: false,
+      segments: const [
+        ButtonSegment(
+          value: false,
+          icon: Icon(Icons.view_agenda_outlined, size: 16),
+          label: Text('List', key: ValueKey('view-list')),
+        ),
+        ButtonSegment(
+          value: true,
+          icon: Icon(Icons.view_kanban_outlined, size: 16),
+          label: Text('Board', key: ValueKey('view-board')),
+        ),
+      ],
+      selected: {board},
+      onSelectionChanged: (v) =>
+          ref.read(reportBoardProvider.notifier).set(v.first),
+    );
+  }
 
   Future<void> _takeBack(ActivityReport t) async {
     try {
@@ -780,6 +866,7 @@ class _YourDayState extends ConsumerState<_YourDay> {
         Text.rich(
           TextSpan(
             children: [
+              urgencyMark(t.urgency),
               TextSpan(text: t.description),
               ?urgencySpan(t.urgency, theme),
             ],
@@ -933,90 +1020,122 @@ class _YourDayState extends ConsumerState<_YourDay> {
                 ? null
                 : () => _focusFor(open.first).requestFocus(),
           ),
-          const SizedBox(height: 20),
-          if (widget.phone)
-            Wrap(
-              key: const ValueKey('day-summary'),
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final (n, label, color) in summary)
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 6,
-                    ),
-                    decoration: BoxDecoration(
-                      color: c.surface,
-                      border: Border.all(color: c.border),
-                      borderRadius: BorderRadius.circular(Dt.rPill),
-                    ),
-                    child: Text.rich(
-                      TextSpan(
-                        children: [
-                          TextSpan(
-                            text: '$n ',
-                            style: TextStyle(
-                              fontWeight: FontWeight.w700,
-                              color: n == 0 ? null : color,
-                            ),
-                          ),
-                          TextSpan(text: label),
-                        ],
-                      ),
-                      style: theme.textTheme.bodySmall?.copyWith(fontSize: 13),
-                    ),
-                  ),
-              ],
-            )
-          else
-            SummaryRow(
-              key: const ValueKey('day-summary'),
-              tiles: [
-                for (final (n, label, color) in summary)
-                  SummaryTile(n, label, color: color),
-              ],
-            ),
-          const SizedBox(height: 20),
-          if (returned.isNotEmpty)
-            Column(
-              key: const ValueKey('section-returned'),
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [for (final t in returned) _returnedCard(t)],
-            ),
-          ReportHeading(
-            'Your open tasks',
-            trailing: canWrap && !widget.phone ? wrap : null,
-          ),
-          const SizedBox(height: 8),
-          ReportList(
-            key: const ValueKey('section-open'),
-            empty: ListEmpty(
-              tasks.isEmpty && sentToday.isEmpty
-                  ? '$_greeting Nothing on your list yet. Type your first task '
-                        'above to get started.'
-                  : 'Nothing open. Add a task above when something comes up.',
-            ),
-            children: [for (final t in open) _keys(t, open, _openRow(t))],
-          ),
-          if (canWrap && widget.phone) ...[
+          if (!widget.phone) ...[
             const SizedBox(height: 12),
-            SizedBox(width: double.infinity, child: wrap),
+            Row(
+              children: [
+                const Spacer(),
+                if (canWrap) ...[wrap, const SizedBox(width: 8)],
+                _viewSwitch(),
+              ],
+            ),
           ],
-          if (sentToday.isNotEmpty) ...[
-            const SizedBox(height: 24),
-            const ReportHeading('Sent today'),
+          if (widget.board) ...[
+            const SizedBox(height: 12),
+            TaskBoard(
+              key: const ValueKey('task-board'),
+              columns: _columns(returned, open),
+              meta: meta,
+              onOpen: (t) => _openTask(context, ref, meta, t),
+              onMove: _move,
+              onAdd: () => _more(''),
+              onTakeBack: _takeBack,
+            ),
+          ] else ...[
+            const SizedBox(height: 20),
+            if (widget.phone)
+              Wrap(
+                key: const ValueKey('day-summary'),
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final (n, label, color) in summary)
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 6,
+                      ),
+                      decoration: BoxDecoration(
+                        color: c.surface,
+                        border: Border.all(color: c.border),
+                        borderRadius: BorderRadius.circular(Dt.rPill),
+                      ),
+                      child: Text.rich(
+                        TextSpan(
+                          children: [
+                            TextSpan(
+                              text: '$n ',
+                              style: TextStyle(
+                                fontWeight: FontWeight.w700,
+                                color: n == 0 ? null : color,
+                              ),
+                            ),
+                            TextSpan(text: label),
+                          ],
+                        ),
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          fontSize: 13,
+                        ),
+                      ),
+                    ),
+                ],
+              )
+            else
+              SummaryRow(
+                key: const ValueKey('day-summary'),
+                tiles: [
+                  for (final (n, label, color) in summary)
+                    SummaryTile(n, label, color: color),
+                ],
+              ),
+            const SizedBox(height: 20),
+            if (returned.isNotEmpty)
+              Column(
+                key: const ValueKey('section-returned'),
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [for (final t in returned) _returnedCard(t)],
+              ),
+            const ReportHeading('Your open tasks'),
             const SizedBox(height: 8),
             ReportList(
-              key: const ValueKey('section-today'),
-              children: [for (final t in sentToday) _sentRow(t)],
+              key: const ValueKey('section-open'),
+              empty: ListEmpty(
+                tasks.isEmpty && sentToday.isEmpty
+                    ? '$_greeting Nothing on your list yet. Type your first task '
+                          'above to get started.'
+                    : 'Nothing open. Add a task above when something comes up.',
+              ),
+              children: [for (final t in open) _keys(t, open, _openRow(t))],
             ),
+            if (canWrap && widget.phone) ...[
+              const SizedBox(height: 12),
+              SizedBox(width: double.infinity, child: wrap),
+            ],
+            if (sentToday.isNotEmpty) ...[
+              const SizedBox(height: 24),
+              const ReportHeading('Sent today'),
+              const SizedBox(height: 8),
+              ReportList(
+                key: const ValueKey('section-today'),
+                children: [for (final t in sentToday) _sentRow(t)],
+              ),
+            ],
           ],
         ],
       ),
     );
   }
 }
+
+/// An urgency in a list of choices: its bars, then its name.
+Widget _urgencyChoice(TaskUrgency u) => Row(
+  mainAxisSize: MainAxisSize.min,
+  children: [
+    UrgencyIcon(u, labelled: false),
+    const SizedBox(width: 8),
+    Text(u.label),
+  ],
+);
 
 /// Asks why [t] is blocked; null when cancelled.
 Future<String?> _askWhyBlocked(BuildContext context, ActivityReport t) =>
@@ -2272,7 +2391,7 @@ class _TeamTabState extends ConsumerState<_TeamTab> {
             itemBuilder: (_) => [
               const PopupMenuItem(value: null, child: Text('Any urgency')),
               for (final u in TaskUrgency.values)
-                PopupMenuItem(value: u, child: Text(u.label)),
+                PopupMenuItem(value: u, child: _urgencyChoice(u)),
             ],
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: 6),
