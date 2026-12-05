@@ -51,7 +51,13 @@ String reviewWord(ReviewState r) => switch (r) {
 /// A word on a tinted, slightly rounded tag. Always a word, so it never
 /// relies on colour alone.
 class StatusTag extends StatelessWidget {
-  const StatusTag(this.text, this.colors, {super.key, this.minWidth = 76});
+  const StatusTag(
+    this.text,
+    this.colors, {
+    super.key,
+    this.minWidth = 76,
+    this.menu = false,
+  });
 
   /// The tag for where [task] is: its review once sent, else its status.
   factory StatusTag.of(ActivityReport task, ThemeData theme, {Key? key}) {
@@ -75,16 +81,12 @@ class StatusTag extends StatelessWidget {
   final TagColors colors;
   final double minWidth;
 
+  /// Opens a menu: a small arrow after the word.
+  final bool menu;
+
   @override
-  Widget build(BuildContext context) => Container(
-    constraints: BoxConstraints(minWidth: minWidth),
-    // The same size and type as the app's status pills.
-    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-    decoration: BoxDecoration(
-      color: colors.bg,
-      borderRadius: BorderRadius.circular(Dt.rTag),
-    ),
-    child: Text(
+  Widget build(BuildContext context) {
+    final label = Text(
       text,
       maxLines: 1,
       textAlign: TextAlign.center,
@@ -95,8 +97,27 @@ class StatusTag extends StatelessWidget {
         color: colors.fg,
         height: 1.3,
       ),
-    ),
-  );
+    );
+    return Container(
+      constraints: BoxConstraints(minWidth: minWidth),
+      // The same size and type as the app's status pills.
+      padding: EdgeInsets.fromLTRB(8, 3, menu ? 2 : 8, 3),
+      decoration: BoxDecoration(
+        color: colors.bg,
+        borderRadius: BorderRadius.circular(Dt.rTag),
+      ),
+      child: menu
+          ? Row(
+              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Flexible(child: label),
+                Icon(Icons.arrow_drop_down, size: 16, color: colors.fg),
+              ],
+            )
+          : label,
+    );
+  }
 }
 
 /// Urgency as signal bars, the same everywhere a task shows: one bar for

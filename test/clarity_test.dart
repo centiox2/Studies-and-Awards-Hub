@@ -162,6 +162,30 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('Staff: a tie among everyone names no one', (tester) async {
+    final weeks = WeekRepository(db);
+    final week = weeks.createWeekFor(DateTime.now());
+    final monday = weeks.getDays(week.id).first;
+    for (final s in StaffRepository(db).getAll()) {
+      ClientCountRepository(db).saveCount(
+        dayId: monday.id,
+        staffId: s.id,
+        newClients: 1,
+        existingClients: 1,
+      );
+    }
+    await pumpApp(tester);
+    await tester.tap(find.text('Staff').first);
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('week-glance')),
+        matching: find.text('Everyone, 2 each'),
+      ),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('the sidebar closes to a strip of icons and opens again', (
     tester,
   ) async {

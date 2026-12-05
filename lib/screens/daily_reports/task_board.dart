@@ -211,19 +211,26 @@ class _Column extends StatelessWidget {
                       children: [
                         Icon(column.icon, size: 16, color: column.color(theme)),
                         const SizedBox(width: 8),
-                        Flexible(
-                          child: Text(
-                            column.label,
-                            style: title,
-                            overflow: TextOverflow.ellipsis,
+                        // The name and count take the room; the + button
+                        // sits at the far end.
+                        Expanded(
+                          child: Row(
+                            children: [
+                              Flexible(
+                                child: Text(
+                                  column.label,
+                                  style: title,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              _Count(
+                                tasks.length,
+                                key: ValueKey('board-count-${column.name}'),
+                              ),
+                            ],
                           ),
                         ),
-                        const SizedBox(width: 8),
-                        _Count(
-                          tasks.length,
-                          key: ValueKey('board-count-${column.name}'),
-                        ),
-                        const Spacer(),
                         if (onAdd != null)
                           IconButton(
                             key: const ValueKey('board-add'),

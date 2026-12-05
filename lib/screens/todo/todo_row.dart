@@ -193,7 +193,10 @@ class TodoRow extends StatelessWidget {
                       color: c.textMuted.withValues(alpha: 0.6),
                     ),
                   ),
-                ),
+                )
+              // The handle's room kept, so every row's circle lines up.
+              else if (!selecting)
+                const SizedBox(width: 20),
               tick,
               Expanded(
                 child: Padding(

@@ -72,6 +72,7 @@ typedef _Entry = ({
 final _dayTime = DateFormat('EEE d MMM, HH:mm');
 final _time = DateFormat('HH:mm');
 final _longDay = DateFormat('EEE d MMM y');
+final _day = DateFormat('EEE d MMM');
 
 class _TaskDetail extends ConsumerStatefulWidget {
   const _TaskDetail({
@@ -826,7 +827,12 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
                             ),
                     ),
                     child: Text(
-                      _due == null ? 'None' : _longDay.format(_due!),
+                      _due == null
+                          ? 'None'
+                          // The year only when it isn't this one: room on
+                          // a phone.
+                          : (_due!.year == _today.year ? _day : _longDay)
+                                .format(_due!),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
