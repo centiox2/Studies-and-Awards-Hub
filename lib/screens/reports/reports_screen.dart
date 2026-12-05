@@ -554,10 +554,12 @@ class _Toolbar extends ConsumerWidget {
             onSelected: onVsLastYear,
             itemBuilder: (_) => [
               PopupMenuItem(
+                height: Dt.menuRow,
                 value: false,
                 child: Text('Compare with the previous $unit'),
               ),
               PopupMenuItem(
+                height: Dt.menuRow,
                 value: true,
                 child: Text('Compare with the same $unit last year'),
               ),
@@ -1419,6 +1421,7 @@ class _DownloadMenu extends ConsumerWidget {
       },
       itemBuilder: (_) => const [
         PopupMenuItem(
+          height: Dt.menuRow,
           value: 'xlsx',
           child: ListTile(
             dense: true,
@@ -1429,6 +1432,7 @@ class _DownloadMenu extends ConsumerWidget {
           ),
         ),
         PopupMenuItem(
+          height: Dt.menuRow,
           value: 'pdf',
           child: ListTile(
             dense: true,
@@ -1439,6 +1443,7 @@ class _DownloadMenu extends ConsumerWidget {
           ),
         ),
         PopupMenuItem(
+          height: Dt.menuRow,
           value: 'print',
           child: ListTile(
             dense: true,

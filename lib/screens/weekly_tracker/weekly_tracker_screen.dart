@@ -507,6 +507,7 @@ class _WeekMenu extends ConsumerWidget {
       },
       itemBuilder: (_) => const [
         PopupMenuItem(
+          height: Dt.menuRow,
           value: 'copy-off',
           child: ListTile(
             dense: true,
@@ -516,6 +517,7 @@ class _WeekMenu extends ConsumerWidget {
           ),
         ),
         PopupMenuItem(
+          height: Dt.menuRow,
           value: 'export',
           child: ListTile(
             dense: true,
@@ -525,6 +527,7 @@ class _WeekMenu extends ConsumerWidget {
           ),
         ),
         PopupMenuItem(
+          height: Dt.menuRow,
           value: 'print',
           child: ListTile(
             dense: true,
@@ -534,6 +537,7 @@ class _WeekMenu extends ConsumerWidget {
           ),
         ),
         PopupMenuItem(
+          height: Dt.menuRow,
           value: 'changes',
           child: ListTile(
             dense: true,

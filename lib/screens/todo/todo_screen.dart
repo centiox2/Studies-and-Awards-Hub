@@ -666,8 +666,16 @@ class _TodoScreenState extends ConsumerState<TodoScreen> {
             }
           },
           itemBuilder: (_) => const [
-            PopupMenuItem(value: 'select', child: Text('Select items')),
-            PopupMenuItem(value: 'settings', child: Text('To-do settings')),
+            PopupMenuItem(
+              height: Dt.menuRow,
+              value: 'select',
+              child: Text('Select items'),
+            ),
+            PopupMenuItem(
+              height: Dt.menuRow,
+              value: 'settings',
+              child: Text('To-do settings'),
+            ),
           ],
         ),
       ],
@@ -807,6 +815,7 @@ class _TodoScreenState extends ConsumerState<TodoScreen> {
                 itemBuilder: (_) => [
                   for (final r in TodoRepeat.values)
                     PopupMenuItem(
+                      height: Dt.menuRow,
                       key: ValueKey('todo-opt-repeat-${r.name}'),
                       value: r,
                       child: Text(r == TodoRepeat.none ? 'Never' : r.label),

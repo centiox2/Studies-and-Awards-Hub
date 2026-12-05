@@ -2392,9 +2392,17 @@ class _TeamTabState extends ConsumerState<_TeamTab> {
               _reloadEntries();
             },
             itemBuilder: (_) => [
-              const PopupMenuItem(value: null, child: Text('Any urgency')),
+              const PopupMenuItem(
+                height: Dt.menuRow,
+                value: null,
+                child: Text('Any urgency'),
+              ),
               for (final u in TaskUrgency.values)
-                PopupMenuItem(value: u, child: _urgencyChoice(u)),
+                PopupMenuItem(
+                  height: Dt.menuRow,
+                  value: u,
+                  child: _urgencyChoice(u),
+                ),
             ],
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: 6),

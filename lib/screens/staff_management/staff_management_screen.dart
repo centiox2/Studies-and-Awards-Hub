@@ -558,12 +558,18 @@ class _StaffRow extends StatelessWidget {
                   }
                 },
                 itemBuilder: (_) => [
-                  const PopupMenuItem(value: 'rename', child: Text('Rename')),
+                  const PopupMenuItem(
+                    height: Dt.menuRow,
+                    value: 'rename',
+                    child: Text('Rename'),
+                  ),
                   PopupMenuItem(
+                    height: Dt.menuRow,
                     value: 'active',
                     child: Text(member.active ? 'Mark inactive' : 'Reactivate'),
                   ),
                   PopupMenuItem(
+                    height: Dt.menuRow,
                     value: 'delete',
                     child: Text(
                       'Delete permanently',

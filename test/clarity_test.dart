@@ -39,8 +39,8 @@ void main() {
   test('the Clarity tokens, light and dark', () {
     final light = buildAppTheme(Brightness.light);
     final dark = buildAppTheme(Brightness.dark);
-    expect(light.scaffoldBackgroundColor, const Color(0xFFF7F8FA));
-    expect(dark.scaffoldBackgroundColor, const Color(0xFF0E131A));
+    expect(light.scaffoldBackgroundColor, const Color(0xFFFAFAFA));
+    expect(dark.scaffoldBackgroundColor, const Color(0xFF101112));
     expect(Clarity.of(light).seriesNew, const Color(0xFFE5873E));
     expect(Clarity.of(light).seriesExisting, const Color(0xFF5468F0));
     // The brand: navy accent on light, gold on dark.
@@ -48,7 +48,7 @@ void main() {
     expect(Clarity.of(dark).accent, Dt.brandGold);
     // Text styles carry Inter (not Roboto falling back to the system font).
     expect(light.textTheme.bodyMedium!.fontFamily, 'Inter');
-    expect(light.textTheme.headlineMedium!.fontSize, 26);
+    expect(light.textTheme.headlineMedium!.fontSize, 24);
 
     for (final theme in [light, dark]) {
       final colors = Clarity.of(theme);

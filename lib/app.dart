@@ -37,6 +37,7 @@ import 'services/error_reporter.dart';
 import 'services/app_diagnostic_log.dart';
 import 'screens/settings/about_section.dart';
 import 'state/cloud_sync.dart';
+import 'widgets/menu_row.dart';
 import 'widgets/motion.dart';
 import 'widgets/kept_pages.dart';
 import 'widgets/sync_status.dart';
@@ -741,7 +742,9 @@ class _HomeShellState extends ConsumerState<HomeShell> {
     final sideWidth = ref.watch(sidebarCollapsedProvider)
         ? _AppSidebar.stripWidth
         : _AppSidebar.fullWidth;
+    final c = context.clarity;
     return Scaffold(
+      backgroundColor: c.chrome,
       body: Stack(
         children: [
           Positioned.fill(
@@ -754,7 +757,20 @@ class _HomeShellState extends ConsumerState<HomeShell> {
                 offset: Offset(edge - sideWidth, 0),
                 child: page,
               ),
-              child: RepaintBoundary(child: content),
+              // The page on a panel inset from the frame.
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(0, 8, 8, 8),
+                child: Container(
+                  key: const ValueKey('page-panel'),
+                  clipBehavior: Clip.antiAlias,
+                  decoration: BoxDecoration(
+                    color: c.bg,
+                    borderRadius: BorderRadius.circular(Dt.rMd + 2),
+                    border: Border.all(color: c.border),
+                  ),
+                  child: RepaintBoundary(child: content),
+                ),
+              ),
             ),
           ),
           Positioned(
@@ -829,10 +845,8 @@ class _AppSidebar extends ConsumerWidget {
       duration: Motion.of(context, duration),
       curve: curve,
       width: collapsed ? stripWidth : fullWidth,
-      decoration: BoxDecoration(
-        color: c.chrome,
-        border: Border(right: BorderSide(color: c.border)),
-      ),
+      // The frame's colour; the page panel beside it draws the edge.
+      decoration: BoxDecoration(color: c.chrome),
       clipBehavior: Clip.hardEdge,
       child: AnimatedSwitcher(
         duration: Motion.of(context, duration),
@@ -887,7 +901,7 @@ class _AppSidebar extends ConsumerWidget {
     final icon = Icon(
       item.icon,
       size: 18,
-      color: active ? c.accent : c.textMuted,
+      color: active ? c.text : c.textMuted,
     );
     if (strip) return _railItem(context, item, icon, dot, active);
     final content = strip
@@ -922,9 +936,9 @@ class _AppSidebar extends ConsumerWidget {
             ),
           );
     final tile = Padding(
-      padding: const EdgeInsets.only(bottom: 2),
+      padding: const EdgeInsets.only(bottom: 1),
       child: Material(
-        color: active ? c.accentSoft : Colors.transparent,
+        color: active ? c.selectedBg : Colors.transparent,
         borderRadius: BorderRadius.circular(Dt.rSm),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -940,29 +954,11 @@ class _AppSidebar extends ConsumerWidget {
               constraints: BoxConstraints(
                 minHeight: strip
                     ? 40
-                    : MediaQuery.textScalerOf(context).scale(13) + 25,
+                    : MediaQuery.textScalerOf(context).scale(13) + 21,
               ),
-              child: Stack(
-                alignment: AlignmentDirectional.center,
-                fit: StackFit.passthrough,
-                children: [
-                  content,
-                  if (active)
-                    PositionedDirectional(
-                      start: 0,
-                      top: 10,
-                      bottom: 10,
-                      child: SizedBox(
-                        width: 2,
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            color: c.accent,
-                            borderRadius: BorderRadius.circular(Dt.rTag),
-                          ),
-                        ),
-                      ),
-                    ),
-                ],
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: content,
               ),
             ),
           ),
@@ -1004,7 +1000,7 @@ class _AppSidebar extends ConsumerWidget {
             button: true,
             label: item.label,
             child: Material(
-              color: active ? c.accentSoft : Colors.transparent,
+              color: active ? c.selectedBg : Colors.transparent,
               borderRadius: BorderRadius.circular(Dt.rSm),
               clipBehavior: Clip.antiAlias,
               child: InkWell(
@@ -1020,7 +1016,7 @@ class _AppSidebar extends ConsumerWidget {
                       Icon(
                         item.icon,
                         size: 19,
-                        color: active ? c.accent : icon.color,
+                        color: active ? c.text : icon.color,
                       ),
                       if (dot != null) Positioned(right: 2, top: 2, child: dot),
                     ],
@@ -1544,42 +1540,60 @@ class _MobileTopBar extends ConsumerWidget {
                 final role = ref.read(sessionProvider);
                 final user = ref.read(currentUserProvider);
                 return [
-                  if (user != null)
+                  if (user != null) ...[
                     PopupMenuItem(
+                      height: Dt.menuRow,
                       enabled: false,
                       child: Text('${user.fullName} · ${user.role.label}'),
                     ),
-                  const PopupMenuItem(value: 'search', child: Text('Search')),
+                    const PopupMenuDivider(height: 9),
+                  ],
+                  const PopupMenuItem(
+                    height: Dt.menuRow,
+                    value: 'search',
+                    child: MenuRow(Icons.search, 'Search', shortcut: 'Ctrl K'),
+                  ),
                   if (ref.read(linkedStaffProvider) != null)
                     const PopupMenuItem(
+                      height: Dt.menuRow,
                       value: 'record',
-                      child: Text('Your record'),
+                      child: MenuRow(Icons.badge_outlined, 'Your record'),
                     ),
                   const PopupMenuItem(
+                    height: Dt.menuRow,
                     value: 'settings',
-                    child: Text('Settings'),
+                    child: MenuRow(Icons.settings_outlined, 'Settings'),
                   ),
                   const PopupMenuItem(
+                    height: Dt.menuRow,
                     value: 'refresh',
-                    child: Text('Refresh data'),
+                    child: MenuRow(Icons.refresh, 'Refresh data'),
                   ),
                   if (user != null) ...[
                     const PopupMenuItem(
+                      height: Dt.menuRow,
                       value: 'password',
-                      child: Text('Change password'),
+                      child: MenuRow(Icons.key_outlined, 'Change password'),
                     ),
                     const PopupMenuItem(
+                      height: Dt.menuRow,
                       value: 'sessions',
-                      child: Text('Your sessions'),
+                      child: MenuRow(Icons.devices_outlined, 'Your sessions'),
                     ),
                   ],
                   const PopupMenuItem(
+                    height: Dt.menuRow,
                     value: 'text-size',
-                    child: Text('Text size'),
+                    child: MenuRow(Icons.text_fields, 'Text size'),
                   ),
+                  const PopupMenuDivider(height: 9),
                   PopupMenuItem(
+                    height: Dt.menuRow,
                     value: 'signout',
-                    child: Text(
+                    child: MenuRow(
+                      user != null
+                          ? Icons.logout
+                          : Icons.switch_account_outlined,
                       user != null
                           ? 'Sign out'
                           : 'Switch profile (${role?.label ?? ''})',

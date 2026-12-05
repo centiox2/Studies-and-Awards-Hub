@@ -19,10 +19,13 @@ import 'package:flutter/material.dart';
 ///  6. **Quiet chrome.** 1px borders, no shadows, no gradients.
 abstract final class Dt {
   // ---- Radius -------------------------------------------------------------
-  static const double rSm = 9; // buttons, inputs, menu items
-  static const double rMd = 12; // cards
-  static const double rLg = 12; // dialogs
-  static const double rTag = 6; // tags, chips, status labels
+  static const double rSm = 6; // buttons, inputs, menu items
+  static const double rMd = 8; // cards
+  static const double rLg = 12; // dialogs, menus' outer edge
+  static const double rTag = 4; // tags, chips, status labels
+
+  /// A menu row: compact, as in desktop apps.
+  static const double menuRow = 34;
   static const double rPill = 999; // pills and chips
 
   // ---- Spacing (4px grid) -------------------------------------------------
@@ -228,16 +231,16 @@ class Clarity extends ThemeExtension<Clarity> {
   /// the same hairline borders and data colours, and the brand navy as the
   /// accent (gold text is unreadable on white).
   static const light = Clarity(
-    bg: Color(0xFFF7F8FA),
-    chrome: Color(0xFFF1F3F6),
+    bg: Color(0xFFFAFAFA),
+    chrome: Color(0xFFF3F3F4),
     surface: Color(0xFFFFFFFF),
     surfaceRaised: Color(0xFFFFFFFF),
-    border: Color(0xFFE3E6EB),
-    borderSubtle: Color(0xFFECEEF2),
-    borderStrong: Color(0xFFD3D8E0),
-    text: Color(0xFF15191F),
-    textSecondary: Color(0xFF3C4350),
-    textMuted: Color(0xFF5F6877),
+    border: Color(0xFFE6E6E9),
+    borderSubtle: Color(0xFFEFEFF1),
+    borderStrong: Color(0xFFD9D9DD),
+    text: Color(0xFF1F2023),
+    textSecondary: Color(0xFF3C4149),
+    textMuted: Color(0xFF66656E),
     accent: Color(0xFF001A45),
     accentHover: Color(0xFF0B2E6B),
     accentSoft: Color(0xFFFFF3CC),
@@ -246,8 +249,8 @@ class Clarity extends ThemeExtension<Clarity> {
     seriesExisting: Color(0xFF5468F0),
     seriesThird: Color(0xFF0E9F75),
     seriesFourth: Color(0xFFE0517A),
-    track: Color(0xFFECEEF2),
-    gridline: Color(0xFFF0F2F5),
+    track: Color(0xFFEDEDEF),
+    gridline: Color(0xFFF1F1F3),
     positiveBg: Color(0xFFE6F6EE),
     positiveFg: Color(0xFF16794A),
     warningBg: Color(0xFFFFF4D6),
@@ -256,38 +259,38 @@ class Clarity extends ThemeExtension<Clarity> {
     noticeBorder: Color(0xFFF1DE9F),
     noticeFg: Color(0xFF7A5200),
     noticeBtnBorder: Color(0xFFE3CB7E),
-    neutralBg: Color(0xFFF0F2F5),
-    neutralFg: Color(0xFF475060),
+    neutralBg: Color(0xFFF0F0F2),
+    neutralFg: Color(0xFF4B4D55),
     negativeFg: Color(0xFFC42B2B),
     focus: Color(0x40001A45),
     brandGold: Color(0xFFF5B400),
-    selectedBg: Color(0xFFE9ECF1),
+    selectedBg: Color(0xFFE8E8EB),
   );
 
   /// The redesign's palette (designs/SA-Hub-designs): near-black
   /// blue-grey surfaces separated by hairline borders, the logo's gold as
   /// the one accent, and colour kept for data and status.
   static const dark = Clarity(
-    bg: Color(0xFF0E131A),
-    chrome: Color(0xFF0A0E14),
-    surface: Color(0xFF151B24),
-    surfaceRaised: Color(0xFF1A212C),
-    border: Color(0xFF212935),
-    borderSubtle: Color(0xFF1E2631),
-    borderStrong: Color(0xFF2A3342),
-    text: Color(0xFFEEF0F3),
-    textSecondary: Color(0xFFB6BFCC),
-    textMuted: Color(0xFF8D97A6),
+    bg: Color(0xFF101112),
+    chrome: Color(0xFF08090A),
+    surface: Color(0xFF161718),
+    surfaceRaised: Color(0xFF1C1C1F),
+    border: Color(0xFF26282C),
+    borderSubtle: Color(0xFF1E1F22),
+    borderStrong: Color(0xFF34343A),
+    text: Color(0xFFF7F8F8),
+    textSecondary: Color(0xFFD0D6E0),
+    textMuted: Color(0xFF8A8F98),
     accent: Color(0xFFF5B400),
     accentHover: Color(0xFFFFC62E),
     accentSoft: Color(0xFF2A2410),
-    onAccent: Color(0xFF0E131A),
+    onAccent: Color(0xFF101112),
     seriesNew: Color(0xFFF0A15E),
     seriesExisting: Color(0xFF7B8CFF),
     seriesThird: Color(0xFF2FD4A0),
     seriesFourth: Color(0xFFFF9DB6),
-    track: Color(0xFF232B37),
-    gridline: Color(0xFF1E2631),
+    track: Color(0xFF232326),
+    gridline: Color(0xFF1C1D1F),
     positiveBg: Color(0xFF12271F),
     positiveFg: Color(0xFF4CC38A),
     warningBg: Color(0xFF2A2410),
@@ -296,12 +299,12 @@ class Clarity extends ThemeExtension<Clarity> {
     noticeBorder: Color(0xFF3A3114),
     noticeFg: Color(0xFFF5B400),
     noticeBtnBorder: Color(0xFF3A3114),
-    neutralBg: Color(0xFF1D2530),
-    neutralFg: Color(0xFFB6BFCC),
+    neutralBg: Color(0xFF1F2023),
+    neutralFg: Color(0xFFD0D6E0),
     negativeFg: Color(0xFFEF6A6A),
     focus: Color(0x59F5B400),
     brandGold: Color(0xFFF5B400),
-    selectedBg: Color(0xFF252D3A),
+    selectedBg: Color(0xFF26272B),
   );
 
   static Clarity forBrightness(Brightness b) =>
@@ -472,10 +475,10 @@ ThemeData buildAppTheme(Brightness brightness) {
     ),
     // Page title.
     headlineMedium: baseText.headlineMedium?.copyWith(
-      fontSize: 26,
+      fontSize: 24,
       fontWeight: FontWeight.w600,
       height: 1.2,
-      letterSpacing: -0.78,
+      letterSpacing: -0.6,
     ),
     headlineSmall: baseText.headlineSmall?.copyWith(
       fontSize: 22,
@@ -540,9 +543,17 @@ ThemeData buildAppTheme(Brightness brightness) {
 
   const buttonText = TextStyle(
     fontFamily: Dt.font,
-    fontSize: 14,
+    fontSize: 13.5,
     fontWeight: FontWeight.w600,
   );
+  // Menus: soft, wide shadows and a hairline edge, a little inset between
+  // the edge and the rows.
+  final menuShadow = Colors.black.withValues(alpha: light ? 0.12 : 0.5);
+  final menuShape = RoundedRectangleBorder(
+    borderRadius: BorderRadius.circular(Dt.rMd),
+    side: BorderSide(color: light ? c.border : c.borderStrong),
+  );
+  const menuText = TextStyle(fontFamily: Dt.font, fontSize: 13.5);
   final buttonShape = RoundedRectangleBorder(
     borderRadius: BorderRadius.circular(Dt.rSm),
   );
@@ -641,7 +652,7 @@ ThemeData buildAppTheme(Brightness brightness) {
               : c.textMuted,
         ),
       ),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       border: fieldBorder(),
       enabledBorder: fieldBorder(color: c.border),
       focusedBorder: fieldBorder(color: c.accent, width: 1.5),
@@ -675,9 +686,9 @@ ThemeData buildAppTheme(Brightness brightness) {
               : BorderSide.none,
         ),
         elevation: const WidgetStatePropertyAll(0),
-        minimumSize: const WidgetStatePropertyAll(Size(0, 40)),
+        minimumSize: const WidgetStatePropertyAll(Size(0, 36)),
         padding: const WidgetStatePropertyAll(
-          EdgeInsets.symmetric(horizontal: 16),
+          EdgeInsets.symmetric(horizontal: 14),
         ),
         shape: WidgetStatePropertyAll(buttonShape),
         textStyle: const WidgetStatePropertyAll(buttonText),
@@ -697,9 +708,9 @@ ThemeData buildAppTheme(Brightness brightness) {
         ),
         overlayColor: controlOverlay,
         elevation: const WidgetStatePropertyAll(0),
-        minimumSize: const WidgetStatePropertyAll(Size(0, 40)),
+        minimumSize: const WidgetStatePropertyAll(Size(0, 36)),
         padding: const WidgetStatePropertyAll(
-          EdgeInsets.symmetric(horizontal: 14),
+          EdgeInsets.symmetric(horizontal: 12),
         ),
         side: WidgetStateProperty.resolveWith(
           (s) => BorderSide(
@@ -714,7 +725,7 @@ ThemeData buildAppTheme(Brightness brightness) {
         textStyle: const WidgetStatePropertyAll(
           TextStyle(
             fontFamily: Dt.font,
-            fontSize: 14,
+            fontSize: 13.5,
             fontWeight: FontWeight.w500,
           ),
         ),
@@ -724,12 +735,12 @@ ThemeData buildAppTheme(Brightness brightness) {
     textButtonTheme: TextButtonThemeData(
       style: TextButton.styleFrom(
         foregroundColor: c.accent,
-        minimumSize: const Size(0, 36),
+        minimumSize: const Size(0, 34),
         padding: const EdgeInsets.symmetric(horizontal: 10),
         shape: buttonShape,
         textStyle: const TextStyle(
           fontFamily: Dt.font,
-          fontSize: 14,
+          fontSize: 13.5,
           fontWeight: FontWeight.w600,
         ),
       ),
@@ -738,7 +749,7 @@ ThemeData buildAppTheme(Brightness brightness) {
       style: IconButton.styleFrom(
         foregroundColor: c.textMuted,
         iconSize: 18,
-        minimumSize: const Size(40, 40),
+        minimumSize: const Size(36, 36),
         shape: buttonShape,
       ),
     ),
@@ -760,13 +771,13 @@ ThemeData buildAppTheme(Brightness brightness) {
         textStyle: WidgetStateProperty.resolveWith(
           (s) => TextStyle(
             fontFamily: Dt.font,
-            fontSize: 14,
+            fontSize: 13.5,
             fontWeight: s.contains(WidgetState.selected)
                 ? FontWeight.w600
                 : FontWeight.w500,
           ),
         ),
-        minimumSize: const WidgetStatePropertyAll(Size(0, 38)),
+        minimumSize: const WidgetStatePropertyAll(Size(0, 34)),
         padding: const WidgetStatePropertyAll(
           EdgeInsets.symmetric(horizontal: 14),
         ),
@@ -775,7 +786,7 @@ ThemeData buildAppTheme(Brightness brightness) {
 
     chipTheme: ChipThemeData(
       backgroundColor: c.surface,
-      selectedColor: c.accentSoft,
+      selectedColor: c.selectedBg,
       side: BorderSide(color: c.border),
       shape: const StadiumBorder(),
       labelStyle: TextStyle(
@@ -788,9 +799,9 @@ ThemeData buildAppTheme(Brightness brightness) {
         fontFamily: Dt.font,
         fontSize: 13,
         fontWeight: FontWeight.w600,
-        color: c.accent,
+        color: c.text,
       ),
-      checkmarkColor: c.accent,
+      checkmarkColor: c.text,
       padding: const EdgeInsets.symmetric(horizontal: 4),
     ),
 
@@ -879,29 +890,62 @@ ThemeData buildAppTheme(Brightness brightness) {
 
     popupMenuTheme: PopupMenuThemeData(
       color: c.surfaceRaised,
-      elevation: 0,
+      elevation: 6,
+      shadowColor: menuShadow,
       surfaceTintColor: Colors.transparent,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(Dt.rSm),
-        side: BorderSide(color: c.border),
+      shape: menuShape,
+      menuPadding: const EdgeInsets.symmetric(vertical: 4),
+      textStyle: menuText.copyWith(color: c.text),
+      labelTextStyle: WidgetStateProperty.resolveWith(
+        (s) => menuText.copyWith(
+          color: s.contains(WidgetState.disabled) ? c.textMuted : c.text,
+        ),
       ),
-      textStyle: TextStyle(fontFamily: Dt.font, fontSize: 14, color: c.text),
     ),
     menuTheme: MenuThemeData(
       style: MenuStyle(
         backgroundColor: WidgetStatePropertyAll(c.surfaceRaised),
         surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
-        elevation: const WidgetStatePropertyAll(0),
-        side: WidgetStatePropertyAll(BorderSide(color: c.border)),
-        shape: WidgetStatePropertyAll(buttonShape),
+        elevation: const WidgetStatePropertyAll(6),
+        shadowColor: WidgetStatePropertyAll(menuShadow),
+        shape: WidgetStatePropertyAll(menuShape),
+        padding: const WidgetStatePropertyAll(EdgeInsets.all(4)),
+      ),
+    ),
+    // A menu's rows: compact, a rounded highlight inside the menu's edge,
+    // muted icons.
+    menuButtonTheme: MenuButtonThemeData(
+      style: ButtonStyle(
+        minimumSize: const WidgetStatePropertyAll(Size(0, Dt.menuRow)),
+        padding: const WidgetStatePropertyAll(
+          EdgeInsets.symmetric(horizontal: 10),
+        ),
+        shape: WidgetStatePropertyAll(
+          RoundedRectangleBorder(borderRadius: BorderRadius.circular(Dt.rSm)),
+        ),
+        textStyle: const WidgetStatePropertyAll(menuText),
+        foregroundColor: WidgetStateProperty.resolveWith(
+          (s) => s.contains(WidgetState.disabled) ? c.textMuted : c.text,
+        ),
+        iconColor: WidgetStatePropertyAll(c.textMuted),
+        iconSize: const WidgetStatePropertyAll(16),
+        backgroundColor: WidgetStateProperty.resolveWith(
+          (s) =>
+              s.contains(WidgetState.hovered) || s.contains(WidgetState.focused)
+              ? c.selectedBg
+              : Colors.transparent,
+        ),
+        overlayColor: const WidgetStatePropertyAll(Colors.transparent),
       ),
     ),
     dropdownMenuTheme: DropdownMenuThemeData(
       menuStyle: MenuStyle(
         backgroundColor: WidgetStatePropertyAll(c.surfaceRaised),
         surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
-        elevation: const WidgetStatePropertyAll(0),
-        side: WidgetStatePropertyAll(BorderSide(color: c.border)),
+        elevation: const WidgetStatePropertyAll(6),
+        shadowColor: WidgetStatePropertyAll(menuShadow),
+        shape: WidgetStatePropertyAll(menuShape),
+        padding: const WidgetStatePropertyAll(EdgeInsets.all(4)),
       ),
     ),
 
@@ -954,10 +998,17 @@ ThemeData buildAppTheme(Brightness brightness) {
 
     tooltipTheme: TooltipThemeData(
       decoration: BoxDecoration(
-        color: c.text,
+        color: light ? c.text : c.surfaceRaised,
         borderRadius: BorderRadius.circular(Dt.rSm),
+        border: light ? null : Border.all(color: c.borderStrong),
       ),
-      textStyle: TextStyle(fontFamily: Dt.font, fontSize: 12, color: c.surface),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+      textStyle: TextStyle(
+        fontFamily: Dt.font,
+        fontSize: 12,
+        fontWeight: FontWeight.w500,
+        color: light ? c.surface : c.text,
+      ),
       waitDuration: const Duration(milliseconds: 400),
     ),
   );
