@@ -7,7 +7,7 @@ import 'package:flutter/foundation.dart'
 /// pubspec.yaml (a test checks), so Settings, the "What's new" window and
 /// the installers all say the same.
 abstract final class AppInfo {
-  static const version = '2.1.0';
+  static const version = '2.2.0';
 
   /// Show "What's new" after an update (the real app only; tests leave it
   /// off so it never covers the screen under test).
@@ -39,6 +39,13 @@ abstract final class AppInfo {
 
   /// Newest first.
   static const releases = <Release>[
+    Release('2.2.0', 'December 2026', [
+      'A cleaner, calmer look: neutral greys, smaller corners, compact buttons, and each page on a panel framed by the sidebar.',
+      'Menus are compact, with icons and keyboard shortcuts; the open page in the sidebar is marked in grey, not gold.',
+      'Daily reports: a board with three columns (To do, In review, Approved). Change status on the card, drag back from In review to take work back, and keep an edited task as a to-do.',
+      'In the list, the status tag is the menu to change it.',
+      'Fixes: the board’s + button, to-do rows lining up, “Everyone, N each” on Staff, and shorter due dates.',
+    ]),
     Release('2.1.0', 'December 2026', [
       'Daily reports: Your day as a board on wide screens, with To do, Doing, Blocked, In review and Approved columns. Drag a card to move it, or use its ⋯ menu.',
       'Every task shows its urgency as signal bars: one for low up to red for urgent.',

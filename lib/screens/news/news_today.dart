@@ -110,7 +110,11 @@ class _BriefState extends ConsumerState<_Brief> {
                 .set(d == days.first ? null : d),
             itemBuilder: (_) => [
               for (final d in days)
-                PopupMenuItem(value: d, child: Text(_day(d))),
+                PopupMenuItem(
+                  height: Dt.menuRow,
+                  value: d,
+                  child: Text(_day(d)),
+                ),
             ],
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: 6),

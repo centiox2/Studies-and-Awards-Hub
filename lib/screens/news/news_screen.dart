@@ -138,12 +138,14 @@ class _NewsScreenState extends ConsumerState<NewsScreen> {
           _setQuery(query.copyWith(country: () => NewsCountry.of(v))),
       itemBuilder: (_) => [
         const PopupMenuItem(
+          height: Dt.menuRow,
           key: ValueKey('news-country-all'),
           value: 'all',
           child: Text('All countries'),
         ),
         for (final country in NewsCountry.values)
           PopupMenuItem(
+            height: Dt.menuRow,
             key: ValueKey('news-country-${country.id}'),
             value: country.id,
             child: Row(
@@ -187,16 +189,19 @@ class _NewsScreenState extends ConsumerState<NewsScreen> {
       ),
       itemBuilder: (_) => const [
         PopupMenuItem(
+          height: Dt.menuRow,
           key: ValueKey('news-kind-all'),
           value: 'all',
           child: Text('All sources'),
         ),
         PopupMenuItem(
+          height: Dt.menuRow,
           key: ValueKey('news-kind-official'),
           value: 'official',
           child: Text('Official sources'),
         ),
         PopupMenuItem(
+          height: Dt.menuRow,
           key: ValueKey('news-kind-news'),
           value: 'news',
           child: Text('News outlets'),

@@ -45,7 +45,7 @@ class PageHeader extends StatelessWidget {
       child: Text(
         title,
         style: theme.textTheme.headlineMedium?.copyWith(
-          fontSize: phone ? 24 : 28,
+          fontSize: phone ? 22 : 24,
         ),
       ),
     );

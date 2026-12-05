@@ -1168,27 +1168,27 @@ class _CategoryTile extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: 2),
       child: Material(
-        color: selected ? c.accentSoft : Colors.transparent,
+        color: selected ? c.selectedBg : Colors.transparent,
         borderRadius: BorderRadius.circular(Dt.rSm),
         child: InkWell(
           key: ValueKey('settings-cat-${cat.id}'),
           borderRadius: BorderRadius.circular(Dt.rSm),
           onTap: onTap,
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             child: Row(
               children: [
                 Icon(
                   cat.icon,
                   size: 18,
-                  color: selected ? c.accent : c.textMuted,
+                  color: selected ? c.text : c.textMuted,
                 ),
                 const SizedBox(width: 10),
                 Text(
                   cat.label,
                   style: theme.textTheme.bodyMedium?.copyWith(
                     fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-                    color: selected ? c.accent : null,
+                    color: selected ? c.text : c.textSecondary,
                   ),
                 ),
               ],

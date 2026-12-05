@@ -263,7 +263,11 @@ class TodoRow extends StatelessWidget {
                       (TodoAction.delete, 'Delete'),
                     ])
                       if (actions.contains(a))
-                        PopupMenuItem(value: a, child: Text(text)),
+                        PopupMenuItem(
+                          height: Dt.menuRow,
+                          value: a,
+                          child: Text(text),
+                        ),
                   ],
                 ),
             ],

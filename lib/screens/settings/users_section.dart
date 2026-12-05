@@ -501,13 +501,19 @@ class _UserRow extends StatelessWidget {
                 _ => null,
               },
               itemBuilder: (_) => [
-                const PopupMenuItem(value: 'edit', child: Text('Edit')),
                 const PopupMenuItem(
+                  height: Dt.menuRow,
+                  value: 'edit',
+                  child: Text('Edit'),
+                ),
+                const PopupMenuItem(
+                  height: Dt.menuRow,
                   value: 'reset',
                   child: Text('Reset password'),
                 ),
                 if (!isMe)
                   PopupMenuItem(
+                    height: Dt.menuRow,
                     value: user.active ? 'off' : 'on',
                     child: Text(
                       user.active ? 'Switch off account' : 'Switch back on',
@@ -515,6 +521,7 @@ class _UserRow extends StatelessWidget {
                   ),
                 if (!isMe)
                   PopupMenuItem(
+                    height: Dt.menuRow,
                     value: 'delete',
                     child: Text(
                       'Delete account…',
