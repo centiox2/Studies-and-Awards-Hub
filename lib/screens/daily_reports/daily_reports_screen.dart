@@ -687,15 +687,16 @@ class _YourDayState extends ConsumerState<_YourDay> {
   Future<void> _done(ActivityReport t) =>
       finishTask(context, ref, meta: meta, task: t);
 
-  /// Dropped on another column of the board.
+  /// Dropped on another column of the board: onto "In review" sends it;
+  /// back onto "To do" takes it back.
   Future<void> _move(ActivityReport t, BoardColumn to) async {
-    final status = to.status;
-    if (status != null) return _setStatus(t, status);
     if (to == BoardColumn.review) return _done(t);
+    if (to == BoardColumn.toDo && t.isSubmitted) return _takeBack(t);
   }
 
-  /// The board's columns: returned work first under To do; work sent for
-  /// review; what was approved in the last 7 days.
+  /// The board's columns: everything on your list under To do (returned
+  /// work first, then blocked and overdue); work sent for review; what was
+  /// approved in the last 7 days.
   Map<BoardColumn, List<ActivityReport>> _columns(
     List<ActivityReport> returned,
     List<ActivityReport> open,
@@ -716,16 +717,7 @@ class _YourDayState extends ConsumerState<_YourDay> {
     }
 
     return {
-      BoardColumn.toDo: [
-        ...returned,
-        ...open.where((t) => t.status == ReportStatus.toDo),
-      ],
-      BoardColumn.doing: [
-        ...open.where((t) => t.status == ReportStatus.inProgress),
-      ],
-      BoardColumn.blocked: [
-        ...open.where((t) => t.status == ReportStatus.blocked),
-      ],
+      BoardColumn.toDo: [...returned, ...open],
       BoardColumn.review: [
         for (final s in sent)
           if (s.isSubmitted) s,
@@ -1040,6 +1032,7 @@ class _YourDayState extends ConsumerState<_YourDay> {
               onMove: _move,
               onAdd: () => _more(''),
               onTakeBack: _takeBack,
+              onStatus: _setStatus,
             ),
           ] else ...[
             const SizedBox(height: 20),

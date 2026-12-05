@@ -133,6 +133,10 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
 
   bool get _canFinish => _mine && !_sent;
 
+  /// Changed and still yours to finish: the bottom bar leads with saving
+  /// it as it is (still a to-do), and marking it done comes second.
+  bool get _keepOffered => _dirty && _canFinish && !_task.pending;
+
   bool get _canDelete =>
       _task.assignedBy == meta.myId ||
       _admin ||
@@ -912,11 +916,12 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
                 onPressed: _busy ? null : _discard,
                 child: const Text('Discard changes'),
               ),
-              OutlinedButton(
-                key: const ValueKey('detail-save'),
-                onPressed: _busy ? null : _saveEdits,
-                child: const Text('Save changes'),
-              ),
+              if (!_keepOffered)
+                OutlinedButton(
+                  key: const ValueKey('detail-save'),
+                  onPressed: _busy ? null : _saveEdits,
+                  child: const Text('Save changes'),
+                ),
             ],
           ),
         ],
@@ -1124,14 +1129,26 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
         ],
       );
     }
+    final returned = t.review == ReviewState.returned;
     final main = <Widget>[
-      if (_canFinish && !t.pending)
+      if (_keepOffered) ...[
+        FilledButton(
+          key: const ValueKey('detail-keep'),
+          onPressed: _busy ? null : _saveEdits,
+          child: Text(
+            returned ? 'Save changes' : 'Save, keep as ${t.status.label}',
+          ),
+        ),
+        OutlinedButton(
+          key: const ValueKey('detail-done'),
+          onPressed: _busy ? null : _markDone,
+          child: Text(returned ? 'Save and send again' : 'Save and mark done'),
+        ),
+      ] else if (_canFinish && !t.pending)
         FilledButton(
           key: const ValueKey('detail-done'),
           onPressed: _busy ? null : _markDone,
-          child: Text(
-            t.review == ReviewState.returned ? 'Send again' : 'Mark done',
-          ),
+          child: Text(returned ? 'Send again' : 'Mark done'),
         ),
       if (_canReview) ...[
         FilledButton(
