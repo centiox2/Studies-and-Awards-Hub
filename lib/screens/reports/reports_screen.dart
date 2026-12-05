@@ -105,13 +105,17 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
     });
   }
 
+  /// Money and applications come in on any day, so their week runs to
+  /// Sunday; client numbers are tracked Monday to Friday.
+  bool get _wholeWeek => _view == _View.revenue || _view == _View.applications;
+
   (DateTime, DateTime) get _range {
     final a = DateTime(_anchor.year, _anchor.month, _anchor.day);
     return switch (_period) {
       ReportPeriod.day => (a, a),
       ReportPeriod.week => (
         a.subtract(Duration(days: a.weekday - 1)),
-        a.subtract(Duration(days: a.weekday - 5)),
+        a.subtract(Duration(days: a.weekday - (_wholeWeek ? 7 : 5))),
       ),
       ReportPeriod.month => (
         DateTime(a.year, a.month, 1),

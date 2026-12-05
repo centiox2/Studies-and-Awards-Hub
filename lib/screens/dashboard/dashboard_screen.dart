@@ -540,9 +540,14 @@ class _RevenuePanel extends ConsumerWidget {
         ? (null, DeltaTone.neutral)
         : deltaVsLast(monthCents, lastCents, vs: 'same days last month');
     final money = Dt.money(theme.brightness);
+    // Monday to Friday, and a weekend day when money came in on it (or
+    // it's today), so weekend payments have their bar too.
     final weekdays = [
       for (final d in week)
-        if (d.date.weekday <= DateTime.friday) d,
+        if (d.date.weekday <= DateTime.friday ||
+            d.totalCents != 0 ||
+            d.date == today)
+          d,
     ];
     final scale = weekdays.fold(
       0,
