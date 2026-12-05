@@ -4,8 +4,17 @@ part of 'reports_screen.dart';
 String _avgText(double v) =>
     v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(1);
 
-/// The day "today" means for client numbers: the last weekday at weekends.
-DateTime _quickDay() => _lastWeekday(DateTime.now());
+/// The day "today" means for client numbers on the Overview: the day the
+/// week picked in its header points to ([overviewDay]), the last weekday
+/// at weekends.
+DateTime _quickDay(WidgetRef ref) => _lastWeekday(overviewDay(ref));
+
+/// Whether the Overview shows the current week (nothing else picked).
+bool _onCurrentWeek(WidgetRef ref) => overviewDay(ref) == today();
+
+/// A day's name; with its date when it's in a week other than this one.
+String _dayName(DateTime day, {required bool current}) =>
+    DateFormat(current ? 'EEEE' : 'EEE d MMM').format(day);
 
 /// "What's going on right now", at the top of the Overview: the live line,
 /// the day's note, then today, this week and this month against last week
@@ -17,8 +26,10 @@ class QuickSummary extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final compact = MediaQuery.sizeOf(context).width < 760;
-    final day = _quickDay();
-    final isToday = _sameDay(day, DateTime.now());
+    final anchor = overviewDay(ref);
+    final current = _onCurrentWeek(ref);
+    final day = _lastWeekday(anchor);
+    final isToday = current && _sameDay(day, anchor);
     final monday = day.subtract(Duration(days: day.weekday - 1));
     final lastWeekDay = day.subtract(const Duration(days: 7));
     final firstOfMonth = DateTime(day.year, day.month, 1);
@@ -40,9 +51,10 @@ class QuickSummary extends ConsumerWidget {
     final tracked = today.days.isNotEmpty;
     final holiday = tracked && today.days.first.isHoliday;
 
-    // Revenue is by calendar day: today's money, even at the weekend.
-    final now = DateTime.now();
-    final revenueDay = DateTime(now.year, now.month, now.day);
+    // Revenue is by calendar day: today's money, even at the weekend (or
+    // the picked week's Friday).
+    final now = anchor;
+    final revenueDay = anchor;
     ref.watch(dataVersionProvider);
     final allowed = ref.watch(availableAppTabsProvider);
     final appRepo = ref.read(applicationRepositoryProvider);
@@ -119,7 +131,7 @@ class QuickSummary extends ConsumerWidget {
       if (tracker) ...[
         _SummaryCard(
           key: const ValueKey('quick-today'),
-          label: isToday ? 'Today' : DateFormat('EEEE').format(day),
+          label: isToday ? 'Today' : _dayName(day, current: current),
           value: '${today.total}',
           caption:
               todayDelta ??
@@ -144,7 +156,9 @@ class QuickSummary extends ConsumerWidget {
         ),
         _SummaryCard(
           key: const ValueKey('quick-week'),
-          label: 'This week',
+          label: current
+              ? 'This week'
+              : 'Week of ${DateFormat('d MMM').format(monday)}',
           value: '${weekSoFar.total}',
           caption: weekDelta ?? '${_avgText(weekSoFar.dailyAverage)} per day',
           tone: weekTone,
@@ -179,7 +193,9 @@ class QuickSummary extends ConsumerWidget {
               apps.where((a) => thisMonth(a.coeDate)).length,
             ),
             (
-              'Offer letters this month',
+              current
+                  ? 'Offer letters this month'
+                  : 'Offer letters in $monthName',
               apps.where((a) => thisMonth(a.offerDate)).length,
             ),
           ],
@@ -265,12 +281,13 @@ class WhoTodayPanel extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final day = _quickDay();
-    final isToday = _sameDay(day, DateTime.now());
+    final day = _quickDay(ref);
+    final current = _onCurrentWeek(ref);
+    final isToday = current && _sameDay(day, overviewDay(ref));
     final today = ref.watch(reportProvider((day, day)));
     final tracked = today.days.isNotEmpty;
     final holiday = tracked && today.days.first.isHoliday;
-    final dayName = isToday ? 'today' : DateFormat('EEEE').format(day);
+    final dayName = isToday ? 'today' : _dayName(day, current: current);
     return _Panel(
       title: isToday ? 'Who’s seeing clients today' : 'Clients on $dayName',
       icon: Icons.person_search_outlined,
@@ -296,7 +313,7 @@ class LatestUpdatesPanel extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final day = _quickDay();
+    final day = _quickDay(ref);
     final monday = day.subtract(Duration(days: day.weekday - 1));
     final week = ref.watch(
       reportProvider((monday, monday.add(const Duration(days: 4)))),

@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../database/fast_dates.dart' show today;
 import '../../design/app_theme.dart';
 import '../../repositories/application_repository.dart';
 import '../../repositories/report_repository.dart';
