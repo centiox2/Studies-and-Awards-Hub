@@ -821,6 +821,47 @@ class ReportChoicesNotifier extends Notifier<ReportChoices> {
   }
 }
 
+/// Your day as a board of columns (wide screens) or as a list; each
+/// person's choice is remembered on this device.
+final reportBoardProvider = NotifierProvider<ReportBoardNotifier, bool>(
+  ReportBoardNotifier.new,
+);
+
+class ReportBoardNotifier extends Notifier<bool> {
+  /// Before anyone chooses: the board in the app. Tests keep the list
+  /// unless they ask for the board.
+  static bool byDefault = false;
+
+  static String _key(int user) => 'daily_reports_board_$user';
+
+  /// Chosen since this loaded: the saved choice, read a moment later,
+  /// mustn't undo it.
+  bool _chosen = false;
+
+  @override
+  bool build() {
+    _chosen = false;
+    final me = ref.watch(currentUserProvider.select((u) => u?.id));
+    if (me != null) unawaited(_load(me));
+    return byDefault;
+  }
+
+  Future<void> _load(int me) async {
+    try {
+      final saved = (await SharedPreferences.getInstance()).getBool(_key(me));
+      if (saved != null && ref.mounted && !_chosen) state = saved;
+    } catch (_) {}
+  }
+
+  Future<void> set(bool board) async {
+    _chosen = true;
+    state = board;
+    final me = ref.read(currentUserProvider)?.id;
+    if (me == null) return;
+    await (await SharedPreferences.getInstance()).setBool(_key(me), board);
+  }
+}
+
 // ----------------------------------------------------------- Requests ---
 
 /// Asks the Daily reports page to put the cursor somewhere: the quick line

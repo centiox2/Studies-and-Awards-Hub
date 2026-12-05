@@ -833,6 +833,7 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
                 for (final u in TaskUrgency.values)
                   FilterPill(
                     key: ValueKey('urgency-${u.code}'),
+                    avatar: UrgencyIcon(u, labelled: false),
                     label: u.label,
                     selected: _urgency == u,
                     onTap: _busy ? () {} : () => setState(() => _urgency = u),

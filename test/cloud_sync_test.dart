@@ -3976,6 +3976,160 @@ void main() {
     container.dispose();
   });
 
+  testWidgets('daily reports: Your day as a board', (tester) async {
+    ReportBoardNotifier.byDefault = true;
+    addTearDown(() => ReportBoardNotifier.byDefault = false);
+    cloud.addUser('zawadi', 'zawadi-pass1', name: 'Zawadi', departmentId: 2);
+    seedReport(
+      50,
+      1,
+      2,
+      status: 'to_do',
+      due: '2026-11-08',
+      urgency: 'urgent',
+      description: 'Overdue checklist',
+    );
+    seedReport(
+      51,
+      1,
+      2,
+      status: 'in_progress',
+      description: 'Call the embassy',
+    );
+    seedReport(52, 1, 2, status: 'blocked', description: 'Book the medicals');
+    seedReport(53, 1, 2, description: 'Lodged visas');
+    seedReport(56, 1, 2, review: 'approved', description: 'Sent the offers');
+    seedReport(
+      57,
+      1,
+      2,
+      review: 'approved',
+      date: '2026-10-20',
+      description: 'An old approval',
+    );
+    final returned = seedReport(54, 1, 2, description: 'Fix the student file');
+    returned['review'] = 'returned';
+    returned['status'] = 'in_progress';
+    returned['report_date'] = null;
+    final container = await pumpAccounts(
+      tester,
+      boss,
+      size: const Size(1600, 1400),
+    );
+    await signIn(tester, 'zawadi', 'zawadi-pass1');
+    await settle(tester);
+    Finder card(int id) => find.byKey(ValueKey('board-card-$id'));
+    Finder inColumn(String name, Finder f) =>
+        find.descendant(of: find.byKey(ValueKey('board-$name')), matching: f);
+    String count(String name) => tester
+        .widget<Text>(
+          find.descendant(
+            of: find.byKey(ValueKey('board-count-$name')),
+            matching: find.byType(Text),
+          ),
+        )
+        .data!;
+
+    // A column per stage; the side panel makes room for it.
+    expect(find.byKey(const ValueKey('task-board')), findsOneWidget);
+    expect(find.byKey(const ValueKey('side-panel')), findsNothing);
+    expect(inColumn('toDo', card(54)), findsOneWidget);
+    expect(inColumn('toDo', card(50)), findsOneWidget);
+    expect(inColumn('doing', card(51)), findsOneWidget);
+    expect(inColumn('blocked', card(52)), findsOneWidget);
+    expect(inColumn('review', card(53)), findsOneWidget);
+    expect(inColumn('approved', card(56)), findsOneWidget);
+    // Approved: the last 7 days only.
+    expect(card(57), findsNothing);
+    expect(count('toDo'), '2');
+    expect(count('approved'), '1');
+    // Returned work comes first, with the reviewer's word; labels on cards.
+    expect(
+      tester.getTopLeft(card(54)).dy,
+      lessThan(tester.getTopLeft(card(50)).dy),
+    );
+    expect(inColumn('toDo', find.text('Returned')), findsOneWidget);
+    expect(
+      find.descendant(of: card(50), matching: find.text('Overdue, Sun 8 Nov')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: card(52), matching: find.text('Clinic closed')),
+      findsOneWidget,
+    );
+    expect(find.byTooltip('Urgent urgency'), findsOneWidget);
+
+    // Dragged to Doing: its status changes.
+    Future<void> drag(Finder from, String to) async {
+      // A long press picks it up on touch screens (tests run as Android).
+      final g = await tester.startGesture(tester.getCenter(from));
+      await tester.pump(const Duration(milliseconds: 600));
+      await g.moveBy(const Offset(10, 0));
+      await tester.pump();
+      await g.moveTo(tester.getCenter(find.byKey(ValueKey('board-$to'))));
+      await tester.pump();
+      await g.up();
+      await settle(tester);
+    }
+
+    await drag(card(50), 'doing');
+    expect(cloud.reports[50]!['status'], 'in_progress');
+    expect(inColumn('doing', card(50)), findsOneWidget);
+    // Returned work can't skip back to Doing: it goes for review again.
+    await drag(card(54), 'doing');
+    expect(cloud.reports[54]!['review'], 'returned');
+    expect(inColumn('toDo', card(54)), findsOneWidget);
+
+    // The same moves from a card's menu, without dragging.
+    Future<void> menu(int id, String item) async {
+      await tester.tap(find.byKey(ValueKey('board-menu-$id')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(ValueKey(item)));
+      await settle(tester);
+    }
+
+    await menu(51, 'board-move-51-toDo');
+    expect(cloud.reports[51]!['status'], 'to_do');
+    expect(inColumn('toDo', card(51)), findsOneWidget);
+    // Returned work only offers to be sent again; approved work, nothing.
+    await tester.tap(find.byKey(const ValueKey('board-menu-54')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('board-send-54')), findsOneWidget);
+    expect(find.byKey(const ValueKey('board-move-54-doing')), findsNothing);
+    await tester.tapAt(const Offset(5, 5));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('board-menu-56')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('board-open-56')), findsOneWidget);
+    expect(find.byKey(const ValueKey('board-send-56')), findsNothing);
+    await tester.tapAt(const Offset(5, 5));
+    await tester.pumpAndSettle();
+    // Work in review can be taken back onto the list.
+    await menu(53, 'board-take-back-53');
+    expect(cloud.reports[53]!['review'], isNot('submitted'));
+    expect(inColumn('review', card(53)), findsNothing);
+
+    // A card opens its task.
+    await tester.tap(card(51));
+    await settle(tester);
+    expect(find.byKey(const ValueKey('task-detail')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('detail-close')));
+    await settle(tester);
+
+    // Back to the list, remembered; the side panel returns.
+    await tester.tap(find.byKey(const ValueKey('view-list')));
+    await settle(tester);
+    expect(find.byKey(const ValueKey('task-board')), findsNothing);
+    expect(find.byKey(const ValueKey('section-open')), findsOneWidget);
+    expect(find.byKey(const ValueKey('side-panel')), findsOneWidget);
+    expect(container.read(reportBoardProvider), isFalse);
+    // The list shows each task's urgency as the same bars.
+    expect(find.byTooltip('Urgent urgency'), findsOneWidget);
+    expect(find.byTooltip('Normal urgency'), findsWidgets);
+    expect(tester.takeException(), isNull);
+    container.dispose();
+  });
+
   testWidgets('daily reports fit a phone', (tester) async {
     cloud.addUser('amina', 'amina-pass-1', name: 'Amina', departmentId: 2);
     cloud.addUser(

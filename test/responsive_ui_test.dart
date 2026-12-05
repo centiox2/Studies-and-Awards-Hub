@@ -160,6 +160,17 @@ ReportsStart _reports() {
         outputs: const {'applications_submitted': 1},
         submittedAt: DateTime.now(),
       ),
+      ActivityReport(
+        id: 6,
+        userId: 1,
+        departmentId: 1,
+        description: 'Sent three offer letters to students',
+        date: today.subtract(const Duration(days: 1)),
+        status: ReportStatus.done,
+        review: ReviewState.approved,
+        outputs: const {'offers_received': 3},
+        commentCount: 2,
+      ),
     ],
   );
 }
@@ -210,6 +221,7 @@ void main() {
     (AppTab.aiSummary, 'ai-detailed-report', []),
     (AppTab.settings, 'settings-about', ['About']),
     (AppTab.settings, 'settings-diagnostics', ['Diagnostics']),
+    (AppTab.dailyReports, 'daily-board', []),
     (AppTab.dailyReports, 'daily-submissions', ['Sent for review']),
     (AppTab.dailyReports, 'task-form-dialog', ['More details']),
     (
@@ -294,6 +306,9 @@ void main() {
             ],
           );
         }
+        // Your day as a board (on screens wide enough for one).
+        ReportBoardNotifier.byDefault = name == 'daily-board';
+        addTearDown(() => ReportBoardNotifier.byDefault = false);
         tester.view.physicalSize = size;
         tester.view.devicePixelRatio = 1;
         tester.platformDispatcher.textScaleFactorTestValue = scale;
@@ -338,6 +353,9 @@ void main() {
           if (label == 'Sent for review' && size.width < 600) label = 'Sent';
           final target = label == 'Customize bottom bar'
               ? find.byKey(const ValueKey('customize-navigation'))
+              // A task's title, after its urgency bars.
+              : name == 'daily-task-detail'
+              ? find.textContaining(label, findRichText: true).last
               : tab == AppTab.settings
               ? find.byKey(ValueKey('settings-cat-${label.toLowerCase()}'))
               : tab == AppTab.todo
