@@ -781,23 +781,35 @@ class _YourDayState extends ConsumerState<_YourDay> {
     );
   }
 
+  /// The task's status tag, which is also where it's changed: To do,
+  /// Doing or Blocked (which asks why).
   Widget _statusMenu(ActivityReport t) => MenuAnchor(
     menuChildren: [
       for (final s in ReportStatus.working)
         MenuItemButton(
           key: ValueKey('status-${t.id}-${s.code}'),
-          leadingIcon: Icon(s == t.status ? Icons.check : null, size: 18),
+          leadingIcon: Icon(s == t.status ? Icons.check : s.icon, size: 18),
           onPressed: s == t.status ? null : () => _setStatus(t, s),
           child: Text(s == ReportStatus.blocked ? 'Blocked…' : s.label),
         ),
     ],
-    builder: (context, controller, _) => OutlinedButton(
-      key: ValueKey('status-menu-${t.id}'),
-      onPressed: () =>
-          controller.isOpen ? controller.close() : controller.open(),
-      child: const Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [Text('Status'), Icon(Icons.arrow_drop_down, size: 18)],
+    builder: (context, controller, _) => Semantics(
+      button: true,
+      label: 'Status: ${t.status.label}. Change',
+      excludeSemantics: true,
+      child: Tooltip(
+        message: 'Change status',
+        child: InkWell(
+          key: ValueKey('status-menu-${t.id}'),
+          borderRadius: BorderRadius.circular(Dt.rTag),
+          onTap: () =>
+              controller.isOpen ? controller.close() : controller.open(),
+          child: StatusTag(
+            t.status.label,
+            statusTag(t.status, Theme.of(context)),
+            menu: true,
+          ),
+        ),
       ),
     ),
   );
@@ -810,7 +822,7 @@ class _YourDayState extends ConsumerState<_YourDay> {
       key: ValueKey('open-${t.id}'),
       tapKey: ValueKey('report-${t.id}'),
       focusNode: t.id == null ? null : _focusFor(t),
-      leading: StatusTag.of(t, theme),
+      leading: t.pending ? StatusTag.of(t, theme) : _statusMenu(t),
       title: t.description,
       urgency: t.urgency,
       meta: [
@@ -825,9 +837,7 @@ class _YourDayState extends ConsumerState<_YourDay> {
           StatusTag('Not sent yet', (
             bg: c.warningBg,
             fg: c.warningFg,
-          ), key: ValueKey('pending-${t.id}'))
-        else
-          _statusMenu(t),
+          ), key: ValueKey('pending-${t.id}')),
         FilledButton(
           key: ValueKey('submit-${t.id}'),
           onPressed: () => _done(t),

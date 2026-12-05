@@ -861,7 +861,12 @@ class _WeekGlance extends StatelessWidget {
             line('Saw clients', '${saw.length} of ${rows.length}'),
             line(
               'Most clients',
-              saw.isEmpty ? '—' : '${names(leaders)} · $top',
+              saw.isEmpty
+                  ? '—'
+                  // A tie among everyone names no one.
+                  : leaders.length > 1 && leaders.length == rows.length
+                  ? 'Everyone, $top each'
+                  : '${names(leaders)} · $top',
               full: '${leaders.join(', ')} · $top',
             ),
             line(

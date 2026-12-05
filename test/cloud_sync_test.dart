@@ -2444,9 +2444,25 @@ void main() {
       await tester.pumpAndSettle();
     }
 
+    // The status tag is the menu; no separate Status button.
+    expect(
+      find.descendant(
+        of: find.byKey(ValueKey('status-menu-$callId')),
+        matching: find.text('To do'),
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Status'), findsNothing);
     await status('in_progress');
     await settle(tester);
     expect(cloud.reports[callId]!['status'], 'in_progress');
+    expect(
+      find.descendant(
+        of: find.byKey(ValueKey('status-menu-$callId')),
+        matching: find.text('Doing'),
+      ),
+      findsOneWidget,
+    );
     await status('blocked');
     await tester.tap(find.byKey(const ValueKey('block-save')));
     await tester.pump();
