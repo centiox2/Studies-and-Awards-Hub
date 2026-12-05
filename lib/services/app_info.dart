@@ -7,7 +7,7 @@ import 'package:flutter/foundation.dart'
 /// pubspec.yaml (a test checks), so Settings, the "What's new" window and
 /// the installers all say the same.
 abstract final class AppInfo {
-  static const version = '2.2.0';
+  static const version = '2.3.0';
 
   /// Show "What's new" after an update (the real app only; tests leave it
   /// off so it never covers the screen under test).
@@ -39,6 +39,11 @@ abstract final class AppInfo {
 
   /// Newest first.
   static const releases = <Release>[
+    Release('2.3.0', 'December 2026', [
+      'Smoother motion everywhere: dialogs, pages, cards and menus ease in, dragged cards lift, and loading shows a soft placeholder instead of a spinner.',
+      'Faster: a year’s report opens in about a tenth of the time, and History, Revenue and the Overview load quicker.',
+      'Overview: picking a week in the header now moves every card to it — the summary, who’s seeing clients, latest updates, Money in and the client trend.',
+    ]),
     Release('2.2.0', 'December 2026', [
       'A cleaner, calmer look: neutral greys, smaller corners, compact buttons, and each page on a panel framed by the sidebar.',
       'Menus are compact, with icons and keyboard shortcuts; the open page in the sidebar is marked in grey, not gold.',
