@@ -4030,36 +4030,75 @@ void main() {
         )
         .data!;
 
-    // A column per stage; the side panel makes room for it.
+    // Three columns; the side panel makes room for them.
     expect(find.byKey(const ValueKey('task-board')), findsOneWidget);
     expect(find.byKey(const ValueKey('side-panel')), findsNothing);
-    expect(inColumn('toDo', card(54)), findsOneWidget);
-    expect(inColumn('toDo', card(50)), findsOneWidget);
-    expect(inColumn('doing', card(51)), findsOneWidget);
-    expect(inColumn('blocked', card(52)), findsOneWidget);
+    expect(find.byKey(const ValueKey('board-doing')), findsNothing);
+    expect(find.byKey(const ValueKey('board-blocked')), findsNothing);
+    // Everything on the list is under To do, whatever its status.
+    for (final id in [54, 50, 51, 52]) {
+      expect(inColumn('toDo', card(id)), findsOneWidget);
+    }
     expect(inColumn('review', card(53)), findsOneWidget);
     expect(inColumn('approved', card(56)), findsOneWidget);
     // Approved: the last 7 days only.
     expect(card(57), findsNothing);
-    expect(count('toDo'), '2');
+    expect(count('toDo'), '4');
     expect(count('approved'), '1');
-    // Returned work comes first, with the reviewer's word; labels on cards.
-    expect(
-      tester.getTopLeft(card(54)).dy,
-      lessThan(tester.getTopLeft(card(50)).dy),
-    );
+    // Returned work first, then blocked and overdue, then the rest.
+    double top(int id) => tester.getTopLeft(card(id)).dy;
+    expect(top(54), lessThan(top(52)));
+    expect(top(52), lessThan(top(51)));
+    expect(top(50), lessThan(top(51)));
     expect(inColumn('toDo', find.text('Returned')), findsOneWidget);
     expect(
       find.descendant(of: card(50), matching: find.text('Overdue, Sun 8 Nov')),
       findsOneWidget,
     );
     expect(
-      find.descendant(of: card(52), matching: find.text('Clinic closed')),
+      find.descendant(
+        of: card(52),
+        matching: find.text('Blocked: Clinic closed'),
+      ),
       findsOneWidget,
     );
     expect(find.byTooltip('Urgent urgency'), findsOneWidget);
+    // Each open card shows its status; returned work has none to change.
+    Finder status(int id) => find.byKey(ValueKey('board-status-$id'));
+    expect(
+      find.descendant(of: status(51), matching: find.text('Doing')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: status(52), matching: find.text('Blocked')),
+      findsOneWidget,
+    );
+    expect(status(54), findsNothing);
+    expect(status(53), findsNothing);
 
-    // Dragged to Doing: its status changes.
+    // The status changes on the card; it stays in To do.
+    Future<void> pick(int id, String code) async {
+      await tester.tap(status(id));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(ValueKey('board-status-$id-$code')));
+      await tester.pumpAndSettle();
+    }
+
+    await pick(50, 'in_progress');
+    await settle(tester);
+    expect(cloud.reports[50]!['status'], 'in_progress');
+    expect(inColumn('toDo', card(50)), findsOneWidget);
+    // Blocked asks why first.
+    await pick(51, 'blocked');
+    await tester.enterText(
+      find.byKey(const ValueKey('block-reason')),
+      'Embassy closed today',
+    );
+    await tester.tap(find.byKey(const ValueKey('block-save')));
+    await settle(tester);
+    expect(cloud.reports[51]!['status'], 'blocked');
+    expect(cloud.reports[51]!['blocker'], 'Embassy closed today');
+
     Future<void> drag(Finder from, String to) async {
       // A long press picks it up on touch screens (tests run as Android).
       final g = await tester.startGesture(tester.getCenter(from));
@@ -4072,30 +4111,32 @@ void main() {
       await settle(tester);
     }
 
-    await drag(card(50), 'doing');
-    expect(cloud.reports[50]!['status'], 'in_progress');
-    expect(inColumn('doing', card(50)), findsOneWidget);
-    // Returned work can't skip back to Doing: it goes for review again.
-    await drag(card(54), 'doing');
-    expect(cloud.reports[54]!['review'], 'returned');
-    expect(inColumn('toDo', card(54)), findsOneWidget);
+    // Dragged from In review back to To do: taken back.
+    await drag(card(53), 'toDo');
+    expect(cloud.reports[53]!['review'], isNot('submitted'));
+    expect(inColumn('toDo', card(53)), findsOneWidget);
+    expect(inColumn('review', card(53)), findsNothing);
+    // Dragged onto In review: sent (its counts asked for first).
+    await drag(card(50), 'review');
+    expect(find.byKey(const ValueKey('submit-confirm')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('submit-confirm')));
+    await settle(tester);
+    expect(cloud.reports[50]!['review'], 'submitted');
+    expect(inColumn('review', card(50)), findsOneWidget);
+    // Approved work stays put.
+    await drag(card(56), 'toDo');
+    expect(inColumn('approved', card(56)), findsOneWidget);
 
-    // The same moves from a card's menu, without dragging.
-    Future<void> menu(int id, String item) async {
-      await tester.tap(find.byKey(ValueKey('board-menu-$id')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(ValueKey(item)));
-      await settle(tester);
-    }
-
-    await menu(51, 'board-move-51-toDo');
-    expect(cloud.reports[51]!['status'], 'to_do');
-    expect(inColumn('toDo', card(51)), findsOneWidget);
-    // Returned work only offers to be sent again; approved work, nothing.
+    // The card's menu: returned work offers to be sent again; work in
+    // review, to be taken back; approved work, only to open it.
     await tester.tap(find.byKey(const ValueKey('board-menu-54')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('board-send-54')), findsOneWidget);
-    expect(find.byKey(const ValueKey('board-move-54-doing')), findsNothing);
+    await tester.tapAt(const Offset(5, 5));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('board-menu-50')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('board-take-back-50')), findsOneWidget);
     await tester.tapAt(const Offset(5, 5));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('board-menu-56')));
@@ -4104,10 +4145,6 @@ void main() {
     expect(find.byKey(const ValueKey('board-send-56')), findsNothing);
     await tester.tapAt(const Offset(5, 5));
     await tester.pumpAndSettle();
-    // Work in review can be taken back onto the list.
-    await menu(53, 'board-take-back-53');
-    expect(cloud.reports[53]!['review'], isNot('submitted'));
-    expect(inColumn('review', card(53)), findsNothing);
 
     // A card opens its task.
     await tester.tap(card(51));
@@ -4366,9 +4403,28 @@ void main() {
       'Old style report, fixed',
     );
     await tester.pump();
-    await tester.tap(find.byKey(const ValueKey('detail-save')));
+    // Edited: saving keeps it as it is, still on the list; marking it
+    // done comes second.
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('detail-keep')),
+        matching: find.text('Save, keep as Doing'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('detail-done')),
+        matching: find.text('Save and mark done'),
+      ),
+      findsOneWidget,
+    );
+    expect(find.byKey(const ValueKey('detail-save')), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('detail-keep')));
     await settle(tester);
     expect(cloud.reports[10]!['description'], 'Old style report, fixed');
+    expect(cloud.reports[10]!['status'], 'in_progress');
+    expect(cloud.reports[10]!['review'], 'none');
     expect(cloud.reports[10]!['outputs'], {
       'visa_grants': 2,
       'visa_lodgements': 1,
