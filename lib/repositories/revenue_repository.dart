@@ -1,3 +1,4 @@
+import '../database/fast_dates.dart';
 import '../models/text_clip.dart';
 import '../database/database.dart';
 import '../services/search_text.dart';
@@ -34,10 +35,10 @@ class RevenueEntry {
 
   static RevenueEntry fromRow(Map<String, Object?> r) => RevenueEntry(
     id: r['id']! as int,
-    date: DateTime.parse(r['date']! as String),
+    date: parseStamp(r['date']! as String),
     amountCents: r['amount_cents']! as int,
     note: r['note']! as String,
-    createdAt: DateTime.parse(r['created_at']! as String),
+    createdAt: parseStamp(r['created_at']! as String),
     purpose: (r['purpose'] as String?) ?? '',
   );
 }
@@ -128,7 +129,7 @@ class RevenueRepository {
     final v = _db.raw
         .select('SELECT MIN(date) AS d FROM revenue_entries;')
         .first['d'];
-    return v == null ? null : DateTime.parse(v as String);
+    return v == null ? null : parseStamp(v as String);
   }
 
   List<RevenueDay> monthsBetween(DateTime from, DateTime to) {
@@ -147,13 +148,13 @@ class RevenueRepository {
         r['m']! as String: (r['total']! as int, r['n']! as int, r['e']! as int),
     };
     final out = <RevenueDay>[];
-    var m = DateTime(from.year, from.month, 1);
-    final end = DateTime(to.year, to.month, 1);
+    var m = localDay(from.year, from.month, 1);
+    final end = localDay(to.year, to.month, 1);
     while (!m.isAfter(end)) {
       final k = _key(m).substring(0, 7);
       final (total, n, e) = byMonth[k] ?? (0, 0, 0);
       out.add(RevenueDay(m, total, n, e));
-      m = DateTime(m.year, m.month + 1, 1);
+      m = localDay(m.year, m.month + 1, 1);
     }
     return out;
   }
@@ -177,12 +178,13 @@ class RevenueRepository {
         ),
     };
     final out = <RevenueDay>[];
-    var d = DateTime(from.year, from.month, from.day);
-    final end = DateTime(to.year, to.month, to.day);
-    while (!d.isAfter(end)) {
+    // Walked in plain day numbers; each local date comes from the cache.
+    final first = DateTime.utc(from.year, from.month, from.day);
+    final last = DateTime.utc(to.year, to.month, to.day);
+    for (var u = first; !u.isAfter(last); u = u.add(const Duration(days: 1))) {
+      final d = localDay(u.year, u.month, u.day);
       final (total, n, e) = byDate[_key(d)] ?? (0, 0, 0);
       out.add(RevenueDay(d, total, n, e));
-      d = DateTime(d.year, d.month, d.day + 1);
     }
     return out;
   }
@@ -359,15 +361,15 @@ class RevenueRepository {
         entryId: r['entry_id']! as int,
         action: r['action']! as String,
         amountCents: r['amount_cents']! as int,
-        date: DateTime.parse(r['date']! as String),
+        date: parseStamp(r['date']! as String),
         note: r['note']! as String,
         oldAmountCents: r['old_amount_cents'] as int?,
         oldDate: r['old_date'] == null
             ? null
-            : DateTime.parse(r['old_date']! as String),
+            : parseStamp(r['old_date']! as String),
         oldNote: r['old_note'] as String?,
         device: r['device']! as String,
-        changedAt: DateTime.parse(r['changed_at']! as String),
+        changedAt: parseStamp(r['changed_at']! as String),
       ),
   ];
 

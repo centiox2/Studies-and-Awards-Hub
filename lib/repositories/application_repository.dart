@@ -1,3 +1,5 @@
+import '../database/fast_dates.dart';
+
 import 'package:intl/intl.dart';
 
 import '../database/database.dart';
@@ -192,7 +194,7 @@ class ApplicationImport {
 
   static ApplicationImport fromRow(Map<String, Object?> r) => ApplicationImport(
     id: r['id']! as int,
-    at: DateTime.parse(r['imported_at']! as String),
+    at: parseStamp(r['imported_at']! as String),
     fileName: (r['file_name'] as String?) ?? '',
     total: (r['total'] as int?) ?? 0,
     added: (r['added'] as int?) ?? 0,
@@ -235,7 +237,7 @@ class ApplicationChange {
     field: r['field']! as String,
     oldValue: (r['old_value'] as String?) ?? '',
     newValue: (r['new_value'] as String?) ?? '',
-    at: DateTime.parse(r['changed_at']! as String),
+    at: parseStamp(r['changed_at']! as String),
   );
 }
 

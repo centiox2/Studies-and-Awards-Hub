@@ -1,3 +1,4 @@
+import '../../database/fast_dates.dart';
 import '../../widgets/motion.dart';
 
 import 'package:flutter/material.dart';
@@ -8,14 +9,8 @@ import '../../state/app_state.dart';
 
 /// True when [date] is after today — numbers can't have happened yet, so
 /// the tracker dims that day and asks before the first edit.
-bool isFutureDay(DateTime date) {
-  final now = DateTime.now();
-  return DateTime(
-    date.year,
-    date.month,
-    date.day,
-  ).isAfter(DateTime(now.year, now.month, now.day));
-}
+bool isFutureDay(DateTime date) =>
+    localDay(date.year, date.month, date.day).isAfter(today());
 
 /// The Monday of [date]'s week.
 DateTime mondayOf(DateTime date) {
