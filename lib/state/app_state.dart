@@ -12,6 +12,7 @@ import '../repositories/client_count_repository.dart';
 import '../repositories/report_repository.dart';
 import '../repositories/revenue_repository.dart';
 import '../database/database.dart';
+import '../database/fast_dates.dart';
 import '../repositories/week_repository.dart';
 import '../services/app_diagnostic_log.dart';
 import 'providers.dart';
@@ -347,6 +348,22 @@ final currentWeekProvider = Provider<CurrentWeekData?>((ref) {
   final latest = weeks.getAllWeeks().firstOrNull;
   return latest == null ? null : build(latest);
 });
+
+/// The day the Overview's cards are "as of", so they all follow the week
+/// picked in its header: today until a week is picked, and today while
+/// the picked week is this one (weekend included); otherwise that week's
+/// Friday, or its Monday for a week still to come.
+DateTime overviewDay(WidgetRef ref) {
+  final now = today();
+  if (ref.watch(currentWeekIdProvider) == null) return now;
+  final week = ref.watch(currentWeekProvider.select((d) => d?.week));
+  if (week == null) return now;
+  final monday = week.startDate;
+  final nextMonday = localDay(monday.year, monday.month, monday.day + 7);
+  if (now.isBefore(monday)) return monday;
+  if (now.isBefore(nextMonday)) return now;
+  return week.endDate;
+}
 
 /// Totals for the week before the one being worked with, used for the
 /// dashboard's "vs last week" comparison. Null when that week doesn't exist.

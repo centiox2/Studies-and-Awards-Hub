@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../database/fast_dates.dart' as fast show today;
 import '../../design/app_theme.dart';
 import '../../repositories/application_repository.dart';
 import '../../repositories/client_count_repository.dart';
@@ -470,13 +471,14 @@ class _ClientTrendPanel extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final points = ref.watch(
-      _clientTrendProvider(DateUtils.dateOnly(DateTime.now())),
-    );
+    final day = overviewDay(ref);
+    final points = ref.watch(_clientTrendProvider(day));
     return AppPanel(
       key: const ValueKey('overview-client-trend'),
       title: 'Client trend',
-      subtitle: 'Last 4 weeks through today',
+      subtitle: day == fast.today()
+          ? 'Last 4 weeks through today'
+          : '4 weeks through ${DateFormat('d MMM').format(day)}',
       trailingWidget: const NewExistingLegend(),
       child: points.every((point) => point.total == 0)
           ? const _OverviewEmpty('No clients recorded in this period.')
@@ -512,8 +514,10 @@ class _RevenuePanel extends ConsumerWidget {
     final theme = Theme.of(context);
     final c = context.clarity;
     final currency = ref.watch(currencyProvider);
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
+    // As of the day the week picked in the header points to.
+    final now = overviewDay(ref);
+    final current = now == fast.today();
+    final today = now;
     final first = DateTime(now.year, now.month);
     final lastFirst = DateTime(now.year, now.month - 1);
     final lastSame = DateTime(
@@ -612,7 +616,9 @@ class _RevenuePanel extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             FigureStat(
-              label: '${DateFormat('MMMM').format(now)} so far',
+              label: current
+                  ? '${DateFormat('MMMM').format(now)} so far'
+                  : '1–${now.day} ${DateFormat('MMMM').format(now)}',
               value: formatMoney(monthCents, currency),
               caption: delta,
               tone: tone,
@@ -620,7 +626,7 @@ class _RevenuePanel extends ConsumerWidget {
             ),
             const SizedBox(height: 14),
             row(
-              'Today',
+              current ? 'Today' : DateFormat('EEE d MMM').format(now),
               formatMoney(todayCents, currency),
               note:
                   '${entries.length} '
@@ -628,7 +634,9 @@ class _RevenuePanel extends ConsumerWidget {
               key: const ValueKey('overview-revenue-today'),
             ),
             row(
-              'This week',
+              current
+                  ? 'This week'
+                  : 'Week of ${DateFormat('d MMM').format(monday)}',
               formatMoney(weekCents, currency),
               note:
                   '$weekPayments ${weekPayments == 1 ? 'payment' : 'payments'}',
@@ -829,9 +837,13 @@ class _ApplicationsPanel extends ConsumerWidget {
     final theme = Theme.of(context);
     final c = context.clarity;
     final apps = ref.watch(overviewApplicationsProvider);
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    // The same rule as the Applications page: this calendar month only.
+    final today = fast.today();
+    // The same rule as the Applications page: one calendar month, the one
+    // the week picked in the header falls in (this month until one is).
+    final now = overviewDay(ref);
+    final monthCaption = now.year == today.year && now.month == today.month
+        ? 'this month'
+        : 'in ${DateFormat('MMM').format(now)}';
     bool thisMonth(DateTime? d) =>
         d != null && d.year == now.year && d.month == now.month;
     final inProgress = apps.where((a) => a.inProgress).length;
@@ -876,14 +888,14 @@ class _ApplicationsPanel extends ConsumerWidget {
                         child: FigureStat(
                           label: 'Offers',
                           value: '$offers',
-                          caption: 'this month',
+                          caption: monthCaption,
                         ),
                       ),
                       Expanded(
                         child: FigureStat(
                           label: 'COEs',
                           value: '$coes',
-                          caption: 'this month',
+                          caption: monthCaption,
                         ),
                       ),
                     ],
