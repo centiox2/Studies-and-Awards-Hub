@@ -260,6 +260,29 @@ class DailyReportsService {
       }),
     ),
   );
+
+  /// Admin: removes a department nothing was ever recorded under; anyone
+  /// in it is left without one. One with history is refused
+  /// (department_in_use): switch it off instead.
+  Future<void> deleteDepartment(int id) =>
+      _call('admin_delete_department', {'p_id': id});
+
+  /// Admin: exactly who is in department [id], and which of them head it.
+  /// They move in from wherever they were; anyone in it not listed is left
+  /// without a department.
+  Future<void> setDepartmentMembers(
+    int id,
+    List<({int userId, bool head})> members,
+  ) => _call('admin_set_department_members', {
+    'p_department': id,
+    'p_members': [
+      for (final m in members) {'id': m.userId, 'head': m.head},
+    ],
+  });
+
+  /// Admin: the departments in this order, first to last.
+  Future<void> orderDepartments(List<int> ids) =>
+      _call('admin_order_departments', {'p_ids': ids});
 }
 
 final dailyReportsProvider = Provider<DailyReportsService>(
@@ -464,6 +487,10 @@ String describeReportError(Object e) {
       'This version of the app is out of date. Update it and try again.',
     'bad_outputs' => 'Each output needs a name (letters, numbers and spaces).',
     'name_taken' => 'There’s already a department with that name.',
+    'department_in_use' =>
+      'Tasks have been recorded under this department, so it can’t be '
+          'deleted. Switch it off instead: its history stays.',
+    'unknown_department' => 'That department no longer exists.',
     'bad_name' => 'Enter a name.',
     'not_signed_in' =>
       'Your sign-in has ended, or this needs an admin. Sign out and in '

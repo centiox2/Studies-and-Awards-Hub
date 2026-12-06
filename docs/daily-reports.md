@@ -74,6 +74,26 @@ on the Team board.
   The person who assigned a task can see it even if it's outside their
   department.
 
+## Departments
+
+An admin manages departments in Settings → Team → Departments:
+
+- **Add your own.** A new department opens straight on to choosing who is
+  in it. Each department card lists its people, marks its head, and shows
+  the counts it records.
+- **People:** tick who belongs to a department and mark one head. Ticking
+  someone from another department moves them; unticking someone leaves
+  them without a department. Managers already see every department, so
+  they can't be made head.
+- **Not in a department** lists every account without one. Tap a name to
+  place it.
+- **Order, rename, switch off or delete** from a card's menu. A department
+  with recorded tasks or to-do items can't be deleted, only switched off,
+  so its history stays. Deleting an unused one leaves its people without a
+  department.
+- Only people with accounts (Settings → Users) can be placed. A person's
+  department and access can also still be set from their account.
+
 ## Notifications and reminders
 
 - **You're notified** when something needs you: a task is assigned to you,
