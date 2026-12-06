@@ -4217,6 +4217,105 @@ void main() {
     container.dispose();
   });
 
+  testWidgets('to-do: details open beside the list on a wide screen, and a '
+      'reminder comes at a to-do’s time', (tester) async {
+    // Monday 16 November, 14:58.
+    var now = DateTime(2026, 11, 16, 14, 58);
+    todoClock = () => now;
+    addTearDown(() => todoClock = DateTime.now);
+    final aminaId = cloud
+        .addUser('amina', 'amina-pass-1', name: 'Amina', departmentId: 2)
+        .id;
+    const old = '2026-01-01T00:00:00.000Z';
+    cloud.todos[aminaId] = {
+      1: {
+        'id': 1,
+        'title': 'Call the embassy',
+        'done': false,
+        'changed_at': old,
+        'extra': {'day': '2026-11-16', 'due': '2026-11-16T15:00'},
+      },
+      2: {
+        'id': 2,
+        'title': 'Print letters',
+        'done': false,
+        'changed_at': old,
+        'extra': {'day': '2026-11-16'},
+      },
+    };
+    final container = await pumpAccounts(
+      tester,
+      boss,
+      size: const Size(1600, 1000),
+    );
+    await signIn(tester, 'amina', 'amina-pass-1');
+    await settle(tester);
+    container.read(appActionsProvider).selectTab(AppTab.todo);
+    await settle(tester);
+
+    // Nothing open: what has a time today.
+    expect(find.byKey(const ValueKey('todo-pane-empty')), findsOneWidget);
+    expect(find.byKey(const ValueKey('todo-pane-timed-1')), findsOneWidget);
+
+    Finder title(String key, String text) => find.descendant(
+      of: find.byKey(ValueKey('row-$key')),
+      matching: find.text(text),
+    );
+    await tester.tap(title('p2', 'Print letters'));
+    await settle(tester);
+    expect(find.byKey(const ValueKey('todo-pane')), findsOneWidget);
+    expect(find.byKey(const ValueKey('todo-pane-saved')), findsOneWidget);
+    await tester.enterText(
+      find.byKey(const ValueKey('todo-edit-field')),
+      'Print COE letters',
+    );
+    await tester.pump();
+    expect(find.byKey(const ValueKey('todo-pane-saved')), findsNothing);
+
+    // Another one opened: the change is saved first.
+    await tester.tap(title('p1', 'Call the embassy'));
+    await settle(tester);
+    expect(
+      container.read(todoListProvider).singleWhere((t) => t.id == 2).title,
+      'Print COE letters',
+    );
+    expect(
+      find.text('You’ll get a reminder at 15:00 while S&A Hub is open.'),
+      findsOneWidget,
+    );
+    await tester.tap(find.byKey(const ValueKey('todo-pane-close')));
+    await settle(tester);
+    expect(find.byKey(const ValueKey('todo-pane-empty')), findsOneWidget);
+
+    // 15:00: the reminder, and Open shows it.
+    expect(find.byKey(const ValueKey('todo-reminder')), findsNothing);
+    now = DateTime(2026, 11, 16, 15, 0, 30);
+    await tester.pump(const Duration(seconds: 61));
+    await settle(tester);
+    expect(find.text('It’s time: Call the embassy'), findsOneWidget);
+    await tester.tap(find.text('Open'));
+    await settle(tester);
+    expect(find.byKey(const ValueKey('todo-pane')), findsOneWidget);
+    expect(
+      tester
+          .widget<TextField>(find.byKey(const ValueKey('todo-edit-field')))
+          .controller!
+          .text,
+      'Call the embassy',
+    );
+
+    // Only once.
+    ScaffoldMessenger.of(
+      tester.element(find.byKey(const ValueKey('todo-input'))),
+    ).clearSnackBars();
+    now = DateTime(2026, 11, 16, 15, 2);
+    await tester.pump(const Duration(seconds: 61));
+    await settle(tester);
+    expect(find.byKey(const ValueKey('todo-reminder')), findsNothing);
+    expect(tester.takeException(), isNull);
+    container.dispose();
+  });
+
   testWidgets('daily reports: Review updates by itself when work is '
       'submitted', (tester) async {
     cloud.addUser('zawadi', 'zawadi-pass1', name: 'Zawadi', departmentId: 2);

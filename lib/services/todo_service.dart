@@ -610,6 +610,48 @@ class TodoSendRequest extends Notifier<bool> {
   }
 }
 
+/// Asks the To-do page to open one item (from its time's reminder).
+final todoOpenRequestProvider = NotifierProvider<TodoOpenRequest, String?>(
+  TodoOpenRequest.new,
+);
+
+class TodoOpenRequest extends Notifier<String?> {
+  @override
+  String? build() => null;
+
+  void request(String key) => state = key;
+
+  /// The item's key once, when asked.
+  String? take() {
+    final key = state;
+    if (key != null) state = null;
+    return key;
+  }
+}
+
+/// Personal to-dos whose time has come, not done, and not reminded of yet
+/// ([reminded] holds `key@time` of those already shown). Times more than
+/// [window] ago are left alone: the app was closed then.
+List<TodoItem> dueReminders(
+  Iterable<TodoItem> items,
+  Set<String> reminded, {
+  required DateTime now,
+  Duration window = const Duration(hours: 6),
+}) => [
+  for (final t in items)
+    if (!t.team &&
+        !t.done &&
+        !t.archived &&
+        t.dueTime &&
+        t.due != null &&
+        !t.due!.isAfter(now) &&
+        now.difference(t.due!) < window &&
+        !reminded.contains(dueReminderId(t)))
+      t,
+]..sort((a, b) => a.due!.compareTo(b.due!));
+
+String dueReminderId(TodoItem t) => '${t.key}@${t.due!.toIso8601String()}';
+
 /// Keeps a stored value that couldn’t be read under `KEY.unreadable`, so
 /// the next save can't silently replace the only copy.
 Future<void> keepUnreadable(String key, String? raw) async {

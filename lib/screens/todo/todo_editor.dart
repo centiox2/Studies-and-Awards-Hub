@@ -10,6 +10,7 @@ import '../../models/daily_report.dart' show OutputField;
 import '../../services/daily_reports_service.dart';
 import '../../services/todo_service.dart';
 import '../daily_reports/report_editor.dart' show reportSnack, taskDay;
+import 'todo_client.dart';
 import 'todo_send.dart';
 
 /// "Today", "Tomorrow", "Wed 18 Nov".
@@ -33,22 +34,32 @@ Future<bool> showTodoEditor(
 }) async =>
     await showAppDialog<bool>(
       context: context,
-      builder: (_) => _TodoEditor(item: item, isNew: isNew),
+      builder: (_) => TodoEditor(item: item, isNew: isNew),
     ) ??
     false;
 
-class _TodoEditor extends ConsumerStatefulWidget {
-  const _TodoEditor({required this.item, this.isNew = false});
+/// A to-do's details: in a dialog ([showTodoEditor]), or beside the list
+/// on a wide screen when [onClose] is given (then Save keeps it open).
+class TodoEditor extends ConsumerStatefulWidget {
+  const TodoEditor({
+    super.key,
+    required this.item,
+    this.isNew = false,
+    this.onClose,
+  });
   final TodoItem item;
   final bool isNew;
 
+  /// Beside the list: called when it's closed or the item is deleted.
+  final VoidCallback? onClose;
+
   @override
-  ConsumerState<_TodoEditor> createState() => _TodoEditorState();
+  ConsumerState<TodoEditor> createState() => TodoEditorState();
 }
 
 enum _DayChoice { today, tomorrow, pick, later }
 
-class _TodoEditorState extends ConsumerState<_TodoEditor> {
+class TodoEditorState extends ConsumerState<TodoEditor> {
   late final _title = TextEditingController(text: widget.item.title);
   late final _notes = TextEditingController(text: widget.item.notes);
   final _step = TextEditingController();
@@ -65,6 +76,88 @@ class _TodoEditorState extends ConsumerState<_TodoEditor> {
   String? _error;
 
   TodoItem get t => widget.item;
+  bool get _inPane => widget.onClose != null;
+
+  /// Something here differs from the saved item.
+  bool get changed => _differsFrom(t);
+
+  bool _differsFrom(TodoItem t) {
+    String steps(List<TodoStep> l) =>
+        [for (final s in l) s.toJson()].toString();
+    final outputs = {..._outputs};
+    for (final e in _countControllers.entries) {
+      final n = int.tryParse(e.value.text.trim());
+      if (n == null || n <= 0) {
+        outputs.remove(e.key);
+      } else {
+        outputs[e.key] = n;
+      }
+    }
+    return _title.text.trim() != t.title ||
+        _notes.text.trim() != t.notes ||
+        _later != t.later ||
+        (_later ? false : _day != t.planned) ||
+        _due != t.due ||
+        (_due != null && _dueTime != t.dueTime) ||
+        _starred != t.starred ||
+        _repeat != t.repeat ||
+        steps(_steps) != steps(t.steps) ||
+        outputs.toString() != t.outputs.toString() ||
+        _clientKey != t.clientKey;
+  }
+
+  /// Saves if anything changed (before another item is opened beside the
+  /// list). False when it can't be saved (no title).
+  bool saveIfChanged() {
+    if (!changed) return true;
+    return _save();
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    if (_inPane) {
+      _title.addListener(_rebuild);
+      _notes.addListener(_rebuild);
+    }
+  }
+
+  void _rebuild() {
+    if (mounted) setState(() {});
+  }
+
+  /// Back to the saved item.
+  void _reset() {
+    _title.text = t.title;
+    _notes.text = t.notes;
+    _day = t.planned;
+    _later = t.later;
+    _due = t.due;
+    _dueTime = t.dueTime;
+    _starred = t.starred;
+    _repeat = t.repeat;
+    _steps = [...t.steps];
+    _outputs
+      ..clear()
+      ..addAll(t.outputs);
+    for (final e in _countControllers.entries) {
+      e.value.text = t.outputs[e.key]?.toString() ?? '';
+    }
+    _clientKey = t.clientKey;
+  }
+
+  @override
+  void didUpdateWidget(TodoEditor oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final old = oldWidget;
+    // Beside the list: changed elsewhere (another device, a tick) while
+    // nothing was being edited here, so show the new version.
+    if (_inPane &&
+        old.item.changedAt != t.changedAt &&
+        !_differsFrom(old.item)) {
+      _reset();
+    }
+  }
 
   @override
   void dispose() {
@@ -143,11 +236,11 @@ class _TodoEditorState extends ConsumerState<_TodoEditor> {
     });
   }
 
-  void _save() {
+  bool _save() {
     final title = _title.text.trim();
     if (title.isEmpty) {
       setState(() => _error = 'Write what it is.');
-      return;
+      return false;
     }
     for (final e in _countControllers.entries) {
       final n = int.tryParse(e.value.text.trim());
@@ -182,14 +275,23 @@ class _TodoEditorState extends ConsumerState<_TodoEditor> {
     } else {
       list.edit([t.key], apply);
     }
-    Navigator.pop(context, true);
+    if (_inPane) {
+      setState(() => _error = null);
+    } else {
+      Navigator.pop(context, true);
+    }
+    return true;
   }
 
   void _delete() {
     final messenger = ScaffoldMessenger.of(context);
     final list = ref.read(todoListProvider.notifier);
     final gone = list.remove([t.key]);
-    Navigator.pop(context);
+    if (_inPane) {
+      widget.onClose!();
+    } else {
+      Navigator.pop(context);
+    }
     reportSnack(
       messenger,
       'Deleted “${t.title}”',
@@ -397,150 +499,255 @@ class _TodoEditorState extends ConsumerState<_TodoEditor> {
       ],
     );
 
+    final header = Row(
+      children: [
+        Expanded(
+          child: Text(
+            widget.isNew
+                ? (t.team ? 'New team to-do' : 'New to-do')
+                : (t.team ? 'Team to-do' : 'To-do'),
+            style: theme.textTheme.titleMedium,
+          ),
+        ),
+        IconButton(
+          key: const ValueKey('todo-edit-star'),
+          tooltip: _starred ? 'Unstar' : 'Star (keeps it at the top)',
+          onPressed: () => setState(() => _starred = !_starred),
+          icon: Icon(
+            _starred ? Icons.star : Icons.star_border,
+            color: _starred ? c.warningFg : c.textMuted,
+          ),
+        ),
+        if (_inPane)
+          IconButton(
+            key: const ValueKey('todo-pane-close'),
+            tooltip: 'Close',
+            onPressed: widget.onClose,
+            icon: const Icon(Icons.close),
+          ),
+      ],
+    );
+
+    final fields = <Widget>[
+      if (t.fromName != null || t.team && t.changedBy != null)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Text(
+            [
+              if (t.fromName != null) 'From ${t.fromName}',
+              if (t.team && t.doneBy != null) 'Done by ${t.doneBy}',
+              if (t.team && t.changedBy != null)
+                'Last changed by ${t.changedBy}',
+            ].join(' · '),
+            style: muted,
+          ),
+        ),
+      TextField(
+        key: const ValueKey('todo-edit-field'),
+        controller: _title,
+        autofocus: !_inPane,
+        maxLength: 300,
+        textCapitalization: TextCapitalization.sentences,
+        decoration: InputDecoration(
+          labelText: 'To-do',
+          counterText: '',
+          errorText: _error,
+        ),
+        onSubmitted: (_) => _save(),
+      ),
+      const SizedBox(height: 10),
+      TextField(
+        key: const ValueKey('todo-edit-notes'),
+        controller: _notes,
+        minLines: 2,
+        maxLines: 6,
+        maxLength: 2000,
+        textCapitalization: TextCapitalization.sentences,
+        decoration: const InputDecoration(
+          labelText: 'Notes',
+          counterText: '',
+          alignLabelWithHint: true,
+        ),
+      ),
+      if (_clientKey != null)
+        Padding(
+          padding: const EdgeInsets.only(top: 10),
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: InputChip(
+              key: const ValueKey('todo-edit-client'),
+              avatar: const Icon(Icons.school_outlined, size: 16),
+              label: Text(t.clientName ?? _clientKey!),
+              tooltip: widget.isNew ? null : 'Open',
+              onPressed: widget.isNew || _clientKey != t.clientKey
+                  ? null
+                  : () => openTodoClient(context, ref, t),
+              onDeleted: () => setState(() => _clientKey = null),
+              deleteButtonTooltipMessage: 'Unlink',
+            ),
+          ),
+        ),
+      section('When', dayRow),
+      section('Deadline', dueRow),
+      if (_due != null && _dueTime)
+        Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: Row(
+            children: [
+              Icon(
+                Icons.notifications_active_outlined,
+                size: 14,
+                color: c.textMuted,
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  'You’ll get a reminder at '
+                  '${DateFormat('HH:mm').format(_due!)} while S&A Hub is open.',
+                  key: const ValueKey('todo-reminder-note'),
+                  style: muted,
+                ),
+              ),
+            ],
+          ),
+        ),
+      section('Repeat', repeatRow),
+      section('Steps', steps),
+      if (outputs.isNotEmpty)
+        section(
+          'Counts (sent with it to Daily reports)',
+          Wrap(
+            spacing: 10,
+            runSpacing: 8,
+            children: [
+              for (final o in outputs)
+                SizedBox(
+                  width: 150,
+                  child: TextField(
+                    key: ValueKey('todo-count-${o.key}'),
+                    controller: _countControllers[o.key],
+                    keyboardType: TextInputType.number,
+                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                    onChanged: _inPane ? (_) => _rebuild() : null,
+                    decoration: InputDecoration(
+                      isDense: true,
+                      labelText: o.label,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+    ];
+
+    final leftActions = Wrap(
+      children: [
+        if (!widget.isNew)
+          IconButton(
+            key: const ValueKey('todo-edit-delete'),
+            tooltip: 'Delete',
+            onPressed: _delete,
+            icon: Icon(Icons.delete_outline, color: theme.colorScheme.error),
+          ),
+        if (online && !t.team && !widget.isNew)
+          IconButton(
+            key: const ValueKey('todo-edit-give'),
+            tooltip: 'Give to a colleague',
+            onPressed: _give,
+            icon: const Icon(Icons.person_add_alt),
+          ),
+      ],
+    );
+
+    if (_inPane) {
+      final dirty = changed;
+      return CallbackShortcuts(
+        bindings: {
+          const SingleActivator(LogicalKeyboardKey.enter, control: true): () =>
+              _save(),
+          const SingleActivator(LogicalKeyboardKey.escape): widget.onClose!,
+        },
+        child: Container(
+          key: const ValueKey('todo-pane'),
+          decoration: BoxDecoration(
+            color: c.surface,
+            border: Border.all(color: c.border),
+            borderRadius: BorderRadius.circular(Dt.rMd),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 12, 8, 0),
+                child: header,
+              ),
+              Expanded(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: fields,
+                  ),
+                ),
+              ),
+              Divider(height: 1, color: c.border),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 8, 16, 8),
+                child: Row(
+                  children: [
+                    leftActions,
+                    const Spacer(),
+                    if (!dirty)
+                      Text(
+                        'Saved',
+                        key: const ValueKey('todo-pane-saved'),
+                        style: muted,
+                      ),
+                    if (dirty) ...[
+                      TextButton(
+                        key: const ValueKey('todo-pane-undo'),
+                        onPressed: () => setState(() {
+                          _reset();
+                          _error = null;
+                        }),
+                        child: const Text('Undo changes'),
+                      ),
+                      const SizedBox(width: 8),
+                      FilledButton(
+                        key: const ValueKey('todo-edit-save'),
+                        onPressed: _save,
+                        child: const Text('Save'),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
     return CallbackShortcuts(
       bindings: {
-        const SingleActivator(LogicalKeyboardKey.enter, control: true): _save,
+        const SingleActivator(LogicalKeyboardKey.enter, control: true): () =>
+            _save(),
       },
       child: AlertDialog(
         scrollable: true,
         titlePadding: const EdgeInsets.fromLTRB(20, 18, 12, 0),
-        title: Row(
-          children: [
-            Expanded(
-              child: Text(
-                widget.isNew
-                    ? (t.team ? 'New team to-do' : 'New to-do')
-                    : (t.team ? 'Team to-do' : 'To-do'),
-                style: theme.textTheme.titleMedium,
-              ),
-            ),
-            IconButton(
-              key: const ValueKey('todo-edit-star'),
-              tooltip: _starred ? 'Unstar' : 'Star (keeps it at the top)',
-              onPressed: () => setState(() => _starred = !_starred),
-              icon: Icon(
-                _starred ? Icons.star : Icons.star_border,
-                color: _starred ? c.warningFg : c.textMuted,
-              ),
-            ),
-          ],
-        ),
+        title: header,
         content: SizedBox(
           width: 520,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (t.fromName != null || t.team && t.changedBy != null)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: Text(
-                    [
-                      if (t.fromName != null) 'From ${t.fromName}',
-                      if (t.team && t.doneBy != null) 'Done by ${t.doneBy}',
-                      if (t.team && t.changedBy != null)
-                        'Last changed by ${t.changedBy}',
-                    ].join(' · '),
-                    style: muted,
-                  ),
-                ),
-              TextField(
-                key: const ValueKey('todo-edit-field'),
-                controller: _title,
-                autofocus: true,
-                maxLength: 300,
-                textCapitalization: TextCapitalization.sentences,
-                decoration: InputDecoration(
-                  labelText: 'To-do',
-                  counterText: '',
-                  errorText: _error,
-                ),
-                onSubmitted: (_) => _save(),
-              ),
-              const SizedBox(height: 10),
-              TextField(
-                key: const ValueKey('todo-edit-notes'),
-                controller: _notes,
-                minLines: 2,
-                maxLines: 6,
-                maxLength: 2000,
-                textCapitalization: TextCapitalization.sentences,
-                decoration: const InputDecoration(
-                  labelText: 'Notes',
-                  counterText: '',
-                  alignLabelWithHint: true,
-                ),
-              ),
-              if (_clientKey != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: 10),
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: InputChip(
-                      key: const ValueKey('todo-edit-client'),
-                      avatar: const Icon(Icons.school_outlined, size: 16),
-                      label: Text(t.clientName ?? _clientKey!),
-                      onDeleted: () => setState(() => _clientKey = null),
-                      deleteButtonTooltipMessage: 'Unlink the client',
-                    ),
-                  ),
-                ),
-              section('When', dayRow),
-              section('Deadline', dueRow),
-              section('Repeat', repeatRow),
-              section('Steps', steps),
-              if (outputs.isNotEmpty)
-                section(
-                  'Counts (sent with it to Daily reports)',
-                  Wrap(
-                    spacing: 10,
-                    runSpacing: 8,
-                    children: [
-                      for (final o in outputs)
-                        SizedBox(
-                          width: 150,
-                          child: TextField(
-                            key: ValueKey('todo-count-${o.key}'),
-                            controller: _countControllers[o.key],
-                            keyboardType: TextInputType.number,
-                            inputFormatters: [
-                              FilteringTextInputFormatter.digitsOnly,
-                            ],
-                            decoration: InputDecoration(
-                              isDense: true,
-                              labelText: o.label,
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-            ],
+            children: fields,
           ),
         ),
         actionsAlignment: MainAxisAlignment.spaceBetween,
         actions: [
-          Wrap(
-            children: [
-              if (!widget.isNew)
-                IconButton(
-                  key: const ValueKey('todo-edit-delete'),
-                  tooltip: 'Delete',
-                  onPressed: _delete,
-                  icon: Icon(
-                    Icons.delete_outline,
-                    color: theme.colorScheme.error,
-                  ),
-                ),
-              if (online && !t.team && !widget.isNew)
-                IconButton(
-                  key: const ValueKey('todo-edit-give'),
-                  tooltip: 'Give to a colleague',
-                  onPressed: _give,
-                  icon: const Icon(Icons.person_add_alt),
-                ),
-            ],
-          ),
+          leftActions,
           Wrap(
             spacing: 8,
             children: [

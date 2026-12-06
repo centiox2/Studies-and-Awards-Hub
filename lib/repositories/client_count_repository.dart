@@ -216,6 +216,7 @@ class ClientCountRepository {
     required int newClients,
     required int existingClients,
     bool log = true,
+    String? by,
   }) {
     // A pasted phone number must never become 712,345,678 clients: the same
     // limit as the Excel import, checked here so every path obeys it.
@@ -226,7 +227,7 @@ class ClientCountRepository {
     // no history line is added (or merged away) for it.
     return _db.transaction(() {
       final before = log ? countValues(dayId, staffId) : null;
-      _write(dayId, staffId, newClients, existingClients, now);
+      _write(dayId, staffId, newClients, existingClients, now, by);
       if (before != null) {
         _logChange(
           dayId: dayId,
@@ -251,16 +252,19 @@ class ClientCountRepository {
     int newClients,
     int existingClients,
     String now,
+    String? by,
   ) {
     _db.raw.execute(
       'INSERT INTO client_counts '
-      '(id, day_id, staff_id, new_clients, existing_clients, updated_at) '
-      'VALUES (new_id(), ?, ?, ?, ?, ?) '
+      '(id, day_id, staff_id, new_clients, existing_clients, updated_at, '
+      'updated_by) '
+      'VALUES (new_id(), ?, ?, ?, ?, ?, ?) '
       'ON CONFLICT(day_id, staff_id) DO UPDATE SET '
       'new_clients = excluded.new_clients, '
       'existing_clients = excluded.existing_clients, '
-      'updated_at = excluded.updated_at;',
-      [dayId, staffId, newClients, existingClients, now],
+      'updated_at = excluded.updated_at, '
+      'updated_by = excluded.updated_by;',
+      [dayId, staffId, newClients, existingClients, now, by],
     );
   }
 

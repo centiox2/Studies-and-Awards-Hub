@@ -10,7 +10,10 @@ import '../../state/mobile_navigation.dart';
 import '../../widgets/clarity.dart';
 import '../../widgets/motion.dart';
 import '../../widgets/panels.dart';
+import '../../services/todo_service.dart';
 import '../todo/quick_todo.dart';
+import '../todo/todo_client.dart' show studentClientKey;
+import '../todo/todo_editor.dart' show todoDayLabel;
 
 /// Student tracker: the students in Airtable's STUDENT TRACKER, laid out
 /// like Applications: My students / All students, four counts that filter
@@ -1165,7 +1168,22 @@ class _StudentDialogState extends ConsumerState<_StudentDialog> {
         AirtableTags.named(data.columnByName[column]?.choices[value], value);
 
     final todo = ref.watch(availableAppTabsProvider).contains(AppTab.todo);
-    void addTodo() => showQuickTodo(context, title: 'Follow up ${s.name} ');
+    void addTodo() => showQuickTodo(
+      context,
+      title: 'Follow up ${s.name} ',
+      clientKey: studentClientKey(s.id),
+      clientName: s.name,
+    );
+    // Your to-dos about this student, not done first.
+    final linked = todo
+        ? ([
+            for (final t in ref.watch(todoListProvider))
+              if (!t.archived &&
+                  !t.team &&
+                  t.clientKey == studentClientKey(s.id))
+                t,
+          ]..sort((a, b) => a.done == b.done ? 0 : (a.done ? 1 : -1)))
+        : const <TodoItem>[];
 
     return AlertDialog(
       title: Text(s.name),
@@ -1356,6 +1374,43 @@ class _StudentDialogState extends ConsumerState<_StudentDialog> {
                             ),
                           )
                         : Text(s.text(col.name)),
+                  ),
+              ],
+              if (linked.isNotEmpty) ...[
+                heading('Your to-dos'),
+                for (final t in linked)
+                  Padding(
+                    key: ValueKey('student-todo-${t.id}'),
+                    padding: const EdgeInsets.only(bottom: 4),
+                    child: Row(
+                      children: [
+                        Icon(
+                          t.done
+                              ? Icons.check_circle
+                              : Icons.radio_button_unchecked,
+                          size: 16,
+                          color: t.done
+                              ? Dt.statusGreen(theme.brightness)
+                              : c.textMuted,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            t.title,
+                            style: t.done
+                                ? muted?.copyWith(
+                                    decoration: TextDecoration.lineThrough,
+                                  )
+                                : null,
+                          ),
+                        ),
+                        if (!t.done && (t.due ?? t.planned) != null)
+                          Text(
+                            todoDayLabel((t.due ?? t.planned)!),
+                            style: muted,
+                          ),
+                      ],
+                    ),
                   ),
               ],
               for (final col in notes) ...[

@@ -191,6 +191,7 @@ class ClientCount {
     required this.newClients,
     required this.existingClients,
     required DateTime this._updatedAt,
+    this.updatedBy,
   });
 
   /// From a database row; see [Week._raw] — the timestamp is parsed lazily.
@@ -201,6 +202,7 @@ class ClientCount {
     required this.newClients,
     required this.existingClients,
     required String this._updatedAt,
+    this.updatedBy,
   });
 
   final int id;
@@ -212,6 +214,9 @@ class ClientCount {
   /// A [DateTime], or the stored ISO string until first read.
   final Object _updatedAt;
   DateTime get updatedAt => _asDateTime(_updatedAt);
+
+  /// Who entered the numbers last (unknown for older numbers).
+  final String? updatedBy;
 
   int get total => newClients + existingClients;
 
@@ -230,6 +235,7 @@ class ClientCount {
       newClients: newClients ?? this.newClients,
       existingClients: existingClients ?? this.existingClients,
       updatedAt: updatedAt ?? this.updatedAt,
+      updatedBy: updatedBy,
     );
   }
 
@@ -240,6 +246,7 @@ class ClientCount {
     'new_clients': newClients,
     'existing_clients': existingClients,
     'updated_at': updatedAt.toIso8601String(),
+    if (updatedBy != null) 'updated_by': updatedBy,
   };
 
   factory ClientCount.fromRow(Map<String, Object?> row) => ClientCount._raw(
@@ -249,6 +256,7 @@ class ClientCount {
     newClients: row['new_clients']! as int,
     existingClients: row['existing_clients']! as int,
     updatedAt: row['updated_at']! as String,
+    updatedBy: row['updated_by'] as String?,
   );
 }
 

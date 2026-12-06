@@ -9,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../design/app_theme.dart';
 import '../../services/todo_service.dart';
 import '../../state/app_state.dart';
+import '../../state/app_visibility.dart';
 import '../../state/mobile_navigation.dart';
 import 'todo_editor.dart' show todoDayLabel;
 import 'todo_send.dart' show canSendTodos;
@@ -193,12 +194,13 @@ class QuickTodoButton extends StatelessWidget {
   );
 }
 
-/// Once a day, at the time the person chose, offers to send what they
-/// finished to Daily reports. [show] puts the message up.
+/// Reminds the person when a to-do's time comes, and once a day, at the
+/// time they chose, offers to send what they finished to Daily reports.
+/// [show] puts a message up with one action.
 class TodoReminder {
   TodoReminder(this.ref, this.show);
   final WidgetRef ref;
-  final void Function(String text, VoidCallback onSend) show;
+  final void Function(String text, String action, VoidCallback onAction) show;
   Timer? _timer;
 
   void start() {
@@ -209,6 +211,44 @@ class TodoReminder {
   void stop() => _timer?.cancel();
 
   Future<void> check() async {
+    await _checkDue();
+    await _checkSend();
+  }
+
+  /// A to-do with a time: a message when that time comes (once).
+  Future<void> _checkDue() async {
+    if (!ref.read(availableAppTabsProvider).contains(AppTab.todo)) return;
+    // Minimised: kept until the window is back, so it isn't missed.
+    if (!ref.read(appVisibleProvider)) return;
+    final user = ref.read(currentUserProvider)?.id;
+    final key = 'todo_due_reminded_${user ?? 'device'}';
+    final prefs = await SharedPreferences.getInstance();
+    final reminded = prefs.getStringList(key) ?? const <String>[];
+    final due = dueReminders(
+      ref.read(todoListProvider),
+      reminded.toSet(),
+      now: todoClock(),
+    );
+    if (due.isEmpty) return;
+    final kept = [...reminded, for (final t in due) dueReminderId(t)];
+    await prefs.setStringList(
+      key,
+      kept.length > 100 ? kept.sublist(kept.length - 100) : kept,
+    );
+    final first = due.first;
+    show(
+      due.length == 1
+          ? 'It’s time: ${first.title}'
+          : 'It’s time: ${first.title}, and ${due.length - 1} more',
+      'Open',
+      () {
+        ref.read(appActionsProvider).selectTab(AppTab.todo);
+        ref.read(todoOpenRequestProvider.notifier).request(first.key);
+      },
+    );
+  }
+
+  Future<void> _checkSend() async {
     if (!canSendTodos(ref)) return;
     final minutes = ref.read(todoPrefsProvider).reminderMinutes;
     if (minutes == null) return;
@@ -233,7 +273,8 @@ class TodoReminder {
     await prefs.setString(key, stamp);
     show(
       'You finished ${ready.length} thing${ready.length == 1 ? '' : 's'} '
-      'today. Send ${ready.length == 1 ? 'it' : 'them'} to Daily reports?',
+          'today. Send ${ready.length == 1 ? 'it' : 'them'} to Daily reports?',
+      'Review',
       () {
         ref.read(appActionsProvider).selectTab(AppTab.todo);
         ref.read(todoSendRequestProvider.notifier).request();
