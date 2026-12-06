@@ -551,7 +551,7 @@ class _SearchResultsState extends ConsumerState<_SearchResults> {
         ?.copyWith(color: Dt.textMuted(Theme.of(context)));
     final results = _results;
     if (_error != null) return Text(describeReportError(_error!), style: muted);
-    if (results == null) return const LinearProgressIndicator();
+    if (results == null) return const Skeleton(lines: 4);
     return Column(
       key: const ValueKey('search-results'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1683,7 +1683,7 @@ class _TeamBoardState extends ConsumerState<_TeamBoard> {
         const SizedBox(height: 16),
         if (columns == null)
           _error == null
-              ? const LinearProgressIndicator()
+              ? const Skeleton(cards: 2, lines: 3)
               : const SizedBox.shrink()
         else
           TaskBoard(
@@ -1816,7 +1816,7 @@ class _TeamBoardState extends ConsumerState<_TeamBoard> {
         children: [
           ...head,
           const SizedBox(height: 16),
-          const LinearProgressIndicator(),
+          const Skeleton(lines: 5),
         ],
       );
     }

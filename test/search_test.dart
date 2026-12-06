@@ -6,6 +6,8 @@ import 'package:client_tracker/app.dart';
 import 'package:client_tracker/database/database.dart';
 import 'package:client_tracker/repositories/application_repository.dart';
 import 'package:client_tracker/services/search_text.dart';
+import 'package:client_tracker/services/students_service.dart';
+import 'package:client_tracker/state/mobile_navigation.dart';
 import 'package:client_tracker/state/app_state.dart';
 
 import 'test_helpers.dart';
@@ -86,7 +88,59 @@ void main() {
     // The client's card is open, over the page the search started on.
     expect(find.text("Siobhan O'Brien"), findsWidgets);
     expect(find.text('ECU'), findsWidgets);
-    expect(find.textContaining('Search clients, staff, weeks'), findsNothing);
+    expect(find.textContaining('Search clients, students'), findsNothing);
+  });
+
+  testWidgets('quick search finds a student in Student tracker', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1600, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final container = ProviderContainer(
+      overrides: [
+        databaseProvider.overrideWithValue(db),
+        sessionProvider.overrideWith(() => _As(UserRole.admin)),
+        availableAppTabsProvider.overrideWithValue(const [
+          AppTab.home,
+          AppTab.students,
+          AppTab.settings,
+        ]),
+      ],
+    );
+    addTearDown(container.dispose);
+    container
+        .read(studentsCacheProvider.notifier)
+        .put(
+          StudentsData.fromJson({
+            'version': 'v1',
+            'columns': const [],
+            'me': 7,
+            'sees_all': true,
+            'students': [
+              {'id': 'r1', 'n': 'Wanjiru Kamau', 's': 'Ongoing', 'c': 'Tina'},
+              {'id': 'r2', 'n': 'Peter Otieno', 's': 'On hold', 'c': 'Tina'},
+            ],
+          }),
+        );
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const ClientTrackerApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await openSearch(tester);
+    await tester.enterText(find.byType(TextField).last, 'kamau');
+    await tester.pumpAndSettle();
+    expect(find.text('STUDENTS'), findsOneWidget);
+    expect(find.text('Wanjiru Kamau'), findsOneWidget);
+    expect(find.text('Peter Otieno'), findsNothing);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    // The student's details are open.
+    expect(find.text('Wanjiru Kamau'), findsWidgets);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('keyboard search keeps the highlighted result visible', (
@@ -123,7 +177,7 @@ void main() {
     ApplicationRepository(db).importCsv(csv);
     await pumpAs(tester, UserRole.director);
     await openSearch(tester);
-    expect(find.textContaining('Search clients, staff, weeks'), findsOneWidget);
+    expect(find.textContaining('Search clients, students'), findsOneWidget);
     await tester.enterText(find.byType(TextField).last, 'otieno');
     await tester.pumpAndSettle();
     expect(find.text('Ben Otieno'), findsOneWidget);

@@ -97,6 +97,11 @@ void main() {
       find.textContaining('client_count_saved', findRichText: true),
       findsOneWidget,
     );
+    // Below How-tos in Help.
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('copy-diagnostic-log')),
+    );
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('copy-diagnostic-log')));
     await tester.pumpAndSettle();
     expect(copied, contains('S&A Hub diagnostics'));
@@ -132,6 +137,11 @@ void main() {
       ),
     );
     await tester.tap(find.text('Server jobs'));
+    await tester.pumpAndSettle();
+    // Below How-tos in Help.
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('copy-diagnostic-log')),
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('copy-diagnostic-log')));
     await tester.pumpAndSettle();

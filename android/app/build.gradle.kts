@@ -50,6 +50,11 @@ android {
         // flag during build.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        // Phones only (ARM). Libraries that bring their own emulator (x86)
+        // copies, such as text recognition, leave them out too.
+        ndk {
+            abiFilters += listOf("armeabi-v7a", "arm64-v8a")
+        }
     }
 
     signingConfigs {

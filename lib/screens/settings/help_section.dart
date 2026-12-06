@@ -1,0 +1,132 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../state/app_state.dart';
+import '../../state/mobile_navigation.dart';
+import '../../design/app_theme.dart';
+import '../../widgets/panels.dart';
+
+/// Short how-tos for each page, a few lines each.
+const pageHowTos = <AppTab, List<String>>{
+  AppTab.home: [
+    'The week at a glance: clients seen, who is seeing them, the latest updates and money in.',
+    'Pick a week in the header and every card moves to it.',
+  ],
+  AppTab.dailyReports: [
+    'Type a task in the add box and press Enter; it goes on Today’s list.',
+    'Drag finished work to In review (or use its ⋯ menu) to send it to the person who reviews your work.',
+    'Reviewers approve it or return it with a comment. On a phone, swipe a card right to approve, left to return.',
+    'Type @ and a name in a comment to tell that person. A task can repeat every week or month.',
+  ],
+  AppTab.todo: [
+    'Type and press Enter to add. Star what matters; tick it when done.',
+    'Give an item a time for a reminder (switch reminders off in Settings › Your account › Notifications).',
+    'Press T on any page to add a to-do without leaving it.',
+  ],
+  AppTab.week: [
+    'Enter new and existing clients for each person and day. Enter moves to the next box; Ctrl Z undoes the last number.',
+    'Start a new week with New week (or Ctrl N).',
+  ],
+  AppTab.revenue: [
+    'Add a payment with its amount and purpose. Paste a screenshot or payment message (Ctrl V) and it is read for you.',
+    'On an Android phone, share a payment screenshot or M-Pesa message to S&A Hub.',
+    'All lists every payment; Insights shows the trends.',
+  ],
+  AppTab.applications: [
+    'Search and filter by status, country or person; save a filter you use often.',
+    'Open an application for its details, its timeline and the student’s other applications.',
+    'Applications are read from Airtable.',
+  ],
+  AppTab.students: [
+    'Everyone in the Student tracker you may see, read from Airtable.',
+    'Table, Workload (students per contact person) and Check data (likely mistakes) are along the top.',
+  ],
+  AppTab.history: [
+    'Every week by month, with each month’s total. Open a week to see or correct it.',
+  ],
+  AppTab.staff: ['Each person’s record and this week at a glance.'],
+  AppTab.reports: [
+    'Choose Day, Week, Month, Year or your own dates with Custom.',
+    'Hover over a chart (or press and hold on a phone) to see its numbers.',
+  ],
+  AppTab.aiSummary: [
+    'A written summary of each day’s figures.',
+    'Admins and managers can ask a question about the totals; answers never name anyone.',
+  ],
+  AppTab.news: [
+    'Study and visa news by country. Save an article, or add it to your to-do or a Daily reports task.',
+  ],
+  AppTab.settings: [
+    'Your account, notifications, text size and theme, the bottom bar on phones, backups and help.',
+    'Search Settings with the box at the top.',
+  ],
+};
+
+/// Settings › Help › How-tos: the pages this person can open.
+class HowTosSection extends ConsumerWidget {
+  const HowTosSection({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final tabs = ref.watch(availableAppTabsProvider);
+    final theme = Theme.of(context);
+    final c = context.clarity;
+    return AppPanel(
+      title: 'How-tos',
+      subtitle:
+          'A few lines on each page. Press ? on a computer for shortcuts.',
+      // The rows' own Material, so opening one shows on the panel.
+      child: Material(
+        type: MaterialType.transparency,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Column(
+            children: [
+              for (final tab in tabs)
+                if (pageHowTos[tab] case final lines?)
+                  Theme(
+                    // No lines above and below an opened page.
+                    data: theme.copyWith(dividerColor: Colors.transparent),
+                    child: ExpansionTile(
+                      key: ValueKey('help-${tab.name}'),
+                      leading: Icon(tab.icon, size: 20, color: c.textSecondary),
+                      title: Text(tab.label),
+                      childrenPadding: const EdgeInsets.fromLTRB(56, 0, 20, 12),
+                      expandedCrossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        for (final line in lines)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 6),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Padding(
+                                  padding: const EdgeInsets.only(
+                                    top: 7,
+                                    right: 10,
+                                  ),
+                                  child: MeaningDot(c.accent),
+                                ),
+                                Expanded(
+                                  child: Text(
+                                    line,
+                                    style: theme.textTheme.bodyMedium,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Keywords for Settings' search: every word of every how-to.
+String get howToKeywords =>
+    'help how to guide ${pageHowTos.values.expand((l) => l).join(' ').toLowerCase()}';

@@ -1,0 +1,216 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import '../design/app_theme.dart';
+import '../services/airtable_sync_service.dart';
+import '../services/auto_backup.dart';
+import '../services/update_check.dart';
+import '../state/app_state.dart';
+import '../state/cloud_sync.dart';
+import 'clarity.dart';
+import 'motion.dart';
+
+/// Something that needs attention, said in one line above the page.
+class Attention {
+  const Attention({
+    required this.id,
+    required this.icon,
+    required this.tone,
+    required this.text,
+    this.action,
+    this.onAction,
+    this.onDismiss,
+  });
+
+  final String id;
+  final IconData icon;
+  final PillTone tone;
+  final String text;
+  final String? action;
+  final void Function(BuildContext context, WidgetRef ref)? onAction;
+  final void Function(WidgetRef ref)? onDismiss;
+}
+
+/// Where a line's "Open settings" goes: the Settings category with [id].
+final settingsCategoryRequestProvider =
+    NotifierProvider<SettingsCategoryRequest, String?>(
+      SettingsCategoryRequest.new,
+    );
+
+class SettingsCategoryRequest extends Notifier<String?> {
+  @override
+  String? build() => null;
+
+  void open(String id) => state = id;
+  void done() => state = null;
+}
+
+void _openSettings(WidgetRef ref, String category) {
+  ref.read(settingsCategoryRequestProvider.notifier).open(category);
+  ref.read(navTabProvider.notifier).set(AppTab.settings);
+}
+
+/// Backups older than this are worth a word (they're saved daily while
+/// the app is used).
+const backupStaleAfter = Duration(days: 3);
+
+/// What needs attention now, most important first: the start-up health
+/// check (sign-in and sync, Airtable, backups), being offline, and a new
+/// version. Empty when all is well, which is most of the time.
+final attentionProvider = Provider<List<Attention>>((ref) {
+  final sync = ref.watch(cloudSyncProvider);
+  final update = ref.watch(updateCheckProvider);
+  final admin = ref.watch(isAdminProvider);
+  final backups = ref.watch(autoBackupProvider);
+  final airtable = admin ? ref.watch(airtableStatusProvider).value : null;
+  final when = DateFormat('d MMM, HH:mm');
+  return [
+    if (sync.phase == SyncPhase.error)
+      Attention(
+        id: 'sync-error',
+        icon: Icons.error_outline,
+        tone: PillTone.negative,
+        text: sync.message ?? 'Something went wrong syncing with the team.',
+        action: 'Open settings',
+        onAction: (_, ref) => _openSettings(ref, 'data'),
+      ),
+    if (sync.phase == SyncPhase.offline)
+      Attention(
+        id: 'offline',
+        icon: Icons.cloud_off_outlined,
+        tone: PillTone.warning,
+        text: sync.pending > 0
+            ? 'You’re offline. ${sync.pending == 1 ? '1 change is' : '${sync.pending} changes are'} saved here and will sync when you’re back online.'
+            : 'You’re offline. Changes are saved here and will sync when you’re back online.',
+        action: 'Try again',
+        onAction: (_, ref) => ref.read(cloudSyncProvider.notifier).syncNow(),
+      ),
+    if (sync.phase == SyncPhase.live && sync.heldBack > 0)
+      Attention(
+        id: 'held-back',
+        icon: Icons.cloud_upload_outlined,
+        tone: PillTone.warning,
+        text:
+            'The online database didn’t accept ${sync.heldBack == 1 ? 'one change' : '${sync.heldBack} changes'} from this device.',
+        action: 'Open settings',
+        onAction: (_, ref) => _openSettings(ref, 'data'),
+      ),
+    if (airtable != null && airtable.enabled && airtable.failing)
+      Attention(
+        id: 'airtable',
+        icon: Icons.sync_problem_outlined,
+        tone: PillTone.warning,
+        text: airtable.lastErrorAt == null
+            ? 'Applications couldn’t be read from Airtable.'
+            : 'Applications couldn’t be read from Airtable since ${when.format(airtable.lastErrorAt!)}.',
+        action: 'Open settings',
+        onAction: (_, ref) => _openSettings(ref, 'connections'),
+      ),
+    if (backups.enabled &&
+        backups.loaded &&
+        backups.last != null &&
+        DateTime.now().difference(backups.last!) > backupStaleAfter)
+      Attention(
+        id: 'backup',
+        icon: Icons.backup_outlined,
+        tone: PillTone.warning,
+        text:
+            'The last automatic backup on this device was ${when.format(backups.last!)}.',
+        action: 'Open settings',
+        onAction: (_, ref) => _openSettings(ref, 'data'),
+      ),
+    if (update != null)
+      Attention(
+        id: 'update',
+        icon: Icons.system_update_alt,
+        tone: PillTone.positive,
+        text: 'S&A Hub ${update.version} is available.',
+        action: 'Download',
+        onAction: (_, _) =>
+            launchUrl(update.download, mode: LaunchMode.externalApplication),
+        onDismiss: (ref) => ref.read(updateCheckProvider.notifier).later(),
+      ),
+  ];
+});
+
+/// One line above the page when something needs attention; nothing
+/// otherwise.
+class AttentionLine extends ConsumerWidget {
+  const AttentionLine({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final all = ref.watch(attentionProvider);
+    final theme = Theme.of(context);
+    final c = context.clarity;
+    return AnimatedSize(
+      duration: Motion.of(context, const Duration(milliseconds: 180)),
+      alignment: Alignment.topCenter,
+      child: all.isEmpty
+          ? const SizedBox(width: double.infinity)
+          : _line(context, ref, all.first, all.length - 1, theme, c),
+    );
+  }
+
+  Widget _line(
+    BuildContext context,
+    WidgetRef ref,
+    Attention a,
+    int more,
+    ThemeData theme,
+    Clarity c,
+  ) {
+    final (fg, bg) = switch (a.tone) {
+      PillTone.negative => (c.negativeFg, c.negativeFg.withValues(alpha: .10)),
+      PillTone.warning => (c.warningFg, c.warningBg),
+      PillTone.positive => (c.positiveFg, c.positiveBg),
+      _ => (c.neutralFg, c.neutralBg),
+    };
+    return Semantics(
+      container: true,
+      liveRegion: true,
+      child: Container(
+        key: ValueKey('attention-${a.id}'),
+        width: double.infinity,
+        color: bg,
+        padding: const EdgeInsets.fromLTRB(14, 6, 6, 6),
+        child: Row(
+          children: [
+            Icon(a.icon, size: 18, color: fg),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                more > 0 ? '${a.text}  (+$more more)' : a.text,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.bodySmall?.copyWith(color: c.text),
+              ),
+            ),
+            if (a.action != null)
+              TextButton(
+                key: ValueKey('attention-action-${a.id}'),
+                style: TextButton.styleFrom(
+                  foregroundColor: fg,
+                  visualDensity: VisualDensity.compact,
+                ),
+                onPressed: () => a.onAction?.call(context, ref),
+                child: Text(a.action!),
+              ),
+            if (a.onDismiss != null)
+              IconButton(
+                key: ValueKey('attention-dismiss-${a.id}'),
+                tooltip: 'Not now',
+                visualDensity: VisualDensity.compact,
+                iconSize: 18,
+                color: fg,
+                onPressed: () => a.onDismiss!(ref),
+                icon: const Icon(Icons.close),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}

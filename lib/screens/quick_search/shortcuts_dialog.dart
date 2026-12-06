@@ -11,7 +11,10 @@ Future<void> showShortcutsDialog(BuildContext context) => showAppDialog<void>(
 );
 
 const _shortcuts = <(String, String)>[
-  ('Ctrl K', 'Search: clients, staff, weeks, payments and pages'),
+  (
+    'Ctrl K',
+    'Search: clients, students, tasks, staff, weeks, payments and pages',
+  ),
   ('Ctrl 1 – 7', 'Open the pages in the menu, top to bottom'),
   ('/', 'Quick search · Daily reports: search tasks'),
   (
@@ -45,6 +48,8 @@ class _ShortcutsDialog extends StatelessWidget {
     final scheme = theme.colorScheme;
     return AlertDialog(
       title: const Text('Keyboard shortcuts'),
+      // A short window: the list scrolls rather than being cut off.
+      scrollable: true,
       content: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 420),
         child: Column(

@@ -4,7 +4,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'dart:async';
+
 import '../../design/app_theme.dart';
+import '../../services/daily_reports_service.dart';
+import '../../services/students_service.dart';
+import '../daily_reports/task_detail.dart' show showReportDetails;
+import '../students/students_screen.dart' show showStudentDetails;
 import '../../state/app_state.dart';
 import '../../state/mobile_navigation.dart';
 import '../../widgets/week_label.dart';
@@ -19,7 +25,8 @@ import '../applications/applications_screen.dart' show showApplicationDetails;
 import '../reports/reports_screen.dart' show showStaffProfile;
 
 /// Opens the Ctrl+K quick search: find a client (and open their card), a
-/// staff member's record, a week, a payment or a page.
+/// student, a Daily reports task, a staff member's record, a week, a
+/// payment or a page.
 Future<void> showQuickSearch(BuildContext context) => showAppDialog<void>(
   context: context,
   barrierColor: Colors.black54,
@@ -57,8 +64,56 @@ class _QuickSearchDialogState extends ConsumerState<_QuickSearchDialog> {
   final _rowKeys = <int, GlobalKey>{};
   int _highlight = 0;
 
+  /// Daily reports tasks found online for [_tasksFor] (asked a moment
+  /// after typing stops).
+  List<ActivityReport> _tasks = const [];
+  String _tasksFor = '';
+  Timer? _taskTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    // Students are found in the list read for the Student tracker; read
+    // it now if this person may see it and it isn't here yet.
+    if (ref.read(studentsCacheProvider) == null &&
+        ref.read(availableAppTabsProvider).contains(AppTab.students)) {
+      ref
+          .read(studentsProvider)
+          .read()
+          .then((data) {
+            if (mounted) ref.read(studentsCacheProvider.notifier).put(data);
+          })
+          .catchError((_) {});
+    }
+  }
+
+  void _findTasks(String raw) {
+    _taskTimer?.cancel();
+    final q = raw.trim();
+    if (q.length < 3 ||
+        !ref.read(availableAppTabsProvider).contains(AppTab.dailyReports)) {
+      if (_tasks.isNotEmpty) setState(() => _tasks = const []);
+      return;
+    }
+    _taskTimer = Timer(const Duration(milliseconds: 350), () async {
+      try {
+        final found = await ref
+            .read(dailyReportsProvider)
+            .list(ReportFilter(search: q, limit: 5));
+        if (!mounted || _controller.text.trim() != q) return;
+        setState(() {
+          _tasks = found;
+          _tasksFor = q;
+        });
+      } catch (_) {
+        // Offline: tasks are left out of the results.
+      }
+    });
+  }
+
   @override
   void dispose() {
+    _taskTimer?.cancel();
     _controller.dispose();
     _scroll.dispose();
     super.dispose();
@@ -111,6 +166,52 @@ class _QuickSearchDialogState extends ConsumerState<_QuickSearchDialog> {
               if (a.assignee.isNotEmpty) a.assignee,
             ].join(' · '),
             run: (context, ref) => showApplicationDetails(context, ref, a),
+          ),
+        );
+      }
+    }
+
+    if (!search.isEmpty && may(AppTab.students)) {
+      final data = ref.watch(studentsCacheProvider);
+      if (data != null) {
+        final found =
+            data.students.where((s) => search.matchesAny([s.name])).toList()
+              ..sort((x, y) => x.name.compareTo(y.name));
+        for (final s in found.take(6)) {
+          results.add(
+            _Result(
+              group: 'Students',
+              icon: Icons.person_search_outlined,
+              title: s.name,
+              subtitle: s.status.isEmpty ? 'Student tracker' : s.status,
+              run: (context, _) => showStudentDetails(context, s, data),
+            ),
+          );
+        }
+      }
+    }
+
+    if (_tasksFor.isNotEmpty &&
+        rawQuery.trim() == _tasksFor &&
+        may(AppTab.dailyReports)) {
+      for (final t in _tasks) {
+        results.add(
+          _Result(
+            group: 'Tasks',
+            icon: Icons.task_alt,
+            title: t.description,
+            subtitle: [
+              if (t.userName.isNotEmpty) t.userName,
+              '#${t.id}',
+            ].join(' · '),
+            run: (context, ref) async {
+              final service = ref.read(dailyReportsProvider);
+              final meta =
+                  ref.read(reportStartProvider)?.meta ?? await service.meta();
+              if (context.mounted) {
+                await showReportDetails(context, meta: meta, report: t);
+              }
+            },
           ),
         );
       }
@@ -315,12 +416,14 @@ class _QuickSearchDialogState extends ConsumerState<_QuickSearchDialog> {
                 child: TextField(
                   controller: _controller,
                   autofocus: true,
-                  onChanged: (_) {
+                  onChanged: (text) {
                     setState(() => _highlight = 0);
                     if (_scroll.hasClients) _scroll.jumpTo(0);
+                    _findTasks(text);
                   },
                   decoration: const InputDecoration(
-                    hintText: 'Search clients, staff, weeks (28/09), payments…',
+                    hintText:
+                        'Search clients, students, tasks, staff, payments…',
                     prefixIcon: Icon(Icons.search, size: 18),
                     isDense: true,
                   ),

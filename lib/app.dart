@@ -27,7 +27,9 @@ import 'screens/settings/settings_screen.dart';
 import 'screens/todo/quick_todo.dart';
 import 'screens/todo/todo_screen.dart';
 import 'services/ai_summary_service.dart' show aiSummariesProvider;
+import 'services/desktop_alerts.dart';
 import 'services/todo_service.dart';
+import 'widgets/attention_line.dart';
 import 'screens/staff_management/staff_management_screen.dart';
 import 'screens/weekly_tracker/new_week_dialog.dart';
 import 'screens/weekly_tracker/weekly_tracker_screen.dart';
@@ -163,6 +165,8 @@ class _HomeShellState extends ConsumerState<HomeShell> {
         _today = now;
         ref.read(dataVersionProvider.notifier).bump();
         ref.read(autoBackupProvider.notifier).ensureToday();
+        // Windows: today's overdue offer letters, once.
+        ref.read(desktopAlertsProvider.notifier).checkOffers();
       }
     });
     ref.listenManual(appVisibleProvider, (before, visible) {
@@ -186,6 +190,8 @@ class _HomeShellState extends ConsumerState<HomeShell> {
       });
       // Share → S&A Hub (phones): payment photos or an M-Pesa SMS.
       listenForShares(_onShared);
+      // Windows notifications (tasks, mentions, overdue offers).
+      ref.read(desktopAlertsProvider);
       _checkKeptSignIn();
     });
   }
@@ -779,6 +785,8 @@ class _HomeShellState extends ConsumerState<HomeShell> {
             children: [
               const _MobileTopBar(),
               Divider(height: 1, color: context.clarity.border),
+              // Offline, a new version, or a health problem: one line.
+              const AttentionLine(),
               Expanded(child: content),
             ],
           ),
@@ -875,7 +883,14 @@ class _HomeShellState extends ConsumerState<HomeShell> {
                     borderRadius: BorderRadius.circular(Dt.rMd + 2),
                     border: Border.all(color: c.border),
                   ),
-                  child: RepaintBoundary(child: content),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      // Offline, a new version, or a health problem.
+                      const AttentionLine(),
+                      Expanded(child: RepaintBoundary(child: content)),
+                    ],
+                  ),
                 ),
               ),
             ),

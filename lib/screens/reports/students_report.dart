@@ -79,7 +79,7 @@ class _StudentsReport extends ConsumerWidget {
       child: history.when(
         loading: () => const Padding(
           padding: EdgeInsets.all(20),
-          child: LinearProgressIndicator(minHeight: 2),
+          child: Skeleton(lines: 4),
         ),
         error: (_, _) =>
             const _Note('Couldn’t load the history. Check the internet.'),

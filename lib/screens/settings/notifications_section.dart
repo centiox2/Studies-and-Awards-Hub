@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../design/app_theme.dart';
 import '../../services/account_services.dart';
+import '../../services/desktop_alerts.dart';
 import '../../state/app_state.dart';
 import '../../state/mobile_navigation.dart';
 import '../../widgets/panels.dart';
@@ -153,6 +154,28 @@ class _NotificationsSectionState extends ConsumerState<NotificationsSection> {
                     () => v
                         ? prefs.remove(todoRemindersPref)
                         : prefs.set(todoRemindersPref, 'off'),
+                  ),
+                ),
+              ],
+              // Windows: the same, in the corner of the screen.
+              if (ref.watch(desktopToasterProvider).value != null) ...[
+                const Divider(height: 24),
+                SwitchListTile(
+                  key: const ValueKey('notify-desktop'),
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Windows notifications'),
+                  subtitle: Text(
+                    'Tasks given to you or returned, @mentions, to-dos whose '
+                    'time has come and your overdue offer letters, even while '
+                    'S&A Hub is minimised. On this computer.',
+                    style: muted,
+                  ),
+                  value: desktopAlertsOn(prefs),
+                  onChanged: (v) => setState(
+                    () => v
+                        ? prefs.remove(desktopAlertsPref)
+                        : prefs.set(desktopAlertsPref, 'off'),
                   ),
                 ),
               ],
