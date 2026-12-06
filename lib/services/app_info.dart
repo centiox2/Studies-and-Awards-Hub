@@ -7,7 +7,7 @@ import 'package:flutter/foundation.dart'
 /// pubspec.yaml (a test checks), so Settings, the "What's new" window and
 /// the installers all say the same.
 abstract final class AppInfo {
-  static const version = '2.5.0';
+  static const version = '2.6.0';
 
   /// Show "What's new" after an update (the real app only; tests leave it
   /// off so it never covers the screen under test).
@@ -39,6 +39,13 @@ abstract final class AppInfo {
 
   /// Newest first.
   static const releases = <Release>[
+    Release('2.6.0', 'December 2026', [
+      'Settings is regrouped: Your account and Appearance; People, Business, Connections and Data for admins; and Help. On a computer the list stays beside you as you scroll; on a phone it opens as a menu with a way back.',
+      'Search settings: type a word like password, backup or target to jump straight to it.',
+      'People: tap someone to edit them, filter to who hasn’t signed in yet or who is switched off, and give everyone who hasn’t signed in their first password in one go, all shown together to pass on.',
+      'Business: the daily target, currency and payment purposes save together with one button, and purposes are added and removed one at a time.',
+      'Smaller fixes: a head must have a department, AI summary access is a compact list with readable roles, and Excel import and export sit together in Data.',
+    ]),
     Release('2.5.0', 'December 2026', [
       'Departments are yours to set up: add your own in Settings, Team, then choose who is in each one and who heads it, from the department itself.',
       'Each department lists its people; anyone not in one is listed apart, one tap to place them.',
