@@ -7,11 +7,13 @@ import '../../design/app_theme.dart';
 import '../../state/app_state.dart';
 import 'report_ui.dart';
 
-/// The columns of the board, left to right: on your list (whatever its
-/// status: To do, Doing or Blocked, shown and changed on the card), sent
-/// for review, and approved.
+/// The columns a board can have, left to right. Your own board has To do
+/// (whatever its status: To do, Doing or Blocked, shown and changed on the
+/// card), In review and Approved; the team board adds Blocked, so the
+/// people who review see what's stuck at a glance.
 enum BoardColumn {
   toDo('To do', Icons.radio_button_unchecked),
+  blocked('Blocked', Icons.block),
   review('In review', Icons.hourglass_top),
   approved('Approved', Icons.check_circle);
 
@@ -19,30 +21,37 @@ enum BoardColumn {
   final String label;
   final IconData icon;
 
+  /// "Needs review" on the team board: it's waiting for the reviewer.
+  String labelOn({required bool team}) =>
+      team && this == review ? 'Needs review' : label;
+
   Color color(ThemeData theme) {
     final c = Clarity.of(theme);
     return switch (this) {
       toDo => c.textMuted,
+      blocked => negativeTag(theme).fg,
       review => c.warningFg,
       approved => c.positiveFg,
     };
   }
 }
 
-/// Which column [t] is in: returned work is back on the to-do list;
-/// work sent for review is "In review"; approved work, "Approved".
-BoardColumn boardColumnOf(ActivityReport t) {
+/// Which column [t] is in: returned work is back under To do; work sent
+/// for review is In review; approved work, Approved. On the team board,
+/// blocked work has its own column.
+BoardColumn boardColumnOf(ActivityReport t, {bool team = false}) {
   if (t.review == ReviewState.returned) return BoardColumn.toDo;
   if (t.review == ReviewState.approved) return BoardColumn.approved;
   if (t.isSubmitted || t.status == ReportStatus.done) {
     return BoardColumn.review;
   }
+  if (team && t.status == ReportStatus.blocked) return BoardColumn.blocked;
   return BoardColumn.toDo;
 }
 
-/// Whether [t] may be dragged to [to]: from the list onto "In review" to
-/// send it (or send returned work again), and from "In review" back onto
-/// the list to take it back. Approving is the reviewer's.
+/// Your board: whether [t] may be dragged to [to]. From the list onto In
+/// review to send it (or send returned work again), and from In review
+/// back onto the list to take it back. Approving is the reviewer's.
 bool canMoveOnBoard(ActivityReport t, BoardColumn to) {
   if (t.pending) return false;
   final from = boardColumnOf(t);
@@ -55,10 +64,28 @@ bool canMoveOnBoard(ActivityReport t, BoardColumn to) {
   return false;
 }
 
-/// Your tasks as a board: a column per stage with its count, each task a
-/// card with its number, urgency, status, title and labels (due date, who
-/// assigned it, comments). Drag a card onto "In review" to send it, or
-/// back onto "To do" to take it back.
+/// The team board: work waiting for review that this person may review
+/// can go onto Approved (approve it) or back onto To do (return it, with
+/// a comment). Everything else is its owner's to move.
+bool canMoveOnTeamBoard(
+  ActivityReport t,
+  BoardColumn to, {
+  required bool reviewable,
+}) =>
+    reviewable &&
+    !t.pending &&
+    t.review == ReviewState.submitted &&
+    (to == BoardColumn.approved || to == BoardColumn.toDo);
+
+/// Tasks as a board: a column per stage with its count, each task a card
+/// with its number, urgency, status, title and labels (due date, who
+/// assigned it, comments). Side by side on wide screens (scrolling
+/// sideways when they don't fit), one above the other on a phone.
+///
+/// Your board ([team] false): drag a card onto In review to send it, or
+/// back onto To do to take it back. The team board: each card says whose
+/// it is, and work waiting for review has Approve and Return on it (or
+/// drag it onto Approved, or back onto To do).
 class TaskBoard extends StatefulWidget {
   const TaskBoard({
     super.key,
@@ -66,25 +93,71 @@ class TaskBoard extends StatefulWidget {
     required this.meta,
     required this.onOpen,
     required this.onMove,
-    required this.onAdd,
-    required this.onStatus,
+    this.order = myBoard,
+    this.team = false,
+    this.canMove = canMoveOnBoard,
+    this.onAdd,
+    this.addLabel = 'New task',
+    this.onStatus,
+    this.onDone,
     this.onTakeBack,
+    this.canReview,
+    this.onApprove,
+    this.onReturn,
+    this.busy = const {},
+    this.headerActions = const {},
   });
 
+  static const myBoard = [
+    BoardColumn.toDo,
+    BoardColumn.review,
+    BoardColumn.approved,
+  ];
+  static const teamBoard = [
+    BoardColumn.toDo,
+    BoardColumn.blocked,
+    BoardColumn.review,
+    BoardColumn.approved,
+  ];
+
   final Map<BoardColumn, List<ActivityReport>> columns;
+  final List<BoardColumn> order;
+  final bool team;
   final ReportsMeta meta;
   final ValueChanged<ActivityReport> onOpen;
   final void Function(ActivityReport task, BoardColumn to) onMove;
-  final VoidCallback onAdd;
+  final bool Function(ActivityReport task, BoardColumn to) canMove;
+
+  /// The + on the To do column ("New task", or "Assign a task").
+  final VoidCallback? onAdd;
+  final String addLabel;
 
   /// Changes an open task's status from its card (To do, Doing, Blocked).
-  final void Function(ActivityReport task, ReportStatus status) onStatus;
+  final void Function(ActivityReport task, ReportStatus status)? onStatus;
+
+  /// Marks a task on the list done (sends it for review) in one tap, from
+  /// the circle on its card.
+  final ValueChanged<ActivityReport>? onDone;
 
   /// Takes work sent for review back onto the list.
   final ValueChanged<ActivityReport>? onTakeBack;
 
+  /// Whether this person may approve or return [task].
+  final bool Function(ActivityReport task)? canReview;
+  final ValueChanged<ActivityReport>? onApprove;
+  final ValueChanged<ActivityReport>? onReturn;
+
+  /// Tasks being approved or returned right now (their buttons wait).
+  final Set<int> busy;
+
+  /// Beside a column's name, e.g. "Approve all".
+  final Map<BoardColumn, Widget> headerActions;
+
   /// Narrower than this, the columns scroll sideways instead of shrinking.
   static const columnMin = 228.0;
+
+  /// Narrower than this (a phone), the columns sit one above the other.
+  static const stackBelow = 600.0;
 
   @override
   State<TaskBoard> createState() => _TaskBoardState();
@@ -101,13 +174,57 @@ class _TaskBoardState extends State<TaskBoard> {
     super.dispose();
   }
 
+  Widget _column(BoardColumn col, double cardWidth) {
+    final w = widget;
+    return _Column(
+      column: col,
+      team: w.team,
+      tasks: w.columns[col] ?? const [],
+      meta: w.meta,
+      cardWidth: cardWidth,
+      canMove: w.canMove,
+      moves: w.order,
+      onOpen: w.onOpen,
+      onMove: w.onMove,
+      onStatus: w.onStatus,
+      onDone: w.onDone,
+      onTakeBack: w.onTakeBack,
+      canReview: w.canReview,
+      onApprove: w.onApprove,
+      onReturn: w.onReturn,
+      busy: w.busy,
+      headerAction: w.headerActions[col],
+      onAdd: col == BoardColumn.toDo ? w.onAdd : null,
+      addLabel: w.addLabel,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final columns = widget.columns;
+    final order = widget.order;
     return LayoutBuilder(
       builder: (context, box) {
         const gap = 12.0;
-        final n = BoardColumn.values.length;
+        // A phone: one column above the other, each the full width. On
+        // the team board, what's waiting for review comes first.
+        if (box.maxWidth < TaskBoard.stackBelow) {
+          final stacked = widget.team && order.contains(BoardColumn.review)
+              ? [
+                  BoardColumn.review,
+                  ...order.where((c) => c != BoardColumn.review),
+                ]
+              : order;
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final col in stacked) ...[
+                if (col != stacked.first) const SizedBox(height: gap),
+                _column(col, box.maxWidth - 16),
+              ],
+            ],
+          );
+        }
+        final n = order.length;
         final fits = (box.maxWidth - gap * (n - 1)) / n >= TaskBoard.columnMin;
         final width = fits
             ? (box.maxWidth - gap * (n - 1)) / n
@@ -116,22 +233,9 @@ class _TaskBoardState extends State<TaskBoard> {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              for (final col in BoardColumn.values) ...[
-                if (col != BoardColumn.values.first) const SizedBox(width: gap),
-                SizedBox(
-                  width: width,
-                  child: _Column(
-                    column: col,
-                    tasks: columns[col] ?? const [],
-                    meta: widget.meta,
-                    cardWidth: width - 16,
-                    onOpen: widget.onOpen,
-                    onMove: widget.onMove,
-                    onStatus: widget.onStatus,
-                    onTakeBack: widget.onTakeBack,
-                    onAdd: col == BoardColumn.toDo ? widget.onAdd : null,
-                  ),
-                ),
+              for (final col in order) ...[
+                if (col != order.first) const SizedBox(width: gap),
+                SizedBox(width: width, child: _column(col, width - 16)),
               ],
             ],
           ),
@@ -157,25 +261,57 @@ class _TaskBoardState extends State<TaskBoard> {
 class _Column extends StatelessWidget {
   const _Column({
     required this.column,
+    required this.team,
     required this.tasks,
     required this.meta,
     required this.cardWidth,
+    required this.canMove,
+    required this.moves,
     required this.onOpen,
     required this.onMove,
-    required this.onStatus,
+    required this.busy,
+    required this.addLabel,
+    this.onStatus,
+    this.onDone,
     this.onTakeBack,
+    this.canReview,
+    this.onApprove,
+    this.onReturn,
+    this.headerAction,
     this.onAdd,
   });
 
   final BoardColumn column;
+  final bool team;
   final List<ActivityReport> tasks;
   final ReportsMeta meta;
   final double cardWidth;
+  final bool Function(ActivityReport task, BoardColumn to) canMove;
+
+  /// The board's columns: where a card could go.
+  final List<BoardColumn> moves;
   final ValueChanged<ActivityReport> onOpen;
   final void Function(ActivityReport task, BoardColumn to) onMove;
-  final void Function(ActivityReport task, ReportStatus status) onStatus;
+  final void Function(ActivityReport task, ReportStatus status)? onStatus;
+  final ValueChanged<ActivityReport>? onDone;
   final ValueChanged<ActivityReport>? onTakeBack;
+  final bool Function(ActivityReport task)? canReview;
+  final ValueChanged<ActivityReport>? onApprove;
+  final ValueChanged<ActivityReport>? onReturn;
+  final Set<int> busy;
+  final Widget? headerAction;
   final VoidCallback? onAdd;
+  final String addLabel;
+
+  String get _empty => switch (column) {
+    BoardColumn.toDo => team ? 'Nobody has open work.' : 'Nothing to do.',
+    BoardColumn.blocked => 'Nothing blocked.',
+    BoardColumn.review =>
+      team
+          ? 'Nothing waiting for review.'
+          : 'Drag finished work here to send it for review.',
+    BoardColumn.approved => 'Nothing approved in the last 7 days.',
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -186,7 +322,9 @@ class _Column extends StatelessWidget {
       fontWeight: FontWeight.w600,
     );
     return DragTarget<ActivityReport>(
-      onWillAcceptWithDetails: (d) => canMoveOnBoard(d.data, column),
+      onWillAcceptWithDetails: (d) =>
+          boardColumnOf(d.data, team: team) != column &&
+          canMove(d.data, column),
       onAcceptWithDetails: (d) => onMove(d.data, column),
       builder: (context, candidates, _) {
         final hovering = candidates.isNotEmpty;
@@ -206,21 +344,21 @@ class _Column extends StatelessWidget {
                 header: true,
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(6, 0, 0, 8),
-                  // The same height with or without the + button.
+                  // The same height with or without a button.
                   child: SizedBox(
                     height: 32,
                     child: Row(
                       children: [
                         Icon(column.icon, size: 16, color: column.color(theme)),
                         const SizedBox(width: 8),
-                        // The name and count take the room; the + button
-                        // sits at the far end.
+                        // The name and count take the room; a button sits
+                        // at the far end.
                         Expanded(
                           child: Row(
                             children: [
                               Flexible(
                                 child: Text(
-                                  column.label,
+                                  column.labelOn(team: team),
                                   style: title,
                                   overflow: TextOverflow.ellipsis,
                                 ),
@@ -233,10 +371,11 @@ class _Column extends StatelessWidget {
                             ],
                           ),
                         ),
+                        ?headerAction,
                         if (onAdd != null)
                           IconButton(
                             key: const ValueKey('board-add'),
-                            tooltip: 'Add a task',
+                            tooltip: addLabel,
                             padding: EdgeInsets.zero,
                             constraints: const BoxConstraints.tightFor(
                               width: 32,
@@ -271,38 +410,14 @@ class _Column extends StatelessWidget {
                   index: i,
                   child: Padding(
                     padding: const EdgeInsets.only(bottom: 8),
-                    child: _draggable(
-                      t,
-                      _Card(
-                        task: t,
-                        column: column,
-                        meta: meta,
-                        onTap: () => onOpen(t),
-                        onStatus: (s) => onStatus(t, s),
-                        menu: _CardMenu(
-                          task: t,
-                          onOpen: () => onOpen(t),
-                          onMove: (to) => onMove(t, to),
-                          onTakeBack: onTakeBack == null
-                              ? null
-                              : () => onTakeBack!(t),
-                        ),
-                      ),
-                    ),
+                    child: _draggable(t, _card(t)),
                   ),
                 ),
               if (tasks.isEmpty)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(6, 4, 6, 8),
                   child: Text(
-                    switch (column) {
-                      BoardColumn.toDo => 'Nothing to do.',
-                      BoardColumn.review =>
-                        'Drag finished work here to send '
-                            'it for review.',
-                      BoardColumn.approved =>
-                        'Nothing approved in the last 7 days.',
-                    },
+                    _empty,
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: c.textMuted,
                     ),
@@ -315,7 +430,7 @@ class _Column extends StatelessWidget {
                     key: const ValueKey('board-new-task'),
                     onPressed: onAdd,
                     icon: const Icon(Icons.add, size: 16),
-                    label: const Text('New task'),
+                    label: Text(addLabel),
                   ),
                 ),
             ],
@@ -325,11 +440,53 @@ class _Column extends StatelessWidget {
     );
   }
 
-  /// What can move can be picked up: open work (to send it) and work in
-  /// review (to take it back). A long press on touch screens, so a swipe
-  /// still scrolls the page.
+  Widget _card(ActivityReport t) {
+    final reviewable =
+        column == BoardColumn.review &&
+        !t.pending &&
+        t.review == ReviewState.submitted &&
+        (canReview?.call(t) ?? false);
+    return _Card(
+      task: t,
+      column: column,
+      team: team,
+      meta: meta,
+      busy: busy.contains(t.id),
+      onTap: () => onOpen(t),
+      onStatus: onStatus == null ? null : (s) => onStatus!(t, s),
+      onDone:
+          onDone != null &&
+              !team &&
+              column == BoardColumn.toDo &&
+              !(t.pending && t.isSubmitted)
+          ? () => onDone!(t)
+          : null,
+      onApprove: reviewable && onApprove != null ? () => onApprove!(t) : null,
+      onReturn: reviewable && onReturn != null ? () => onReturn!(t) : null,
+      menu: _CardMenu(
+        task: t,
+        onOpen: () => onOpen(t),
+        onSend: !team && canMove(t, BoardColumn.review)
+            ? () => onMove(t, BoardColumn.review)
+            : null,
+        onTakeBack:
+            onTakeBack != null &&
+                !t.pending &&
+                t.isSaved &&
+                t.review == ReviewState.submitted
+            ? () => onTakeBack!(t)
+            : null,
+        onApprove: reviewable && onApprove != null ? () => onApprove!(t) : null,
+        onReturn: reviewable && onReturn != null ? () => onReturn!(t) : null,
+      ),
+    );
+  }
+
+  /// What can move can be picked up. A long press on touch screens, so a
+  /// swipe still scrolls the page.
   Widget _draggable(ActivityReport t, Widget card) {
-    final movable = BoardColumn.values.any((to) => canMoveOnBoard(t, to));
+    final from = boardColumnOf(t, team: team);
+    final movable = moves.any((to) => to != from && canMove(t, to));
     if (!movable) return card;
     // Picked up: the card lifts off the board.
     final feedback = Material(
@@ -387,17 +544,31 @@ class _Card extends StatelessWidget {
   const _Card({
     required this.task,
     required this.column,
+    required this.team,
     required this.meta,
+    required this.busy,
     required this.onTap,
-    required this.onStatus,
+    this.onStatus,
+    this.onDone,
+    this.onApprove,
+    this.onReturn,
     this.menu,
   });
 
   final ActivityReport task;
   final BoardColumn column;
+  final bool team;
   final ReportsMeta meta;
+  final bool busy;
   final VoidCallback onTap;
-  final ValueChanged<ReportStatus> onStatus;
+  final ValueChanged<ReportStatus>? onStatus;
+
+  /// The circle at the top: done (sent for review) in one tap.
+  final VoidCallback? onDone;
+
+  /// Work waiting for this person's review: its two decisions.
+  final VoidCallback? onApprove;
+  final VoidCallback? onReturn;
 
   /// The card's ⋯ menu: everything dragging does, by click or keyboard.
   final Widget? menu;
@@ -412,27 +583,36 @@ class _Card extends StatelessWidget {
     final red = negativeTag(theme);
     final returned = t.review == ReviewState.returned;
     final due = dueText(t, today);
-    final assigned = !t.isAssigned || t.assignedBy == meta.myId
+    final assigned = !t.isAssigned
         ? ''
+        : t.assignedBy == meta.myId
+        ? (t.userId == meta.myId ? '' : 'Assigned by you')
         : t.assignedByName.isEmpty
         ? 'A manager'
         : t.assignedByName;
     final dept = meta.department(t.departmentId);
     final counts = countsText(t, dept);
-    // Open work: its status, changed right here.
-    final working = column == BoardColumn.toDo && !returned && t.status.isOpen;
+    // Open work: its status, changed right here on your own board.
+    final working =
+        (column == BoardColumn.toDo || column == BoardColumn.blocked) &&
+        !returned &&
+        t.status.isOpen;
+    final whose = [
+      t.userId == meta.myId ? 'You' : t.userName,
+      t.departmentName,
+    ].where((s) => s.isNotEmpty).join(' · ');
     final labels = <Widget>[
-      if (working)
-        t.pending
+      if (working && column != BoardColumn.blocked)
+        t.pending || onStatus == null
             ? _Label(t.status.label, dot: statusTag(t.status, theme).fg)
-            : _StatusPill(task: t, onStatus: onStatus),
+            : _StatusPill(task: t, onStatus: onStatus!),
       if (t.pending)
         _Label(
           t.isSubmitted ? 'Not sent yet' : 'Not saved yet',
           dot: c.warningFg,
         ),
       if (returned) _Label('Returned', dot: red.fg, strong: red.fg),
-      if (due.isNotEmpty)
+      if (due.isNotEmpty && !finished && column != BoardColumn.review)
         _Label(
           due,
           icon: Icons.event_outlined,
@@ -445,7 +625,9 @@ class _Card extends StatelessWidget {
       if (assigned.isNotEmpty) _Label(assigned, icon: Icons.person_outline),
       if (column == BoardColumn.review && !t.pending)
         _Label(sentText(t, today), icon: Icons.send_outlined),
-      if (finished && counts.isNotEmpty) _Label(counts, icon: Icons.tag),
+      if ((finished || (team && column == BoardColumn.review)) &&
+          counts.isNotEmpty)
+        _Label(counts, icon: Icons.tag),
       if (t.commentCount > 0)
         _Label('${t.commentCount}', icon: Icons.chat_bubble_outline),
     ];
@@ -454,6 +636,11 @@ class _Card extends StatelessWidget {
         : working && t.status == ReportStatus.blocked
         ? 'Blocked: ${t.blocker}'
         : '';
+    // What the reviewer reads before deciding.
+    final details = team && column == BoardColumn.review
+        ? t.details.trim()
+        : '';
+    final decide = onApprove != null || onReturn != null;
     return Material(
       color: returned ? red.bg : c.surface,
       shape: RoundedRectangleBorder(
@@ -473,13 +660,16 @@ class _Card extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  Icon(
-                    working ? t.status.icon : column.icon,
-                    size: 14,
-                    color: working
-                        ? statusTag(t.status, theme).fg
-                        : column.color(theme),
-                  ),
+                  if (onDone != null)
+                    _DoneButton(task: t, onDone: onDone!)
+                  else
+                    Icon(
+                      working ? t.status.icon : column.icon,
+                      size: 14,
+                      color: working
+                          ? statusTag(t.status, theme).fg
+                          : column.color(theme),
+                    ),
                   const SizedBox(width: 6),
                   Expanded(
                     child: Text(
@@ -494,6 +684,28 @@ class _Card extends StatelessWidget {
                   ?menu,
                 ],
               ),
+              if (team && whose.isNotEmpty) ...[
+                const SizedBox(height: 6),
+                Row(
+                  key: ValueKey('board-whose-${t.id}'),
+                  children: [
+                    _Initials(t.userId == meta.myId ? meta.myName : t.userName),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        whose,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          fontSize: 12,
+                          color: c.textSecondary,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
               const SizedBox(height: 6),
               Text(
                 t.description,
@@ -505,6 +717,17 @@ class _Card extends StatelessWidget {
                   color: finished ? c.textSecondary : null,
                 ),
               ),
+              if (details.isNotEmpty) ...[
+                const SizedBox(height: 4),
+                Text(
+                  details,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: c.textSecondary,
+                  ),
+                ),
+              ],
               if (note.isNotEmpty) ...[
                 const SizedBox(height: 4),
                 Text(
@@ -522,8 +745,120 @@ class _Card extends StatelessWidget {
                 const SizedBox(height: 8),
                 Wrap(spacing: 6, runSpacing: 6, children: labels),
               ],
+              if (decide) ...[
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    if (onReturn != null)
+                      Expanded(
+                        child: OutlinedButton(
+                          key: ValueKey('return-${t.id}'),
+                          style: dangerOutline(theme).merge(_small),
+                          onPressed: busy ? null : onReturn,
+                          child: const Text('Return'),
+                        ),
+                      ),
+                    if (onReturn != null && onApprove != null)
+                      const SizedBox(width: 8),
+                    if (onApprove != null)
+                      Expanded(
+                        child: FilledButton(
+                          key: ValueKey('approve-${t.id}'),
+                          style: _small,
+                          onPressed: busy ? null : onApprove,
+                          child: const Text('Approve'),
+                        ),
+                      ),
+                  ],
+                ),
+              ],
             ],
           ),
+        ),
+      ),
+    );
+  }
+
+  static final _small = ButtonStyle(
+    minimumSize: const WidgetStatePropertyAll(Size(0, 34)),
+    padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 10)),
+    visualDensity: VisualDensity.compact,
+    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+  );
+}
+
+/// The circle on a card on your list: tap it and the task is done (sent
+/// for review), the same as Mark done. It shows the status until hovered,
+/// then a tick.
+class _DoneButton extends StatefulWidget {
+  const _DoneButton({required this.task, required this.onDone});
+  final ActivityReport task;
+  final VoidCallback onDone;
+
+  @override
+  State<_DoneButton> createState() => _DoneButtonState();
+}
+
+class _DoneButtonState extends State<_DoneButton> {
+  bool _hover = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final c = Clarity.of(theme);
+    final t = widget.task;
+    final again = t.review == ReviewState.returned;
+    return Tooltip(
+      message: again ? 'Send again' : 'Mark done',
+      child: MouseRegion(
+        onEnter: (_) => setState(() => _hover = true),
+        onExit: (_) => setState(() => _hover = false),
+        child: InkResponse(
+          key: ValueKey('submit-${t.id}'),
+          radius: 14,
+          onTap: widget.onDone,
+          child: SizedBox.square(
+            dimension: 18,
+            child: Icon(
+              _hover ? Icons.check_circle : t.status.icon,
+              size: 16,
+              color: _hover ? c.positiveFg : statusTag(t.status, theme).fg,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A person's initials in a small circle, so a column of cards reads by
+/// who at a glance.
+class _Initials extends StatelessWidget {
+  const _Initials(this.name);
+  final String name;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final c = Clarity.of(theme);
+    final parts = name.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty);
+    final initials = parts.isEmpty
+        ? '?'
+        : parts.length == 1
+        ? parts.first.characters.first.toUpperCase()
+        : (parts.first.characters.first + parts.last.characters.first)
+              .toUpperCase();
+    return Container(
+      width: 18,
+      height: 18,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(color: c.neutralBg, shape: BoxShape.circle),
+      child: Text(
+        initials,
+        style: theme.textTheme.labelSmall?.copyWith(
+          fontSize: 9,
+          fontWeight: FontWeight.w700,
+          color: c.neutralFg,
         ),
       ),
     );
@@ -587,30 +922,29 @@ class _Label extends StatelessWidget {
   }
 }
 
-/// A card's ⋯ menu: open it, send it for review or take it back. The same moves as dragging, for the keyboard,
-/// screen readers, and anyone who'd rather click.
+/// A card's ⋯ menu: open it, send it for review or take it back, approve
+/// or return it. The same moves as dragging, for the keyboard, screen
+/// readers, and anyone who'd rather click.
 class _CardMenu extends StatelessWidget {
   const _CardMenu({
     required this.task,
     required this.onOpen,
-    required this.onMove,
+    this.onSend,
     this.onTakeBack,
+    this.onApprove,
+    this.onReturn,
   });
 
   final ActivityReport task;
   final VoidCallback onOpen;
-  final ValueChanged<BoardColumn> onMove;
+  final VoidCallback? onSend;
   final VoidCallback? onTakeBack;
+  final VoidCallback? onApprove;
+  final VoidCallback? onReturn;
 
   @override
   Widget build(BuildContext context) {
     final t = task;
-    final send = canMoveOnBoard(t, BoardColumn.review);
-    final takeBack =
-        onTakeBack != null &&
-        !t.pending &&
-        t.isSaved &&
-        t.review == ReviewState.submitted;
     return MenuAnchor(
       menuChildren: [
         MenuItemButton(
@@ -619,21 +953,35 @@ class _CardMenu extends StatelessWidget {
           onPressed: onOpen,
           child: const Text('Open'),
         ),
-        if (send)
+        if (onSend != null)
           MenuItemButton(
             key: ValueKey('board-send-${t.id}'),
             leadingIcon: const Icon(Icons.send_outlined, size: 18),
-            onPressed: () => onMove(BoardColumn.review),
+            onPressed: onSend,
             child: Text(
               t.review == ReviewState.returned ? 'Send again' : 'Mark done',
             ),
           ),
-        if (takeBack)
+        if (onTakeBack != null)
           MenuItemButton(
             key: ValueKey('board-take-back-${t.id}'),
             leadingIcon: const Icon(Icons.undo, size: 18),
             onPressed: onTakeBack,
             child: const Text('Take back'),
+          ),
+        if (onApprove != null)
+          MenuItemButton(
+            key: ValueKey('board-approve-${t.id}'),
+            leadingIcon: const Icon(Icons.check, size: 18),
+            onPressed: onApprove,
+            child: const Text('Approve'),
+          ),
+        if (onReturn != null)
+          MenuItemButton(
+            key: ValueKey('board-return-${t.id}'),
+            leadingIcon: const Icon(Icons.reply, size: 18),
+            onPressed: onReturn,
+            child: const Text('Return with comment…'),
           ),
       ],
       builder: (context, controller, _) => SizedBox.square(

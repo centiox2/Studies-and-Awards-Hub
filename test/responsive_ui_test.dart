@@ -58,9 +58,138 @@ void _seed(AppDatabase db) {
       .add(today, 1250000, note: 'M-Pesa · Brian Sample · UK123ABCDEFG');
 }
 
-/// The online calls the Daily reports side panel makes: two
-/// notifications; anything else is offline, as before.
+/// The team's tasks on the Team board: open, blocked, waiting for review
+/// and approved, from three people.
+List<Map<String, Object?>> _teamTasks() {
+  final now = DateTime.now().toUtc();
+  final today = DateUtils.dateOnly(DateTime.now());
+  String day(int ago) =>
+      today.subtract(Duration(days: ago)).toIso8601String().substring(0, 10);
+  Map<String, Object?> task(
+    int id,
+    String who,
+    String what, {
+    String status = 'todo',
+    String review = 'none',
+    String urgency = 'normal',
+    int? due,
+    String blocker = '',
+    String details = '',
+    int hoursAgo = 2,
+  }) => {
+    'id': id,
+    'user_id': id % 3 + 10,
+    'user_name': who,
+    'department_id': 1,
+    'department_name': 'Applications',
+    'description': what,
+    'details': details,
+    'status': status,
+    'review': review,
+    'urgency': urgency,
+    'blocker': blocker,
+    if (due != null) 'due_date': day(-due),
+    if (review != 'none') 'report_date': day(0),
+    if (review != 'none')
+      'submitted_at': now.subtract(Duration(hours: hoursAgo)).toIso8601String(),
+    if (review == 'approved')
+      'reviewed_at': now.subtract(const Duration(hours: 1)).toIso8601String(),
+  };
+  return [
+    task(
+      21,
+      'Grace Otieno',
+      'Call the embassy about visa slots',
+      due: 0,
+      urgency: 'high',
+      status: 'in_progress',
+    ),
+    task(22, 'Brian Kamau', 'Collect transcripts for three students', due: -1),
+    task(
+      23,
+      'Joy Achieng',
+      'Book IELTS dates for the March intake',
+      due: 3,
+      urgency: 'low',
+    ),
+    task(
+      24,
+      'Brian Kamau',
+      'Confirm accommodation for Aisha',
+      status: 'blocked',
+      blocker: 'Waiting for the landlord',
+      urgency: 'urgent',
+    ),
+    task(
+      25,
+      'Grace Otieno',
+      'Lodged four student visas',
+      status: 'done',
+      review: 'submitted',
+      details: 'Two for Canada, two for the UK.',
+      hoursAgo: 5,
+    ),
+    task(
+      26,
+      'Joy Achieng',
+      'Sent offer letters to the Nairobi group',
+      status: 'done',
+      review: 'submitted',
+      hoursAgo: 1,
+    ),
+    task(
+      27,
+      'Brian Kamau',
+      'Updated the applications tracker',
+      status: 'done',
+      review: 'approved',
+    ),
+  ];
+}
+
+/// The online calls the Daily reports page makes here: two
+/// notifications, the team's tasks and the figures; anything else is
+/// offline, as before.
 Future<Object?> _reportCalls(String name, [Map<String, Object?>? p]) async {
+  if (name == 'report_list') return _teamTasks();
+  if (name == 'report_summary') {
+    final today = DateUtils.dateOnly(DateTime.now())
+        .toIso8601String()
+        .substring(0, 10);
+    return {
+      'from': today,
+      'to': today,
+      'today': today,
+      'working_days': 1,
+      'status': {'todo': 2, 'in_progress': 1, 'blocked': 1, 'done': 3},
+      'review': {'submitted': 2, 'approved': 1},
+      'departments': [],
+      'compliance': [
+        {
+          'id': 10,
+          'full_name': 'Grace Otieno',
+          'department_name': 'Applications',
+          'submitted_today': true,
+          'entries': 1,
+          'open': 1,
+        },
+        {
+          'id': 11,
+          'full_name': 'Joy Achieng',
+          'department_name': 'Applications',
+          'submitted_today': true,
+          'entries': 1,
+          'open': 1,
+        },
+        {
+          'id': 12,
+          'full_name': 'Brian Kamau',
+          'department_name': 'Applications',
+          'open': 2,
+        },
+      ],
+    };
+  }
   if (name != 'report_notifications') throw Exception('offline');
   final now = DateTime.now().toUtc();
   return [
@@ -222,7 +351,7 @@ void main() {
     (AppTab.settings, 'settings-about', ['About']),
     (AppTab.settings, 'settings-diagnostics', ['Diagnostics']),
     (AppTab.dailyReports, 'daily-board', []),
-    (AppTab.dailyReports, 'daily-submissions', ['Sent for review']),
+    (AppTab.dailyReports, 'daily-team-board', ['Team board']),
     (AppTab.dailyReports, 'task-form-dialog', ['More details']),
     (
       AppTab.dailyReports,
@@ -306,9 +435,6 @@ void main() {
             ],
           );
         }
-        // Your day as a board (on screens wide enough for one).
-        ReportBoardNotifier.byDefault = name == 'daily-board';
-        addTearDown(() => ReportBoardNotifier.byDefault = false);
         tester.view.physicalSize = size;
         tester.view.devicePixelRatio = 1;
         tester.platformDispatcher.textScaleFactorTestValue = scale;
@@ -350,7 +476,7 @@ void main() {
         await tester.pumpAndSettle();
         for (var label in steps) {
           if (label == 'All' && size.width >= 600) label = 'All transactions';
-          if (label == 'Sent for review' && size.width < 600) label = 'Sent';
+          if (label == 'Team board' && size.width < 600) label = 'Team';
           final target = label == 'Customize bottom bar'
               ? find.byKey(const ValueKey('customize-navigation'))
               // A task's title, after its urgency bars.
@@ -401,7 +527,11 @@ void main() {
         }
         if (name == 'dailyReports' && mode == 'max-text') {
           expect(
-            find.byKey(const ValueKey('tab-Team')).hitTestable(),
+            find
+                .byKey(
+                  ValueKey(size.width < 600 ? 'tab-Team' : 'tab-Team board'),
+                )
+                .hitTestable(),
             findsOneWidget,
           );
         }

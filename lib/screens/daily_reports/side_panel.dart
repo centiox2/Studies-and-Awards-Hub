@@ -32,7 +32,7 @@ class ReportSidePanel extends StatelessWidget {
   /// Opens one of your tasks.
   final ValueChanged<ActivityReport> onOpen;
 
-  /// Goes to the To review tab.
+  /// Goes to the Team board.
   final VoidCallback onReview;
 
   @override
@@ -232,7 +232,7 @@ class _NeedsYou extends StatelessWidget {
               title:
                   '$toReview task${toReview == 1 ? '' : 's'} waiting for your '
                   'review',
-              sub: 'Open To review',
+              sub: 'Open the Team board',
               onTap: onReview,
             ),
           for (final t in returned.take(4))

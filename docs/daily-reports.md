@@ -23,25 +23,40 @@ accounts to be switched on.
 - **Comments make up the task's timeline.** Every change is also kept in an
   audit trail.
 
-## The four tabs
+## The two boards
 
-1. **My tasks:** your to-do list, sorted by urgency and then by due date. It
-   has two shortcuts:
-   - **Quick line:** type something like "Lodged visas 3 done" or "Call
+1. **My board** (everyone): your tasks in three columns.
+   - **To do:** everything on your list, whatever its status (To do, Doing
+     or Blocked, changed on the card). Returned work comes first, then
+     blocked and overdue work.
+   - **In review:** what you've sent and is waiting for a reviewer.
+   - **Approved:** what was approved in the last 7 days.
+
+   Tap the circle on a card (or drag it onto In review) to mark it done
+   and send it. Drag it back to take it back before anyone reviews it.
+   Above the board:
+   - **The add box:** type something like "Lodged visas 3 done" or "Call
      embassy tomorrow urgent". The app reads the count, "done", the due date
      and the urgency from the end of the line.
    - **Wrap up my day:** ticks your open tasks (those you were working on are
      ticked already) and submits them all at once.
-2. **My submissions:** what you've submitted over the last 60 days, by day,
-   with how each was reviewed.
-3. **Review:** submitted work waiting for your approval.
-4. **Team:**
-   - everyone's tasks you're allowed to see;
-   - who has reported today, and totals by department;
-   - tasks that are overdue or blocked;
-   - assigning tasks to people, and PDF/Excel exports.
+2. **Team board** (people who review or oversee others): the team's work
+   in four columns.
+   - **To do:** everyone's open work, returned work and what people are
+     doing first.
+   - **Blocked:** with the reason.
+   - **Needs review:** oldest first. Approve or Return it on the card, or
+     drag it onto Approved, or back onto To do (which asks for a comment).
+     **Approve all** approves everything waiting for you, after asking.
+   - **Approved:** the last 7 days.
 
-Only people who can review see the Review and Team tabs.
+   Filters narrow it to a department, a person, an urgency, overdue work or
+   work you assigned; **Assign a task** is beside them. Below, for those
+   who oversee departments: who has reported (with a reminder to copy),
+   the figures and department totals for a period, and PDF/Excel exports.
+
+On a phone the columns sit one above the other, with Needs review first
+on the Team board.
 
 ## Who sees and reviews what
 
