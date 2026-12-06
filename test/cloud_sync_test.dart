@@ -1258,6 +1258,19 @@ class FakeCloud implements CloudApi {
               (c['user_id'] == uid || me.role == UserRole.admin),
         );
         return null;
+      case 'admin_set_user_cards':
+        _needAdmin(p['p_token'] as String);
+        final who = users[p['p_user_id'] as int];
+        if (who == null) throw CloudException('unknown_user');
+        final next = AppUser.fromJson({
+          ...who.toJson(),
+          'cards': [
+            for (final c in (p['p_cards'] as List? ?? const []))
+              if (const {'myDay', 'department'}.contains(c)) c,
+          ],
+        });
+        users[who.id] = next;
+        return next.toJson();
       case 'admin_delete_user':
         _needAdmin(p['p_token'] as String);
         final id = p['p_user_id'] as int;
@@ -2310,6 +2323,35 @@ void main() {
     await settle(tester);
     expect(cloud.userPasswords[created.id], isNot(temp));
     expect(find.text('Password reset'), findsOneWidget);
+    container.dispose();
+  });
+
+  testWidgets('accounts: the admin gives someone the My day card', (
+    tester,
+  ) async {
+    cloud.addUser('admin', 'admin-pass-1', role: UserRole.admin, name: 'Admin');
+    final joy = cloud.addUser('joy', 'joy-pass-1', name: 'Joy');
+    final container = await pumpAccounts(
+      tester,
+      admin,
+      size: const Size(1600, 2400),
+    );
+    await signIn(tester, 'admin', 'admin-pass-1');
+    container.read(navTabProvider.notifier).set(AppTab.settings);
+    await settle(tester);
+    await tester.tap(find.byKey(const ValueKey('settings-cat-people')));
+    await settle(tester);
+    await tester.tap(find.byKey(const ValueKey('user-menu-joy')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Edit'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const ValueKey('card-myDay')));
+    await tester.tap(find.byKey(const ValueKey('card-myDay')));
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('user-save')));
+    await settle(tester);
+    expect(cloud.users[joy.id]!.cards, {'myDay'});
+    expect(find.textContaining('My day card'), findsOneWidget);
     container.dispose();
   });
 

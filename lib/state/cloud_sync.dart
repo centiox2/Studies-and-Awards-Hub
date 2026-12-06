@@ -780,6 +780,21 @@ class CloudSyncController extends Notifier<CloudSyncState> {
     return saved;
   }
 
+  /// Admin: which Overview cards ('myDay', 'department') account [userId]
+  /// gets.
+  Future<AppUser> setUserCards(int userId, Set<String> cards) async {
+    final saved = AppUser.fromJson(
+      Map<String, Object?>.from(
+        await callAsUser('admin_set_user_cards', {
+          'p_user_id': userId,
+          'p_cards': cards.toList(),
+        }) as Map,
+      ),
+    );
+    ref.read(currentUserProvider.notifier).update(saved);
+    return saved;
+  }
+
   /// Admin: everything that lives only online (daily reports, their
   /// history and comments, departments, accounts without passwords, the
   /// audit log), for the full backup.

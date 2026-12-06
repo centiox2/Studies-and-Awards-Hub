@@ -16,6 +16,7 @@ import '../../state/mobile_navigation.dart';
 import '../../widgets/app_page_header.dart';
 import '../../widgets/clarity.dart';
 import '../../widgets/empty_state.dart';
+import 'people_cards.dart';
 import '../../widgets/panels.dart';
 import '../../widgets/card_board.dart';
 import '../ai_summary/ai_summary_screen.dart';
@@ -52,32 +53,96 @@ class DashboardScreen extends ConsumerWidget {
     // Two columns on a wide screen, kept about the same height:
     // applications and today, then the client graphs and the AI summary.
     // Press and hold any card to move it.
+    final user = ref.watch(currentUserProvider);
+    final given = user?.cards ?? const <String>{};
     final cards = <BoardCard>[
+      // Cards the admin gives to people.
+      if (given.contains('myDay'))
+        const BoardCard('my-day', MyDayPanel(), label: 'My day'),
+      if (given.contains('department'))
+        const BoardCard(
+          'department',
+          DepartmentPanel(),
+          column: 1,
+          label: 'My department',
+        ),
       if (allowed.contains(AppTab.applications))
-        const BoardCard('applications', _ApplicationsPanel()),
+        const BoardCard(
+          'applications',
+          _ApplicationsPanel(),
+          label: 'Application pipeline',
+        ),
       if (allowed.contains(AppTab.todo) ||
           allowed.contains(AppTab.applications))
-        const BoardCard('todo', _TodayPanel()),
+        const BoardCard('todo', _TodayPanel(), label: 'Today'),
       if (tracker)
-        const BoardCard('client-trend', _ClientTrendPanel(), column: 1),
-      if (clients) const BoardCard('client-mix', _MixPanel(), column: 1),
+        const BoardCard(
+          'client-trend',
+          _ClientTrendPanel(),
+          column: 1,
+          label: 'Client trend',
+        ),
+      if (clients)
+        const BoardCard(
+          'client-mix',
+          _MixPanel(),
+          column: 1,
+          label: 'Client mix',
+        ),
       if (ref.watch(aiSummaryAccessProvider.select(summaryAccessGranted)))
-        const BoardCard('ai', AiSummaryPreview(bottomPadding: 0), column: 1),
+        const BoardCard(
+          'ai',
+          AiSummaryPreview(bottomPadding: 0),
+          column: 1,
+          label: 'AI daily summary',
+        ),
+      if (allowed.contains(AppTab.students) && user != null)
+        const BoardCard('students', StudentsOverviewPanel(), label: 'Students'),
       // From what used to be Reports › Quick view.
-      if (clients) const BoardCard('who', WhoTodayPanel()),
+      if (clients)
+        const BoardCard('who', WhoTodayPanel(), label: 'Who’s seeing clients'),
       if (allowed.contains(AppTab.applications))
-        const BoardCard('app-updates', ApplicationUpdatesPanel(), column: 1),
+        const BoardCard(
+          'app-updates',
+          ApplicationUpdatesPanel(),
+          column: 1,
+          label: 'Application updates',
+        ),
       if (ref.watch(accountsEnabledProvider) &&
-          (ref.watch(currentUserProvider)?.mayOpen(AppTab.dailyReports.name) ??
-              false))
-        const BoardCard('daily-reports', TodayReportsPanel()),
-      if (clients) const BoardCard('activity', LatestUpdatesPanel(), column: 1),
+          (user?.mayOpen(AppTab.dailyReports.name) ?? false))
+        const BoardCard(
+          'daily-reports',
+          TodayReportsPanel(),
+          label: 'Today’s reports',
+        ),
+      if (clients)
+        const BoardCard(
+          'activity',
+          LatestUpdatesPanel(),
+          column: 1,
+          label: 'Latest updates',
+        ),
       if (allowed.contains(AppTab.news))
-        const BoardCard('news', NewsHeadlinesPanel(), column: 1),
-      if (clients) const BoardCard('top-staff', TopStaffPanel()),
+        const BoardCard(
+          'news',
+          NewsHeadlinesPanel(),
+          column: 1,
+          label: 'Immigration news',
+        ),
+      if (clients)
+        const BoardCard('top-staff', TopStaffPanel(), label: 'Top staff'),
       if (allowed.contains(AppTab.applications)) ...[
-        const BoardCard('destinations', DestinationsPanel(), column: 1),
-        const BoardCard('workload', WorkloadPanel()),
+        const BoardCard(
+          'destinations',
+          DestinationsPanel(),
+          column: 1,
+          label: 'Where students are going',
+        ),
+        const BoardCard(
+          'workload',
+          WorkloadPanel(),
+          label: 'Open applications by person',
+        ),
       ],
     ];
     return SingleChildScrollView(
@@ -92,6 +157,18 @@ class DashboardScreen extends ConsumerWidget {
               AppPageHeader(
                 tab: AppTab.home,
                 actions: [
+                  if (cards.isNotEmpty)
+                    IconButton(
+                      key: const ValueKey('overview-cards'),
+                      tooltip: 'Choose cards',
+                      onPressed: () => showBoardCardPicker(
+                        context,
+                        ref,
+                        boardKey: 'overview',
+                        cards: cards,
+                      ),
+                      icon: const Icon(Icons.tune, size: 20),
+                    ),
                   if (clients)
                     OutlinedButton.icon(
                       key: const ValueKey('share-summary'),
@@ -526,12 +603,10 @@ class _RevenuePanel extends ConsumerWidget {
       now.day.clamp(1, DateTime(now.year, now.month, 0).day),
     );
     final monday = WeekRepository.mondayOf(today);
-    final friday = monday.add(const Duration(days: 4));
+    final sunday = monday.add(const Duration(days: 6));
     final month = ref.watch(revenueDaysProvider((first, today)));
     final last = ref.watch(revenueDaysProvider((lastFirst, lastSame)));
-    final week = ref.watch(
-      revenueDaysProvider((monday, today.isAfter(friday) ? today : friday)),
-    );
+    final week = ref.watch(revenueDaysProvider((monday, sunday)));
     final entries = ref.watch(revenueEntriesProvider(today));
     final monthCents = month.fold(0, (a, d) => a + d.totalCents);
     final lastCents = last.fold(0, (a, d) => a + d.totalCents);
@@ -544,15 +619,9 @@ class _RevenuePanel extends ConsumerWidget {
         ? (null, DeltaTone.neutral)
         : deltaVsLast(monthCents, lastCents, vs: 'same days last month');
     final money = Dt.money(theme.brightness);
-    // Monday to Friday, and a weekend day when money came in on it (or
-    // it's today), so weekend payments have their bar too.
-    final weekdays = [
-      for (final d in week)
-        if (d.date.weekday <= DateTime.friday ||
-            d.totalCents != 0 ||
-            d.date == today)
-          d,
-    ];
+    // The whole week, Monday to Sunday, so every week looks the same;
+    // days still to come show an empty slot.
+    final weekdays = week;
     final scale = weekdays.fold(
       0,
       (m, d) => d.totalCents.abs() > m ? d.totalCents.abs() : m,
@@ -649,7 +718,7 @@ class _RevenuePanel extends ConsumerWidget {
               note: '$monthPayments this month',
             ),
             const SizedBox(height: 12),
-            // This week, Monday to Friday: one column per day.
+            // The week, Monday to Sunday: one column per day.
             SizedBox(
               height: 110,
               child: Row(
@@ -683,7 +752,9 @@ class _RevenuePanel extends ConsumerWidget {
                                       widthFactor: 1,
                                       child: DecoratedBox(
                                         decoration: BoxDecoration(
-                                          color: d.entries == 0
+                                          color: d.date.isAfter(today)
+                                              ? c.track.withValues(alpha: 0.4)
+                                              : d.entries == 0
                                               ? c.track
                                               : d.totalCents < 0
                                               ? c.negativeFg
@@ -705,6 +776,12 @@ class _RevenuePanel extends ConsumerWidget {
                                         ? muted?.copyWith(
                                             color: c.text,
                                             fontWeight: FontWeight.w600,
+                                          )
+                                        : d.date.isAfter(today)
+                                        ? muted?.copyWith(
+                                            color: c.textMuted.withValues(
+                                              alpha: 0.6,
+                                            ),
                                           )
                                         : muted,
                                   ),
