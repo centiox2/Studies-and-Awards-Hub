@@ -100,6 +100,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
   late final _blocker = TextEditingController(text: _task.blocker);
   late TaskUrgency _urgency = _task.urgency;
   late DateTime? _due = _task.dueDate;
+  late TaskRepeat? _repeat = _task.repeat;
   late Map<String, int> _counts = {..._task.outputs};
   final _comment = TextEditingController();
   final _returnNote = TextEditingController();
@@ -115,6 +116,31 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
   String? _returnError;
 
   ReportsMeta get meta => widget.meta;
+
+  /// "@jo" being typed at the end of the comment: who it could be.
+  List<MentionPerson> get _mentionMatches {
+    final m = RegExp(r'(?:^|\s)@([A-Za-z0-9._-]*)$').firstMatch(_comment.text);
+    if (m == null) return const [];
+    final q = m.group(1)!.toLowerCase();
+    return [
+      for (final p in meta.mentionable)
+        if (p.username.startsWith(q) ||
+            p.fullName.toLowerCase().split(' ').any((w) => w.startsWith(q)))
+          p,
+    ].take(5).toList();
+  }
+
+  void _mention(MentionPerson p) {
+    final text = _comment.text.replaceFirst(
+      RegExp(r'@[A-Za-z0-9._-]*$'),
+      '@${p.username} ',
+    );
+    _comment.value = TextEditingValue(
+      text: text,
+      selection: TextSelection.collapsed(offset: text.length),
+    );
+  }
+
   DateTime get _today => meta.today;
   Department? get _dept => meta.department(_task.departmentId);
 
@@ -231,6 +257,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
           _reference.text != _task.reference ||
           _urgency != _task.urgency ||
           _due != _task.dueDate ||
+          _repeat != _task.repeat ||
           !_sameCounts(_counts, _task.outputs));
 
   /// The task with what's typed here.
@@ -240,6 +267,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
     reference: _reference.text,
     urgency: _urgency,
     dueDate: _due,
+    repeat: _repeat,
     outputs: _outputs,
   );
 
@@ -251,6 +279,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
       _error = null;
       _urgency = saved.urgency;
       _due = saved.dueDate;
+      _repeat = saved.repeat;
       _counts = {...saved.outputs};
       if (_title.text.trim() != saved.description) {
         _title.text = saved.description;
@@ -842,6 +871,26 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
             ],
           ),
           const SizedBox(height: 14),
+          DropdownButtonFormField<TaskRepeat?>(
+            key: const ValueKey('detail-repeat'),
+            initialValue: _repeat,
+            isExpanded: true,
+            decoration: const InputDecoration(
+              labelText: 'Repeats',
+              isDense: true,
+              helperText: 'When it’s done, the next one is added to the list.',
+            ),
+            items: [
+              const DropdownMenuItem<TaskRepeat?>(
+                value: null,
+                child: Text('Never'),
+              ),
+              for (final r in TaskRepeat.values)
+                DropdownMenuItem<TaskRepeat?>(value: r, child: Text(r.label)),
+            ],
+            onChanged: _busy ? null : (r) => setState(() => _repeat = r),
+          ),
+          const SizedBox(height: 14),
           TextField(
             key: const ValueKey('detail-details'),
             controller: _details,
@@ -962,10 +1011,13 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
                     maxLength: 1000,
                     textCapitalization: TextCapitalization.sentences,
                     onSubmitted: (_) => _sendComment(),
-                    decoration: const InputDecoration(
+                    onChanged: (_) => setState(() {}),
+                    decoration: InputDecoration(
                       isDense: true,
                       counterText: '',
-                      hintText: 'Add a comment',
+                      hintText: meta.mentionable.isEmpty
+                          ? 'Add a comment'
+                          : 'Add a comment (type @ to tell someone)',
                     ),
                   ),
                 ),
@@ -977,6 +1029,23 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
                 ),
               ],
             ),
+            if (_mentionMatches.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    for (final p in _mentionMatches)
+                      ActionChip(
+                        key: ValueKey('mention-${p.username}'),
+                        avatar: const Icon(Icons.alternate_email, size: 14),
+                        label: Text(p.fullName),
+                        onPressed: () => setState(() => _mention(p)),
+                      ),
+                  ],
+                ),
+              ),
           ],
         ],
       ],

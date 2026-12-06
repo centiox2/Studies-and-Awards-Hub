@@ -12,6 +12,7 @@ import '../../services/daily_report_export.dart';
 import '../../services/daily_reports_service.dart';
 import '../../services/export_actions.dart';
 import '../../state/app_state.dart';
+import '../../state/app_visibility.dart';
 import '../../widgets/clarity.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/kept_pages.dart';
@@ -83,8 +84,11 @@ class _DailyReportsScreenState extends ConsumerState<DailyReportsScreen> {
     super.initState();
     _onFocusRequest(ref.read(reportFocusProvider));
     _live = Timer.periodic(liveEvery, (_) {
-      // Kept open in the background: the shell's badge check is enough.
-      if (mounted && PageActivity.read(context)) {
+      // Kept open in the background, or the window minimised: nothing to
+      // keep fresh (the shell's badge check is enough).
+      if (mounted &&
+          PageActivity.read(context) &&
+          ref.read(appVisibleProvider)) {
         ref.read(reportBadgeProvider.notifier).refresh();
       }
     });
@@ -709,11 +713,18 @@ class _MyBoardState extends ConsumerState<_MyBoard> {
       for (final t in columns[BoardColumn.toDo]!)
         if (!t.pending && t.status != ReportStatus.blocked) t,
     ];
-    final wrap = OutlinedButton(
-      key: const ValueKey('wrap-up'),
-      onPressed: () => _wrapUp(wrappable),
-      child: const Text('Wrap up my day'),
-    );
+    final wrap = widget.phone
+        ? OutlinedButton(
+            key: const ValueKey('wrap-up'),
+            onPressed: () => _wrapUp(wrappable),
+            child: const Text('Wrap up my day'),
+          )
+        : TextButton.icon(
+            key: const ValueKey('wrap-up'),
+            onPressed: () => _wrapUp(wrappable),
+            icon: const Icon(Icons.done_all, size: 18),
+            label: const Text('Wrap up my day'),
+          );
 
     return Focus(
       focusNode: _pageFocus,
@@ -738,23 +749,13 @@ class _MyBoardState extends ConsumerState<_MyBoard> {
               onEscape: _pageFocus.requestFocus,
             )
           else
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: AddBox(
-                    meta: meta,
-                    focusNode: widget.addFocus,
-                    onMore: _more,
-                    onEscape: _pageFocus.requestFocus,
-                  ),
-                ),
-                if (wrappable.isNotEmpty) ...[
-                  const SizedBox(width: 12),
-                  // Level with the add box's buttons.
-                  Padding(padding: const EdgeInsets.only(top: 14), child: wrap),
-                ],
-              ],
+            // Wrap up sits inside the add box, after its buttons.
+            AddBox(
+              meta: meta,
+              focusNode: widget.addFocus,
+              onMore: _more,
+              onEscape: _pageFocus.requestFocus,
+              trailing: wrappable.isEmpty ? null : wrap,
             ),
           if (widget.phone && wrappable.isNotEmpty) ...[
             const SizedBox(height: 10),
@@ -986,7 +987,17 @@ class _TeamBoardState extends ConsumerState<_TeamBoard> {
     _load();
     // Picks up new work sent for review even when the count stays the same.
     _timer = Timer.periodic(const Duration(seconds: 30), (_) {
-      if (mounted && PageActivity.read(context)) _loadBoard();
+      if (mounted &&
+          PageActivity.read(context) &&
+          ref.read(appVisibleProvider)) {
+        _loadBoard();
+      }
+    });
+    // The window shown again after being minimised: catch up at once.
+    ref.listenManual(appVisibleProvider, (before, visible) {
+      if (visible && before == false && mounted && PageActivity.read(context)) {
+        _loadBoard();
+      }
     });
   }
 
@@ -1330,6 +1341,66 @@ class _TeamBoardState extends ConsumerState<_TeamBoard> {
     };
   }
 
+  /// One person's week (Monday to today) as a printable PDF, whatever the
+  /// board is filtered to.
+  Future<void> _weeklyFor(ReportPerson person) async {
+    if (_exporting) return;
+    setState(() => _exporting = true);
+    try {
+      final to = meta.today;
+      final from = to.subtract(Duration(days: to.weekday - 1));
+      final service = ref.read(dailyReportsProvider);
+      final results = await Future.wait([
+        service.summary(from, to, userId: person.id),
+        service.listAll(
+          ReportFilter(
+            from: from,
+            to: to,
+            userId: person.id,
+            reviews: const [
+              ReviewState.submitted,
+              ReviewState.approved,
+              ReviewState.returned,
+            ],
+          ),
+        ),
+      ]);
+      final f = DateFormat('d MMM y');
+      final report = OperationsReport(
+        title: 'Weekly report · ${person.fullName}',
+        periodLabel: '${f.format(from)} – ${f.format(to)}',
+        filtersLabel: [
+          meta.department(person.departmentId)?.name ?? 'No department',
+          person.fullName,
+        ].join(' · '),
+        generatedBy: meta.myName,
+        generatedAt: DateTime.now(),
+        summary: results[0] as ReportSummary,
+        entries: results[1] as List<ActivityReport>,
+        departments: meta.departments,
+      );
+      final regular = await rootBundle.load('assets/fonts/Inter-400.ttf');
+      final bold = await rootBundle.load('assets/fonts/Inter-700.ttf');
+      final bytes = await operationsReportToPdf(
+        report,
+        regular: regular,
+        bold: bold,
+      );
+      if (!mounted) return;
+      await deliverFile(
+        context,
+        dialogTitle: 'Save ${report.title}',
+        fileName: '${report.fileStem}.pdf',
+        extension: 'pdf',
+        bytes: bytes,
+      );
+    } catch (e) {
+      if (mounted) _snack(context, 'Couldn’t make the report: $e');
+    } finally {
+      if (mounted) setState(() => _exporting = false);
+    }
+  }
+
   /// The work sent in the period, with the figures, as a PDF or Excel.
   Future<void> _export(bool pdf) async {
     final summary = _summary;
@@ -1365,14 +1436,12 @@ class _TeamBoardState extends ConsumerState<_TeamBoard> {
       );
       final Uint8List bytes;
       if (pdf) {
-        final fonts = await Future.wait([
-          rootBundle.load('assets/fonts/Inter-400.ttf'),
-          rootBundle.load('assets/fonts/Inter-700.ttf'),
-        ]);
+        final regular = await rootBundle.load('assets/fonts/Inter-400.ttf');
+        final bold = await rootBundle.load('assets/fonts/Inter-700.ttf');
         bytes = await operationsReportToPdf(
           report,
-          regular: fonts[0],
-          bold: fonts[1],
+          regular: regular,
+          bold: bold,
         );
       } else {
         bytes = operationsReportToExcel(report);
@@ -1842,6 +1911,16 @@ class _TeamBoardState extends ConsumerState<_TeamBoard> {
                       r.daysSubmitted >= s.workingDays && s.workingDays > 0
                           ? (bg: c.positiveBg, fg: c.positiveFg)
                           : (bg: c.neutralBg, fg: c.neutralFg),
+                    ),
+                  if (meta.person(r.id) != null)
+                    IconButton(
+                      key: ValueKey('weekly-pdf-${r.id}'),
+                      tooltip: 'This week’s report for ${r.fullName} (PDF)',
+                      visualDensity: VisualDensity.compact,
+                      onPressed: _exporting
+                          ? null
+                          : () => _weeklyFor(meta.person(r.id)!),
+                      icon: const Icon(Icons.picture_as_pdf_outlined, size: 18),
                     ),
                 ],
                 // Their work on the board above.

@@ -32,6 +32,40 @@ enum ReportStatus {
       values.firstWhere((s) => s.code == code, orElse: () => toDo);
 }
 
+/// How often a task comes back: when one is done, the next is added,
+/// due on the next date.
+enum TaskRepeat {
+  weekly('weekly', 'Every week'),
+  monthly('monthly', 'Every month');
+
+  const TaskRepeat(this.code, this.label);
+  final String code;
+  final String label;
+
+  static TaskRepeat? fromCode(String? code) =>
+      values.where((r) => r.code == code).firstOrNull;
+}
+
+/// Someone who can be @mentioned in a task's comments.
+class MentionPerson {
+  const MentionPerson(this.id, this.fullName, this.username);
+  final int id;
+  final String fullName;
+  final String username;
+
+  factory MentionPerson.fromJson(Map<String, Object?> json) => MentionPerson(
+    (json['id'] as num).toInt(),
+    json['full_name'] as String? ?? '',
+    json['username'] as String? ?? '',
+  );
+
+  Map<String, Object?> toJson() => {
+    'id': id,
+    'full_name': fullName,
+    'username': username,
+  };
+}
+
 /// How urgent a task is: the colour on its card.
 enum TaskUrgency {
   low('low', 'Low'),
@@ -217,6 +251,7 @@ class ActivityReport {
     this.lastReviewNote = '',
     this.pending = false,
     this.clientOp,
+    this.repeat,
   });
 
   final int? id;
@@ -266,6 +301,9 @@ class ActivityReport {
   /// try, so the online database saves it once even if a reply was lost
   /// and it is sent again.
   final String? clientOp;
+
+  /// Comes back every week or month (null: once).
+  final TaskRepeat? repeat;
 
   bool get isAssigned => assignedBy != null || assignedByName.isNotEmpty;
 
@@ -321,6 +359,7 @@ class ActivityReport {
     lastReviewNote: json['last_review_note'] as String? ?? '',
     pending: json['pending'] as bool? ?? false,
     clientOp: json['client_op'] as String?,
+    repeat: TaskRepeat.fromCode(json['repeat'] as String?),
   );
 
   /// The same shape the server sends, to keep a copy on this device.
@@ -352,6 +391,7 @@ class ActivityReport {
     'last_review_note': lastReviewNote,
     if (pending) 'pending': true,
     'client_op': ?clientOp,
+    'repeat': ?repeat?.code,
   };
 
   ActivityReport copyWith({
@@ -371,6 +411,7 @@ class ActivityReport {
     DateTime? submittedAt,
     bool? pending,
     String? clientOp,
+    Object? repeat = _unset,
   }) => ActivityReport(
     id: id ?? this.id,
     userId: userId ?? this.userId,
@@ -399,6 +440,7 @@ class ActivityReport {
     lastReviewNote: lastReviewNote,
     pending: pending ?? this.pending,
     clientOp: clientOp ?? this.clientOp,
+    repeat: identical(repeat, _unset) ? this.repeat : repeat as TaskRepeat?,
   );
 
   /// The same task with another status (one-tap status changes).
@@ -424,6 +466,7 @@ class ActivityReport {
     'blocker': blocker.trim(),
     'urgency': urgency.code,
     'due_date': dueDate == null ? null : dateKey(dueDate!),
+    'repeat': repeat?.code,
     if (submit) 'submit': true,
     if (submit && note.trim().isNotEmpty) 'note': note.trim(),
     if (submit && doneOn != null) 'done_on': dateKey(doneOn),
@@ -512,6 +555,7 @@ class ReportsMeta {
     required this.departments,
     required this.people,
     this.canAssign = false,
+    this.mentionable = const [],
   });
 
   /// Today in Kenya, per the online database.
@@ -525,6 +569,9 @@ class ReportsMeta {
 
   /// Directors, managers, admins and department heads assign tasks.
   final bool canAssign;
+
+  /// Everyone else who can be @mentioned in comments.
+  final List<MentionPerson> mentionable;
 
   Department? department(int? id) =>
       departments.where((d) => d.id == id).firstOrNull;
@@ -557,6 +604,10 @@ class ReportsMeta {
         for (final p in (json['people'] as List? ?? const []))
           ReportPerson.fromJson((p as Map).cast<String, Object?>()),
       ],
+      mentionable: [
+        for (final p in (json['mentionable'] as List? ?? const []))
+          MentionPerson.fromJson((p as Map).cast<String, Object?>()),
+      ],
     );
   }
 
@@ -571,6 +622,7 @@ class ReportsMeta {
     },
     'departments': [for (final d in departments) d.toJson()],
     'people': [for (final p in people) p.toJson()],
+    'mentionable': [for (final p in mentionable) p.toJson()],
   };
 }
 
@@ -622,7 +674,8 @@ enum NotificationKind {
   blocked('blocked', Icons.block),
   dueToday('due_today', Icons.today_outlined),
   overdue('overdue', Icons.warning_amber_outlined),
-  reminder('reminder', Icons.edit_note_outlined);
+  reminder('reminder', Icons.edit_note_outlined),
+  mention('mention', Icons.alternate_email);
 
   const NotificationKind(this.code, this.icon);
   final String code;
@@ -679,6 +732,7 @@ class ReportNotification {
       NotificationKind.dueToday => 'A task is due today',
       NotificationKind.overdue => 'A task is overdue',
       NotificationKind.reminder => 'Daily report reminder',
+      NotificationKind.mention => '$who mentioned you in a comment',
     };
   }
 

@@ -26,6 +26,7 @@ class AddBox extends ConsumerStatefulWidget {
     required this.onMore,
     this.onDown,
     this.onEscape,
+    this.trailing,
   });
 
   final ReportsMeta meta;
@@ -41,6 +42,10 @@ class AddBox extends ConsumerStatefulWidget {
 
   /// Esc: leaves the line (so N, / and the arrow keys work).
   final VoidCallback? onEscape;
+
+  /// One more button at the end of the box, after a divider (wide
+  /// screens: "Wrap up my day").
+  final Widget? trailing;
 
   @override
   ConsumerState<AddBox> createState() => _AddBoxState();
@@ -257,7 +262,13 @@ class _AddBoxState extends ConsumerState<AddBox> {
         );
         final add = FilledButton(
           key: const ValueKey('quick-add'),
-          onPressed: _busy || _text.text.trim().isEmpty ? null : () => _add(),
+          // Always looks ready; with nothing typed it puts the cursor in
+          // the line instead of seeming switched off.
+          onPressed: _busy
+              ? null
+              : _text.text.trim().isEmpty
+              ? widget.focusNode.requestFocus
+              : () => _add(),
           child: Text(phone ? 'Add' : 'Add task'),
         );
         return Column(
@@ -321,6 +332,15 @@ class _AddBoxState extends ConsumerState<AddBox> {
                   const SizedBox(width: 8),
                   if (!phone) ...[more, const SizedBox(width: 8)],
                   add,
+                  if (!phone && widget.trailing != null) ...[
+                    Container(
+                      width: 1,
+                      height: 24,
+                      margin: const EdgeInsets.symmetric(horizontal: 10),
+                      color: c.border,
+                    ),
+                    widget.trailing!,
+                  ],
                 ],
               ),
             ),

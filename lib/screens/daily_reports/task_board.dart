@@ -750,6 +750,19 @@ class _Card extends StatelessWidget {
                       ),
                     ),
                   ),
+                  if (t.repeat != null)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 6),
+                      child: Tooltip(
+                        message: 'Repeats ${t.repeat!.label.toLowerCase()}',
+                        child: Icon(
+                          Icons.repeat,
+                          key: ValueKey('board-repeat-${t.id}'),
+                          size: 14,
+                          color: c.textMuted,
+                        ),
+                      ),
+                    ),
                   UrgencyIcon(t.urgency),
                   ?menu,
                 ],
