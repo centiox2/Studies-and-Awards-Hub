@@ -7,7 +7,7 @@ import 'package:flutter/foundation.dart'
 /// pubspec.yaml (a test checks), so Settings, the "What's new" window and
 /// the installers all say the same.
 abstract final class AppInfo {
-  static const version = '2.9.2';
+  static const version = '2.9.3';
 
   /// Show "What's new" after an update (the real app only; tests leave it
   /// off so it never covers the screen under test).
@@ -39,6 +39,13 @@ abstract final class AppInfo {
 
   /// Newest first.
   static const releases = <Release>[
+    Release('2.9.3', 'December 2026', [
+      'To-do on a computer: click a to-do and its details open beside the list, so you can change one after another without a window opening each time. What you changed is saved when you open the next one.',
+      'To-dos with a time now remind you when that time comes, while S&A Hub is open (if the window is minimised, you see it when you come back). Open takes you straight to it.',
+      'Add to my to-do from a student in Student tracker now links the to-do to that student: tap the student’s name on the to-do to open them, and the student shows your to-dos about them.',
+      'Weekly tracker: hover over a number to see who entered it and when (for numbers entered from now on).',
+      'Weekly tracker: today’s column is marked along the top, and anyone with nothing entered yet today is shown in yellow, with a count beside Today.',
+    ]),
     Release('2.9.2', 'December 2026', [
       'Daily reports: a task can repeat every week or every month. When it’s done, the next one appears by itself, due a week or a month later.',
       'Type @ in a comment to mention someone. They get a notification, as long as they can see the task.',
