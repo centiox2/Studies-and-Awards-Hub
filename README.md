@@ -302,3 +302,13 @@ startup, navigation, cloud-sync and AI-report events. Use **Errors only** or
 include the exception type and available app stack frames. The log stores no
 request payloads, credentials or record contents. An abrupt OS termination
 can leave only the events recorded before the process stopped.
+
+## Student tracker
+
+**Student tracker** shows the students in the Airtable base's **STUDENT TRACKER** table (read online, never edited from the app):
+
+- **Reading:** at 9 am, 1 pm and 5 pm on weekdays (what changed, about 1 call each) and in full on Monday nights (about 9 calls). Student reads stop at 650 of the month's 1000 Airtable calls so Applications keeps the rest; an admin or manager can read now from *Who sees what*.
+- **My students:** each person's students are the ones whose **POC** is their first name (one letter off still matches, so "Winnie" is Winne; "Visa (Tina)" is Tina's, at the visa stage). An admin or manager can match any name by hand.
+- **Who sees what:** everyone sees each student's name, status, department and contact person. The contact person, admins, directors, managers and anyone given *sees every student* see everything. Admins and managers can share more columns with everyone.
+- Students marked *NO FURTHER TRACKING NEEDED* are under **Finished**.
+- It's a page like any other: someone with a hand-picked page list needs **Student tracker** ticked in Settings › People › Users.

@@ -1059,6 +1059,7 @@ List<(String, String)> pagesForRole(UserRole role) => [
   if (role.canEdit) ('week', 'Weekly tracker'),
   if (role.seesRevenue) ('revenue', 'Revenue'),
   ('applications', 'Applications'),
+  ('students', 'Student tracker'),
   ('history', 'History'),
   ('staff', 'Staff'),
   ('reports', 'Reports'),

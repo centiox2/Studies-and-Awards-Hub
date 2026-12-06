@@ -196,6 +196,7 @@ enum AppTab {
   week('Weekly tracker', Icons.calendar_today_outlined, 'Tracker'),
   revenue('Revenue', Icons.payments_outlined),
   applications('Applications', Icons.school_outlined, 'Apps'),
+  students('Student tracker', Icons.person_search_outlined, 'Students'),
   history('History', Icons.history),
   staff('Staff', Icons.people_outline),
   reports('Reports', Icons.show_chart),

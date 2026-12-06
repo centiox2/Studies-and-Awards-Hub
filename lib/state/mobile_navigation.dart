@@ -23,6 +23,7 @@ final availableAppTabsProvider = Provider<List<AppTab>>((ref) {
           AppTab.reports,
           AppTab.revenue,
           AppTab.applications,
+          AppTab.students,
           AppTab.history,
           AppTab.staff,
           AppTab.aiSummary,
@@ -35,6 +36,8 @@ final availableAppTabsProvider = Provider<List<AppTab>>((ref) {
           (tab != AppTab.dailyReports || accounts) &&
           // News is collected online: online accounts only.
           (tab != AppTab.news || accounts) &&
+          // The student tracker is read online, per person.
+          (tab != AppTab.students || accounts) &&
           (tab != AppTab.aiSummary || aiAccess))
         tab,
   ];

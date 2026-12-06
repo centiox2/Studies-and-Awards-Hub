@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:convert';
 
+import 'package:client_tracker/services/students_service.dart';
 import 'package:client_tracker/app.dart';
 import 'package:client_tracker/database/app_database_io.dart';
 import 'package:client_tracker/database/database.dart';
@@ -454,12 +455,16 @@ void main() {
               navTabProvider.overrideWith(() => _InitialTab(tab)),
               accountsEnabledProvider.overrideWithValue(
                 tab == AppTab.dailyReports ||
+                    tab == AppTab.students ||
                     tab == AppTab.aiSummary ||
                     name == 'settings-ai',
               ),
               reportViewProvider.overrideWithValue(_reports()),
               dailyReportsProvider.overrideWithValue(
                 DailyReportsService(_reportCalls),
+              ),
+              studentsProvider.overrideWithValue(
+                StudentsService((name, [params]) async => _students()),
               ),
               aiSummaryAccessProvider.overrideWith((ref) async => true),
               aiSummariesProvider.overrideWith(
@@ -612,4 +617,67 @@ void main() {
       });
     }
   }
+}
+
+/// A few students as the online database sends them, for screenshots.
+Map<String, Object?> _students() {
+  Map<String, Object?> one(
+    String id,
+    String name,
+    String contact,
+    int? contactId,
+    String status,
+    String department,
+  ) => {
+    'id': id,
+    'contact_name': contact,
+    'contact_id': contactId,
+    'visa': false,
+    'full': contactId == 1,
+    'fields': {
+      'Student Name': name,
+      'POC': contact,
+      'Assigned department': department,
+      'Status': status,
+      if (contactId == 1) ...{
+        'Notes': 'Admin-01/12/2026-documents sent to the university.',
+        'Whatsapp': true,
+        'Application date': '2026-08-18',
+        'Offer letter received': '2026-09-04',
+      },
+    },
+  };
+  return {
+    'columns': [
+      for (final (n, t) in [
+        ('Student Name', 'singleLineText'),
+        ('Notes', 'multilineText'),
+        ('POC', 'singleSelect'),
+        ('Assigned department', 'singleSelect'),
+        ('Status', 'singleSelect'),
+        ('Whatsapp', 'checkbox'),
+        ('Application date', 'date'),
+        ('Offer letter received', 'date'),
+      ])
+        {'name': n, 'type': t},
+    ],
+    'shared': <String>[],
+    'me': 1,
+    'sees_all': false,
+    'manages': false,
+    'last_ok_at': '2026-12-06T10:00:00Z',
+    'students': [
+      one(
+        'r1',
+        'Doreen Kiptoo',
+        'Admin',
+        1,
+        'Ongoing',
+        'Application- Australia',
+      ),
+      one('r2', 'Ivy Jepchumba Bungei', 'Admin', 1, 'On hold', 'Documentation'),
+      one('r3', 'Brian Otieno', 'Joy', 11, 'Visa granted', 'Visa'),
+      one('r4', 'Amina Hassan', 'Tina', 15, 'Refunded', 'Refund'),
+    ],
+  };
 }
