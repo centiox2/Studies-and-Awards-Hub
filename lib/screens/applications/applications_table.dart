@@ -4,20 +4,26 @@ import 'package:intl/intl.dart';
 import '../../design/airtable_tags.dart';
 import '../../design/app_theme.dart';
 import '../../repositories/application_repository.dart';
-import '../../services/search_text.dart';
+import 'application_parts.dart';
 
 /// Every application with every column, like the Airtable grid: sortable by
-/// any column (tap its heading), searchable, filterable by status, scrolling
-/// sideways for the wide columns. Tap a row for the details and history.
+/// any column (tap its heading), scrolling sideways for the wide columns.
+/// Tap a row for the details and history. Filtered by the page's filters
+/// (the same as the list's), shown above it.
 class ApplicationsTable extends StatefulWidget {
   const ApplicationsTable({
     super.key,
     required this.apps,
     required this.onOpen,
+    this.total,
   });
 
+  /// The applications the filters let through.
   final List<Application> apps;
   final ValueChanged<Application> onOpen;
+
+  /// How many there are before filtering (null: [apps] is all of them).
+  final int? total;
 
   @override
   State<ApplicationsTable> createState() => _ApplicationsTableState();
@@ -34,10 +40,8 @@ class _Column {
 }
 
 class _ApplicationsTableState extends State<ApplicationsTable> {
-  final _search = TextEditingController();
   final _horizontal = ScrollController();
   final _vertical = ScrollController();
-  String? _status;
 
   /// The column sorted by, and which way (null: Airtable's order).
   int? _sortColumn;
@@ -45,7 +49,6 @@ class _ApplicationsTableState extends State<ApplicationsTable> {
 
   @override
   void dispose() {
-    _search.dispose();
     _horizontal.dispose();
     _vertical.dispose();
     super.dispose();
@@ -87,8 +90,7 @@ class _ApplicationsTableState extends State<ApplicationsTable> {
           a.student,
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
-          style: Theme.of(c).textTheme.bodyMedium
-              ?.copyWith(fontWeight: FontWeight.w600),
+          style: applicationNameStyle(Theme.of(c)),
         ),
       ),
       _Column(
@@ -177,26 +179,12 @@ class _ApplicationsTableState extends State<ApplicationsTable> {
     final width = numberWidth + columns.fold<double>(0, (s, c) => s + c.width);
 
     // Airtable's order: by status (its groups), then the file's order.
-    final q = TextSearch(_search.text);
-    final rows =
-        [
-          for (final a in widget.apps)
-            if ((_status == null || a.status == _status) &&
-                q.matchesAny([
-                  a.student,
-                  a.rto,
-                  a.country,
-                  a.status,
-                  a.assignee,
-                  a.todo,
-                  a.followUp,
-                ]))
-              a,
-        ]..sort((x, y) {
-          final r = ApplicationRepository.statusRank(x.status)
-              .compareTo(ApplicationRepository.statusRank(y.status));
-          return r != 0 ? r : x.position.compareTo(y.position);
-        });
+    final rows = [...widget.apps]
+      ..sort((x, y) {
+        final r = ApplicationRepository.statusRank(x.status)
+            .compareTo(ApplicationRepository.statusRank(y.status));
+        return r != 0 ? r : x.position.compareTo(y.position);
+      });
     if (_sortColumn case final i?) {
       final key = columns[i].sortKey!;
       // Stable, with empty cells always last.
@@ -214,67 +202,15 @@ class _ApplicationsTableState extends State<ApplicationsTable> {
         ..addAll(indexed.map((e) => e.$2));
     }
 
-    final statuses =
-        {
-          for (final a in widget.apps)
-            if (a.status.isNotEmpty) a.status,
-        }.toList()..sort(
-          (x, y) =>
-              ApplicationRepository.statusRank(x)
-                  .compareTo(ApplicationRepository.statusRank(y)),
-        );
-
     final toolbar = Wrap(
       spacing: 10,
       runSpacing: 8,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
-        SizedBox(
-          width: 260,
-          child: TextField(
-            key: const ValueKey('table-search'),
-            controller: _search,
-            onChanged: (_) => setState(() {}),
-            decoration: InputDecoration(
-              prefixIcon: const Icon(Icons.search, size: 18),
-              hintText: 'Search',
-              isDense: true,
-              suffixIcon: _search.text.isEmpty
-                  ? null
-                  : IconButton(
-                      tooltip: 'Clear',
-                      icon: const Icon(Icons.close, size: 16),
-                      onPressed: () => setState(_search.clear),
-                    ),
-            ),
-          ),
-        ),
-        SizedBox(
-          width: 230,
-          child: DropdownButtonFormField<String?>(
-            initialValue: _status,
-            isExpanded: true,
-            isDense: true,
-            style: theme.textTheme.bodyMedium,
-            decoration: const InputDecoration(
-              labelText: 'Status',
-              isDense: true,
-            ),
-            items: [
-              const DropdownMenuItem(value: null, child: Text('All')),
-              for (final s in statuses)
-                DropdownMenuItem(
-                  value: s,
-                  child: Text(s, overflow: TextOverflow.ellipsis),
-                ),
-            ],
-            onChanged: (v) => setState(() => _status = v),
-          ),
-        ),
         Text(
-          rows.length == widget.apps.length
+          rows.length == (widget.total ?? rows.length)
               ? '${rows.length} rows'
-              : '${rows.length} of ${widget.apps.length} rows',
+              : '${rows.length} of ${widget.total} rows',
           style: theme.textTheme.labelMedium?.copyWith(color: muted),
         ),
         if (_sortColumn != null)

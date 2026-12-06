@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -11,10 +13,16 @@ import '../../widgets/clarity.dart';
 import '../../widgets/motion.dart';
 import '../../widgets/panels.dart';
 import '../../repositories/revenue_repository.dart';
+import '../../services/export_actions.dart';
+import '../../services/students_export.dart';
 import '../../services/todo_service.dart';
 import '../todo/quick_todo.dart';
 import '../todo/todo_client.dart' show studentClientKey;
 import '../todo/todo_editor.dart' show todoDayLabel;
+import '../applications/application_parts.dart' show StudentApplicationsSection;
+import '../applications/applications_screen.dart' show showApplicationDetails;
+import 'students_table.dart';
+import 'students_tools.dart';
 
 /// Student tracker: the students in Airtable's STUDENT TRACKER, laid out
 /// like Applications: My students / All students, four counts that filter
@@ -27,6 +35,9 @@ class StudentsScreen extends ConsumerStatefulWidget {
 }
 
 enum _Tab { mine, all }
+
+/// The students as rows (List) or as a grid with every column (Table).
+enum _View { list, table }
 
 /// How the list is ordered.
 enum _Sort {
@@ -69,8 +80,23 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
     ref.read(uiPrefProvider).set('students.sort', v.name);
   }
 
+  late _View _viewSaved = ref
+      .read(uiPrefProvider)
+      .pick('students.view', _View.values, _View.list);
+  _View get _view => _viewSaved;
+  set _view(_View v) {
+    _viewSaved = v;
+    ref.read(uiPrefProvider).set('students.view', v.name);
+  }
+
+  /// The page's height, for the table (which scrolls by itself).
+  double _pageHeight = 800;
+
   final _search = TextEditingController();
   StudentStage? _stage;
+
+  /// Only students with no note in [studentFollowUpDays] days.
+  bool _quiet = false;
   String? _status;
   String? _department;
   String? _contact;
@@ -125,11 +151,13 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
     _department = null;
     _contact = null;
     _finished = false;
+    _quiet = false;
   });
 
   bool get _filtered =>
       _search.text.trim().isNotEmpty ||
       _stage != null ||
+      _quiet ||
       _status != null ||
       _department != null ||
       _contact != null ||
@@ -180,6 +208,7 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
       builder: (context, viewport) {
         final phone = viewport.maxWidth < 600;
         final pad = clarityHPad(context);
+        _pageHeight = viewport.maxHeight;
         final items = _content(context, data, phone);
         return RefreshIndicator(
           onRefresh: _load,
@@ -250,13 +279,19 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
             terms.every(s.searchText.contains))
           s,
     ];
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
     final byStage = {for (final g in StudentStage.values) g: 0};
+    var quiet = 0;
     for (final s in pool) {
       byStage[s.stage] = byStage[s.stage]! + 1;
+      if (data.quiet(s, today)) quiet++;
     }
     final staged = [
       for (final s in pool)
-        if (_stage == null || s.stage == _stage) s,
+        if ((_stage == null || s.stage == _stage) &&
+            (!_quiet || data.quiet(s, today)))
+          s,
     ];
     final byStatus = <String, int>{};
     for (final s in staged) {
@@ -274,7 +309,8 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
       for (final g in StudentStage.values)
         _StageTile(
           key: ValueKey('students-stage-${g.name}'),
-          stage: g,
+          label: g.label,
+          caption: g.caption,
           count: byStage[g]!,
           selected: _stage == g,
           compact: phone,
@@ -282,6 +318,18 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
             _stage = _stage == g ? null : g;
             _status = null;
           }),
+        ),
+      // Your own students who've gone quiet: the ones to call.
+      if (tab == _Tab.mine && !_finished)
+        _StageTile(
+          key: const ValueKey('students-quiet'),
+          label: 'No update in $studentFollowUpDays days',
+          caption: 'No note in Airtable for over a month',
+          count: quiet,
+          warn: quiet > 0,
+          selected: _quiet,
+          compact: phone,
+          onTap: () => setState(() => _quiet = !_quiet),
         ),
     ];
 
@@ -292,7 +340,7 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
         orderKey: 'students',
         // Very large text on a phone: one count to a row, readable.
         columns: !phone
-            ? 4
+            ? tiles.length
             : MediaQuery.textScalerOf(context).scale(14) > 21
             ? 1
             : 2,
@@ -300,7 +348,7 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
       ),
       const SizedBox(height: 12),
       _filtersPanel(context, data, tab, scope, byStatus, shown, phone),
-      ..._rows(context, data, tab, shown, phone),
+      ..._rows(context, data, tab, shown, phone, today),
     ];
   }
 
@@ -592,10 +640,70 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
       ],
     );
 
+    final isAdmin = ref.watch(isAdminProvider);
+    final tools = <Widget>[
+      // Everyone's students, so on both tabs; a person opens their list.
+      if (data.seesAll)
+        OutlinedButton.icon(
+          key: const ValueKey('students-workload'),
+          onPressed: () async {
+            final who = await showStudentWorkload(context, data.students);
+            if (who == null || who.isEmpty || !mounted) return;
+            setState(() {
+              _clearFilters();
+              _tab = _Tab.all;
+              _contact = who;
+            });
+          },
+          icon: const Icon(Icons.groups_outlined, size: 16),
+          label: const Text('Workload'),
+        ),
+      if (isAdmin)
+        OutlinedButton.icon(
+          key: const ValueKey('students-check'),
+          onPressed: () => showStudentDataCheck(
+            context,
+            data,
+            onOpen: (s) => showStudentDetails(context, s, data),
+          ),
+          icon: const Icon(Icons.rule, size: 16),
+          label: const Text('Check data'),
+        ),
+      if (shown.isNotEmpty)
+        OutlinedButton.icon(
+          key: const ValueKey('students-excel'),
+          onPressed: () => _download(data, tab, shown),
+          icon: const Icon(Icons.download_outlined, size: 16),
+          label: Text(phone ? 'Excel' : 'Download Excel'),
+        ),
+    ];
+    final viewSwitch = phone
+        ? null
+        : SegmentedButton<_View>(
+            key: const ValueKey('students-view'),
+            showSelectedIcon: false,
+            style: const ButtonStyle(visualDensity: VisualDensity.compact),
+            segments: const [
+              ButtonSegment(
+                value: _View.list,
+                icon: Icon(Icons.view_agenda_outlined, size: 16),
+                label: Text('List'),
+              ),
+              ButtonSegment(
+                value: _View.table,
+                icon: Icon(Icons.table_chart_outlined, size: 16),
+                label: Text('Table'),
+              ),
+            ],
+            selected: {_view},
+            onSelectionChanged: (v) => setState(() => _view = v.first),
+          );
+
     return AppPanel(
       // Keyed by the filters so the dropdowns show the current choice.
       key: ValueKey(
-        'students-$tab-$_stage-$_status-$_department-$_contact-$_finished',
+        'students-$tab-$_stage-$_status-$_department-$_contact-$_finished-'
+        '$_quiet',
       ),
       title: tab == _Tab.mine ? 'My students' : 'All students',
       trailing: _filtered && shown.length != total
@@ -609,6 +717,19 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             filters,
+            if (viewSwitch != null || tools.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  ?viewSwitch,
+                  Wrap(spacing: 8, runSpacing: 8, children: tools),
+                ],
+              ),
+            ],
             if (_filtered) ...[
               const SizedBox(height: 6),
               Wrap(
@@ -620,6 +741,12 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
                       key: const ValueKey('students-stage-chip'),
                       label: Text(_stage!.label),
                       onDeleted: () => setState(() => _stage = null),
+                    ),
+                  if (_quiet)
+                    InputChip(
+                      key: const ValueKey('students-quiet-chip'),
+                      label: Text('No update in $studentFollowUpDays days'),
+                      onDeleted: () => setState(() => _quiet = false),
                     ),
                   TextButton.icon(
                     key: const ValueKey('students-clear'),
@@ -662,6 +789,7 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
     _Tab tab,
     List<Student> shown,
     bool phone,
+    DateTime today,
   ) {
     if (shown.isEmpty) return const [];
     final theme = Theme.of(context);
@@ -683,12 +811,14 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
       step: steps[s.id],
       showContact: tab == _Tab.all,
       showStatus: status,
+      quiet: data.quiet(s, today),
       phone: phone,
       first: first,
       last: last,
       onTap: () => showStudentDetails(context, s, data),
     );
 
+    final table = !phone && _view == _View.table;
     if (_sort == _Sort.status) {
       final groups = <String, List<Student>>{};
       for (final s in shown) {
@@ -702,6 +832,9 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
               .compareTo(StudentStage.of(b).index);
           return g != 0 ? g : groups[b]!.length.compareTo(groups[a]!.length);
         });
+      if (table) {
+        return _table(data, tab, [for (final st in order) ...groups[st]!]);
+      }
       final statusColors = data.columnByName[Student.statusColumn]?.choices;
       return [
         for (final st in order) ...[
@@ -760,11 +893,64 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
       case _Sort.airtable || _Sort.status:
         break;
     }
+    if (table) return _table(data, tab, flat);
     return [
       const SizedBox(height: 10),
       for (final (i, s) in flat.indexed)
         row(s, first: i == 0, last: i == flat.length - 1),
     ];
+  }
+
+  /// The table: as tall as the page allows, scrolling by itself.
+  /// The table: as tall as its rows, up to the page's height (then it
+  /// scrolls by itself).
+  List<Widget> _table(StudentsData data, _Tab tab, List<Student> ordered) => [
+    const SizedBox(height: 10),
+    SizedBox(
+      height: math.min(
+        (_pageHeight - 60).clamp(420.0, 1400.0),
+        StudentsTable.heightFor(context, ordered.length),
+      ),
+      child: StudentsTable(
+        students: ordered,
+        data: data,
+        showContact: tab == _Tab.all,
+        onOpen: (s) => showStudentDetails(context, s, data),
+      ),
+    ),
+  ];
+
+  /// The students listed now, as an Excel workbook.
+  Future<void> _download(
+    StudentsData data,
+    _Tab tab,
+    List<Student> shown,
+  ) async {
+    final scope = tab == _Tab.mine ? 'My students' : 'All students';
+    final what = [
+      if (_finished) 'finished',
+      ?_stage?.label,
+      ?_status,
+      ?_department,
+      if (_contact != null) 'contact $_contact',
+      if (_quiet) 'no update in $studentFollowUpDays days',
+      if (_search.text.trim().isNotEmpty) '“${_search.text.trim()}”',
+    ];
+    await deliverFile(
+      context,
+      dialogTitle: 'Save students as Excel',
+      fileName:
+          'students_${tab.name}_${DateFormat('yyyyMMdd').format(DateTime.now())}.xlsx',
+      extension: 'xlsx',
+      bytes: studentsToExcel(
+        shown,
+        data,
+        title: [
+          'Student tracker · $scope',
+          if (what.isNotEmpty) what.join(', '),
+        ].join(' · '),
+      ),
+    );
   }
 
   Future<void> _manage(StudentsData data) async {
@@ -781,20 +967,26 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
   }
 }
 
-/// One of the four counts; tapping it lists only those students.
+/// One of the counts; tapping it lists only those students.
 class _StageTile extends StatelessWidget {
   const _StageTile({
     super.key,
-    required this.stage,
+    required this.label,
+    required this.caption,
     required this.count,
     required this.selected,
     required this.onTap,
     this.compact = false,
+    this.warn = false,
   });
 
   /// Phones: no caption, so the list starts higher.
   final bool compact;
-  final StudentStage stage;
+  final String label;
+  final String caption;
+
+  /// The count is something to act on (shown in the warning colour).
+  final bool warn;
   final int count;
   final bool selected;
   final VoidCallback onTap;
@@ -809,8 +1001,8 @@ class _StageTile extends StatelessWidget {
       button: true,
       child: Tooltip(
         message: selected
-            ? 'Showing ${stage.label.toLowerCase()} only: tap to show all'
-            : '${stage.caption}: tap to list them',
+            ? 'Showing ${label.toLowerCase()} only: tap to show all'
+            : '$caption: tap to list them',
         child: Material(
           color: selected ? c.selectedBg : scheme.surfaceContainerLow,
           shape: RoundedRectangleBorder(
@@ -831,7 +1023,7 @@ class _StageTile extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    stage.label,
+                    label,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.labelMedium?.copyWith(
@@ -841,13 +1033,15 @@ class _StageTile extends StatelessWidget {
                   const SizedBox(height: 6),
                   Text(
                     '$count',
-                    style: Dt.tab(theme.textTheme.headlineMedium!)
-                        .copyWith(fontWeight: FontWeight.w700),
+                    style: Dt.tab(theme.textTheme.headlineMedium!).copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: warn ? c.warningFg : null,
+                    ),
                   ),
                   if (!compact) ...[
                     const SizedBox(height: 2),
                     Text(
-                      stage.caption,
+                      caption,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.labelSmall?.copyWith(
@@ -916,6 +1110,7 @@ class _StudentRow extends StatelessWidget {
     required this.showStatus,
     required this.phone,
     required this.first,
+    this.quiet = false,
     required this.last,
     required this.onTap,
   });
@@ -926,6 +1121,9 @@ class _StudentRow extends StatelessWidget {
   final bool showContact;
   final bool showStatus;
   final bool phone;
+
+  /// No note in [studentFollowUpDays] days.
+  final bool quiet;
 
   /// First / last row of its card: the top / bottom edge and corners.
   final bool first;
@@ -943,7 +1141,15 @@ class _StudentRow extends StatelessWidget {
     final tags = Wrap(
       spacing: 6,
       runSpacing: 4,
-      children: _tags(s, data, status: showStatus, contact: showContact),
+      children: [
+        ..._tags(s, data, status: showStatus, contact: showContact),
+        if (quiet)
+          StatusPill(
+            'No update in $studentFollowUpDays days',
+            key: ValueKey('student-quiet-${s.id}'),
+            tone: PillTone.warning,
+          ),
+      ],
     );
     final stepText = step == null ? '' : '${step!.$1} ${_shortDate(step!.$2)}';
     final note = s.latestNote.isEmpty
@@ -1424,6 +1630,11 @@ class _StudentDialogState extends ConsumerState<_StudentDialog> {
                         : Text(s.text(col.name)),
                   ),
               ],
+              // The same person in Applications (by name).
+              StudentApplicationsSection(
+                studentName: s.name,
+                onOpen: (a) => showApplicationDetails(context, ref, a),
+              ),
               if (seesMoney) ...[
                 heading(
                   'Payments',
@@ -1535,6 +1746,20 @@ class _StudentDialogState extends ConsumerState<_StudentDialog> {
         ),
       ),
       actions: [
+        if (s.full && data.airtableUrl(s) != null)
+          phone
+              ? IconButton(
+                  key: const ValueKey('student-airtable'),
+                  tooltip: 'Open in Airtable',
+                  onPressed: () => openStudentInAirtable(context, ref, s, data),
+                  icon: const Icon(Icons.open_in_new),
+                )
+              : TextButton.icon(
+                  key: const ValueKey('student-airtable'),
+                  onPressed: () => openStudentInAirtable(context, ref, s, data),
+                  icon: const Icon(Icons.open_in_new, size: 16),
+                  label: const Text('Open in Airtable'),
+                ),
         if (todo)
           phone
               ? IconButton(

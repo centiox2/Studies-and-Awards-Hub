@@ -16,17 +16,9 @@ import '../daily_reports/task_detail.dart';
 import '../students/students_screen.dart' show showStudentDetails;
 import 'overview_cards.dart' show OverviewViewAll;
 
-/// How long without a dated note before a student needs a follow-up.
-const studentFollowUpDays = 30;
-
-/// Students still being worked on whose newest note is older than
-/// [studentFollowUpDays] (or has no date).
-bool needsFollowUp(Student s, DateTime today) {
-  if (s.finished || s.stage == StudentStage.granted) return false;
-  if (s.stage == StudentStage.closed) return false;
-  final d = s.noteDate;
-  return d == null || today.difference(d).inDays > studentFollowUpDays;
-}
+// The follow-up rule lives with the students, for Student tracker too.
+export '../../services/students_service.dart'
+    show needsFollowUp, studentFollowUpDays;
 
 /// Loads the Student tracker for Overview when nothing has been read yet
 /// this session (the Student tracker page fills the same memory, so

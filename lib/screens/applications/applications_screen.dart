@@ -18,6 +18,7 @@ import '../../services/print_views.dart';
 import '../../state/app_state.dart';
 import '../../widgets/clarity.dart';
 import '../../widgets/panels.dart';
+import 'application_parts.dart';
 import 'applications_quick_view.dart';
 import 'applications_table.dart';
 import '../../services/search_text.dart';
@@ -179,18 +180,24 @@ class _ApplicationsScreenState extends ConsumerState<ApplicationsScreen> {
         final pad = clarityHPad(context);
         if (apps.isNotEmpty && _view == _View.table) {
           final table = ApplicationsTable(
-            apps: apps,
+            apps: _filter(apps),
+            total: apps.length,
             onOpen: (a) => showApplicationDetails(context, ref, a),
           );
-          // Let the controls scroll when the keyboard, a short window, or
-          // larger text leaves too little room for the table.
+          // The same filters as the list's, above the table.
+          final filters = _filterBar(context, apps, phone, table: true);
+          // Let the controls scroll when the keyboard, a short window, a
+          // phone (the filters take room) or larger text leaves too little
+          // room for the table.
           final textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
-          if (viewport.maxHeight < 420 * textScale) {
+          if (phone || viewport.maxHeight < 640 * textScale) {
             return ListView(
               padding: EdgeInsets.fromLTRB(pad, 16, pad, 28),
               children: [
                 _header(context, imports, phone),
                 const SizedBox(height: 14),
+                filters,
+                const SizedBox(height: 10),
                 SizedBox(height: 420, child: table),
               ],
             );
@@ -207,6 +214,8 @@ class _ApplicationsScreenState extends ConsumerState<ApplicationsScreen> {
                   children: [
                     _header(context, imports, phone),
                     const SizedBox(height: 14),
+                    filters,
+                    const SizedBox(height: 10),
                     Expanded(child: table),
                   ],
                 ),
@@ -754,18 +763,22 @@ class _ApplicationsScreenState extends ConsumerState<ApplicationsScreen> {
     );
   }
 
-  // ---- The list --------------------------------------------------------------
+  // ---- Filters (the list and the table share them) -------------------------
 
-  List<Widget> _listPanel(
-    BuildContext context,
-    List<Application> apps,
-    bool phone,
-  ) {
-    final theme = Theme.of(context);
-    final muted = Dt.textMuted(theme);
+  bool get _isFiltered =>
+      _status != null ||
+      _country != null ||
+      _assignee != null ||
+      _rto != null ||
+      _inProgressOnly ||
+      _offerOverdueOnly ||
+      _search.text.trim().isNotEmpty;
+
+  /// The applications the filters let through.
+  List<Application> _filter(List<Application> apps) {
     final q = TextSearch(_search.text);
     final now = DateTime.now();
-    final shown = [
+    return [
       for (final a in apps)
         if ((_status == null ||
                 (a.status.isEmpty ? 'No status' : a.status) == _status) &&
@@ -784,46 +797,71 @@ class _ApplicationsScreenState extends ConsumerState<ApplicationsScreen> {
               a.status,
               a.assignee,
               a.todo,
+              a.followUp,
             ]))
           a,
     ];
-    final groups = <String, List<Application>>{};
-    for (final a in shown) {
-      groups
-          .putIfAbsent(a.status.isEmpty ? 'No status' : a.status, () => [])
-          .add(a);
-    }
-    final order = groups.keys.toList()
-      ..sort(
-        (a, b) =>
-            ApplicationRepository.statusRank(a)
-                .compareTo(ApplicationRepository.statusRank(b)),
-      );
-    // Any sort but "Stage" shows one flat list (each row with its status).
-    int byDate(DateTime? x, DateTime? y, {bool newest = true}) {
-      if (x == null && y == null) return 0;
-      if (x == null) return 1; // undated last either way
-      if (y == null) return -1;
-      return newest ? y.compareTo(x) : x.compareTo(y);
-    }
+  }
 
-    final flat = [...shown]
-      ..sort(
-        (x, y) => switch (_sort) {
-          _AppSort.stage => 0,
-          _AppSort.name => x.student.toLowerCase().compareTo(
-            y.student.toLowerCase(),
-          ),
-          _AppSort.appliedNewest => byDate(x.appDate, y.appDate),
-          _AppSort.appliedOldest => byDate(x.appDate, y.appDate, newest: false),
-          _AppSort.updated => byDate(x.updatedAt, y.updatedAt),
-          _AppSort.milestone => byDate(x.lastStep, y.lastStep),
-          _AppSort.offerWait => (y.offerWaitDays(now) ?? -1).compareTo(
-            x.offerWaitDays(now) ?? -1,
-          ),
-        },
-      );
+  _SavedFilter get _current => _SavedFilter(
+    name: '',
+    status: _status,
+    country: _country,
+    assignee: _assignee,
+    rto: _rto,
+    inProgress: _inProgressOnly,
+    offerOverdue: _offerOverdueOnly,
+    search: _search.text.trim(),
+  );
 
+  void _apply(_SavedFilter f) => setState(() {
+    _status = f.status;
+    _country = f.country;
+    _assignee = f.assignee;
+    _rto = f.rto;
+    _inProgressOnly = f.inProgress;
+    _offerOverdueOnly = f.offerOverdue;
+    _search.text = f.search;
+  });
+
+  void _clearFilters() => setState(() {
+    _status = _country = _assignee = _rto = null;
+    _inProgressOnly = _offerOverdueOnly = false;
+    _search.clear();
+  });
+
+  List<_SavedFilter> get _saved =>
+      _SavedFilter.decode(ref.read(uiPrefProvider).get(_savedKey));
+
+  void _storeSaved(List<_SavedFilter> list) => ref
+      .read(uiPrefProvider)
+      .set(_savedKey, jsonEncode([for (final f in list) f.toJson()]));
+
+  Future<void> _saveCurrent() async {
+    final label = (await showAppDialog<String>(
+      context: context,
+      builder: (context) => const _SaveFilterDialog(),
+    ))?.trim();
+    if (label == null || label.isEmpty || !mounted) return;
+    final list = [
+      for (final f in _saved)
+        if (f.name.toLowerCase() != label.toLowerCase()) f,
+      _current.named(label),
+    ];
+    _storeSaved(list);
+    setState(() {});
+  }
+
+  /// The filters, the saved ones, and Clear. [table]: without the sort
+  /// (the table sorts by its headings).
+  Widget _filterBar(
+    BuildContext context,
+    List<Application> apps,
+    bool phone, {
+    bool table = false,
+  }) {
+    final theme = Theme.of(context);
+    final now = DateTime.now();
     List<String> options(String Function(Application) f) =>
         (apps.map(f).where((v) => v.isNotEmpty).toSet().toList()
           ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase())));
@@ -856,7 +894,7 @@ class _ApplicationsScreenState extends ConsumerState<ApplicationsScreen> {
       ),
     );
 
-    final filters = Wrap(
+    final controls = Wrap(
       spacing: 10,
       runSpacing: phone ? 8 : 10,
       crossAxisAlignment: WrapCrossAlignment.center,
@@ -907,26 +945,27 @@ class _ApplicationsScreenState extends ConsumerState<ApplicationsScreen> {
           options((a) => a.rto),
           (v) => setState(() => _rto = v),
         ),
-        SizedBox(
-          width: phone ? double.infinity : 230,
-          child: DropdownButtonFormField<_AppSort>(
-            key: const ValueKey('applications-sort'),
-            initialValue: _sort,
-            isExpanded: true,
-            isDense: true,
-            style: theme.textTheme.bodyMedium,
-            decoration: const InputDecoration(
-              labelText: 'Sort by',
+        if (!table)
+          SizedBox(
+            width: phone ? double.infinity : 230,
+            child: DropdownButtonFormField<_AppSort>(
+              key: const ValueKey('applications-sort'),
+              initialValue: _sort,
+              isExpanded: true,
               isDense: true,
-              prefixIcon: Icon(Icons.sort, size: 18),
+              style: theme.textTheme.bodyMedium,
+              decoration: const InputDecoration(
+                labelText: 'Sort by',
+                isDense: true,
+                prefixIcon: Icon(Icons.sort, size: 18),
+              ),
+              items: [
+                for (final s in _AppSort.values)
+                  DropdownMenuItem(value: s, child: Text(s.label)),
+              ],
+              onChanged: (v) => setState(() => _sort = v ?? _AppSort.stage),
             ),
-            items: [
-              for (final s in _AppSort.values)
-                DropdownMenuItem(value: s, child: Text(s.label)),
-            ],
-            onChanged: (v) => setState(() => _sort = v ?? _AppSort.stage),
           ),
-        ),
         FilterChip(
           key: const ValueKey('applications-in-progress'),
           label: const Text('In progress only'),
@@ -946,22 +985,148 @@ class _ApplicationsScreenState extends ConsumerState<ApplicationsScreen> {
       ],
     );
 
-    final filtered =
-        _status != null ||
-        _country != null ||
-        _assignee != null ||
-        _rto != null ||
-        _inProgressOnly ||
-        _offerOverdueOnly ||
-        !q.isEmpty;
+    // "My overdue offers": the signed-in person's own applications, when an
+    // assignee in the file has their first name.
+    final me = ref
+        .watch(currentUserProvider)
+        ?.fullName
+        .trim()
+        .split(RegExp(r'\s+'))
+        .first
+        .toLowerCase();
+    final myName = me == null || me.isEmpty
+        ? null
+        : apps
+              .map((a) => a.assignee)
+              .where(
+                (n) => n.trim().split(RegExp(r'\s+')).first.toLowerCase() == me,
+              )
+              .firstOrNull;
+    final saved = _saved;
+    final current = _current;
+    final mine = myName == null
+        ? null
+        : _SavedFilter(
+            name: 'My overdue offers',
+            assignee: myName,
+            offerOverdue: true,
+          );
+    Widget chip(_SavedFilter f, {Key? key, VoidCallback? onDeleted}) =>
+        InputChip(
+          key: key,
+          label: Text(f.name),
+          selected: f.sameAs(current),
+          showCheckmark: false,
+          avatar: const Icon(Icons.bookmark_outline, size: 16),
+          onPressed: () => f.sameAs(current) ? _clearFilters() : _apply(f),
+          onDeleted: onDeleted,
+          deleteButtonTooltipMessage: 'Forget',
+        );
+    final savedRow = Wrap(
+      spacing: 8,
+      runSpacing: 6,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        if (mine != null && !saved.any((f) => f.sameAs(mine)))
+          chip(mine, key: const ValueKey('saved-filter-mine')),
+        for (final f in saved)
+          chip(
+            f,
+            key: ValueKey('saved-filter-${f.name}'),
+            onDeleted: () {
+              _storeSaved([
+                for (final x in saved)
+                  if (x.name != f.name) x,
+              ]);
+              setState(() {});
+            },
+          ),
+        if (_isFiltered && !saved.any((f) => f.sameAs(current)))
+          TextButton.icon(
+            key: const ValueKey('applications-save-filter'),
+            onPressed: _saveCurrent,
+            icon: const Icon(Icons.bookmark_add_outlined, size: 16),
+            label: const Text('Save these filters'),
+          ),
+        if (_isFiltered)
+          TextButton.icon(
+            key: const ValueKey('applications-clear-filters'),
+            onPressed: _clearFilters,
+            icon: const Icon(Icons.filter_alt_off_outlined, size: 16),
+            label: const Text('Clear filters'),
+          ),
+      ],
+    );
+    return KeyedSubtree(
+      // Keyed by the filters so the dropdowns show the current choice.
+      key: ValueKey(
+        'apps-$_status-$_country-$_assignee-$_rto-$_inProgressOnly-'
+        '$_offerOverdueOnly-$_sort',
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          controls,
+          if (savedRow.children.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            savedRow,
+          ],
+        ],
+      ),
+    );
+  }
 
+  // ---- The list --------------------------------------------------------------
+
+  List<Widget> _listPanel(
+    BuildContext context,
+    List<Application> apps,
+    bool phone,
+  ) {
+    final theme = Theme.of(context);
+    final muted = Dt.textMuted(theme);
+    final now = DateTime.now();
+    final shown = _filter(apps);
+    final groups = <String, List<Application>>{};
+    for (final a in shown) {
+      groups
+          .putIfAbsent(a.status.isEmpty ? 'No status' : a.status, () => [])
+          .add(a);
+    }
+    final order = groups.keys.toList()
+      ..sort(
+        (a, b) =>
+            ApplicationRepository.statusRank(a)
+                .compareTo(ApplicationRepository.statusRank(b)),
+      );
+    // Any sort but "Stage" shows one flat list (each row with its status).
+    int byDate(DateTime? x, DateTime? y, {bool newest = true}) {
+      if (x == null && y == null) return 0;
+      if (x == null) return 1; // undated last either way
+      if (y == null) return -1;
+      return newest ? y.compareTo(x) : x.compareTo(y);
+    }
+
+    final flat = [...shown]
+      ..sort(
+        (x, y) => switch (_sort) {
+          _AppSort.stage => 0,
+          _AppSort.name => x.student.toLowerCase().compareTo(
+            y.student.toLowerCase(),
+          ),
+          _AppSort.appliedNewest => byDate(x.appDate, y.appDate),
+          _AppSort.appliedOldest => byDate(x.appDate, y.appDate, newest: false),
+          _AppSort.updated => byDate(x.updatedAt, y.updatedAt),
+          _AppSort.milestone => byDate(x.lastStep, y.lastStep),
+          _AppSort.offerWait => (y.offerWaitDays(now) ?? -1).compareTo(
+            x.offerWaitDays(now) ?? -1,
+          ),
+        },
+      );
+
+    final filtered = _isFiltered;
     return [
       AppPanel(
-        // Keyed by the filters so the dropdowns show the current choice.
-        key: ValueKey(
-          'apps-$_status-$_country-$_assignee-$_rto-$_inProgressOnly-'
-          '$_offerOverdueOnly-$_sort',
-        ),
         title: 'Applications',
         icon: Icons.school_outlined,
         trailing: filtered
@@ -974,19 +1139,7 @@ class _ApplicationsScreenState extends ConsumerState<ApplicationsScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              filters,
-              if (filtered) ...[
-                const SizedBox(height: 6),
-                TextButton.icon(
-                  onPressed: () => setState(() {
-                    _status = _country = _assignee = _rto = null;
-                    _inProgressOnly = _offerOverdueOnly = false;
-                    _search.clear();
-                  }),
-                  icon: const Icon(Icons.filter_alt_off_outlined, size: 16),
-                  label: const Text('Clear filters'),
-                ),
-              ],
+              _filterBar(context, apps, phone),
               if (shown.isEmpty)
                 Padding(
                   padding: const EdgeInsets.only(top: 12),
@@ -1082,32 +1235,7 @@ class ApplicationRow extends StatelessWidget {
     final milestone = applicationMilestone(app);
     // Tablets too: the one-line desktop layout only fits a wide window.
     final phone = this.phone || MediaQuery.sizeOf(context).width < 1100;
-    final wait = app.offerOverdue(DateTime.now())
-        ? app.offerWaitDays(DateTime.now())
-        : null;
-    final tags = Wrap(
-      spacing: 6,
-      runSpacing: 4,
-      children: [
-        if (wait != null)
-          Tooltip(
-            message: 'Waiting $wait days for an offer letter',
-            child: StatusPill('Offer: $wait days', tone: PillTone.warning),
-          ),
-        if (showStatus && app.status.isNotEmpty)
-          TagChip(app.status, AirtableTags.status(app.status), dense: true),
-        if (app.rto.isNotEmpty)
-          TagChip(app.rto, AirtableTags.rto(app.rto), dense: true),
-        if (app.country.isNotEmpty)
-          TagChip(app.country, AirtableTags.country(app.country), dense: true),
-        if (app.assignee.isNotEmpty)
-          TagChip(
-            app.assignee,
-            AirtableTags.assignee(app.assignee),
-            dense: true,
-          ),
-      ],
-    );
+    final tags = ApplicationTags(app, status: showStatus);
     final note = app.todo.isEmpty
         ? null
         : Text(
@@ -1157,7 +1285,7 @@ class ApplicationRow extends StatelessWidget {
                         Expanded(
                           child: Text(
                             app.student,
-                            style: theme.textTheme.titleSmall,
+                            style: applicationNameStyle(theme),
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
@@ -1182,7 +1310,7 @@ class ApplicationRow extends StatelessWidget {
                       width: 200,
                       child: Text(
                         app.student,
-                        style: theme.textTheme.titleSmall,
+                        style: applicationNameStyle(theme),
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                       ),
@@ -1450,6 +1578,7 @@ Future<void> showApplicationDetails(
                 field('COE issued', text(d(a.coeDate))),
                 field('To do', text(a.todo)),
                 if (a.followUp.isNotEmpty) field('Follow-up', text(a.followUp)),
+                StudentLinkSection(app: a),
                 const SizedBox(height: 10),
                 Text('History', style: theme.textTheme.titleSmall),
                 const SizedBox(height: 4),
@@ -1667,3 +1796,131 @@ enum _AppSort {
   const _AppSort(this.label);
   final String label;
 }
+
+/// Asks for a saved filter's name; pops with it.
+class _SaveFilterDialog extends StatefulWidget {
+  const _SaveFilterDialog();
+
+  @override
+  State<_SaveFilterDialog> createState() => _SaveFilterDialogState();
+}
+
+class _SaveFilterDialogState extends State<_SaveFilterDialog> {
+  final _name = TextEditingController();
+
+  @override
+  void dispose() {
+    _name.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: const Text('Save these filters'),
+    content: SizedBox(
+      width: 360,
+      child: TextField(
+        key: const ValueKey('saved-filter-name'),
+        controller: _name,
+        autofocus: true,
+        decoration: const InputDecoration(
+          labelText: 'Name',
+          hintText: 'My overdue offers',
+        ),
+        onSubmitted: (v) => Navigator.of(context).pop(v),
+      ),
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.of(context).pop(),
+        child: const Text('Cancel'),
+      ),
+      FilledButton(
+        key: const ValueKey('saved-filter-save'),
+        onPressed: () => Navigator.of(context).pop(_name.text),
+        child: const Text('Save'),
+      ),
+    ],
+  );
+}
+
+/// Filters saved on this device under a name ("My overdue offers").
+class _SavedFilter {
+  const _SavedFilter({
+    required this.name,
+    this.status,
+    this.country,
+    this.assignee,
+    this.rto,
+    this.inProgress = false,
+    this.offerOverdue = false,
+    this.search = '',
+  });
+
+  final String name;
+  final String? status;
+  final String? country;
+  final String? assignee;
+  final String? rto;
+  final bool inProgress;
+  final bool offerOverdue;
+  final String search;
+
+  _SavedFilter named(String n) => _SavedFilter(
+    name: n,
+    status: status,
+    country: country,
+    assignee: assignee,
+    rto: rto,
+    inProgress: inProgress,
+    offerOverdue: offerOverdue,
+    search: search,
+  );
+
+  /// The same filters (whatever the name).
+  bool sameAs(_SavedFilter o) =>
+      status == o.status &&
+      country == o.country &&
+      assignee == o.assignee &&
+      rto == o.rto &&
+      inProgress == o.inProgress &&
+      offerOverdue == o.offerOverdue &&
+      search.toLowerCase() == o.search.toLowerCase();
+
+  Map<String, Object?> toJson() => {
+    'name': name,
+    if (status != null) 'status': status,
+    if (country != null) 'country': country,
+    if (assignee != null) 'assignee': assignee,
+    if (rto != null) 'rto': rto,
+    if (inProgress) 'in_progress': true,
+    if (offerOverdue) 'offer_overdue': true,
+    if (search.isNotEmpty) 'search': search,
+  };
+
+  static List<_SavedFilter> decode(String? raw) {
+    if (raw == null || raw.isEmpty) return const [];
+    try {
+      return [
+        for (final m in (jsonDecode(raw) as List).cast<Map<String, Object?>>())
+          if (m['name'] case final String name when name.isNotEmpty)
+            _SavedFilter(
+              name: name,
+              status: m['status'] as String?,
+              country: m['country'] as String?,
+              assignee: m['assignee'] as String?,
+              rto: m['rto'] as String?,
+              inProgress: m['in_progress'] == true,
+              offerOverdue: m['offer_overdue'] == true,
+              search: (m['search'] as String?) ?? '',
+            ),
+      ];
+    } on FormatException {
+      return const [];
+    } on TypeError {
+      return const [];
+    }
+  }
+}
+
+const _savedKey = 'applications.saved_filters';

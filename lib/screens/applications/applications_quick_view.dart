@@ -11,6 +11,7 @@ import '../../state/app_state.dart';
 import '../../widgets/card_board.dart';
 import '../../widgets/clarity.dart';
 import '../../widgets/panels.dart';
+import 'application_parts.dart';
 import 'applications_screen.dart'
     show ApplicationUpdateRow, showApplicationDetails;
 
@@ -487,22 +488,27 @@ class ApplicationsQuickView extends ConsumerWidget {
                                     a.student,
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
-                                    style: theme.textTheme.bodyMedium?.copyWith(
-                                      fontWeight: FontWeight.w600,
-                                    ),
+                                    style: applicationNameStyle(theme),
                                   ),
-                                  Text(
-                                    [
-                                      if (a.rto.isNotEmpty) a.rto,
-                                      'submitted '
-                                          '${DateFormat('d MMM').format(a.appDate!)}',
-                                      if (a.assignee.isNotEmpty) a.assignee,
-                                    ].join(' · '),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: theme.textTheme.bodySmall?.copyWith(
-                                      color: muted,
-                                    ),
+                                  const SizedBox(height: 3),
+                                  Wrap(
+                                    spacing: 6,
+                                    runSpacing: 4,
+                                    crossAxisAlignment:
+                                        WrapCrossAlignment.center,
+                                    children: [
+                                      ApplicationTags(
+                                        a,
+                                        country: false,
+                                        offerWait: false,
+                                      ),
+                                      Text(
+                                        'submitted '
+                                        '${DateFormat('d MMM').format(a.appDate!)}',
+                                        style: theme.textTheme.bodySmall
+                                            ?.copyWith(color: muted),
+                                      ),
+                                    ],
                                   ),
                                 ],
                               ),
@@ -856,6 +862,11 @@ class ApplicationsQuickView extends ConsumerWidget {
             BoardCard('who', whoPanel, column: 1),
             BoardCard('coe', coePanel, column: 2),
             BoardCard('offer-chart', offerChart, column: 2),
+            BoardCard(
+              'timeline',
+              InstitutionTimelinePanel(apps: apps),
+              column: 2,
+            ),
           ],
         ),
       ],
@@ -1027,18 +1038,22 @@ Future<void> showHandling(
     }
 
     Widget row(Application a) {
-      final where = [a.rto, a.country].where((t) => t.isNotEmpty).join(' · ');
       return ListTile(
         key: ValueKey('handling-app-${a.key}'),
         dense: true,
         contentPadding: const EdgeInsets.symmetric(horizontal: 4),
-        title: Text(
-          a.student,
-          style: const TextStyle(fontWeight: FontWeight.w600),
-        ),
-        subtitle: Text(
-          [if (where.isNotEmpty) where, waited(a)].join('\n'),
-          style: theme.textTheme.bodySmall?.copyWith(color: muted),
+        title: Text(a.student, style: applicationNameStyle(theme)),
+        subtitle: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const SizedBox(height: 3),
+            ApplicationTags(a),
+            const SizedBox(height: 2),
+            Text(
+              waited(a),
+              style: theme.textTheme.bodySmall?.copyWith(color: muted),
+            ),
+          ],
         ),
         trailing: a.status.isEmpty
             ? null

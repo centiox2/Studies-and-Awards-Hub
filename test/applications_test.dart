@@ -341,9 +341,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(at('Amina Test').dy, lessThan(at('Brian Sample').dy));
     expect(at('Brian Sample').dy, lessThan(at('Carol Example').dy));
-    // Search.
+    // Search (the same box as the list's).
     await tester.enterText(
-      find.byKey(const ValueKey('table-search')),
+      find.byKey(const ValueKey('applications-search')),
       'kaplan',
     );
     await tester.pumpAndSettle();
