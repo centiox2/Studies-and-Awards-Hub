@@ -446,6 +446,7 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
       _from?.urgency ??
       (_isNew && !_assign ? _choices.urgency : TaskUrgency.normal);
   late DateTime? _due = _full?.dueDate;
+  late TaskRepeat? _repeat = _full?.repeat;
   late final Department? _dept = widget.meta.department(
     _e?.departmentId ?? (_assign ? null : widget.meta.myDepartmentId),
   );
@@ -475,6 +476,7 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
     _status,
     _urgency,
     _due,
+    _repeat,
     _people.join(','),
     _mode,
     _outputs.values.join(','),
@@ -576,6 +578,7 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
     blocker: _savedStatus == ReportStatus.blocked ? _blocker.text : '',
     urgency: _urgency,
     dueDate: _submitting ? null : _due,
+    repeat: _submitting ? null : _repeat,
   );
 
   Future<void> _save({bool another = false}) async {
@@ -879,6 +882,30 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
                   style: muted,
                 ),
               ),
+              _label(theme, 'Repeats'),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final r in <TaskRepeat?>[null, ...TaskRepeat.values])
+                    FilterPill(
+                      key: ValueKey('repeat-${r?.code ?? 'never'}'),
+                      label: r?.label ?? 'Never',
+                      selected: _repeat == r,
+                      onTap: _busy ? () {} : () => setState(() => _repeat = r),
+                    ),
+                ],
+              ),
+              if (_repeat != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Text(
+                    'When it’s done, the next one is added to the list, due '
+                    '${_repeat == TaskRepeat.weekly ? 'a week' : 'a month'} '
+                    'after this one.',
+                    style: muted,
+                  ),
+                ),
             ],
             if (showOutputs) ...[
               _label(theme, 'Department counts'),

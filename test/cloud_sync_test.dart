@@ -754,6 +754,11 @@ class FakeCloud implements CloudApi {
                   'active': u.active,
                 },
           ],
+          'mentionable': [
+            for (final u in users.values)
+              if (u.active && u.id != uid)
+                {'id': u.id, 'full_name': u.fullName, 'username': u.username},
+          ],
         };
       case 'report_badge':
         return {
@@ -999,6 +1004,12 @@ class FakeCloud implements CloudApi {
         if ('${r['description'] ?? ''}'.trim().isEmpty) {
           throw CloudException('description_required');
         }
+        final repeat = r.containsKey('repeat')
+            ? r['repeat'] as String?
+            : before?['repeat'] as String?;
+        if (repeat != null && !['weekly', 'monthly'].contains(repeat)) {
+          throw CloudException('bad_repeat');
+        }
         var submit = r['submit'] == true;
         if (submit) status = 'done';
         final forId = r['user_id'] as int?;
@@ -1099,9 +1110,43 @@ class FakeCloud implements CloudApi {
           'created_at': before?['created_at'] ?? now,
           'updated_at': now,
           if (before == null && op != null) 'client_op': '$uid:$op',
+          'repeat': repeat,
         };
         final sid = saved['id'] as int;
         reports[sid] = saved;
+        // As on the server: a repeating task done adds the next one, due
+        // on the next date after today, and the repeat moves to it.
+        if (repeat != null &&
+            status == 'done' &&
+            (before == null || before['status'] != 'done')) {
+          final from = saved['due_date'] == null
+              ? today
+              : DateTime.parse(saved['due_date'] as String);
+          var n = 0;
+          DateTime next;
+          do {
+            n++;
+            next = repeat == 'weekly'
+                ? DateTime(from.year, from.month, from.day + 7 * n)
+                : DateTime(from.year, from.month + n, from.day);
+          } while (!next.isAfter(today));
+          final nid = _nextReport++;
+          reports[nid] = {
+            ...saved,
+            'id': nid,
+            'status': 'to_do',
+            'review': 'none',
+            'report_date': null,
+            'submitted_at': null,
+            'outputs': <String, Object?>{},
+            'blocker': '',
+            'due_date': _day(next),
+            'created_at': now,
+            'client_op': null,
+            'repeat': repeat,
+          };
+          saved['repeat'] = null;
+        }
         reportChanges.add({
           'report_id': sid,
           'action': before == null
@@ -1238,12 +1283,23 @@ class FakeCloud implements CloudApi {
           if (!canSee) throw CloudException('not_allowed');
           final body = (p['p_body'] as String).trim();
           _comment(rid, uid, 'comment', body);
-          for (final who in {
-            r['user_id'],
-            r['assigned_by'],
-            r['reviewed_by'],
-          }) {
+          final told = {r['user_id'], r['assigned_by'], r['reviewed_by']};
+          for (final who in told) {
             _notify(who, 'comment', rid, uid, body);
+          }
+          // "@username": anyone else named who can see the task.
+          for (final m in RegExp(
+            r'@([A-Za-z0-9][A-Za-z0-9._-]*[A-Za-z0-9])',
+          ).allMatches(body)) {
+            final u = users.values
+                .where(
+                  (u) => u.active && u.username == m.group(1)!.toLowerCase(),
+                )
+                .firstOrNull;
+            if (u != null && !told.contains(u.id) && _canSeeTask(u.id, r)) {
+              _notify(u.id, 'mention', rid, uid, body);
+              told.add(u.id);
+            }
           }
         }
         if (!canSee) return [];
@@ -5701,6 +5757,168 @@ void main() {
   });
 
   // ------------------------------------------------ team: daily reports ---
+
+  testWidgets('daily reports: a repeating task comes back when done', (
+    tester,
+  ) async {
+    cloud.addUser('zawadi', 'zawadi-pass1', name: 'Zawadi', departmentId: 2);
+    seedReport(
+      60,
+      1,
+      2,
+      status: 'to_do',
+      due: '2026-11-02',
+      description: 'Weekly returns',
+    )['repeat'] = 'weekly';
+    final container = await pumpAccounts(
+      tester,
+      boss,
+      size: const Size(1600, 1400),
+    );
+    await signIn(tester, 'zawadi', 'zawadi-pass1');
+    await settle(tester);
+    expect(find.byKey(const ValueKey('board-repeat-60')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('board-menu-60')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('board-send-60')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('submit-confirm')));
+    await settle(tester);
+    expect(cloud.reports[60]!['review'], 'submitted');
+    expect(cloud.reports[60]!['repeat'], isNull);
+    final next = cloud.reports.values.singleWhere(
+      (r) => r['description'] == 'Weekly returns' && r['id'] != 60,
+    );
+    // Due 2 Nov, done on 9 Nov: the next one is the first week after.
+    expect(next['due_date'], '2026-11-16');
+    expect(next['repeat'], 'weekly');
+    expect(next['status'], 'to_do');
+    container.dispose();
+  });
+
+  testWidgets('daily reports: a task set to repeat every month', (
+    tester,
+  ) async {
+    cloud.addUser('zawadi', 'zawadi-pass1', name: 'Zawadi', departmentId: 2);
+    seedReport(61, 1, 2, status: 'to_do', description: 'Monthly stock take');
+    final container = await pumpAccounts(
+      tester,
+      boss,
+      size: const Size(1600, 1400),
+    );
+    await signIn(tester, 'zawadi', 'zawadi-pass1');
+    await settle(tester);
+    await tester.tap(find.byKey(const ValueKey('board-card-61')));
+    await settle(tester);
+    await tester.ensureVisible(find.byKey(const ValueKey('detail-repeat')));
+    await tester.tap(find.byKey(const ValueKey('detail-repeat')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Every month').last);
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const ValueKey('detail-keep')));
+    await tester.tap(find.byKey(const ValueKey('detail-keep')));
+    await settle(tester);
+    expect(cloud.reports[61]!['repeat'], 'monthly');
+    container.dispose();
+  });
+
+  testWidgets('team: one person’s week as a PDF from their row', (
+    tester,
+  ) async {
+    cloud.addUser('zawadi', 'zawadi-pass1', name: 'Zawadi', departmentId: 2);
+    cloud.addUser(
+      'grace',
+      'grace-pass-1',
+      name: 'Grace',
+      departmentId: 2,
+      reportAccess: ReportAccess.head,
+    );
+    seedReport(30, 1, 2, description: 'Lodged visas');
+    final container = await pumpAccounts(
+      tester,
+      boss,
+      size: const Size(1600, 2600),
+    );
+    await signIn(tester, 'grace', 'grace-pass-1');
+    await settle(tester);
+    await openReportsTab(tester, 'Team');
+    final button = find.byKey(const ValueKey('weekly-pdf-1'));
+    await tester.ensureVisible(button);
+    expect(
+      find.byTooltip('This week’s report for Zawadi (PDF)'),
+      findsOneWidget,
+    );
+    await tester.ensureVisible(find.byKey(const ValueKey('export-report')));
+    await tester.tap(find.byKey(const ValueKey('export-report')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('export-pdf')));
+    await settle(tester);
+    // The board's own Export makes the PDF too.
+    expect(find.textContaining('Couldn’t make the report'), findsNothing);
+    expect(find.textContaining('save the file'), findsOneWidget);
+    await tester.pumpAndSettle(const Duration(seconds: 6));
+    cloud.calls.clear();
+    await tester.tap(button);
+    await settle(tester);
+    // Read for that person and made into a PDF; then the save step (which
+    // has no file dialog in a test) says what happened.
+    expect(cloud.calls, containsAll(['report_summary', 'report_list']));
+    expect(find.textContaining('Couldn’t make the report'), findsNothing);
+    expect(find.textContaining('save the file'), findsOneWidget);
+    container.dispose();
+  });
+
+  testWidgets('team: an @mention tells that person', (tester) async {
+    cloud.addUser('zawadi', 'zawadi-pass1', name: 'Zawadi', departmentId: 2);
+    cloud.addUser(
+      'grace',
+      'grace-pass-1',
+      name: 'Grace',
+      departmentId: 2,
+      reportAccess: ReportAccess.head,
+    );
+    final mary = cloud.addUser(
+      'mary',
+      'mary-pass-1',
+      name: 'Mary Wanjiku',
+      departmentId: 2,
+      reportAccess: ReportAccess.head,
+    );
+    seedReport(
+      10,
+      1,
+      2,
+      status: 'to_do',
+      assignedBy: 2,
+      description: 'Audit January files',
+    );
+    final container = await pumpAccounts(
+      tester,
+      boss,
+      size: const Size(1600, 2600),
+    );
+    await signIn(tester, 'grace', 'grace-pass-1');
+    await settle(tester);
+    await openReportsTab(tester, 'Team');
+    await tester.tap(find.byKey(const ValueKey('board-card-10')));
+    await settle(tester);
+    await tester.enterText(find.byKey(const ValueKey('comment-field')), '@wan');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('mention-mary')));
+    await tester.pumpAndSettle();
+    final field = find.byKey(const ValueKey('comment-field'));
+    expect(tester.widget<TextField>(field).controller!.text, '@mary ');
+    await tester.enterText(field, '@mary can you check these?');
+    await tester.tap(find.byKey(const ValueKey('comment-send')));
+    await settle(tester);
+    expect(
+      cloud.notifications.where(
+        (n) => n['user_id'] == mary.id && n['kind'] == 'mention',
+      ),
+      hasLength(1),
+    );
+    container.dispose();
+  });
 
   testWidgets('team: comments go both ways and notify', (tester) async {
     cloud.addUser('zawadi', 'zawadi-pass1', name: 'Zawadi', departmentId: 2);
