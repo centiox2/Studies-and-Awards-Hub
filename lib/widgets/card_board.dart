@@ -4,11 +4,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../design/app_theme.dart';
+import 'motion.dart';
 import '../state/app_state.dart';
 
 /// One card on a [CardBoard].
 class BoardCard {
-  const BoardCard(this.id, this.child, {this.column = 0});
+  const BoardCard(this.id, this.child, {this.column = 0, this.label});
 
   /// Steady name, used to remember where it was put.
   final String id;
@@ -16,6 +17,87 @@ class BoardCard {
 
   /// Where it starts out (0 = first column), before anyone moves it.
   final int column;
+
+  /// Its name in the "Cards" list where cards are shown or hidden (null:
+  /// always shown).
+  final String? label;
+}
+
+/// The cards hidden on a board on this device (Settings › Reset card
+/// order shows them all again).
+Set<String> hiddenBoardCards(UiPrefs prefs, String boardKey) {
+  final raw = prefs.get('${CardBoard.prefPrefix}$boardKey.hidden');
+  return raw == null || raw.isEmpty ? {} : raw.split('').toSet();
+}
+
+/// Lists a board's cards with a switch each, to choose which show.
+Future<void> showBoardCardPicker(
+  BuildContext context,
+  WidgetRef ref, {
+  required String boardKey,
+  required List<BoardCard> cards,
+}) {
+  final prefs = ref.read(uiPrefProvider);
+  final named = [for (final c in cards) if (c.label != null) c];
+  var hidden = hiddenBoardCards(prefs, boardKey);
+  void save(Set<String> next) {
+    hidden = next;
+    prefs.set('${CardBoard.prefPrefix}$boardKey.hidden', next.join(''));
+    ref.read(cardOrderVersionProvider.notifier).bump();
+  }
+
+  return showAppDialog<void>(
+    context: context,
+    builder: (context) => StatefulBuilder(
+      builder: (context, setState) => AlertDialog(
+        title: const Text('Cards'),
+        content: SizedBox(
+          width: 380,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  'Choose which cards show. Press and hold a card to move it.',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: context.clarity.textMuted,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                for (final card in named)
+                  SwitchListTile(
+                    key: ValueKey('board-show-${card.id}'),
+                    contentPadding: EdgeInsets.zero,
+                    dense: true,
+                    title: Text(card.label!),
+                    value: !hidden.contains(card.id),
+                    onChanged: (show) => setState(
+                      () => save(
+                        show
+                            ? ({...hidden}..remove(card.id))
+                            : {...hidden, card.id},
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          if (hidden.isNotEmpty)
+            TextButton(
+              onPressed: () => setState(() => save({})),
+              child: const Text('Show all'),
+            ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Done'),
+          ),
+        ],
+      ),
+    ),
+  );
 }
 
 /// Cards in columns that can be moved anywhere: press and hold one (a
@@ -54,9 +136,18 @@ class _CardBoardState extends ConsumerState<CardBoard> {
 
   String _pref(int cols) => '${CardBoard.prefPrefix}${widget.boardKey}.$cols';
 
+  /// The cards not hidden on this device.
+  List<BoardCard> get _shown {
+    final hidden = hiddenBoardCards(ref.read(uiPrefProvider), widget.boardKey);
+    return [
+      for (final c in widget.cards)
+        if (c.label == null || !hidden.contains(c.id)) c,
+    ];
+  }
+
   /// The saved layout: each column's card ids, top to bottom.
   List<List<String>> _layout(int cols) {
-    final ids = [for (final c in widget.cards) c.id];
+    final ids = [for (final c in _shown) c.id];
     final columns = List.generate(cols, (_) => <String>[]);
     final raw = ref.read(uiPrefProvider).get(_pref(cols));
     if (cols < widget.maxColumns && (raw == null || raw.isEmpty)) {
@@ -77,7 +168,7 @@ class _CardBoardState extends ConsumerState<CardBoard> {
       }
     }
     // Cards not placed yet (new ones, or nothing saved): their own column.
-    for (final card in widget.cards) {
+    for (final card in _shown) {
       if (placed.contains(card.id)) continue;
       final col = cols == 1 ? 0 : card.column.clamp(0, cols - 1);
       columns[col].add(card.id);
@@ -89,7 +180,7 @@ class _CardBoardState extends ConsumerState<CardBoard> {
   List<String> _rowOrder() {
     final cols = widget.maxColumns;
     final byCol = List.generate(cols, (_) => <String>[]);
-    for (final c in widget.cards) {
+    for (final c in _shown) {
       byCol[c.column.clamp(0, cols - 1)].add(c.id);
     }
     final out = <String>[];
@@ -140,7 +231,7 @@ class _CardBoardState extends ConsumerState<CardBoard> {
   Widget build(BuildContext context) {
     ref.watch(cardOrderVersionProvider);
     final c = context.clarity;
-    final byId = {for (final card in widget.cards) card.id: card.child};
+    final byId = {for (final card in _shown) card.id: card.child};
     final touch = touchLayout(context);
 
     return LayoutBuilder(

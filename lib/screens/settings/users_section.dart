@@ -549,6 +549,8 @@ class _UserRow extends StatelessWidget {
       if (staff != null) 'Staff: ${staff!.name}',
       if (user.pages != null)
         '${user.pages!.length} page${user.pages!.length == 1 ? '' : 's'} only',
+      for (final (id, label) in overviewCardChoices)
+        if (user.cards.contains(id)) '$label card',
       last == null
           ? 'Never signed in'
           : 'Last signed in ${DateFormat('dd/MM/yyyy HH:mm').format(last)}',
@@ -691,6 +693,9 @@ class _UserDialogState extends ConsumerState<_UserDialog> {
 
   /// The pages this account opens (null: every page its role allows).
   late Set<String>? _pages = widget.user?.pages;
+
+  /// The Overview cards this account gets ('myDay', 'department').
+  late Set<String> _cards = {...?widget.user?.cards};
   bool _busy = false;
   String? _error;
 
@@ -798,6 +803,22 @@ class _UserDialogState extends ConsumerState<_UserDialog> {
           return;
         }
       }
+      if (!_samePages(_cards, result.cards)) {
+        try {
+          result = await ref
+              .read(cloudSyncProvider.notifier)
+              .setUserCards(saved.id, _cards);
+        } catch (e) {
+          if (!mounted) return;
+          setState(() {
+            _busy = false;
+            _error =
+                'The account was saved, but its Overview cards weren’t '
+                '(${describeAccountError(e)}). Press Save to try again.';
+          });
+          return;
+        }
+      }
       if (!mounted) return;
       Navigator.of(context)
           .pop((user: result, password: _isNew ? _password.text : null));
@@ -823,6 +844,40 @@ class _UserDialogState extends ConsumerState<_UserDialog> {
   static bool _samePages(Set<String>? a, Set<String>? b) =>
       (a == null && b == null) ||
       (a != null && b != null && a.length == b.length && a.containsAll(b));
+
+  Widget _overviewCards(ThemeData theme, TextStyle? muted) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      const SizedBox(height: 14),
+      Text('OVERVIEW CARDS', style: microLabel(theme)),
+      const SizedBox(height: 6),
+      Wrap(
+        spacing: 6,
+        runSpacing: 6,
+        children: [
+          for (final (id, label) in overviewCardChoices)
+            FilterChip(
+              key: ValueKey('card-$id'),
+              label: Text(label),
+              selected: _cards.contains(id),
+              onSelected: _busy
+                  ? null
+                  : (v) => setState(() {
+                      _cards = {..._cards};
+                      v ? _cards.add(id) : _cards.remove(id);
+                    }),
+            ),
+        ],
+      ),
+      const SizedBox(height: 4),
+      Text(
+        'My day: their tasks due, students to follow up and to-dos in one '
+        'card. Department: their department’s reports, open and overdue '
+        'tasks and students (needs a department).',
+        style: muted,
+      ),
+    ],
+  );
 
   Widget _pageAccess(ThemeData theme, TextStyle? muted) {
     final options = pagesForRole(_role);
@@ -949,6 +1004,7 @@ class _UserDialogState extends ConsumerState<_UserDialog> {
               const SizedBox(height: 4),
               Text('${_role.summary}.$roleNote', style: muted),
               _pageAccess(theme, muted),
+              _overviewCards(theme, muted),
               if (widget.departments.isNotEmpty) ...[
                 const SizedBox(height: 14),
                 Text('DAILY REPORTS', style: microLabel(theme)),
@@ -1049,6 +1105,9 @@ class _UserDialogState extends ConsumerState<_UserDialog> {
     );
   }
 }
+
+/// The Overview cards an admin can give an account, as (id, label).
+const overviewCardChoices = [('myDay', 'My day'), ('department', 'Department')];
 
 /// The pages an account with [role] can be given, as (AppTab name, label),
 /// in menu order.
