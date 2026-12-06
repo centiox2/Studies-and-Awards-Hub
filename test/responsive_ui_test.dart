@@ -343,6 +343,10 @@ void main() {
     (AppTab.revenue, 'revenue-insights', ['Insights']),
     (AppTab.applications, 'applications-list', ['All applications']),
     (AppTab.applications, 'applications-table', ['Table']),
+    // Table is for wider screens; phones keep the list.
+    (AppTab.students, 'students-table', ['Table']),
+    (AppTab.students, 'students-workload', ['Workload']),
+    (AppTab.students, 'students-check', ['Check data']),
     (AppTab.reports, 'reports-details', ['Clients']),
     (AppTab.reports, 'reports-applications', ['Applications']),
     (AppTab.reports, 'reports-revenue', ['Revenue']),
@@ -471,8 +475,12 @@ void main() {
               ),
               studentsProvider.overrideWithValue(
                 StudentsService(
-                  (name, [params]) async =>
-                      name == 'students_notes' ? _studentNotes : _students(),
+                  (call, [params]) async => call == 'students_notes'
+                      ? _studentNotes
+                      : _students(
+                          seesAll: name == 'students-workload',
+                          messy: name == 'students-check',
+                        ),
                 ),
               ),
               aiSummaryAccessProvider.overrideWith((ref) async => true),
@@ -493,6 +501,7 @@ void main() {
         );
         await tester.pumpAndSettle();
         for (var label in steps) {
+          if (name == 'students-table' && size.width < 600) break;
           if (label == 'All' && size.width >= 600) label = 'All transactions';
           if (label == 'Team board' && size.width < 600) label = 'Team';
           final target = label == 'menu'
@@ -646,7 +655,7 @@ void main() {
 }
 
 /// A few students as the online database sends them, for screenshots.
-Map<String, Object?> _students() {
+Map<String, Object?> _students({bool seesAll = false, bool messy = false}) {
   Map<String, Object?> one(
     String id,
     String name,
@@ -662,8 +671,8 @@ Map<String, Object?> _students() {
     'd': department,
     'c': contact,
     'u': contactId,
-    if (contactId == 1) 'f': 1,
-    if (contactId == 1) 'x': more,
+    if (contactId == 1 || seesAll) 'f': 1,
+    if (contactId == 1 || seesAll) 'x': more,
   };
   return {
     'version': 'v1',
@@ -704,7 +713,7 @@ Map<String, Object?> _students() {
     ],
     'shared': <String>[],
     'me': 1,
-    'sees_all': false,
+    'sees_all': seesAll,
     'manages': false,
     'finished': 3,
     'finished_mine': 1,
@@ -740,6 +749,14 @@ Map<String, Object?> _students() {
       one('r3', 'Brian Otieno', 'Joy', 11, 'Visa granted', 'Visa'),
       one('r4', 'Amina Hassan', 'Tina', 15, 'Refunded', 'Refund'),
       one('r5', 'Kevin Mutai', 'Joy', 11, 'Ongoing', 'Documentation'),
+      if (messy) ...[
+        // What the data check finds: a stray space, two spellings, a
+        // student listed twice.
+        one('r6', 'Kevin  Mutai', 'Joy', 11, 'Ongoing ', 'Documentation'),
+        one('r7', 'Grace Wanjiru', 'Whitney', null, 'Ongoing', 'Visa'),
+        one('r8', 'Paul Kiprop', 'Witney', null, 'On hold', 'Visa'),
+        one('r9', 'Mercy Achieng', 'Whitney', null, 'Ongoing', 'Visa'),
+      ],
     ],
   };
 }

@@ -73,6 +73,7 @@ class Student {
     required this.visa,
     required this.full,
     this.fields = const {},
+    this.raw = const {},
   });
 
   static const nameColumn = 'Student Name';
@@ -109,6 +110,10 @@ class Student {
   /// The other columns this person may see. Notes hold only their latest
   /// entry here; [StudentsService.notes] has the whole notes.
   final Map<String, Object?> fields;
+
+  /// Name, status, department and contact exactly as Airtable has them
+  /// (spaces and all), keyed by [nameColumn] etc.: for the data check.
+  final Map<String, String> raw;
 
   /// The contact as Airtable writes it ("Visa (Tina)"), for its colour.
   String get poc => visa ? 'Visa ($contactName)' : contactName;
@@ -168,7 +173,25 @@ class Student {
     visa: j['v'] == 1 || j['v'] == true,
     full: j['f'] == 1 || j['f'] == true,
     fields: (j['x'] as Map? ?? const {}).cast<String, Object?>(),
+    raw: {
+      nameColumn: '${j['n'] ?? ''}',
+      statusColumn: '${j['s'] ?? ''}',
+      departmentColumn: '${j['d'] ?? ''}',
+      contactColumn: '${j['c'] ?? ''}',
+    },
   );
+}
+
+/// How long without a dated note before a student needs a follow-up.
+const studentFollowUpDays = 30;
+
+/// Students still being worked on whose newest note is older than
+/// [studentFollowUpDays] (or has no date).
+bool needsFollowUp(Student s, DateTime today) {
+  if (s.finished || s.stage == StudentStage.granted) return false;
+  if (s.stage == StudentStage.closed) return false;
+  final d = s.noteDate;
+  return d == null || today.difference(d).inDays > studentFollowUpDays;
 }
 
 /// The furthest milestone reached: the last date column with a date.
@@ -265,6 +288,7 @@ class StudentsData {
     this.lastOkAt,
     this.lastError,
     this.callsThisMonth,
+    this.airtablePath,
   });
 
   final List<StudentColumn> columns;
@@ -291,6 +315,29 @@ class StudentsData {
   final String? lastError;
   final int? callsThisMonth;
 
+  /// Where the tracker is in Airtable ("appX/tblY/viwZ"), to open a
+  /// student's record there.
+  final String? airtablePath;
+
+  static final _airtablePath = RegExp(
+    r'^app[A-Za-z0-9]+/tbl[A-Za-z0-9]+(/viw[A-Za-z0-9]+)?$',
+  );
+
+  /// The student's record in Airtable, where it can be changed; null when
+  /// the online database hasn't said where the tracker is.
+  Uri? airtableUrl(Student s) {
+    final path = airtablePath;
+    if (path == null || !_airtablePath.hasMatch(path)) return null;
+    if (!RegExp(r'^rec[A-Za-z0-9]+$').hasMatch(s.id)) return null;
+    return Uri.https('airtable.com', '/$path/${s.id}');
+  }
+
+  /// No note in [studentFollowUpDays] days, as far as the signed-in person
+  /// can tell (their notes are seen: else there's nothing to go by).
+  bool quiet(Student s, DateTime today) =>
+      (s.full || shared.contains(Student.notesColumn)) &&
+      needsFollowUp(s, today);
+
   late final Map<String, StudentColumn> columnByName = {
     for (final c in columns) c.name: c,
   };
@@ -316,6 +363,7 @@ class StudentsData {
     lastOkAt: DateTime.tryParse('${j['last_ok_at'] ?? ''}')?.toLocal(),
     lastError: j['last_error'] as String?,
     callsThisMonth: (j['calls_this_month'] as num?)?.toInt(),
+    airtablePath: j['airtable'] as String? ?? airtablePath,
   );
 
   factory StudentsData.fromJson(Map<String, Object?> j) => StudentsData(
@@ -332,6 +380,7 @@ class StudentsData {
     lastOkAt: DateTime.tryParse('${j['last_ok_at'] ?? ''}')?.toLocal(),
     lastError: j['last_error'] as String?,
     callsThisMonth: (j['calls_this_month'] as num?)?.toInt(),
+    airtablePath: j['airtable'] as String?,
   );
 }
 
