@@ -7,7 +7,7 @@ import 'package:flutter/foundation.dart'
 /// pubspec.yaml (a test checks), so Settings, the "What's new" window and
 /// the installers all say the same.
 abstract final class AppInfo {
-  static const version = '2.9.7';
+  static const version = '3.0.0';
 
   /// Show "What's new" after an update (the real app only; tests leave it
   /// off so it never covers the screen under test).
@@ -39,6 +39,17 @@ abstract final class AppInfo {
 
   /// Newest first.
   static const releases = <Release>[
+    Release('3.0.0', 'December 2026', [
+      'S&A Hub 3.0: a short tour of what changed opens once after the update.',
+      'A new version is announced in one line above the page, with its download.',
+      'Offline? One line says your changes are kept and will sync when you are back. The same line warns when sync, Airtable or the automatic backup needs attention.',
+      'Windows: notifications in the corner of the screen for tasks given to you or returned, @mentions, to-dos whose time has come and overdue offer letters, even while S&A Hub is minimised (switch off in Settings › Your account › Notifications).',
+      'Search (Ctrl K) also finds students in Student tracker and Daily reports tasks.',
+      'Settings › Help › How-tos: a few lines on how each page works.',
+      'Pages show the shape of what is loading instead of a spinner.',
+      'Clearer keyboard focus on buttons.',
+      'The Android download is smaller again.',
+    ]),
     Release('2.9.7', 'December 2026', [
       'Phones: the first time you sign in, choose the four pages of your bottom bar (suggested for your role). Change them later in Settings › Navigation.',
       'Phones: pull down on any page for the latest, even when it is empty.',
