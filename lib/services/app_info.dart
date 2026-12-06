@@ -7,7 +7,7 @@ import 'package:flutter/foundation.dart'
 /// pubspec.yaml (a test checks), so Settings, the "What's new" window and
 /// the installers all say the same.
 abstract final class AppInfo {
-  static const version = '2.4.0';
+  static const version = '2.4.1';
 
   /// Show "What's new" after an update (the real app only; tests leave it
   /// off so it never covers the screen under test).
@@ -39,6 +39,9 @@ abstract final class AppInfo {
 
   /// Newest first.
   static const releases = <Release>[
+    Release('2.4.1', 'December 2026', [
+      'Brings the Daily reports boards from 2.4.0 to Windows.',
+    ]),
     Release('2.4.0', 'December 2026', [
       'Daily reports is all boards now. My board: To do, In review and Approved; tap the circle on a card to mark it done, or drag it.',
       'Team board, for whoever reviews: To do, Blocked, Needs review and Approved, with each card saying whose it is. Approve or Return on the card, drag it, or Approve all.',
