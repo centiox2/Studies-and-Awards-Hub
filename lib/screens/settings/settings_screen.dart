@@ -14,6 +14,7 @@ import '../../services/auto_backup.dart';
 import '../../services/daily_reports_service.dart' show reportsChangedProvider;
 import '../../services/export_actions.dart';
 import '../../services/file_delivery.dart';
+import '../../services/search_text.dart';
 import '../../state/app_state.dart';
 import '../../state/cloud_sync.dart';
 import '../../widgets/card_board.dart';
@@ -27,6 +28,7 @@ import '../reports/reports_screen.dart' show showStaffProfile;
 import '../../services/backup_crypto.dart';
 import '../../services/backup_service.dart';
 import 'about_section.dart';
+import 'business_section.dart';
 import 'backup_password_section.dart';
 import 'ai_summary_settings.dart';
 import 'news_ai_settings.dart';
@@ -48,74 +50,79 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   int? _exportWeekId;
   bool _busy = false;
 
-  /// Which part of Settings is open (remembered on this device).
-  late String _category =
-      ref.read(uiPrefProvider).get('settings.category') ?? 'you';
+  /// Which part of Settings is open (remembered on this device). Older
+  /// names from before the regrouping still land in the right place.
+  late String _category = switch (ref
+      .read(uiPrefProvider)
+      .get('settings.category')) {
+    'team' => 'people',
+    'workspace' => 'business',
+    'about' || 'diagnostics' => 'help',
+    final String id => id,
+    null => 'you',
+  };
 
-  final _target = TextEditingController();
-  final _currency = TextEditingController();
-  final _purposes = TextEditingController();
+  /// On a phone: a category is open (otherwise the menu of them shows).
+  bool _phoneOpen = false;
+
+  /// Search across every setting.
+  final _query = TextEditingController();
 
   // Shared by the Scrollbar and the list: on desktop a list doesn't attach
   // to the primary controller, so a scrollbar without one can't paint.
   final _scroll = ScrollController();
-  bool _targetSeeded = false;
+
+  /// Each section's place, so a search result can scroll to it.
+  final _sectionKeys = <String, GlobalKey>{};
+  GlobalKey _keyFor(String id) =>
+      _sectionKeys.putIfAbsent(id, () => GlobalKey(debugLabel: id));
 
   @override
   void dispose() {
-    _target.dispose();
-    _currency.dispose();
-    _purposes.dispose();
+    _query.dispose();
     _scroll.dispose();
     super.dispose();
   }
 
-  void _saveTarget() {
-    final v = int.tryParse(_target.text.trim());
-    ref.read(appActionsProvider).setDailyTarget(v);
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          v == null || v <= 0
-              ? 'Daily target cleared'
-              : 'Daily target set to $v clients',
-        ),
-      ),
-    );
-  }
-
-  void _savePurposes() {
-    ref.read(appActionsProvider).setRevenuePurposes(_purposes.text.split('\n'));
-    final saved = ref.read(revenuePurposesProvider);
-    _purposes.text = saved.join('\n');
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('${saved.length} payment purposes saved')),
-    );
-  }
-
-  void _saveCurrency() {
-    ref.read(appActionsProvider).setCurrency(_currency.text);
-    final saved = ref.read(currencyProvider);
-    _currency.text = saved;
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text('Revenue shown in $saved')));
+  /// Opens [category] (and scrolls to [entry] in it).
+  void _goTo(String category, [String? entry]) {
+    setState(() {
+      _category = category;
+      _phoneOpen = true;
+      _query.clear();
+    });
+    AppDiagnosticLog.record(DiagnosticEvent.settingsOpened, category);
+    ref.read(uiPrefProvider).set('settings.category', category);
+    if (_scroll.hasClients) _scroll.jumpTo(0);
+    if (entry == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final target = _sectionKeys[entry]?.currentContext;
+      if (target == null || !target.mounted) return;
+      Scrollable.ensureVisible(
+        target,
+        duration: Motion.of(context, Motion.medium),
+        curve: Motion.curve,
+      );
+    });
   }
 
   @override
   Widget build(BuildContext context) {
     final weeks = ref.watch(historyProvider);
     final themeMode = ref.watch(themeModeProvider);
-    final target = ref.watch(dailyTargetProvider);
     final lastBackup = ref.watch(lastBackupProvider);
     // Rebuilt after each sync, so a recovery copy shows when it's made.
-    ref.watch(cloudSyncProvider.select((c) => (c.lastSynced, c.heldBack)));
+    final syncOn =
+        ref
+            .watch(
+              cloudSyncProvider.select(
+                (c) => (c.lastSynced, c.heldBack, c.phase),
+              ),
+            )
+            .$3 !=
+        SyncPhase.off;
     final theme = Theme.of(context);
-    if (!_targetSeeded) {
-      _target.text = target?.toString() ?? '';
-      _currency.text = ref.read(currencyProvider);
-      _purposes.text = ref.read(revenuePurposesProvider).join('\n');
-      _targetSeeded = true;
-    }
+    final c = context.clarity;
     // The export dropdown follows the week list until the user picks one.
     final effectiveWeekId =
         _exportWeekId ?? (weeks.isNotEmpty ? weeks.first.week.id : null);
@@ -134,412 +141,484 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final accounts = ref.watch(accountsEnabledProvider);
     final admin = ref.watch(isAdminProvider);
     final user = ref.watch(currentUserProvider);
-    final appearance = _Section(
-      title: 'Appearance',
-      icon: Icons.palette_outlined,
-      description:
-          'Theme and text size on this device. Cards on Overview and '
-          'Applications can be dragged anywhere (press and hold on a phone '
-          'or tablet); reset puts them back.',
-      child: Wrap(
-        spacing: 16,
-        runSpacing: 12,
-        children: [
-          SegmentedButton<ThemeMode>(
-            segments: const [
-              ButtonSegment(value: ThemeMode.light, label: Text('Light')),
-              ButtonSegment(value: ThemeMode.system, label: Text('System')),
-              ButtonSegment(value: ThemeMode.dark, label: Text('Dark')),
-            ],
-            selected: {themeMode},
-            showSelectedIcon: false,
-            onSelectionChanged: (s) =>
-                ref.read(themeModeProvider.notifier).set(s.first),
-          ),
-          const TextSizePicker(),
-          OutlinedButton.icon(
-            key: const ValueKey('reset-card-order'),
-            onPressed: () {
-              ref.read(uiPrefProvider)
-                ..clearPrefix('cards.')
-                ..clearPrefix(CardBoard.prefPrefix);
-              ref.read(cardOrderVersionProvider.notifier).bump();
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Cards are back in order.')),
-              );
-            },
-            icon: const Icon(Icons.dashboard_customize_outlined, size: 16),
-            label: const Text('Reset card order'),
-          ),
-        ],
-      ),
-    );
-    final workspace = <Widget>[
-      _Section(
-        title: 'Daily target',
-        icon: Icons.flag_outlined,
-        description:
-            'How many clients a day the team aims for. Reports and Quick view '
-            'show progress toward it. Leave empty for no target.',
-        child: Row(
-          children: [
-            SizedBox(
-              width: 140,
-              child: TextField(
-                controller: _target,
-                keyboardType: TextInputType.number,
-                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                decoration: const InputDecoration(
-                  labelText: 'Clients per day',
-                  isDense: true,
-                ),
-                onSubmitted: (_) => _saveTarget(),
-              ),
-            ),
-            const SizedBox(width: 10),
-            OutlinedButton(onPressed: _saveTarget, child: const Text('Save')),
-          ],
-        ),
-      ),
-      _Section(
-        title: 'Revenue currency',
-        icon: Icons.payments_outlined,
-        description:
-            'Shown before every revenue amount, e.g. KSh, USD or €. Leave '
-            'empty for KSh.',
-        child: Row(
-          children: [
-            SizedBox(
-              width: 140,
-              child: TextField(
-                key: const ValueKey('currency-field'),
-                controller: _currency,
-                maxLength: 8,
-                decoration: const InputDecoration(
-                  labelText: 'Currency',
-                  isDense: true,
-                  counterText: '',
-                ),
-                onSubmitted: (_) => _saveCurrency(),
-              ),
-            ),
-            const SizedBox(width: 10),
-            OutlinedButton(onPressed: _saveCurrency, child: const Text('Save')),
-          ],
-        ),
-      ),
-      _Section(
-        title: 'Payment purposes',
-        icon: Icons.sell_outlined,
-        description:
-            'What payments can be for, one per line. Chosen when adding '
-            'revenue; Insights shows the money by purpose.',
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            Flexible(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 280),
-                child: TextField(
-                  key: const ValueKey('purposes-field'),
-                  controller: _purposes,
-                  minLines: 3,
-                  maxLines: 8,
-                  decoration: const InputDecoration(
-                    labelText: 'Purposes',
-                    isDense: true,
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(width: 10),
-            OutlinedButton(onPressed: _savePurposes, child: const Text('Save')),
-          ],
-        ),
-      ),
-    ];
-    final data = <Widget>[
-      _Section(
-        title: 'Backup & restore',
-        icon: Icons.backup_outlined,
-        description:
-            'A backup is one .json file with everything: staff, weeks, '
-            'numbers, notes, revenue, applications and settings, plus — when '
-            'online — daily reports, comments, departments, everyone’s to-do '
-            'lists, accounts (no passwords) and the activity log. Keep a copy '
-            'off this device.',
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Wrap(
-              spacing: Dt.s8,
-              runSpacing: Dt.s8,
-              children: [
-                OutlinedButton.icon(
-                  onPressed: _busy
-                      ? null
-                      : () => _busyWrap(() => backupToFile(context, ref)),
-                  icon: spinnerOr(Icons.download_outlined),
-                  label: const Text('Back up data'),
-                ),
-                OutlinedButton.icon(
-                  onPressed: _busy ? null : _restore,
-                  icon: spinnerOr(Icons.restore),
-                  label: const Text('Restore data'),
-                ),
-              ],
-            ),
-            const SizedBox(height: Dt.s8),
-            Text(
-              lastBackup == null
-                  ? 'No backup saved from this device yet.'
-                  : 'Last backup: '
-                        '${DateFormat('d MMM y, HH:mm').format(lastBackup)}',
-              style: muted,
-            ),
-            if (ref.read(cloudSyncProvider.notifier).heldBack case final held
-                when held.isNotEmpty) ...[
-              const SizedBox(height: Dt.s12),
-              Text(
-                '${held.length == 1 ? '1 change' : '${held.length} changes'} '
-                'made on this device couldn’t be sent: the online database '
-                'refused ${held.length == 1 ? 'it' : 'them'} '
-                '(${{for (final h in held) h.reason}.join(', ')}). Everything '
-                'else was sent. Save a copy, try again once the cause is '
-                'fixed, or discard ${held.length == 1 ? 'it' : 'them'}.',
-                key: const ValueKey('held-back-note'),
-              ),
-              const SizedBox(height: Dt.s8),
-              Wrap(
-                spacing: Dt.s8,
-                runSpacing: Dt.s8,
-                children: [
-                  OutlinedButton.icon(
-                    key: const ValueKey('held-back-save'),
-                    onPressed: () => deliverFile(
-                      context,
-                      dialogTitle: 'Save the changes that weren’t sent',
-                      fileName:
-                          'client_tracker_not_sent_'
-                          '${DateFormat('yyyyMMdd_HHmm').format(DateTime.now())}'
-                          '.json',
-                      extension: 'json',
-                      bytes: Uint8List.fromList(
-                        utf8.encode(
-                          const JsonEncoder.withIndent('  ')
-                              .convert([for (final h in held) h.toJson()]),
-                        ),
-                      ),
-                    ),
-                    icon: const Icon(Icons.download_outlined, size: 16),
-                    label: const Text('Save a copy'),
-                  ),
-                  OutlinedButton(
-                    key: const ValueKey('held-back-retry'),
-                    onPressed: () {
-                      ref.read(cloudSyncProvider.notifier).retryHeldBack();
-                      setState(() {});
-                    },
-                    child: const Text('Try again'),
-                  ),
-                  TextButton(
-                    key: const ValueKey('held-back-discard'),
-                    onPressed: () {
-                      ref.read(cloudSyncProvider.notifier).discardHeldBack();
-                      setState(() {});
-                    },
-                    child: const Text('Discard'),
-                  ),
-                ],
-              ),
-            ],
-            if (ref.read(cloudSyncProvider.notifier).recovery
-                case final kept?) ...[
-              const SizedBox(height: Dt.s12),
-              Text(
-                'Changes made on this device before '
-                '${DateFormat('d MMM y, HH:mm').format(kept.at)} hadn’t been '
-                'sent when the online data replaced them. They are kept '
-                'here as a backup file: save it to look through, or restore '
-                'it on its own if you need it.',
-                key: const ValueKey('recovery-note'),
-              ),
-              const SizedBox(height: Dt.s8),
-              Wrap(
-                spacing: Dt.s8,
-                runSpacing: Dt.s8,
-                children: [
-                  OutlinedButton.icon(
-                    key: const ValueKey('recovery-save'),
-                    onPressed: () async {
-                      final saved = await deliverFile(
-                        context,
-                        dialogTitle: 'Save kept changes',
-                        fileName:
-                            'client_tracker_kept_changes_'
-                            '${DateFormat('yyyyMMdd_HHmm').format(kept.at)}'
-                            '.json',
-                        extension: 'json',
-                        bytes: Uint8List.fromList(utf8.encode(kept.json)),
-                      );
-                      if (saved && mounted) setState(() {});
-                    },
-                    icon: const Icon(Icons.download_outlined, size: 16),
-                    label: const Text('Save kept changes'),
-                  ),
-                  TextButton(
-                    key: const ValueKey('recovery-discard'),
-                    onPressed: () {
-                      ref.read(cloudSyncProvider.notifier).discardRecovery();
-                      setState(() {});
-                    },
-                    child: const Text('Discard them'),
-                  ),
-                ],
-              ),
-            ],
-          ],
-        ),
-      ),
-      const _OnlineSyncSection(),
-      if (admin) const BackupPasswordSection(),
-      _AutoBackupSection(onRestore: _restoreJson),
-      _Section(
-        title: 'Import from Excel',
-        icon: Icons.upload_file_outlined,
-        description:
-            'Bring in past weeks from the old weekly spreadsheets (.xlsx): a '
-            'section per day with Staff, New and Existing. You’ll see what was '
-            'found and match names to staff before anything is saved.',
-        child: Align(
-          alignment: Alignment.centerLeft,
-          child: OutlinedButton.icon(
-            onPressed: _busy
-                ? null
-                : () => _busyWrap(() => importFromExcel(context, ref)),
-            icon: spinnerOr(Icons.upload_file_outlined),
-            label: const Text('Choose .xlsx file'),
-          ),
-        ),
-      ),
-      _Section(
-        title: 'Export a week to Excel',
-        icon: Icons.table_view_outlined,
-        description:
-            'In the old spreadsheet layout: Monday–Friday sections with '
-            'Staff / New / Existing, daily and weekly totals. Reports can also '
-            'export any day, week or month.',
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            DropdownButtonFormField<int>(
-              initialValue: effectiveWeekId,
-              isExpanded: true,
-              decoration: const InputDecoration(labelText: 'Week to export'),
-              items: [
-                for (final w in weeks)
-                  DropdownMenuItem(
-                    value: w.week.id,
-                    child: Text(
-                      MediaQuery.sizeOf(context).width < 600
-                          ? '${DateFormat('d MMM').format(w.week.startDate)} – '
-                                '${DateFormat('d MMM y').format(w.week.endDate)}'
-                          : _weekLabel(w.week),
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-              ],
-              onChanged: (v) => setState(() => _exportWeekId = v),
-            ),
-            const SizedBox(height: Dt.s12),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: OutlinedButton.icon(
-                onPressed: effectiveWeekId == null || _busy
-                    ? null
-                    : _exportWeek,
-                icon: spinnerOr(Icons.download_outlined),
-                label: const Text('Export .xlsx'),
-              ),
-            ),
-          ],
-        ),
-      ),
-      _Section(
-        title: 'Change history',
-        icon: Icons.manage_history,
-        description:
-            'Every change to a client number: whose day, from what to what, '
-            'and when. Useful when a number looks wrong.',
-        child: Align(
-          alignment: Alignment.centerLeft,
-          child: OutlinedButton.icon(
-            onPressed: () => showChangeHistory(context),
-            icon: const Icon(Icons.manage_history, size: 16),
-            label: const Text('View change history'),
-          ),
-        ),
-      ),
-    ];
-    final team = <Widget>[
-      // Personal accounts replace the shared profiles and their passwords.
-      if (accounts) ...[
-        const UsersSection(),
-        const DepartmentsSection(),
-        const AirtableSection(),
-        const AiSummarySettings(),
-        const NewsAiSettings(),
-      ] else ...[
-        const _ProfilesSection(),
+
+    final appearance = <_Entry>[
+      _Entry(
+        'theme',
+        'Theme and text size',
+        'dark light mode colour font bigger smaller zoom read',
         _Section(
-          title: 'Admin password',
-          icon: Icons.key_outlined,
+          title: 'Theme and text size',
+          icon: Icons.palette_outlined,
+          description: 'How the app looks on this device.',
+          child: Wrap(
+            spacing: 16,
+            runSpacing: 12,
+            children: [
+              SegmentedButton<ThemeMode>(
+                segments: const [
+                  ButtonSegment(value: ThemeMode.light, label: Text('Light')),
+                  ButtonSegment(value: ThemeMode.system, label: Text('System')),
+                  ButtonSegment(value: ThemeMode.dark, label: Text('Dark')),
+                ],
+                selected: {themeMode},
+                showSelectedIcon: false,
+                onSelectionChanged: (s) =>
+                    ref.read(themeModeProvider.notifier).set(s.first),
+              ),
+              const TextSizePicker(),
+            ],
+          ),
+        ),
+      ),
+      const _Entry(
+        'bottom-bar',
+        'Bottom bar',
+        'mobile tablet phone navigation pages menu order more',
+        NavigationSection(),
+      ),
+      _Entry(
+        'cards',
+        'Card layout',
+        'overview applications drag reorder move reset cards',
+        _Section(
+          title: 'Card layout',
+          icon: Icons.dashboard_customize_outlined,
           description:
-              'Needed to open the Admin profile (the admin portal: revenue '
-              'and settings).',
+              'Cards on Overview and Applications can be dragged into any '
+              'order (press and hold on a phone or tablet). This puts them '
+              'back the way they started.',
           child: Align(
             alignment: Alignment.centerLeft,
             child: OutlinedButton.icon(
-              onPressed: _changePassword,
-              icon: const Icon(Icons.key_outlined, size: 16),
-              label: const Text('Change admin password'),
+              key: const ValueKey('reset-card-order'),
+              onPressed: () {
+                ref.read(uiPrefProvider)
+                  ..clearPrefix('cards.')
+                  ..clearPrefix(CardBoard.prefPrefix);
+                ref.read(cardOrderVersionProvider.notifier).bump();
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Cards are back in order.')),
+                );
+              },
+              icon: const Icon(Icons.dashboard_customize_outlined, size: 16),
+              label: const Text('Reset card order'),
+            ),
+          ),
+        ),
+      ),
+    ];
+
+    final data = <_Entry>[
+      _Entry(
+        'backup',
+        'Back up and restore',
+        'backup restore json file copy save download recover',
+        _Section(
+          title: 'Back up and restore',
+          icon: Icons.backup_outlined,
+          description:
+              'One file with everything in the app (online: daily reports, '
+              'to-do lists, departments and accounts too, without '
+              'passwords). Keep a copy somewhere other than this device.',
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Wrap(
+                spacing: Dt.s8,
+                runSpacing: Dt.s8,
+                children: [
+                  FilledButton.icon(
+                    onPressed: _busy
+                        ? null
+                        : () => _busyWrap(() => backupToFile(context, ref)),
+                    icon: spinnerOr(Icons.download_outlined),
+                    label: const Text('Back up data'),
+                  ),
+                  OutlinedButton.icon(
+                    onPressed: _busy ? null : _restore,
+                    icon: spinnerOr(Icons.restore),
+                    label: const Text('Restore from a file'),
+                  ),
+                ],
+              ),
+              const SizedBox(height: Dt.s8),
+              Text(
+                lastBackup == null
+                    ? 'No backup saved from this device yet.'
+                    : 'Last backup: '
+                          '${DateFormat('d MMM y, HH:mm').format(lastBackup)}',
+                style: muted,
+              ),
+              ..._keptChanges(),
+            ],
+          ),
+        ),
+      ),
+      _Entry(
+        'auto-backup',
+        'Automatic backups',
+        'daily schedule folder automatic restore',
+        _AutoBackupSection(onRestore: _restoreJson),
+      ),
+      if (admin)
+        const _Entry(
+          'backup-password',
+          'Backup password',
+          'encryption encrypt password lock backup',
+          BackupPasswordSection(),
+        ),
+      if (syncOn)
+        const _Entry(
+          'sync',
+          'Online sync',
+          'cloud internet send download fresh copy recovery code offline',
+          _OnlineSyncSection(),
+        ),
+      _Entry(
+        'excel',
+        'Excel import and export',
+        'xlsx spreadsheet import export week old weekly',
+        _Section(
+          title: 'Excel import and export',
+          icon: Icons.table_view_outlined,
+          description:
+              'Weeks in the old weekly spreadsheet layout: Monday to Friday '
+              'with Staff, New and Existing. Reports exports any day, week '
+              'or month.',
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text('Export a week', style: theme.textTheme.titleSmall),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: Dt.s8,
+                runSpacing: Dt.s8,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 360),
+                    child: DropdownButtonFormField<int>(
+                      initialValue: effectiveWeekId,
+                      isExpanded: true,
+                      decoration: const InputDecoration(
+                        labelText: 'Week to export',
+                        isDense: true,
+                      ),
+                      items: [
+                        for (final w in weeks)
+                          DropdownMenuItem(
+                            value: w.week.id,
+                            child: Text(
+                              _weekLabel(w.week),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                      ],
+                      onChanged: (v) => setState(() => _exportWeekId = v),
+                    ),
+                  ),
+                  OutlinedButton.icon(
+                    onPressed: effectiveWeekId == null || _busy
+                        ? null
+                        : _exportWeek,
+                    icon: spinnerOr(Icons.download_outlined),
+                    label: const Text('Export .xlsx'),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 18),
+              Text('Import past weeks', style: theme.textTheme.titleSmall),
+              const SizedBox(height: 2),
+              Text(
+                'You’ll see what was found and match names to staff before '
+                'anything is saved.',
+                style: muted,
+              ),
+              const SizedBox(height: 8),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: OutlinedButton.icon(
+                  onPressed: _busy
+                      ? null
+                      : () => _busyWrap(() => importFromExcel(context, ref)),
+                  icon: spinnerOr(Icons.upload_file_outlined),
+                  label: const Text('Choose .xlsx file'),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+      _Entry(
+        'history',
+        'Change history',
+        'audit changes numbers log edits who changed',
+        _Section(
+          title: 'Change history',
+          icon: Icons.manage_history,
+          description:
+              'Every change to a client number: whose day, from what to '
+              'what, and when. Useful when a number looks wrong.',
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: OutlinedButton.icon(
+              onPressed: () => showChangeHistory(context),
+              icon: const Icon(Icons.manage_history, size: 16),
+              label: const Text('View change history'),
+            ),
+          ),
+        ),
+      ),
+    ];
+
+    final people = <_Entry>[
+      // Personal accounts replace the shared profiles and their passwords.
+      if (accounts) ...[
+        const _Entry(
+          'users',
+          'Users',
+          'accounts people staff password sign in reset role pages access '
+              'switch off delete new add',
+          UsersSection(),
+        ),
+        const _Entry(
+          'departments',
+          'Departments',
+          'teams heads department members daily reports counts people',
+          DepartmentsSection(),
+        ),
+      ] else ...[
+        const _Entry(
+          'profiles',
+          'Profiles',
+          'admin team director password open lock',
+          _ProfilesSection(),
+        ),
+        _Entry(
+          'admin-password',
+          'Admin password',
+          'admin password change key',
+          _Section(
+            title: 'Admin password',
+            icon: Icons.key_outlined,
+            description:
+                'Needed to open the Admin profile (revenue and settings).',
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: OutlinedButton.icon(
+                onPressed: _changePassword,
+                icon: const Icon(Icons.key_outlined, size: 16),
+                label: const Text('Change admin password'),
+              ),
             ),
           ),
         ),
       ],
     ];
+
     final categories = <_Category>[
-      _Category('you', 'You', Icons.person_outline, [
-        if (user != null) const _YouSection(),
+      if (user != null)
+        const _Category(
+          'you',
+          'Your account',
+          Icons.person_outline,
+          'Your password, where you’re signed in, and signing out.',
+          _Group.personal,
+          [
+            _Entry(
+              'account',
+              'Your account',
+              'password sessions devices sign out record profile me',
+              _YouSection(),
+            ),
+          ],
+        ),
+      _Category(
+        'appearance',
+        'Appearance',
+        Icons.palette_outlined,
+        'Theme, text size, the bottom bar and cards, on this device.',
+        _Group.personal,
         appearance,
-        const NavigationSection(),
-      ]),
+      ),
       if (admin) ...[
-        _Category('workspace', 'Workspace', Icons.tune, workspace),
-        _Category('team', 'Team', Icons.groups_2_outlined, team),
-        _Category('data', 'Data', Icons.storage_outlined, data),
+        _Category(
+          'people',
+          'People',
+          Icons.groups_2_outlined,
+          accounts
+              ? 'Accounts, departments and who heads them.'
+              : 'Profiles and the admin password.',
+          _Group.organisation,
+          people,
+        ),
+        const _Category(
+          'business',
+          'Business',
+          Icons.storefront_outlined,
+          'The daily target, currency and payment purposes.',
+          _Group.organisation,
+          [
+            _Entry(
+              'business',
+              'Targets and money',
+              'daily target clients per day currency ksh usd payment purposes '
+                  'revenue fees',
+              BusinessSection(),
+            ),
+          ],
+        ),
+        if (accounts)
+          const _Category(
+            'connections',
+            'Connections',
+            Icons.hub_outlined,
+            'Airtable and the AI features, with their keys.',
+            _Group.organisation,
+            [
+              _Entry(
+                'airtable',
+                'Airtable',
+                'applications tracker sync api calls read',
+                AirtableSection(),
+              ),
+              _Entry(
+                'ai-summary',
+                'AI daily summary',
+                'gemini key model report schedule access ai',
+                AiSummarySettings(),
+              ),
+              _Entry(
+                'news-ai',
+                'News AI',
+                'news research gemini openrouter perplexity key model ai',
+                NewsAiSettings(),
+              ),
+            ],
+          ),
+        _Category(
+          'data',
+          'Data',
+          Icons.storage_outlined,
+          'Backups, online sync, Excel and the change history.',
+          _Group.organisation,
+          data,
+        ),
       ],
-      _Category('diagnostics', 'Diagnostics', Icons.receipt_long_outlined, [
-        DiagnosticsSection(serverAvailable: accounts && admin),
-      ]),
-      _Category('about', 'About', Icons.info_outline, [
-        AboutSection(online: accounts, admin: admin),
-      ]),
+      _Category(
+        'help',
+        'Help',
+        Icons.help_outline,
+        'Version, what’s new, shortcuts, problems and the diagnostic log.',
+        _Group.help,
+        [
+          _Entry(
+            'about',
+            'About',
+            'version what’s new whats new shortcuts keyboard activity log '
+                'problems errors',
+            AboutSection(online: accounts, admin: admin),
+          ),
+          _Entry(
+            'diagnostics',
+            'Diagnostic log',
+            'diagnostics log events errors copy server jobs support',
+            DiagnosticsSection(serverAvailable: accounts && admin),
+          ),
+        ],
+      ),
     ];
     final current = categories.firstWhere(
       (cat) => cat.id == _category,
       orElse: () => categories.first,
     );
+    final query = TextSearch(_query.text);
 
-    final body = FadeThroughSwitcher(
+    final search = TextField(
+      key: const ValueKey('settings-search'),
+      controller: _query,
+      onChanged: (_) => setState(() {}),
+      decoration: InputDecoration(
+        isDense: true,
+        prefixIcon: const Icon(Icons.search, size: 18),
+        hintText: 'Search settings',
+        suffixIcon: _query.text.isEmpty
+            ? null
+            : IconButton(
+                key: const ValueKey('settings-search-clear'),
+                tooltip: 'Clear',
+                icon: const Icon(Icons.close, size: 16),
+                onPressed: () => setState(_query.clear),
+              ),
+      ),
+    );
+
+    Widget results() {
+      final hits = [
+        for (final cat in categories)
+          for (final e in cat.entries)
+            if (query.matchesAny([e.title, e.keywords, cat.label])) (cat, e),
+      ];
+      return AppPanel(
+        key: const ValueKey('settings-results'),
+        title: hits.isEmpty
+            ? 'Nothing found'
+            : '${hits.length} setting${hits.length == 1 ? '' : 's'} found',
+        child: hits.isEmpty
+            ? Padding(
+                padding: const EdgeInsets.fromLTRB(20, 12, 20, 18),
+                child: Text(
+                  'No setting matches “${_query.text.trim()}”. Try another '
+                  'word, like password, backup or target.',
+                  style: muted,
+                ),
+              )
+            : Material(
+                type: MaterialType.transparency,
+                child: Column(
+                  children: [
+                    for (final (cat, e) in hits)
+                      ListTile(
+                        key: ValueKey('settings-result-${e.id}'),
+                        leading: Icon(cat.icon, size: 20),
+                        title: Text(e.title),
+                        subtitle: Text(cat.label),
+                        trailing: const Icon(Icons.chevron_right, size: 18),
+                        onTap: () => _goTo(cat.id, e.id),
+                      ),
+                  ],
+                ),
+              ),
+      );
+    }
+
+    Widget sections(_Category cat) => Column(
+      key: ValueKey('settings-${cat.id}'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final (i, e) in cat.entries.indexed) ...[
+          FadeSlideIn(
+            index: i,
+            child: KeyedSubtree(key: _keyFor(e.id), child: e.child),
+          ),
+          const SizedBox(height: 12),
+        ],
+      ],
+    );
+
+    Widget heading(_Category cat) => Padding(
+      padding: const EdgeInsets.only(bottom: 14),
       child: Column(
-        key: ValueKey('settings-${current.id}'),
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          for (final (i, section) in current.sections.indexed) ...[
-            FadeSlideIn(index: i, child: section),
-            const SizedBox(height: 12),
-          ],
+          Text(
+            cat.label,
+            key: const ValueKey('settings-heading'),
+            style: theme.textTheme.titleLarge,
+          ),
+          const SizedBox(height: 2),
+          Text(cat.blurb, style: muted),
         ],
       ),
     );
@@ -548,81 +627,257 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       builder: (context, viewport) {
         final pad = clarityHPad(context);
         final side = viewport.maxWidth >= 900;
-        void pick(_Category cat) => setState(() {
-          _category = cat.id;
-          AppDiagnosticLog.record(DiagnosticEvent.settingsOpened, cat.id);
-          ref.read(uiPrefProvider).set('settings.category', cat.id);
-          if (_scroll.hasClients) _scroll.jumpTo(0);
-        });
+        final groups = [
+          for (final g in _Group.values)
+            (
+              g,
+              [
+                for (final cat in categories)
+                  if (cat.group == g) cat,
+              ],
+            ),
+        ].where((g) => g.$2.isNotEmpty).toList();
 
-        final nav = side
-            ? Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  for (final cat in categories)
-                    _CategoryTile(
-                      cat: cat,
-                      selected: cat.id == current.id,
-                      onTap: () => pick(cat),
-                    ),
-                ],
-              )
-            : Wrap(
-                spacing: 8,
-                runSpacing: 4,
-                children: [
-                  for (final cat in categories)
-                    ChoiceChip(
-                      key: ValueKey('settings-cat-${cat.id}'),
-                      avatar: Icon(cat.icon, size: 16),
-                      label: Text(cat.label),
-                      selected: cat.id == current.id,
-                      showCheckmark: false,
-                      onSelected: (_) => pick(cat),
-                    ),
-                ],
-              );
-
-        return Scrollbar(
-          controller: _scroll,
-          thumbVisibility: true,
-          child: ListView(
-            controller: _scroll,
-            padding: EdgeInsets.fromLTRB(pad, 18, pad, 28),
+        if (side) {
+          final nav = ListView(
+            padding: EdgeInsets.fromLTRB(pad, 18, 0, 28),
             children: [
-              Align(
-                alignment: Alignment.topLeft,
-
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 1080),
-                  child: side
-                      ? Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            SizedBox(width: 210, child: nav),
-                            const SizedBox(width: 20),
-                            Expanded(child: body),
-                          ],
-                        )
-                      : Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [nav, const SizedBox(height: 14), body],
+              search,
+              for (final (g, cats) in groups) ...[
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 18, 0, 6),
+                  child: Text(g.label, style: microLabel(theme)),
+                ),
+                for (final cat in cats)
+                  _CategoryTile(
+                    cat: cat,
+                    selected: cat.id == current.id && query.isEmpty,
+                    onTap: () => _goTo(cat.id),
+                  ),
+              ],
+            ],
+          );
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SizedBox(width: 232 + pad, child: nav),
+              const SizedBox(width: 24),
+              Expanded(
+                child: Scrollbar(
+                  controller: _scroll,
+                  thumbVisibility: true,
+                  child: ListView(
+                    controller: _scroll,
+                    padding: EdgeInsets.fromLTRB(0, 18, pad, 28),
+                    children: [
+                      Align(
+                        alignment: Alignment.topLeft,
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 860),
+                          child: query.isEmpty
+                              ? Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: [
+                                    heading(current),
+                                    sections(current),
+                                  ],
+                                )
+                              : results(),
                         ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ],
+          );
+        }
+
+        // A phone or narrow window: a menu of the parts, then one part at
+        // a time with a way back.
+        final menu = Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final (g, cats) in groups) ...[
+              Padding(
+                padding: const EdgeInsets.fromLTRB(4, 18, 0, 6),
+                child: Text(g.label, style: microLabel(theme)),
+              ),
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  color: c.surface,
+                  border: Border.all(color: c.borderSubtle),
+                  borderRadius: BorderRadius.circular(Dt.rMd),
+                ),
+                child: Column(
+                  children: [
+                    for (final (i, cat) in cats.indexed) ...[
+                      if (i > 0) Divider(height: 1, color: c.borderSubtle),
+                      _MenuRow(cat: cat, onTap: () => _goTo(cat.id)),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          ],
+        );
+        return PopScope(
+          canPop: !_phoneOpen,
+          onPopInvokedWithResult: (didPop, _) {
+            if (!didPop) setState(() => _phoneOpen = false);
+          },
+          child: Scrollbar(
+            controller: _scroll,
+            child: ListView(
+              controller: _scroll,
+              padding: EdgeInsets.fromLTRB(pad, 14, pad, 28),
+              children: [
+                if (!_phoneOpen) ...[
+                  search,
+                  const SizedBox(height: 6),
+                  if (query.isEmpty)
+                    menu
+                  else ...[
+                    const SizedBox(height: 8),
+                    results(),
+                  ],
+                ] else ...[
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton.icon(
+                      key: const ValueKey('settings-back'),
+                      onPressed: () {
+                        setState(() => _phoneOpen = false);
+                        if (_scroll.hasClients) _scroll.jumpTo(0);
+                      },
+                      icon: const Icon(Icons.arrow_back, size: 18),
+                      label: const Text('All settings'),
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  heading(current),
+                  sections(current),
+                ],
+              ],
+            ),
           ),
         );
       },
     );
   }
 
-  /// "October 5 – 9, 2026 (05/10 – 09/10)" — the mockup's dropdown label.
+  /// What couldn't be sent, or was replaced by the online data: the way to
+  /// keep it or let it go.
+  List<Widget> _keptChanges() {
+    final sync = ref.read(cloudSyncProvider.notifier);
+    return [
+      if (sync.heldBack case final held when held.isNotEmpty) ...[
+        const SizedBox(height: Dt.s12),
+        Text(
+          '${held.length == 1 ? '1 change' : '${held.length} changes'} '
+          'made on this device couldn’t be sent: the online database '
+          'refused ${held.length == 1 ? 'it' : 'them'} '
+          '(${{for (final h in held) h.reason}.join(', ')}). Everything '
+          'else was sent. Save a copy, try again once the cause is '
+          'fixed, or discard ${held.length == 1 ? 'it' : 'them'}.',
+          key: const ValueKey('held-back-note'),
+        ),
+        const SizedBox(height: Dt.s8),
+        Wrap(
+          spacing: Dt.s8,
+          runSpacing: Dt.s8,
+          children: [
+            OutlinedButton.icon(
+              key: const ValueKey('held-back-save'),
+              onPressed: () => deliverFile(
+                context,
+                dialogTitle: 'Save the changes that weren’t sent',
+                fileName:
+                    'client_tracker_not_sent_'
+                    '${DateFormat('yyyyMMdd_HHmm').format(DateTime.now())}'
+                    '.json',
+                extension: 'json',
+                bytes: Uint8List.fromList(
+                  utf8.encode(
+                    const JsonEncoder.withIndent('  ')
+                        .convert([for (final h in held) h.toJson()]),
+                  ),
+                ),
+              ),
+              icon: const Icon(Icons.download_outlined, size: 16),
+              label: const Text('Save a copy'),
+            ),
+            OutlinedButton(
+              key: const ValueKey('held-back-retry'),
+              onPressed: () {
+                sync.retryHeldBack();
+                setState(() {});
+              },
+              child: const Text('Try again'),
+            ),
+            TextButton(
+              key: const ValueKey('held-back-discard'),
+              onPressed: () {
+                sync.discardHeldBack();
+                setState(() {});
+              },
+              child: const Text('Discard'),
+            ),
+          ],
+        ),
+      ],
+      if (sync.recovery case final kept?) ...[
+        const SizedBox(height: Dt.s12),
+        Text(
+          'Changes made on this device before '
+          '${DateFormat('d MMM y, HH:mm').format(kept.at)} hadn’t been '
+          'sent when the online data replaced them. They are kept '
+          'here as a backup file: save it to look through, or restore '
+          'it on its own if you need it.',
+          key: const ValueKey('recovery-note'),
+        ),
+        const SizedBox(height: Dt.s8),
+        Wrap(
+          spacing: Dt.s8,
+          runSpacing: Dt.s8,
+          children: [
+            OutlinedButton.icon(
+              key: const ValueKey('recovery-save'),
+              onPressed: () async {
+                final saved = await deliverFile(
+                  context,
+                  dialogTitle: 'Save kept changes',
+                  fileName:
+                      'client_tracker_kept_changes_'
+                      '${DateFormat('yyyyMMdd_HHmm').format(kept.at)}'
+                      '.json',
+                  extension: 'json',
+                  bytes: Uint8List.fromList(utf8.encode(kept.json)),
+                );
+                if (saved && mounted) setState(() {});
+              },
+              icon: const Icon(Icons.download_outlined, size: 16),
+              label: const Text('Save kept changes'),
+            ),
+            TextButton(
+              key: const ValueKey('recovery-discard'),
+              onPressed: () {
+                sync.discardRecovery();
+                setState(() {});
+              },
+              child: const Text('Discard them'),
+            ),
+          ],
+        ),
+      ],
+    ];
+  }
+
+  /// "5 Oct – 9 Oct 2026": short enough for a phone.
   String _weekLabel(Week w) =>
-      '${DateFormat('MMMM d').format(w.startDate)} – '
-      '${DateFormat('MMMM d, y').format(w.endDate)} '
-      '(${DateFormat('dd/MM').format(w.startDate)} – '
-      '${DateFormat('dd/MM').format(w.endDate)})';
+      '${DateFormat('d MMM').format(w.startDate)} – '
+      '${DateFormat('d MMM y').format(w.endDate)}';
 
   Future<void> _changePassword() async {
     final saved = await showAppDialog<bool>(
@@ -1045,13 +1300,17 @@ class _AutoBackupSection extends ConsumerWidget {
       title: 'Automatic backups',
       icon: Icons.schedule,
       description: browser
-          ? 'Use Save backup to download a copy of your data.'
-          : 'A backup is saved automatically every day the app is used, '
-                'keeping the last ${state.keep} days.',
+          ? 'A browser can’t save files on its own: use Back up data to '
+                'download a copy.'
+          : state.enabled
+          ? 'A backup is saved automatically every day the app is used, '
+                'keeping the last ${state.keep} days.'
+          : 'Not available on this device. Use Back up data to save a '
+                'copy.',
       child: !state.loaded
           ? const SizedBox(height: 20)
           : !state.enabled && state.entries.isEmpty
-          ? Text('Automatic backups are off on this device.', style: muted)
+          ? const SizedBox.shrink()
           : Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -1141,13 +1400,94 @@ class _AutoBackupSection extends ConsumerWidget {
   }
 }
 
-/// One part of Settings: You, Workspace, Team, Data or About.
+/// The headings Settings' parts sit under.
+enum _Group {
+  personal('Personal'),
+  organisation('Organisation'),
+  help('Help');
+
+  const _Group(this.label);
+  final String label;
+}
+
+/// One part of Settings, e.g. People or Data.
 class _Category {
-  const _Category(this.id, this.label, this.icon, this.sections);
+  const _Category(
+    this.id,
+    this.label,
+    this.icon,
+    this.blurb,
+    this.group,
+    this.entries,
+  );
   final String id;
   final String label;
   final IconData icon;
-  final List<Widget> sections;
+
+  /// What's in it, in a line.
+  final String blurb;
+  final _Group group;
+  final List<_Entry> entries;
+}
+
+/// One section in a part of Settings, findable by search.
+class _Entry {
+  const _Entry(this.id, this.title, this.keywords, this.child);
+  final String id;
+  final String title;
+
+  /// Other words someone might search for it by.
+  final String keywords;
+  final Widget child;
+}
+
+/// A part of Settings in the phone menu: icon, name and what's in it.
+class _MenuRow extends StatelessWidget {
+  const _MenuRow({required this.cat, required this.onTap});
+
+  final _Category cat;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.clarity;
+    final theme = Theme.of(context);
+    return InkWell(
+      key: ValueKey('settings-cat-${cat.id}'),
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        child: Row(
+          children: [
+            Icon(cat.icon, size: 20, color: c.textSecondary),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    cat.label,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    cat.blurb,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: c.textMuted,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            Icon(Icons.chevron_right, size: 20, color: c.textMuted),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 class _CategoryTile extends StatelessWidget {

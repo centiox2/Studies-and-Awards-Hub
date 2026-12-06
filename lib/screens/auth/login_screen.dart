@@ -582,7 +582,7 @@ class _SetupFormState extends ConsumerState<_SetupForm> {
         const SizedBox(height: Dt.s4),
         Text(
           'There are no accounts yet. This one is an admin: it can add '
-          'everyone else in Settings › Users.',
+          'everyone else in Settings › People.',
           style: theme.textTheme.bodySmall?.copyWith(
             color: Dt.textMuted(theme),
           ),

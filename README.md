@@ -43,7 +43,7 @@ Calm, light-first and data-focused: white cards on a soft grey page, with the St
 
 To change the look, edit the tokens in `buildAppTheme` / `Dt` — every screen follows automatically.
 
-On phones and tablets, **Settings › You › Mobile and tablet navigation** lets
+On phones and tablets, **Settings › Appearance › Bottom bar** lets
 each person choose up to four pages for the bottom bar, reorder them, and restore
 the default order. Other pages remain in **More**. Choices are stored for that
 account on the device and only include pages the person may access.
@@ -66,9 +66,9 @@ with **their own username and password**:
 
 - **Username** comes from the person's name (`Mary Wanjiku` → `mary.wanjiku`); the admin can change it.
 - **Remember me** keeps the person signed in on that device for 30 days of not using the app. Unticked, they are signed out when the app closes — use that on shared computers.
-- **Only an admin** creates accounts, gives roles (Admin, Admin team, Director, Team) and resets forgotten passwords, in **Settings › Users**. A new account (or a reset) gets a temporary password; the person chooses their own at their next sign-in.
+- **Only an admin** creates accounts, gives roles (Admin, Admin team, Director, Team) and resets forgotten passwords, in **Settings › People › Users**. A new account (or a reset) gets a temporary password; the person chooses their own at their next sign-in.
 - **Switch off** an account when someone leaves: they can't sign in, and everything they entered stays.
-- **Delete** an account (Settings › Users › ⋮ › Delete account…) to remove it for good. Someone with daily reports can only be deleted together with their reports, so the app offers *Switch off instead*. Nobody can delete their own account or the last admin.
+- **Delete** an account (Settings › People › Users › ⋮ › Delete account…) to remove it for good. Someone with daily reports can only be deleted together with their reports, so the app offers *Switch off instead*. Nobody can delete their own account or the last admin.
 - The sign-in screen remembers the last **username** used on the device (never the password) and warns when **Caps Lock** is on.
 - Passwords are stored **only in Supabase, as bcrypt hashes**, in a schema the app's public key can't read. Five wrong passwords in a row lock that account for 15 minutes.
 - Without internet, a person can still sign in on a device where they signed in before; the app signs them in online once the connection is back.
@@ -76,7 +76,7 @@ with **their own username and password**:
 ### Turning it on (once)
 
 1. In Supabase › SQL Editor, run `supabase/migrations/20261109090000_user_accounts.sql`. The existing admin password becomes the account **`admin`** (same password). Old app versions keep working with the shared profiles.
-2. Install the new app on every device. Sign in as `admin`, then add everyone in **Settings › Users**.
+2. Install the new app on every device. Sign in as `admin`, then add everyone in **Settings › People › Users** (Give them passwords makes first passwords for everyone who hasn't signed in yet, in one go).
 3. Once **every** device has the new app, run `supabase/migrations/20261109190000_user_accounts_step2.sql`. It switches the old shared profiles off for good.
 
 Builds without the online database keep the four shared profiles on the device.
@@ -93,14 +93,14 @@ spreadsheet updates. On the **Daily reports** page:
 
 Who sees what is enforced by the online database on every request:
 
-| Report access (Settings › Users) | Sees |
+| Report access (Settings › People) | Sees |
 | --- | --- |
 | Employee | Their own reports |
 | Department head | Everyone in their department |
 | Operations manager | Every department |
 | Admin / Director role | Every department |
 
-Admins set up **Settings › Departments** (the seven from the brief to start with; rename, add, switch off, and choose the outputs each one counts) and give each person a department in **Settings › Users**. Every add, change and delete is kept in an audit trail (shown on each entry).
+Admins set up **Settings › People › Departments** (the seven from the brief to start with; rename, add, switch off, and choose the outputs each one counts) and give each person a department in **Settings › Users**. Every add, change and delete is kept in an audit trail (shown on each entry).
 
 Reports are kept **online only** (not copied to every device), so they need an internet connection. Set up with `supabase/migrations/20261109120000_daily_reports.sql`.
 
@@ -116,7 +116,7 @@ Since added: assigning tasks, a review step (submitted work is approved or retur
 
 For an existing online database, apply
 `supabase/migrations/20261118073655_error_clear_filter.sql` in the Supabase SQL
-Editor. It fixes **Settings › About › Problems reported › Clear** failing with
+Editor. It fixes **Settings › Help › Problems reported › Clear** failing with
 “DELETE requires a WHERE clause”. Applying it only replaces the function and
 does not clear any reports. The server fix also works for existing app versions;
 installing a new app alone does not update the online function.
@@ -135,7 +135,7 @@ prereleases with downloadable installers/APKs. They do not replace the productio
 - **SQLite** storage (WAL mode, foreign keys ON) — tables `staff`, `weeks`, `work_days`, `client_counts`.
 - **Totals are never stored** — always derived from the raw rows, so they can never drift.
 - **Automatic rolling DB backups** — the previous 5 sessions' database files are kept (`client_tracker.db.bak1…bak5`).
-- **Automatic JSON backups** are saved to the app support directory on native devices. On the web, use Settings → Data → Save backup to download a copy.
+- **Automatic JSON backups** are saved to the app support directory on native devices. On the web, use Settings → Data → Back up data to download a copy.
 - Restore writes a **safety copy** of current data (`before_restore_*.json`) before overwriting.
 - Duplicate weeks are refused; dates are real `DateTime` objects internally and always shown as **DD/MM/YYYY** — the spreadsheet's day/month swap bug can't happen.
 - Deleting staff or weeks always asks for confirmation. Deactivation (the recommended option when someone leaves) keeps all history.
@@ -208,7 +208,7 @@ The schema and repository layer were designed so these can be added later withou
 
 ## Daily AI summaries
 
-Admin configures **Settings → Team → AI daily summary**: enter a Gemini API key,
+Admin configures **Settings → Connections → AI daily summary**: enter a Gemini API key,
 choose the accounts allowed to see company-wide summaries, then save. Enable the
 switch if you want the daily schedule.
 Keys are masked on entry, stored in Supabase Vault and never returned to the app.
@@ -296,7 +296,7 @@ The report opens in **Quick View**. **Detailed report** has a navigable section 
 
 ## Device diagnostics
 
-Open **Settings → About → Diagnostic log** to inspect the last 160 recorded
+Open **Settings → Help → Diagnostic log** to inspect the last 160 recorded
 startup, navigation, cloud-sync and AI-report events. Use **Errors only** or
 **Copy log** to share the relevant entries. Unexpected Dart and Flutter errors
 include the exception type and available app stack frames. The log stores no

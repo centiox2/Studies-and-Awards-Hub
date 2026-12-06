@@ -83,7 +83,7 @@ class AppUser {
     'pages': pages?.toList(),
   };
 
-  AppUser copyWith({bool? mustChange}) => AppUser(
+  AppUser copyWith({bool? mustChange, DateTime? lastSignIn}) => AppUser(
     id: id,
     username: username,
     fullName: fullName,
@@ -91,7 +91,7 @@ class AppUser {
     staffId: staffId,
     active: active,
     mustChange: mustChange ?? this.mustChange,
-    lastSignIn: lastSignIn,
+    lastSignIn: lastSignIn ?? this.lastSignIn,
     locked: locked,
     departmentId: departmentId,
     reportAccess: reportAccess,

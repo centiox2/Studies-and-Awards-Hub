@@ -186,6 +186,8 @@ void main() {
         await tester.pumpAndSettle();
       }
 
+      // The phone menu first, then Appearance.
+      await tapKey('settings-cat-appearance');
       await tapKey('customize-navigation');
       await tapKey('nav-remove-reports');
       await tapKey('nav-add-todo');

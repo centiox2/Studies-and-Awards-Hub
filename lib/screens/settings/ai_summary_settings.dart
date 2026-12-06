@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../models/user_role.dart';
 import '../../services/ai_summary_service.dart';
 import '../../services/cloud/cloud_api.dart';
 import '../../design/app_theme.dart';
@@ -85,6 +86,12 @@ class _AiSummarySettingsState extends ConsumerState<AiSummarySettings> {
   @override
   Widget build(BuildContext context) => AppPanel(
     title: 'AI daily summary',
+    icon: Icons.auto_awesome_outlined,
+    trailing: switch (ref.watch(aiSummarySettingsProvider).value) {
+      null => null,
+      final d when d['configured'] != true => 'Needs a key',
+      final d => d['enabled'] == true ? 'On, daily' : 'Off',
+    },
     child: Material(
       color: Colors.transparent,
       child: Padding(
@@ -124,7 +131,9 @@ class _AiSummarySettingsState extends ConsumerState<AiSummarySettings> {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         const Text(
-                          'Schedule a company report for 5:05 pm Nairobi time. Admin can generate a report any time from Overview or AI summary.',
+                          'A company report written by AI every day at 5:05 pm '
+                          'Nairobi time. An admin can also make one any time '
+                          'from Overview or AI summary.',
                         ),
                         const SizedBox(height: 12),
                         SwitchListTile(
@@ -202,26 +211,38 @@ class _AiSummarySettingsState extends ConsumerState<AiSummarySettings> {
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          'Assigned people can view the company’s revenue and team activity in the report. Admin always has access.',
+                          'Tick who can read the reports. They show the '
+                          'company’s revenue and team activity. Admins always '
+                          'can.',
                           style: Theme.of(context).textTheme.bodySmall
                               ?.copyWith(color: context.clarity.textMuted),
                         ),
-                        for (final user in users)
-                          CheckboxListTile(
-                            contentPadding: EdgeInsets.zero,
-                            title: Text('${user['name']}'),
-                            subtitle: Text('${user['role']}'),
-                            value:
-                                user['role'] == 'admin' ||
-                                assigned.contains(user['id']),
-                            onChanged: busy || user['role'] == 'admin'
-                                ? null
-                                : (v) => setState(
-                                    () => v == true
-                                        ? assigned.add(user['id'] as int)
-                                        : assigned.remove(user['id']),
-                                  ),
-                          ),
+                        const SizedBox(height: 10),
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 6,
+                          children: [
+                            for (final user in users)
+                              FilterChip(
+                                key: ValueKey('ai-access-${user['id']}'),
+                                label: Text(
+                                  '${user['name']} · '
+                                  '${UserRole.fromServerName('${user['role']}').label}',
+                                ),
+                                selected:
+                                    user['role'] == 'admin' ||
+                                    assigned.contains(user['id']),
+                                // Admins always have it.
+                                onSelected: busy || user['role'] == 'admin'
+                                    ? null
+                                    : (v) => setState(
+                                        () => v
+                                            ? assigned.add(user['id'] as int)
+                                            : assigned.remove(user['id']),
+                                      ),
+                              ),
+                          ],
+                        ),
                         const SizedBox(height: 12),
                         Align(
                           alignment: Alignment.centerLeft,

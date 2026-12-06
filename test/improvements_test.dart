@@ -303,26 +303,46 @@ void main() {
     await pumpApp(tester);
     await tester.tap(find.text('Settings').first);
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('settings-cat-workspace')));
+    await tester.tap(find.byKey(const ValueKey('settings-cat-business')));
     await tester.pumpAndSettle();
-    await tester.enterText(
-      find.widgetWithText(TextField, 'Clients per day'),
-      '35',
-    );
-    // The Save beside the field (Settings has another for the currency).
-    await tester.tap(
-      find.descendant(
-        of: find
-            .ancestor(
-              of: find.widgetWithText(TextField, 'Clients per day'),
-              matching: find.byType(Row),
-            )
-            .first,
-        matching: find.widgetWithText(OutlinedButton, 'Save'),
-      ),
-    );
+    // Nothing to save until something changes.
+    FilledButton save() =>
+        tester.widget(find.byKey(const ValueKey('business-save')));
+    expect(save().onPressed, isNull);
+    await tester.enterText(find.byKey(const ValueKey('target-field')), '35');
+    await tester.enterText(find.byKey(const ValueKey('currency-field')), 'USD');
+    // A purpose: added, a repeat refused, one removed, and one left typed
+    // in the box is saved too.
+    await tester.enterText(find.byKey(const ValueKey('purpose-new')), 'Rent');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pump();
+    expect(find.byKey(const ValueKey('purpose-Rent')), findsOneWidget);
+    await tester.enterText(find.byKey(const ValueKey('purpose-new')), 'rent');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pump();
+    expect(find.textContaining('already in the list'), findsOneWidget);
+    await tester.tap(find.byTooltip('Remove Other'));
+    await tester.pump();
+    await tester.enterText(find.byKey(const ValueKey('purpose-new')), 'Fines');
+    await tester.pump();
+    expect(find.text('Not saved yet'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('business-save')));
     await tester.pumpAndSettle();
-    expect(AppSettingsRepository(db).dailyTarget, 35);
+    final saved = AppSettingsRepository(db);
+    expect(saved.dailyTarget, 35);
+    expect(saved.currency, 'USD');
+    expect(saved.revenuePurposes, contains('Rent'));
+    expect(saved.revenuePurposes, contains('Fines'));
+    expect(saved.revenuePurposes, isNot(contains('Other')));
+    expect(save().onPressed, isNull);
+
+    // Undo puts the fields back.
+    await tester.enterText(find.byKey(const ValueKey('target-field')), '50');
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('business-undo')));
+    await tester.pump();
+    expect(find.text('35'), findsOneWidget);
+    expect(saved.dailyTarget, 35);
   });
 
   // ------------------------------------------------------------- backups ---

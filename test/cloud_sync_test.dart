@@ -365,6 +365,7 @@ class FakeCloud implements CloudApi {
     }
     if (!user.active) throw CloudException('deactivated');
     failed[user.id] = 0;
+    users[user.id] = user.copyWith(lastSignIn: DateTime.now());
     return _newSignIn(user.id);
   }
 
@@ -2270,7 +2271,7 @@ void main() {
     await signIn(tester, 'admin', 'admin-pass-1');
     container.read(navTabProvider.notifier).set(AppTab.settings);
     await settle(tester);
-    await tester.tap(find.byKey(const ValueKey('settings-cat-team')));
+    await tester.tap(find.byKey(const ValueKey('settings-cat-people')));
     await settle(tester);
     expect(find.text('Users'), findsWidgets);
     expect(find.text('Profiles'), findsNothing);
@@ -2309,6 +2310,152 @@ void main() {
     await settle(tester);
     expect(cloud.userPasswords[created.id], isNot(temp));
     expect(find.text('Password reset'), findsOneWidget);
+    container.dispose();
+  });
+
+  testWidgets('users: first passwords for everyone not signed in yet, '
+      'filters, and a head needs a department', (tester) async {
+    cloud.addUser('admin', 'admin-pass-1', role: UserRole.admin, name: 'Admin');
+    final joy = cloud.addUser('joy', 'unknown-1', name: 'Joy');
+    final ian = cloud.addUser('ian', 'unknown-2', name: 'Ian');
+    final tina = cloud.addUser('tina', 'unknown-3', name: 'Tina');
+    cloud.addUser('old', 'old-pass-1', name: 'Old Hand', active: false);
+    final container = await pumpAccounts(
+      tester,
+      admin,
+      size: const Size(1600, 2400),
+    );
+    await signIn(tester, 'admin', 'admin-pass-1');
+    container.read(navTabProvider.notifier).set(AppTab.settings);
+    await settle(tester);
+    await tester.tap(find.byKey(const ValueKey('settings-cat-people')));
+    await settle(tester);
+
+    // Three have never signed in (the admin has; a switched-off account
+    // isn't counted).
+    expect(find.text('3 people haven’t signed in yet.'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('users-filter-waiting')));
+    await tester.pump();
+    expect(find.byKey(const ValueKey('user-joy')), findsOneWidget);
+    expect(find.byKey(const ValueKey('user-admin')), findsNothing);
+    expect(find.byKey(const ValueKey('user-old')), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('users-filter-off')));
+    await tester.pump();
+    expect(find.byKey(const ValueKey('user-old')), findsOneWidget);
+    expect(find.byKey(const ValueKey('user-joy')), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('users-filter-all')));
+    await tester.pump();
+
+    // Passwords for two of them at once, shown together.
+    await tester.tap(find.byKey(const ValueKey('users-setup')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(ValueKey('setup-${tina.id}')));
+    await tester.pump();
+    expect(find.text('Make 2 passwords'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('setup-confirm')));
+    await settle(tester);
+    final shown = tester
+        .widget<SelectableText>(find.byKey(const ValueKey('setup-credentials')))
+        .data!;
+    for (final u in [joy, ian]) {
+      final password = cloud.userPasswords[u.id]!;
+      expect(password, isNot(startsWith('unknown')));
+      expect(shown, contains('${u.fullName}: ${u.username} / $password'));
+    }
+    expect(cloud.userPasswords[tina.id], 'unknown-3');
+    expect(shown, isNot(contains('Tina')));
+    await tester.tap(find.byKey(const ValueKey('setup-done')));
+    await tester.pumpAndSettle();
+
+    // Tapping someone opens them; Head without a department is refused.
+    await tester.tap(
+      find.descendant(
+        of: find.byKey(const ValueKey('user-ian')),
+        matching: find.text('Ian'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Edit Ian'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('user-access')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(ReportAccess.head.label).last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('user-save')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Choose the department they head'), findsOne);
+    expect(cloud.users[ian.id]!.reportAccess, ReportAccess.employee);
+    expect(tester.takeException(), isNull);
+    container.dispose();
+  });
+
+  testWidgets('settings: search finds a setting and opens it; a phone gets '
+      'a menu with a way back', (tester) async {
+    cloud.addUser('admin', 'admin-pass-1', role: UserRole.admin, name: 'Admin');
+    final container = await pumpAccounts(
+      tester,
+      admin,
+      size: const Size(1600, 2400),
+    );
+    await signIn(tester, 'admin', 'admin-pass-1');
+    container.read(navTabProvider.notifier).set(AppTab.settings);
+    await settle(tester);
+    // Grouped parts, always beside the page.
+    for (final id in [
+      'you',
+      'appearance',
+      'people',
+      'business',
+      'connections',
+      'data',
+      'help',
+    ]) {
+      expect(find.byKey(ValueKey('settings-cat-$id')), findsOneWidget);
+    }
+    await tester.enterText(
+      find.byKey(const ValueKey('settings-search')),
+      'currency',
+    );
+    await tester.pump();
+    expect(find.byKey(const ValueKey('settings-result-business')), findsOne);
+    await tester.enterText(
+      find.byKey(const ValueKey('settings-search')),
+      'zzqx',
+    );
+    await tester.pump();
+    expect(find.text('Nothing found'), findsOneWidget);
+    await tester.enterText(
+      find.byKey(const ValueKey('settings-search')),
+      'encryption',
+    );
+    await tester.pump();
+    await tester.tap(
+      find.byKey(const ValueKey('settings-result-backup-password')),
+    );
+    await settle(tester);
+    expect(
+      tester.widget<Text>(find.byKey(const ValueKey('settings-heading'))).data,
+      'Data',
+    );
+    expect(find.text('Backup encryption'), findsOneWidget);
+    // Opens there next time too.
+    expect(container.read(uiPrefProvider).get('settings.category'), 'data');
+
+    // A phone: the menu, a part, and back.
+    tester.view.physicalSize = const Size(390, 844);
+    await settle(tester);
+    expect(find.byKey(const ValueKey('settings-cat-people')), findsOneWidget);
+    expect(find.byKey(const ValueKey('settings-heading')), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('settings-cat-people')));
+    await settle(tester);
+    expect(
+      tester.widget<Text>(find.byKey(const ValueKey('settings-heading'))).data,
+      'People',
+    );
+    expect(find.byKey(const ValueKey('add-user')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('settings-back')));
+    await settle(tester);
+    expect(find.byKey(const ValueKey('settings-cat-help')), findsOneWidget);
+    expect(tester.takeException(), isNull);
     container.dispose();
   });
 
@@ -3018,7 +3165,7 @@ void main() {
     await signIn(tester, 'admin', 'admin-pass-1');
     container.read(navTabProvider.notifier).set(AppTab.settings);
     await settle(tester);
-    await tester.tap(find.byKey(const ValueKey('settings-cat-team')));
+    await tester.tap(find.byKey(const ValueKey('settings-cat-people')));
     await settle(tester);
     Finder inCard(int id, Finder f) => find.descendant(
       of: find.byKey(ValueKey('department-$id')),
@@ -4988,7 +5135,7 @@ void main() {
     await signIn(tester, 'admin', 'admin-pass-1');
     container.read(navTabProvider.notifier).set(AppTab.settings);
     await settle(tester);
-    await tester.tap(find.byKey(const ValueKey('settings-cat-team')));
+    await tester.tap(find.byKey(const ValueKey('settings-cat-people')));
     await settle(tester);
 
     // No reports: deleted after one confirmation.

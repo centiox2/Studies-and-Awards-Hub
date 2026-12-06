@@ -108,6 +108,11 @@ class _NewsAiSettingsState extends ConsumerState<NewsAiSettings> {
     return AppPanel(
       key: const ValueKey('news-ai-settings'),
       title: 'News AI',
+      icon: Icons.newspaper_outlined,
+      trailing: switch (ref.watch(newsAiSettingsProvider).value) {
+        null => null,
+        final d => d['enabled'] == true ? 'On, twice a day' : 'Off',
+      },
       child: Material(
         color: Colors.transparent,
         child: Padding(

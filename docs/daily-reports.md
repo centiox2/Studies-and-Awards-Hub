@@ -76,7 +76,7 @@ on the Team board.
 
 ## Departments
 
-An admin manages departments in Settings → Team → Departments:
+An admin manages departments in Settings → People → Departments:
 
 - **Add your own.** A new department opens straight on to choosing who is
   in it. Each department card lists its people, marks its head, and shows
@@ -91,7 +91,7 @@ An admin manages departments in Settings → Team → Departments:
   with recorded tasks or to-do items can't be deleted, only switched off,
   so its history stays. Deleting an unused one leaves its people without a
   department.
-- Only people with accounts (Settings → Users) can be placed. A person's
+- Only people with accounts (Settings → People → Users) can be placed. A person's
   department and access can also still be set from their account.
 
 ## Notifications and reminders

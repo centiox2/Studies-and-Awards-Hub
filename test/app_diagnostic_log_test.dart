@@ -84,7 +84,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('settings-cat-diagnostics')));
+    await tester.tap(find.byKey(const ValueKey('settings-cat-help')));
     await tester.pumpAndSettle();
     expect(find.text('Diagnostic log'), findsOneWidget);
 

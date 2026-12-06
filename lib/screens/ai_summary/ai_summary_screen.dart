@@ -474,7 +474,7 @@ class _AiGenerateReportButtonState
               requested
                   ? 'Report requested. Refresh the page to check its progress.'
                   : needsKey
-                  ? 'Add your Gemini API key in Settings → Team → AI daily summary.'
+                  ? 'Add your Gemini API key in Settings → Connections → AI daily summary.'
                   : 'Could not request the report. Try again shortly.',
             ),
           ),
@@ -510,7 +510,7 @@ class _AiGenerateReportButtonState
           const Padding(
             padding: EdgeInsets.only(top: 8),
             child: Text(
-              'Add your Gemini API key in Settings → Team → AI daily summary first.',
+              'Add your Gemini API key in Settings → Connections → AI daily summary first.',
             ),
           ),
       ],
