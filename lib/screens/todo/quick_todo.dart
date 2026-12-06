@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../design/app_theme.dart';
+import '../../services/desktop_alerts.dart';
 import '../../services/todo_service.dart';
 import '../../state/app_state.dart';
 import '../settings/notifications_section.dart' show todoRemindersOn;
@@ -235,8 +236,13 @@ class TodoReminder {
     if (!ref.read(availableAppTabsProvider).contains(AppTab.todo)) return;
     // Switched off in Settings › Your account › Notifications.
     if (!todoRemindersOn(ref.read(uiPrefProvider))) return;
-    // Minimised: kept until the window is back, so it isn't missed.
-    if (!ref.read(appVisibleProvider)) return;
+    // Minimised: on Windows a notification says it now; elsewhere it is
+    // kept until the window is back, so it isn't missed.
+    final visible = ref.read(appVisibleProvider);
+    final toaster = visible || !desktopAlertsOn(ref.read(uiPrefProvider))
+        ? null
+        : ref.read(desktopToasterProvider).value;
+    if (!visible && toaster == null) return;
     final user = ref.read(currentUserProvider)?.id;
     final key = 'todo_due_reminded_${user ?? 'device'}';
     final prefs = await SharedPreferences.getInstance();
@@ -253,6 +259,19 @@ class TodoReminder {
       kept.length > 100 ? kept.sublist(kept.length - 100) : kept,
     );
     final first = due.first;
+    if (toaster != null) {
+      try {
+        await toaster(
+          800000 + first.hashCode % 100000,
+          'To-do: it’s time',
+          due.length == 1
+              ? first.title
+              : '${first.title}, and ${due.length - 1} more',
+        );
+      } catch (_) {
+        // Windows refused it: shown in the app when it's back.
+      }
+    }
     show(
       due.length == 1
           ? 'It’s time: ${first.title}'

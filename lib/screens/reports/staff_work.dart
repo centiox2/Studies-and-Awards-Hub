@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+
+import '../../widgets/motion.dart' show Skeleton;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../design/app_theme.dart';
@@ -113,7 +116,7 @@ class StaffWorkPanel extends ConsumerWidget {
           'Open tasks',
           key: const ValueKey('staff-work-tasks'),
           tasks.when(
-            loading: () => const LinearProgressIndicator(minHeight: 2),
+            loading: () => const Skeleton(lines: 3),
             error: (_, _) => Text('Couldn’t load their tasks.', style: muted),
             data: (list) {
               if (list.isEmpty) {

@@ -178,7 +178,13 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
     if (data == null) {
       return Center(
         child: _error == null
-            ? const CircularProgressIndicator()
+            // The page's shape while the list is read.
+            // (Cut off on a short screen, never squeezed.)
+            ? const SingleChildScrollView(
+                physics: NeverScrollableScrollPhysics(),
+                padding: EdgeInsets.all(24),
+                child: Skeleton(cards: 2, lines: 8),
+              )
             : Padding(
                 padding: const EdgeInsets.all(24),
                 child: Column(

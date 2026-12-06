@@ -557,6 +557,13 @@ ThemeData buildAppTheme(Brightness brightness) {
   final buttonShape = RoundedRectangleBorder(
     borderRadius: BorderRadius.circular(Dt.rSm),
   );
+  // Keyboard focus: a clear 2px ring (not only a faint tint), so it can
+  // be seen where focus is.
+  final focusRing = WidgetStateProperty.resolveWith<BorderSide?>(
+    (s) => s.contains(WidgetState.focused)
+        ? BorderSide(color: c.accent, width: 2)
+        : null,
+  );
   final controlOverlay = WidgetStateProperty.resolveWith<Color?>((states) {
     if (states.contains(WidgetState.focused)) return c.focus;
     if (states.contains(WidgetState.pressed)) {
@@ -752,7 +759,7 @@ ThemeData buildAppTheme(Brightness brightness) {
           fontSize: 13.5,
           fontWeight: FontWeight.w600,
         ),
-      ),
+      ).copyWith(side: focusRing),
     ),
     iconButtonTheme: IconButtonThemeData(
       style: IconButton.styleFrom(
@@ -760,7 +767,7 @@ ThemeData buildAppTheme(Brightness brightness) {
         iconSize: 18,
         minimumSize: const Size(36, 36),
         shape: buttonShape,
-      ),
+      ).copyWith(side: focusRing),
     ),
 
     // A soft pill group: a grey track, the chosen option a white chip.

@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+
+import '../../widgets/motion.dart' show Skeleton;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
@@ -407,9 +410,10 @@ class NewsHeadlinesPanel extends ConsumerWidget {
         ],
       );
     } else if (state.isLoading) {
+      // The shape of what's coming, not a spinner.
       body = const Padding(
         padding: EdgeInsets.symmetric(vertical: 8),
-        child: LinearProgressIndicator(minHeight: 2),
+        child: Skeleton(lines: 3),
       );
     } else {
       body = const _Empty('No important or breaking news right now.');

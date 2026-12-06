@@ -216,7 +216,7 @@ void main() {
 
     await tester.sendKeyEvent(LogicalKeyboardKey.slash);
     await tester.pumpAndSettle();
-    expect(find.textContaining('staff, weeks (28/09)'), findsOneWidget);
+    expect(find.textContaining('clients, students, tasks'), findsOneWidget);
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
 
@@ -243,7 +243,7 @@ void main() {
     // Typing "n" in the box is just typing, not another shortcut.
     await tester.sendKeyEvent(LogicalKeyboardKey.slash);
     await tester.pumpAndSettle();
-    expect(find.textContaining('staff, weeks (28/09)'), findsNothing);
+    expect(find.textContaining('clients, students, tasks'), findsNothing);
   });
 
   testWidgets('empty Revenue day guides to yesterday; month arrows sit by the '

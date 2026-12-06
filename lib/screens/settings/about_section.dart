@@ -12,6 +12,7 @@ import '../../widgets/clarity.dart';
 import '../../widgets/motion.dart';
 import '../../widgets/panels.dart';
 import '../quick_search/shortcuts_dialog.dart';
+import 'tour_dialog.dart';
 
 String _when(DateTime? t) {
   if (t == null) return '—';
@@ -33,6 +34,13 @@ Future<void> maybeShowWhatsNew(BuildContext context, WidgetRef ref) async {
   if (prefs.get('seen_version') == AppInfo.version) return;
   prefs.set('seen_version', AppInfo.version);
   if (!context.mounted) return;
+  // 3.0: a short tour first; the full list if asked for.
+  if (hasTour) {
+    if (await showTour(context) && context.mounted) {
+      await showWhatsNew(context);
+    }
+    return;
+  }
   await showWhatsNew(context);
 }
 

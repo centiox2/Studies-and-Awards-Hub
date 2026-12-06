@@ -16,6 +16,8 @@ import '../../services/export_actions.dart';
 import '../../services/file_delivery.dart';
 import '../../services/search_text.dart';
 import '../../state/app_state.dart';
+import 'help_section.dart';
+import '../../widgets/attention_line.dart' show settingsCategoryRequestProvider;
 import '../../state/cloud_sync.dart';
 import '../../widgets/card_board.dart';
 import '../../widgets/clarity.dart';
@@ -65,6 +67,25 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
   /// On a phone: a category is open (otherwise the menu of them shows).
   bool _phoneOpen = false;
+
+  @override
+  void initState() {
+    super.initState();
+    // "Open settings" from the line above the page: that category.
+    void openRequested(String? id) {
+      if (id == null) return;
+      _category = id;
+      _phoneOpen = true;
+      Future.microtask(() {
+        if (mounted) ref.read(settingsCategoryRequestProvider.notifier).done();
+      });
+    }
+
+    openRequested(ref.read(settingsCategoryRequestProvider));
+    ref.listenManual(settingsCategoryRequestProvider, (_, id) {
+      if (id != null) setState(() => openRequested(id));
+    });
+  }
 
   /// Search across every setting.
   final _query = TextEditingController();
@@ -518,9 +539,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         'help',
         'Help',
         Icons.help_outline,
-        'Version, what’s new, shortcuts, problems and the diagnostic log.',
+        'How-tos, version, what’s new, shortcuts, problems and the diagnostic log.',
         _Group.help,
         [
+          _Entry('how-tos', 'How-tos', howToKeywords, const HowTosSection()),
           _Entry(
             'about',
             'About',
