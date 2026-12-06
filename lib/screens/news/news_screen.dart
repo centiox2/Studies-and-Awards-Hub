@@ -464,14 +464,19 @@ class _FeaturedTag extends StatelessWidget {
         children: [
           Icon(Icons.star_rounded, size: 13, color: c.onAccent),
           const SizedBox(width: 3),
-          Text(
-            'Featured',
-            style: TextStyle(
-              fontFamily: Dt.font,
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              color: c.onAccent,
-              height: 1.3,
+          // Very large text in a narrow card: shortened, never cut off.
+          Flexible(
+            child: Text(
+              'Featured',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontFamily: Dt.font,
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: c.onAccent,
+                height: 1.3,
+              ),
             ),
           ),
         ],

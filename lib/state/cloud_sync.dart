@@ -9,6 +9,7 @@ import '../services/cloud/cloud_api.dart';
 import '../services/cloud/supabase_cloud_api.dart';
 import '../services/cloud/sync_engine.dart';
 import 'app_state.dart';
+import 'app_visibility.dart';
 
 enum SyncPhase {
   /// Online sync isn't set up in this build (or in tests).
@@ -221,7 +222,26 @@ class CloudSyncController extends Notifier<CloudSyncState> {
         state = state.copyWith(phase: SyncPhase.offline);
       }
     });
-    _heartbeat = Timer.periodic(const Duration(minutes: 1), (_) {
+    _heartbeat = Timer.periodic(const Duration(minutes: 1), (_) => _beat());
+    // Back from minimised: catch up at once instead of on the next beat.
+    ref.listen(appVisibleProvider, (before, visible) {
+      if (visible && before == false) _beat();
+    });
+    await _connect();
+  }
+
+  /// Once a minute. Changes waiting to go up are sent even while the
+  /// window is minimised (so nothing is lost); reconnecting and checking
+  /// the sign-in wait until it can be seen again.
+  void _beat() {
+    if (!ref.mounted) return;
+    if (!ref.read(appVisibleProvider)) {
+      if (state.phase == SyncPhase.live && (_engine?.pending ?? 0) > 0) {
+        _flush();
+      }
+      return;
+    }
+    {
       // Now and then, check the sign-in is still good (and keep it going).
       final checked = _lastSessionCheck;
       if (_accounts &&
@@ -235,8 +255,7 @@ class CloudSyncController extends Notifier<CloudSyncState> {
       } else if ((_engine?.pending ?? 0) > 0) {
         _flush();
       }
-    });
-    await _connect();
+    }
   }
 
   /// Downloads the latest data (sending waiting changes first).

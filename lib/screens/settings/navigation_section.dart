@@ -3,6 +3,7 @@ import '../../widgets/motion.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../services/app_info.dart';
 import '../../state/app_state.dart';
 import '../../state/mobile_navigation.dart';
 import '../../widgets/panels.dart';
@@ -32,7 +33,7 @@ class NavigationSection extends ConsumerWidget {
               key: const ValueKey('customize-navigation'),
               onPressed: () => showAppDialog<void>(
                 context: context,
-                builder: (_) => const _NavigationEditor(),
+                builder: (_) => const NavigationEditor(),
               ),
               icon: const Icon(Icons.dock_outlined),
               label: const Text('Customize bottom bar'),
@@ -44,14 +45,39 @@ class NavigationSection extends ConsumerWidget {
   }
 }
 
-class _NavigationEditor extends ConsumerStatefulWidget {
-  const _NavigationEditor();
-  @override
-  ConsumerState<_NavigationEditor> createState() => _NavigationEditorState();
+/// The first time someone signs in on a phone: choose the four pages of
+/// the bottom bar, starting from those suggested for their role. Once only
+/// (Settings › Navigation changes it later); the real app only.
+Future<void> maybeAskBottomBar(BuildContext context, WidgetRef ref) async {
+  if (!AppInfo.showWhatsNew) return;
+  if (MediaQuery.sizeOf(context).width >= 1050) return;
+  if (ref.read(sessionProvider) == null) return;
+  if (ref.read(availableAppTabsProvider).length <= 4) return;
+  if (ref.read(mobileNavigationAskedProvider)) return;
+  markMobileNavigationAsked(ref);
+  await showAppDialog<void>(
+    context: context,
+    builder: (_) => const NavigationEditor(firstTime: true),
+  );
 }
 
-class _NavigationEditorState extends ConsumerState<_NavigationEditor> {
-  late List<AppTab> _pinned = [...ref.read(mobileBarTabsProvider)];
+class NavigationEditor extends ConsumerStatefulWidget {
+  const NavigationEditor({super.key, this.firstTime = false});
+
+  /// Asked on first sign-in: starts from the role's suggested pages.
+  final bool firstTime;
+
+  @override
+  ConsumerState<NavigationEditor> createState() => _NavigationEditorState();
+}
+
+class _NavigationEditorState extends ConsumerState<NavigationEditor> {
+  late List<AppTab> _pinned = widget.firstTime
+      ? suggestedMobileBarTabs(
+          ref.read(availableAppTabsProvider),
+          ref.read(sessionProvider),
+        )
+      : [...ref.read(mobileBarTabsProvider)];
   bool _defaults = false;
 
   void _move(int from, int to) => setState(() {
@@ -65,7 +91,10 @@ class _NavigationEditorState extends ConsumerState<_NavigationEditor> {
     _pinned.removeWhere((t) => !allowed.contains(t));
     final remaining = allowed.where((t) => !_pinned.contains(t)).toList();
     return AlertDialog(
-      title: const Text('Customize bottom bar'),
+      key: ValueKey(widget.firstTime ? 'nav-first-time' : 'nav-editor'),
+      title: Text(
+        widget.firstTime ? 'Choose your bottom bar' : 'Customize bottom bar',
+      ),
       insetPadding: MediaQuery.sizeOf(context).width < 600
           ? const EdgeInsets.symmetric(horizontal: 16, vertical: 24)
           : null,
@@ -75,6 +104,13 @@ class _NavigationEditorState extends ConsumerState<_NavigationEditor> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            if (widget.firstTime) ...[
+              const Text(
+                'These four pages are suggested for your role. Change them '
+                'now or later in Settings › Navigation; other pages stay in More.',
+              ),
+              const SizedBox(height: 16),
+            ],
             Text(
               '${_pinned.length} of 4 pages selected',
               style: Theme.of(context).textTheme.titleSmall,
@@ -171,8 +207,9 @@ class _NavigationEditorState extends ConsumerState<_NavigationEditor> {
       ),
       actions: [
         TextButton(
+          key: const ValueKey('nav-cancel'),
           onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel'),
+          child: Text(widget.firstTime ? 'Not now' : 'Cancel'),
         ),
         FilledButton(
           key: const ValueKey('nav-save'),

@@ -111,6 +111,66 @@ final mobileBarTabsProvider = Provider<List<AppTab>>((ref) {
   return defaultMobileBarTabs(allowed);
 });
 
+/// Four pages suggested for a role, offered when someone first signs in on
+/// a phone: what that kind of work opens most. Only pages the person may
+/// open; the rest filled from their other pages.
+List<AppTab> suggestedMobileBarTabs(List<AppTab> allowed, UserRole? role) {
+  final byRole = switch (role) {
+    UserRole.admin => [
+      AppTab.home,
+      AppTab.dailyReports,
+      AppTab.revenue,
+      AppTab.applications,
+    ],
+    UserRole.adminTeam => [
+      AppTab.home,
+      AppTab.week,
+      AppTab.dailyReports,
+      AppTab.applications,
+    ],
+    UserRole.director => [
+      AppTab.home,
+      AppTab.reports,
+      AppTab.revenue,
+      AppTab.applications,
+    ],
+    UserRole.team || null => [
+      AppTab.home,
+      AppTab.dailyReports,
+      AppTab.todo,
+      AppTab.applications,
+    ],
+  };
+  return [...byRole, ...defaultMobileBarTabs(allowed), ...allowed]
+      .where(allowed.contains)
+      .toSet()
+      .take(MobileNavigationNotifier.maxPinned)
+      .toList();
+}
+
+/// Whether this person has been offered the bottom-bar choice on a phone
+/// (asked once; Settings › Navigation changes it later).
+final mobileNavigationAskedProvider = Provider<bool>((ref) {
+  final user = ref.watch(currentUserProvider);
+  final role = ref.watch(sessionProvider);
+  final key =
+      'navigation.bottom.asked.${user == null ? 'profile.${role?.name}' : 'user.${user.id}'}';
+  return ref.read(uiPrefProvider).get(key) != null ||
+      ref.watch(mobileNavigationProvider) != null;
+});
+
+void markMobileNavigationAsked(WidgetRef ref) {
+  final user = ref.read(currentUserProvider);
+  final role = ref.read(sessionProvider);
+  ref
+      .read(uiPrefProvider)
+      .set(
+        'navigation.bottom.asked.${user == null ? 'profile.${role?.name}' : 'user.${user.id}'}',
+        '1',
+      );
+  ref.invalidate(mobileNavigationAskedProvider);
+}
+
 List<AppTab> defaultMobileBarTabs(List<AppTab> allowed) {
   final defaults = [
     AppTab.home,

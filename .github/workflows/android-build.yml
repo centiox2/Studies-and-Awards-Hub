@@ -81,7 +81,15 @@ jobs:
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_KEY: ${{ secrets.SUPABASE_KEY }}
-        run: flutter build apk --release --dart-define=SUPABASE_URL="$SUPABASE_URL" --dart-define=SUPABASE_KEY="$SUPABASE_KEY"
+        # Phones only: ARM (32- and 64-bit). x86_64 is for emulators and
+        # Chromebooks and made every download bigger.
+        run: flutter build apk --release --target-platform android-arm,android-arm64 --dart-define=SUPABASE_URL="$SUPABASE_URL" --dart-define=SUPABASE_KEY="$SUPABASE_KEY"
+
+      # What makes the download its size: the biggest files inside.
+      - name: APK size
+        run: |
+          ls -l build/app/outputs/flutter-apk/app-release.apk
+          unzip -l build/app/outputs/flutter-apk/app-release.apk | sort -k1 -nr | head -25
 
       # Proof the APK carries the release key (not the debug one).
       - name: Check the signature

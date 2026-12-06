@@ -142,6 +142,21 @@ class FakeCloud implements CloudApi {
   /// Runs while a read is on its way (to test edits made meanwhile).
   void Function()? duringRead;
 
+  /// When set, the online "last changed" mark (sync_ping's): a device
+  /// sending the same mark gets "nothing new" instead of the rows.
+  String? markNow;
+
+  @override
+  Future<({Map<String, List<Map<String, Object?>>>? data, String? mark})>
+  snapshotIfChanged(String token, String? mark) async {
+    if (markNow != null && mark == markNow) {
+      _online();
+      calls.add('unchanged');
+      return (data: null, mark: markNow);
+    }
+    return (data: await snapshot(token), mark: markNow);
+  }
+
   @override
   Future<Map<String, List<Map<String, Object?>>>> snapshot(String token) async {
     _online();
@@ -1518,6 +1533,38 @@ void main() {
       );
     },
   );
+
+  test('downloads only when something changed online', () async {
+    final token = await cloud.claim('pass1234');
+    WeekRepository(admin).createWeekFor(DateTime(2026, 10, 12));
+    final a = SyncEngine(admin, cloud);
+    await a.pull(token: token, readToken: token); // seeds the cloud
+    final read = await cloud.profileLogin('director', '');
+    final b = SyncEngine(boss, cloud);
+    cloud.markNow = 'm1';
+    expect(await b.pull(readToken: read), isTrue);
+    cloud.calls.clear();
+
+    // Nothing changed online: a quick check, no rows.
+    expect(await b.pull(readToken: read), isFalse);
+    expect(cloud.calls, ['unchanged']);
+
+    // Changed online (a new mark): the rows come down again.
+    final week = WeekRepository(admin).createWeekFor(DateTime(2026, 10, 19));
+    await a.pull(token: token, readToken: token);
+    cloud.markNow = 'm2';
+    cloud.calls.clear();
+    expect(await b.pull(readToken: read), isTrue);
+    expect(cloud.calls, contains('snapshot'));
+    expect(WeekRepository(boss).getDays(week.id), isNotEmpty);
+
+    // A restored backup forgets the mark: the next download is full.
+    boss.restoreFromJson(boss.exportToJson());
+    expect(
+      boss.raw.select("SELECT 1 FROM sync_state WHERE k = 'read_mark';"),
+      isEmpty,
+    );
+  });
 
   test('live: admin edits reach the boss, deletes too, without echo', () async {
     final token = await cloud.claim('pass1234');
@@ -3109,6 +3156,49 @@ void main() {
       cloud.notifications.where((n) => n['user_id'] == 1).map((n) => n['kind']),
       containsAll(['assigned', 'returned', 'approved']),
     );
+    container.dispose();
+  });
+
+  testWidgets('phone: swipe a card right to approve, left to return', (
+    tester,
+  ) async {
+    cloud.addUser('amina', 'amina-pass-1', name: 'Amina', departmentId: 2);
+    cloud.addUser(
+      'grace',
+      'grace-pass-1',
+      name: 'Grace',
+      departmentId: 2,
+      reportAccess: ReportAccess.head,
+    );
+    seedReport(60, 1, 2, description: 'Lodged visas');
+    seedReport(61, 1, 2, description: 'Sent offer letters');
+    final container = await pumpAccounts(
+      tester,
+      boss,
+      size: const Size(390, 1400),
+    );
+    await signIn(tester, 'grace', 'grace-pass-1');
+    await settle(tester);
+    container.read(navTabProvider.notifier).set(AppTab.dailyReports);
+    await settle(tester);
+    // "Team" on a phone.
+    await openReportsTab(tester, 'Team');
+    final first = find.byKey(const ValueKey('board-card-60'));
+    await tester.ensureVisible(first);
+    await tester.pumpAndSettle();
+    await tester.drag(first, const Offset(300, 0));
+    await settle(tester);
+    expect(cloud.reports[60]!['review'], 'approved');
+
+    // Left: returning still asks why.
+    final second = find.byKey(const ValueKey('board-card-61'));
+    await tester.ensureVisible(second);
+    await tester.pumpAndSettle();
+    await tester.drag(second, const Offset(-300, 0));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsOneWidget);
+    expect(cloud.reports[61]!['review'], 'submitted');
+    expect(tester.takeException(), isNull);
     container.dispose();
   });
 

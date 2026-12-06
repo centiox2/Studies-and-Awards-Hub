@@ -37,6 +37,25 @@ class SyncEngine {
   static const _recoveryKey = 'recovery_json';
   static const _recoveryAtKey = 'recovery_at';
 
+  /// The online mark of the last full download, and when it was last
+  /// confirmed: while nothing has changed online, a download is a quick
+  /// "anything new?" instead of every row again.
+  static const markKey = 'read_mark';
+  static const _markAtKey = 'read_mark_at';
+
+  /// Every so often the whole download happens anyway, as a safety net.
+  static const fullEvery = Duration(hours: 6);
+
+  /// The mark to send, or null for a full download.
+  String? _markToSend() {
+    final mark = _state(markKey);
+    final at = DateTime.tryParse(_state(_markAtKey) ?? '');
+    if (mark == null || at == null || !connected || pending > 0) return null;
+    final age = DateTime.now().difference(at);
+    if (age.isNegative || age > fullEvery) return null;
+    return mark;
+  }
+
   /// One upload or download at a time: when one is running, the next
   /// waits its turn; when none is, it starts straight away.
   bool _busy = false;
@@ -126,10 +145,19 @@ class SyncEngine {
       await _flush(token);
     }
     final seqBefore = _lastSeq();
-    final snap = await _api.snapshot(readToken);
+    final sent = _markToSend();
+    final answer = await _api.snapshotIfChanged(readToken, sent);
     // Edited while downloading: those edits go up first (the next pull
     // brings everything), rather than being overwritten here.
     if (_lastSeq() != seqBefore) return false;
+    final snap = answer.data;
+    if (snap == null) {
+      // Nothing new online since the last full download.
+      if (sent != null && answer.mark == sent) {
+        _setState(_markAtKey, DateTime.now().toIso8601String());
+      }
+      return false;
+    }
     final remoteEmpty = snap.values.every((rows) => rows.isEmpty);
     if (remoteEmpty && !connected) {
       // A device may seed a new workspace only on its first connection.
@@ -153,6 +181,11 @@ class SyncEngine {
     }
     _replaceLocal(snap);
     _setState(_connectedKey, '1');
+    final mark = answer.mark;
+    if (mark != null) {
+      _setState(markKey, mark);
+      _setState(_markAtKey, DateTime.now().toIso8601String());
+    }
     return true;
   }
 

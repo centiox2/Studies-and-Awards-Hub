@@ -24,6 +24,10 @@ import 'services/error_reporter.dart';
 import 'services/session_secrets.dart';
 import 'state/providers.dart';
 
+/// From launch: how long the database and the first screen took (noted in
+/// the device log, Settings › Problems).
+final _launch = Stopwatch()..start();
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   // Sync with the online database (Supabase) when this build was given its
@@ -62,6 +66,7 @@ Future<void> _start() async {
   // path_provider has no web implementation; the browser backend stores its
   // database in IndexedDB and ignores the directory entirely.
   AppDatabase db;
+  var storageMs = 0;
   // Device builds encrypt the database with a key kept in secure storage.
   final keys = kIsWeb ? null : DatabaseKeyStore();
   String? dbKey;
@@ -81,6 +86,7 @@ Future<void> _start() async {
     db = await openAppDatabase(dataDir, keys: keys, rollingBackup: false);
     dbKey = await keys?.read();
     AppDiagnosticLog.record(DiagnosticEvent.storageReady);
+    storageMs = _launch.elapsedMilliseconds;
   } on DatabaseLockedException catch (e, stack) {
     ErrorReporter.record(e, stack, source: DiagnosticEvent.startupError);
     runApp(_LockedDatabaseApp(path: e.path, keys: keys!));
@@ -108,9 +114,13 @@ Future<void> _start() async {
     BackupService(db, deviceKey: dbKey).saveKeyRecovery(dbKey);
   }
   // This launch's rolling copy, on a background thread once the app is up.
-  WidgetsBinding.instance.addPostFrameCallback(
-    (_) => startRollingBackup(db.file, key: dbKey),
-  );
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    AppDiagnosticLog.record(
+      DiagnosticEvent.startupTimed,
+      'storage_${storageMs}ms.screen_${_launch.elapsedMilliseconds}ms',
+    );
+    startRollingBackup(db.file, key: dbKey);
+  });
 
   runApp(
     ProviderScope(

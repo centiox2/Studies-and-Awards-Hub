@@ -26,6 +26,7 @@ import 'services/share_receiver.dart';
 import 'screens/settings/settings_screen.dart';
 import 'screens/todo/quick_todo.dart';
 import 'screens/todo/todo_screen.dart';
+import 'services/ai_summary_service.dart' show aiSummariesProvider;
 import 'services/todo_service.dart';
 import 'screens/staff_management/staff_management_screen.dart';
 import 'screens/weekly_tracker/new_week_dialog.dart';
@@ -37,6 +38,7 @@ import 'services/auto_backup.dart';
 import 'services/error_reporter.dart';
 import 'services/app_diagnostic_log.dart';
 import 'screens/settings/about_section.dart';
+import 'screens/settings/navigation_section.dart' show maybeAskBottomBar;
 import 'state/cloud_sync.dart';
 import 'widgets/menu_row.dart';
 import 'widgets/motion.dart';
@@ -178,7 +180,10 @@ class _HomeShellState extends ConsumerState<HomeShell> {
       ref.read(cloudSyncProvider.notifier).start();
       // Unexpected errors go online from now on (Settings › Problems).
       ErrorReporter.send = ref.read(cloudSyncProvider.notifier).reportError;
-      maybeShowWhatsNew(context, ref);
+      maybeShowWhatsNew(context, ref).then((_) {
+        // First sign-in on a phone: choose the bottom bar's four pages.
+        if (mounted) maybeAskBottomBar(context, ref);
+      });
       // Share → S&A Hub (phones): payment photos or an M-Pesa SMS.
       listenForShares(_onShared);
       _checkKeptSignIn();
@@ -471,7 +476,58 @@ class _HomeShellState extends ConsumerState<HomeShell> {
 
   /// Every page starts with its Clarity header (title, date, sync). The
   /// Overview draws its own, with its toolbar.
-  Widget _withHeader(AppTab tab) {
+  Widget _withHeader(AppTab tab) => _pullToRefresh(tab, _withHeaderOnly(tab));
+
+  /// Pages that refresh themselves when pulled (their own lists), and
+  /// Settings, which has nothing to download.
+  static const _ownPullToRefresh = {
+    AppTab.news,
+    AppTab.students,
+    AppTab.dailyReports,
+    AppTab.settings,
+  };
+
+  /// Phones and tablets: pull down at the top of any page for the latest.
+  Widget _pullToRefresh(AppTab tab, Widget child) {
+    if (MediaQuery.sizeOf(context).width >= 1050 ||
+        _ownPullToRefresh.contains(tab)) {
+      return child;
+    }
+    return RefreshIndicator(
+      key: ValueKey('pull-refresh-${tab.name}'),
+      // Any vertical list on the page (they sit under the page header).
+      notificationPredicate: (n) => n.metrics.axis == Axis.vertical,
+      onRefresh: () => _refreshTab(tab),
+      // The page, exactly the screen's height, in a scroll view of its
+      // own: an empty or short page (nothing of its own scrolls) can still
+      // be pulled, and pages that scroll keep doing so as before.
+      child: LayoutBuilder(
+        builder: (context, box) => SingleChildScrollView(
+          primary: false,
+          physics: const AlwaysScrollableScrollPhysics(),
+          child: SizedBox(height: box.maxHeight, child: child),
+        ),
+      ),
+    );
+  }
+
+  /// Downloads the latest (sending waiting changes first), then whatever
+  /// the page reads online by itself.
+  Future<void> _refreshTab(AppTab tab) async {
+    await ref.read(cloudSyncProvider.notifier).syncNow();
+    if (!mounted) return;
+    switch (tab) {
+      case AppTab.todo:
+        await ref.read(todoListProvider.notifier).refresh();
+      case AppTab.aiSummary:
+        ref.invalidate(aiSummariesProvider);
+      default:
+        break;
+    }
+    if (mounted) ref.read(dataVersionProvider.notifier).bump();
+  }
+
+  Widget _withHeaderOnly(AppTab tab) {
     final page = _page(tab);
     if (tab == AppTab.home || tab == AppTab.aiSummary) return page;
     final padding = clarityPagePadding(MediaQuery.sizeOf(context).width);
