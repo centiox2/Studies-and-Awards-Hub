@@ -20,6 +20,17 @@ class AiSummaryService {
   Future<bool> access() async => await call('ai_summary_access') == true;
   Future<Map<String, dynamic>> read() async =>
       Map<String, dynamic>.from(await call('ai_summary_read') as Map);
+
+  /// Whether asking questions is on, and this person's recent questions
+  /// (admins and managers).
+  Future<Map<String, dynamic>> askList() async =>
+      Map<String, dynamic>.from(await call('ai_ask_list') as Map);
+
+  /// Asks a question about the data; the answer arrives in [askList].
+  Future<Map<String, dynamic>> ask(String question) async =>
+      Map<String, dynamic>.from(
+        await call('ai_ask', {'p_question': question.trim()}) as Map,
+      );
   Future<Map<String, dynamic>> settings() async =>
       Map<String, dynamic>.from(await call('ai_summary_settings') as Map);
   Future<Map<String, dynamic>> generate() async {
@@ -119,6 +130,35 @@ final aiSummariesProvider = FutureProvider.autoDispose<Map<String, dynamic>>((
   }
   return result;
 }, retry: summaryRetry);
+
+/// Questions about the data, for admins and managers (the server says who
+/// may ask). Looks again every few seconds while one is being answered.
+final aiAskProvider = FutureProvider.autoDispose<Map<String, dynamic>>((
+  ref,
+) async {
+  ref.watch(currentUserProvider.select((user) => user?.id));
+  if (!ref.watch(aiSummaryAccessProvider.select(summaryAccessGranted))) {
+    throw StateError('Access has not been assigned.');
+  }
+  final result = await ref.watch(aiSummaryServiceProvider).askList();
+  final pending = (result['questions'] as List? ?? const [])
+      .whereType<Map>()
+      .any((q) => const {'queued', 'running'}.contains(q['status']));
+  if (ref.mounted && pending) _refresh(ref, const Duration(seconds: 3));
+  return result;
+}, retry: summaryRetry);
+
+/// What to tell someone whose question wasn't taken.
+String askError(Object error) =>
+    switch (error is CloudException ? error.code : null) {
+      'ask_length' => 'Write a question of 5 to 300 characters.',
+      'ask_busy' => 'Your last question is still being answered.',
+      'ask_limit' => 'You’ve asked 20 questions today. Try again tomorrow.',
+      'ask_not_ready' => 'Asking questions isn’t switched on.',
+      'access_denied' => 'Only admins and managers can ask questions.',
+      _ => 'The question couldn’t be sent. Check the internet and try again.',
+    };
+
 final aiSummarySettingsProvider =
     FutureProvider.autoDispose<Map<String, dynamic>>((ref) async {
       ref.watch(currentUserProvider);

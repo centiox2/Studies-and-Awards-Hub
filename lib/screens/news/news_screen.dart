@@ -16,6 +16,7 @@ import 'country_flag.dart';
 import 'news_highlights.dart';
 import 'news_pictures.dart';
 import 'news_reader_screen.dart';
+import 'news_share.dart';
 import 'news_sources_screen.dart';
 import 'news_today.dart';
 
@@ -403,22 +404,27 @@ class _NewsScreenState extends ConsumerState<NewsScreen> {
                     selected: query.view,
                     onChanged: (v) => _setQuery(query.copyWith(view: v)),
                     segmentedWithTrailing: width < 600,
-                    trailing: admin
-                        ? (width < 600
-                              ? IconButton(
-                                  key: const ValueKey('news-sources'),
-                                  tooltip: 'News sources',
-                                  onPressed: () => openNewsSources(context),
-                                  icon: const Icon(Icons.rss_feed),
-                                )
-                              : OutlinedButton.icon(
-                                  key: const ValueKey('news-sources'),
-                                  onPressed: () => openNewsSources(context),
-                                  icon: const Icon(Icons.rss_feed, size: 18),
-                                  label: const Text('Sources'),
-                                ))
+                    trailing: admin && width >= 600
+                        ? OutlinedButton.icon(
+                            key: const ValueKey('news-sources'),
+                            onPressed: () => openNewsSources(context),
+                            icon: const Icon(Icons.rss_feed, size: 18),
+                            label: const Text('Sources'),
+                          )
                         : null,
                   ),
+                  // Phones: Sources under the tabs, so all four tab names
+                  // fit ("Important" was cut short).
+                  if (admin && width < 600)
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: TextButton.icon(
+                        key: const ValueKey('news-sources'),
+                        onPressed: () => openNewsSources(context),
+                        icon: const Icon(Icons.rss_feed, size: 16),
+                        label: const Text('Sources'),
+                      ),
+                    ),
                   const SizedBox(height: 16),
                   if (todayView)
                     const NewsTodayView()
@@ -439,6 +445,40 @@ class _NewsScreenState extends ConsumerState<NewsScreen> {
 }
 
 String _date(DateTime d) => DateFormat('d MMM yyyy').format(d);
+
+/// "Featured", with a star: apart from the status tags beside it.
+class _FeaturedTag extends StatelessWidget {
+  const _FeaturedTag();
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.clarity;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(6, 3, 8, 3),
+      decoration: BoxDecoration(
+        color: c.accent,
+        borderRadius: BorderRadius.circular(Dt.rTag),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.star_rounded, size: 13, color: c.onAccent),
+          const SizedBox(width: 3),
+          Text(
+            'Featured',
+            style: TextStyle(
+              fontFamily: Dt.font,
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: c.onAccent,
+              height: 1.3,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
 
 class _StatusPill extends StatelessWidget {
   const _StatusPill(this.article);
@@ -516,8 +556,7 @@ class _ArticleRow extends ConsumerWidget {
                     runSpacing: 4,
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
-                      if (a.featured)
-                        const StatusPill('Featured', tone: PillTone.accent),
+                      if (a.featured) const _FeaturedTag(),
                       if (a.status != null) _StatusPill(a),
                       if (a.isNews) const StatusPill('News'),
                       if (a.hidden) const StatusPill('Hidden'),
@@ -737,8 +776,7 @@ class _ArticleDialog extends ConsumerWidget {
                         runSpacing: 6,
                         crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
-                          if (a.featured)
-                            const StatusPill('Featured', tone: PillTone.accent),
+                          if (a.featured) const _FeaturedTag(),
                           if (a.status != null) _StatusPill(a),
                           if (a.effectiveDate != null)
                             Text(
@@ -829,6 +867,7 @@ class _ArticleDialog extends ConsumerWidget {
                     ),
                     label: Text(a.saved ? 'Saved' : 'Save'),
                   ),
+                  NewsShareButton(article: a),
                   OutlinedButton.icon(
                     key: const ValueKey('news-open'),
                     onPressed: a.safeLink ? open : null,

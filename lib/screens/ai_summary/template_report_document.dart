@@ -464,6 +464,9 @@ const reportSections = [
   'Where applications stand',
   'Who handles applications',
   'Staff activity',
+  // Admins and managers only: the server leaves these out for everyone else.
+  'Daily reports',
+  'Student tracker',
   'Data notes',
 ];
 
@@ -481,6 +484,8 @@ Map<String, List<Map>> _sections(Map template) {
         'pipeline overview' => 'Where applications stand',
         'who is handling applications' => 'Who handles applications',
         'staff activity' => 'Staff activity',
+        'daily reports' => 'Daily reports',
+        'student tracker' => 'Student tracker',
         'data notes' => 'Data notes',
         _ => null,
       };

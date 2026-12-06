@@ -87,10 +87,10 @@ class _NewsHighlightsState extends ConsumerState<NewsHighlights> {
         builder: (context, box) {
           final wide = box.maxWidth >= 600;
           final height = box.maxWidth >= 900
-              ? 340.0
+              ? 260.0
               : wide
-              ? 300.0
-              : 280.0;
+              ? 250.0
+              : 240.0;
           return Column(
             key: const ValueKey('news-highlights'),
             crossAxisAlignment: CrossAxisAlignment.stretch,

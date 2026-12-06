@@ -38,6 +38,7 @@ import 'departments_section.dart';
 import 'diagnostics_section.dart';
 import 'users_section.dart';
 import 'navigation_section.dart';
+import 'notifications_section.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
@@ -431,6 +432,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               'Your account',
               'password sessions devices sign out record profile me',
               _YouSection(),
+            ),
+            _Entry(
+              'notifications',
+              'Notifications',
+              'notify notifications alerts bell mention comment reminder '
+                  'to-do',
+              NotificationsSection(),
             ),
           ],
         ),

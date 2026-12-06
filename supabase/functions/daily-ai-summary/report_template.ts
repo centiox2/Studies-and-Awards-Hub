@@ -191,6 +191,94 @@ export function templateSelection(snapshot: unknown) {
 const ifCount = (x: unknown, noun: string, verb: string) =>
   value(x) ? `${plural(value(x), noun)} ${verb}` : "";
 
+/**
+ * Daily reports and Student tracker, for admins and managers only: the
+ * server adds these to the detailed report for them and leaves them out for
+ * everyone else. Built here from the snapshot's numbers; nothing of it is
+ * sent to Gemini, and no student is named.
+ */
+export function restrictedSections(snapshot: unknown): Block[] {
+  const data = map(snapshot);
+  const blocks: Block[] = [];
+  if (data.daily_reports && typeof data.daily_reports === "object") {
+    const reports = map(data.daily_reports);
+    const todo = map(data.team_todo);
+    const people = list(data.daily_reports_people);
+    blocks.push(
+      heading("Daily Reports"),
+      pairTable("Measure", "Count", [
+        ["Tasks dated today", count(reports.today)],
+        ["Open tasks", count(reports.open)],
+        ["Overdue", count(reports.overdue)],
+        ["Blocked", count(reports.blocked)],
+        ["Sent for review today", count(reports.submitted_today)],
+        ...(todo.open !== undefined
+          ? [["Shared to-dos open", count(todo.open)]]
+          : []),
+      ]),
+    );
+    if (people.length) {
+      blocks.push(
+        label("By person"),
+        table(
+          ["Person", "Open", "Overdue", "Blocked", "Done today"],
+          people.slice(0, 15).map((person) => [
+            text(person.name),
+            count(person.open),
+            count(person.overdue),
+            count(person.blocked),
+            count(person.done_today),
+          ]),
+        ),
+      );
+    }
+  }
+  if (data.students && typeof data.students === "object") {
+    const students = map(data.students);
+    const stages = map(students.by_stage);
+    const contacts = list(students.by_contact);
+    const days = typeof students.quiet_days === "number"
+      ? students.quiet_days
+      : 30;
+    blocks.push(
+      heading("Student Tracker"),
+      line(
+        `${plural(value(students.total), "student")} being tracked · ${
+          count(students.quiet)
+        } with no note in ${days} days`,
+      ),
+      pairTable("Stage", "Students", [
+        ["In progress", count(stages.active)],
+        ["On hold", count(stages.hold)],
+        ["Visa granted", count(stages.granted)],
+        ["Stopped", count(stages.closed)],
+      ]),
+    );
+    if (contacts.length) {
+      blocks.push(
+        label("By contact person"),
+        table(
+          [
+            "Contact person",
+            "In progress",
+            "On hold",
+            `No note in ${days} days`,
+            "Total",
+          ],
+          contacts.slice(0, 15).map((row) => [
+            text(row.contact),
+            count(row.active),
+            count(row.hold),
+            count(row.quiet),
+            count(row.total),
+          ]),
+        ),
+      );
+    }
+  }
+  return blocks;
+}
+
 export function buildTemplateReport(
   snapshot: unknown,
   selection: NonNullable<ReturnType<typeof templateSelection>>,
@@ -568,6 +656,7 @@ export function buildTemplateReport(
       next_steps: [],
     };
   });
+  const restricted = restrictedSections(snapshot);
   return {
     brief,
     highlights: selection.wins,
@@ -585,6 +674,13 @@ export function buildTemplateReport(
         next_steps: [],
       },
     ],
-    template: { version: 1, meta, quick, detailed },
+    template: {
+      version: 1,
+      meta,
+      quick,
+      detailed,
+      // Left out of the stored JSON when there is nothing (undefined).
+      restricted: restricted.length ? { detailed: restricted } : undefined,
+    },
   };
 }

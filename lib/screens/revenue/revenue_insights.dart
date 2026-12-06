@@ -10,6 +10,7 @@ import '../../widgets/empty_state.dart';
 import '../../widgets/motion.dart';
 import '../../widgets/panels.dart';
 import 'revenue_download.dart';
+import '../../widgets/chart_tip.dart';
 
 /// The period Insights looks at.
 enum InsightsPeriod { week, month, year, custom }
@@ -979,9 +980,8 @@ class MoneyBars extends StatelessWidget {
     Widget bar(int i, MoneyBar b) {
       final h = plotH * b.cents / max;
       return Expanded(
-        child: Tooltip(
+        child: ChartTip(
           message: b.tooltip,
-          waitDuration: const Duration(milliseconds: 120),
           // Taller than the bar: easy to hover even for small days.
           child: Container(
             color: Colors.transparent,
@@ -1174,71 +1174,79 @@ class _HBars extends StatelessWidget {
       child: Column(
         children: [
           for (final r in rows)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 6),
-              child: Row(
-                children: [
-                  SizedBox(
-                    width: 96,
-                    child: Text(
-                      r.label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        fontWeight: r.bold ? FontWeight.w700 : null,
+            ChartTip(
+              message:
+                  '${r.label}: ${formatMoney(r.cents, currency)}'
+                  '${r.detail.isEmpty ? '' : '\n${r.detail}'}',
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 20,
+                  vertical: 6,
+                ),
+                child: Row(
+                  children: [
+                    SizedBox(
+                      width: 96,
+                      child: Text(
+                        r.label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          fontWeight: r.bold ? FontWeight.w700 : null,
+                        ),
                       ),
                     ),
-                  ),
-                  Expanded(
-                    child: LayoutBuilder(
-                      builder: (context, c) => Align(
-                        alignment: Alignment.centerLeft,
-                        child: Container(
-                          height: 10,
-                          width: max == 0 || r.cents == 0
-                              ? 2
-                              : (c.maxWidth * r.cents / max).clamp(
-                                  2.0,
-                                  c.maxWidth,
-                                ),
-                          decoration: BoxDecoration(
-                            color: r.cents == 0
-                                ? scheme.onSurface.withValues(alpha: 0.12)
-                                : Dt.money(theme.brightness),
-                            borderRadius: const BorderRadius.horizontal(
-                              right: Radius.circular(4),
+                    Expanded(
+                      child: LayoutBuilder(
+                        builder: (context, c) => Align(
+                          alignment: Alignment.centerLeft,
+                          child: Container(
+                            height: 10,
+                            width: max == 0 || r.cents == 0
+                                ? 2
+                                : (c.maxWidth * r.cents / max).clamp(
+                                    2.0,
+                                    c.maxWidth,
+                                  ),
+                            decoration: BoxDecoration(
+                              color: r.cents == 0
+                                  ? scheme.onSurface.withValues(alpha: 0.12)
+                                  : Dt.money(theme.brightness),
+                              borderRadius: const BorderRadius.horizontal(
+                                right: Radius.circular(4),
+                              ),
                             ),
                           ),
                         ),
                       ),
                     ),
-                  ),
-                  const SizedBox(width: 10),
-                  SizedBox(
-                    width: 118,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: [
-                        Text(
-                          formatMoney(r.cents, currency),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: Dt.tab(theme.textTheme.bodySmall!)
-                              .copyWith(fontWeight: FontWeight.w600),
-                        ),
-                        Text(
-                          r.detail,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.labelSmall?.copyWith(
-                            fontSize: 10,
-                            color: Dt.textMuted(theme),
+                    const SizedBox(width: 10),
+                    SizedBox(
+                      width: 118,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          Text(
+                            formatMoney(r.cents, currency),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: Dt.tab(theme.textTheme.bodySmall!)
+                                .copyWith(fontWeight: FontWeight.w600),
                           ),
-                        ),
-                      ],
+                          Text(
+                            r.detail,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              fontSize: 10,
+                              color: Dt.textMuted(theme),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
         ],

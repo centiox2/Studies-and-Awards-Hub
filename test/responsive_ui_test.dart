@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:convert';
 
+import 'package:client_tracker/services/student_history.dart';
 import 'package:client_tracker/services/students_service.dart';
 import 'package:client_tracker/app.dart';
 import 'package:client_tracker/database/app_database_io.dart';
@@ -351,6 +352,7 @@ void main() {
     (AppTab.reports, 'reports-applications', ['Applications']),
     (AppTab.reports, 'reports-revenue', ['Revenue']),
     (AppTab.reports, 'reports-trends', ['Trends']),
+    (AppTab.reports, 'reports-students', ['Students']),
     (AppTab.settings, 'settings-business', ['Business']),
     (AppTab.settings, 'settings-appearance', ['Appearance']),
     (AppTab.settings, 'settings-data', ['Data']),
@@ -466,6 +468,7 @@ void main() {
               accountsEnabledProvider.overrideWithValue(
                 tab == AppTab.dailyReports ||
                     tab == AppTab.students ||
+                    name == 'reports-students' ||
                     tab == AppTab.aiSummary ||
                     name == 'settings-ai',
               ),
@@ -482,6 +485,18 @@ void main() {
                           messy: name == 'students-check',
                         ),
                 ),
+              ),
+              // Three weeks of recorded stages (made up, for the picture).
+              studentStageHistoryProvider.overrideWith(
+                (ref) async => [
+                  for (var i = 0; i < 15; i++)
+                    StudentStageDay(DateTime(2026, 11, 16 + i + (i ~/ 5) * 2), {
+                      StudentStage.active: 250 + i * 2,
+                      StudentStage.hold: 190 - i,
+                      StudentStage.granted: 1 + i ~/ 6,
+                      StudentStage.closed: 105 + i ~/ 2,
+                    }),
+                ],
               ),
               aiSummaryAccessProvider.overrideWith((ref) async => true),
               aiSummariesProvider.overrideWith(

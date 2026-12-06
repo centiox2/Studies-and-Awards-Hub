@@ -13,6 +13,7 @@ import '../../state/app_state.dart';
 import '../../widgets/clarity.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/panels.dart';
+import '../../widgets/chart_tip.dart';
 import 'revenue_all.dart';
 import 'revenue_insights.dart';
 import 'scan_payments.dart';
@@ -1297,7 +1298,15 @@ class _WeekBars extends StatelessWidget {
                   horizontal: 14,
                   vertical: 7,
                 ),
-                child: row(d),
+                child: ChartTip(
+                  message: d.entries == 0
+                      ? '${DateFormat('EEEE d MMM').format(d.date)}: nothing'
+                      : '${DateFormat('EEEE d MMM').format(d.date)}: '
+                            '${formatMoney(d.totalCents, currency)} in '
+                            '${d.entries} '
+                            '${d.entries == 1 ? 'payment' : 'payments'}',
+                  child: row(d),
+                ),
               ),
             ),
         ],

@@ -114,9 +114,18 @@ Deno.test("template keeps exact sections, recorded amounts, flags and assignee s
     /Thursday, 19 November 2026 · Data as of 1:08 PM EAT \(Midday snapshot\)/,
   );
   assert.equal(quick.filter((block) => block.kind === "table").length, 2);
+  // What everyone sees: Daily reports and Student tracker only reach
+  // admins and managers, in template.restricted (the server adds it for
+  // them and drops it for everyone else).
+  const { restricted: _restricted, ...shared } = output.template;
   assert(
-    !/payment purpose|daily reports|team to-do|Reports submitted|Who Is Handling Applications/i
-      .test(JSON.stringify(output).replaceAll("with no purpose recorded", "")),
+    !/payment purpose|daily reports|team to-do|Reports submitted|Who Is Handling Applications|student tracker/i
+      .test(
+        JSON.stringify({ ...output, template: shared }).replaceAll(
+          "with no purpose recorded",
+          "",
+        ),
+      ),
   );
   assert.match(JSON.stringify(detailed), /KSh 1,200\.50 gross/);
   const staff = detailed.find((block) =>
@@ -230,4 +239,71 @@ Deno.test("an offer-only day uses its recorded milestone without a model request
     throw new Error("Unexpected Gemini request");
   });
   assert.match(String(output.brief), /1 new offer date logged/);
+});
+
+Deno.test("Daily reports and Student tracker go in the restricted part only, without student names", () => {
+  const output = buildTemplateReport(
+    {
+      ...snapshot,
+      daily_reports: {
+        today: 4,
+        open: 9,
+        overdue: 2,
+        blocked: 1,
+        submitted_today: 3,
+      },
+      team_todo: { open: 5, done: 2 },
+      daily_reports_people: [
+        {
+          name: "Jordan",
+          open: 6,
+          overdue: 2,
+          blocked: 1,
+          done_today: 1,
+          submitted_today: 1,
+        },
+      ],
+      students: {
+        total: 40,
+        quiet: 12,
+        quiet_days: 30,
+        by_stage: { active: 25, hold: 10, granted: 3, closed: 2 },
+        by_contact: [
+          {
+            contact: "Tina",
+            total: 15,
+            active: 9,
+            hold: 5,
+            granted: 1,
+            closed: 0,
+            quiet: 4,
+          },
+        ],
+      },
+    },
+    templateSelection(snapshot)!,
+    0,
+  );
+  const restricted = output.template.restricted?.detailed ?? [];
+  const headings = restricted.flatMap((block) =>
+    block.kind === "heading" ? [block.text] : []
+  );
+  assert.deepEqual(headings, ["Daily Reports", "Student Tracker"]);
+  const text = JSON.stringify(restricted);
+  assert.match(text, /"Overdue","2"/);
+  assert.match(text, /\["Jordan","6","2","1","1"\]/);
+  assert.match(text, /40 students being tracked · 12 with no note in 30 days/);
+  assert.match(text, /\["Tina","9","5","4","15"\]/);
+  // Nothing of it in what everyone sees, or in the brief and lists.
+  assert(!/Student Tracker|Daily Reports/.test(
+    JSON.stringify(output.template.detailed) + output.brief +
+      JSON.stringify(output.risks) + JSON.stringify(output.sections),
+  ));
+});
+
+Deno.test("an older snapshot has no restricted part", () => {
+  const { daily_reports: _d, team_todo: _t, ...older } = snapshot;
+  const output = buildTemplateReport(older, templateSelection(older)!, 0);
+  assert.equal(output.template.restricted, undefined);
+  assert(!("restricted" in JSON.parse(JSON.stringify(output.template))));
 });

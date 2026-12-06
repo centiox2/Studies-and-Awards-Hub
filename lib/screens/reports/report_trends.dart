@@ -372,7 +372,7 @@ class _WeekdayChart extends StatelessWidget {
                     child: GrowIn(
                       axis: Axis.horizontal,
                       index: a.weekday,
-                      child: Tooltip(
+                      child: ChartTip(
                         message:
                             '${_avgText(a.newAverage)} new · '
                             '${_avgText(a.existingAverage)} existing a day\n'
@@ -471,7 +471,7 @@ class _BucketBars extends StatelessWidget {
           children: [
             for (final b in buckets)
               Expanded(
-                child: Tooltip(
+                child: ChartTip(
                   message:
                       '${tooltip(b.start)}\n${b.newClients} new · '
                       '${b.existingClients} existing\n'

@@ -65,6 +65,113 @@ class SessionsService {
       0;
 }
 
+/// One sign-in try on an account (Settings › Users, for the admin).
+class SignInAttempt {
+  const SignInAttempt({required this.at, required this.ok, this.device});
+
+  final DateTime at;
+  final bool ok;
+
+  /// Where it was, when the app said (only after it worked).
+  final String? device;
+
+  static SignInAttempt fromJson(Map<String, Object?> j) => SignInAttempt(
+    at: _time(j['at']) ?? DateTime.now(),
+    ok: j['ok'] == true,
+    device: j['device'] as String?,
+  );
+}
+
+/// An account's active devices and recent sign-ins.
+class UserSignIns {
+  const UserSignIns({required this.sessions, required this.history});
+
+  final List<AccountSession> sessions;
+  final List<SignInAttempt> history;
+}
+
+/// The admin's view of other accounts' sign-ins.
+class AccountSignInsService {
+  AccountSignInsService(this._call);
+  final _Call _call;
+
+  Future<UserSignIns> forUser(int userId) async {
+    final j = _map(await _call('admin_user_sessions', {'p_user': userId}));
+    var i = 0;
+    return UserSignIns(
+      sessions: [
+        for (final s in (j['sessions'] as List? ?? const []))
+          AccountSession.fromJson({
+            ..._map(s),
+            'id': 'session-${i++}',
+            'current': false,
+          }),
+      ],
+      history: [
+        for (final h in (j['history'] as List? ?? const []))
+          SignInAttempt.fromJson(_map(h)),
+      ],
+    );
+  }
+
+  /// Signs the account out on every device; returns how many ended.
+  Future<int> signOutEverywhere(int userId) async =>
+      ((await _call('admin_sign_out_user', {'p_user': userId})) as num?)
+          ?.toInt() ??
+      0;
+}
+
+final accountSignInsProvider = Provider<AccountSignInsService>(
+  (ref) =>
+      AccountSignInsService(ref.read(cloudSyncProvider.notifier).callAsUser),
+);
+
+// ------------------------------------------------------- notifications ---
+
+/// The Daily reports notifications a person can switch off, in the order
+/// Settings lists them.
+const notificationKinds = <(String, String, String)>[
+  ('assigned', 'A task is given to you', 'Or a task of yours is updated'),
+  ('reassigned', 'Your task is given to someone else', ''),
+  ('submitted', 'A task you gave is sent for review', ''),
+  ('approved', 'Your task is approved', ''),
+  ('returned', 'Your task is returned', 'With what to fix'),
+  ('comment', 'Comments on your tasks', ''),
+  ('mention', 'Someone mentions you', 'With @ in a comment'),
+  ('blocked', 'Someone is blocked on a task', 'Tasks you gave or oversee'),
+  ('due_today', 'A task is due today', ''),
+  ('overdue', 'A task is overdue', ''),
+  ('reminder', 'Daily report reminder', 'When you haven’t filled it in'),
+];
+
+class NotifyPrefsService {
+  NotifyPrefsService(this._call);
+  final _Call _call;
+
+  /// The kinds switched off.
+  Future<Set<String>> off() async => {
+    for (final k
+        in (_map(await _call('user_notify_prefs'))['off'] as List? ?? const []))
+      '$k',
+  };
+
+  Future<Set<String>> setOff(Set<String> kinds) async => {
+    for (final k
+        in (_map(
+                  await _call('user_notify_prefs_set', {
+                    'p_off': kinds.toList(),
+                  }),
+                )['off']
+                as List? ??
+            const []))
+      '$k',
+  };
+}
+
+final notifyPrefsProvider = Provider<NotifyPrefsService>(
+  (ref) => NotifyPrefsService(ref.read(cloudSyncProvider.notifier).callAsUser),
+);
+
 final sessionsServiceProvider = Provider<SessionsService>(
   (ref) => SessionsService(ref.read(cloudSyncProvider.notifier).callAsUser),
 );

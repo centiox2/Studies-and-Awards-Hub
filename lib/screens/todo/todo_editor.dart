@@ -10,6 +10,8 @@ import '../../models/daily_report.dart' show OutputField;
 import '../../services/daily_reports_service.dart';
 import '../../services/todo_service.dart';
 import '../daily_reports/report_editor.dart' show reportSnack, taskDay;
+import '../../state/app_state.dart' show uiPrefProvider;
+import '../settings/notifications_section.dart' show todoRemindersOn;
 import 'todo_client.dart';
 import 'todo_send.dart';
 
@@ -602,8 +604,12 @@ class TodoEditorState extends ConsumerState<TodoEditor> {
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
-                  'You’ll get a reminder at '
-                  '${DateFormat('HH:mm').format(_due!)} while S&A Hub is open.',
+                  todoRemindersOn(ref.watch(uiPrefProvider))
+                      ? 'You’ll get a reminder at '
+                            '${DateFormat('HH:mm').format(_due!)} while S&A '
+                            'Hub is open.'
+                      : 'To-do reminders are off on this device '
+                            '(Settings › Your account).',
                   key: const ValueKey('todo-reminder-note'),
                   style: muted,
                 ),

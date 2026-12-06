@@ -30,6 +30,7 @@ import '../reports/reports_screen.dart'
         showDailySummary;
 import '../../widgets/today_reports_panel.dart';
 import 'overview_cards.dart';
+import '../../widgets/chart_tip.dart';
 
 /// The Overview: the week's clients beside the money that came in, then a
 /// board of cards (pipeline, client trend, AI summary, today) that can be
@@ -730,7 +731,7 @@ class _RevenuePanel extends ConsumerWidget {
                         key: ValueKey('overview-revenue-${d.date.weekday}'),
                         onTap: () => open(d.date),
                         borderRadius: BorderRadius.circular(Dt.rSm),
-                        child: Tooltip(
+                        child: ChartTip(
                           message:
                               '${DateFormat('EEE d MMM').format(d.date)}: '
                               '${formatMoney(d.totalCents, currency)}',
