@@ -307,8 +307,10 @@ can leave only the events recorded before the process stopped.
 
 **Student tracker** shows the students in the Airtable base's **STUDENT TRACKER** table (read online, never edited from the app):
 
-- **Reading:** at 9 am, 1 pm and 5 pm on weekdays (what changed, about 1 call each) and in full on Monday nights (about 9 calls). Student reads stop at 650 of the month's 1000 Airtable calls so Applications keeps the rest; an admin or manager can read now from *Who sees what*.
+- **Reading:** at 9 am, 1 pm and 5 pm on weekdays (what changed, about 1 call each) and in full early every Monday (about 9 calls). Student reads stop at 650 of the month's 1000 Airtable calls so Applications keeps the rest; an admin or manager can read now from *Who sees what*.
 - **My students:** each person's students are the ones whose **POC** is their first name (one letter off still matches, so "Winnie" is Winne; "Visa (Tina)" is Tina's, at the visa stage). An admin or manager can match any name by hand.
 - **Who sees what:** everyone sees each student's name, status, department and contact person. The contact person, admins, directors, managers and anyone given *sees every student* see everything. Admins and managers can share more columns with everyone.
-- Students marked *NO FURTHER TRACKING NEEDED* are under **Finished**.
+- **The page:** *My students* and *All students* tabs; four counts (In progress, On hold, Visa granted, Stopped) that list those students when tapped; search, Status, Department, Contact person and Sort; then the students grouped by status, each with its department and contact person in Airtable's own tag colours, the latest step reached and the newest notes entry. Tap a student for their progress, checklist and whole notes. On phones the filters fold under *Filters and sort*.
+- Students marked *NO FURTHER TRACKING NEEDED* are under **Finished**, read only when that's tapped.
+- **Fast and light:** the list carries only the newest notes entry (the whole notes load when a student is opened), and the app keeps what it read while it's open, so coming back to the page only asks whether anything changed (a few hundred bytes).
 - It's a page like any other: someone with a hand-picked page list needs **Student tracker** ticked in Settings › People › Users.

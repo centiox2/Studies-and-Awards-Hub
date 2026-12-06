@@ -363,6 +363,9 @@ void main() {
     (AppTab.home, 'report-staff-dialog', ['Ellis']),
     (AppTab.todo, 'todo-history', ['History']),
     (AppTab.applications, 'application-details', ['Brian Sample']),
+    (AppTab.students, 'student-details', ['Doreen Kiptoo']),
+    // The menu: the sidebar opened (desktop), or More (phones).
+    (AppTab.students, 'menu', ['menu']),
     (
       AppTab.settings,
       'navigation-editor',
@@ -464,7 +467,10 @@ void main() {
                 DailyReportsService(_reportCalls),
               ),
               studentsProvider.overrideWithValue(
-                StudentsService((name, [params]) async => _students()),
+                StudentsService(
+                  (name, [params]) async =>
+                      name == 'students_notes' ? _studentNotes : _students(),
+                ),
               ),
               aiSummaryAccessProvider.overrideWith((ref) async => true),
               aiSummariesProvider.overrideWith(
@@ -486,7 +492,11 @@ void main() {
         for (var label in steps) {
           if (label == 'All' && size.width >= 600) label = 'All transactions';
           if (label == 'Team board' && size.width < 600) label = 'Team';
-          final target = label == 'Customize bottom bar'
+          final target = label == 'menu'
+              ? (find.byKey(const ValueKey('sidebar-expand')).evaluate().isEmpty
+                    ? find.text('More')
+                    : find.byKey(const ValueKey('sidebar-expand')))
+              : label == 'Customize bottom bar'
               ? find.byKey(const ValueKey('customize-navigation'))
               // A task's title, after its urgency bars.
               : name == 'daily-task-detail'
@@ -506,6 +516,19 @@ void main() {
                   matching: find.text(label),
                 )
               : find.text(label).last;
+          if (tab == AppTab.students && label != 'menu') {
+            // The list builds rows as they scroll into view.
+            await tester.scrollUntilVisible(
+              find.text(label),
+              300,
+              scrollable: find
+                  .descendant(
+                    of: find.byKey(const ValueKey('students-list')),
+                    matching: find.byType(Scrollable),
+                  )
+                  .first,
+            );
+          }
           await tester.ensureVisible(target);
           await tester.pumpAndSettle();
           if (name == 'report-staff-dialog') {
@@ -627,27 +650,20 @@ Map<String, Object?> _students() {
     String contact,
     int? contactId,
     String status,
-    String department,
-  ) => {
+    String department, {
+    Map<String, Object?> more = const {},
+  }) => {
     'id': id,
-    'contact_name': contact,
-    'contact_id': contactId,
-    'visa': false,
-    'full': contactId == 1,
-    'fields': {
-      'Student Name': name,
-      'POC': contact,
-      'Assigned department': department,
-      'Status': status,
-      if (contactId == 1) ...{
-        'Notes': 'Admin-01/12/2026-documents sent to the university.',
-        'Whatsapp': true,
-        'Application date': '2026-08-18',
-        'Offer letter received': '2026-09-04',
-      },
-    },
+    'n': name,
+    's': status,
+    'd': department,
+    'c': contact,
+    'u': contactId,
+    if (contactId == 1) 'f': 1,
+    if (contactId == 1) 'x': more,
   };
   return {
+    'version': 'v1',
     'columns': [
       for (final (n, t) in [
         ('Student Name', 'singleLineText'),
@@ -656,15 +672,39 @@ Map<String, Object?> _students() {
         ('Assigned department', 'singleSelect'),
         ('Status', 'singleSelect'),
         ('Whatsapp', 'checkbox'),
+        ('Portal', 'checkbox'),
+        ('Receipt', 'checkbox'),
         ('Application date', 'date'),
         ('Offer letter received', 'date'),
+        ('Fee payment', 'date'),
+        ('COE date', 'date'),
+        ('Visa lodge date', 'date'),
       ])
-        {'name': n, 'type': t},
+        {
+          'name': n,
+          'type': t,
+          if (n == 'Status')
+            'choices': [
+              {'name': 'Ongoing', 'color': 'cyanBright'},
+              {'name': 'On hold', 'color': 'greenBright'},
+              {'name': 'Visa granted', 'color': 'pinkLight2'},
+              {'name': 'Refunded', 'color': 'orangeBright'},
+            ],
+          if (n == 'Assigned department')
+            'choices': [
+              {'name': 'Application- Australia', 'color': 'pinkDark1'},
+              {'name': 'Documentation', 'color': 'yellowLight1'},
+              {'name': 'Visa', 'color': 'orangeLight1'},
+              {'name': 'Refund', 'color': 'redDark1'},
+            ],
+        },
     ],
     'shared': <String>[],
     'me': 1,
     'sees_all': false,
     'manages': false,
+    'finished': 3,
+    'finished_mine': 1,
     'last_ok_at': '2026-12-06T10:00:00Z',
     'students': [
       one(
@@ -674,10 +714,37 @@ Map<String, Object?> _students() {
         1,
         'Ongoing',
         'Application- Australia',
+        more: {
+          'Notes': '01/12/2026 Admin - documents sent to the university.',
+          'Whatsapp': true,
+          'Portal': true,
+          'Application date': '2026-08-18',
+          'Offer letter received': '2026-09-04',
+        },
       ),
-      one('r2', 'Ivy Jepchumba Bungei', 'Admin', 1, 'On hold', 'Documentation'),
+      one(
+        'r2',
+        'Ivy Jepchumba Bungei',
+        'Admin',
+        1,
+        'On hold',
+        'Documentation',
+        more: {
+          'Notes': '28/11/2026 Admin - waiting for the bank statement.',
+          'Whatsapp': true,
+        },
+      ),
       one('r3', 'Brian Otieno', 'Joy', 11, 'Visa granted', 'Visa'),
       one('r4', 'Amina Hassan', 'Tina', 15, 'Refunded', 'Refund'),
+      one('r5', 'Kevin Mutai', 'Joy', 11, 'Ongoing', 'Documentation'),
     ],
   };
 }
+
+/// Doreen's whole notes, newest first as the team writes them.
+const _studentNotes = {
+  'Notes':
+      '01/12/2026 Admin - documents sent to the university.\n'
+      '20/11/2026 Admin - offer letter conditions explained to the student.\n'
+      '04/09/2026 Admin - offer letter received.',
+};
