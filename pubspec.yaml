@@ -45,6 +45,9 @@ dependencies:
   html: ^0.15.7
   http: ^1.6.0
   flutter_local_notifications_windows: 4.0.1
+# SQLite with encryption (SQLite3 Multiple Ciphers, used in its SQLCipher
+# format): the database on each device is encrypted with a key kept in the
+# system's secure storage.
 hooks:
   user_defines:
     sqlite3:
