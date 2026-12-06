@@ -492,7 +492,7 @@ void main() {
       find.byType(TextField).first,
       'test-key-12345678901234567890',
     );
-    await tester.tap(find.byType(CheckboxListTile));
+    await tester.tap(find.byKey(const ValueKey('ai-access-2')));
     await tester.ensureVisible(find.text('Save AI settings'));
     await tester.tap(find.text('Save AI settings'));
     await tester.pumpAndSettle();

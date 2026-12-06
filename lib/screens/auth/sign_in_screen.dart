@@ -275,7 +275,7 @@ class _SignInFormState extends ConsumerState<_SignInForm> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   const Text(
-                    'Enter the recovery code made in Settings › Online sync, '
+                    'Enter the recovery code made in Settings › Data › Online sync, '
                     'then the new password. Every device will need to sign '
                     'in again with it.',
                   ),
@@ -335,7 +335,7 @@ class _SignInFormState extends ConsumerState<_SignInForm> {
         const SnackBar(
           content: Text(
             'New admin password set. Make a new recovery code in Settings › '
-            'Online sync — the old one has been used.',
+            'Data › Online sync — the old one has been used.',
           ),
           duration: Duration(seconds: 6),
         ),

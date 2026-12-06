@@ -60,8 +60,12 @@ class _AirtableSectionState extends ConsumerState<AirtableSection> {
     return AppPanel(
       title: 'Airtable',
       icon: Icons.sync_alt,
-      trailing: s == null || !s.enabled
+      trailing: s == null
           ? null
+          : !s.enabled
+          ? 'Off'
+          : s.failing
+          ? 'Failing'
           : '${s.callsThisMonth} of ${s.limit} calls',
       child: Padding(
         padding: const EdgeInsets.fromLTRB(20, 16, 20, 18),

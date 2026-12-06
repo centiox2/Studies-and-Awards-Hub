@@ -1816,8 +1816,8 @@ class _TeamBoardState extends ConsumerState<_TeamBoard> {
         ReportList(
           key: const ValueKey('who-reported'),
           empty: const ListEmpty(
-            'Nobody is in a department yet. Set each person’s department in '
-            'Settings › Users.',
+            'Nobody is in a department yet. An admin puts people in them in '
+            'Settings › People › Departments.',
           ),
           children: [
             for (final r in compliance)

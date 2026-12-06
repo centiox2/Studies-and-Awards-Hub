@@ -158,9 +158,12 @@ void main() {
     // Settings holds only their own part (theme, password…), no workspace.
     await tester.tap(find.text('Settings').first);
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('settings-cat-you')), findsOneWidget);
-    expect(find.byKey(const ValueKey('settings-cat-workspace')), findsNothing);
-    expect(find.byKey(const ValueKey('settings-cat-team')), findsNothing);
+    expect(
+      find.byKey(const ValueKey('settings-cat-appearance')),
+      findsOneWidget,
+    );
+    expect(find.byKey(const ValueKey('settings-cat-business')), findsNothing);
+    expect(find.byKey(const ValueKey('settings-cat-people')), findsNothing);
     expect(find.text('Daily target'), findsNothing);
     await tester.tap(find.text('Reports'));
     await tester.pumpAndSettle();
@@ -275,7 +278,7 @@ void main() {
     await pumpApp(tester, admin: true);
     await tester.tap(find.text('Settings').first);
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('settings-cat-team')));
+    await tester.tap(find.byKey(const ValueKey('settings-cat-people')));
     await tester.pumpAndSettle();
     final set = find.byKey(const ValueKey('profile-set-director'));
     await tester.ensureVisible(set);

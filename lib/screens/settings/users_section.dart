@@ -39,13 +39,25 @@ class _UsersSectionState extends ConsumerState<UsersSection> {
   /// Narrows a long list: name, username, role or department.
   final _search = TextEditingController();
 
+  /// Which accounts show: all, not signed in yet, or switched off.
+  _UserFilter _filter = _UserFilter.all;
+
   @override
   void dispose() {
     _search.dispose();
     super.dispose();
   }
 
+  /// Never signed in: they still need their first password from you.
+  static bool _waiting(AppUser u) => u.active && u.lastSignIn == null;
+
   bool _matches(AppUser u) {
+    final inFilter = switch (_filter) {
+      _UserFilter.all => true,
+      _UserFilter.waiting => _waiting(u),
+      _UserFilter.off => !u.active,
+    };
+    if (!inFilter) return false;
     final q = TextSearch(_search.text);
     if (q.isEmpty) return true;
     final dept = _departments.where((d) => d.id == u.departmentId).firstOrNull;
@@ -159,6 +171,39 @@ class _UsersSectionState extends ConsumerState<UsersSection> {
       title: 'Password reset',
       user: user,
       password: password,
+    );
+  }
+
+  /// Gives everyone who hasn't signed in yet a temporary password at once,
+  /// then shows them all together to pass on.
+  Future<void> _setUpSignIn() async {
+    final waiting = [
+      for (final u in _users ?? const <AppUser>[])
+        if (_waiting(u)) u,
+    ];
+    final chosen = await showAppDialog<List<AppUser>>(
+      context: context,
+      builder: (_) => _SetUpDialog(people: waiting),
+    );
+    if (chosen == null || chosen.isEmpty || !mounted) return;
+    final sync = ref.read(cloudSyncProvider.notifier);
+    final made = <(AppUser, String)>[];
+    final failed = <String>[];
+    for (final u in chosen) {
+      final password = generateTemporaryPassword();
+      try {
+        await sync.resetUserPassword(u.id, password);
+        made.add((u, password));
+      } catch (e) {
+        failed.add('${u.fullName}: ${describeAccountError(e)}');
+      }
+    }
+    if (!mounted) return;
+    await _load();
+    if (!mounted) return;
+    await showAppDialog<void>(
+      context: context,
+      builder: (_) => _CredentialsList(made: made, failed: failed),
     );
   }
 
@@ -339,8 +384,9 @@ class _UsersSectionState extends ConsumerState<UsersSection> {
           children: [
             Text(
               'Everyone signs in with their own username and password. Add '
-              'people here with a temporary password; they choose their own '
-              'the first time they sign in. Forgot a password? Reset it here.',
+              'people with a temporary password; they choose their own the '
+              'first time they sign in. Tap someone to change their role, '
+              'department or pages.',
               style: muted,
             ),
             const SizedBox(height: 12),
@@ -352,6 +398,61 @@ class _UsersSectionState extends ConsumerState<UsersSection> {
             else if (_error != null && users == null)
               Text(_error!, style: muted)
             else if (users != null) ...[
+              if (users.where(_waiting).length case final n when n > 0) ...[
+                DecoratedBox(
+                  key: const ValueKey('users-waiting'),
+                  decoration: BoxDecoration(
+                    color: theme.colorScheme.surfaceContainerHigh,
+                    borderRadius: BorderRadius.circular(Dt.rMd),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(14, 10, 10, 10),
+                    child: Wrap(
+                      spacing: 12,
+                      runSpacing: 8,
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Text(
+                          n == 1
+                              ? '1 person hasn’t signed in yet.'
+                              : '$n people haven’t signed in yet.',
+                          style: theme.textTheme.bodyMedium,
+                        ),
+                        FilledButton.tonalIcon(
+                          key: const ValueKey('users-setup'),
+                          onPressed: _setUpSignIn,
+                          icon: const Icon(Icons.key_outlined, size: 16),
+                          label: const Text('Give them passwords'),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+              ],
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  for (final f in _UserFilter.values)
+                    ChoiceChip(
+                      key: ValueKey('users-filter-${f.name}'),
+                      label: Text(
+                        '${f.label} '
+                        '(${switch (f) {
+                          _UserFilter.all => users.length,
+                          _UserFilter.waiting => users.where(_waiting).length,
+                          _UserFilter.off => users.where((u) => !u.active).length,
+                        }})',
+                      ),
+                      selected: _filter == f,
+                      showCheckmark: false,
+                      onSelected: (_) => setState(() => _filter = f),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 10),
               if (users.length > 6) ...[
                 TextField(
                   key: const ValueKey('users-search'),
@@ -365,6 +466,11 @@ class _UsersSectionState extends ConsumerState<UsersSection> {
                 ),
                 const SizedBox(height: 8),
               ],
+              if (!users.any(_matches))
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  child: Text('No one matches.', style: muted),
+                ),
               for (final u in users.where(_matches))
                 _UserRow(
                   key: ValueKey('user-${u.username}'),
@@ -458,89 +564,95 @@ class _UserRow extends StatelessWidget {
     );
     return Opacity(
       opacity: user.active ? 1 : 0.55,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 6),
-        child: Row(
-          children: [
-            Icon(
-              user.role == UserRole.admin
-                  ? Icons.admin_panel_settings_outlined
-                  : Icons.person_outline,
-              size: 18,
-              color: scheme.onSurfaceVariant,
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Wrap(
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    runSpacing: 4,
-                    children: [
-                      Text(
-                        user.fullName,
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          fontWeight: FontWeight.w600,
+      child: InkWell(
+        onTap: onEdit,
+        borderRadius: BorderRadius.circular(Dt.rSm),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          child: Row(
+            children: [
+              Icon(
+                user.role == UserRole.admin
+                    ? Icons.admin_panel_settings_outlined
+                    : Icons.person_outline,
+                size: 18,
+                color: scheme.onSurfaceVariant,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Wrap(
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      runSpacing: 4,
+                      children: [
+                        Text(
+                          user.fullName,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        if (isMe) chip('You'),
+                        if (!user.active) chip('Switched off'),
+                        if (user.locked) chip('Locked for now'),
+                        if (user.active && user.lastSignIn == null)
+                          chip('Not signed in yet')
+                        else if (user.active && user.mustChange)
+                          chip('Temporary password'),
+                      ],
+                    ),
+                    const SizedBox(height: 2),
+                    Text(details, style: muted),
+                  ],
+                ),
+              ),
+              PopupMenuButton<String>(
+                key: ValueKey('user-menu-${user.username}'),
+                tooltip: 'Account options',
+                onSelected: (v) => switch (v) {
+                  'edit' => onEdit(),
+                  'reset' => onReset(),
+                  'off' => onActive(false),
+                  'on' => onActive(true),
+                  'delete' => onDelete(),
+                  _ => null,
+                },
+                itemBuilder: (_) => [
+                  const PopupMenuItem(
+                    height: Dt.menuRow,
+                    value: 'edit',
+                    child: Text('Edit'),
+                  ),
+                  const PopupMenuItem(
+                    height: Dt.menuRow,
+                    value: 'reset',
+                    child: Text('Reset password'),
+                  ),
+                  if (!isMe)
+                    PopupMenuItem(
+                      height: Dt.menuRow,
+                      value: user.active ? 'off' : 'on',
+                      child: Text(
+                        user.active ? 'Switch off account' : 'Switch back on',
+                      ),
+                    ),
+                  if (!isMe)
+                    PopupMenuItem(
+                      height: Dt.menuRow,
+                      value: 'delete',
+                      child: Text(
+                        'Delete account…',
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.error,
                         ),
                       ),
-                      if (isMe) chip('You'),
-                      if (!user.active) chip('Switched off'),
-                      if (user.locked) chip('Locked for now'),
-                      if (user.active && user.mustChange)
-                        chip('Temporary password'),
-                    ],
-                  ),
-                  const SizedBox(height: 2),
-                  Text(details, style: muted),
+                    ),
                 ],
+                icon: const Icon(Icons.more_vert, size: 18),
               ),
-            ),
-            PopupMenuButton<String>(
-              key: ValueKey('user-menu-${user.username}'),
-              tooltip: 'Account options',
-              onSelected: (v) => switch (v) {
-                'edit' => onEdit(),
-                'reset' => onReset(),
-                'off' => onActive(false),
-                'on' => onActive(true),
-                'delete' => onDelete(),
-                _ => null,
-              },
-              itemBuilder: (_) => [
-                const PopupMenuItem(
-                  height: Dt.menuRow,
-                  value: 'edit',
-                  child: Text('Edit'),
-                ),
-                const PopupMenuItem(
-                  height: Dt.menuRow,
-                  value: 'reset',
-                  child: Text('Reset password'),
-                ),
-                if (!isMe)
-                  PopupMenuItem(
-                    height: Dt.menuRow,
-                    value: user.active ? 'off' : 'on',
-                    child: Text(
-                      user.active ? 'Switch off account' : 'Switch back on',
-                    ),
-                  ),
-                if (!isMe)
-                  PopupMenuItem(
-                    height: Dt.menuRow,
-                    value: 'delete',
-                    child: Text(
-                      'Delete account…',
-                      style: TextStyle(
-                        color: Theme.of(context).colorScheme.error,
-                      ),
-                    ),
-                  ),
-              ],
-              icon: const Icon(Icons.more_vert, size: 18),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -640,6 +752,10 @@ class _UserDialogState extends ConsumerState<_UserDialog> {
           'or number.';
     } else if (_taken.contains(username)) {
       error = 'Someone already has that username.';
+    } else if (_access == ReportAccess.head && _departmentId == null) {
+      error =
+          'Choose the department they head, or set Report access to '
+          'Employee.';
     } else if (_isNew && _password.text.length < AppUser.minPasswordLength) {
       error =
           'The temporary password needs at least '
@@ -1046,4 +1162,188 @@ String describeAccountError(Object e) {
           'Sign out and in again.',
     _ => 'That didn’t work (${e.code}).',
   };
+}
+
+/// The Users list's filters.
+enum _UserFilter {
+  all('Everyone'),
+  waiting('Not signed in yet'),
+  off('Switched off');
+
+  const _UserFilter(this.label);
+  final String label;
+}
+
+/// Picks who gets a first temporary password (everyone ticked to start).
+class _SetUpDialog extends StatefulWidget {
+  const _SetUpDialog({required this.people});
+  final List<AppUser> people;
+
+  @override
+  State<_SetUpDialog> createState() => _SetUpDialogState();
+}
+
+class _SetUpDialogState extends State<_SetUpDialog> {
+  late final _chosen = {for (final u in widget.people) u.id};
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final muted = theme.textTheme.bodySmall?.copyWith(
+      color: Dt.textMuted(theme),
+    );
+    final all = _chosen.length == widget.people.length;
+    return AlertDialog(
+      title: const Text('Give first passwords'),
+      content: SizedBox(
+        width: 420,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'Each person ticked gets a new temporary password, shown once '
+              'on the next screen to pass on. They choose their own when '
+              'they first sign in. Any temporary password they were given '
+              'before stops working.',
+              style: muted,
+            ),
+            const SizedBox(height: 8),
+            CheckboxListTile(
+              key: const ValueKey('setup-all'),
+              contentPadding: EdgeInsets.zero,
+              dense: true,
+              title: Text(all ? 'Untick everyone' : 'Tick everyone'),
+              value: all,
+              onChanged: (v) => setState(() {
+                _chosen.clear();
+                if (v == true) _chosen.addAll(widget.people.map((u) => u.id));
+              }),
+            ),
+            const Divider(height: 1),
+            Flexible(
+              child: ListView(
+                shrinkWrap: true,
+                children: [
+                  for (final u in widget.people)
+                    CheckboxListTile(
+                      key: ValueKey('setup-${u.id}'),
+                      contentPadding: EdgeInsets.zero,
+                      dense: true,
+                      title: Text(u.fullName),
+                      subtitle: Text('@${u.username}'),
+                      value: _chosen.contains(u.id),
+                      onChanged: (v) => setState(
+                        () => v == true
+                            ? _chosen.add(u.id)
+                            : _chosen.remove(u.id),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          key: const ValueKey('setup-confirm'),
+          onPressed: _chosen.isEmpty
+              ? null
+              : () => Navigator.pop(context, [
+                  for (final u in widget.people)
+                    if (_chosen.contains(u.id)) u,
+                ]),
+          child: Text(
+            'Make ${_chosen.length} password${_chosen.length == 1 ? '' : 's'}',
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Everyone's username and temporary password, once, to pass on.
+class _CredentialsList extends StatelessWidget {
+  const _CredentialsList({required this.made, required this.failed});
+  final List<(AppUser, String)> made;
+  final List<String> failed;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final text = [
+      for (final (u, p) in made) '${u.fullName}: ${u.username} / $p',
+    ].join('\n');
+    return AlertDialog(
+      title: Text(
+        made.isEmpty
+            ? 'No passwords were made'
+            : '${made.length} password${made.length == 1 ? '' : 's'} ready',
+      ),
+      content: SizedBox(
+        width: 460,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (made.isNotEmpty) ...[
+              const Text(
+                'Give each person their username and temporary password. '
+                'This is the only time they’re shown: copy them now.',
+              ),
+              const SizedBox(height: 12),
+              Flexible(
+                child: Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: theme.colorScheme.surfaceContainerHigh,
+                    borderRadius: BorderRadius.circular(Dt.rMd),
+                  ),
+                  child: SingleChildScrollView(
+                    child: SelectableText(
+                      text,
+                      key: const ValueKey('setup-credentials'),
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                        height: 1.6,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+            if (failed.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              Text(
+                'Not done: ${failed.join('; ')}',
+                key: const ValueKey('setup-failed'),
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.error,
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+      actions: [
+        if (made.isNotEmpty)
+          TextButton.icon(
+            key: const ValueKey('setup-copy'),
+            onPressed: () => Clipboard.setData(ClipboardData(text: text)),
+            icon: const Icon(Icons.copy, size: 16),
+            label: const Text('Copy all'),
+          ),
+        FilledButton(
+          key: const ValueKey('setup-done'),
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Done'),
+        ),
+      ],
+    );
+  }
 }
