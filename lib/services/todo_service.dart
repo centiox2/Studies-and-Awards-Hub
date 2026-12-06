@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../state/app_state.dart';
 import '../state/cloud_sync.dart';
 import 'todo_model.dart';
+import 'app_diagnostic_log.dart';
 
 export 'todo_model.dart';
 
@@ -577,7 +578,9 @@ class TodoPrefsNotifier extends Notifier<TodoPrefs> {
       } catch (_) {
         await keepUnreadable(_key(owner), raw);
       }
-    } catch (_) {}
+    } catch (e, s) {
+      AppDiagnosticLog.noteHandled('To-do list not read', e, s);
+    }
   }
 
   Future<void> set(TodoPrefs p) async {
@@ -616,5 +619,7 @@ Future<void> keepUnreadable(String key, String? raw) async {
     if (prefs.getString('$key.unreadable') == null) {
       await prefs.setString('$key.unreadable', raw);
     }
-  } catch (_) {}
+  } catch (e, s) {
+    AppDiagnosticLog.noteHandled('Unreadable to-do list not kept', e, s);
+  }
 }

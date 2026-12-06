@@ -85,6 +85,38 @@ class EmptyState extends StatelessWidget {
   }
 }
 
+/// The empty state of a small card or chart: a faint icon and one muted
+/// line, so small cards say "nothing here" the same way everywhere.
+class InlineEmpty extends StatelessWidget {
+  const InlineEmpty(this.text, {super.key, this.icon = Icons.inbox_outlined});
+
+  final String text;
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(top: 1),
+          child: Icon(icon, size: 16, color: Dt.textFaint(theme)),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            text,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: Dt.textMuted(theme),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 /// The empty state inside a card: an icon, what's missing, what to do, and
 /// up to two links that help (e.g. "See yesterday's payments").
 class PanelEmpty extends StatelessWidget {

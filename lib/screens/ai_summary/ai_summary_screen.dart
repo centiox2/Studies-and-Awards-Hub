@@ -11,6 +11,7 @@ import '../../services/ai_summary_service.dart';
 import '../../services/app_diagnostic_log.dart';
 import '../../services/cloud/cloud_api.dart';
 import '../../state/app_state.dart';
+import '../../widgets/empty_state.dart';
 import '../../widgets/panels.dart';
 import '../../widgets/kept_pages.dart';
 import 'report_document.dart';
@@ -220,7 +221,12 @@ class _AiSummaryScreenState extends ConsumerState<AiSummaryScreen> {
                 message: 'Unable to load AI summaries.',
                 onRetry: () => ref.invalidate(aiSummariesProvider),
               ),
-      (_, null, _) => const Text('No reports yet.'),
+      (_, null, _) => const PanelEmpty(
+        key: ValueKey('ai-summary-empty'),
+        icon: Icons.auto_awesome_outlined,
+        title: 'No reports yet',
+        message: 'Reports appear here once the first one has been made.',
+      ),
       (_, final saved?, null) => ReportDocument(
         row: saved,
         detailed: _detailed,
@@ -318,10 +324,14 @@ class _ReportHeader extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Flexible(
-              child: Text(
-                'AI summary',
-                style: theme.textTheme.headlineMedium?.copyWith(
-                  fontSize: MediaQuery.sizeOf(context).width < 480 ? 24 : 28,
+              // The same title as every other page's header.
+              child: Semantics(
+                header: true,
+                child: Text(
+                  'AI summary',
+                  style: theme.textTheme.headlineMedium?.copyWith(
+                    fontSize: MediaQuery.sizeOf(context).width < 640 ? 22 : 24,
+                  ),
                 ),
               ),
             ),

@@ -12,6 +12,7 @@ import '../../state/app_state.dart';
 import 'quick_entry.dart';
 import 'report_editor.dart';
 import 'report_ui.dart';
+import '../../services/app_diagnostic_log.dart';
 
 /// The one place work is added: type a task and press Enter or Add task.
 /// Words at the end are understood ("Call embassy tomorrow urgent",
@@ -85,7 +86,9 @@ class _AddBoxState extends ConsumerState<AddBox> {
           if ('${j['title'] ?? ''}'.trim().isNotEmpty) '${j['title']}'.trim(),
       ];
       setState(() => _leftover = titles);
-    } catch (_) {}
+    } catch (e, s) {
+      AppDiagnosticLog.noteHandled('Unsent tasks not read', e, s);
+    }
   }
 
   Future<void> _dropLeftover() async {

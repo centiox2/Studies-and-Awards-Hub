@@ -48,6 +48,7 @@ enum DiagnosticEvent {
   ),
   reportReady('AI report ready', area: DiagnosticArea.cloud),
   reportFailed('AI report failed', area: DiagnosticArea.cloud, error: true),
+  handled('Handled problem', error: true),
   flutterError('Flutter error', area: DiagnosticArea.crash, error: true),
   unhandledError('Unhandled error', area: DiagnosticArea.crash, error: true),
   startupError('Startup error', area: DiagnosticArea.crash, error: true);
@@ -234,6 +235,17 @@ abstract final class AppDiagnosticLog {
       event,
       [error.message, if (error.stack.isNotEmpty) error.stack].join('\n'),
     );
+  }
+
+  /// Something that went wrong but the app carried on (a file that
+  /// couldn't be deleted, a saved draft that couldn't be read): kept in the
+  /// log on this device rather than lost.
+  static void noteHandled(String where, Object error, [StackTrace? stack]) {
+    final d = describeError(error, stack);
+    recordError(DiagnosticEvent.handled, (
+      message: '$where: ${d.message}',
+      stack: d.stack,
+    ));
   }
 
   static void _trim() {

@@ -12,6 +12,7 @@ import '../../design/app_theme.dart';
 import '../../services/cloud/cloud_api.dart';
 import '../../state/app_state.dart';
 import '../../state/cloud_sync.dart';
+import '../../services/app_diagnostic_log.dart';
 
 /// The first screen when nobody is signed in: username, password and
 /// "Remember me". A brand-new online database (no accounts yet) asks for the
@@ -346,14 +347,18 @@ class _SignInFormState extends ConsumerState<_SignInForm> {
       if (!mounted || last == null || _username.text.isNotEmpty) return;
       _username.text = last;
       _passwordFocus.requestFocus();
-    } catch (_) {}
+    } catch (e, s) {
+      AppDiagnosticLog.noteHandled('Last username not read', e, s);
+    }
   }
 
   Future<void> _rememberUsername(String username) async {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(_lastUsernameKey, username);
-    } catch (_) {}
+    } catch (e, s) {
+      AppDiagnosticLog.noteHandled('Username not remembered', e, s);
+    }
   }
 
   @override

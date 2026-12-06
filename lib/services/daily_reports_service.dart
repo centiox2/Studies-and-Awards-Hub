@@ -10,6 +10,7 @@ import '../state/app_visibility.dart';
 import '../state/cloud_sync.dart';
 import 'cloud/cloud_api.dart';
 import 'cloud/connection_error.dart';
+import 'app_diagnostic_log.dart';
 
 /// What Daily reports opens with (see [DailyReportsService.start]).
 class ReportsStart {
@@ -833,7 +834,9 @@ class ReportChoicesNotifier extends Notifier<ReportChoices> {
         mode: j['mode'] as String? ?? 'done',
         urgency: TaskUrgency.fromCode(j['urgency'] as String?),
       );
-    } catch (_) {}
+    } catch (e, s) {
+      AppDiagnosticLog.noteHandled('Task defaults not read', e, s);
+    }
   }
 
   Future<void> remember({String? mode, TaskUrgency? urgency}) async {

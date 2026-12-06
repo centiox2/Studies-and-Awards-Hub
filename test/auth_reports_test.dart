@@ -323,14 +323,14 @@ void main() {
     await tester.tap(find.byIcon(Icons.history));
     await tester.pumpAndSettle();
     expect(find.text('View'), findsOneWidget);
-    expect(find.byTooltip('Delete week'), findsNothing);
+    expect(find.byTooltip('More for this week'), findsNothing);
 
     // Staff: the team, with no add, rename, deactivate, delete or reorder.
     await tester.tap(find.text('Staff').first);
     await tester.pumpAndSettle();
     expect(find.text('Team'), findsOneWidget);
     expect(find.text('Add to the team'), findsNothing);
-    expect(find.byTooltip('Rename'), findsNothing);
+    expect(find.byIcon(Icons.more_horiz), findsNothing);
     expect(find.byTooltip('Delete permanently'), findsNothing);
     expect(find.byIcon(Icons.drag_indicator), findsNothing);
 

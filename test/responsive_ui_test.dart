@@ -335,7 +335,10 @@ void main() {
   });
 
   final views = <(AppTab, String, List<String>)>[
-    for (final tab in AppTab.values) (tab, tab.name, []),
+    // News is online-only (it would open Overview here); news_test.dart
+    // captures it instead.
+    for (final tab in AppTab.values)
+      if (tab != AppTab.news) (tab, tab.name, []),
     (AppTab.revenue, 'revenue-all', ['All']),
     (AppTab.revenue, 'revenue-insights', ['Insights']),
     (AppTab.applications, 'applications-list', ['All applications']),

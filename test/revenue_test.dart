@@ -219,7 +219,12 @@ void main() {
     // The detail page: the transactions, and no way to add or remove.
     expect(find.text('Transactions'), findsOneWidget);
     expect(find.byKey(const ValueKey('revenue-amount')), findsNothing);
-    expect(find.byIcon(Icons.delete_outline), findsNothing);
+    final more = find.byTooltip('More for this payment');
+    if (more.evaluate().isNotEmpty) {
+      await tester.tap(more.first);
+      await tester.pumpAndSettle();
+      expect(find.text('Remove'), findsNothing);
+    }
     expect(tester.takeException(), isNull);
   });
 

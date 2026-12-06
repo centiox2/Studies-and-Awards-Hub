@@ -8,6 +8,7 @@ import '../../services/export_actions.dart' show deliverFile;
 import '../../services/revenue_export.dart';
 import '../../state/app_state.dart';
 import '../../widgets/clarity.dart';
+import '../../widgets/empty_state.dart';
 import '../../widgets/motion.dart';
 import '../../widgets/panels.dart';
 
@@ -916,11 +917,7 @@ class _Empty extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.all(16),
-    child: Text(
-      text,
-      style: Theme.of(context).textTheme.bodySmall
-          ?.copyWith(color: Dt.textMuted(Theme.of(context))),
-    ),
+    child: InlineEmpty(text, icon: Icons.payments_outlined),
   );
 }
 

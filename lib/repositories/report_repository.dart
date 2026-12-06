@@ -156,7 +156,17 @@ class ReportRepository {
       // Built when first read (a week's Overview does; a year's report
       // doesn't): sorting and dating ten thousand entries isn't free.
       buildActivity: () {
-        entries.sort((a, b) => b.at.compareTo(a.at));
+        // Newest first; saves made in the same instant (a whole day at
+        // once) in a fixed order, so every device names the same person.
+        entries.sort((a, b) {
+          final at = b.at.compareTo(a.at);
+          if (at != 0) return at;
+          final day = b.date.compareTo(a.date);
+          if (day != 0) return day;
+          final order = (staffInfo[a.staffId]?['display_order'] as int? ?? 0)
+              .compareTo(staffInfo[b.staffId]?['display_order'] as int? ?? 0);
+          return order != 0 ? order : a.staffId.compareTo(b.staffId);
+        });
         return [
           for (final x in entries)
             ReportActivity(

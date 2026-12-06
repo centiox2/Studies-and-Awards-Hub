@@ -196,7 +196,9 @@ void main() {
         .set(AppTab.history);
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byTooltip('Delete week').first);
+    await tester.tap(find.byTooltip('More for this week').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete week…'));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
     await tester.pumpAndSettle();
