@@ -2352,7 +2352,13 @@ void main() {
     // Everything the page opens with comes in one call.
     expect(cloud.calls.where((c) => c == 'report_start'), hasLength(1));
     expect(find.byKey(const ValueKey('my-today')), findsOneWidget);
-    expect(inColumn('toDo', find.text('Nothing to do.')), findsOneWidget);
+    expect(
+      inColumn(
+        'toDo',
+        find.text('Nothing to do. Type a task above to add one.'),
+      ),
+      findsOneWidget,
+    );
     // Employees: their own board only.
     expect(reportsTab('My board'), findsOneWidget);
     expect(reportsTab('Team'), findsNothing);
