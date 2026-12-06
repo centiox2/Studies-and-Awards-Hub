@@ -7,7 +7,7 @@ import 'package:flutter/foundation.dart'
 /// pubspec.yaml (a test checks), so Settings, the "What's new" window and
 /// the installers all say the same.
 abstract final class AppInfo {
-  static const version = '2.8.0';
+  static const version = '2.9.0';
 
   /// Show "What's new" after an update (the real app only; tests leave it
   /// off so it never covers the screen under test).
@@ -39,6 +39,13 @@ abstract final class AppInfo {
 
   /// Newest first.
   static const releases = <Release>[
+    Release('2.9.0', 'December 2026', [
+      'History groups each week under the month most of its days are in, and each week’s day strip shows new and existing clients stacked, with the day under each bar.',
+      'Staff, History and Revenue rows keep their actions in one ⋯ menu instead of a row of icons with a red bin. Tapping a row still opens it.',
+      'A thin line appears under a page’s title once you scroll, so the title no longer looks cut off. The AI summary’s title and section headings now look like the rest of the app.',
+      'Empty cards say so the same way everywhere, with a short hint and a link where there’s something to do.',
+      'The “Last update” name on Overview is the same on every device. Problems the app recovered from are now noted in the device log, and reported problems and old background records are cleared automatically after 30 days.',
+    ]),
     Release('2.8.0', 'December 2026', [
       'Student tracker is redone to work like Applications: My students and All students tabs, four counts (In progress, On hold, Visa granted, Stopped) that list those students when tapped, and the filters and sort together in one box.',
       'Students are grouped by status, with their status, department and contact person in the same colours as Airtable, the latest step they reached and the newest notes entry. Open one for their progress, checklist and whole notes, or add a follow-up to your to-do.',
