@@ -38,7 +38,10 @@ Future<void> showBoardCardPicker(
   required List<BoardCard> cards,
 }) {
   final prefs = ref.read(uiPrefProvider);
-  final named = [for (final c in cards) if (c.label != null) c];
+  final named = [
+    for (final c in cards)
+      if (c.label != null) c,
+  ];
   var hidden = hiddenBoardCards(prefs, boardKey);
   void save(Set<String> next) {
     hidden = next;
@@ -60,9 +63,8 @@ Future<void> showBoardCardPicker(
               children: [
                 Text(
                   'Choose which cards show. Press and hold a card to move it.',
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: context.clarity.textMuted,
-                  ),
+                  style: Theme.of(context).textTheme.bodySmall
+                      ?.copyWith(color: context.clarity.textMuted),
                 ),
                 const SizedBox(height: 8),
                 for (final card in named)
