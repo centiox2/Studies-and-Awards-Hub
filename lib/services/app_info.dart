@@ -7,7 +7,7 @@ import 'package:flutter/foundation.dart'
 /// pubspec.yaml (a test checks), so Settings, the "What's new" window and
 /// the installers all say the same.
 abstract final class AppInfo {
-  static const version = '2.9.0';
+  static const version = '2.9.1';
 
   /// Show "What's new" after an update (the real app only; tests leave it
   /// off so it never covers the screen under test).
@@ -39,6 +39,13 @@ abstract final class AppInfo {
 
   /// Newest first.
   static const releases = <Release>[
+    Release('2.9.1', 'December 2026', [
+      'Overview: choose which cards show with the new Cards button (next to Share summary). Hidden cards come back with Show all, or Settings › Reset card order.',
+      'New Students card: how many of your students (or everyone’s, if you see every student) are in progress, on hold, granted or stopped, and who has had no note in 30 days.',
+      'New My day and Department cards, which the admin gives to people in Settings › Users: your tasks due, students to follow up and to-dos for today; or your department’s reports, open and overdue tasks and students.',
+      'Money in always shows the whole week, Monday to Sunday.',
+      'Fixed: limiting someone’s pages in Settings › Users always took away Student tracker.',
+    ]),
     Release('2.9.0', 'December 2026', [
       'History groups each week under the month most of its days are in, and each week’s day strip shows new and existing clients stacked, with the day under each bar.',
       'Staff, History and Revenue rows keep their actions in one ⋯ menu instead of a row of icons with a red bin. Tapping a row still opens it.',
