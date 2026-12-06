@@ -7,7 +7,7 @@ import 'package:flutter/foundation.dart'
 /// pubspec.yaml (a test checks), so Settings, the "What's new" window and
 /// the installers all say the same.
 abstract final class AppInfo {
-  static const version = '2.9.3';
+  static const version = '2.9.4';
 
   /// Show "What's new" after an update (the real app only; tests leave it
   /// off so it never covers the screen under test).
@@ -39,6 +39,16 @@ abstract final class AppInfo {
 
   /// Newest first.
   static const releases = <Release>[
+    Release('2.9.4', 'December 2026', [
+      'Revenue on a computer: the day is one card, with the total, what the payments were for and the week together.',
+      'Download a month or any period as Excel or PDF, from All transactions and from Insights.',
+      'All transactions opens faster in a busy month: rows load as you scroll.',
+      'All transactions tells you when the same M-Pesa code was entered twice, and shows those payments side by side.',
+      'A staff member’s profile in Weekly tracker now shows their open tasks and their students, and on your own profile, your to-dos.',
+      'Settings › Users suggests linking accounts to Weekly tracker names with the same first name. Nothing is linked until the admin ticks and saves.',
+      'A student’s page shows the payments with their name, and, set apart, payments from someone with the same surname (perhaps a parent).',
+      'PDF downloads are more reliable.',
+    ]),
     Release('2.9.3', 'December 2026', [
       'To-do on a computer: click a to-do and its details open beside the list, so you can change one after another without a window opening each time. What you changed is saved when you open the next one.',
       'To-dos with a time now remind you when that time comes, while S&A Hub is open (if the window is minimised, you see it when you come back). Open takes you straight to it.',
