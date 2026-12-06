@@ -7,7 +7,7 @@ import 'package:flutter/foundation.dart'
 /// pubspec.yaml (a test checks), so Settings, the "What's new" window and
 /// the installers all say the same.
 abstract final class AppInfo {
-  static const version = '2.9.6';
+  static const version = '2.9.7';
 
   /// Show "What's new" after an update (the real app only; tests leave it
   /// off so it never covers the screen under test).
@@ -39,6 +39,16 @@ abstract final class AppInfo {
 
   /// Newest first.
   static const releases = <Release>[
+    Release('2.9.7', 'December 2026', [
+      'Phones: the first time you sign in, choose the four pages of your bottom bar (suggested for your role). Change them later in Settings › Navigation.',
+      'Phones: pull down on any page for the latest, even when it is empty.',
+      'Daily reports on a phone: swipe a card right to approve it (or mark your own done), left to return it with a comment.',
+      'Faster: the app downloads the shared data only when something has changed online, instead of every row each time.',
+      'While the window is minimised the app no longer keeps reconnecting; changes you made are still sent.',
+      'The Android download is smaller: it no longer includes code for emulators.',
+      'Old read notifications and expired sign-ins are cleared automatically; the device log notes how long start-up took.',
+      'News reads well at the largest text size.',
+    ]),
     Release('2.9.6', 'December 2026', [
       'Reports has a Students tab: students by stage, how the stages change from day to day (counted from now on, as Airtable keeps only today’s status), and students per contact person.',
       'Reports: choose your own dates with Custom, as well as Day, Week, Month and Year.',
