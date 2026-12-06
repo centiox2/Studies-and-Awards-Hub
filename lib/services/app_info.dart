@@ -7,7 +7,7 @@ import 'package:flutter/foundation.dart'
 /// pubspec.yaml (a test checks), so Settings, the "What's new" window and
 /// the installers all say the same.
 abstract final class AppInfo {
-  static const version = '2.7.0';
+  static const version = '2.8.0';
 
   /// Show "What's new" after an update (the real app only; tests leave it
   /// off so it never covers the screen under test).
@@ -39,6 +39,12 @@ abstract final class AppInfo {
 
   /// Newest first.
   static const releases = <Release>[
+    Release('2.8.0', 'December 2026', [
+      'Student tracker is redone to work like Applications: My students and All students tabs, four counts (In progress, On hold, Visa granted, Stopped) that list those students when tapped, and the filters and sort together in one box.',
+      'Students are grouped by status, with their status, department and contact person in the same colours as Airtable, the latest step they reached and the newest notes entry. Open one for their progress, checklist and whole notes, or add a follow-up to your to-do.',
+      'Faster: the page opens straight away when you come back to it and only checks whether anything changed, finished students load only when you ask for them, and the online read is about five times quicker.',
+      'Phones: the filters fold under Filters and sort so the students come first, and the More menu shows every page at once, with the open one highlighted and the same badges as the sidebar.',
+    ]),
     Release('2.7.0', 'December 2026', [
       'New: Student tracker. The students from Airtable’s STUDENT TRACKER, easier to see: search, filter by department, contact person and status, and open a student for their progress dates, checklist and notes.',
       'My students: everyone sees the students they’re the contact person for, with all their details. Others’ students show their name, status, department and contact person.',
