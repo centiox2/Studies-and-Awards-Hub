@@ -7,7 +7,7 @@ import 'package:flutter/foundation.dart'
 /// pubspec.yaml (a test checks), so Settings, the "What's new" window and
 /// the installers all say the same.
 abstract final class AppInfo {
-  static const version = '2.4.1';
+  static const version = '2.5.0';
 
   /// Show "What's new" after an update (the real app only; tests leave it
   /// off so it never covers the screen under test).
@@ -39,6 +39,11 @@ abstract final class AppInfo {
 
   /// Newest first.
   static const releases = <Release>[
+    Release('2.5.0', 'December 2026', [
+      'Departments are yours to set up: add your own in Settings, Team, then choose who is in each one and who heads it, from the department itself.',
+      'Each department lists its people; anyone not in one is listed apart, one tap to place them.',
+      'Put departments in order, switch them off, or delete ones nothing was ever recorded under.',
+    ]),
     Release('2.4.1', 'December 2026', [
       'Brings the Daily reports boards from 2.4.0 to Windows.',
     ]),
