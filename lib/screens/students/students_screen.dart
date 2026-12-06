@@ -10,6 +10,7 @@ import '../../state/mobile_navigation.dart';
 import '../../widgets/clarity.dart';
 import '../../widgets/motion.dart';
 import '../../widgets/panels.dart';
+import '../../repositories/revenue_repository.dart';
 import '../../services/todo_service.dart';
 import '../todo/quick_todo.dart';
 import '../todo/todo_client.dart' show studentClientKey;
@@ -1174,6 +1175,53 @@ class _StudentDialogState extends ConsumerState<_StudentDialog> {
       clientKey: studentClientKey(s.id),
       clientName: s.name,
     );
+    // Payments whose payer or account has this student's name (or, less
+    // sure, their surname): for those who see Revenue.
+    ref.watch(dataVersionProvider);
+    final seesMoney =
+        ref.watch(seesRevenueProvider) &&
+        ref.watch(availableAppTabsProvider).contains(AppTab.revenue);
+    final payments = seesMoney
+        ? ref.read(revenueRepositoryProvider).paymentsForStudent(s.name)
+        : const <(RevenueEntry, PaymentMatch)>[];
+    final byName = [
+      for (final (e, m) in payments)
+        if (m == PaymentMatch.name) e,
+    ];
+    final bySurname = [
+      for (final (e, m) in payments)
+        if (m == PaymentMatch.surname) e,
+    ];
+    final currency = ref.watch(currencyProvider);
+    Widget paymentLine(RevenueEntry e) => Padding(
+      key: ValueKey('student-payment-${e.id}'),
+      padding: const EdgeInsets.only(bottom: 4),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 92,
+            child: Text(DateFormat('d MMM y').format(e.date), style: muted),
+          ),
+          Expanded(
+            child: Text(
+              [if (e.purpose.isNotEmpty) e.purpose, e.note].join(' · '),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: muted,
+            ),
+          ),
+          const SizedBox(width: 8),
+          Text(
+            formatMoney(e.amountCents, currency),
+            style: theme.textTheme.bodyMedium?.copyWith(
+              fontWeight: FontWeight.w600,
+              color: e.isRefund ? theme.colorScheme.error : null,
+            ),
+          ),
+        ],
+      ),
+    );
+
     // Your to-dos about this student, not done first.
     final linked = todo
         ? ([
@@ -1375,6 +1423,36 @@ class _StudentDialogState extends ConsumerState<_StudentDialog> {
                           )
                         : Text(s.text(col.name)),
                   ),
+              ],
+              if (seesMoney) ...[
+                heading(
+                  'Payments',
+                  byName.isEmpty
+                      ? null
+                      : '${formatMoney(byName.fold<int>(0, (t, e) => t + e.amountCents), currency)} '
+                            'in ${byName.length} '
+                            '${byName.length == 1 ? 'payment' : 'payments'}',
+                ),
+                if (byName.isEmpty)
+                  Text(
+                    'No payment has this name as the payer or account.',
+                    style: muted,
+                  ),
+                for (final e in byName.take(10)) paymentLine(e),
+                if (byName.length > 10)
+                  Text('and ${byName.length - 10} more', style: muted),
+                if (bySurname.isNotEmpty) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    'Same surname, perhaps a parent:',
+                    key: const ValueKey('student-payments-surname'),
+                    style: theme.textTheme.labelMedium,
+                  ),
+                  const SizedBox(height: 4),
+                  for (final e in bySurname.take(5)) paymentLine(e),
+                  if (bySurname.length > 5)
+                    Text('and ${bySurname.length - 5} more', style: muted),
+                ],
               ],
               if (linked.isNotEmpty) ...[
                 heading('Your to-dos'),

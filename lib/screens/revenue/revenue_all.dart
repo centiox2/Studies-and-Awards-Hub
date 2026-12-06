@@ -6,7 +6,9 @@ import '../../design/app_theme.dart';
 import '../../repositories/revenue_repository.dart';
 import '../../state/app_state.dart';
 import '../../widgets/empty_state.dart';
+import '../../widgets/motion.dart';
 import '../../widgets/panels.dart';
+import 'revenue_download.dart';
 import 'revenue_screen.dart'
     show RevenueEntryRow, deleteRevenueWithUndo, payerOf, showEditRevenueDialog;
 import 'scan_payments.dart' show revenueEarliestDate;
@@ -172,121 +174,359 @@ class _AllRevenueState extends ConsumerState<AllRevenue> {
         DateFormat(d.year == now.year ? 'EEEE d MMM' : 'EEEE d MMM y')
             .format(d);
 
-    final list = <Widget>[];
+    // One flat list (day headings and payments), built as it scrolls into
+    // view: a long search or a busy month no longer builds every row.
+    final items = <Object>[];
     for (final d in days) {
-      final items = byDay[d]!
+      final dayItems = byDay[d]!
         ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
-      final dayTotal = items.fold<int>(0, (s, e) => s + e.amountCents);
-      list.add(
-        InkWell(
-          onTap: () => widget.onOpenDay(d),
-          child: Container(
-            color: theme.colorScheme.surfaceContainerHighest.withValues(
-              alpha: 0.5,
-            ),
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(dayLabel(d), style: theme.textTheme.labelLarge),
-                ),
-                Text(
-                  '${items.length} · ${formatMoney(dayTotal, currency)}',
-                  style: Dt.tab(theme.textTheme.labelMedium!)
-                      .copyWith(color: muted),
-                ),
-                const SizedBox(width: 4),
-                Icon(Icons.chevron_right, size: 16, color: muted),
-              ],
-            ),
-          ),
-        ),
-      );
-      for (var i = 0; i < items.length; i++) {
-        final e = items[i];
-        list.add(
-          RevenueEntryRow(
-            index: i + 1,
-            entry: e,
-            currency: currency,
-            onEdit: widget.readOnly
-                ? null
-                : () => showEditRevenueDialog(context, ref, e),
-            onDelete: widget.readOnly
-                ? null
-                : () => deleteRevenueWithUndo(context, ref, e),
-            onPayer: payerOf(e.note) == null
-                ? null
-                : () => setState(() => _query.text = payerOf(e.note)!),
-          ),
-        );
+      items.add(d);
+      for (var i = 0; i < dayItems.length; i++) {
+        items.add((i + 1, dayItems[i]));
       }
     }
 
-    return ListView(
-      padding: widget.padding,
-      children: [
+    Widget dayHeading(DateTime d) {
+      final dayItems = byDay[d]!;
+      final dayTotal = dayItems.fold<int>(0, (s, e) => s + e.amountCents);
+      return InkWell(
+        onTap: () => widget.onOpenDay(d),
+        child: Container(
+          color: theme.colorScheme.surfaceContainerHighest.withValues(
+            alpha: 0.5,
+          ),
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(dayLabel(d), style: theme.textTheme.labelLarge),
+              ),
+              Text(
+                '${dayItems.length} · ${formatMoney(dayTotal, currency)}',
+                style: Dt.tab(theme.textTheme.labelMedium!)
+                    .copyWith(color: muted),
+              ),
+              const SizedBox(width: 4),
+              Icon(Icons.chevron_right, size: 16, color: muted),
+            ],
+          ),
+        ),
+      );
+    }
+
+    Widget item(Object it) => switch (it) {
+      final DateTime d => dayHeading(d),
+      (final int i, final RevenueEntry e) => RevenueEntryRow(
+        index: i,
+        entry: e,
+        currency: currency,
+        onEdit: widget.readOnly
+            ? null
+            : () => showEditRevenueDialog(context, ref, e),
+        onDelete: widget.readOnly
+            ? null
+            : () => deleteRevenueWithUndo(context, ref, e),
+        onPayer: payerOf(e.note) == null
+            ? null
+            : () => setState(() => _query.text = payerOf(e.note)!),
+      ),
+      _ => const SizedBox.shrink(),
+    };
+
+    final c = context.clarity;
+    Widget slice(Widget child, {bool top = false, bool bottom = false}) =>
         Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: Dt.contentMaxWidth),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                widget.header,
-                const SizedBox(height: 10),
-                search,
-                if (!searching) ...[const SizedBox(height: 6), monthBar],
-                const SizedBox(height: 10),
-                AppPanel(
-                  title: searching ? 'Found' : 'Transactions',
-                  icon: searching ? Icons.search : Icons.receipt_long_outlined,
-                  trailing: entries.isEmpty
-                      ? null
-                      : '${entries.length} · ${formatMoney(total, currency)}'
-                            '${searching && entries.length == 500 ? ' (first 500)' : ''}',
-                  child: entries.isEmpty
-                      ? PanelEmpty(
-                          key: const ValueKey('all-revenue-empty'),
-                          icon: searching
-                              ? Icons.search_off
-                              : Icons.receipt_long_outlined,
-                          title: searching
-                              ? 'Nothing matches that search'
-                              : 'No payments in '
-                                    '${DateFormat('MMMM y').format(_month)}',
-                          message: searching
-                              ? 'Try part of a name, an amount or a code.'
-                              : null,
-                          actions: [
-                            if (searching)
-                              ('Clear the search', () => setState(_query.clear))
-                            else if (_month.isAfter(revenueEarliestDate))
-                              (
-                                'See the month before',
-                                () => setState(
-                                  () => _month = DateTime(
-                                    _month.year,
-                                    _month.month - 1,
-                                  ),
-                                ),
-                              ),
-                          ],
-                        )
-                      : Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: list,
-                        ),
+            child: Container(
+              width: double.infinity,
+              clipBehavior: top || bottom ? Clip.antiAlias : Clip.none,
+              decoration: BoxDecoration(
+                color: c.surface,
+                border: Border(
+                  left: BorderSide(color: c.border),
+                  right: BorderSide(color: c.border),
+                  top: top ? BorderSide(color: c.border) : BorderSide.none,
+                  bottom: bottom
+                      ? BorderSide(color: c.border)
+                      : BorderSide.none,
                 ),
-                if (!widget.readOnly && entries.isNotEmpty) ...[
-                  const SizedBox(height: 8),
-                  Text(
-                    'Tap a transaction to change it. Tap a day to open it.',
-                    style: theme.textTheme.bodySmall?.copyWith(color: muted),
-                  ),
-                ],
-              ],
+                borderRadius: BorderRadius.vertical(
+                  top: top ? const Radius.circular(Dt.rMd) : Radius.zero,
+                  bottom: bottom ? const Radius.circular(Dt.rMd) : Radius.zero,
+                ),
+              ),
+              child: child,
             ),
           ),
+        );
+    Widget wide(Widget child) => Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: Dt.contentMaxWidth),
+        child: child,
+      ),
+    );
+
+    final duplicates = repo.duplicateGroups();
+    final tools = Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        if (duplicates.isNotEmpty)
+          TextButton.icon(
+            key: const ValueKey('revenue-duplicates'),
+            onPressed: () =>
+                showRevenueDuplicates(context, ref, readOnly: widget.readOnly),
+            style: TextButton.styleFrom(foregroundColor: c.warningFg),
+            icon: const Icon(Icons.content_copy_outlined, size: 16),
+            label: Text(
+              '${duplicates.length} '
+              '${duplicates.length == 1 ? 'code' : 'codes'} entered twice',
+            ),
+          ),
+        if (!searching && entries.isNotEmpty)
+          RevenueDownloadButton(
+            entries: () => [...entries.reversed],
+            from: _month,
+            to: DateTime(_month.year, _month.month + 1, 0),
+            currency: currency,
+            title: 'Revenue · ${DateFormat('MMMM y').format(_month)}',
+          ),
+      ],
+    );
+
+    final title = searching ? 'Found' : 'Transactions';
+    final trailing = entries.isEmpty
+        ? null
+        : '${entries.length} · ${formatMoney(total, currency)}'
+              '${searching && entries.length == 500 ? ' (first 500)' : ''}';
+
+    return CustomScrollView(
+      slivers: [
+        SliverPadding(
+          padding: EdgeInsets.fromLTRB(
+            widget.padding.left,
+            widget.padding.top,
+            widget.padding.right,
+            0,
+          ),
+          sliver: SliverList.list(
+            children: [
+              wide(
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    widget.header,
+                    const SizedBox(height: 10),
+                    search,
+                    if (!searching) ...[
+                      const SizedBox(height: 6),
+                      // The month and the tools share a line when there is
+                      // room; on a phone the tools go underneath.
+                      LayoutBuilder(
+                        builder: (context, box) => box.maxWidth >= 640
+                            ? Row(
+                                children: [
+                                  Expanded(child: monthBar),
+                                  const SizedBox(width: 8),
+                                  tools,
+                                ],
+                              )
+                            : Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  monthBar,
+                                  if (duplicates.isNotEmpty ||
+                                      entries.isNotEmpty) ...[
+                                    const SizedBox(height: 4),
+                                    Align(
+                                      alignment: Alignment.centerRight,
+                                      child: tools,
+                                    ),
+                                  ],
+                                ],
+                              ),
+                      ),
+                    ] else if (duplicates.isNotEmpty) ...[
+                      const SizedBox(height: 6),
+                      Align(alignment: Alignment.centerRight, child: tools),
+                    ],
+                    const SizedBox(height: 10),
+                  ],
+                ),
+              ),
+              if (entries.isEmpty)
+                wide(
+                  AppPanel(
+                    title: title,
+                    icon: searching
+                        ? Icons.search
+                        : Icons.receipt_long_outlined,
+                    child: PanelEmpty(
+                      key: const ValueKey('all-revenue-empty'),
+                      icon: searching
+                          ? Icons.search_off
+                          : Icons.receipt_long_outlined,
+                      title: searching
+                          ? 'Nothing matches that search'
+                          : 'No payments in '
+                                '${DateFormat('MMMM y').format(_month)}',
+                      message: searching
+                          ? 'Try part of a name, an amount or a code.'
+                          : null,
+                      actions: [
+                        if (searching)
+                          ('Clear the search', () => setState(_query.clear))
+                        else if (_month.isAfter(revenueEarliestDate))
+                          (
+                            'See the month before',
+                            () => setState(
+                              () => _month = DateTime(
+                                _month.year,
+                                _month.month - 1,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                )
+              else
+                slice(
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 16, 20, 10),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Semantics(
+                            header: true,
+                            child: Text(
+                              title,
+                              style: theme.textTheme.titleMedium,
+                            ),
+                          ),
+                        ),
+                        if (trailing != null)
+                          Text(
+                            trailing,
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: c.textMuted,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  top: true,
+                ),
+            ],
+          ),
+        ),
+        if (entries.isNotEmpty)
+          SliverPadding(
+            padding: EdgeInsets.symmetric(horizontal: widget.padding.left),
+            sliver: SliverList.builder(
+              key: const ValueKey('all-revenue-list'),
+              itemCount: items.length,
+              itemBuilder: (context, i) => slice(item(items[i])),
+            ),
+          ),
+        SliverPadding(
+          padding: EdgeInsets.fromLTRB(
+            widget.padding.left,
+            0,
+            widget.padding.right,
+            widget.padding.bottom,
+          ),
+          sliver: SliverList.list(
+            children: [
+              if (entries.isNotEmpty)
+                slice(const SizedBox(height: 8), bottom: true),
+              if (!widget.readOnly && entries.isNotEmpty)
+                wide(
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Text(
+                      'Tap a transaction to change it. Tap a day to open it.',
+                      style: theme.textTheme.bodySmall?.copyWith(color: muted),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Payments that share a transaction code: the same message added twice.
+/// Each can be opened or removed (with Undo).
+Future<void> showRevenueDuplicates(
+  BuildContext context,
+  WidgetRef ref, {
+  required bool readOnly,
+}) => showAppDialog<void>(
+  context: context,
+  builder: (_) => _DuplicatesDialog(readOnly: readOnly),
+);
+
+class _DuplicatesDialog extends ConsumerWidget {
+  const _DuplicatesDialog({required this.readOnly});
+  final bool readOnly;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    ref.watch(dataVersionProvider);
+    final theme = Theme.of(context);
+    final currency = ref.watch(currencyProvider);
+    final groups = ref.read(revenueRepositoryProvider).duplicateGroups();
+    return AlertDialog(
+      title: const Text('Codes entered twice'),
+      content: SizedBox(
+        width: 560,
+        child: groups.isEmpty
+            ? const Text('No two payments share a code now.')
+            : SingleChildScrollView(
+                child: Column(
+                  key: const ValueKey('revenue-duplicates-list'),
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      'Each code below is on more than one payment. If it’s '
+                      'the same payment added twice, remove the extra one.',
+                      style: theme.textTheme.bodySmall,
+                    ),
+                    for (final g in groups) ...[
+                      Padding(
+                        padding: const EdgeInsets.only(top: 14, bottom: 4),
+                        child: Text(
+                          transactionCodeOf(g.first.note) ?? '',
+                          style: theme.textTheme.titleSmall,
+                        ),
+                      ),
+                      for (final (i, e) in g.indexed)
+                        RevenueEntryRow(
+                          index: i + 1,
+                          entry: e,
+                          currency: currency,
+                          showDate: true,
+                          onEdit: readOnly
+                              ? null
+                              : () => showEditRevenueDialog(context, ref, e),
+                          onDelete: readOnly
+                              ? null
+                              : () => deleteRevenueWithUndo(context, ref, e),
+                        ),
+                    ],
+                  ],
+                ),
+              ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Close'),
         ),
       ],
     );

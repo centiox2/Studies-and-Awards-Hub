@@ -8,6 +8,7 @@ import 'package:pdf/widgets.dart' as pw;
 
 import '../repositories/application_repository.dart';
 import '../repositories/report_repository.dart';
+import '../repositories/revenue_repository.dart';
 import 'app_info.dart';
 import 'export_actions.dart' show deliverFile;
 
@@ -419,6 +420,90 @@ Future<Uint8List> applicationToPdf(
   return doc.save();
 }
 
+/// A period's payments for accounting: totals, what they were for, and
+/// every transaction (refunds as negatives).
+Future<Uint8List> revenueToPdf(
+  List<RevenueEntry> entries, {
+  required String title,
+  required DateTime from,
+  required DateTime to,
+  required String currency,
+  required ByteData regular,
+  required ByteData bold,
+}) async {
+  String money(int c) => formatMoney(c, currency);
+  final doc = _Doc(
+    title,
+    '${_d(from)} – ${_d(to)}',
+    regular: regular,
+    bold: bold,
+  );
+  final payments = [
+    for (final e in entries)
+      if (!e.isRefund) e,
+  ];
+  final refunds = [
+    for (final e in entries)
+      if (e.isRefund) e,
+  ];
+  final paid = payments.fold<int>(0, (s, e) => s + e.amountCents);
+  final refunded = -refunds.fold<int>(0, (s, e) => s + e.amountCents);
+  final byPurpose = <String, (int, int)>{};
+  for (final e in payments) {
+    final k = e.purpose.isEmpty ? 'Not set' : e.purpose;
+    final (c, n) = byPurpose[k] ?? (0, 0);
+    byPurpose[k] = (c + e.amountCents, n + 1);
+  }
+  final purposes = byPurpose.entries.toList()
+    ..sort((a, b) => b.value.$1.compareTo(a.value.$1));
+  doc.page([
+    _stats([
+      ('Revenue', money(paid - refunded)),
+      ('Payments', '${payments.length} · ${money(paid)}'),
+      (
+        'Refunds',
+        refunds.isEmpty ? 'None' : '${refunds.length} · ${money(refunded)}',
+      ),
+      ('Days with payments', '${{for (final e in payments) e.date}.length}'),
+    ]),
+    _heading('What payments were for'),
+    _table(
+      ['For', 'Payments', 'Amount', 'Share'],
+      [
+        for (final p in purposes)
+          [
+            p.key,
+            '${p.value.$2}',
+            money(p.value.$1),
+            '${paid == 0 ? 0 : (p.value.$1 * 100 / paid).round()}%',
+          ],
+        if (purposes.isNotEmpty)
+          ['Total', '${payments.length}', money(paid), '100%'],
+      ],
+      totalRow: purposes.isNotEmpty,
+      firstWidth: 2,
+    ),
+    _heading('Transactions'),
+    _table(
+      ['Payer / note', 'Date', 'Time', 'For', 'Amount'],
+      [
+        for (final e in entries)
+          [
+            e.note.isEmpty ? (e.isRefund ? 'Refund' : 'Payment') : e.note,
+            DateFormat('d MMM y').format(e.date),
+            DateFormat('HH:mm').format(e.createdAt),
+            e.purpose,
+            money(e.amountCents),
+          ],
+        if (entries.isNotEmpty) ['Total', '', '', '', money(paid - refunded)],
+      ],
+      totalRow: entries.isNotEmpty,
+      firstWidth: 3.5,
+    ),
+  ]);
+  return doc.save();
+}
+
 /// Makes a printable PDF with [build] (given the app's fonts) and saves it.
 Future<void> savePrintable(
   BuildContext context, {
@@ -427,11 +512,10 @@ Future<void> savePrintable(
 }) async {
   final messenger = ScaffoldMessenger.of(context);
   try {
-    final fonts = await Future.wait([
-      rootBundle.load('assets/fonts/Inter-400.ttf'),
-      rootBundle.load('assets/fonts/Inter-700.ttf'),
-    ]);
-    final bytes = await build(fonts[0], fonts[1]);
+    // One at a time: waiting on both together came back empty in tests.
+    final regular = await rootBundle.load('assets/fonts/Inter-400.ttf');
+    final bold = await rootBundle.load('assets/fonts/Inter-700.ttf');
+    final bytes = await build(regular, bold);
     if (!context.mounted) return;
     await deliverFile(
       context,

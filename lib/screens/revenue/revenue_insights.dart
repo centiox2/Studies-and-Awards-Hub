@@ -4,13 +4,12 @@ import 'package:intl/intl.dart';
 
 import '../../design/app_theme.dart';
 import '../../repositories/revenue_repository.dart';
-import '../../services/export_actions.dart' show deliverFile;
-import '../../services/revenue_export.dart';
 import '../../state/app_state.dart';
 import '../../widgets/clarity.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/motion.dart';
 import '../../widgets/panels.dart';
+import 'revenue_download.dart';
 
 /// The period Insights looks at.
 enum InsightsPeriod { week, month, year, custom }
@@ -297,25 +296,13 @@ class _RevenueInsightsState extends ConsumerState<RevenueInsights> {
               ),
           ],
         ),
-        OutlinedButton.icon(
+        RevenueDownloadButton(
           key: const ValueKey('insights-download'),
-          onPressed: () => deliverFile(
-            context,
-            dialogTitle: 'Save revenue as Excel',
-            fileName:
-                'revenue_${DateFormat('yyyyMMdd').format(from)}_'
-                '${DateFormat('yyyyMMdd').format(to)}.xlsx',
-            extension: 'xlsx',
-            bytes: revenueToExcel(
-              data.entries,
-              from: from,
-              to: to,
-              currency: currency,
-              title: 'Revenue · $periodLabel',
-            ),
-          ),
-          icon: const Icon(Icons.download_outlined, size: 16),
-          label: const Text('Download'),
+          entries: () => data.entries,
+          from: from,
+          to: to,
+          currency: currency,
+          title: 'Revenue · $periodLabel',
         ),
       ],
     );
