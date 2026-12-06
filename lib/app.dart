@@ -528,31 +528,78 @@ class _HomeShellState extends ConsumerState<HomeShell> {
     };
   }
 
-  /// The phone's "More" sheet: the pages that don't fit the bottom bar.
-  void _showMore(List<AppTab> tabs, AppTab current) {
+  /// The phone's "More" sheet: the pages that don't fit the bottom bar,
+  /// marked like the sidebar (the open page highlighted, the same badges).
+  /// Tall enough for every page; it scrolls only when they don't fit.
+  void _showMore(
+    List<AppTab> tabs,
+    AppTab current, {
+    int reportCount = 0,
+    bool reportDue = false,
+  }) {
     showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
-      builder: (sheet) => SafeArea(
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              for (final item in tabs)
-                ListTile(
-                  leading: Icon(item.icon),
-                  title: Text(item.label),
-                  selected: item == current,
-                  onTap: () {
-                    Navigator.of(sheet).pop();
-                    ref.read(navTabProvider.notifier).set(item);
-                  },
-                ),
-              const SizedBox(height: 8),
-            ],
-          ),
-        ),
+      isScrollControlled: true,
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.sizeOf(context).height * 0.85,
       ),
+      builder: (sheet) {
+        final theme = Theme.of(sheet);
+        final c = sheet.clarity;
+        return SafeArea(
+          child: SingleChildScrollView(
+            key: const ValueKey('more-sheet'),
+            padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+                  child: Text('More pages', style: theme.textTheme.titleSmall),
+                ),
+                for (final item in tabs)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 2),
+                    child: ListTile(
+                      key: ValueKey('more-${item.name}'),
+                      leading: item == AppTab.todo
+                          ? TodoNewBadge(child: Icon(item.icon, size: 22))
+                          : _reportBadge(
+                              item == AppTab.dailyReports,
+                              reportCount,
+                              reportDue,
+                              Icon(item.icon, size: 22),
+                            ),
+                      title: Text(
+                        item.label,
+                        style: theme.textTheme.bodyLarge?.copyWith(
+                          fontWeight: item == current
+                              ? FontWeight.w600
+                              : FontWeight.w400,
+                          color: c.text,
+                        ),
+                      ),
+                      selected: item == current,
+                      selectedTileColor: c.selectedBg,
+                      iconColor: c.textMuted,
+                      selectedColor: c.text,
+                      minTileHeight: 52,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(Dt.rMd),
+                      ),
+                      onTap: () {
+                        Navigator.of(sheet).pop();
+                        ref.read(navTabProvider.notifier).set(item);
+                      },
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 
@@ -699,7 +746,12 @@ class _HomeShellState extends ConsumerState<HomeShell> {
                     if (index < barTabs.length) {
                       ref.read(navTabProvider.notifier).set(barTabs[index]);
                     } else {
-                      _showMore(moreTabs, tab);
+                      _showMore(
+                        moreTabs,
+                        tab,
+                        reportCount: reportCount,
+                        reportDue: reportDue,
+                      );
                     }
                   },
                   destinations: [

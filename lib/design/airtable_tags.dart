@@ -223,6 +223,11 @@ class AirtableTags {
   static (Color, Color) country(String v) => _pair(_name(_country, v));
   static (Color, Color) assignee(String v) => _pair(_name(const {}, v));
 
+  /// A tag in Airtable's own colour ([color] as Airtable names it,
+  /// "blueLight2"), else a steady colour from the text.
+  static (Color, Color) named(String? color, String v) =>
+      _pair(_palette.containsKey(color) ? color! : _name(const {}, v));
+
   /// The status colour on its own (charts).
   static Color statusColor(String v) => _color(_name(_status, v));
 

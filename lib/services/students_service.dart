@@ -1,31 +1,78 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../screens/settings/users_section.dart' show describeAccountError;
+import '../state/app_state.dart' show currentUserProvider;
 import '../state/cloud_sync.dart';
 import 'cloud/cloud_api.dart';
 
 /// A column of the Airtable STUDENT TRACKER.
 class StudentColumn {
-  const StudentColumn(this.name, this.type);
+  const StudentColumn(this.name, this.type, {this.choices = const {}});
   final String name;
 
   /// Airtable's kind: checkbox, date, singleSelect, multilineText…
   final String type;
 
+  /// A select column's options and their Airtable colour ("blueLight2").
+  final Map<String, String> choices;
+
   bool get isCheck => type == 'checkbox';
   bool get isDate => type == 'date' || type == 'dateTime';
   bool get isNotes => type == 'multilineText' || type == 'richText';
+
+  factory StudentColumn.fromJson(Map<String, Object?> j) => StudentColumn(
+    '${j['name']}',
+    '${j['type']}',
+    choices: {
+      for (final c in (j['choices'] as List? ?? const []))
+        if (c is Map && c['name'] != null)
+          '${c['name']}': '${c['color'] ?? ''}',
+    },
+  );
+}
+
+/// Where a student is, from their status: the four groups the page counts.
+enum StudentStage {
+  active('In progress', 'Ongoing, awaiting or resuming'),
+  hold('On hold', 'On hold, undecided or unreachable'),
+  granted('Visa granted', 'Visa granted or enrolled'),
+  closed('Stopped', 'Refunded, withdrawn or visa denied');
+
+  const StudentStage(this.label, this.caption);
+  final String label;
+  final String caption;
+
+  static StudentStage of(String status) {
+    final s = status.toLowerCase();
+    if (s.contains('granted') || s.contains('enrolled')) return granted;
+    if (s.contains('refund') ||
+        s.contains('withdr') ||
+        s.contains('drop') ||
+        s.contains('denied')) {
+      return closed;
+    }
+    if (s.contains('hold') ||
+        s.contains('undecided') ||
+        s.contains('not decided') ||
+        s.contains('unreachable')) {
+      return hold;
+    }
+    return active;
+  }
 }
 
 /// One student, with what the signed-in person may see of them.
 class Student {
-  const Student({
+  Student({
     required this.id,
-    required this.fields,
+    required this.name,
+    required this.status,
+    required this.department,
     required this.contactName,
     required this.contactId,
     required this.visa,
     required this.full,
+    this.fields = const {},
   });
 
   static const nameColumn = 'Student Name';
@@ -43,7 +90,9 @@ class Student {
   };
 
   final String id;
-  final Map<String, Object?> fields;
+  final String name;
+  final String status;
+  final String department;
 
   /// The contact person's name in Airtable ("Tina" for "Visa (Tina)").
   final String contactName;
@@ -57,6 +106,13 @@ class Student {
   /// Everything about them can be seen (theirs, or the person sees all).
   final bool full;
 
+  /// The other columns this person may see. Notes hold only their latest
+  /// entry here; [StudentsService.notes] has the whole notes.
+  final Map<String, Object?> fields;
+
+  /// The contact as Airtable writes it ("Visa (Tina)"), for its colour.
+  String get poc => visa ? 'Visa ($contactName)' : contactName;
+
   String text(String column) => switch (fields[column]) {
     null => '',
     final List l => l.join(', '),
@@ -68,11 +124,8 @@ class Student {
 
   DateTime? date(String column) => DateTime.tryParse(text(column));
 
-  String get name =>
-      text(nameColumn).isEmpty ? '(no name)' : text(nameColumn).trim();
-  String get status => text(statusColumn);
-  String get department => text(departmentColumn);
-  String get notes => text(notesColumn);
+  /// The newest notes entry ("25/11/2026 Yego - …").
+  String get latestNote => text(notesColumn);
 
   /// "NO FURTHER TRACKING NEEDED": done with.
   bool get finished =>
@@ -82,14 +135,51 @@ class Student {
   bool get unassigned =>
       contactName.isEmpty || contactName.toLowerCase() == 'unassigned';
 
+  late final StudentStage stage = StudentStage.of(status);
+
+  /// Lower-case text searched by the search box.
+  late final String searchText = [
+    name,
+    status,
+    department,
+    contactName,
+    latestNote,
+  ].join(' ').toLowerCase();
+
+  /// The date the newest notes entry starts with (day/month/year).
+  late final DateTime? noteDate = () {
+    final m = RegExp(r'^\s*(\d{1,2})[/.-](\d{1,2})[/.-](\d{2,4})')
+        .firstMatch(latestNote);
+    if (m == null) return null;
+    var y = int.parse(m.group(3)!);
+    if (y < 100) y += 2000;
+    final d = int.parse(m.group(1)!), mo = int.parse(m.group(2)!);
+    if (mo < 1 || mo > 12 || d < 1 || d > 31) return null;
+    return DateTime(y, mo, d);
+  }();
+
   factory Student.fromJson(Map<String, Object?> j) => Student(
     id: '${j['id']}',
-    fields: (j['fields'] as Map? ?? const {}).cast<String, Object?>(),
-    contactName: '${j['contact_name'] ?? ''}'.trim(),
-    contactId: (j['contact_id'] as num?)?.toInt(),
-    visa: j['visa'] == true,
-    full: j['full'] == true,
+    name: '${j['n'] ?? ''}'.trim().isEmpty ? '(no name)' : '${j['n']}'.trim(),
+    status: '${j['s'] ?? ''}'.trim(),
+    department: '${j['d'] ?? ''}'.trim(),
+    contactName: '${j['c'] ?? ''}'.trim(),
+    contactId: (j['u'] as num?)?.toInt(),
+    visa: j['v'] == 1 || j['v'] == true,
+    full: j['f'] == 1 || j['f'] == true,
+    fields: (j['x'] as Map? ?? const {}).cast<String, Object?>(),
   );
+}
+
+/// The furthest milestone reached: the last date column with a date.
+(String, DateTime)? latestStudentStep(Student s, List<StudentColumn> columns) {
+  (String, DateTime)? last;
+  for (final col in columns) {
+    if (!col.isDate) continue;
+    final d = s.date(col.name);
+    if (d != null) last = (col.name, d);
+  }
+  return last;
 }
 
 /// Someone who may be allowed to see every student.
@@ -143,20 +233,38 @@ class StudentContact {
   );
 }
 
+/// Who sees what: for the admin and managers.
+class StudentsAccess {
+  const StudentsAccess({
+    required this.people,
+    required this.contacts,
+    this.callsThisMonth,
+  });
+  final List<StudentViewer> people;
+  final List<StudentContact> contacts;
+  final int? callsThisMonth;
+}
+
+List<Map<String, Object?>> _rows(Object? v) => [
+  for (final r in (v as List? ?? const [])) (r as Map).cast<String, Object?>(),
+];
+
 /// Everything Student tracker opens with.
 class StudentsData {
-  const StudentsData({
+  StudentsData({
     required this.columns,
     required this.shared,
     required this.me,
     required this.seesAll,
     required this.manages,
     required this.students,
+    this.version,
+    this.withFinished = false,
+    this.finished = 0,
+    this.finishedMine = 0,
     this.lastOkAt,
     this.lastError,
     this.callsThisMonth,
-    this.people = const [],
-    this.contacts = const [],
   });
 
   final List<StudentColumn> columns;
@@ -169,36 +277,62 @@ class StudentsData {
   /// May choose who sees what (the admin and managers).
   final bool manages;
   final List<Student> students;
+
+  /// What the online database sent; sent back to ask "anything new?".
+  final String? version;
+
+  /// [students] includes the finished ones.
+  final bool withFinished;
+
+  /// How many are finished (all, and the signed-in person's).
+  final int finished;
+  final int finishedMine;
   final DateTime? lastOkAt;
   final String? lastError;
   final int? callsThisMonth;
-  final List<StudentViewer> people;
-  final List<StudentContact> contacts;
 
-  factory StudentsData.fromJson(Map<String, Object?> j) {
-    List<Map<String, Object?>> rows(Object? v) => [
-      for (final r in (v as List? ?? const []))
-        (r as Map).cast<String, Object?>(),
-    ];
-    return StudentsData(
-      columns: [
-        for (final c in rows(j['columns']))
-          StudentColumn('${c['name']}', '${c['type']}'),
-      ],
-      shared: {for (final s in (j['shared'] as List? ?? const [])) '$s'},
-      me: (j['me'] as num?)?.toInt(),
-      seesAll: j['sees_all'] == true,
-      manages: j['manages'] == true,
-      students: [for (final s in rows(j['students'])) Student.fromJson(s)],
-      lastOkAt: DateTime.tryParse('${j['last_ok_at'] ?? ''}')?.toLocal(),
-      lastError: j['last_error'] as String?,
-      callsThisMonth: (j['calls_this_month'] as num?)?.toInt(),
-      people: [for (final p in rows(j['people'])) StudentViewer.fromJson(p)],
-      contacts: [
-        for (final c in rows(j['contacts'])) StudentContact.fromJson(c),
-      ],
-    );
-  }
+  late final Map<String, StudentColumn> columnByName = {
+    for (final c in columns) c.name: c,
+  };
+
+  /// The signed-in person's students.
+  late final List<Student> mine = [
+    for (final s in students)
+      if (me != null && s.contactId == me) s,
+  ];
+
+  /// The same students, newer details about the last read.
+  StudentsData withMeta(Map<String, Object?> j) => StudentsData(
+    columns: columns,
+    shared: shared,
+    me: me,
+    seesAll: seesAll,
+    manages: manages,
+    students: students,
+    version: version,
+    withFinished: withFinished,
+    finished: finished,
+    finishedMine: finishedMine,
+    lastOkAt: DateTime.tryParse('${j['last_ok_at'] ?? ''}')?.toLocal(),
+    lastError: j['last_error'] as String?,
+    callsThisMonth: (j['calls_this_month'] as num?)?.toInt(),
+  );
+
+  factory StudentsData.fromJson(Map<String, Object?> j) => StudentsData(
+    columns: [for (final c in _rows(j['columns'])) StudentColumn.fromJson(c)],
+    shared: {for (final s in (j['shared'] as List? ?? const [])) '$s'},
+    me: (j['me'] as num?)?.toInt(),
+    seesAll: j['sees_all'] == true,
+    manages: j['manages'] == true,
+    students: [for (final s in _rows(j['students'])) Student.fromJson(s)],
+    version: j['version'] as String?,
+    withFinished: j['with_finished'] == true,
+    finished: (j['finished'] as num?)?.toInt() ?? 0,
+    finishedMine: (j['finished_mine'] as num?)?.toInt() ?? 0,
+    lastOkAt: DateTime.tryParse('${j['last_ok_at'] ?? ''}')?.toLocal(),
+    lastError: j['last_error'] as String?,
+    callsThisMonth: (j['calls_this_month'] as num?)?.toInt(),
+  );
 }
 
 /// The Airtable student tracker, read online as the signed-in person. The
@@ -209,9 +343,40 @@ class StudentsService {
   final Future<Object?> Function(String name, [Map<String, Object?>? params])
   _call;
 
-  Future<StudentsData> list() async => StudentsData.fromJson(
-    ((await _call('students_list')) as Map).cast<String, Object?>(),
-  );
+  /// The students. With [since] (what was read before), an unchanged
+  /// tracker comes back as [since] with only its details refreshed.
+  Future<StudentsData> read({
+    StudentsData? since,
+    bool withFinished = false,
+  }) async {
+    final j = ((await _call('students_read', {
+      'p_version': since?.withFinished == withFinished ? since?.version : null,
+      'p_finished': withFinished,
+    })) as Map).cast<String, Object?>();
+    if (j['unchanged'] == true && since != null) return since.withMeta(j);
+    return StudentsData.fromJson(j);
+  }
+
+  /// One student's whole notes (column -> text), when they may be seen.
+  Future<Map<String, String>> notes(String id) async {
+    final j = await _call('students_notes', {'p_id': id});
+    return {
+      for (final e in (j as Map? ?? const {}).entries)
+        '${e.key}': '${e.value ?? ''}',
+    };
+  }
+
+  /// Who sees every student, and the contact names (the admin, managers).
+  Future<StudentsAccess> access() async {
+    final j = ((await _call('students_access')) as Map).cast<String, Object?>();
+    return StudentsAccess(
+      people: [for (final p in _rows(j['people'])) StudentViewer.fromJson(p)],
+      contacts: [
+        for (final c in _rows(j['contacts'])) StudentContact.fromJson(c),
+      ],
+      callsThisMonth: (j['calls_this_month'] as num?)?.toInt(),
+    );
+  }
 
   /// Columns everyone sees, who sees every student, and contact names
   /// matched by hand (user id; null for nobody; "auto" to match by name).
@@ -267,3 +432,20 @@ String describeStudentsError(Object e) {
 final studentsProvider = Provider<StudentsService>(
   (ref) => StudentsService(ref.read(cloudSyncProvider.notifier).callAsUser),
 );
+
+/// The last students read, kept while the app is open so the page opens
+/// straight away (then asks whether anything changed). Only in memory, and
+/// forgotten when someone else signs in.
+final studentsCacheProvider = NotifierProvider<StudentsCache, StudentsData?>(
+  StudentsCache.new,
+);
+
+class StudentsCache extends Notifier<StudentsData?> {
+  @override
+  StudentsData? build() {
+    ref.watch(currentUserProvider.select((u) => u?.id));
+    return null;
+  }
+
+  void put(StudentsData? data) => state = data;
+}

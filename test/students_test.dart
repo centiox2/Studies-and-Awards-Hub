@@ -1,50 +1,74 @@
+import 'package:client_tracker/database/database.dart';
 import 'package:client_tracker/screens/students/students_screen.dart';
 import 'package:client_tracker/services/students_service.dart';
+import 'package:client_tracker/state/providers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// What the online database sends, for [me]; [manages] adds the admin's
-/// parts. Mirrors students_list: full details only for the contact's own
-/// students unless [seesAll].
-Map<String, Object?> _list({
+import 'test_helpers.dart';
+
+/// The whole notes, as students_notes sends them.
+const _notes = {
+  'r1':
+      'Tina-01/12/2026-started IELTS classes.\n'
+      'Tina-20/11/2026-paid the agency fee.',
+  'r2': 'Visa granted.',
+  'r3': 'Joy’s private note.',
+};
+
+/// What students_read sends [me] (short rows: n name, s status, d
+/// department, c contact, u their account, v visa stage, f everything, x
+/// the other columns with notes cut to the latest entry). Mirrors the
+/// online database: everything only for the contact's own students unless
+/// [seesAll]; finished ones only [withFinished].
+Map<String, Object?> _read({
   required int me,
   bool seesAll = false,
   bool manages = false,
+  bool withFinished = false,
 }) {
-  Map<String, Object?> student(
+  Map<String, Object?>? student(
     String id,
     String name,
     String contact,
     int? contactId, {
     String status = 'Ongoing',
     String department = 'Visa',
+    bool visa = false,
     Map<String, Object?> more = const {},
   }) {
+    final done = contact.startsWith('NO FURTHER TRACKING');
+    if (done && !withFinished) return null;
     final full = seesAll || contactId == me;
     return {
       'id': id,
-      'contact_name': contact.replaceAll(RegExp(r'^Visa \((.*)\)$'), r'$1'),
-      'contact_id': contactId,
-      'visa': contact.startsWith('Visa ('),
-      'full': full,
-      'fields': {
-        'Student Name': name,
-        'POC': contact,
-        'Assigned department': department,
-        'Status': status,
-        if (full) ...more,
-      },
+      'n': name,
+      's': status,
+      'd': department,
+      'c': contact,
+      'u': ?contactId,
+      if (visa) 'v': 1,
+      if (full) 'f': 1,
+      if (full && more.isNotEmpty) 'x': more,
     };
   }
 
   return {
+    'version': 'v-$me-$withFinished',
     'columns': [
       {'name': 'Student Name', 'type': 'singleLineText'},
       {'name': 'Notes', 'type': 'multilineText'},
       {'name': 'POC', 'type': 'singleSelect'},
       {'name': 'Assigned department', 'type': 'singleSelect'},
-      {'name': 'Status', 'type': 'singleSelect'},
+      {
+        'name': 'Status',
+        'type': 'singleSelect',
+        'choices': [
+          {'name': 'Ongoing', 'color': 'cyanBright'},
+          {'name': 'On hold', 'color': 'greenBright'},
+        ],
+      },
       {'name': 'Whatsapp', 'type': 'checkbox'},
       {'name': 'Portal', 'type': 'checkbox'},
       {'name': 'Application date', 'type': 'date'},
@@ -55,10 +79,13 @@ Map<String, Object?> _list({
     'me': me,
     'sees_all': seesAll,
     'manages': manages,
+    'with_finished': withFinished,
+    'finished': 1,
+    'finished_mine': 0,
     'last_ok_at': '2026-12-06T10:00:00Z',
     'calls_this_month': manages ? 145 : null,
     'students': [
-      student(
+      ?student(
         'r1',
         'Doreen Kiptoo',
         'Tina',
@@ -71,15 +98,16 @@ Map<String, Object?> _list({
           'COE Deferral': 'completed',
         },
       ),
-      student(
+      ?student(
         'r2',
         'Ivy Bungei',
-        'Visa (Tina)',
+        'Tina',
         15,
+        visa: true,
         status: 'Visa granted',
         more: {'Notes': 'Visa granted.'},
       ),
-      student(
+      ?student(
         'r3',
         'Brian Otieno',
         'Joy',
@@ -88,131 +116,185 @@ Map<String, Object?> _list({
         department: 'Refund',
         more: {'Notes': 'Joy’s private note.'},
       ),
-      student(
+      ?student(
         'r4',
         'Amina Hassan',
         'NO FURTHER TRACKING NEEDED',
         null,
         status: 'Withdrawn',
       ),
-      student('r5', 'New Student', 'Unassigned', null, department: 'IELTS'),
+      ?student('r5', 'New Student', 'Unassigned', null, department: 'IELTS'),
     ],
-    if (manages) ...{
-      'people': [
-        {
-          'id': 7,
-          'name': 'Joyner',
-          'role': 'director',
-          'access': 'manager',
-          'sees_all': false,
-        },
-        {
-          'id': 10,
-          'name': 'Karen',
-          'role': 'team',
-          'access': 'employee',
-          'sees_all': false,
-        },
-        {
-          'id': 15,
-          'name': 'Tina',
-          'role': 'team',
-          'access': 'employee',
-          'sees_all': false,
-        },
-      ],
-      'contacts': [
-        {'name': 'Tina', 'students': 2, 'user_id': 15, 'by_hand': false},
-        {'name': 'Joy', 'students': 1, 'user_id': 11, 'by_hand': false},
-        {'name': 'Director', 'students': 1, 'user_id': null, 'by_hand': false},
-        {
-          'name': 'NO FURTHER TRACKING NEEDED',
-          'students': 1,
-          'user_id': null,
-          'by_hand': false,
-        },
-      ],
-    },
   };
 }
 
 void main() {
   late List<(String, Map<String, Object?>?)> calls;
-  late Map<String, Object?> listed;
+  late Map<String, Object?> Function(bool withFinished) reader;
+  late AppDatabase db;
 
-  Future<void> pump(WidgetTester tester) async {
+  setUp(() {
+    calls = [];
+    db = openWorkspaceTestDatabase();
+  });
+  tearDown(() => db.close());
+
+  Future<Object?> server(String name, [Map<String, Object?>? params]) async {
+    calls.add((name, params));
+    switch (name) {
+      case 'students_read':
+        final r = reader(params?['p_finished'] == true);
+        if (params?['p_version'] == r['version']) {
+          return {...r, 'students': null, 'columns': null, 'unchanged': true};
+        }
+        return r;
+      case 'students_notes':
+        final id = '${params?['p_id']}';
+        return _notes.containsKey(id) ? {'Notes': _notes[id]} : {};
+      case 'students_access':
+        return {
+          'calls_this_month': 145,
+          'people': [
+            {
+              'id': 7,
+              'name': 'Joyner',
+              'role': 'director',
+              'access': 'manager',
+              'sees_all': false,
+            },
+            {
+              'id': 10,
+              'name': 'Karen',
+              'role': 'team',
+              'access': 'employee',
+              'sees_all': false,
+            },
+            {
+              'id': 15,
+              'name': 'Tina',
+              'role': 'team',
+              'access': 'employee',
+              'sees_all': false,
+            },
+          ],
+          'contacts': [
+            {'name': 'Tina', 'students': 2, 'user_id': 15, 'by_hand': false},
+            {'name': 'Joy', 'students': 1, 'user_id': 11, 'by_hand': false},
+            {
+              'name': 'Director',
+              'students': 1,
+              'user_id': null,
+              'by_hand': false,
+            },
+            {
+              'name': 'NO FURTHER TRACKING NEEDED',
+              'students': 1,
+              'user_id': null,
+              'by_hand': false,
+            },
+          ],
+        };
+      case 'students_sync_now':
+        return {'read': 2, 'calls': 1, 'full': false};
+    }
+    return null;
+  }
+
+  final container = ValueNotifier<ProviderContainer?>(null);
+
+  Future<void> pump(WidgetTester tester, {bool show = true}) async {
     tester.view.physicalSize = const Size(1200, 2000);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          studentsProvider.overrideWithValue(
-            StudentsService((name, [params]) async {
-              calls.add((name, params));
-              return switch (name) {
-                'students_list' => listed,
-                'students_sync_now' => {'read': 2, 'calls': 1, 'full': false},
-                _ => null,
-              };
-            }),
+      UncontrolledProviderScope(
+        container: container.value!,
+        child: MaterialApp(
+          home: Scaffold(
+            body: show ? const StudentsScreen() : const Text('elsewhere'),
           ),
-        ],
-        child: const MaterialApp(home: Scaffold(body: StudentsScreen())),
+        ),
       ),
     );
     await tester.pumpAndSettle();
   }
 
-  setUp(() => calls = []);
+  void newContainer() {
+    container.value = ProviderContainer(
+      overrides: [
+        databaseProvider.overrideWithValue(db),
+        studentsProvider.overrideWithValue(StudentsService(server)),
+      ],
+    );
+    addTearDown(container.value!.dispose);
+  }
 
   testWidgets('staff see their own students in full, and the rest as a '
       'list', (tester) async {
-    listed = _list(me: 15);
+    reader = (f) => _read(me: 15, withFinished: f);
+    newContainer();
     await pump(tester);
 
     // Opens on My students: Tina's two, including the visa-stage one.
-    expect(find.text('My students (2)'), findsOneWidget);
-    expect(find.text('All (4)'), findsOneWidget);
+    expect(find.text('My students'), findsWidgets);
     expect(find.byKey(const ValueKey('student-r1')), findsOneWidget);
     expect(find.byKey(const ValueKey('student-r2')), findsOneWidget);
     expect(find.byKey(const ValueKey('student-r3')), findsNothing);
     expect(find.byKey(const ValueKey('students-manage')), findsNothing);
-    // The furthest step reached shows in the list.
-    expect(find.textContaining('Visa lodge date 3 Nov 2026'), findsOneWidget);
+    expect(find.text('Visa stage'), findsOneWidget);
+    // The furthest step reached and the newest note show in the list.
+    expect(find.textContaining('Visa lodge date 3 Nov'), findsOneWidget);
+    expect(find.text('Tina-01/12/2026-started IELTS classes.'), findsOneWidget);
+    // The four counts: one in progress, one with a visa.
+    final inProgress = find.byKey(const ValueKey('students-stage-active'));
+    expect(
+      find.descendant(of: inProgress, matching: find.text('1')),
+      findsOneWidget,
+    );
 
-    // One of hers: everything.
+    // One of hers: everything, and the whole notes once opened.
     await tester.tap(find.byKey(const ValueKey('student-r1')));
     await tester.pumpAndSettle();
-    expect(find.text('Tina-01/12/2026-started IELTS classes.'), findsOneWidget);
+    expect(calls.last.$1, 'students_notes');
+    expect(calls.last.$2, {'p_id': 'r1'});
+    expect(find.textContaining('paid the agency fee'), findsOneWidget);
     expect(find.byKey(const ValueKey('check-Whatsapp')), findsOneWidget);
+    expect(find.text('1 of 2 done'), findsOneWidget);
+    expect(find.text('2 of 2 steps'), findsOneWidget);
     expect(find.text('COE Deferral'), findsOneWidget);
     expect(find.byKey(const ValueKey('student-limited')), findsNothing);
     await tester.tap(find.text('Close'));
     await tester.pumpAndSettle();
 
-    // All: everyone not finished; someone else's is the list only.
-    await tester.tap(find.text('All (4)'));
+    // All students: everyone not finished; someone else's is the basics.
+    await tester.tap(find.text('All students'));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('student-r3')), findsOneWidget);
     expect(find.byKey(const ValueKey('student-r4')), findsNothing);
-    expect(find.textContaining('No contact person'), findsOneWidget);
+    expect(find.text('No contact person'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('student-r3')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('student-limited')), findsOneWidget);
     expect(find.text('Joy’s private note.'), findsNothing);
+    // Their notes aren't asked for.
+    expect(calls.where((c) => c.$1 == 'students_notes').length, 1);
     await tester.tap(find.text('Close'));
     await tester.pumpAndSettle();
 
-    // Status chips filter; finished ones are a tap away.
-    await tester.tap(find.byKey(const ValueKey('students-status-On hold')));
+    // A count lists only those; tapping it again shows everyone.
+    final hold = find.byKey(const ValueKey('students-stage-hold'));
+    await tester.tap(hold);
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('student-r1')), findsNothing);
     expect(find.byKey(const ValueKey('student-r3')), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('students-clear')));
+    await tester.tap(hold);
     await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('student-r1')), findsOneWidget);
+
+    // Finished ones are read when asked for, and shown on their own.
     await tester.tap(find.byKey(const ValueKey('students-finished')));
     await tester.pumpAndSettle();
+    expect(calls.last.$2?['p_finished'], isTrue);
     expect(find.byKey(const ValueKey('student-r4')), findsOneWidget);
     expect(find.byKey(const ValueKey('student-r1')), findsNothing);
     await tester.tap(find.byKey(const ValueKey('students-finished')));
@@ -226,20 +308,52 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('student-r3')), findsOneWidget);
     expect(find.byKey(const ValueKey('student-r1')), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('students-clear')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('student-r1')), findsOneWidget);
+
+    // Sorted by name, one flat list with each status shown.
+    await tester.tap(find.byKey(const ValueKey('students-sort')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Student name (A–Z)').last);
+    await tester.pumpAndSettle();
+    final names = [
+      for (final id in ['r3', 'r1', 'r2', 'r5'])
+        tester.getTopLeft(find.byKey(ValueKey('student-$id'))).dy,
+    ];
+    expect(names, orderedEquals([...names]..sort()));
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('coming back opens at once and only asks what changed', (
+    tester,
+  ) async {
+    reader = (f) => _read(me: 15, withFinished: f);
+    newContainer();
+    await pump(tester);
+    expect(calls.single.$2?['p_version'], isNull);
+
+    await pump(tester, show: false);
+    await pump(tester);
+    // The students show from memory; the database said "unchanged".
+    expect(calls.length, 2);
+    expect(calls.last.$2?['p_version'], 'v-15-false');
+    expect(find.byKey(const ValueKey('student-r1')), findsOneWidget);
+    expect(find.textContaining('Synced from Airtable'), findsOneWidget);
   });
 
   testWidgets('managers choose who sees what and can read Airtable now', (
     tester,
   ) async {
-    listed = _list(me: 7, seesAll: true, manages: true);
+    reader = (f) => _read(me: 7, seesAll: true, manages: true, withFinished: f);
+    newContainer();
     await pump(tester);
-    // Nobody is theirs: opens on All.
+    // Nobody is theirs: opens on All students.
     expect(find.byKey(const ValueKey('student-r3')), findsOneWidget);
-    expect(find.textContaining('145 of 1000 Airtable calls'), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('students-manage')));
     await tester.pumpAndSettle();
+    expect(find.textContaining('145 of 1000 Airtable calls'), findsOneWidget);
     // Managers always see everything: their chip can't be changed.
     expect(
       tester
@@ -255,10 +369,12 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('share-Notes')));
     await tester.tap(find.byKey(const ValueKey('sees-all-10')));
     await tester.pump();
+    await tester.ensureVisible(find.byKey(const ValueKey('contact-Director')));
     await tester.tap(find.byKey(const ValueKey('contact-Director')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Joyner').last);
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const ValueKey('students-sync')));
     await tester.tap(find.byKey(const ValueKey('students-sync')));
     await tester.pumpAndSettle();
     expect(find.text('2 students updated from Airtable.'), findsOneWidget);
@@ -278,18 +394,34 @@ void main() {
   });
 
   testWidgets('no access says so, with a way to try again', (tester) async {
-    calls = [];
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          studentsProvider.overrideWithValue(
-            StudentsService((name, [params]) async => throw Exception('x')),
-          ),
-        ],
-        child: const MaterialApp(home: Scaffold(body: StudentsScreen())),
-      ),
+    container.value = ProviderContainer(
+      overrides: [
+        databaseProvider.overrideWithValue(db),
+        studentsProvider.overrideWithValue(
+          StudentsService((name, [params]) async => throw Exception('x')),
+        ),
+      ],
     );
-    await tester.pumpAndSettle();
+    addTearDown(container.value!.dispose);
+    await pump(tester);
     expect(find.byKey(const ValueKey('students-retry')), findsOneWidget);
+  });
+
+  test('status groups', () {
+    expect(StudentStage.of('Ongoing'), StudentStage.active);
+    expect(StudentStage.of('Resume-Jan'), StudentStage.active);
+    expect(StudentStage.of('On hold'), StudentStage.hold);
+    expect(StudentStage.of('Unreachable'), StudentStage.hold);
+    expect(StudentStage.of('UK visa granted'), StudentStage.granted);
+    expect(StudentStage.of('Enrolled in KI'), StudentStage.granted);
+    expect(StudentStage.of('Fee & OSHC Refund'), StudentStage.closed);
+    expect(StudentStage.of('Visa denied'), StudentStage.closed);
+    expect(StudentStage.of('Withdrawing'), StudentStage.closed);
+    final s = Student.fromJson({
+      'id': 'r',
+      'n': 'A',
+      'x': {'Notes': '25/11/2026 Yego - followed up'},
+    });
+    expect(s.noteDate, DateTime(2026, 11, 25));
   });
 }
