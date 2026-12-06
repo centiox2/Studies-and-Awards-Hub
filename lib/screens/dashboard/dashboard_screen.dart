@@ -15,6 +15,7 @@ import '../../state/app_state.dart';
 import '../../state/mobile_navigation.dart';
 import '../../widgets/app_page_header.dart';
 import '../../widgets/clarity.dart';
+import '../../widgets/empty_state.dart';
 import '../../widgets/panels.dart';
 import '../../widgets/card_board.dart';
 import '../ai_summary/ai_summary_screen.dart';
@@ -184,12 +185,11 @@ class _WeekPanel extends ConsumerWidget {
         title: 'This week',
         compactHeader: true,
         trailingWidget: open,
-        child: Padding(
-          padding: const EdgeInsets.all(20),
-          child: Text(
-            'No week yet. Start one to begin tracking clients.',
-            style: theme.textTheme.bodyMedium?.copyWith(color: c.textMuted),
-          ),
+        child: PanelEmpty(
+          icon: Icons.calendar_view_week_outlined,
+          title: 'No week yet',
+          message: 'Start one on the Weekly tracker to begin tracking clients.',
+          actions: [('Open the Weekly tracker', openWeek)],
         ),
       );
     }
@@ -866,10 +866,11 @@ class _ApplicationsPanel extends ConsumerWidget {
       child: Padding(
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 14),
         child: apps.isEmpty
-            ? Text(
-                'No applications yet. They come from the Airtable tracker '
-                '(Applications page).',
-                style: theme.textTheme.bodyMedium?.copyWith(color: c.textMuted),
+            ? PanelEmpty(
+                icon: Icons.school_outlined,
+                title: 'No applications yet',
+                message: 'They come from the Airtable tracker.',
+                actions: [('Open Applications', open)],
               )
             : Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,

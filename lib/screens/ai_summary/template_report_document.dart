@@ -409,7 +409,7 @@ class _DesktopIndex extends StatelessWidget {
           children: [
             const Padding(
               padding: EdgeInsets.fromLTRB(10, 5, 10, 8),
-              child: _SectionLabel('On this page'),
+              child: _SectionLabel('On this page', small: true),
             ),
             for (final title in titles)
               TextButton(
@@ -553,19 +553,26 @@ Map _quickBlock(Map block) {
   };
 }
 
+/// A section's title, styled like every other panel title in the app;
+/// [small] for the muted "On this page" label over the index.
 class _SectionLabel extends StatelessWidget {
-  const _SectionLabel(this.text);
+  const _SectionLabel(this.text, {this.small = false});
   final String text;
+  final bool small;
 
   @override
-  Widget build(BuildContext context) => Text(
-    text.toUpperCase(),
-    style: Theme.of(context).textTheme.labelMedium?.copyWith(
-      color: context.clarity.accent,
-      letterSpacing: 1.1,
-      fontWeight: FontWeight.w700,
-    ),
-  );
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Text(
+      text,
+      style: small
+          ? theme.textTheme.labelMedium?.copyWith(
+              color: context.clarity.textMuted,
+              fontWeight: FontWeight.w600,
+            )
+          : theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
+    );
+  }
 }
 
 class _SectionCard extends StatelessWidget {

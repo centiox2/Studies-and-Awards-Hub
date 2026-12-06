@@ -475,23 +475,20 @@ class _HomeShellState extends ConsumerState<HomeShell> {
     final page = _page(tab);
     if (tab == AppTab.home || tab == AppTab.aiSummary) return page;
     final padding = clarityPagePadding(MediaQuery.sizeOf(context).width);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Padding(
-          padding: padding.copyWith(bottom: Dt.s8),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: Dt.contentMaxWidth),
-              child: SizedBox(
-                width: double.infinity,
-                child: AppPageHeader(tab: tab, actions: _headerActions(tab)),
-              ),
+    return _ScrollEdgeHeader(
+      header: Padding(
+        padding: padding.copyWith(bottom: Dt.s8),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: Dt.contentMaxWidth),
+            child: SizedBox(
+              width: double.infinity,
+              child: AppPageHeader(tab: tab, actions: _headerActions(tab)),
             ),
           ),
         ),
-        Expanded(child: page),
-      ],
+      ),
+      page: page,
     );
   }
 
@@ -1694,4 +1691,58 @@ class _BrandMark extends StatelessWidget {
       semanticLabel: '${Dt.companyName} logo',
     ),
   );
+}
+
+/// A page's title above its content. Once the content is scrolled, a thin
+/// line shows under the title, so the content reads as sliding beneath it
+/// rather than being cut off.
+class _ScrollEdgeHeader extends StatefulWidget {
+  const _ScrollEdgeHeader({required this.header, required this.page});
+  final Widget header;
+  final Widget page;
+
+  @override
+  State<_ScrollEdgeHeader> createState() => _ScrollEdgeHeaderState();
+}
+
+class _ScrollEdgeHeaderState extends State<_ScrollEdgeHeader> {
+  bool _scrolled = false;
+
+  bool _onScroll(ScrollNotification n) {
+    // The page's own vertical scrolling (not a table scrolling sideways or
+    // a small list inside a card).
+    if (n.depth <= 1 && n.metrics.axis == Axis.vertical) {
+      final scrolled = n.metrics.extentBefore > 0.5;
+      if (scrolled != _scrolled) setState(() => _scrolled = scrolled);
+    }
+    return false;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.clarity;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        AnimatedContainer(
+          key: const ValueKey('page-header-edge'),
+          duration: const Duration(milliseconds: 150),
+          decoration: BoxDecoration(
+            border: Border(
+              bottom: BorderSide(
+                color: _scrolled ? c.border : c.border.withValues(alpha: 0),
+              ),
+            ),
+          ),
+          child: widget.header,
+        ),
+        Expanded(
+          child: NotificationListener<ScrollNotification>(
+            onNotification: _onScroll,
+            child: widget.page,
+          ),
+        ),
+      ],
+    );
+  }
 }

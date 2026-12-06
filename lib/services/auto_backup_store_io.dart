@@ -4,6 +4,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:path/path.dart' as p;
 
 import 'auto_backup_types.dart';
+import 'app_diagnostic_log.dart';
 
 /// Windows / Android: one .json file per day in a folder, the last 30 kept.
 /// The default folder is `auto_backups` next to the database.
@@ -85,7 +86,9 @@ class _FolderStore extends AutoBackupStore {
     for (final old in all.skip(keep)) {
       try {
         File(old.id).deleteSync();
-      } catch (_) {}
+      } catch (e, s) {
+        AppDiagnosticLog.noteHandled('Old backup not deleted', e, s);
+      }
     }
   }
 

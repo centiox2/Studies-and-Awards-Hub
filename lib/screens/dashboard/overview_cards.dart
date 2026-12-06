@@ -8,6 +8,7 @@ import '../../services/news_service.dart';
 import '../../state/app_state.dart';
 import '../../state/mobile_navigation.dart';
 import '../../widgets/clarity.dart';
+import '../../widgets/empty_state.dart';
 import '../../widgets/panels.dart';
 import '../news/country_flag.dart';
 import '../news/news_screen.dart' show showNewsArticle;
@@ -99,11 +100,7 @@ class _Empty extends StatelessWidget {
   final String text;
 
   @override
-  Widget build(BuildContext context) => Text(
-    text,
-    style: Theme.of(context).textTheme.bodyMedium
-        ?.copyWith(color: context.clarity.textMuted),
-  );
+  Widget build(BuildContext context) => InlineEmpty(text);
 }
 
 /// Who saw the most clients this week, new and existing.

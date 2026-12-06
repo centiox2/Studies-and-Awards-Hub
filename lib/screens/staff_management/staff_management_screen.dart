@@ -199,7 +199,7 @@ const double _gripW = 28;
 const double _avatarW = 38;
 const double _statusW = 100;
 const double _weekW = 84;
-const double _actionsW = 124;
+const double _actionsW = 48;
 
 /// The team table: drag to reorder, rename, mark inactive, delete.
 class _StaffTable extends ConsumerWidget {
@@ -252,13 +252,7 @@ class _StaffTable extends ConsumerWidget {
               textAlign: TextAlign.right,
             ),
           ),
-          SizedBox(
-            width: readOnly
-                ? 6
-                : compact
-                ? 48
-                : _actionsW,
-          ),
+          SizedBox(width: readOnly ? 6 : _actionsW),
         ],
       ),
     );
@@ -397,21 +391,6 @@ class _StaffRow extends StatelessWidget {
     final scheme = theme.colorScheme;
     final muted = Dt.textMuted(theme);
 
-    Widget action(
-      IconData icon,
-      String tooltip,
-      VoidCallback onTap, {
-      bool danger = false,
-    }) {
-      return IconButton(
-        tooltip: tooltip,
-        onPressed: onTap,
-        visualDensity: VisualDensity.compact,
-        iconSize: 16,
-        icon: Icon(icon, color: danger ? scheme.error : muted),
-      );
-    }
-
     final status = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -426,9 +405,13 @@ class _StaffRow extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 6),
-        Text(
-          member.active ? 'Active' : 'Inactive',
-          style: theme.textTheme.labelSmall?.copyWith(color: muted),
+        Flexible(
+          child: Text(
+            member.active ? 'Active' : 'Inactive',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.labelSmall?.copyWith(color: muted),
+          ),
         ),
       ],
     );
@@ -544,10 +527,11 @@ class _StaffRow extends StatelessWidget {
           ),
           if (readOnly)
             const SizedBox(width: 6)
-          else if (compact)
+          else
             SizedBox(
-              width: 48,
+              width: _actionsW,
               child: PopupMenuButton<String>(
+                icon: Icon(Icons.more_horiz, color: muted),
                 tooltip: 'Actions for ${member.name}',
                 onSelected: (action) {
                   switch (action) {
@@ -568,7 +552,11 @@ class _StaffRow extends StatelessWidget {
                   PopupMenuItem(
                     height: Dt.menuRow,
                     value: 'active',
-                    child: Text(member.active ? 'Mark inactive' : 'Reactivate'),
+                    child: Text(
+                      member.active
+                          ? 'Mark inactive (keeps history)'
+                          : 'Reactivate',
+                    ),
                   ),
                   PopupMenuItem(
                     height: Dt.menuRow,
@@ -577,31 +565,6 @@ class _StaffRow extends StatelessWidget {
                       'Delete permanently',
                       style: TextStyle(color: scheme.error),
                     ),
-                  ),
-                ],
-              ),
-            )
-          else
-            SizedBox(
-              width: _actionsW,
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  action(Icons.edit_outlined, 'Rename', onEdit),
-                  action(
-                    member.active
-                        ? Icons.do_not_disturb_on_outlined
-                        : Icons.add_circle_outline,
-                    member.active
-                        ? 'Mark inactive (keeps history)'
-                        : 'Reactivate',
-                    onToggleActive,
-                  ),
-                  action(
-                    Icons.delete_outline,
-                    'Delete permanently',
-                    onDelete,
-                    danger: true,
                   ),
                 ],
               ),

@@ -1077,23 +1077,28 @@ class RevenueEntryRow extends StatelessWidget {
                   ),
                 ),
                 if (!stackAmount) ...[const SizedBox(width: 8), amount],
-                if (onPayer != null)
-                  IconButton(
-                    tooltip: 'All payments from this payer',
-                    visualDensity: VisualDensity.compact,
-                    onPressed: onPayer,
-                    icon: const Icon(Icons.person_search_outlined, size: 18),
-                  ),
-                if (onDelete != null)
-                  IconButton(
-                    tooltip: 'Remove',
-                    visualDensity: VisualDensity.compact,
-                    onPressed: onDelete,
-                    icon: Icon(
-                      Icons.delete_outline,
-                      size: 18,
-                      color: theme.colorScheme.error,
-                    ),
+                // One ⋯ menu rather than a row of icons with a red bin.
+                if (onPayer != null || onDelete != null)
+                  PopupMenuButton<void>(
+                    tooltip: 'More for this payment',
+                    icon: Icon(Icons.more_horiz, size: 18, color: muted),
+                    itemBuilder: (_) => [
+                      if (onPayer != null)
+                        PopupMenuItem(
+                          height: Dt.menuRow,
+                          onTap: onPayer,
+                          child: const Text('All payments from this payer'),
+                        ),
+                      if (onDelete != null)
+                        PopupMenuItem(
+                          height: Dt.menuRow,
+                          onTap: onDelete,
+                          child: Text(
+                            'Remove',
+                            style: TextStyle(color: theme.colorScheme.error),
+                          ),
+                        ),
+                    ],
                   ),
               ],
             );

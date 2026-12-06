@@ -668,7 +668,8 @@ class _AboutSectionState extends ConsumerState<AboutSection> {
               else if (errors.isEmpty)
                 Text(
                   'None. Unexpected errors on any device are sent here '
-                  'automatically.',
+                  'automatically, and removed after 30 days without '
+                  'happening again.',
                   style: theme.textTheme.bodySmall,
                 )
               else

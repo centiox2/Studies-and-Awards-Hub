@@ -65,11 +65,11 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
             );
     }
 
-    // Group by the month each week starts in.
+    // Group by the month most of each week's days fall in (its Thursday),
+    // so the week of 30 Nov – 4 Dec counts toward December, not November.
     final groups = <({DateTime month, List<WeekSummary> weeks})>[];
     for (final w in filtered) {
-      final start = w.week.startDate;
-      final month = DateTime(start.year, start.month);
+      final month = weekMonth(w.week.startDate);
       final last = groups.isEmpty ? null : groups.last;
       if (last != null && last.month == month) {
         last.weeks.add(w);
@@ -231,6 +231,14 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
       );
     }
   }
+}
+
+/// The month a week belongs to: the one its Thursday is in (most of its
+/// working days).
+DateTime weekMonth(DateTime start) {
+  final monday = start.subtract(Duration(days: start.weekday - 1));
+  final thursday = DateTime(monday.year, monday.month, monday.day + 3);
+  return DateTime(thursday.year, thursday.month);
 }
 
 /// Matches a week summary against a search query.
@@ -525,7 +533,11 @@ class _WeekRow extends ConsumerWidget {
     final days = ref.watch(weekRepositoryProvider).getDays(summary.week.id);
     final perDay = [
       for (final d in days)
-        (date: d.date, total: summary.totals.perDay[d.id]?.total ?? 0),
+        (
+          date: d.date,
+          newClients: summary.totals.perDay[d.id]?.newClients ?? 0,
+          existing: summary.totals.perDay[d.id]?.existingClients ?? 0,
+        ),
     ];
 
     Widget count(int v, {Color? color, bool bold = false}) => Text(
@@ -562,12 +574,21 @@ class _WeekRow extends ConsumerWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         TextButton(onPressed: onOpen, child: Text(openLabel)),
+        // Delete sits behind ⋯ so a red bin isn't on every row.
         if (onDelete != null)
-          IconButton(
-            tooltip: 'Delete week',
-            visualDensity: VisualDensity.compact,
-            icon: Icon(Icons.delete_outline, size: 17, color: scheme.error),
-            onPressed: onDelete,
+          PopupMenuButton<void>(
+            tooltip: 'More for this week',
+            icon: Icon(Icons.more_horiz, size: 18, color: Dt.textMuted(theme)),
+            itemBuilder: (_) => [
+              PopupMenuItem(
+                height: Dt.menuRow,
+                onTap: onDelete,
+                child: Text(
+                  'Delete week…',
+                  style: TextStyle(color: scheme.error),
+                ),
+              ),
+            ],
           ),
       ],
     );
@@ -705,49 +726,80 @@ class _ThisWeekBadge extends StatelessWidget {
   }
 }
 
-/// Five small bars, one per weekday, scaled to the week's busiest day; the
-/// exact numbers are in each bar's tooltip.
+/// A small bar per weekday, scaled to the week's busiest day and split
+/// into new (orange) and existing (blue) clients like the app's charts,
+/// with the day's letter under it; the numbers are in each bar's tooltip.
 class _DayBars extends StatelessWidget {
   const _DayBars({required this.days});
 
-  final List<({DateTime date, int total})> days;
+  final List<({DateTime date, int newClients, int existing})> days;
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final max = days.fold<int>(0, (m, d) => d.total > m ? d.total : m);
-    const h = 22.0;
-    return SizedBox(
-      height: h,
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          for (final d in days)
-            Expanded(
-              child: Tooltip(
-                message:
-                    '${DateFormat('EEE d MMM').format(d.date)}: '
-                    '${d.total} ${d.total == 1 ? 'client' : 'clients'}',
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 3),
-                  child: Container(
-                    height: d.total == 0 || max == 0
-                        ? 2
-                        : (h * d.total / max).clamp(3.0, h),
-                    decoration: BoxDecoration(
-                      color: d.total == 0
-                          ? scheme.onSurface.withValues(alpha: 0.12)
-                          : scheme.onSurface.withValues(alpha: 0.55),
-                      borderRadius: const BorderRadius.vertical(
-                        top: Radius.circular(2),
+    final theme = Theme.of(context);
+    final c = context.clarity;
+    final max = days.fold<int>(
+      0,
+      (m, d) => d.newClients + d.existing > m ? d.newClients + d.existing : m,
+    );
+    const h = 20.0;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        for (final d in days)
+          Expanded(
+            child: Tooltip(
+              message:
+                  '${DateFormat('EEE d MMM').format(d.date)}: '
+                  '${d.newClients + d.existing} '
+                  '${d.newClients + d.existing == 1 ? 'client' : 'clients'}'
+                  ' (${d.newClients} new, ${d.existing} existing)',
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 3),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    SizedBox(
+                      height: h,
+                      child: Align(
+                        alignment: Alignment.bottomCenter,
+                        child: d.newClients + d.existing == 0 || max == 0
+                            ? Container(height: 2, color: c.track)
+                            : ClipRRect(
+                                borderRadius: const BorderRadius.vertical(
+                                  top: Radius.circular(2),
+                                ),
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Container(
+                                      height: h * d.existing / max,
+                                      color: c.seriesExisting,
+                                    ),
+                                    Container(
+                                      height: h * d.newClients / max,
+                                      color: c.seriesNew,
+                                    ),
+                                  ],
+                                ),
+                              ),
                       ),
                     ),
-                  ),
+                    const SizedBox(height: 2),
+                    Text(
+                      DateFormat('E').format(d.date).substring(0, 1),
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        fontSize: 10,
+                        color: c.textMuted,
+                        height: 1,
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),
-        ],
-      ),
+          ),
+      ],
     );
   }
 }

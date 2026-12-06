@@ -135,7 +135,10 @@ void main() {
     final weeks = WeekRepository(db);
     final now = DateTime.now();
     final week = weeks.createWeekFor(now);
-    weeks.createWeekFor(now.subtract(const Duration(days: 7)));
+    // Two weeks of one month (any two consecutive weeks may straddle a
+    // month, which then has no total row).
+    weeks.createWeekFor(DateTime(2026, 9, 7));
+    weeks.createWeekFor(DateTime(2026, 9, 14));
     final monday = weeks.getDays(week.id).first;
     final staff = StaffRepository(db).getAll();
     ClientCountRepository(db).saveCount(
@@ -158,7 +161,12 @@ void main() {
     );
     await tester.tap(find.text('History').first);
     await tester.pumpAndSettle();
-    expect(find.textContaining(' total'), findsWidgets);
+    await tester.scrollUntilVisible(
+      find.text('September total'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('September total'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
