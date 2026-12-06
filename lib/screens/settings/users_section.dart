@@ -15,6 +15,7 @@ import '../../state/app_state.dart';
 import '../../state/cloud_sync.dart';
 import '../../widgets/panels.dart';
 import 'departments_section.dart' show orgChangedProvider;
+import 'user_sign_ins.dart';
 import '../../services/search_text.dart';
 
 /// Settings › Users (admins only): everyone's account. The admin adds
@@ -689,6 +690,7 @@ class _UserRow extends StatelessWidget {
                 tooltip: 'Account options',
                 onSelected: (v) => switch (v) {
                   'edit' => onEdit(),
+                  'sign-ins' => showUserSignIns(context, user),
                   'reset' => onReset(),
                   'off' => onActive(false),
                   'on' => onActive(true),
@@ -700,6 +702,11 @@ class _UserRow extends StatelessWidget {
                     height: Dt.menuRow,
                     value: 'edit',
                     child: Text('Edit'),
+                  ),
+                  const PopupMenuItem(
+                    height: Dt.menuRow,
+                    value: 'sign-ins',
+                    child: Text('Sign-ins and devices'),
                   ),
                   const PopupMenuItem(
                     height: Dt.menuRow,

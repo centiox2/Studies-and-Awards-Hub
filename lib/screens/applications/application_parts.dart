@@ -7,6 +7,7 @@ import '../../repositories/application_repository.dart';
 import '../../services/students_service.dart';
 import '../../state/app_state.dart';
 import '../../state/mobile_navigation.dart';
+import '../../widgets/chart_tip.dart';
 import '../../widgets/clarity.dart';
 import '../../widgets/panels.dart';
 import '../students/students_screen.dart' show showStudentDetails;
@@ -227,7 +228,7 @@ class _InstitutionTimelinePanelState extends State<InstitutionTimelinePanel> {
                     ],
                   ),
                   for (final r in shown)
-                    Tooltip(
+                    ChartTip(
                       key: ValueKey('timeline-${r.rto}'),
                       message: [
                         if (r.offers > 0)

@@ -349,6 +349,7 @@ Future<ActivityReport?> showReportEditor(
   TaskMode? mode,
   ReportDraft? draft,
   String? title,
+  String? details,
 }) => showAppDialog<ActivityReport>(
   context: context,
   barrierDismissible: false,
@@ -362,6 +363,7 @@ Future<ActivityReport?> showReportEditor(
     mode: mode,
     draft: draft,
     title: title,
+    details: details,
   ),
 );
 
@@ -394,6 +396,7 @@ class _ReportEditor extends ConsumerStatefulWidget {
     this.mode,
     this.draft,
     this.title,
+    this.details,
   });
 
   /// Where it was opened from (to open it again with Undo).
@@ -410,6 +413,9 @@ class _ReportEditor extends ConsumerStatefulWidget {
 
   /// What a new task's title starts as (typed in the add box).
   final String? title;
+
+  /// What a new task's details start as (a shared article's link).
+  final String? details;
 
   @override
   ConsumerState<_ReportEditor> createState() => _ReportEditorState();
@@ -433,7 +439,9 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
   late final _title = TextEditingController(
     text: _from?.description ?? widget.title,
   );
-  late final _details = TextEditingController(text: _full?.details);
+  late final _details = TextEditingController(
+    text: _full?.details ?? widget.details,
+  );
   late final _reference = TextEditingController(text: _from?.reference);
   late final _blocker = TextEditingController(text: _full?.blocker);
   final _referenceFocus = FocusNode();

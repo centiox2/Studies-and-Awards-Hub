@@ -1,10 +1,13 @@
 import { generateReport, ReportGenerationError } from "./generate.ts";
+import { answerQuestion } from "./ask.ts";
 const url = Deno.env.get("SUPABASE_URL")!;
 const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const dispatchSecret = Deno.env.get("SUMMARY_DISPATCH_SECRET");
 const hexToken = /^[0-9a-f]{64}$/;
 const maxBodyBytes = 4096;
 const oversized = Symbol("oversized");
+const uuid =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function matchesSecret(token: string): boolean {
   if (!dispatchSecret || !hexToken.test(dispatchSecret)) return false;
@@ -53,7 +56,10 @@ async function rpc(name: string, body: unknown) {
     signal: AbortSignal.timeout(20000),
   });
   if (!result.ok) {
-    if (result.status === 403 && name === "ai_summary_claim_job") {
+    if (
+      result.status === 403 &&
+      (name === "ai_summary_claim_job" || name === "ai_ask_claim")
+    ) {
       const error = await result.json().catch(() => null);
       if (error?.message === "invalid_job_token") {
         throw new Error("invalid_job_token");
@@ -78,6 +84,7 @@ Deno.serve(async (req: Request) => {
     return new Response("Unauthorized", { status: 401 });
   }
   let manualJob: string | null = null;
+  let askJob: string | null = null;
   try {
     const body = await readRequest(req);
     if (body === oversized) {
@@ -88,20 +95,58 @@ Deno.serve(async (req: Request) => {
     }
     if (body.manual_job_id !== undefined) {
       if (
-        typeof body.manual_job_id !== "string" ||
-        !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
-          body.manual_job_id,
-        )
+        typeof body.manual_job_id !== "string" || !uuid.test(body.manual_job_id)
       ) {
         return new Response("Invalid job", { status: 400 });
       }
       manualJob = body.manual_job_id;
+    }
+    if (body.ask_job_id !== undefined) {
+      if (
+        typeof body.ask_job_id !== "string" || !uuid.test(body.ask_job_id) ||
+        manualJob !== null
+      ) {
+        return new Response("Invalid job", { status: 400 });
+      }
+      askJob = body.ask_job_id;
     }
   } catch {
     return new Response("Invalid request", { status: 400 });
   }
   const run = crypto.randomUUID();
   let claimed = false;
+  if (askJob !== null) {
+    // A question about the data (admins and managers), answered from
+    // figures only; see ask.ts.
+    try {
+      const job = await rpc("ai_ask_claim", {
+        p_job_token: token,
+        p_run_id: run,
+        p_ask: askJob,
+      });
+      if (!job) return Response.json({ status: "skipped" });
+      claimed = true;
+      const answer = await answerQuestion(job);
+      await rpc("ai_ask_finish", { p_run_id: run, p_answer: answer });
+      return Response.json({ status: "ready" });
+    } catch (error) {
+      const code = error instanceof ReportGenerationError
+        ? error.code
+        : "generation_failed";
+      if (claimed) {
+        try {
+          await rpc("ai_ask_finish", { p_run_id: run, p_error: code });
+        } catch { /* the question's lease runs out and shows as failed */ }
+        return Response.json({ status: "failed" }, { status: 502 });
+      }
+      const invalid = error instanceof Error &&
+        error.message === "invalid_job_token";
+      return Response.json(
+        { status: invalid ? "unauthorized" : "unavailable" },
+        { status: invalid ? 401 : 503 },
+      );
+    }
+  }
   try {
     const job = await rpc("ai_summary_claim_job", {
       p_job_token: token,

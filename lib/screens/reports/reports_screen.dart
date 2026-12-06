@@ -18,6 +18,7 @@ import '../../services/report_export.dart';
 import '../../state/app_state.dart';
 import '../../state/mobile_navigation.dart';
 import '../../widgets/card_board.dart';
+import '../../widgets/chart_tip.dart';
 import '../../widgets/clarity.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/motion.dart';
@@ -25,6 +26,9 @@ import '../../widgets/panels.dart';
 import '../../services/ai_summary_service.dart';
 import '../ai_summary/ai_summary_screen.dart' show AiSummaryScreen;
 import '../applications/applications_screen.dart' show ApplicationUpdateRow;
+import '../../services/student_history.dart';
+import '../../services/students_checks.dart';
+import '../../services/students_service.dart';
 import '../dashboard/overview_cards.dart' show rankCounts, destinationCountry;
 import '../news/country_flag.dart';
 import 'staff_work.dart';
@@ -36,8 +40,9 @@ part 'staff_profile.dart';
 part 'daily_summary.dart';
 part 'period_reports.dart';
 part 'trend_outlook.dart';
+part 'students_report.dart';
 
-enum ReportPeriod { day, week, month, year }
+enum ReportPeriod { day, week, month, year, custom }
 
 /// What Reports covers: clients (the period report), applications,
 /// revenue, longer-term trends and the AI summary. "What's going on now"
@@ -45,6 +50,7 @@ enum ReportPeriod { day, week, month, year }
 enum _View {
   details('Clients'),
   applications('Applications'),
+  students('Students'),
   revenue('Revenue'),
   trends('Trends'),
   aiSummary('AI summary');
@@ -79,10 +85,67 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
   late ReportPeriod _periodSaved = ref
       .read(uiPrefProvider)
       .pick('reports.period', ReportPeriod.values, ReportPeriod.week);
-  ReportPeriod get _period => _periodSaved;
+  // A custom period needs its dates; without them, the week.
+  ReportPeriod get _period =>
+      _periodSaved == ReportPeriod.custom && _customSaved == null
+      ? ReportPeriod.week
+      : _periodSaved;
   set _period(ReportPeriod v) {
     _periodSaved = v;
     ref.read(uiPrefProvider).set('reports.period', v.name);
+  }
+
+  /// The dates of a custom period, remembered on this device too.
+  late (DateTime, DateTime)? _customSaved = _readCustom();
+  (DateTime, DateTime)? _readCustom() {
+    final parts = (ref.read(uiPrefProvider).get('reports.custom') ?? '').split(
+      '|',
+    );
+    if (parts.length != 2) return null;
+    final from = DateTime.tryParse(parts[0]), to = DateTime.tryParse(parts[1]);
+    if (from == null || to == null || to.isBefore(from)) return null;
+    return (from, to);
+  }
+
+  set _custom((DateTime, DateTime) v) {
+    _customSaved = v;
+    final f = DateFormat('yyyy-MM-dd');
+    ref
+        .read(uiPrefProvider)
+        .set('reports.custom', '${f.format(v.$1)}|${f.format(v.$2)}');
+  }
+
+  /// Asks for the dates of a custom period; keeps the current period if
+  /// the picker is closed without choosing.
+  Future<void> _pickCustom() async {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final current = _customSaved ?? _range;
+    final picked = await showDateRangePicker(
+      context: context,
+      firstDate: DateTime(2020),
+      lastDate: today,
+      initialDateRange: DateTimeRange(
+        start: current.$1.isAfter(today) ? today : current.$1,
+        end: current.$2.isAfter(today) ? today : current.$2,
+      ),
+      helpText: 'Report dates',
+      saveText: 'Show',
+    );
+    if (picked == null || !mounted) return;
+    setState(() {
+      _custom = (
+        DateTime(picked.start.year, picked.start.month, picked.start.day),
+        DateTime(picked.end.year, picked.end.month, picked.end.day),
+      );
+      _period = ReportPeriod.custom;
+    });
+  }
+
+  /// How many days the custom period covers.
+  int get _customDays {
+    final (from, to) = _range;
+    return to.difference(from).inDays + 1;
   }
 
   /// Compare with the same period a year earlier instead of the one before.
@@ -124,6 +187,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
         DateTime(a.year, a.month + 1, 0),
       ),
       ReportPeriod.year => (DateTime(a.year, 1, 1), DateTime(a.year, 12, 31)),
+      ReportPeriod.custom => _customSaved!,
     };
   }
 
@@ -133,7 +197,17 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
       ReportPeriod.week => _anchor.add(Duration(days: 7 * delta)),
       ReportPeriod.month => DateTime(_anchor.year, _anchor.month + delta, 1),
       ReportPeriod.year => DateTime(_anchor.year + delta, 1, 1),
+      ReportPeriod.custom => _anchor,
     };
+    // A custom period steps by its own length.
+    if (_period == ReportPeriod.custom) {
+      final (from, to) = _customSaved!;
+      final shift = Duration(days: _customDays * delta);
+      _custom = (
+        DateTime(from.year, from.month, from.day + shift.inDays),
+        DateTime(to.year, to.month, to.day + shift.inDays),
+      );
+    }
   });
 
   bool get _isCurrent {
@@ -159,7 +233,8 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
       const year = Duration(days: 364);
       return switch (_period) {
         ReportPeriod.day ||
-        ReportPeriod.week => (from.subtract(year), end.subtract(year)),
+        ReportPeriod.week ||
+        ReportPeriod.custom => (from.subtract(year), end.subtract(year)),
         ReportPeriod.month || ReportPeriod.year => (
           DateTime(from.year - 1, from.month, 1),
           DateTime(
@@ -186,6 +261,16 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
         ),
       ),
       ReportPeriod.year => throw StateError('handled above'),
+      // The same number of days just before (up to the same point when
+      // the period is still running).
+      ReportPeriod.custom => (
+        DateTime(from.year, from.month, from.day - _customDays),
+        DateTime(
+          from.year,
+          from.month,
+          from.day - _customDays + end.difference(from).inDays,
+        ),
+      ),
     };
   }
 
@@ -195,12 +280,14 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
           ReportPeriod.week => 'same week last year',
           ReportPeriod.month => 'same month last year',
           ReportPeriod.year => 'last year',
+          ReportPeriod.custom => 'same dates last year',
         }
       : switch (_period) {
           ReportPeriod.day => 'previous day',
           ReportPeriod.week => 'last week',
           ReportPeriod.month => 'last month',
           ReportPeriod.year => 'last year',
+          ReportPeriod.custom => 'the $_customDays days before',
         };
 
   String get _label {
@@ -212,6 +299,11 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
             '${DateFormat('d MMM y').format(to)}',
       ReportPeriod.month => DateFormat('MMMM y').format(from),
       ReportPeriod.year => DateFormat('y').format(from),
+      ReportPeriod.custom =>
+        _sameDay(from, to)
+            ? DateFormat('EEEE d MMMM y').format(from)
+            : '${DateFormat(from.year == to.year ? 'd MMM' : 'd MMM y').format(from)}'
+                  ' – ${DateFormat('d MMM y').format(to)}',
     };
   }
 
@@ -227,8 +319,14 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
     // Admin and admin team can jump from a report to edit its week.
     final isAdmin = ref.watch(canEditProvider);
     final theme = Theme.of(context);
-    final ranged = _period != ReportPeriod.day && report.days.isNotEmpty;
-    final yearly = _period == ReportPeriod.year;
+    final oneDay =
+        _period == ReportPeriod.day ||
+        (_period == ReportPeriod.custom && _customDays == 1);
+    final ranged = !oneDay && report.days.isNotEmpty;
+    // A year, or custom dates over two months: by month rather than day.
+    final yearly =
+        _period == ReportPeriod.year ||
+        (_period == ReportPeriod.custom && _customDays > 63);
     final prior = previous.days.isEmpty ? null : previous;
 
     // Only the parts this person may see.
@@ -236,6 +334,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
     final views = [
       _View.details,
       if (allowed.contains(AppTab.applications)) _View.applications,
+      if (allowed.contains(AppTab.students)) _View.students,
       if (ref.watch(seesRevenueProvider)) _View.revenue,
       _View.trends,
       if (ref.watch(aiSummaryAccessProvider.select(summaryAccessGranted)))
@@ -283,11 +382,22 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
           label: _label,
           isCurrent: _isCurrent,
           lastUpdated: report.lastUpdated,
-          onPeriod: (p) => setState(() => _period = p),
+          onPeriod: (p) => p == ReportPeriod.custom
+              ? _pickCustom()
+              : setState(() => _period = p),
+          onPickCustom: _pickCustom,
           vsLastYear: _vsLastYear,
           onVsLastYear: (v) => setState(() => _vsLastYear = v),
           onStep: _step,
-          onToday: () => setState(() => _anchor = _lastWeekday(DateTime.now())),
+          onToday: () => setState(() {
+            _anchor = _lastWeekday(DateTime.now());
+            // Custom dates move to end today, keeping their length.
+            if (_period == ReportPeriod.custom) {
+              final now = DateTime.now();
+              final t = DateTime(now.year, now.month, now.day);
+              _custom = (DateTime(t.year, t.month, t.day - _customDays + 1), t);
+            }
+          }),
           editWeekId:
               isAdmin &&
                   view == _View.details &&
@@ -310,7 +420,12 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                     tabs,
                     const SizedBox(height: 16),
                     if (periodic) ...[toolbar, const SizedBox(height: 14)],
-                    if (view == _View.trends)
+                    if (view == _View.students)
+                      _StudentsReport(
+                        key: const ValueKey('students-report'),
+                        compact: compact,
+                      )
+                    else if (view == _View.trends)
                       _TrendsView(
                         key: const ValueKey('trends'),
                         compact: compact,
@@ -333,7 +448,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                         previousFrom: _previousRange.$1,
                         previousTo: _previousRange.$2,
                         against: _previousLabel,
-                        period: _period,
+                        period: oneDay ? ReportPeriod.day : _period,
                         compact: compact,
                       )
                     else ...[
@@ -342,7 +457,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                         report: report,
                         previous: prior,
                         against: _previousLabel,
-                        period: _period,
+                        period: oneDay ? ReportPeriod.day : _period,
                         compact: compact,
                       ),
                       if (ranged) ...[
@@ -416,16 +531,19 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                         ),
                       ],
                     ],
-                    const SizedBox(height: 10),
-                    Text(
-                      'Numbers for staff marked off are excluded. The daily '
-                      'average counts working days so far, skipping holidays.',
-                      textAlign: TextAlign.center,
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        fontSize: 10.5,
-                        color: Dt.textFaint(theme),
+                    // About the tracker's numbers: not the students'.
+                    if (view != _View.students) ...[
+                      const SizedBox(height: 10),
+                      Text(
+                        'Numbers for staff marked off are excluded. The daily '
+                        'average counts working days so far, skipping holidays.',
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          fontSize: 10.5,
+                          color: Dt.textFaint(theme),
+                        ),
                       ),
-                    ),
+                    ],
                   ],
                 ),
               ),
@@ -446,6 +564,7 @@ class _Toolbar extends ConsumerWidget {
     required this.isCurrent,
     required this.lastUpdated,
     required this.onPeriod,
+    required this.onPickCustom,
     required this.vsLastYear,
     required this.onVsLastYear,
     required this.onStep,
@@ -475,6 +594,9 @@ class _Toolbar extends ConsumerWidget {
   final bool isCurrent;
   final DateTime? lastUpdated;
   final ValueChanged<ReportPeriod> onPeriod;
+
+  /// Opens the date picker for a custom period.
+  final VoidCallback onPickCustom;
   final ValueChanged<int> onStep;
   final VoidCallback onToday;
 
@@ -489,13 +611,24 @@ class _Toolbar extends ConsumerWidget {
       ReportPeriod.week => 'week',
       ReportPeriod.month => 'month',
       ReportPeriod.year => 'year',
+      ReportPeriod.custom => 'period',
     };
+    final phone = MediaQuery.sizeOf(context).width < 600;
     final segments = SegmentedButton<ReportPeriod>(
-      segments: const [
-        ButtonSegment(value: ReportPeriod.day, label: Text('Day')),
-        ButtonSegment(value: ReportPeriod.week, label: Text('Week')),
-        ButtonSegment(value: ReportPeriod.month, label: Text('Month')),
-        ButtonSegment(value: ReportPeriod.year, label: Text('Year')),
+      key: const ValueKey('reports-period'),
+      segments: [
+        const ButtonSegment(value: ReportPeriod.day, label: Text('Day')),
+        const ButtonSegment(value: ReportPeriod.week, label: Text('Week')),
+        const ButtonSegment(value: ReportPeriod.month, label: Text('Month')),
+        const ButtonSegment(value: ReportPeriod.year, label: Text('Year')),
+        // Phones: an icon, so five segments still fit.
+        ButtonSegment(
+          value: ReportPeriod.custom,
+          tooltip: 'Choose dates',
+          label: phone
+              ? const Icon(Icons.date_range, size: 18)
+              : const Text('Custom'),
+        ),
       ],
       selected: {period},
       showSelectedIcon: false,
@@ -506,6 +639,7 @@ class _Toolbar extends ConsumerWidget {
       style: MediaQuery.sizeOf(context).width < 600 ? Dt.phoneSegments : null,
       onSelectionChanged: (s) => onPeriod(s.first),
     );
+    final custom = period == ReportPeriod.custom;
     final navigator = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -515,14 +649,41 @@ class _Toolbar extends ConsumerWidget {
           onPressed: () => onStep(-1),
           icon: const Icon(Icons.chevron_left, size: 18),
         ),
-        // The arrows either side of what they change.
+        // The arrows either side of what they change. Custom dates: tap
+        // them to choose others.
         Flexible(
-          child: Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: theme.textTheme.titleSmall?.copyWith(
-              fontWeight: FontWeight.w600,
+          child: InkWell(
+            key: const ValueKey('reports-custom-dates'),
+            onTap: custom ? onPickCustom : null,
+            borderRadius: BorderRadius.circular(Dt.rSm),
+            child: Padding(
+              padding: EdgeInsets.symmetric(
+                horizontal: custom ? 4 : 0,
+                vertical: 4,
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Flexible(
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  if (custom) ...[
+                    const SizedBox(width: 4),
+                    Icon(
+                      Icons.edit_calendar_outlined,
+                      size: 16,
+                      color: Dt.textMuted(theme),
+                    ),
+                  ],
+                ],
+              ),
             ),
           ),
         ),
@@ -935,6 +1096,7 @@ class _Empty extends ConsumerWidget {
       ReportPeriod.week => 'this week',
       ReportPeriod.month => 'this month',
       ReportPeriod.year => 'this year',
+      ReportPeriod.custom => 'these dates',
     };
     final canEdit = ref.watch(canEditProvider);
     return PanelEmpty(
@@ -961,6 +1123,7 @@ class _Empty extends ConsumerWidget {
 /// and right-aligned numbers.
 class _Row extends StatelessWidget {
   const _Row({
+    super.key,
     required this.cells,
     required this.widths,
     this.header = false,

@@ -69,7 +69,7 @@ class _ValueBars extends StatelessWidget {
           children: [
             for (final b in bars)
               Expanded(
-                child: Tooltip(
+                child: ChartTip(
                   message: b.tooltip,
                   child: Padding(
                     padding: EdgeInsets.symmetric(horizontal: dense ? 1 : 4),
@@ -714,7 +714,10 @@ class _RevenueReport extends ConsumerWidget {
 
     final buckets = _buckets(from, to);
     final chart = _Panel(
-      title: period == ReportPeriod.year ? 'Money by month' : 'Money by day',
+      // By month over a year, or custom dates over two months.
+      title: buckets.any((b) => !_sameDay(b.$1, b.$2))
+          ? 'Money by month'
+          : 'Money by day',
       icon: Icons.bar_chart,
       child: _ValueBars(
         key: const ValueKey('revenue-chart'),

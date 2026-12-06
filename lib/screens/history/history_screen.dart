@@ -11,6 +11,7 @@ import '../../widgets/undo_snack.dart';
 import '../../widgets/week_label.dart';
 import '../weekly_tracker/new_week_dialog.dart';
 import '../../services/search_text.dart';
+import '../../widgets/chart_tip.dart';
 
 /// Every recorded week, grouped by month, searchable, with Open and Delete.
 /// Same panel style as the dashboard and Reports.
@@ -748,7 +749,7 @@ class _DayBars extends StatelessWidget {
       children: [
         for (final d in days)
           Expanded(
-            child: Tooltip(
+            child: ChartTip(
               message:
                   '${DateFormat('EEE d MMM').format(d.date)}: '
                   '${d.newClients + d.existing} '

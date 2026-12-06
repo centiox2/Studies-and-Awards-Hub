@@ -12,6 +12,7 @@ import '../../widgets/card_board.dart';
 import '../../widgets/clarity.dart';
 import '../../widgets/panels.dart';
 import 'application_parts.dart';
+import '../../widgets/chart_tip.dart';
 import 'applications_screen.dart'
     show ApplicationUpdateRow, showApplicationDetails;
 
@@ -546,7 +547,7 @@ class ApplicationsQuickView extends ConsumerWidget {
         child: Column(
           children: [
             for (final p in people)
-              Tooltip(
+              ChartTip(
                 message: _stageSummary(byAssignee[p]!),
                 child: InkWell(
                   key: ValueKey('handling-$p'),
@@ -780,50 +781,55 @@ class ApplicationsQuickView extends ConsumerWidget {
               InkWell(
                 key: ValueKey('stage-$s'),
                 onTap: () => onShowAll(status: s),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(vertical: 10),
-                  decoration: BoxDecoration(
-                    border: i == stages.length - 1
-                        ? null
-                        : Border(
-                            bottom: BorderSide(
-                              color: context.clarity.borderSubtle,
+                child: ChartTip(
+                  message:
+                      '$s: ${stageCounts[s]} in progress '
+                      '(${(stageCounts[s]! * 100 / inProgress.length).round()}%)',
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(vertical: 10),
+                    decoration: BoxDecoration(
+                      border: i == stages.length - 1
+                          ? null
+                          : Border(
+                              bottom: BorderSide(
+                                color: context.clarity.borderSubtle,
+                              ),
+                            ),
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          flex: 5,
+                          child: Text(
+                            s,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.bodyMedium,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          flex: 3,
+                          child: ExcludeSemantics(
+                            child: LinearProgressIndicator(
+                              value: stageCounts[s]! / maxStage,
+                              minHeight: 6,
+                              backgroundColor: context.clarity.track,
+                              color: context.clarity.seriesExisting,
+                              borderRadius: BorderRadius.circular(3),
                             ),
                           ),
-                  ),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        flex: 5,
-                        child: Text(
-                          s,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.bodyMedium,
                         ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        flex: 3,
-                        child: ExcludeSemantics(
-                          child: LinearProgressIndicator(
-                            value: stageCounts[s]! / maxStage,
-                            minHeight: 6,
-                            backgroundColor: context.clarity.track,
-                            color: context.clarity.seriesExisting,
-                            borderRadius: BorderRadius.circular(3),
+                        SizedBox(
+                          width: 44,
+                          child: Text(
+                            '${stageCounts[s]}',
+                            textAlign: TextAlign.right,
+                            style: Dt.tab(theme.textTheme.labelLarge!),
                           ),
                         ),
-                      ),
-                      SizedBox(
-                        width: 44,
-                        child: Text(
-                          '${stageCounts[s]}',
-                          textAlign: TextAlign.right,
-                          style: Dt.tab(theme.textTheme.labelLarge!),
-                        ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -1251,7 +1257,7 @@ class MonthlyByAssignee extends StatelessWidget {
                 children: [
                   for (var i = 0; i < months.length; i++)
                     Expanded(
-                      child: Tooltip(
+                      child: ChartTip(
                         message: [
                           '${DateFormat('MMMM y').format(months[i])}: '
                               '${perMonth[i].length} $what',

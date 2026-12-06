@@ -19,7 +19,12 @@ class AirtableStatus {
     this.slowAt = 700,
     this.stopAt = 850,
     this.manualStopAt = 980,
+    this.students,
   });
+
+  /// Student tracker's own sync (the admin sees it; null for others or an
+  /// older online database).
+  final StudentSyncHealth? students;
 
   final bool enabled;
   final DateTime? lastOkAt;
@@ -64,7 +69,45 @@ class AirtableStatus {
     slowAt: (j['slow_at'] as num?)?.toInt() ?? 700,
     stopAt: (j['stop_at'] as num?)?.toInt() ?? 850,
     manualStopAt: (j['manual_stop_at'] as num?)?.toInt() ?? 980,
+    students: j['students'] is Map
+        ? StudentSyncHealth.fromJson(
+            (j['students'] as Map).cast<String, Object?>(),
+          )
+        : null,
   );
+}
+
+/// How Student tracker's Airtable sync is doing.
+class StudentSyncHealth {
+  const StudentSyncHealth({
+    this.lastOkAt,
+    this.lastFullAt,
+    this.lastError,
+    this.lastErrorAt,
+    this.count = 0,
+  });
+
+  final DateTime? lastOkAt;
+  final DateTime? lastFullAt;
+  final String? lastError;
+  final DateTime? lastErrorAt;
+
+  /// Students stored online.
+  final int count;
+
+  bool get failing =>
+      lastError != null &&
+      (lastOkAt == null ||
+          (lastErrorAt != null && lastErrorAt!.isAfter(lastOkAt!)));
+
+  static StudentSyncHealth fromJson(Map<String, Object?> j) =>
+      StudentSyncHealth(
+        lastOkAt: AirtableStatus._time(j['last_ok_at']),
+        lastFullAt: AirtableStatus._time(j['last_full_at']),
+        lastError: j['last_error'] as String?,
+        lastErrorAt: AirtableStatus._time(j['last_error_at']),
+        count: (j['count'] as num?)?.toInt() ?? 0,
+      );
 }
 
 /// What one sync did.

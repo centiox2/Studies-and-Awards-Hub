@@ -4,10 +4,12 @@ import 'package:intl/intl.dart';
 
 import '../../design/app_theme.dart';
 import '../../services/airtable_sync_service.dart';
+import '../../services/students_service.dart' show describeStudentsError;
 import '../../widgets/panels.dart';
 
-/// Settings › Airtable (admins): when the Applications Tracker was last read,
-/// and how many of this month's Airtable API calls are used.
+/// Settings › Airtable (admins): the sync's health in one place: when
+/// Applications and Student tracker were last read, any problem, and how
+/// many of this month's Airtable API calls (shared by both) are used.
 class AirtableSection extends ConsumerStatefulWidget {
   const AirtableSection({super.key});
 
@@ -57,6 +59,61 @@ class _AirtableSectionState extends ConsumerState<AirtableSection> {
     );
     final async = ref.watch(airtableStatusProvider);
     final s = async.value;
+    Widget health(
+      String what,
+      String key, {
+      required bool failing,
+      required DateTime? ok,
+      required DateTime? full,
+      required String extra,
+      String? error,
+      DateTime? errorAt,
+    }) => Container(
+      key: ValueKey('airtable-health-$key'),
+      margin: const EdgeInsets.only(top: 8),
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+      decoration: BoxDecoration(
+        border: Border.all(
+          color: failing ? theme.colorScheme.error : theme.colorScheme.outline,
+        ),
+        borderRadius: BorderRadius.circular(Dt.rMd),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Icon(
+                failing ? Icons.error_outline : Icons.check_circle_outline,
+                size: 18,
+                color: failing
+                    ? theme.colorScheme.error
+                    : context.clarity.positiveFg,
+              ),
+              const SizedBox(width: 8),
+              Expanded(child: Text(what, style: theme.textTheme.titleSmall)),
+              Text(failing ? 'Failing' : 'Working', style: muted),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Last good read: ${_when(ok)} · Last full read: ${_when(full)}'
+            '${extra.isEmpty ? '' : ' · $extra'}',
+            style: muted,
+          ),
+          if (failing && error != null) ...[
+            const SizedBox(height: 4),
+            Text(
+              'Last try (${_when(errorAt)}): $error',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.error,
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+
     return AppPanel(
       title: 'Airtable',
       icon: Icons.sync_alt,
@@ -64,7 +121,7 @@ class _AirtableSectionState extends ConsumerState<AirtableSection> {
           ? null
           : !s.enabled
           ? 'Off'
-          : s.failing
+          : s.failing || (s.students?.failing ?? false)
           ? 'Failing'
           : '${s.callsThisMonth} of ${s.limit} calls',
       child: Padding(
@@ -73,14 +130,14 @@ class _AirtableSectionState extends ConsumerState<AirtableSection> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              'Applications come straight from the Airtable Applications '
-              'Tracker: what changed every 30 minutes on weekdays (8 am to '
-              '6:30 pm) and hourly on Saturdays (8 am to 6 pm), and '
+              'Applications and Student tracker both read from Airtable. '
+              'Applications: what changed every 30 minutes on weekdays (8 am '
+              'to 6:30 pm) and hourly on Saturdays (8 am to 6 pm), and '
               'everything every night at 2 am. '
-              'Airtable’s free plan allows ${s?.limit ?? 1000} API calls a '
-              'month; above ${s?.slowAt ?? 700} it reads once an hour, and '
-              'above ${s?.stopAt ?? 850} it waits for next month (the CSV '
-              'upload still works).',
+              'Both share Airtable’s free plan of ${s?.limit ?? 1000} API '
+              'calls a month; above ${s?.slowAt ?? 700} Applications reads '
+              'once an hour, and above ${s?.stopAt ?? 850} it waits for next '
+              'month (the CSV upload still works).',
               style: muted,
             ),
             const SizedBox(height: 12),
@@ -123,22 +180,32 @@ class _AirtableSectionState extends ConsumerState<AirtableSection> {
                     : ''}.',
                 style: theme.textTheme.bodySmall,
               ),
-              const SizedBox(height: 10),
-              Text(
-                'Last synced: ${_when(s.lastOkAt)} · Last full read: '
-                '${_when(s.lastFullAt)}',
-                style: muted,
+              const SizedBox(height: 4),
+              health(
+                'Applications',
+                'applications',
+                failing: s.failing,
+                ok: s.lastOkAt,
+                full: s.lastFullAt,
+                extra: '',
+                error: s.lastError == null
+                    ? null
+                    : describeAirtableError(s.lastError!),
+                errorAt: s.lastErrorAt,
               ),
-              if (s.failing) ...[
-                const SizedBox(height: 8),
-                Text(
-                  'Last try (${_when(s.lastErrorAt)}): '
-                  '${describeAirtableError(s.lastError!)}',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.error,
-                  ),
+              if (s.students case final st?)
+                health(
+                  'Student tracker',
+                  'students',
+                  failing: st.failing,
+                  ok: st.lastOkAt,
+                  full: st.lastFullAt,
+                  extra: '${st.count} students',
+                  error: st.lastError == null
+                      ? null
+                      : describeStudentsError(st.lastError!),
+                  errorAt: st.lastErrorAt,
                 ),
-              ],
               const SizedBox(height: 12),
               Align(
                 alignment: Alignment.centerLeft,

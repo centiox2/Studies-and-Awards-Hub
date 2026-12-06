@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 
 import '../design/app_theme.dart';
 import 'motion.dart';
+import 'chart_tip.dart';
 
 /// A card's look: the usual surface, or the gold-tinted notice used for
 /// AI output and insights.
@@ -287,9 +288,8 @@ class StackedDayChart extends StatelessWidget {
                 '${d.newClients} new · ${d.existingClients} existing'
                 '${d.offCount > 0 ? '\n${d.offCount} staff off' : ''}';
       return Expanded(
-        child: Tooltip(
+        child: ChartTip(
           message: tip,
-          waitDuration: const Duration(milliseconds: 150),
           child: LayoutBuilder(
             builder: (context, box) {
               final barW = (box.maxWidth * (dense ? 0.64 : 0.56)).clamp(

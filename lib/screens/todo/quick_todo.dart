@@ -9,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../design/app_theme.dart';
 import '../../services/todo_service.dart';
 import '../../state/app_state.dart';
+import '../settings/notifications_section.dart' show todoRemindersOn;
 import '../../state/app_visibility.dart';
 import '../../state/mobile_navigation.dart';
 import 'todo_editor.dart' show todoDayLabel;
@@ -21,19 +22,32 @@ Future<void> showQuickTodo(
   String title = '',
   String? clientKey,
   String? clientName,
+  String notes = '',
 }) async {
   final ref = ProviderScope.containerOf(context, listen: false);
   if (!ref.read(availableAppTabsProvider).contains(AppTab.todo)) return;
   await showAppDialog<void>(
     context: context,
-    builder: (_) =>
-        _QuickTodo(title: title, clientKey: clientKey, clientName: clientName),
+    builder: (_) => _QuickTodo(
+      title: title,
+      clientKey: clientKey,
+      clientName: clientName,
+      notes: notes,
+    ),
   );
 }
 
 class _QuickTodo extends ConsumerStatefulWidget {
-  const _QuickTodo({required this.title, this.clientKey, this.clientName});
+  const _QuickTodo({
+    required this.title,
+    this.clientKey,
+    this.clientName,
+    this.notes = '',
+  });
   final String title;
+
+  /// Kept with the to-do (an article's link, say).
+  final String notes;
   final String? clientKey;
   final String? clientName;
 
@@ -74,6 +88,7 @@ class _QuickTodoState extends ConsumerState<_QuickTodo> {
         repeat: d.repeat,
         clientKey: widget.clientKey,
         clientName: widget.clientName,
+        notes: widget.notes,
       ),
     );
     final messenger = ScaffoldMessenger.of(context);
@@ -218,6 +233,8 @@ class TodoReminder {
   /// A to-do with a time: a message when that time comes (once).
   Future<void> _checkDue() async {
     if (!ref.read(availableAppTabsProvider).contains(AppTab.todo)) return;
+    // Switched off in Settings › Your account › Notifications.
+    if (!todoRemindersOn(ref.read(uiPrefProvider))) return;
     // Minimised: kept until the window is back, so it isn't missed.
     if (!ref.read(appVisibleProvider)) return;
     final user = ref.read(currentUserProvider)?.id;

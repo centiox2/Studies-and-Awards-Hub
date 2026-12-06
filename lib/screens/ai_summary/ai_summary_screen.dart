@@ -14,6 +14,7 @@ import '../../state/app_state.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/panels.dart';
 import '../../widgets/kept_pages.dart';
+import 'ask_dialog.dart';
 import 'report_document.dart';
 import 'template_report_document.dart';
 
@@ -213,6 +214,10 @@ class _AiSummaryScreenState extends ConsumerState<AiSummaryScreen> {
         ? savedTemplate
         : null;
     final cutoff = _stamp(row?['cutoff_at']);
+    // Asking about the data: admins and managers, once it's switched on.
+    final canAsk =
+        data?['full_access'] == true &&
+        ref.watch(aiAskProvider).value?['enabled'] == true;
     final fallback = switch ((data, row, template)) {
       (null, _, _) =>
         state.isLoading
@@ -249,6 +254,7 @@ class _AiSummaryScreenState extends ConsumerState<AiSummaryScreen> {
             : () => ref.invalidate(aiSummariesProvider),
         refreshing: state.isLoading,
         refreshFailed: state.hasError && data != null,
+        canAsk: canAsk,
       ),
       fallback: fallback,
       brief: content?['brief'] is String ? content!['brief'] as String : null,
@@ -287,6 +293,7 @@ class _ReportHeader extends StatelessWidget {
     this.onRefresh,
     this.refreshing = false,
     this.refreshFailed = false,
+    this.canAsk = false,
   });
 
   final Map<String, dynamic>? data;
@@ -298,6 +305,7 @@ class _ReportHeader extends StatelessWidget {
   final VoidCallback? onRefresh;
   final bool refreshing;
   final bool refreshFailed;
+  final bool canAsk;
 
   @override
   Widget build(BuildContext context) {
@@ -421,10 +429,11 @@ class _ReportHeader extends StatelessWidget {
                 ),
               ),
             ],
+            if (canAsk) const AiAskButton(),
             if (canGenerate) AiGenerateReportButton(data: reportState!),
           ],
         );
-        final hasControls = dates.isNotEmpty || canGenerate;
+        final hasControls = dates.isNotEmpty || canGenerate || canAsk;
         if (hasControls && wide) {
           return Row(
             crossAxisAlignment: CrossAxisAlignment.center,
