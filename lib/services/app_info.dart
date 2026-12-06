@@ -7,7 +7,7 @@ import 'package:flutter/foundation.dart'
 /// pubspec.yaml (a test checks), so Settings, the "What's new" window and
 /// the installers all say the same.
 abstract final class AppInfo {
-  static const version = '2.3.0';
+  static const version = '2.4.0';
 
   /// Show "What's new" after an update (the real app only; tests leave it
   /// off so it never covers the screen under test).
@@ -39,6 +39,12 @@ abstract final class AppInfo {
 
   /// Newest first.
   static const releases = <Release>[
+    Release('2.4.0', 'December 2026', [
+      'Daily reports is all boards now. My board: To do, In review and Approved; tap the circle on a card to mark it done, or drag it.',
+      'Team board, for whoever reviews: To do, Blocked, Needs review and Approved, with each card saying whose it is. Approve or Return on the card, drag it, or Approve all.',
+      'Sent for review and To review are gone; their work is on the boards. Filters stay while you switch tabs, and the top says who has reported today.',
+      'Long columns show 15 cards with Show more; on a phone the columns stack, Needs review first and Approved folded.',
+    ]),
     Release('2.3.0', 'December 2026', [
       'Smoother motion everywhere: dialogs, pages, cards and menus ease in, dragged cards lift, and loading shows a soft placeholder instead of a spinner.',
       'Faster: a year’s report opens in about a tenth of the time, and History, Revenue and the Overview load quicker.',
