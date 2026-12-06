@@ -126,7 +126,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
 
   static DateTime _dateOnly(DateTime d) => DateTime(d.year, d.month, d.day);
 
-  late final _todoReminder = TodoReminder(ref, (text, onSend) {
+  late final _todoReminder = TodoReminder(ref, (text, action, onAction) {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -134,7 +134,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
         content: Text(text),
         duration: const Duration(seconds: 15),
         persist: false,
-        action: SnackBarAction(label: 'Review', onPressed: onSend),
+        action: SnackBarAction(label: action, onPressed: onAction),
       ),
     );
   });

@@ -11,9 +11,9 @@ import '../../state/app_state.dart';
 import '../../widgets/clarity.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/kept_pages.dart';
-import '../applications/applications_screen.dart' show showApplicationDetails;
 import '../daily_reports/report_editor.dart' show reportSnack;
 import '../daily_reports/add_box.dart' show LinesFormatter;
+import 'todo_client.dart';
 import 'todo_editor.dart';
 import 'todo_row.dart';
 import 'todo_send.dart';
@@ -52,6 +52,14 @@ class _TodoScreenState extends ConsumerState<TodoScreen> {
   final _selected = <String>{};
   bool _selecting = false;
   String? _cursor;
+
+  /// Wide screens: the item open beside the list.
+  String? _open;
+  var _pane = GlobalKey<TodoEditorState>();
+  bool _wide = false;
+
+  /// The list and an item's details side by side from this width.
+  static const twoPaneWidth = 1100.0;
 
   @override
   void initState() {
@@ -261,19 +269,31 @@ class _TodoScreenState extends ConsumerState<TodoScreen> {
     );
   }
 
-  void _openClient(TodoItem t) {
-    final app = ref
-        .read(applicationRepositoryProvider)
-        .all()
-        .where((a) => a.key == t.clientKey)
-        .firstOrNull;
-    if (app == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('${t.clientName} isn’t in Applications now.')),
-      );
+  void _openClient(TodoItem t) => openTodoClient(context, ref, t);
+
+  /// Opens [t]: beside the list on a wide screen (what was being changed
+  /// in the one open before is saved first), otherwise in a dialog.
+  void _openItem(TodoItem t) {
+    if (!_wide) {
+      setState(() => _cursor = t.key);
+      showTodoEditor(context, ref, t);
       return;
     }
-    showApplicationDetails(context, ref, app);
+    if (_open == t.key) return;
+    if (_open != null && !(_pane.currentState?.saveIfChanged() ?? true)) {
+      return;
+    }
+    setState(() {
+      _open = t.key;
+      _cursor = t.key;
+      // A fresh editor for each item.
+      _pane = GlobalKey<TodoEditorState>();
+    });
+  }
+
+  void _closePane() {
+    setState(() => _open = null);
+    _pageFocus.requestFocus();
   }
 
   Future<void> _giveOne(TodoItem t) => giveTodo(context, ref, t);
@@ -281,7 +301,7 @@ class _TodoScreenState extends ConsumerState<TodoScreen> {
   void _act(TodoItem t, TodoAction a) {
     switch (a) {
       case TodoAction.edit:
-        showTodoEditor(context, ref, t);
+        _openItem(t);
       case TodoAction.star:
         _list.star(t.key);
       case TodoAction.today:
@@ -345,7 +365,7 @@ class _TodoScreenState extends ConsumerState<TodoScreen> {
       return KeyEventResult.handled;
     }
     if (k == LogicalKeyboardKey.enter || k == LogicalKeyboardKey.keyE) {
-      showTodoEditor(context, ref, t);
+      _openItem(t);
       return KeyEventResult.handled;
     }
     if (k == LogicalKeyboardKey.keyS) {
@@ -405,6 +425,16 @@ class _TodoScreenState extends ConsumerState<TodoScreen> {
             if (!t.team && t.done && !t.sent) t,
         ];
         if (ready.isNotEmpty) _send(ready);
+      });
+    }
+
+    // A to-do's reminder's Open: show that item.
+    if (ref.watch(todoOpenRequestProvider) != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        final key = ref.read(todoOpenRequestProvider.notifier).take();
+        final t = ref.read(todoListProvider).where((x) => x.key == key);
+        if (t.isNotEmpty) _openItem(t.first);
       });
     }
 
@@ -521,8 +551,7 @@ class _TodoScreenState extends ConsumerState<TodoScreen> {
                 : _selected.add(t.key),
           );
         } else {
-          setState(() => _cursor = t.key);
-          showTodoEditor(context, ref, t);
+          _openItem(t);
         }
       },
       onAction: (a) => _act(t, a),
@@ -1240,6 +1269,20 @@ class _TodoScreenState extends ConsumerState<TodoScreen> {
         ),
     ];
 
+    final page = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        syncLine,
+        const SizedBox(height: 10),
+        if (_history)
+          _History(items: all, onOpen: _openItem)
+        else ...[
+          input,
+          ...listView,
+        ],
+      ],
+    );
+
     return Focus(
       focusNode: _pageFocus,
       onKeyEvent: (_, e) => _key(e, visible),
@@ -1248,30 +1291,149 @@ class _TodoScreenState extends ConsumerState<TodoScreen> {
         onTap: () {
           if (!_inputFocus.hasFocus) _pageFocus.requestFocus();
         },
-        child: SingleChildScrollView(
-          padding: EdgeInsets.fromLTRB(pad, 14, pad, 28),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 760),
-              child: Column(
+        child: LayoutBuilder(
+          builder: (context, box) {
+            _wide = box.maxWidth - 2 * pad >= twoPaneWidth;
+            if (!_wide) {
+              _open = null;
+              return SingleChildScrollView(
+                padding: EdgeInsets.fromLTRB(pad, 14, pad, 28),
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 760),
+                    child: page,
+                  ),
+                ),
+              );
+            }
+            final open = all.where((t) => t.key == _open).firstOrNull;
+            if (open == null) _open = null;
+            return Padding(
+              padding: EdgeInsets.fromLTRB(pad, 0, pad, 0),
+              child: Row(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  syncLine,
-                  const SizedBox(height: 10),
-                  if (_history)
-                    _History(
-                      items: all,
-                      onOpen: (t) => showTodoEditor(context, ref, t),
-                    )
-                  else ...[
-                    input,
-                    ...listView,
-                  ],
+                  Expanded(
+                    child: SingleChildScrollView(
+                      key: const ValueKey('todo-list-pane'),
+                      padding: const EdgeInsets.fromLTRB(0, 14, 4, 28),
+                      child: Align(
+                        alignment: Alignment.topCenter,
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 820),
+                          child: page,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 20),
+                  SizedBox(
+                    width: 440,
+                    child: Padding(
+                      padding: const EdgeInsets.only(top: 14, bottom: 20),
+                      child: open == null
+                          ? Align(
+                              alignment: Alignment.topCenter,
+                              child: _PaneEmpty(items: mine, onOpen: _openItem),
+                            )
+                          : TodoEditor(
+                              key: _pane,
+                              item: open,
+                              onClose: _closePane,
+                            ),
+                    ),
+                  ),
                 ],
               ),
-            ),
-          ),
+            );
+          },
         ),
+      ),
+    );
+  }
+}
+
+/// Beside the list when nothing is open: what has a time today.
+class _PaneEmpty extends StatelessWidget {
+  const _PaneEmpty({required this.items, required this.onOpen});
+  final List<TodoItem> items;
+  final ValueChanged<TodoItem> onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final c = Clarity.of(theme);
+    final muted = theme.textTheme.bodySmall?.copyWith(color: c.textMuted);
+    final today = todoToday();
+    final timed = [
+      for (final t in items)
+        if (!t.done &&
+            !t.archived &&
+            t.dueTime &&
+            t.due != null &&
+            dateOnly(t.due!) == today)
+          t,
+    ]..sort((a, b) => a.due!.compareTo(b.due!));
+    return Container(
+      key: const ValueKey('todo-pane-empty'),
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: c.surface,
+        border: Border.all(color: c.border),
+        borderRadius: BorderRadius.circular(Dt.rMd),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Details', style: theme.textTheme.titleMedium),
+          const SizedBox(height: 6),
+          Text(
+            'Click a to-do to see and change it here: notes, steps, '
+            'deadline, repeat.',
+            style: muted,
+          ),
+          const SizedBox(height: 20),
+          Text('Reminders today', style: theme.textTheme.titleSmall),
+          const SizedBox(height: 6),
+          if (timed.isEmpty)
+            Text(
+              'Nothing with a time today. Give a to-do a time (e.g. '
+              '“Call the embassy 3pm”) and you’ll be reminded then.',
+              style: muted,
+            )
+          else
+            for (final t in timed)
+              InkWell(
+                key: ValueKey('todo-pane-timed-${t.id}'),
+                borderRadius: BorderRadius.circular(Dt.rSm),
+                onTap: () => onOpen(t),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 6),
+                  child: Row(
+                    children: [
+                      SizedBox(
+                        width: 52,
+                        child: Text(
+                          DateFormat('HH:mm').format(t.due!),
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            fontWeight: FontWeight.w600,
+                            color: t.overdue ? theme.colorScheme.error : null,
+                          ),
+                        ),
+                      ),
+                      Expanded(
+                        child: Text(
+                          t.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+        ],
       ),
     );
   }

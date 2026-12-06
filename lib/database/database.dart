@@ -366,6 +366,13 @@ class AppDatabase {
         );
       ''');
 
+      // v14 (2.9.3): who entered each number. The online database writes
+      // the signed-in person's name itself; this copy shows it at once.
+      final countColumns = db.select('PRAGMA table_info(client_counts);');
+      if (!countColumns.any((c) => c['name'] == 'updated_by')) {
+        db.execute('ALTER TABLE client_counts ADD COLUMN updated_by TEXT;');
+      }
+
       _createSyncTables(db);
 
       db.execute('''
@@ -573,6 +580,7 @@ class AppDatabase {
       'new_clients',
       'existing_clients',
       'updated_at',
+      'updated_by',
     },
     'staff_day_off': {'id', 'day_id', 'staff_id'},
     'day_notes': {'day_id', 'note', 'updated_at'},

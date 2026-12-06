@@ -21,6 +21,10 @@ import 'future_day_guard.dart';
 import 'new_week_dialog.dart';
 import 'time_off_dialog.dart';
 
+/// "Now" for the tracker's today column (tests set it).
+@visibleForTesting
+DateTime Function() trackerClock = DateTime.now;
+
 class WeeklyTrackerScreen extends ConsumerStatefulWidget {
   const WeeklyTrackerScreen({super.key, this.initialWeekId});
 
@@ -141,7 +145,7 @@ class _EditorialBoardState extends ConsumerState<_EditorialBoard> {
     required double fieldHeight,
     required double fieldFontSize,
   }) {
-    final now = DateTime.now();
+    final now = trackerClock();
     final sig = StringBuffer()
       ..write(staff.staffName)
       ..write('|${data.week.id}|${ref.read(showZerosProvider)}')
@@ -151,7 +155,8 @@ class _EditorialBoardState extends ConsumerState<_EditorialBoard> {
       final c = d.countFor(staff.staffId);
       sig.write(
         '|${d.day.id}:${c.newClients}:${c.existingClients}'
-        ':${d.isOff(staff.staffId)}:${d.isHoliday}',
+        ':${d.isOff(staff.staffId)}:${d.isHoliday}:${c.updatedBy}'
+        ':${c.id == 0 ? '' : c.updatedAt.millisecondsSinceEpoch ~/ 60000}',
       );
     }
     final key = sig.toString();
@@ -179,7 +184,7 @@ class _EditorialBoardState extends ConsumerState<_EditorialBoard> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final days = widget.data.days;
-      final now = DateTime.now();
+      final now = trackerClock();
       final todayIndex = days.indexWhere((d) => _sameDay(d.day.date, now));
       if (todayIndex < 0) return;
       final today = days[todayIndex];
@@ -202,7 +207,7 @@ class _EditorialBoardState extends ConsumerState<_EditorialBoard> {
   Widget build(BuildContext context) {
     final data = widget.data;
     final theme = Theme.of(context);
-    final now = DateTime.now();
+    final now = trackerClock();
     // Rows are cached; rebuild them when zeros are shown or hidden.
     ref.watch(showZerosProvider);
 
@@ -644,6 +649,15 @@ const double _totalWidth = 72;
 const double _footerHeight = 54;
 
 /// The accent's soft tint behind today's column (Clarity).
+/// "Entered by Tina · Mon 16 Nov, 14:03" for a cell's hover ('' when
+/// nothing was entered).
+String countEditedLabel(ClientCount count) {
+  if (count.id == 0) return '';
+  final at = DateFormat('EEE d MMM, HH:mm').format(count.updatedAt);
+  final by = count.updatedBy;
+  return by == null || by.isEmpty ? 'Last changed $at' : 'Entered by $by · $at';
+}
+
 Color _todayTint(ThemeData theme) =>
     Clarity.of(theme).accentSoft
         .withValues(alpha: theme.brightness == Brightness.dark ? 0.10 : 0.7);
@@ -691,7 +705,7 @@ class _BoardTable extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final data = this.data;
     final theme = Theme.of(context);
-    final now = DateTime.now();
+    final now = trackerClock();
     final staffRows = data.days.isEmpty
         ? const <NamedClientCount>[]
         : data.days.first.rows;
@@ -720,13 +734,22 @@ class _BoardTable extends ConsumerWidget {
           ],
         ),
       );
+      final emptyToday = isToday
+          ? d.rows.where((r) => !d.isOff(r.staffId) && r.total == 0).length
+          : 0;
       return Expanded(
         child: Container(
+          key: isToday ? const ValueKey('tracker-today-column') : null,
           decoration: BoxDecoration(
-            border: Border(left: border),
+            border: Border(
+              left: border,
+              top: isToday
+                  ? BorderSide(color: context.clarity.accent, width: 3)
+                  : BorderSide.none,
+            ),
             color: isToday ? _todayTint(theme) : null,
           ),
-          padding: const EdgeInsets.fromLTRB(4, 5, 4, 8),
+          padding: EdgeInsets.fromLTRB(4, isToday ? 2 : 5, 4, 8),
           child: Column(
             children: [
               _DayOffButton(
@@ -754,13 +777,46 @@ class _BoardTable extends ConsumerWidget {
                     ),
                     if (isToday) ...[
                       const SizedBox(width: 6),
-                      Text(
-                        'Today',
-                        style: theme.textTheme.labelMedium?.copyWith(
-                          fontWeight: FontWeight.w500,
-                          color: context.clarity.accent,
+                      // Narrow columns: "Today" gives way first (the
+                      // column is tinted and marked on top anyway).
+                      Flexible(
+                        child: Text(
+                          'Today',
+                          maxLines: 1,
+                          overflow: TextOverflow.clip,
+                          softWrap: false,
+                          style: theme.textTheme.labelMedium?.copyWith(
+                            fontWeight: FontWeight.w500,
+                            color: context.clarity.accent,
+                          ),
                         ),
                       ),
+                      if (emptyToday > 0) ...[
+                        const SizedBox(width: 5),
+                        Tooltip(
+                          message:
+                              '$emptyToday ${emptyToday == 1 ? 'person has' : 'people have'} '
+                              'nothing entered yet today (marked in yellow)',
+                          child: Container(
+                            key: const ValueKey('tracker-today-empty'),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 5,
+                              vertical: 1,
+                            ),
+                            decoration: BoxDecoration(
+                              color: context.clarity.warningBg,
+                              borderRadius: BorderRadius.circular(Dt.rSm),
+                            ),
+                            child: Text(
+                              '$emptyToday',
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                fontWeight: FontWeight.w700,
+                                color: context.clarity.warningFg,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
                     ],
                     const SizedBox(width: 6),
                     _DayOffStatus(day: d, note: data.notes[d.day.id]),
@@ -1000,13 +1056,48 @@ class _BoardStaffRow extends ConsumerWidget {
   final double fieldHeight;
   final double fieldFontSize;
 
+  /// One day's pair of boxes: today's column tinted, today's still empty
+  /// in yellow, and who entered the numbers on hover.
+  Widget _cellShell(
+    BuildContext context, {
+    required DayWithCounts day,
+    required ClientCount count,
+    required bool isToday,
+    required BorderSide border,
+    required Widget child,
+  }) {
+    final theme = Theme.of(context);
+    final empty = isToday && count.total == 0;
+    final c = context.clarity;
+    return Tooltip(
+      message: empty ? 'Nothing entered yet today' : countEditedLabel(count),
+      waitDuration: const Duration(milliseconds: 600),
+      child: Container(
+        key: empty ? ValueKey('tracker-empty-${count.staffId}') : null,
+        decoration: BoxDecoration(
+          border: Border(left: border),
+          color: empty
+              ? c.warningBg.withValues(
+                  alpha: theme.brightness == Brightness.dark ? 0.35 : 0.8,
+                )
+              : isToday
+              ? _todayTint(theme)
+              : null,
+        ),
+        padding: const EdgeInsets.symmetric(horizontal: 6),
+        alignment: Alignment.center,
+        child: child,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final actions = ref.read(appActionsProvider);
     final theme = Theme.of(context);
     final border = BorderSide(color: theme.colorScheme.outline);
     final dark = theme.brightness == Brightness.dark;
-    final now = DateTime.now();
+    final now = trackerClock();
 
     final offDayLabels = <String>[
       for (final d in data.days)
@@ -1121,15 +1212,12 @@ class _BoardStaffRow extends ConsumerWidget {
                         ),
                       ),
                     )
-                  : Container(
-                      decoration: BoxDecoration(
-                        border: Border(left: border),
-                        color: _sameDay(data.days[i].day.date, now)
-                            ? _todayTint(theme)
-                            : null,
-                      ),
-                      padding: const EdgeInsets.symmetric(horizontal: 6),
-                      alignment: Alignment.center,
+                  : _cellShell(
+                      context,
+                      day: data.days[i],
+                      count: data.days[i].countFor(staff.staffId),
+                      isToday: _sameDay(data.days[i].day.date, now),
+                      border: border,
                       child: Row(
                         children: [
                           for (final isNew in [true, false])
@@ -1649,7 +1737,7 @@ class _MobileWeekViewState extends State<_MobileWeekView> {
       return const Center(child: Text('This week has no days.'));
     }
     final theme = Theme.of(context);
-    final today = DateTime.now();
+    final today = trackerClock();
     final todayEntry = days
         .where((d) => _sameDay(d.day.date, today))
         .toList()
@@ -2115,7 +2203,15 @@ class _MobileStaffRow extends ConsumerWidget {
         ),
       ],
     ];
-    return Padding(
+    final now = trackerClock();
+    final emptyToday = !isOff && row.total == 0 && _sameDay(day.day.date, now);
+    return Container(
+      key: emptyToday ? ValueKey('tracker-empty-${row.staffId}') : null,
+      color: emptyToday
+          ? context.clarity.warningBg.withValues(
+              alpha: theme.brightness == Brightness.dark ? 0.35 : 0.8,
+            )
+          : null,
       padding: const EdgeInsets.fromLTRB(Dt.s16, 8, Dt.s12, 8),
       child: stacked
           ? Column(

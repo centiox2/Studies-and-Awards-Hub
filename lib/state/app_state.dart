@@ -666,6 +666,7 @@ class AppActions {
       staffId: staffId,
       newClients: newClients,
       existingClients: existingClients,
+      by: _ref.read(currentUserProvider)?.fullName,
     );
     _saved('client_count_saved');
   }
@@ -851,6 +852,7 @@ class AppActions {
           staffId: staffId,
           newClients: isNew ? restored : _currentNew(dayId, staffId),
           existingClients: isNew ? _currentExisting(dayId, staffId) : restored,
+          by: _ref.read(currentUserProvider)?.fullName,
         );
     _saved('client_count_undone');
     return restored;
@@ -890,6 +892,7 @@ class AppActions {
           staffId: staffId,
           newClients: isNew ? previous : _currentNew(dayId, staffId),
           existingClients: isNew ? _currentExisting(dayId, staffId) : previous,
+          by: _ref.read(currentUserProvider)?.fullName,
         );
     _saved('client_count_undone');
     return (dayId: dayId, staffId: staffId, isNew: isNew, value: previous);
