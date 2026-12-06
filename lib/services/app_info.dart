@@ -7,7 +7,7 @@ import 'package:flutter/foundation.dart'
 /// pubspec.yaml (a test checks), so Settings, the "What's new" window and
 /// the installers all say the same.
 abstract final class AppInfo {
-  static const version = '2.6.0';
+  static const version = '2.7.0';
 
   /// Show "What's new" after an update (the real app only; tests leave it
   /// off so it never covers the screen under test).
@@ -39,6 +39,12 @@ abstract final class AppInfo {
 
   /// Newest first.
   static const releases = <Release>[
+    Release('2.7.0', 'December 2026', [
+      'New: Student tracker. The students from Airtable’s STUDENT TRACKER, easier to see: search, filter by department, contact person and status, and open a student for their progress dates, checklist and notes.',
+      'My students: everyone sees the students they’re the contact person for, with all their details. Others’ students show their name, status, department and contact person.',
+      'Admins and managers choose which columns everyone sees, who sees every student in full, and which account each Airtable contact name belongs to (Who sees what).',
+      'Read from Airtable at 9 am, 1 pm and 5 pm on weekdays and in full every Monday night, stopping at 650 of the month’s 1000 Airtable calls so Applications always has room.',
+    ]),
     Release('2.6.0', 'December 2026', [
       'Settings is regrouped: Your account and Appearance; People, Business, Connections and Data for admins; and Help. On a computer the list stays beside you as you scroll; on a phone it opens as a menu with a way back.',
       'Search settings: type a word like password, backup or target to jump straight to it.',
