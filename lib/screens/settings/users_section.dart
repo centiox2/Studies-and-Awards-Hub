@@ -356,6 +356,45 @@ class _UsersSectionState extends ConsumerState<UsersSection> {
     await _load();
   }
 
+  /// The admin ticks which suggested links are right; those are saved.
+  Future<void> _reviewStaffLinks(List<(AppUser, Staff)> links) async {
+    final chosen = await showAppDialog<List<(AppUser, Staff)>>(
+      context: context,
+      builder: (_) => _StaffLinksDialog(links: links),
+    );
+    if (chosen == null || chosen.isEmpty || !mounted) return;
+    var saved = 0;
+    for (final (u, s) in chosen) {
+      try {
+        await ref
+            .read(cloudSyncProvider.notifier)
+            .saveUser(
+              id: u.id,
+              username: u.username,
+              fullName: u.fullName,
+              role: u.role,
+              staffId: s.id,
+              active: u.active,
+              departmentId: u.departmentId,
+              reportAccess: u.reportAccess,
+            );
+        saved++;
+      } catch (e) {
+        if (mounted) _snack(describeAccountError(e));
+        break;
+      }
+    }
+    if (!mounted) return;
+    await _load();
+    if (saved > 0) {
+      _snack(
+        saved == 1
+            ? 'Linked 1 account to its tracker name'
+            : 'Linked $saved accounts to their tracker names',
+      );
+    }
+  }
+
   void _snack(String text) =>
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
 
@@ -424,6 +463,42 @@ class _UsersSectionState extends ConsumerState<UsersSection> {
                           onPressed: _setUpSignIn,
                           icon: const Icon(Icons.key_outlined, size: 16),
                           label: const Text('Give them passwords'),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+              ],
+              if (staffLinkSuggestions(users, ref.watch(staffListProvider))
+                  case final links when links.isNotEmpty) ...[
+                DecoratedBox(
+                  key: const ValueKey('users-staff-links'),
+                  decoration: BoxDecoration(
+                    color: theme.colorScheme.surfaceContainerHigh,
+                    borderRadius: BorderRadius.circular(Dt.rMd),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(14, 10, 10, 10),
+                    child: Wrap(
+                      spacing: 12,
+                      runSpacing: 8,
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Text(
+                          links.length == 1
+                              ? '1 account has the same first name as a '
+                                    'Weekly tracker name.'
+                              : '${links.length} accounts have the same first '
+                                    'name as a Weekly tracker name.',
+                          style: theme.textTheme.bodyMedium,
+                        ),
+                        FilledButton.tonalIcon(
+                          key: const ValueKey('users-staff-links-review'),
+                          onPressed: () => _reviewStaffLinks(links),
+                          icon: const Icon(Icons.link, size: 16),
+                          label: const Text('Review and link'),
                         ),
                       ],
                     ),
@@ -1402,6 +1477,105 @@ class _CredentialsList extends StatelessWidget {
           key: const ValueKey('setup-done'),
           onPressed: () => Navigator.pop(context),
           child: const Text('Done'),
+        ),
+      ],
+    );
+  }
+}
+
+/// Accounts not yet linked to a Weekly tracker name, paired with the one
+/// active tracker name that has the same first name ("Tina Wanjiku" and
+/// "Tina"). A first name shared by two accounts or two names is left out:
+/// the admin links those by hand.
+List<(AppUser, Staff)> staffLinkSuggestions(
+  List<AppUser> users,
+  List<Staff> staff,
+) {
+  String first(String name) =>
+      name.trim().split(RegExp(r'\s+')).first.toLowerCase();
+  final linked = {for (final u in users) ?u.staffId};
+  final open = [
+    for (final s in staff)
+      if (s.active && !linked.contains(s.id) && s.name.trim().isNotEmpty) s,
+  ];
+  final unlinked = [
+    for (final u in users)
+      if (u.active && u.staffId == null && u.fullName.trim().isNotEmpty) u,
+  ];
+  final staffBy = <String, List<Staff>>{};
+  for (final s in open) {
+    staffBy.putIfAbsent(first(s.name), () => []).add(s);
+  }
+  final usersBy = <String, List<AppUser>>{};
+  for (final u in unlinked) {
+    usersBy.putIfAbsent(first(u.fullName), () => []).add(u);
+  }
+  return [
+    for (final e in usersBy.entries)
+      if (e.value.length == 1 && staffBy[e.key]?.length == 1)
+        (e.value.single, staffBy[e.key]!.single),
+  ]..sort((a, b) => a.$1.fullName.compareTo(b.$1.fullName));
+}
+
+class _StaffLinksDialog extends StatefulWidget {
+  const _StaffLinksDialog({required this.links});
+  final List<(AppUser, Staff)> links;
+
+  @override
+  State<_StaffLinksDialog> createState() => _StaffLinksDialogState();
+}
+
+class _StaffLinksDialogState extends State<_StaffLinksDialog> {
+  late final _on = {for (final l in widget.links) l.$1.id};
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return AlertDialog(
+      title: const Text('Link accounts to tracker names'),
+      content: SizedBox(
+        width: 480,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'Matched by first name. Untick any that aren’t the same '
+                'person. A linked person sees their own row marked “You” in '
+                'the Weekly tracker, and their own numbers on Overview.',
+                style: theme.textTheme.bodySmall,
+              ),
+              const SizedBox(height: 8),
+              for (final (u, s) in widget.links)
+                CheckboxListTile(
+                  key: ValueKey('staff-link-${u.username}'),
+                  contentPadding: EdgeInsets.zero,
+                  value: _on.contains(u.id),
+                  onChanged: (v) => setState(
+                    () => v == true ? _on.add(u.id) : _on.remove(u.id),
+                  ),
+                  title: Text('${u.fullName} (${u.username})'),
+                  subtitle: Text('Weekly tracker: ${s.name}'),
+                ),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          key: const ValueKey('staff-links-save'),
+          onPressed: _on.isEmpty
+              ? null
+              : () => Navigator.pop(context, [
+                  for (final l in widget.links)
+                    if (_on.contains(l.$1.id)) l,
+                ]),
+          child: Text(_on.length == 1 ? 'Link 1' : 'Link ${_on.length}'),
         ),
       ],
     );

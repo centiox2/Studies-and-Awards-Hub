@@ -354,6 +354,108 @@ class _RevenueScreenState extends ConsumerState<RevenueScreen> {
             ],
           ),
         );
+        // Wide screens: the day's total, what it was for, and the week in
+        // one card beside the list (a card with only the total left most
+        // of the column empty).
+        final byPurpose = <String, int>{};
+        for (final e in entries) {
+          if (e.isRefund) continue;
+          final k = e.purpose.isEmpty ? 'Not set' : e.purpose;
+          byPurpose[k] = (byPurpose[k] ?? 0) + e.amountCents;
+        }
+        final purposeRows = byPurpose.entries.toList()
+          ..sort((a, b) => b.value.compareTo(a.value));
+        final muted = theme.textTheme.bodySmall?.copyWith(
+          color: Dt.textMuted(theme),
+        );
+        final summaryPanel = AppPanel(
+          key: const ValueKey('revenue-summary'),
+          title: isToday
+              ? 'Revenue today'
+              : 'Revenue on ${DateFormat('EEEE d MMM').format(day)}',
+          trailing: entries.isEmpty
+              ? null
+              : '${entries.length} '
+                    '${entries.length == 1 ? 'transaction' : 'transactions'}',
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 4),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    formatMoney(total, currency),
+                    key: const ValueKey('revenue-summary-total'),
+                    maxLines: 1,
+                    style: Dt.tab(theme.textTheme.headlineMedium!)
+                        .copyWith(fontWeight: FontWeight.w700),
+                  ),
+                ),
+              ),
+              if (purposeRows.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 4, 20, 4),
+                  child: Column(
+                    children: [
+                      for (final r in purposeRows.take(5))
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 2),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  r.key,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: muted,
+                                ),
+                              ),
+                              Text(
+                                formatMoney(r.value, currency),
+                                style: Dt.tab(muted!),
+                              ),
+                            ],
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Week of ${DateFormat('d MMM').format(monday)}',
+                        style: theme.textTheme.titleSmall,
+                      ),
+                    ),
+                    Text(
+                      formatMoney(
+                        week.fold<int>(0, (s, d) => s + d.totalCents),
+                        currency,
+                      ),
+                      style: Dt.tab(theme.textTheme.labelMedium!),
+                    ),
+                  ],
+                ),
+              ),
+              _WeekBars(
+                days: week,
+                selected: day,
+                today: today,
+                currency: currency,
+                onSelect: (d) => ref.read(revenueDateProvider.notifier).set(d),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 4, 20, 16),
+                child: monthLine,
+              ),
+            ],
+          ),
+        );
         final dayBody = wide
             ? Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -365,17 +467,7 @@ class _RevenueScreenState extends ConsumerState<RevenueScreen> {
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Expanded(
-                        flex: 2,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            totalCard,
-                            const SizedBox(height: 14),
-                            weekPanel,
-                          ],
-                        ),
-                      ),
+                      Expanded(flex: 2, child: summaryPanel),
                       const SizedBox(width: 14),
                       Expanded(flex: 3, child: transactions),
                     ],
@@ -997,7 +1089,11 @@ class RevenueEntryRow extends StatelessWidget {
     required this.onEdit,
     required this.onDelete,
     this.onPayer,
+    this.showDate = false,
   });
+
+  /// The day as well as the time (lists across days).
+  final bool showDate;
 
   /// Shows every payment from this entry's payer.
   final VoidCallback? onPayer;
@@ -1062,7 +1158,8 @@ class RevenueEntryRow extends StatelessWidget {
                       ),
                       Text(
                         [
-                          DateFormat('HH:mm').format(entry.createdAt),
+                          DateFormat(showDate ? 'd MMM y, HH:mm' : 'HH:mm')
+                              .format(entry.createdAt),
                           if (entry.isRefund) 'Refund',
                           if (entry.purpose.isNotEmpty) entry.purpose,
                         ].join(' · '),

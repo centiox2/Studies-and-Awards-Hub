@@ -290,6 +290,39 @@ class RevenueRepository {
         c,
   };
 
+  /// Payments that share a transaction code (the same M-Pesa message
+  /// added twice), newest group first. Letter O and zero count as the same.
+  List<List<RevenueEntry>> duplicateGroups() {
+    final byCode = <String, List<RevenueEntry>>{};
+    for (final r in _db.raw.select(
+      'SELECT * FROM revenue_entries ORDER BY date, created_at, id;',
+    )) {
+      final e = RevenueEntry.fromRow(r);
+      final code = transactionCodeOf(e.note);
+      if (code == null) continue;
+      byCode.putIfAbsent(code, () => []).add(e);
+    }
+    return [
+      for (final g in byCode.values)
+        if (g.length > 1) g,
+    ]..sort((a, b) => b.last.date.compareTo(a.last.date));
+  }
+
+  /// Payments whose payer or account matches [studentName], newest first:
+  /// by the full name, then by surname only (perhaps a parent).
+  List<(RevenueEntry, PaymentMatch)> paymentsForStudent(String studentName) {
+    final out = <(RevenueEntry, PaymentMatch)>[];
+    for (final r in _db.raw.select(
+      "SELECT * FROM revenue_entries WHERE note <> '' "
+      'ORDER BY date DESC, created_at DESC, id DESC;',
+    )) {
+      final e = RevenueEntry.fromRow(r);
+      final m = matchPaymentToStudent(e.note, studentName);
+      if (m != null) out.add((e, m));
+    }
+    return out;
+  }
+
   void delete(int id) => _db.transaction(() {
     final before = entry(id);
     _db.raw.execute('DELETE FROM revenue_entries WHERE id = ?;', [id]);
@@ -489,6 +522,21 @@ String formatMoneyShort(int cents, String currency) {
 /// How a payment came in, from its note ("M-Pesa · …" from a scanned
 /// message, or whatever was typed): M-Pesa, Bank, Airtel Money, Cash, Card,
 /// or Not noted.
+/// The transaction code in a payment's note ("UK123ABCDE · M-Pesa · …"),
+/// with letter O read as zero; null when there isn't one. A code is 10–12
+/// capitals and digits with at least one of each.
+String? transactionCodeOf(String note) {
+  for (final part in note.split(RegExp(r'[·\s,;]+'))) {
+    final t = part.trim();
+    if (RegExp(r'^[A-Z0-9]{10,12}$').hasMatch(t) &&
+        RegExp(r'[0-9]').hasMatch(t) &&
+        RegExp(r'[A-Z]').hasMatch(t)) {
+      return t.replaceAll('O', '0');
+    }
+  }
+  return null;
+}
+
 String paymentMethodOf(String note) {
   final n = note.toLowerCase();
   if (n.contains('m-pesa') || n.contains('mpesa')) return 'M-Pesa';
@@ -501,4 +549,52 @@ String paymentMethodOf(String note) {
   if (RegExp(r'\b(card|visa|mastercard|pdq)\b').hasMatch(n)) return 'Card';
   if (n.startsWith('payment')) return 'Other';
   return 'Not noted';
+}
+
+/// The names in a payment's note: the payer and the account reference
+/// ("UK1… · M-Pesa · David Payer · Acc: Example Student"), each as
+/// lower-case words. Methods and transaction codes are left out.
+List<Set<String>> namesInNote(String note) {
+  const methods = {'m-pesa', 'airtel money', 'bank', 'payment'};
+  final out = <Set<String>>[];
+  for (var part in note.split(' · ')) {
+    part = part.trim();
+    if (part.toLowerCase().startsWith('acc:')) part = part.substring(4);
+    final lower = part.trim().toLowerCase();
+    if (lower.isEmpty || methods.contains(lower)) continue;
+    if (transactionCodeOf(part) != null && !part.contains(' ')) continue;
+    final words = {
+      for (final w in lower.split(RegExp(r'[^a-z\u00c0-\u024f]+')))
+        if (w.length > 1) w,
+    };
+    if (words.isNotEmpty) out.add(words);
+  }
+  return out;
+}
+
+/// How a payment's note matches a student's name.
+enum PaymentMatch {
+  /// Every word of the name (at least two) is in the payer or the account.
+  name,
+
+  /// Only the surname (the last word) matches: perhaps a parent.
+  surname,
+}
+
+/// How [note] matches [studentName], or null when it doesn't.
+PaymentMatch? matchPaymentToStudent(String note, String studentName) {
+  final name = [
+    for (final w in studentName.toLowerCase().split(
+      RegExp(r'[^a-z\u00c0-\u024f]+'),
+    ))
+      if (w.length > 1) w,
+  ];
+  if (name.length < 2) return null;
+  final names = namesInNote(note);
+  if (names.any((n) => name.every(n.contains))) return PaymentMatch.name;
+  final surname = name.last;
+  if (surname.length >= 3 && names.any((n) => n.contains(surname))) {
+    return PaymentMatch.surname;
+  }
+  return null;
 }

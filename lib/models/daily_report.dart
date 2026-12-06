@@ -522,6 +522,7 @@ class ReportPerson {
     required this.fullName,
     this.departmentId,
     this.active = true,
+    this.staffId,
   });
 
   final int id;
@@ -529,11 +530,15 @@ class ReportPerson {
   final int? departmentId;
   final bool active;
 
+  /// Their name in the Weekly tracker, when the admin linked one.
+  final int? staffId;
+
   factory ReportPerson.fromJson(Map<String, Object?> json) => ReportPerson(
     id: (json['id'] as num).toInt(),
     fullName: json['full_name'] as String,
     departmentId: (json['department_id'] as num?)?.toInt(),
     active: json['active'] as bool? ?? true,
+    staffId: (json['staff_id'] as num?)?.toInt(),
   );
 
   Map<String, Object?> toJson() => {
@@ -541,6 +546,7 @@ class ReportPerson {
     'full_name': fullName,
     'department_id': departmentId,
     'active': active,
+    if (staffId != null) 'staff_id': staffId,
   };
 }
 

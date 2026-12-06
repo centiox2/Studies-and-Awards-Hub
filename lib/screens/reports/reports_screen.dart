@@ -27,6 +27,7 @@ import '../ai_summary/ai_summary_screen.dart' show AiSummaryScreen;
 import '../applications/applications_screen.dart' show ApplicationUpdateRow;
 import '../dashboard/overview_cards.dart' show rankCounts, destinationCountry;
 import '../news/country_flag.dart';
+import 'staff_work.dart';
 
 part 'quick_view.dart';
 part 'report_charts.dart';

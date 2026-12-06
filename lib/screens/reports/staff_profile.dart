@@ -126,6 +126,24 @@ class _StaffProfileDialog extends ConsumerWidget {
       );
     }
 
+    body = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        body,
+        StaffWorkPanel(
+          staffId: staffId,
+          staffName:
+              profile?.staff.name ??
+              ref
+                  .watch(staffListProvider)
+                  .where((s) => s.id == staffId)
+                  .firstOrNull
+                  ?.name ??
+              '',
+        ),
+      ],
+    );
+
     final title = profile?.staff.name ?? 'Staff member';
     final subtitle = profile == null
         ? null
