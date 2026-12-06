@@ -7,7 +7,7 @@ import 'package:flutter/foundation.dart'
 /// pubspec.yaml (a test checks), so Settings, the "What's new" window and
 /// the installers all say the same.
 abstract final class AppInfo {
-  static const version = '2.9.4';
+  static const version = '2.9.5';
 
   /// Show "What's new" after an update (the real app only; tests leave it
   /// off so it never covers the screen under test).
@@ -39,6 +39,17 @@ abstract final class AppInfo {
 
   /// Newest first.
   static const releases = <Release>[
+    Release('2.9.5', 'December 2026', [
+      'Applications and Student tracker know it’s the same person: an application shows the student in Student tracker, and a student’s page shows their applications. Tap either to open it.',
+      'Applications › Quick view: a new card shows how many days each institution takes to send the offer letter, and the COE after it.',
+      'Applications: Quick view, the list and the table now look alike. An overdue offer reads “Offer: N days” everywhere (amber after a week, red after three), and the table has the same filters as the list.',
+      'Applications: save filters under a name and use them again in one tap, in the list or the table. “My overdue offers” is there for you when applications are assigned to you.',
+      'Student tracker: students with no note in 30 days are marked, with a count on My students. Tap it to list them.',
+      'Student tracker: Open in Airtable on a student, to change their record there.',
+      'Student tracker: download the list as you see it to Excel, or switch to a table with every column.',
+      'Student tracker: Workload shows how many students each contact person looks after, by stage (for those who see all students).',
+      'Student tracker: Check data lists likely typos and repeats to fix in Airtable, like two spellings of one name, extra spaces, or a student listed twice (admin).',
+    ]),
     Release('2.9.4', 'December 2026', [
       'Revenue on a computer: the day is one card, with the total, what the payments were for and the week together.',
       'Download a month or any period as Excel or PDF, from All transactions and from Insights.',
