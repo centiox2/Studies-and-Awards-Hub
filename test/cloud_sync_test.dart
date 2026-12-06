@@ -4338,6 +4338,78 @@ void main() {
     await settle(tester);
     expect(card(60), findsOneWidget);
     expect(card(61), findsNothing);
+    // Kept while going to My board and back; cleared in one tap.
+    await openReportsTab(tester, 'My board');
+    await openReportsTab(tester, 'Team board');
+    expect(card(61), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('filters-clear')));
+    await settle(tester);
+    expect(card(61), findsOneWidget);
+    expect(find.byKey(const ValueKey('filters-clear')), findsNothing);
+    expect(tester.takeException(), isNull);
+    container.dispose();
+  });
+
+  testWidgets('daily reports: long columns, folded on a phone, who has '
+      'reported at the top', (tester) async {
+    cloud.addUser('zawadi', 'zawadi-pass1', name: 'Zawadi', departmentId: 2);
+    cloud.addUser(
+      'ruth',
+      'ruth-pass-1',
+      name: 'Ruth',
+      reportAccess: ReportAccess.manager,
+      departmentId: 1,
+    );
+    for (var i = 0; i < 20; i++) {
+      seedReport(100 + i, 1, 2, status: 'to_do', description: 'Task $i');
+    }
+    seedReport(130, 1, 2, review: 'approved', description: 'Approved one');
+    var container = await pumpAccounts(
+      tester,
+      boss,
+      size: const Size(1600, 2600),
+    );
+    await signIn(tester, 'zawadi', 'zawadi-pass1');
+    await settle(tester);
+    // A long column shows the first 15, then the rest on request.
+    int cards(String col) => inColumn(
+      col,
+      find.byWidgetPredicate(
+        (w) =>
+            w.key is ValueKey<String> &&
+            (w.key! as ValueKey<String>).value.startsWith('board-card-'),
+      ),
+    ).evaluate().length;
+    expect(cards('toDo'), 15);
+    await tester.tap(find.byKey(const ValueKey('board-more-toDo')));
+    await settle(tester);
+    expect(cards('toDo'), 20);
+    expect(find.byKey(const ValueKey('board-more-toDo')), findsNothing);
+    container.dispose();
+
+    // A phone: Approved is folded to its heading until opened.
+    await tester.pumpWidget(const SizedBox());
+    container = await pumpAccounts(tester, admin, size: const Size(360, 780));
+    await signIn(tester, 'zawadi', 'zawadi-pass1');
+    await settle(tester);
+    expect(find.byKey(const ValueKey('board-card-130')), findsNothing);
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('board-fold-approved')),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('board-fold-approved')));
+    await settle(tester);
+    expect(find.byKey(const ValueKey('board-card-130')), findsOneWidget);
+    container.dispose();
+
+    // A manager: who has reported today, at the top, with the reminder.
+    await tester.pumpWidget(const SizedBox());
+    container = await pumpAccounts(tester, boss, size: const Size(1600, 2600));
+    await signIn(tester, 'ruth', 'ruth-pass-1');
+    await settle(tester);
+    await openReportsTab(tester, 'Team');
+    expect(find.byKey(const ValueKey('reported-today')), findsOneWidget);
+    expect(find.byKey(const ValueKey('copy-reminder-top')), findsOneWidget);
     expect(tester.takeException(), isNull);
     container.dispose();
   });

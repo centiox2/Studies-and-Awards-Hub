@@ -159,6 +159,9 @@ class TaskBoard extends StatefulWidget {
   /// Narrower than this (a phone), the columns sit one above the other.
   static const stackBelow = 600.0;
 
+  /// A long column shows this many cards, then "Show N more".
+  static const firstCards = 15;
+
   @override
   State<TaskBoard> createState() => _TaskBoardState();
 }
@@ -168,16 +171,33 @@ class _TaskBoardState extends State<TaskBoard> {
   /// drag (a wheel only scrolls the page down).
   final _sideways = ScrollController();
 
+  /// On a phone, columns folded down to their heading: Approved to start
+  /// with, so what's still to do isn't pushed off the screen.
+  final _folded = <BoardColumn>{BoardColumn.approved};
+
+  /// Columns showing every card, not only the first few.
+  final _all = <BoardColumn>{};
+
   @override
   void dispose() {
     _sideways.dispose();
     super.dispose();
   }
 
-  Widget _column(BoardColumn col, double cardWidth) {
+  Widget _column(BoardColumn col, double cardWidth, {bool stacked = false}) {
     final w = widget;
     return _Column(
       column: col,
+      folded: stacked && _folded.contains(col),
+      onFold: stacked
+          ? () => setState(
+              () => _folded.contains(col)
+                  ? _folded.remove(col)
+                  : _folded.add(col),
+            )
+          : null,
+      limit: _all.contains(col) ? null : TaskBoard.firstCards,
+      onShowAll: () => setState(() => _all.add(col)),
       team: w.team,
       tasks: w.columns[col] ?? const [],
       meta: w.meta,
@@ -219,7 +239,7 @@ class _TaskBoardState extends State<TaskBoard> {
             children: [
               for (final col in stacked) ...[
                 if (col != stacked.first) const SizedBox(height: gap),
-                _column(col, box.maxWidth - 16),
+                _column(col, box.maxWidth - 16, stacked: true),
               ],
             ],
           );
@@ -271,6 +291,10 @@ class _Column extends StatelessWidget {
     required this.onMove,
     required this.busy,
     required this.addLabel,
+    required this.folded,
+    required this.onShowAll,
+    this.onFold,
+    this.limit,
     this.onStatus,
     this.onDone,
     this.onTakeBack,
@@ -303,8 +327,19 @@ class _Column extends StatelessWidget {
   final VoidCallback? onAdd;
   final String addLabel;
 
+  /// Folded to its heading (a phone); tapping the heading opens it.
+  final bool folded;
+  final VoidCallback? onFold;
+
+  /// Cards shown before "Show N more"; null shows them all.
+  final int? limit;
+  final VoidCallback onShowAll;
+
   String get _empty => switch (column) {
-    BoardColumn.toDo => team ? 'Nobody has open work.' : 'Nothing to do.',
+    BoardColumn.toDo =>
+      team
+          ? 'Nobody has open work.'
+          : 'Nothing to do. Type a task above to add one.',
     BoardColumn.blocked => 'Nothing blocked.',
     BoardColumn.review =>
       team
@@ -342,102 +377,137 @@ class _Column extends StatelessWidget {
             children: [
               Semantics(
                 header: true,
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(6, 0, 0, 8),
-                  // The same height with or without a button.
-                  child: SizedBox(
-                    height: 32,
-                    child: Row(
-                      children: [
-                        Icon(column.icon, size: 16, color: column.color(theme)),
-                        const SizedBox(width: 8),
-                        // The name and count take the room; a button sits
-                        // at the far end.
-                        Expanded(
-                          child: Row(
-                            children: [
-                              Flexible(
-                                child: Text(
-                                  column.labelOn(team: team),
-                                  style: title,
-                                  overflow: TextOverflow.ellipsis,
+                child: InkWell(
+                  key: onFold == null
+                      ? null
+                      : ValueKey('board-fold-${column.name}'),
+                  onTap: onFold,
+                  borderRadius: BorderRadius.circular(Dt.rSm),
+                  child: Padding(
+                    padding: EdgeInsets.fromLTRB(6, 0, 0, folded ? 0 : 8),
+                    // The same height with or without a button.
+                    child: SizedBox(
+                      height: 32,
+                      child: Row(
+                        children: [
+                          Icon(
+                            column.icon,
+                            size: 16,
+                            color: column.color(theme),
+                          ),
+                          const SizedBox(width: 8),
+                          // The name and count take the room; a button sits
+                          // at the far end.
+                          Expanded(
+                            child: Row(
+                              children: [
+                                Flexible(
+                                  child: Text(
+                                    column.labelOn(team: team),
+                                    style: title,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
                                 ),
-                              ),
-                              const SizedBox(width: 8),
-                              _Count(
-                                tasks.length,
-                                key: ValueKey('board-count-${column.name}'),
-                              ),
-                            ],
-                          ),
-                        ),
-                        ?headerAction,
-                        if (onAdd != null)
-                          IconButton(
-                            key: const ValueKey('board-add'),
-                            tooltip: addLabel,
-                            padding: EdgeInsets.zero,
-                            constraints: const BoxConstraints.tightFor(
-                              width: 32,
-                              height: 32,
+                                const SizedBox(width: 8),
+                                _Count(
+                                  tasks.length,
+                                  key: ValueKey('board-count-${column.name}'),
+                                ),
+                              ],
                             ),
-                            onPressed: onAdd,
-                            style: IconButton.styleFrom(
-                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                            ),
-                            icon: const Icon(Icons.add, size: 18),
                           ),
-                      ],
+                          if (!folded) ?headerAction,
+                          if (onFold != null)
+                            Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                              ),
+                              child: Icon(
+                                folded ? Icons.expand_more : Icons.expand_less,
+                                size: 18,
+                                color: c.textMuted,
+                              ),
+                            ),
+                          if (onAdd != null && !folded)
+                            IconButton(
+                              key: const ValueKey('board-add'),
+                              tooltip: addLabel,
+                              padding: EdgeInsets.zero,
+                              constraints: const BoxConstraints.tightFor(
+                                width: 32,
+                                height: 32,
+                              ),
+                              onPressed: onAdd,
+                              style: IconButton.styleFrom(
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              ),
+                              icon: const Icon(Icons.add, size: 18),
+                            ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
               ),
-              if (column == BoardColumn.approved)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(6, 0, 6, 8),
-                  child: Text(
-                    'Last 7 days',
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: c.textMuted,
-                    ),
-                  ),
-                ),
-              // Keyed by task: a card that lands in this column (moved,
-              // added) fades up into place; the rest stay put.
-              for (final (i, t) in tasks.indexed)
-                FadeSlideIn(
-                  key: ValueKey('enter-${t.id ?? t.hashCode}'),
-                  index: i,
-                  child: Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: _draggable(t, _card(t)),
-                  ),
-                ),
-              if (tasks.isEmpty)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(6, 4, 6, 8),
-                  child: Text(
-                    _empty,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: c.textMuted,
-                    ),
-                  ),
-                ),
-              if (onAdd != null)
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: TextButton.icon(
-                    key: const ValueKey('board-new-task'),
-                    onPressed: onAdd,
-                    icon: const Icon(Icons.add, size: 16),
-                    label: Text(addLabel),
-                  ),
-                ),
+              if (!folded) ..._body(theme, c),
             ],
           ),
         );
       },
     );
+  }
+
+  List<Widget> _body(ThemeData theme, Clarity c) {
+    final cut = limit != null && tasks.length > limit!;
+    final shown = cut ? tasks.take(limit!) : tasks;
+    return [
+      if (column == BoardColumn.approved)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(6, 0, 6, 8),
+          child: Text(
+            'Last 7 days',
+            style: theme.textTheme.bodySmall?.copyWith(color: c.textMuted),
+          ),
+        ),
+      // Keyed by task: a card that lands in this column (moved,
+      // added) fades up into place; the rest stay put.
+      for (final (i, t) in shown.indexed)
+        FadeSlideIn(
+          key: ValueKey('enter-${t.id ?? t.hashCode}'),
+          index: i,
+          child: Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: _draggable(t, _card(t)),
+          ),
+        ),
+      if (cut)
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton(
+            key: ValueKey('board-more-${column.name}'),
+            onPressed: onShowAll,
+            child: Text('Show ${tasks.length - limit!} more'),
+          ),
+        ),
+      if (tasks.isEmpty)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(6, 4, 6, 8),
+          child: Text(
+            _empty,
+            style: theme.textTheme.bodySmall?.copyWith(color: c.textMuted),
+          ),
+        ),
+      if (onAdd != null)
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(
+            key: const ValueKey('board-new-task'),
+            onPressed: onAdd,
+            icon: const Icon(Icons.add, size: 16),
+            label: Text(addLabel),
+          ),
+        ),
+    ];
   }
 
   Widget _card(ActivityReport t) {

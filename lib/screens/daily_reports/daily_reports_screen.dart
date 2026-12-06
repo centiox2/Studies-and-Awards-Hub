@@ -899,6 +899,36 @@ enum _Period {
   final String label;
 }
 
+/// The Team board's filters, kept while the app is open so going to My
+/// board and back doesn't lose them. Each person signed in starts afresh.
+class _TeamFilters {
+  int? departmentId;
+  int? userId;
+  TaskUrgency? urgency;
+  bool overdue = false;
+  bool assignedByMe = false;
+
+  bool get any =>
+      departmentId != null ||
+      userId != null ||
+      urgency != null ||
+      overdue ||
+      assignedByMe;
+
+  void clear() {
+    departmentId = null;
+    userId = null;
+    urgency = null;
+    overdue = false;
+    assignedByMe = false;
+  }
+}
+
+final _teamFiltersProvider = Provider<_TeamFilters>((ref) {
+  ref.watch(currentUserProvider.select((u) => u?.id));
+  return _TeamFilters();
+});
+
 /// The team's work as a board, for the people who review it: open work,
 /// what's blocked, what's waiting for review (approve or return it right
 /// on the card) and what was approved this week. Filters narrow it to a
@@ -916,11 +946,20 @@ class _TeamBoard extends ConsumerStatefulWidget {
 }
 
 class _TeamBoardState extends ConsumerState<_TeamBoard> {
-  int? _departmentId;
-  int? _userId;
-  TaskUrgency? _urgency;
-  bool _overdue = false;
-  bool _assignedByMe = false;
+  late final _TeamFilters _f = ref.read(_teamFiltersProvider);
+  int? get _departmentId => _f.departmentId;
+  set _departmentId(int? v) => _f.departmentId = v;
+  int? get _userId => _f.userId;
+  set _userId(int? v) => _f.userId = v;
+  TaskUrgency? get _urgency => _f.urgency;
+  set _urgency(TaskUrgency? v) => _f.urgency = v;
+  bool get _overdue => _f.overdue;
+  set _overdue(bool v) => _f.overdue = v;
+  bool get _assignedByMe => _f.assignedByMe;
+  set _assignedByMe(bool v) => _f.assignedByMe = v;
+
+  /// The filters, scrolled back into view when a name below picks one.
+  final _top = GlobalKey(debugLabel: 'team board top');
 
   /// What's on the board, and the work this person may review.
   Map<BoardColumn, List<ActivityReport>>? _columns;
@@ -1194,6 +1233,28 @@ class _TeamBoardState extends ConsumerState<_TeamBoard> {
     _load();
   }
 
+  /// From the lists below: their work, scrolled back up to the board.
+  void _showOnBoard({int? person, int? department}) {
+    if (department != null) {
+      _pickDepartment(department);
+    } else {
+      _pickPerson(person);
+    }
+    final top = _top.currentContext;
+    if (top != null) {
+      Scrollable.ensureVisible(
+        top,
+        duration: Motion.of(context, const Duration(milliseconds: 300)),
+        curve: Curves.easeOutCubic,
+      );
+    }
+  }
+
+  void _clearFilters() {
+    setState(_f.clear);
+    _load();
+  }
+
   void _pickDepartment(int? id) {
     setState(() {
       _departmentId = id;
@@ -1433,6 +1494,12 @@ class _TeamBoardState extends ConsumerState<_TeamBoard> {
             _loadBoard();
           },
         ),
+      if (_f.any)
+        TextButton(
+          key: const ValueKey('filters-clear'),
+          onPressed: _clearFilters,
+          child: const Text('Clear filters'),
+        ),
       if (_loading)
         const SizedBox.square(
           dimension: 16,
@@ -1492,11 +1559,54 @@ class _TeamBoardState extends ConsumerState<_TeamBoard> {
         if (_canReview(t) && !t.pending) t,
     ];
 
+    final today = _summary?.compliance;
+    final notYet = [
+      for (final r in today ?? const <ComplianceRow>[])
+        if (!r.submittedToday) r,
+    ];
     return Column(
       key: const ValueKey('team-board-page'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _toolbar(theme, c),
+        KeyedSubtree(key: _top, child: _toolbar(theme, c)),
+        // Who has reported today, at a glance, with the reminder.
+        if (today != null && today.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          Wrap(
+            key: const ValueKey('reported-today'),
+            spacing: 4,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Icon(
+                notYet.isEmpty ? Icons.check_circle : Icons.schedule,
+                size: 16,
+                color: notYet.isEmpty ? c.positiveFg : c.warningFg,
+              ),
+              const SizedBox(width: 2),
+              Text(
+                notYet.isEmpty
+                    ? 'Everyone has reported today'
+                    : '${today.length - notYet.length} of ${today.length} '
+                          'have reported today',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  fontSize: 13,
+                  color: c.textSecondary,
+                ),
+              ),
+              if (notYet.isNotEmpty)
+                TextButton(
+                  key: const ValueKey('copy-reminder-top'),
+                  style: TextButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                  ),
+                  onPressed: () => _copyReminder(notYet),
+                  child: Text(
+                    'Copy a reminder for ${notYet.length == 1 ? notYet.single.fullName : '${notYet.length} people'}',
+                  ),
+                ),
+            ],
+          ),
+        ],
         if (_error != null) ...[
           const SizedBox(height: 8),
           Text(describeReportError(_error!), style: muted),
@@ -1521,8 +1631,6 @@ class _TeamBoardState extends ConsumerState<_TeamBoard> {
             canReview: _canReview,
             onApprove: _approve,
             onReturn: _return,
-            onAdd: meta.canAssign ? _assign : null,
-            addLabel: 'Assign a task',
             headerActions: {
               if (waitingForMe.length > 1)
                 BoardColumn.review: TextButton(
@@ -1737,7 +1845,7 @@ class _TeamBoardState extends ConsumerState<_TeamBoard> {
                     ),
                 ],
                 // Their work on the board above.
-                onTap: () => _pickPerson(r.id),
+                onTap: () => _showOnBoard(person: r.id),
               ),
           ],
         ),
@@ -1775,7 +1883,7 @@ class _TeamBoardState extends ConsumerState<_TeamBoard> {
                     ),
                 ],
                 onTap: meta.scope == ReportScope.all
-                    ? () => _pickDepartment(d.id)
+                    ? () => _showOnBoard(department: d.id)
                     : null,
               ),
           ],
