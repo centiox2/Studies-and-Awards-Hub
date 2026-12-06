@@ -516,6 +516,74 @@ class _Column extends StatelessWidget {
         !t.pending &&
         t.review == ReviewState.submitted &&
         (canReview?.call(t) ?? false);
+    final card = _cardOnly(t, reviewable);
+    // A phone (columns one above the other): swipe a card right to approve
+    // it (or mark your own done), left to return it with a comment. The
+    // card stays; the board updates once the change is saved.
+    final right = reviewable && onApprove != null
+        ? () => onApprove!(t)
+        : onDone != null &&
+              !team &&
+              column == BoardColumn.toDo &&
+              !(t.pending && t.isSubmitted)
+        ? () => onDone!(t)
+        : null;
+    final left = reviewable && onReturn != null ? () => onReturn!(t) : null;
+    if (onFold == null ||
+        (right == null && left == null) ||
+        busy.contains(t.id)) {
+      return card;
+    }
+    return Builder(
+      builder: (context) {
+        final theme = Theme.of(context);
+        final green = Dt.statusGreen(theme.brightness);
+        final amber = Clarity.forBrightness(theme.brightness).warningFg;
+        Widget side(IconData icon, String label, Color color, bool start) =>
+            Container(
+              alignment: start ? Alignment.centerLeft : Alignment.centerRight,
+              padding: const EdgeInsets.symmetric(horizontal: 18),
+              decoration: BoxDecoration(
+                color: color.withValues(alpha: 0.14),
+                borderRadius: BorderRadius.circular(Dt.rSm),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(icon, color: color, size: 20),
+                  const SizedBox(width: 6),
+                  Text(
+                    label,
+                    style: theme.textTheme.labelLarge?.copyWith(color: color),
+                  ),
+                ],
+              ),
+            );
+        return Dismissible(
+          key: ValueKey('swipe-task-${t.id ?? t.hashCode}'),
+          direction: right != null && left != null
+              ? DismissDirection.horizontal
+              : right != null
+              ? DismissDirection.startToEnd
+              : DismissDirection.endToStart,
+          confirmDismiss: (dir) async {
+            (dir == DismissDirection.startToEnd ? right : left)?.call();
+            return false;
+          },
+          background: side(
+            Icons.check,
+            reviewable ? 'Approve' : 'Done',
+            green,
+            true,
+          ),
+          secondaryBackground: side(Icons.undo, 'Return', amber, false),
+          child: card,
+        );
+      },
+    );
+  }
+
+  Widget _cardOnly(ActivityReport t, bool reviewable) {
     return _Card(
       task: t,
       column: column,

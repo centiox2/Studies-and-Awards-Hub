@@ -1142,10 +1142,12 @@ void main() {
 
   // Screens for review (UI_REVIEW_CAPTURE=1), plus a layout check at each
   // size: realistic items, no overflow.
-  for (final (mode, size, dark) in const [
-    ('desktop', Size(1440, 1000), false),
-    ('dark', Size(1440, 1000), true),
-    ('phone-dark', Size(390, 844), true),
+  for (final (mode, size, dark, scale) in const [
+    ('desktop', Size(1440, 1000), false, 1.0),
+    ('dark', Size(1440, 1000), true, 1.0),
+    ('phone-dark', Size(390, 844), true, 1.0),
+    // The largest text on the smallest phone.
+    ('max-text', Size(320, 680), false, 2.0),
   ]) {
     testWidgets('news at $mode has no layout errors', (tester) async {
       backend.articles = [
@@ -1208,7 +1210,18 @@ void main() {
       backend.saved.add(4);
       tester.view.physicalSize = size;
       tester.view.devicePixelRatio = 1.0;
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
       addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearAllTestValues);
+      // An overflow says where it is.
+      final previous = FlutterError.onError;
+      FlutterError.onError = (details) {
+        if (details.exceptionAsString().contains('overflow')) {
+          debugPrint(details.toString());
+        }
+        previous?.call(details);
+      };
+      addTearDown(() => FlutterError.onError = previous);
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
@@ -1247,9 +1260,17 @@ void main() {
         );
       }
       pages['https://www.gov.uk/government/news/article-1'] = govUkPage;
+      await tester.ensureVisible(find.byKey(const ValueKey('news-read')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('news-read')));
       await tester.pumpAndSettle();
       await settlePictures(tester);
+      // Very large text: the article starts below the first screen.
+      await tester.scrollUntilVisible(
+        find.byKey(const ValueKey('news-reader-body')),
+        300,
+        scrollable: find.byType(Scrollable).last,
+      );
       expect(find.byKey(const ValueKey('news-reader-body')), findsOneWidget);
       expect(tester.takeException(), isNull);
       if (Platform.environment['UI_REVIEW_CAPTURE'] == '1') {

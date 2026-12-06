@@ -7,6 +7,12 @@ abstract class CloudApi {
   /// [token]. Revenue comes back empty for profiles that may not see it.
   Future<Map<String, List<Map<String, Object?>>>> snapshot(String token);
 
+  /// [snapshot], but only when something changed online since [mark] (the
+  /// mark of this device's last full download): `data` is null when
+  /// nothing did. Every answer carries the current mark.
+  Future<({Map<String, List<Map<String, Object?>>>? data, String? mark})>
+  snapshotIfChanged(String token, String? mark);
+
   /// Applies one batch of local changes (needs an admin token):
   /// `{"deletes": {table: [keys]}, "upserts": {table: [rows]}}`.
   Future<void> push(String token, Map<String, Object?> payload);

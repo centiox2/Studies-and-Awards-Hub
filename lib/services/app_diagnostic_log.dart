@@ -24,6 +24,10 @@ enum DiagnosticEvent {
   settingsOpened('Settings section opened'),
   sessionChanged('Session changed'),
   storageReady('Local database opened', area: DiagnosticArea.storage),
+
+  /// How long start-up took: to the database, and to the first screen
+  /// (e.g. "storage_180ms.screen_640ms").
+  startupTimed('Start-up time'),
   localDataChanged('Local data changed', area: DiagnosticArea.storage),
   backupStarted('Automatic backup started', area: DiagnosticArea.storage),
   backupSaved('Automatic backup saved', area: DiagnosticArea.storage),

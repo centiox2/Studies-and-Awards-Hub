@@ -77,6 +77,7 @@ class SupabaseCloudApi implements CloudApi {
   static const _longTimeout = Duration(seconds: 90);
   static const _long = {
     'sync_read',
+    'sync_read_if_changed',
     'sync_push',
     'admin_backup',
     'admin_restore_online',
@@ -166,6 +167,30 @@ class SupabaseCloudApi implements CloudApi {
           ],
       },
     );
+  }
+
+  @override
+  Future<({Map<String, List<Map<String, Object?>>>? data, String? mark})>
+  snapshotIfChanged(String token, String? mark) async {
+    final answer = await _call<Map<String, dynamic>>('sync_read_if_changed', {
+      'p_token': token,
+      'p_mark': mark,
+    });
+    return _shape('sync_read_if_changed', () {
+      final now = answer['mark'] as String?;
+      if (answer['unchanged'] == true) return (data: null, mark: now);
+      final data = answer['data'] as Map<String, dynamic>;
+      return (
+        data: {
+          for (final MapEntry(:key, :value) in data.entries)
+            key: [
+              for (final row in value as List)
+                Map<String, Object?>.from(row as Map),
+            ],
+        },
+        mark: now,
+      );
+    });
   }
 
   @override

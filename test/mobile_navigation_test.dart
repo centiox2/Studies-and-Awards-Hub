@@ -1,4 +1,5 @@
 import 'package:client_tracker/app.dart';
+import 'package:client_tracker/services/app_info.dart';
 import 'package:client_tracker/state/app_state.dart';
 import 'package:client_tracker/state/mobile_navigation.dart';
 import 'package:flutter/material.dart';
@@ -43,6 +44,155 @@ void main() {
       ],
     );
     addTearDown(container.dispose);
+  });
+
+  test('each role is offered its own four pages', () {
+    final all = AppTab.values;
+    expect(suggestedMobileBarTabs(all, UserRole.admin), [
+      AppTab.home,
+      AppTab.dailyReports,
+      AppTab.revenue,
+      AppTab.applications,
+    ]);
+    expect(suggestedMobileBarTabs(all, UserRole.adminTeam), [
+      AppTab.home,
+      AppTab.week,
+      AppTab.dailyReports,
+      AppTab.applications,
+    ]);
+    expect(suggestedMobileBarTabs(all, UserRole.team), [
+      AppTab.home,
+      AppTab.dailyReports,
+      AppTab.todo,
+      AppTab.applications,
+    ]);
+    // Only pages the person may open, filled up from the others.
+    expect(
+      suggestedMobileBarTabs([
+        AppTab.home,
+        AppTab.reports,
+        AppTab.history,
+        AppTab.staff,
+        AppTab.settings,
+      ], UserRole.director),
+      [AppTab.home, AppTab.reports, AppTab.history, AppTab.staff],
+    );
+  });
+
+  testWidgets('first sign-in on a phone: choose the bottom bar, once', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    AppInfo.showWhatsNew = true;
+    addTearDown(() => AppInfo.showWhatsNew = false);
+    // "What's new" was seen already: only the bottom bar is asked.
+    container.read(uiPrefProvider).set('seen_version', AppInfo.version);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const ClientTrackerApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('nav-first-time')), findsOneWidget);
+    expect(find.text('Choose your bottom bar'), findsOneWidget);
+    // The admin's suggestion, saved as it is.
+    await tester.tap(find.byKey(const ValueKey('nav-save')));
+    await tester.pumpAndSettle();
+    expect(container.read(mobileBarTabsProvider), [
+      AppTab.home,
+      AppTab.dailyReports,
+      AppTab.revenue,
+      AppTab.applications,
+    ]);
+    expect(container.read(mobileNavigationAskedProvider), isTrue);
+
+    // Opening the app again asks nothing.
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpAndSettle();
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const ClientTrackerApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('nav-first-time')), findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('"Not now" keeps the usual bar and does not ask again', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    AppInfo.showWhatsNew = true;
+    addTearDown(() => AppInfo.showWhatsNew = false);
+    container.read(uiPrefProvider).set('seen_version', AppInfo.version);
+    final before = container.read(mobileBarTabsProvider);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const ClientTrackerApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('nav-cancel')));
+    await tester.pumpAndSettle();
+    expect(container.read(mobileBarTabsProvider), before);
+    expect(container.read(mobileNavigationAskedProvider), isTrue);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('desktop never asks about the bottom bar', (tester) async {
+    tester.view.physicalSize = const Size(1440, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    AppInfo.showWhatsNew = true;
+    addTearDown(() => AppInfo.showWhatsNew = false);
+    container.read(uiPrefProvider).set('seen_version', AppInfo.version);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const ClientTrackerApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('nav-first-time')), findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('phones: pull down on a page for the latest', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    container.read(navTabProvider.notifier).set(AppTab.history);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const ClientTrackerApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('pull-refresh-history')), findsOneWidget);
+    final version = container.read(dataVersionProvider);
+    await tester.fling(
+      find.byKey(const ValueKey('pull-refresh-history')),
+      const Offset(0, 400),
+      1000,
+    );
+    await tester.pumpAndSettle();
+    // Downloaded (nothing online in tests) and the page read again.
+    expect(container.read(dataVersionProvider), greaterThan(version));
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpAndSettle();
   });
 
   test('restoring the default order forgets the saved choice', () {

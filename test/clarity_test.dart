@@ -15,6 +15,15 @@ import 'package:client_tracker/widgets/week_label.dart';
 
 import 'test_helpers.dart';
 
+/// A page's entry in the sidebar (the page's name can also appear on the
+/// Overview, e.g. at the start of a week).
+Finder sidebarItem(String name) => find
+    .descendant(
+      of: find.byKey(const ValueKey('sidebar-full')),
+      matching: find.text(name),
+    )
+    .first;
+
 void main() {
   late AppDatabase db;
   setUp(() => db = openWorkspaceTestDatabase());
@@ -148,7 +157,7 @@ void main() {
       existingClients: 2,
     );
     await pumpApp(tester);
-    await tester.tap(find.text('Staff').first);
+    await tester.tap(sidebarItem('Staff'));
     await tester.pumpAndSettle();
     final glance = find.byKey(const ValueKey('week-glance'));
     expect(glance, findsOneWidget);
@@ -159,7 +168,7 @@ void main() {
       ),
       findsOneWidget,
     );
-    await tester.tap(find.text('History').first);
+    await tester.tap(sidebarItem('History'));
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(
       find.text('September total'),
@@ -183,7 +192,7 @@ void main() {
       );
     }
     await pumpApp(tester);
-    await tester.tap(find.text('Staff').first);
+    await tester.tap(sidebarItem('Staff'));
     await tester.pumpAndSettle();
     expect(
       find.descendant(
