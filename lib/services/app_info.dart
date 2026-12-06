@@ -7,7 +7,7 @@ import 'package:flutter/foundation.dart'
 /// pubspec.yaml (a test checks), so Settings, the "What's new" window and
 /// the installers all say the same.
 abstract final class AppInfo {
-  static const version = '2.9.5';
+  static const version = '2.9.6';
 
   /// Show "What's new" after an update (the real app only; tests leave it
   /// off so it never covers the screen under test).
@@ -39,6 +39,17 @@ abstract final class AppInfo {
 
   /// Newest first.
   static const releases = <Release>[
+    Release('2.9.6', 'December 2026', [
+      'Reports has a Students tab: students by stage, how the stages change from day to day (counted from now on, as Airtable keeps only today’s status), and students per contact person.',
+      'Reports: choose your own dates with Custom, as well as Day, Week, Month and Year.',
+      'Charts show their numbers when you hover (or press and hold on a phone), everywhere in the app.',
+      'News: Featured stands out from the status tags, the tabs fit on a phone, and an article can be added to your to-do or a Daily reports task with its link.',
+      'AI summary: Daily reports and Student tracker are in the report for admins and managers.',
+      'AI summary: admins and managers can ask questions about the numbers (“Which stage has the most students?”). The answer comes from totals only, never names.',
+      'Settings › Your account › Notifications: choose which Daily reports notifications you get, and switch to-do reminders off on a device.',
+      'Settings › Users: see where an account is signed in and its recent sign-ins (wrong passwords too), and sign it out everywhere (admin).',
+      'Settings › Airtable shows Applications and Student tracker together: when each last read Airtable, any problem, and the calls they share this month.',
+    ]),
     Release('2.9.5', 'December 2026', [
       'Applications and Student tracker know it’s the same person: an application shows the student in Student tracker, and a student’s page shows their applications. Tap either to open it.',
       'Applications › Quick view: a new card shows how many days each institution takes to send the offer letter, and the COE after it.',
