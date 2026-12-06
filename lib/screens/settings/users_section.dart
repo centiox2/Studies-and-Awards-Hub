@@ -14,6 +14,7 @@ import '../../services/daily_reports_service.dart';
 import '../../state/app_state.dart';
 import '../../state/cloud_sync.dart';
 import '../../widgets/panels.dart';
+import 'departments_section.dart' show orgChangedProvider;
 import '../../services/search_text.dart';
 
 /// Settings › Users (admins only): everyone's account. The admin adds
@@ -100,6 +101,8 @@ class _UsersSectionState extends ConsumerState<UsersSection> {
       ),
     );
     if (result == null || !mounted) return;
+    // Departments shows who is in each.
+    ref.read(orgChangedProvider.notifier).bump();
     await _load();
     if (!mounted) return;
     if (result.password != null) {
@@ -313,6 +316,8 @@ class _UsersSectionState extends ConsumerState<UsersSection> {
 
   @override
   Widget build(BuildContext context) {
+    // Someone moved in Departments: show where they are now.
+    ref.listen(orgChangedProvider, (_, _) => _load());
     final theme = Theme.of(context);
     final muted = theme.textTheme.bodySmall?.copyWith(
       color: Dt.textMuted(theme),

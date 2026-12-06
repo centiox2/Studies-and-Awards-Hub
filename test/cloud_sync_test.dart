@@ -282,6 +282,20 @@ class FakeCloud implements CloudApi {
     return user;
   }
 
+  /// [u] in department [dept], with [access].
+  AppUser _withDept(AppUser u, int? dept, ReportAccess access) => AppUser(
+    id: u.id,
+    username: u.username,
+    fullName: u.fullName,
+    role: u.role,
+    staffId: u.staffId,
+    active: u.active,
+    mustChange: u.mustChange,
+    departmentId: dept,
+    reportAccess: access,
+    pages: u.pages,
+  );
+
   String? _userRole(String token) {
     final id = userTokens[token];
     final user = id == null ? null : users[id];
@@ -1277,6 +1291,78 @@ class FakeCloud implements CloudApi {
           ..removeWhere((x) => x['id'] == saved['id'])
           ..add(saved);
         return saved;
+      case 'admin_delete_department':
+        _needAdmin(p['p_token'] as String);
+        final id = p['p_id'] as int;
+        if (!departments.any((d) => d['id'] == id)) {
+          throw CloudException('unknown_department');
+        }
+        if (reports.values.any((r) => r['department_id'] == id)) {
+          throw CloudException('department_in_use');
+        }
+        for (final u in users.values.toList()) {
+          if (u.departmentId == id) {
+            users[u.id] = _withDept(
+              u,
+              null,
+              u.reportAccess == ReportAccess.head
+                  ? ReportAccess.employee
+                  : u.reportAccess,
+            );
+          }
+        }
+        departments.removeWhere((d) => d['id'] == id);
+        return null;
+      case 'admin_set_department_members':
+        _needAdmin(p['p_token'] as String);
+        final dept = p['p_department'] as int;
+        if (!departments.any((d) => d['id'] == dept)) {
+          throw CloudException('unknown_department');
+        }
+        final members = [
+          for (final m in p['p_members'] as List)
+            (m as Map).cast<String, Object?>(),
+        ];
+        final ids = {for (final m in members) m['id'] as int};
+        final heads = {
+          for (final m in members)
+            if (m['head'] == true) m['id'] as int,
+        };
+        for (final u in users.values.toList()) {
+          if (u.departmentId == dept && !ids.contains(u.id)) {
+            users[u.id] = _withDept(
+              u,
+              null,
+              u.reportAccess == ReportAccess.head
+                  ? ReportAccess.employee
+                  : u.reportAccess,
+            );
+          } else if (ids.contains(u.id)) {
+            users[u.id] = _withDept(
+              u,
+              dept,
+              u.reportAccess == ReportAccess.manager
+                  ? ReportAccess.manager
+                  : heads.contains(u.id)
+                  ? ReportAccess.head
+                  : u.reportAccess == ReportAccess.head
+                  ? ReportAccess.employee
+                  : u.reportAccess,
+            );
+          }
+        }
+        return null;
+      case 'admin_order_departments':
+        _needAdmin(p['p_token'] as String);
+        final order = [for (final i in p['p_ids'] as List) i as int];
+        for (final d in departments) {
+          final i = order.indexOf(d['id'] as int);
+          d['position'] = i < 0 ? order.length + (d['position'] as int) : i + 1;
+        }
+        departments.sort(
+          (a, b) => (a['position'] as int).compareTo(b['position'] as int),
+        );
+        return null;
     }
     throw CloudException('needs_update');
   }
@@ -2906,8 +2992,24 @@ void main() {
     container.dispose();
   });
 
-  testWidgets('daily reports: the admin manages departments', (tester) async {
+  testWidgets('departments: the admin makes their own and puts people in '
+      'them', (tester) async {
     cloud.addUser('admin', 'admin-pass-1', role: UserRole.admin, name: 'Admin');
+    final zawadi = cloud.addUser(
+      'zawadi',
+      'zawadi-pass1',
+      name: 'Zawadi',
+      departmentId: 2,
+    );
+    final otieno = cloud.addUser('otieno', 'otieno-pass-1', name: 'Otieno');
+    final ruth = cloud.addUser(
+      'ruth',
+      'ruth-pass-1',
+      name: 'Ruth',
+      reportAccess: ReportAccess.manager,
+    );
+    // Something recorded under department 2: it can't be deleted.
+    seedReport(70, zawadi.id, 2, description: 'Lodged visas');
     final container = await pumpAccounts(
       tester,
       admin,
@@ -2918,7 +3020,21 @@ void main() {
     await settle(tester);
     await tester.tap(find.byKey(const ValueKey('settings-cat-team')));
     await settle(tester);
-    expect(find.byKey(const ValueKey('department-1')), findsOneWidget);
+    Finder inCard(int id, Finder f) => find.descendant(
+      of: find.byKey(ValueKey('department-$id')),
+      matching: f,
+    );
+    // Each department shows who is in it; the rest are listed apart.
+    expect(inCard(2, find.textContaining('Zawadi')), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('departments-unplaced')),
+        matching: find.textContaining('Otieno'),
+      ),
+      findsOneWidget,
+    );
+
+    // A new department, then straight on to who is in it.
     await tester.tap(find.byKey(const ValueKey('add-department')));
     await tester.pumpAndSettle();
     await tester.enterText(
@@ -2934,16 +3050,86 @@ void main() {
     final care = cloud.departments.firstWhere(
       (d) => d['name'] == 'Customer Care',
     );
+    final careId = care['id'] as int;
     expect(care['outputs'], [
       {'key': 'calls_made', 'label': 'Calls made'},
       {'key': 'complaints_resolved', 'label': 'Complaints resolved'},
     ]);
+    expect(find.byKey(const ValueKey('members-save')), findsOneWidget);
+    // Zawadi moves over and heads it; Otieno joins; a manager can't be
+    // made head (they see every department already).
+    await tester.tap(find.byKey(ValueKey('member-${zawadi.id}')));
+    await tester.pump();
+    expect(find.textContaining('moves here from'), findsOneWidget);
+    await tester.tap(find.byKey(ValueKey('member-head-${zawadi.id}')));
+    await tester.tap(find.byKey(ValueKey('member-${otieno.id}')));
+    await tester.tap(find.byKey(ValueKey('member-${ruth.id}')));
+    await tester.pump();
+    expect(
+      tester
+          .widget<FilterChip>(find.byKey(ValueKey('member-head-${ruth.id}')))
+          .onSelected,
+      isNull,
+    );
+    await tester.tap(find.byKey(ValueKey('member-${ruth.id}')));
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('members-save')));
+    await settle(tester);
+    expect(cloud.users[zawadi.id]!.departmentId, careId);
+    expect(cloud.users[zawadi.id]!.reportAccess, ReportAccess.head);
+    expect(cloud.users[otieno.id]!.departmentId, careId);
+    expect(cloud.users[ruth.id]!.departmentId, isNull);
+    expect(inCard(careId, find.textContaining('Head')), findsWidgets);
+    expect(inCard(2, find.textContaining('Zawadi')), findsNothing);
 
-    // A person's department and report access are set in Users.
+    // From the list of those not in one: Ruth, two taps.
+    await tester.tap(find.byKey(ValueKey('unplaced-${ruth.id}')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(ValueKey('unplaced-${ruth.id}-1')).last);
+    await settle(tester);
+    expect(cloud.users[ruth.id]!.departmentId, 1);
+    expect(cloud.users[ruth.id]!.reportAccess, ReportAccess.manager);
+    expect(find.byKey(ValueKey('unplaced-${ruth.id}')), findsNothing);
+
+    // Moved up: one place earlier.
+    final before = cloud.departments.indexWhere((d) => d['id'] == careId);
+    await tester.tap(find.byKey(ValueKey('department-menu-$careId')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Move up').last);
+    await settle(tester);
+    final sorted = [...cloud.departments]
+      ..sort((x, y) => (x['position'] as int).compareTo(y['position'] as int));
+    expect(sorted.indexWhere((d) => d['id'] == careId), before - 1);
+
+    // Delete: one never used goes (Ruth is left without a department);
+    // one with history is offered to be switched off.
+    await tester.tap(find.byKey(const ValueKey('department-menu-1')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('department-delete-1')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('department-delete-confirm')));
+    await settle(tester);
+    expect(cloud.departments.any((d) => d['id'] == 1), isFalse);
+    expect(cloud.users[ruth.id]!.departmentId, isNull);
+    await tester.tap(find.byKey(const ValueKey('department-menu-2')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('department-delete-2')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('department-delete-confirm')));
+    await settle(tester);
+    expect(find.byKey(const ValueKey('department-switch-off')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('department-switch-off')));
+    await settle(tester);
+    expect(cloud.departments.firstWhere((d) => d['id'] == 2)['active'], false);
+
+    // Users offers the same departments.
+    await tester.ensureVisible(find.byKey(const ValueKey('add-user')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('add-user')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('user-department')), findsOneWidget);
     expect(find.byKey(const ValueKey('user-access')), findsOneWidget);
+    expect(tester.takeException(), isNull);
     container.dispose();
   });
 
