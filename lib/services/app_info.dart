@@ -7,7 +7,7 @@ import 'package:flutter/foundation.dart'
 /// pubspec.yaml (a test checks), so Settings, the "What's new" window and
 /// the installers all say the same.
 abstract final class AppInfo {
-  static const version = '2.9.1';
+  static const version = '2.9.2';
 
   /// Show "What's new" after an update (the real app only; tests leave it
   /// off so it never covers the screen under test).
@@ -39,6 +39,14 @@ abstract final class AppInfo {
 
   /// Newest first.
   static const releases = <Release>[
+    Release('2.9.2', 'December 2026', [
+      'Daily reports: a task can repeat every week or every month. When it’s done, the next one appears by itself, due a week or a month later.',
+      'Type @ in a comment to mention someone. They get a notification, as long as they can see the task.',
+      'Team board › This week: each person’s row has a PDF button for their week’s report in one tap.',
+      'Wrap up now sits inside the add box on a computer, and Add task no longer looks greyed out when the line is empty (tapping it takes you to the line).',
+      'Daily reports stops checking for changes while the window is minimised, and catches up when you come back.',
+      'Exporting reports as a PDF is more reliable.',
+    ]),
     Release('2.9.1', 'December 2026', [
       'Overview: choose which cards show with the new Cards button (next to Share summary). Hidden cards come back with Show all, or Settings › Reset card order.',
       'New Students card: how many of your students (or everyone’s, if you see every student) are in progress, on hold, granted or stopped, and who has had no note in 30 days.',
