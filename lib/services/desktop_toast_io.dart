@@ -3,11 +3,20 @@ import 'dart:io' show Platform;
 import 'package:flutter_local_notifications_windows/flutter_local_notifications_windows.dart';
 
 import 'desktop_shell.dart';
+import 'phone_alerts_io.dart';
 
 /// Windows: notifications in the corner of the screen (and the Action
 /// Centre). Null elsewhere, or when Windows refuses them.
 Future<Future<void> Function(int id, String title, String body)?>
 openDesktopToaster() async {
+  // Android: the phone's notifications.
+  if (Platform.isAndroid) {
+    try {
+      return await phoneNotifications() == null ? null : showOnPhone;
+    } catch (_) {
+      return null;
+    }
+  }
   if (!Platform.isWindows) return null;
   final plugin = FlutterLocalNotificationsWindows();
   try {

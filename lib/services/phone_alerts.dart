@@ -1,0 +1,187 @@
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../models/daily_report.dart';
+import 'phone_alerts_stub.dart'
+    if (dart.library.io) 'phone_alerts_io.dart'
+    as impl;
+import 'todo_service.dart';
+
+/// Which Daily reports notifications pop up on a device: a task given to
+/// you or returned, and an @mention.
+const alertKinds = {
+  NotificationKind.assigned,
+  NotificationKind.returned,
+  NotificationKind.mention,
+};
+
+/// The notifications to show from [items], the newest list from online,
+/// given the newest one shown before ([last]; null the first time on a
+/// device, when nothing is shown so old ones don't all pop up at once).
+/// More than three come as one.
+List<({int id, String title, String body})> alertsToShow(
+  List<ReportNotification> items,
+  int? last,
+) {
+  if (last == null) return const [];
+  final fresh = [
+    for (final n in items)
+      if (n.id > last && !n.read && alertKinds.contains(n.kind)) n,
+  ];
+  if (fresh.length > 3) {
+    return [
+      (
+        id: fresh.first.id,
+        title: '${fresh.length} new in Daily reports',
+        body: fresh.map((n) => n.title).take(3).join(' · '),
+      ),
+    ];
+  }
+  return [for (final n in fresh) (id: n.id, title: n.title, body: n.detail)];
+}
+
+int newestId(List<ReportNotification> items) =>
+    items.fold<int>(0, (m, n) => n.id > m ? n.id : m);
+
+/// Android: notifications with the app closed. Every 15 minutes or so
+/// (Android decides exactly when), a background check asks for new Daily
+/// reports notifications with the account kept signed in on the phone, and
+/// to-dos with a time are handed to Android to show when it comes.
+class PhoneAlerts {
+  /// Set by main() for the real app on Android.
+  static bool enabled = false;
+
+  /// What the background check reads (it can't open the app's database).
+  static const onKey = 'phone_alerts.on';
+
+  /// Instant notifications (Firebase) reach this phone, so the background
+  /// check isn't needed (and the app doesn't repeat what came while it was
+  /// closed).
+  static bool pushReady = false;
+  static String lastKey(String username) => 'phone_alerts.last.$username';
+
+  /// Turns the background check on (notifications on, someone kept signed
+  /// in) or off.
+  static Future<void> sync({required bool on}) async {
+    if (!enabled) return;
+    try {
+      await SharedPreferencesAsync().setBool(onKey, on);
+      await impl.scheduleCheck(on);
+    } catch (_) {
+      // Android refused: notifications still come while the app is open.
+    }
+  }
+
+  /// The newest notification shown on this phone for [username] (by the
+  /// app or the background check, so neither repeats the other).
+  static Future<int?> lastShown(String username) async {
+    try {
+      return await SharedPreferencesAsync().getInt(lastKey(username));
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static Future<void> setLastShown(String username, int id) async {
+    try {
+      await SharedPreferencesAsync().setInt(lastKey(username), id);
+    } catch (_) {
+      // Shown again at worst.
+    }
+  }
+
+  /// To-dos with a time in the next two weeks: shown by Android when the
+  /// time comes, even with the app closed. Replaces what was set before.
+  static Future<void> scheduleTodos(
+    Iterable<TodoItem> items, {
+    required bool on,
+    required DateTime now,
+  }) async {
+    if (!enabled) return;
+    try {
+      await impl.scheduleTodos(on ? upcomingTodos(items, now: now) : const []);
+    } catch (_) {
+      // Android refused: the app still reminds while it's open.
+    }
+  }
+
+  /// Asks to show notifications (Android 13 and later ask once).
+  static Future<void> askPermission() async {
+    if (!enabled) return;
+    try {
+      await impl.askPermission();
+    } catch (_) {
+      // Asked again at the next sign-in.
+    }
+  }
+
+  /// One already said in the app: not again from Android.
+  static Future<void> cancelTodo(TodoItem t) async {
+    if (!enabled) return;
+    try {
+      await impl.cancelTodo(todoAlertId(t));
+    } catch (_) {
+      // Shown twice at worst.
+    }
+  }
+}
+
+/// The to-dos Android shows when their time comes: timed, open, your own,
+/// in the next two weeks; the soonest 20.
+List<TodoItem> upcomingTodos(
+  Iterable<TodoItem> items, {
+  required DateTime now,
+}) {
+  final list = [
+    for (final t in items)
+      if (!t.team &&
+          !t.done &&
+          !t.archived &&
+          t.dueTime &&
+          t.due != null &&
+          t.due!.isAfter(now) &&
+          t.due!.difference(now) < const Duration(days: 14))
+        t,
+  ]..sort((a, b) => a.due!.compareTo(b.due!));
+  return list.length > 20 ? list.sublist(0, 20) : list;
+}
+
+/// A to-do's notification number: the same each time (a to-do at a new
+/// time gets a new one), away from the Daily reports ones.
+int todoAlertId(TodoItem t) {
+  var hash = 0x811c9dc5;
+  for (final unit in dueReminderId(t).codeUnits) {
+    hash = ((hash ^ unit) * 0x01000193) & 0x7fffffff;
+  }
+  return 1000000000 + hash % 1000000000;
+}
+
+/// The background check (Android, every 15 minutes or so, with the app
+/// closed): new Daily reports notifications for the account kept signed in
+/// on the phone. [account] is "username\ntoken" as kept in secure storage.
+Future<void> backgroundCheck({
+  required Future<bool> Function() isOn,
+  required Future<String?> Function() account,
+  required Future<Object?> Function(String token) fetch,
+  required Future<void> Function(int id, String title, String body) show,
+  Future<int?> Function(String username) lastShown = PhoneAlerts.lastShown,
+  Future<void> Function(String username, int id) setLastShown =
+      PhoneAlerts.setLastShown,
+}) async {
+  if (!await isOn()) return;
+  final kept = await account();
+  final split = kept?.indexOf('\n') ?? -1;
+  if (kept == null || split <= 0) return;
+  final username = kept.substring(0, split);
+  final rows = await fetch(kept.substring(split + 1));
+  if (rows is! List) return;
+  final items = [
+    for (final row in rows)
+      if (row is Map) ReportNotification.fromJson(row.cast<String, Object?>()),
+  ];
+  final last = await lastShown(username);
+  final newest = newestId(items);
+  if (newest > (last ?? 0)) await setLastShown(username, newest);
+  for (final alert in alertsToShow(items, last)) {
+    await show(alert.id, alert.title, alert.body);
+  }
+}

@@ -30,12 +30,15 @@ fun signingValue(name: String): String =
 
 android {
     namespace = "com.clienttracker.client_tracker"
-    compileSdk = flutter.compileSdkVersion
+    // flutter_local_notifications needs 37 or later.
+    compileSdk = maxOf(flutter.compileSdkVersion, 37)
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+        // flutter_local_notifications (scheduled reminders on older Android).
+        isCoreLibraryDesugaringEnabled = true
     }
 
     defaultConfig {
@@ -93,6 +96,12 @@ kotlin {
 
 flutter {
     source = "../.."
+}
+
+dependencies {
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
+    // Instant notifications (PushSetup.kt).
+    implementation("com.google.firebase:firebase-messaging:24.1.0")
 }
 
 // No release key: stop any release build before it makes an APK that
