@@ -7,7 +7,7 @@ import 'package:flutter/foundation.dart'
 /// pubspec.yaml (a test checks), so Settings, the "What's new" window and
 /// the installers all say the same.
 abstract final class AppInfo {
-  static const version = '3.0.4';
+  static const version = '3.1.0';
 
   /// Show "What's new" after an update (the real app only; tests leave it
   /// off so it never covers the screen under test).
@@ -39,6 +39,14 @@ abstract final class AppInfo {
 
   /// Newest first.
   static const releases = <Release>[
+    Release('3.1.0', 'December 2026', [
+      'Daily reports: both boards now have the same four columns, To do, Doing, In review and Approved. The column is the status: drag a card between To do and Doing, or use its menu. Blocked work stays in Doing, in red with the reason, and the Team board has a Blocked filter.',
+      'Cards are simpler: a clear tick to mark work done and send it for review, urgency only when it’s High or Urgent, and no task numbers.',
+      'A task someone gave you keeps the title, due date and urgency they set; ask in a comment to change them. Heads and managers can change and move their team’s work (for example while someone is away), and the person is told.',
+      'Heads and managers can remind people who haven’t reported today, one at a time or all at once. The reminder arrives as a notification, on phones too, once a day at most.',
+      'People off today in the Tracker show as Off today, aren’t counted as missing, and get no 4 pm reminder.',
+      'Work waiting for review can’t be deleted (take it back first). Notifications are under the bell, which shows how many are new.',
+    ]),
     Release('3.0.4', 'December 2026', [
       'Android: notifications now arrive within seconds of a task being given to you or returned, or an @mention, even with the app closed.',
     ]),
