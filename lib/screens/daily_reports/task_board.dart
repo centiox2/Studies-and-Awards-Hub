@@ -814,15 +814,17 @@ class _Card extends StatelessWidget {
                   ],
                   Expanded(
                     child: team && whose.isNotEmpty
-                        ? Text(
-                            whose,
+                        ? KeyedSubtree(
                             key: ValueKey('board-whose-${t.id}'),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              fontSize: 12,
-                              color: c.textSecondary,
-                              fontWeight: FontWeight.w500,
+                            child: Text(
+                              whose,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                fontSize: 12,
+                                color: c.textSecondary,
+                                fontWeight: FontWeight.w500,
+                              ),
                             ),
                           )
                         : Text(

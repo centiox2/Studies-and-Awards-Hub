@@ -107,6 +107,9 @@ void main() {
     ('dark', const Size(1440, 1000), 1.0),
     ('phone-dark', const Size(390, 844), 1.0),
     ('landscape', const Size(740, 390), 1.0),
+    // A 3000×2000 screen at Windows' usual 200% scaling: laid out at
+    // 1500×1000, drawn at double density.
+    ('hi-res', const Size(3000, 2000), 1.0),
   ]) {
     for (final (tab, name, steps) in views) {
       testWidgets('$name at $mode has no layout errors', (tester) async {
@@ -168,7 +171,7 @@ void main() {
           );
         }
         tester.view.physicalSize = size;
-        tester.view.devicePixelRatio = 1;
+        tester.view.devicePixelRatio = mode == 'hi-res' ? 2 : 1;
         tester.platformDispatcher.textScaleFactorTestValue = scale;
         tester.platformDispatcher.platformBrightnessTestValue =
             mode.contains('dark') ? Brightness.dark : Brightness.light;
