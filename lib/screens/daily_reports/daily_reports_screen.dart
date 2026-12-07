@@ -2,6 +2,7 @@ import '../../widgets/motion.dart';
 
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -16,7 +17,6 @@ import '../../state/app_visibility.dart';
 import '../../widgets/clarity.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/kept_pages.dart';
-import 'add_box.dart';
 import 'report_editor.dart';
 import 'report_ui.dart';
 import 'side_panel.dart';
@@ -52,7 +52,9 @@ class _DailyReportsScreenState extends ConsumerState<DailyReportsScreen> {
   _Tab? _tab;
   final _search = TextEditingController();
   final _searchFocus = FocusNode(debugLabel: 'task search');
-  final _addFocus = FocusNode(debugLabel: 'add a task');
+
+  /// Bumped by N (and an old 4 pm reminder): My board opens a new task.
+  final _newTask = ValueNotifier<int>(0);
   Timer? _searchDebounce;
   String _query = '';
 
@@ -115,12 +117,13 @@ class _DailyReportsScreenState extends ConsumerState<DailyReportsScreen> {
     _live?.cancel();
     _search.dispose();
     _searchFocus.dispose();
-    _addFocus.dispose();
+    _newTask.dispose();
     _searchDebounce?.cancel();
     super.dispose();
   }
 
-  /// N or the 4 pm reminder: My board, cursor in the add box. /: search.
+  /// N (or an old 4 pm reminder): My board, with a new task to fill in.
+  /// /: search.
   void _onFocusRequest(ReportFocus? f) {
     if (f == ReportFocus.quickLine) {
       _tab = _Tab.mine;
@@ -129,7 +132,7 @@ class _DailyReportsScreenState extends ConsumerState<DailyReportsScreen> {
       _searchOpen = false;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
-        _addFocus.requestFocus();
+        _newTask.value++;
         ref.read(reportFocusProvider.notifier).done();
       });
     } else if (f == ReportFocus.search) {
@@ -301,7 +304,7 @@ class _DailyReportsScreenState extends ConsumerState<DailyReportsScreen> {
                             _Tab.mine => _MyBoard(
                               start: start,
                               phone: phone,
-                              addFocus: _addFocus,
+                              newTask: _newTask,
                             ),
                             // One page for both, so the filters, the figures
                             // and the period carry over between them.
@@ -599,12 +602,14 @@ class _MyBoard extends ConsumerStatefulWidget {
   const _MyBoard({
     required this.start,
     required this.phone,
-    required this.addFocus,
+    required this.newTask,
   });
 
   final ReportsStart start;
   final bool phone;
-  final FocusNode addFocus;
+
+  /// Each time it changes, a new task to fill in (the N key).
+  final ValueListenable<int> newTask;
 
   @override
   ConsumerState<_MyBoard> createState() => _MyBoardState();
@@ -613,13 +618,29 @@ class _MyBoard extends ConsumerStatefulWidget {
 class _MyBoardState extends ConsumerState<_MyBoard> {
   ReportsMeta get meta => widget.start.meta;
 
-  /// The board itself: Esc in the add box comes here, so N and / work.
-  final _pageFocus = FocusNode(debugLabel: 'my board', skipTraversal: true);
+  @override
+  void initState() {
+    super.initState();
+    widget.newTask.addListener(_onNewTask);
+  }
+
+  @override
+  void didUpdateWidget(_MyBoard old) {
+    super.didUpdateWidget(old);
+    if (old.newTask != widget.newTask) {
+      old.newTask.removeListener(_onNewTask);
+      widget.newTask.addListener(_onNewTask);
+    }
+  }
 
   @override
   void dispose() {
-    _pageFocus.dispose();
+    widget.newTask.removeListener(_onNewTask);
     super.dispose();
+  }
+
+  void _onNewTask() {
+    if (mounted) _more('');
   }
 
   Future<void> _more(String typed) async {
@@ -705,6 +726,10 @@ class _MyBoardState extends ConsumerState<_MyBoard> {
     }
   }
 
+  Future<void> _pin(ActivityReport t, bool on) => _pinTask(context, ref, t, on);
+
+  Future<void> _delete(ActivityReport t) => _deleteTask(context, ref, t);
+
   Future<void> _wrapUp(List<ActivityReport> open) async {
     final actions = TaskActions(context, ref);
     final all = await showWrapUp(
@@ -734,70 +759,128 @@ class _MyBoardState extends ConsumerState<_MyBoard> {
       for (final t in columns[BoardColumn.toDo]!)
         if (!t.pending && t.status != ReportStatus.blocked) t,
     ];
-    final wrap = widget.phone
-        ? OutlinedButton(
-            key: const ValueKey('wrap-up'),
-            onPressed: () => _wrapUp(wrappable),
-            child: const Text('Wrap up my day'),
-          )
-        : TextButton.icon(
+    // A slim bar over the board: a word on who's expected to report, then
+    // Wrap up my day and New task at the far end.
+    final buttons = Wrap(
+      alignment: WrapAlignment.end,
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        if (wrappable.isNotEmpty)
+          OutlinedButton.icon(
             key: const ValueKey('wrap-up'),
             onPressed: () => _wrapUp(wrappable),
             icon: const Icon(Icons.done_all, size: 18),
-            label: const Text('Wrap up my day'),
-          );
-
-    return Focus(
-      focusNode: _pageFocus,
-      child: Column(
-        key: const ValueKey('my-today'),
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (meta.myDepartmentId == null)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: Text(
-                'You aren’t in a department, so you aren’t expected to report '
-                'daily, but you can still keep your own tasks here.',
-                style: muted,
-              ),
-            ),
-          if (widget.phone)
-            AddBox(
-              meta: meta,
-              focusNode: widget.addFocus,
-              onMore: _more,
-              onEscape: _pageFocus.requestFocus,
-            )
-          else
-            // Wrap up sits inside the add box, after its buttons.
-            AddBox(
-              meta: meta,
-              focusNode: widget.addFocus,
-              onMore: _more,
-              onEscape: _pageFocus.requestFocus,
-              trailing: wrappable.isEmpty ? null : wrap,
-            ),
-          if (widget.phone && wrappable.isNotEmpty) ...[
-            const SizedBox(height: 10),
-            SizedBox(width: double.infinity, child: wrap),
-          ],
-          const SizedBox(height: 16),
-          TaskBoard(
-            key: const ValueKey('task-board'),
-            columns: columns,
-            meta: meta,
-            onOpen: (t) => _openTask(context, ref, meta, t),
-            onMove: _move,
-            onAdd: () => _more(''),
-            onTakeBack: _takeBack,
-            onStatus: _setStatus,
-            onDone: _done,
+            label: Text(widget.phone ? 'Wrap up' : 'Wrap up my day'),
           ),
-        ],
-      ),
+        Tooltip(
+          message: 'New task (N)',
+          child: FilledButton.icon(
+            key: const ValueKey('add-activity'),
+            onPressed: () => _more(''),
+            icon: const Icon(Icons.add, size: 18),
+            label: const Text('New task'),
+          ),
+        ),
+      ],
+    );
+    final note = meta.myDepartmentId == null
+        ? Text(
+            'You aren’t in a department, so you aren’t expected to report '
+            'daily, but you can still keep your own tasks here.',
+            style: muted,
+          )
+        : null;
+    // Narrow (or large text): the note above, the buttons under it.
+    final bar = LayoutBuilder(
+      key: const ValueKey('my-board-bar'),
+      builder: (context, box) => box.maxWidth < 640
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (note != null) ...[note, const SizedBox(height: 8)],
+                Align(alignment: Alignment.centerRight, child: buttons),
+              ],
+            )
+          : Row(
+              children: [
+                Expanded(child: note ?? const SizedBox.shrink()),
+                const SizedBox(width: 12),
+                Flexible(child: buttons),
+              ],
+            ),
+    );
+
+    return Column(
+      key: const ValueKey('my-today'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        bar,
+        const SizedBox(height: 16),
+        TaskBoard(
+          key: const ValueKey('task-board'),
+          columns: columns,
+          meta: meta,
+          onOpen: (t) => _openTask(context, ref, meta, t),
+          onMove: _move,
+          onAdd: () => _more(''),
+          onTakeBack: _takeBack,
+          onStatus: _setStatus,
+          onDone: _done,
+          onPin: _pin,
+          canDelete: (t) =>
+              canDeleteTask(meta, t, admin: ref.read(isAdminProvider)),
+          onDelete: _delete,
+        ),
+      ],
     );
   }
+}
+
+/// Pins [t] to the top of this person's board, or unpins it.
+Future<void> _pinTask(
+  BuildContext context,
+  WidgetRef ref,
+  ActivityReport t,
+  bool on,
+) async {
+  try {
+    await ref.read(dailyReportsProvider).pin(t.id!, on: on);
+    if (context.mounted) _snack(context, on ? 'Pinned to the top' : 'Unpinned');
+  } catch (e) {
+    if (context.mounted) _snack(context, describeReportError(e));
+  }
+}
+
+/// Asks first, then deletes [t] (with Undo while the note shows).
+Future<void> _deleteTask(
+  BuildContext context,
+  WidgetRef ref,
+  ActivityReport t,
+) async {
+  final sure = await showAppDialog<bool>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: const Text('Delete this task?'),
+      content: Text('“${t.description}” is deleted for everyone.'),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(false),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          key: const ValueKey('board-delete-confirm'),
+          style: FilledButton.styleFrom(
+            backgroundColor: Clarity.of(Theme.of(context)).negativeFg,
+          ),
+          onPressed: () => Navigator.of(context).pop(true),
+          child: const Text('Delete'),
+        ),
+      ],
+    ),
+  );
+  if (sure != true || !context.mounted) return;
+  TaskActions(context, ref).delete(t);
 }
 
 /// A time from the server (UTC) as the local day it fell on.
@@ -1842,6 +1925,10 @@ class _TeamBoardState extends ConsumerState<_TeamBoard> {
             canReview: _canReview,
             onApprove: _approve,
             onReturn: _return,
+            onPin: (t, on) => _pinTask(context, ref, t, on),
+            canDelete: (t) =>
+                canDeleteTask(meta, t, admin: ref.read(isAdminProvider)),
+            onDelete: (t) => _deleteTask(context, ref, t),
             headerActions: {
               if (waitingForMe.length > 1)
                 BoardColumn.review: TextButton(

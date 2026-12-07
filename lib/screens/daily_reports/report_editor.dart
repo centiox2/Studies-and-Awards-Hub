@@ -58,6 +58,21 @@ bool canReviewTask(ReportsMeta meta, ActivityReport task) =>
         (meta.scope == ReportScope.department &&
             task.departmentId == meta.myDepartmentId));
 
+/// Whether [meta]'s person may delete [task] (the server checks again):
+/// never while it waits for review; whoever gave it or an admin; its
+/// owner when they added it themselves and it hasn't been sent.
+bool canDeleteTask(
+  ReportsMeta meta,
+  ActivityReport task, {
+  required bool admin,
+}) =>
+    task.review != ReviewState.submitted &&
+    (task.assignedBy == meta.myId ||
+        admin ||
+        (task.userId == meta.myId &&
+            !task.isAssigned &&
+            task.review != ReviewState.approved));
+
 /// A short message at the bottom of the screen, with Undo when [onUndo]
 /// is set. It goes away by itself.
 ScaffoldFeatureController<SnackBar, SnackBarClosedReason> reportSnack(
@@ -467,6 +482,9 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
       _from?.urgency ??
       (_isNew && !_assign ? _choices.urgency : TaskUrgency.normal);
   late DateTime? _due = _full?.dueDate;
+
+  /// The time it's due by on [_due] (null: 5 pm).
+  late int? _dueMinute = _full?.dueMinute;
   late TaskRepeat? _repeat = _full?.repeat;
   late final Department? _dept = widget.meta.department(
     _e?.departmentId ?? (_assign ? null : widget.meta.myDepartmentId),
@@ -497,6 +515,7 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
     _status,
     _urgency,
     _due,
+    _dueMinute,
     _repeat,
     _people.join(','),
     _mode,
@@ -577,6 +596,18 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
     if (picked != null) setState(() => _due = picked);
   }
 
+  Future<void> _pickDueTime() async {
+    final m = _dueMinute ?? ActivityReport.defaultDueMinute;
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay(hour: m ~/ 60, minute: m % 60),
+      helpText: 'Due by',
+    );
+    if (picked != null) {
+      setState(() => _dueMinute = picked.hour * 60 + picked.minute);
+    }
+  }
+
   ReportStatus get _savedStatus => _isNew && !_assign
       ? statusOf(_mode)
       : _assign
@@ -600,6 +631,7 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
     blocker: _savedStatus == ReportStatus.blocked ? _blocker.text : '',
     urgency: _urgency,
     dueDate: _submitting ? null : _due,
+    dueMinute: _submitting || _due == null ? null : _dueMinute,
     repeat: _submitting ? null : _repeat,
   );
 
@@ -894,6 +926,25 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
                         _due != null && !_quickDues.any((q) => q.$2 == _due),
                     onTap: _busy ? () {} : _pickDue,
                   ),
+                  if (_due != null)
+                    FilterPill(
+                      key: const ValueKey('report-due-time'),
+                      avatar: const Icon(Icons.schedule, size: 16),
+                      label:
+                          'By ${dueTimeText(_dueMinute ?? ActivityReport.defaultDueMinute)}',
+                      selected: _dueMinute != null,
+                      onTap: _busy ? () {} : _pickDueTime,
+                    ),
+                  if (_due != null && _dueMinute != null)
+                    IconButton(
+                      key: const ValueKey('report-due-time-clear'),
+                      tooltip: 'Back to 5 pm',
+                      visualDensity: VisualDensity.compact,
+                      onPressed: _busy
+                          ? null
+                          : () => setState(() => _dueMinute = null),
+                      icon: const Icon(Icons.close, size: 16),
+                    ),
                 ],
               ),
               Padding(
@@ -901,7 +952,11 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
                 child: Text(
                   _due == null
                       ? 'No due date'
-                      : 'Due ${_dayYearFormat.format(_due!)}',
+                      : 'Due ${_dayYearFormat.format(_due!)} by '
+                            '${dueTimeText(_dueMinute ?? ActivityReport.defaultDueMinute)}. '
+                            'If it isn’t sent for review by then, you'
+                            '${_assign || (_e?.isAssigned ?? false) ? ' both' : ''} '
+                            'get a notification.',
                   style: muted,
                 ),
               ),

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
+import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -189,6 +190,60 @@ class DailyReportsService {
 
   Future<void> delete(int id) async {
     await _call('report_delete', {'p_report': id});
+    onChanged?.call();
+  }
+
+  /// Pins [id] to the top of this person's board, or unpins it.
+  Future<ActivityReport> pin(int id, {required bool on}) async {
+    final saved = ActivityReport.fromJson(
+      _map(await _call('report_pin', {'p_report': id, 'p_on': on})),
+    );
+    onChanged?.call();
+    return saved;
+  }
+
+  /// The files attached to task [reportId].
+  Future<List<ReportFile>> files(int reportId) async => [
+    for (final f
+        in (await _call('report_files', {'p_report': reportId}) as List? ??
+            const []))
+      ReportFile.fromJson(_map(f)),
+  ];
+
+  /// Attaches [bytes] as [name] to task [reportId].
+  Future<ReportFile> addFile(
+    int reportId, {
+    required String name,
+    required Uint8List bytes,
+    String mime = '',
+  }) async {
+    final saved = ReportFile.fromJson(
+      _map(
+        await _call('report_file_add', {
+          'p_report': reportId,
+          'p_name': name,
+          'p_mime': mime,
+          'p_data': base64Encode(bytes),
+        }),
+      ),
+    );
+    onChanged?.call();
+    return saved;
+  }
+
+  /// A file's contents.
+  Future<Uint8List> fileBytes(int fileId) async => base64Decode(
+    '${_map(await _call('report_file_get', {'p_file': fileId}))['data']}',
+  );
+
+  Future<void> deleteFile(int fileId) async {
+    await _call('report_file_delete', {'p_file': fileId});
+    onChanged?.call();
+  }
+
+  /// Its owner opened a task given to them: no longer new.
+  Future<void> open(int id) async {
+    await _call('report_open', {'p_report': id});
     onChanged?.call();
   }
 
@@ -495,8 +550,11 @@ String describeReportError(Object e) {
     'comment_required' =>
       'Say why you’re returning it, so they know what to fix.',
     'already_submitted' =>
-      'It’s already been submitted. Ask the reviewer to return it if '
-          'something needs changing.',
+      'It’s waiting for review, so it can’t be changed. Add a comment '
+          'instead; its owner can take it back to change it.',
+    'file_too_big' => 'That file is over 10 MB, too big to attach.',
+    'too_many_files' => 'A task can have 20 files at most.',
+    'bad_file' || 'file_name_required' => 'That file couldn’t be read.',
     'not_submitted' => 'It isn’t waiting for review any more.',
     'set_by_assigner' =>
       'Its title, urgency, due date and repeat were set by whoever gave it '

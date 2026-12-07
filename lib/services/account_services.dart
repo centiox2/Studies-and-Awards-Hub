@@ -137,11 +137,14 @@ const notificationKinds = <(String, String, String)>[
   ('approved', 'Your task is approved', ''),
   ('returned', 'Your task is returned', 'With what to fix'),
   ('comment', 'Comments on your tasks', ''),
-  ('mention', 'Someone mentions you', 'With @ in a comment'),
+  ('mention', 'Someone mentions you', 'With @ in a comment or a task'),
   ('blocked', 'Someone is blocked on a task', 'Tasks you gave or oversee'),
-  ('due_today', 'A task is due today', ''),
-  ('overdue', 'A task is overdue', ''),
-  ('reminder', 'Daily report reminder', 'When you haven’t filled it in'),
+  (
+    'overdue',
+    'A task isn’t sent for review by its due time',
+    'Yours, or one you gave (5 pm when it has no time)',
+  ),
+  ('reminder', 'Daily report reminder', 'When a manager reminds you'),
 ];
 
 class NotifyPrefsService {

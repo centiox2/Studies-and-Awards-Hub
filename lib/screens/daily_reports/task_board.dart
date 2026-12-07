@@ -106,6 +106,9 @@ class TaskBoard extends StatefulWidget {
     this.canReview,
     this.onApprove,
     this.onReturn,
+    this.onPin,
+    this.canDelete,
+    this.onDelete,
     this.busy = const {},
     this.headerActions = const {},
     this.fillBelow = 48,
@@ -145,6 +148,13 @@ class TaskBoard extends StatefulWidget {
   final bool Function(ActivityReport task)? canReview;
   final ValueChanged<ActivityReport>? onApprove;
   final ValueChanged<ActivityReport>? onReturn;
+
+  /// Pins a task to the top of this person's board ([on] false: unpins).
+  final void Function(ActivityReport task, bool on)? onPin;
+
+  /// Whether this person may delete [task]; [onDelete] asks first.
+  final bool Function(ActivityReport task)? canDelete;
+  final ValueChanged<ActivityReport>? onDelete;
 
   /// Tasks being approved or returned right now (their buttons wait).
   final Set<int> busy;
@@ -238,6 +248,9 @@ class _TaskBoardState extends State<TaskBoard> {
       canReview: w.canReview,
       onApprove: w.onApprove,
       onReturn: w.onReturn,
+      onPin: w.onPin,
+      canDelete: w.canDelete,
+      onDelete: w.onDelete,
       busy: w.busy,
       headerAction: w.headerActions[col],
       onAdd: col == BoardColumn.toDo ? w.onAdd : null,
@@ -332,6 +345,9 @@ class _Column extends StatelessWidget {
     this.canReview,
     this.onApprove,
     this.onReturn,
+    this.onPin,
+    this.canDelete,
+    this.onDelete,
     this.headerAction,
     this.onAdd,
   });
@@ -353,6 +369,9 @@ class _Column extends StatelessWidget {
   final bool Function(ActivityReport task)? canReview;
   final ValueChanged<ActivityReport>? onApprove;
   final ValueChanged<ActivityReport>? onReturn;
+  final void Function(ActivityReport task, bool on)? onPin;
+  final bool Function(ActivityReport task)? canDelete;
+  final ValueChanged<ActivityReport>? onDelete;
   final Set<int> busy;
   final Widget? headerAction;
   final VoidCallback? onAdd;
@@ -368,7 +387,7 @@ class _Column extends StatelessWidget {
 
   String get _empty => switch (column) {
     BoardColumn.toDo =>
-      team ? 'Nothing open.' : 'Nothing to do. Type a task above to add one.',
+      team ? 'Nothing open.' : 'Nothing to do. Add one with New task.',
     BoardColumn.review =>
       team
           ? 'Nothing waiting for review.'
@@ -491,13 +510,78 @@ class _Column extends StatelessWidget {
     );
   }
 
+  /// Given to you and not opened yet: at the top of your To do, under
+  /// "New", apart from the rest.
+  List<ActivityReport> get _fresh => team || column != BoardColumn.toDo
+      ? const []
+      : [
+          for (final t in tasks)
+            if (t.isNewFor(meta.myId)) t,
+        ];
+
+  /// The rest: what you pinned first, then in the order given.
+  List<ActivityReport> _rest(List<ActivityReport> fresh) {
+    final others = [
+      for (final t in tasks)
+        if (!fresh.contains(t)) t,
+    ];
+    return [
+      ...others.where((t) => t.isPinnedBy(meta.myId)),
+      ...others.where((t) => !t.isPinnedBy(meta.myId)),
+    ];
+  }
+
+  /// A small heading across the column ("NEW · 2", "EARLIER").
+  Widget _section(
+    ThemeData theme,
+    Clarity c,
+    String label, {
+    Color? color,
+    Key? key,
+  }) => Padding(
+    key: key,
+    padding: const EdgeInsets.fromLTRB(6, 2, 2, 8),
+    child: Row(
+      children: [
+        Text(
+          label,
+          style: theme.textTheme.labelSmall?.copyWith(
+            fontSize: 11,
+            letterSpacing: .4,
+            fontWeight: FontWeight.w700,
+            color: color ?? c.textMuted,
+          ),
+        ),
+        const SizedBox(width: 8),
+        Expanded(child: Divider(height: 1, color: c.borderSubtle)),
+      ],
+    ),
+  );
+
   List<Widget> _body(ThemeData theme, Clarity c) {
-    final cut = limit != null && tasks.length > limit!;
-    final shown = cut ? tasks.take(limit!) : tasks;
+    final fresh = _fresh;
+    final ordered = [...fresh, ..._rest(fresh)];
+    final cut = limit != null && ordered.length > limit!;
+    final shown = cut ? ordered.take(limit!) : ordered;
     return [
       // Keyed by task: a card that lands in this column (moved,
       // added) fades up into place; the rest stay put.
-      for (final (i, t) in shown.indexed)
+      for (final (i, t) in shown.indexed) ...[
+        if (fresh.isNotEmpty && i == 0)
+          _section(
+            theme,
+            c,
+            'NEW · ${fresh.length}',
+            color: c.accent,
+            key: const ValueKey('board-new-section'),
+          ),
+        if (fresh.isNotEmpty && i == fresh.length)
+          _section(
+            theme,
+            c,
+            'EARLIER',
+            key: const ValueKey('board-earlier-section'),
+          ),
         FadeSlideIn(
           key: ValueKey('enter-${t.id ?? t.hashCode}'),
           index: i,
@@ -506,13 +590,14 @@ class _Column extends StatelessWidget {
             child: _draggable(t, _card(t)),
           ),
         ),
+      ],
       if (cut)
         Align(
           alignment: Alignment.centerLeft,
           child: TextButton(
             key: ValueKey('board-more-${column.name}'),
             onPressed: onShowAll,
-            child: Text('Show ${tasks.length - limit!} more'),
+            child: Text('Show ${ordered.length - limit!} more'),
           ),
         ),
       if (tasks.isEmpty)
@@ -626,6 +711,8 @@ class _Column extends StatelessWidget {
           : null,
       onApprove: reviewable && onApprove != null ? () => onApprove!(t) : null,
       onReturn: reviewable && onReturn != null ? () => onReturn!(t) : null,
+      fresh: t.isNewFor(meta.myId) && !team,
+      pinned: t.isPinnedBy(meta.myId),
       menu: _CardMenu(
         task: t,
         onOpen: () => onOpen(t),
@@ -644,6 +731,17 @@ class _Column extends StatelessWidget {
             : null,
         onApprove: reviewable && onApprove != null ? () => onApprove!(t) : null,
         onReturn: reviewable && onReturn != null ? () => onReturn!(t) : null,
+        onPin: onPin != null && t.isSaved && !t.pending
+            ? () => onPin!(t, !t.isPinnedBy(meta.myId))
+            : null,
+        pinned: t.isPinnedBy(meta.myId),
+        onDelete:
+            onDelete != null &&
+                t.isSaved &&
+                !t.pending &&
+                (canDelete?.call(t) ?? false)
+            ? () => onDelete!(t)
+            : null,
       ),
     );
   }
@@ -723,6 +821,8 @@ class _Card extends StatelessWidget {
     this.onApprove,
     this.onReturn,
     this.menu,
+    this.fresh = false,
+    this.pinned = false,
   });
 
   final ActivityReport task;
@@ -741,6 +841,12 @@ class _Card extends StatelessWidget {
 
   /// The card's ⋯ menu: everything dragging does, by click or keyboard.
   final Widget? menu;
+
+  /// Given to this person and not opened yet: a dot by its title.
+  final bool fresh;
+
+  /// Pinned by this person: a pin by its title.
+  final bool pinned;
 
   @override
   Widget build(BuildContext context) {
@@ -805,6 +911,12 @@ class _Card extends StatelessWidget {
         _Label(counts, icon: Icons.tag),
       if (t.commentCount > 0)
         _Label('${t.commentCount}', icon: Icons.chat_bubble_outline),
+      if (t.fileCount > 0)
+        _Label(
+          '${t.fileCount}',
+          icon: Icons.attach_file,
+          key: ValueKey('board-files-${t.id}'),
+        ),
     ];
     final note = returned
         ? t.lastReviewNote
@@ -816,6 +928,77 @@ class _Card extends StatelessWidget {
         ? t.details.trim()
         : '';
     final decide = onApprove != null || onReturn != null;
+    final showWhose = team && whose.isNotEmpty;
+    // Beside the title (or who it's for on the team board): pinned, its
+    // repeat, its urgency and the ⋯ menu.
+    final trailing = <Widget>[
+      if (pinned)
+        Padding(
+          padding: const EdgeInsets.only(right: 6),
+          child: Tooltip(
+            message: 'Pinned',
+            child: Icon(
+              Icons.push_pin,
+              key: ValueKey('board-pinned-${t.id}'),
+              size: 13,
+              color: c.accent,
+            ),
+          ),
+        ),
+      if (t.repeat != null)
+        Padding(
+          padding: const EdgeInsets.only(right: 6),
+          child: Tooltip(
+            message: 'Repeats ${t.repeat!.label.toLowerCase()}',
+            child: Icon(
+              Icons.repeat,
+              key: ValueKey('board-repeat-${t.id}'),
+              size: 14,
+              color: c.textMuted,
+            ),
+          ),
+        ),
+      if (t.urgency == TaskUrgency.high || t.urgency == TaskUrgency.urgent)
+        Padding(
+          padding: const EdgeInsets.only(right: 4),
+          child: _UrgencyWord(
+            t.urgency,
+            key: ValueKey('board-urgency-${t.id}'),
+          ),
+        ),
+      ?menu,
+    ];
+    final titleText = Text(
+      t.description,
+      maxLines: 3,
+      overflow: TextOverflow.ellipsis,
+      style: theme.textTheme.bodyMedium?.copyWith(
+        fontSize: 14,
+        height: 1.35,
+        fontWeight: FontWeight.w600,
+        color: finished ? c.textSecondary : null,
+      ),
+    );
+    final title = fresh
+        ? Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(top: 6, right: 6),
+                child: Container(
+                  key: ValueKey('board-fresh-${t.id}'),
+                  width: 7,
+                  height: 7,
+                  decoration: BoxDecoration(
+                    color: c.accent,
+                    shape: BoxShape.circle,
+                  ),
+                ),
+              ),
+              Expanded(child: titleText),
+            ],
+          )
+        : titleText;
     final card = Material(
       color: returned ? red.bg : c.surface,
       shape: RoundedRectangleBorder(
@@ -833,69 +1016,52 @@ class _Card extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                children: [
-                  if (onDone != null) ...[
-                    _DoneButton(task: t, onDone: onDone!),
-                    const SizedBox(width: 6),
-                  ],
-                  if (team && whose.isNotEmpty) ...[
+              if (showWhose) ...[
+                // The team board: whose it is on top, then the title.
+                Row(
+                  children: [
                     _Initials(t.userId == meta.myId ? meta.myName : t.userName),
                     const SizedBox(width: 6),
-                  ],
-                  Expanded(
-                    child: team && whose.isNotEmpty
-                        ? KeyedSubtree(
-                            key: ValueKey('board-whose-${t.id}'),
-                            child: Text(
-                              whose,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                fontSize: 12,
-                                color: c.textSecondary,
-                                fontWeight: FontWeight.w500,
-                              ),
-                            ),
-                          )
-                        : const SizedBox.shrink(),
-                  ),
-                  if (t.repeat != null)
-                    Padding(
-                      padding: const EdgeInsets.only(right: 6),
-                      child: Tooltip(
-                        message: 'Repeats ${t.repeat!.label.toLowerCase()}',
-                        child: Icon(
-                          Icons.repeat,
-                          key: ValueKey('board-repeat-${t.id}'),
-                          size: 14,
-                          color: c.textMuted,
+                    Expanded(
+                      child: KeyedSubtree(
+                        key: ValueKey('board-whose-${t.id}'),
+                        child: Text(
+                          whose,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            fontSize: 12,
+                            color: c.textSecondary,
+                            fontWeight: FontWeight.w500,
+                          ),
                         ),
                       ),
                     ),
-                  if (t.urgency == TaskUrgency.high ||
-                      t.urgency == TaskUrgency.urgent)
-                    Padding(
-                      padding: const EdgeInsets.only(right: 4),
-                      child: _UrgencyWord(
-                        t.urgency,
-                        key: ValueKey('board-urgency-${t.id}'),
+                    ...trailing,
+                  ],
+                ),
+                const SizedBox(height: 6),
+                title,
+              ] else
+                // Your board: the tick, the title and what's beside it on
+                // one line, with no empty row above.
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (onDone != null) ...[
+                      _DoneButton(task: t, onDone: onDone!),
+                      const SizedBox(width: 8),
+                    ],
+                    Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.only(top: 2),
+                        child: title,
                       ),
                     ),
-                  ?menu,
-                ],
-              ),
-              const SizedBox(height: 6),
-              Text(
-                t.description,
-                maxLines: 3,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                  color: finished ? c.textSecondary : null,
+                    const SizedBox(width: 4),
+                    ...trailing,
+                  ],
                 ),
-              ),
               if (details.isNotEmpty) ...[
                 const SizedBox(height: 4),
                 Text(
@@ -1132,6 +1298,9 @@ class _CardMenu extends StatelessWidget {
     this.onTakeBack,
     this.onApprove,
     this.onReturn,
+    this.onPin,
+    this.pinned = false,
+    this.onDelete,
   });
 
   final ActivityReport task;
@@ -1141,6 +1310,9 @@ class _CardMenu extends StatelessWidget {
   final VoidCallback? onTakeBack;
   final VoidCallback? onApprove;
   final VoidCallback? onReturn;
+  final VoidCallback? onPin;
+  final bool pinned;
+  final VoidCallback? onDelete;
 
   Widget _statusItem(ReportStatus s, IconData icon, String label) =>
       MenuItemButton(
@@ -1198,6 +1370,32 @@ class _CardMenu extends StatelessWidget {
             onPressed: onReturn,
             child: const Text('Return with comment…'),
           ),
+        if (onPin != null)
+          MenuItemButton(
+            key: ValueKey('board-pin-${t.id}'),
+            leadingIcon: Icon(
+              pinned ? Icons.push_pin_outlined : Icons.push_pin,
+              size: 18,
+            ),
+            onPressed: onPin,
+            child: Text(pinned ? 'Unpin' : 'Pin to top'),
+          ),
+        if (onDelete != null) ...[
+          const Divider(height: 8),
+          MenuItemButton(
+            key: ValueKey('board-delete-${t.id}'),
+            leadingIcon: Icon(
+              Icons.delete_outline,
+              size: 18,
+              color: Clarity.of(Theme.of(context)).negativeFg,
+            ),
+            onPressed: onDelete,
+            child: Text(
+              'Delete…',
+              style: TextStyle(color: Clarity.of(Theme.of(context)).negativeFg),
+            ),
+          ),
+        ],
       ],
       builder: (context, controller, _) => SizedBox.square(
         dimension: 24,
