@@ -130,9 +130,18 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
 
   ReportsMeta get meta => widget.meta;
 
-  /// "@jo" being typed at the end of the comment: who it could be.
-  List<MentionPerson> get _mentionMatches {
-    final m = RegExp(r'(?:^|\s)@([A-Za-z0-9._-]*)$').firstMatch(_comment.text);
+  /// The text up to the cursor (all of it when there's no cursor).
+  static String _upToCursor(TextEditingController c) {
+    final s = c.selection;
+    if (!s.isValid || !s.isCollapsed || s.baseOffset > c.text.length) {
+      return c.text;
+    }
+    return c.text.substring(0, s.baseOffset);
+  }
+
+  /// "@jo" being typed just before the cursor: who it could be.
+  List<MentionPerson> _matchesIn(TextEditingController c) {
+    final m = RegExp(r'(?:^|\s)@([A-Za-z0-9._-]*)$').firstMatch(_upToCursor(c));
     if (m == null) return const [];
     final q = m.group(1)!.toLowerCase();
     return [
@@ -143,16 +152,47 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
     ].take(5).toList();
   }
 
-  void _mention(MentionPerson p) {
-    final text = _comment.text.replaceFirst(
+  /// Puts "@username " in place of what's typed after the @.
+  static void _mentionIn(TextEditingController c, MentionPerson p) {
+    final head = _upToCursor(c);
+    final tail = c.text.substring(head.length);
+    final done = head.replaceFirst(
       RegExp(r'@[A-Za-z0-9._-]*$'),
       '@${p.username} ',
     );
-    _comment.value = TextEditingValue(
-      text: text,
-      selection: TextSelection.collapsed(offset: text.length),
+    c.value = TextEditingValue(
+      text: done + tail,
+      selection: TextSelection.collapsed(offset: done.length),
     );
   }
+
+  List<MentionPerson> get _mentionMatches => _matchesIn(_comment);
+  void _mention(MentionPerson p) => _mentionIn(_comment, p);
+
+  /// "@someone" in the details tells them too, once saved.
+  List<MentionPerson> get _detailMatches => _matchesIn(_details);
+
+  /// "@someone" choices under a field.
+  Widget _mentionChips(
+    String keyPrefix,
+    List<MentionPerson> people,
+    void Function(MentionPerson) pick,
+  ) => Padding(
+    padding: const EdgeInsets.only(top: 6),
+    child: Wrap(
+      spacing: 6,
+      runSpacing: 6,
+      children: [
+        for (final p in people)
+          ActionChip(
+            key: ValueKey('$keyPrefix-${p.username}'),
+            avatar: const Icon(Icons.alternate_email, size: 14),
+            label: Text(p.fullName),
+            onPressed: () => setState(() => pick(p)),
+          ),
+      ],
+    ),
+  );
 
   DateTime get _today => meta.today;
   Department? get _dept => meta.department(_task.departmentId);
@@ -167,19 +207,21 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
   bool get _oversees => canReviewTask(meta, _task);
 
   /// Details, references and counts can be changed (and, unless
-  /// [_setByOther], the title, urgency, due date and repeat). Online
-  /// checks the same.
+  /// [_setByOther], the title, urgency, due date and repeat). Your own
+  /// work sent for review is locked until you take it back, an admin's
+  /// too. Online checks the same.
   bool get _canEdit =>
       !_task.pending &&
-      ((_mine && !_sent) ||
+      !(_mine && _sent) &&
+      (_mine ||
           _task.assignedBy == meta.myId ||
           _admin ||
           (_oversees && !_sent));
 
   /// Given to you by someone else: its title, urgency, due date and repeat
-  /// are theirs to change (ask in a comment).
+  /// are theirs to change (ask in a comment), an admin's too.
   bool get _setByOther =>
-      _mine && _task.isAssigned && _task.assignedBy != meta.myId && !_admin;
+      _mine && _task.isAssigned && _task.assignedBy != meta.myId;
 
   bool get _canRename => _canEdit && !_setByOther;
 
@@ -214,11 +256,13 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
   /// it as it is (still a to-do), and marking it done comes second.
   bool get _keepOffered => _dirty && _canFinish && !_task.pending;
 
-  /// Online checks the same: not your own work while it's in review.
+  /// Online checks the same: not your own work while it's in review
+  /// (take it back first), an admin's too.
   bool get _canDelete =>
-      _task.assignedBy == meta.myId ||
-      _admin ||
-      (_mine && !_task.isAssigned && !_sent);
+      !(_mine && _task.review == ReviewState.submitted) &&
+      (_task.assignedBy == meta.myId ||
+          _admin ||
+          (_mine && !_task.isAssigned && !_sent));
 
   bool get _canReview =>
       _task.review == ReviewState.submitted && canReviewTask(meta, _task);
@@ -991,13 +1035,24 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
             maxLines: 8,
             maxLength: 4000,
             textCapitalization: TextCapitalization.sentences,
-            decoration: const InputDecoration(
+            onChanged: (_) => setState(() {}),
+            decoration: InputDecoration(
               labelText: 'Details',
               alignLabelWithHint: true,
               counterText: '',
-              hintText: 'What was done, what’s left, anything to know',
+              hintText: meta.mentionable.isEmpty
+                  ? 'What was done, what’s left, anything to know'
+                  : 'What was done, what’s left (type @ to tell someone)',
             ),
           ),
+          if (_detailMatches.isNotEmpty)
+            _mentionChips(
+              'detail-mention',
+              _detailMatches,
+              (p) => _mentionIn(_details, p),
+            ),
+          // Room for the next field's floating label.
+          const SizedBox(height: 16),
           TextField(
             key: const ValueKey('detail-reference'),
             controller: _refApplication,
@@ -1142,22 +1197,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
               ],
             ),
             if (_mentionMatches.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.only(top: 6),
-                child: Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: [
-                    for (final p in _mentionMatches)
-                      ActionChip(
-                        key: ValueKey('mention-${p.username}'),
-                        avatar: const Icon(Icons.alternate_email, size: 14),
-                        label: Text(p.fullName),
-                        onPressed: () => setState(() => _mention(p)),
-                      ),
-                  ],
-                ),
-              ),
+              _mentionChips('mention', _mentionMatches, _mention),
           ],
         ],
       ],
