@@ -7,13 +7,12 @@ import '../../design/app_theme.dart';
 import '../../state/app_state.dart';
 import 'report_ui.dart';
 
-/// The columns of both boards, left to right: To do, Doing, In review
-/// (Needs review on the team board) and Approved. The column is the
-/// status: there's nothing on a card to repeat it. Blocked work stays in
-/// Doing, marked in red with its reason.
+/// The columns of both boards, left to right: To do, In review (Needs
+/// review on the team board) and Approved. Everything still on someone's
+/// list is under To do, started or not; blocked work is marked in red
+/// with its reason.
 enum BoardColumn {
   toDo('To do', Icons.radio_button_unchecked),
-  doing('Doing', Icons.timelapse),
   review('In review', Icons.hourglass_top),
   approved('Approved', Icons.check_circle);
 
@@ -21,8 +20,8 @@ enum BoardColumn {
   final String label;
   final IconData icon;
 
-  /// To do and Doing: work still on someone's list.
-  bool get isOpen => this == toDo || this == doing;
+  /// To do: work still on someone's list.
+  bool get isOpen => this == toDo;
 
   /// "Needs review" on the team board: it's waiting for the reviewer.
   String labelOn({required bool team}) =>
@@ -32,7 +31,6 @@ enum BoardColumn {
     final c = Clarity.of(theme);
     return switch (this) {
       toDo => c.textMuted,
-      doing => c.accent,
       review => c.warningFg,
       approved => c.positiveFg,
     };
@@ -40,32 +38,26 @@ enum BoardColumn {
 }
 
 /// Which column [t] is in, the same on both boards: approved work is
-/// Approved; work sent for review, In review; open work by its status
-/// (returned work is being fixed, so it's under Doing unless moved back to
-/// To do; blocked work stays in Doing).
+/// Approved; work sent for review, In review; everything else (started,
+/// blocked or returned to be fixed) is still To do.
 BoardColumn boardColumnOf(ActivityReport t, {bool team = false}) {
   if (t.review == ReviewState.approved) return BoardColumn.approved;
   if (t.isSubmitted ||
       (t.status == ReportStatus.done && t.review != ReviewState.returned)) {
     return BoardColumn.review;
   }
-  if (t.status == ReportStatus.toDo) return BoardColumn.toDo;
-  return BoardColumn.doing;
+  return BoardColumn.toDo;
 }
 
-/// Your board: whether [t] may be dragged to [to]. Between To do and Doing
-/// to change its status; onto In review to send it (or send returned work
-/// again); from In review back onto Doing to take it back. Approving is
-/// the reviewer's.
+/// Your board: whether [t] may be dragged to [to]. From To do onto In
+/// review to send it (or send returned work again); from In review back
+/// onto To do to take it back. Approving is the reviewer's.
 bool canMoveOnBoard(ActivityReport t, BoardColumn to) {
   if (t.pending) return false;
   final from = boardColumnOf(t);
-  if (from == BoardColumn.toDo || from == BoardColumn.doing) {
-    return to == BoardColumn.review ||
-        (to == BoardColumn.toDo || to == BoardColumn.doing) && to != from;
-  }
+  if (from == BoardColumn.toDo) return to == BoardColumn.review;
   if (from == BoardColumn.review) {
-    return to == BoardColumn.doing &&
+    return to == BoardColumn.toDo &&
         t.isSaved &&
         t.review == ReviewState.submitted;
   }
@@ -73,7 +65,7 @@ bool canMoveOnBoard(ActivityReport t, BoardColumn to) {
 }
 
 /// The team board: work waiting for review that this person may review
-/// can go onto Approved (approve it) or back onto Doing (return it, with
+/// can go onto Approved (approve it) or back onto To do (return it, with
 /// a comment, to be fixed). Everything else is its owner's to move.
 bool canMoveOnTeamBoard(
   ActivityReport t,
@@ -83,7 +75,7 @@ bool canMoveOnTeamBoard(
     reviewable &&
     !t.pending &&
     t.review == ReviewState.submitted &&
-    (to == BoardColumn.approved || to == BoardColumn.doing);
+    (to == BoardColumn.approved || to == BoardColumn.toDo);
 
 /// Tasks as a board: a column per stage with its count, each task a card
 /// with its title, labels (due date, who assigned it, comments) and, when
@@ -92,10 +84,10 @@ bool canMoveOnTeamBoard(
 /// phone.
 ///
 /// Your board ([team] false): the tick on a card marks it done and sends
-/// it for review; drag between To do and Doing, onto In review to send
-/// it, or back onto Doing to take it back. The team board: each card says
-/// whose it is, and work waiting for review has Approve and Return on it
-/// (or drag it onto Approved, or back onto Doing).
+/// it for review; drag it onto In review to send it, or back onto To do
+/// to take it back. The team board: each card says whose it is, and work
+/// waiting for review has Approve and Return on it (or drag it onto
+/// Approved, or back onto To do).
 class TaskBoard extends StatefulWidget {
   const TaskBoard({
     super.key,
@@ -376,13 +368,7 @@ class _Column extends StatelessWidget {
 
   String get _empty => switch (column) {
     BoardColumn.toDo =>
-      team
-          ? 'Nothing waiting to be started.'
-          : 'Nothing to do. Type a task above to add one.',
-    BoardColumn.doing =>
-      team
-          ? 'Nobody is working on anything.'
-          : 'Drag a task here when you start it.',
+      team ? 'Nothing open.' : 'Nothing to do. Type a task above to add one.',
     BoardColumn.review =>
       team
           ? 'Nothing waiting for review.'
@@ -1168,24 +1154,11 @@ class _CardMenu extends StatelessWidget {
           onPressed: onOpen,
           child: const Text('Open'),
         ),
-        if (onStatus != null) ...[
-          if (t.status != ReportStatus.toDo)
-            _statusItem(
-              ReportStatus.toDo,
-              Icons.radio_button_unchecked,
-              'Move to To do',
-            ),
-          if (t.status == ReportStatus.toDo)
-            _statusItem(
-              ReportStatus.inProgress,
-              Icons.timelapse,
-              'Start (Doing)',
-            ),
+        if (onStatus != null)
           if (t.status == ReportStatus.blocked)
             _statusItem(ReportStatus.inProgress, Icons.play_arrow, 'Unblock')
           else
             _statusItem(ReportStatus.blocked, Icons.block, 'Blocked…'),
-        ],
         if (onSend != null)
           MenuItemButton(
             key: ValueKey('board-send-${t.id}'),

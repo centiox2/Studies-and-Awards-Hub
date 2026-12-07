@@ -653,23 +653,15 @@ class _MyBoardState extends ConsumerState<_MyBoard> {
   Future<void> _done(ActivityReport t) =>
       finishTask(context, ref, meta: meta, task: t);
 
-  /// Dropped on another column: onto In review sends it; between To do
-  /// and Doing changes its status; back onto Doing takes it back.
+  /// Dropped on another column: onto In review sends it; back onto To do
+  /// takes it back.
   Future<void> _move(ActivityReport t, BoardColumn to) async {
     if (to == BoardColumn.review) return _done(t);
-    if (t.isSubmitted) {
-      if (to == BoardColumn.doing) return _takeBack(t);
-      return;
-    }
-    if (to == BoardColumn.toDo) return _setStatus(t, ReportStatus.toDo);
-    if (to == BoardColumn.doing && t.status == ReportStatus.toDo) {
-      return _setStatus(t, ReportStatus.inProgress);
-    }
+    if (t.isSubmitted && to == BoardColumn.toDo) return _takeBack(t);
   }
 
-  /// The columns: To do and Doing by status (returned work first, then
-  /// blocked and overdue); work sent for review; what was approved in the
-  /// last 7 days.
+  /// The columns: To do (returned work first, then blocked and overdue);
+  /// work sent for review; what was approved in the last 7 days.
   Map<BoardColumn, List<ActivityReport>> _columns() {
     final today = meta.today;
     final tasks = widget.start.tasks;
@@ -693,7 +685,6 @@ class _MyBoardState extends ConsumerState<_MyBoard> {
 
     return {
       BoardColumn.toDo: inColumn(BoardColumn.toDo),
-      BoardColumn.doing: inColumn(BoardColumn.doing),
       BoardColumn.review: [
         for (final s in sent)
           if (s.isSubmitted) s,
@@ -740,10 +731,7 @@ class _MyBoardState extends ConsumerState<_MyBoard> {
     final muted = theme.textTheme.bodySmall?.copyWith(color: c.textMuted);
     final columns = _columns();
     final wrappable = [
-      for (final t in [
-        ...columns[BoardColumn.doing]!,
-        ...columns[BoardColumn.toDo]!,
-      ])
+      for (final t in columns[BoardColumn.toDo]!)
         if (!t.pending && t.status != ReportStatus.blocked) t,
     ];
     final wrap = widget.phone
@@ -1171,7 +1159,7 @@ class _TeamBoardState extends ConsumerState<_TeamBoard> {
     }
   }
 
-  /// Each task in its column: under To do and Doing, returned work first,
+  /// Each task in its column: under To do, returned work first,
   /// then blocked and overdue, then by urgency; work waiting for review
   /// oldest first; approved newest first. The Blocked filter keeps only
   /// blocked work.
@@ -1197,7 +1185,6 @@ class _TeamBoardState extends ConsumerState<_TeamBoard> {
     ];
     return {
       BoardColumn.toDo: open(BoardColumn.toDo),
-      BoardColumn.doing: open(BoardColumn.doing),
       BoardColumn.review: [...cols[BoardColumn.review]!]
         ..sort((a, b) => when(a).compareTo(when(b))),
       BoardColumn.approved: [...cols[BoardColumn.approved]!]
@@ -1298,10 +1285,10 @@ class _TeamBoardState extends ConsumerState<_TeamBoard> {
     _load();
   }
 
-  /// Dropped on Approved: approve it. Back on Doing: return it.
+  /// Dropped on Approved: approve it. Back on To do: return it.
   void _move(ActivityReport t, BoardColumn to) {
     if (to == BoardColumn.approved) _approve(t);
-    if (to == BoardColumn.doing) _return(t);
+    if (to == BoardColumn.toDo) _return(t);
   }
 
   bool _canReview(ActivityReport t) => _reviewable.contains(t.id);
