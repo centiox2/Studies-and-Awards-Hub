@@ -274,13 +274,13 @@ void main() {
     expect(find.byKey(const ValueKey('students-excel')), findsOneWidget);
   });
 
-  testWidgets('Quick view: who needs a call, this week’s notes, who looks '
+  testWidgets('Quick view: who needs a call, the latest updates, who looks '
       'after whom', (tester) async {
     await pump(tester, _read(seesAll: true));
-    await tester.tap(find.text('All students').first);
+    // Its own tab, beside My students and All students.
+    await tester.tap(find.byKey(const ValueKey('tab-Quick view')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('students-view-quick')));
-    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('students-search')), findsNothing);
     expect(find.byKey(const ValueKey('students-quick')), findsOneWidget);
     // The charts: the stages as one bar, each status, the steps by month
     // and the notes by week.
@@ -305,10 +305,23 @@ void main() {
       find.byKey(const ValueKey('students-quick-quiet-recCCC333')),
       findsNothing,
     );
-    // Noted in the last week: Kevin (2 days) above Doreen (3).
-    final kevin = find.byKey(const ValueKey('students-quick-note-recEEE555'));
-    final doreen = find.byKey(const ValueKey('students-quick-note-recAAA111'));
+    // Updates, newest first: Kevin's note (2 days) above Doreen's (3), in
+    // their words without the date; notes over 30 days old aren't there.
+    final kevin = find.byKey(
+      const ValueKey('students-quick-update-recEEE555-note'),
+    );
+    final doreen = find.byKey(
+      const ValueKey('students-quick-update-recAAA111-note'),
+    );
     expect(tester.getTopLeft(kevin).dy, lessThan(tester.getTopLeft(doreen).dy));
+    expect(
+      find.descendant(of: kevin, matching: find.text('Admin - called.')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey('students-quick-update-recBBB222-note')),
+      findsNothing,
+    );
     // Who looks after them: a contact opens their students in the list.
     final joy = find.byKey(const ValueKey('students-quick-contact-joy'));
     await tester.ensureVisible(joy);
@@ -320,14 +333,64 @@ void main() {
     expect(find.byKey(const ValueKey('student-recAAA111')), findsNothing);
   });
 
+  testWidgets('Quick view: Updates shows 6; View all opens the rest in a '
+      'dialog, searchable', (tester) async {
+    await pump(
+      tester,
+      _read(
+        seesAll: true,
+        students: [
+          for (var i = 0; i < 9; i++)
+            _one('rec$i', 'Student $i', note: _noteOn(i, 'update $i.')),
+        ],
+      ),
+    );
+    await tester.tap(find.byKey(const ValueKey('tab-Quick view')));
+    await tester.pumpAndSettle();
+    final updates = find.byKey(const ValueKey('students-quick-updates'));
+    expect(
+      find.descendant(
+        of: updates,
+        matching: find.byWidgetPredicate(
+          (w) => '${w.key}'.contains('students-quick-update-rec'),
+        ),
+      ),
+      findsNWidgets(6),
+    );
+    await tester.tap(find.byKey(const ValueKey('students-quick-updates-all')));
+    await tester.pumpAndSettle();
+    final dialog = find.byKey(const ValueKey('updates-dialog'));
+    expect(dialog, findsOneWidget);
+    expect(
+      find.descendant(of: dialog, matching: find.text('Student 8')),
+      findsOneWidget,
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('updates-search')),
+      'update 7',
+    );
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(of: dialog, matching: find.text('Student 7')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: dialog, matching: find.text('Student 8')),
+      findsNothing,
+    );
+    await tester.tap(find.byKey(const ValueKey('updates-close')));
+    await tester.pumpAndSettle();
+    expect(dialog, findsNothing);
+  });
+
   testWidgets('Quick view: a status bar opens those students in the list', (
     tester,
   ) async {
     await pump(tester, _read(seesAll: true));
-    await tester.tap(find.text('All students').first);
+    // Its own tab, beside My students and All students.
+    await tester.tap(find.byKey(const ValueKey('tab-Quick view')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('students-view-quick')));
-    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('students-search')), findsNothing);
     await tester.tap(
       find.byKey(const ValueKey('students-quick-status-On hold')),
     );
@@ -422,6 +485,61 @@ void main() {
     testWidgets('not for someone who sees only their own', (tester) async {
       await pump(tester, _read());
       expect(find.byKey(const ValueKey('students-workload')), findsNothing);
+    });
+  });
+
+  group('Updates from the notes', () {
+    Student withNote(String id, String note, {Map<String, Object?>? more}) =>
+        Student.fromJson({
+          'id': id,
+          'n': 'Student $id',
+          's': 'Ongoing',
+          'f': 1,
+          'x': {'Notes': note, ...?more},
+        });
+
+    test('the note’s date: at the start, after a name, or 2026-11-25', () {
+      expect(
+        withNote('1', '25/11/2026 Yego - visa lodged').noteDate,
+        DateTime(2026, 11, 25),
+      );
+      expect(
+        withNote('2', 'Yego 3.12.26: medicals booked').noteDate,
+        DateTime(2026, 12, 3),
+      );
+      expect(
+        withNote('3', '2026-11-25 called the school').noteDate,
+        DateTime(2026, 11, 25),
+      );
+      expect(withNote('4', 'Called, no answer').noteDate, isNull);
+      expect(withNote('5', '45/13/2026 typo').noteDate, isNull);
+      expect(withNote('6', '25/11/2026 - visa lodged').noteText, 'visa lodged');
+    });
+
+    test('notes and steps together, newest first, within the time', () {
+      final columns = [
+        StudentColumn.fromJson({'name': 'Visa lodged', 'type': 'date'}),
+        StudentColumn.fromJson({'name': 'Notes', 'type': 'multilineText'}),
+      ];
+      final today = DateTime(2026, 12, 8);
+      final list = studentUpdates(
+        [
+          withNote(
+            'a',
+            '07/12/2026 called',
+            more: {'Visa lodged': '2026-12-08'},
+          ),
+          withNote('b', '01/12/2026 sent the offer'),
+          withNote('c', '01/10/2026 too old'),
+        ],
+        columns,
+        since: today.subtract(const Duration(days: 29)),
+        today: today,
+      );
+      expect(
+        [for (final u in list) '${u.student.id} ${u.step ?? u.text}'],
+        ['a Visa lodged', 'a called', 'b sent the offer'],
+      );
     });
   });
 

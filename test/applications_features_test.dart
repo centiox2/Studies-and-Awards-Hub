@@ -44,6 +44,23 @@ void main() {
     expect(ApplicationRepository.offerReminderDays, 7);
   });
 
+  test('archived applications get no offer reminder', () {
+    final repo = ApplicationRepository(db)
+      ..importCsv(
+        'Student name,RTO name,Country,Doc submit date,App submitted date,'
+        'Offer letter received date,COE issue date,Status,Assignee,To do list\n'
+        'Eve Archived,ECU,Australia,,"${ago(20)}",,,Archived,Ellis,\n'
+        'Finn Old,ECU,Australia,,"${ago(20)}",,,Archive - 2025,Ellis,\n'
+        'Gil Waiting,ECU,Australia,,"${ago(20)}",,,Awaiting offer letter,'
+        'Ellis,\n',
+      );
+    final by = {for (final a in repo.all()) a.student: a};
+    expect(by['Eve Archived']!.inProgress, isFalse);
+    expect(by['Eve Archived']!.offerOverdue(today), isFalse);
+    expect(by['Finn Old']!.offerOverdue(today), isFalse);
+    expect(by['Gil Waiting']!.offerOverdue(today), isTrue);
+  });
+
   Future<void> pumpApplications(WidgetTester tester) async {
     tester.view.physicalSize = const Size(1600, 1100);
     tester.view.devicePixelRatio = 1;
@@ -87,6 +104,62 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('offer-reminder')), findsOneWidget);
     expect(find.text('Waiting 12 days for an offer letter'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a long list in a card: the first 8, View all opens the rest '
+      'in a dialog', (tester) async {
+    final rows = [
+      for (var i = 0; i < 12; i++)
+        'Waiter $i,ECU,Australia,,"${ago(10 + i)}",,,Awaiting offer letter,'
+            'Ellis,',
+    ];
+    ApplicationRepository(db).importCsv(
+      'Student name,RTO name,Country,Doc submit date,App submitted date,'
+      'Offer letter received date,COE issue date,Status,Assignee,To do list\n'
+      '${rows.join('\n')}\n',
+    );
+    await pumpApplications(tester);
+    final panel = find.byKey(const ValueKey('offer-reminders'));
+    expect(
+      find.descendant(
+        of: panel,
+        matching: find.textContaining(RegExp(r'^Waiter \d+$')),
+      ),
+      findsNWidgets(8),
+    );
+    final all = find.byKey(const ValueKey('offer-show-all'));
+    expect(find.text('View all 12'), findsOneWidget);
+    await tester.ensureVisible(all);
+    await tester.pumpAndSettle();
+    await tester.tap(all);
+    await tester.pumpAndSettle();
+    final dialog = find.byKey(const ValueKey('updates-dialog'));
+    expect(dialog, findsOneWidget);
+    // The card itself didn't grow.
+    expect(
+      find.descendant(
+        of: panel,
+        matching: find.textContaining(RegExp(r'^Waiter \d+$')),
+      ),
+      findsNWidgets(8),
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('updates-search')),
+      'Waiter 11',
+    );
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('updates-list')),
+        matching: find.text('Waiter 11'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: dialog, matching: find.text('Waiter 1')),
+      findsNothing,
+    );
     expect(tester.takeException(), isNull);
   });
 

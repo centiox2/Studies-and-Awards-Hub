@@ -151,16 +151,44 @@ class Student {
     latestNote,
   ].join(' ').toLowerCase();
 
-  /// The date the newest notes entry starts with (day/month/year).
-  late final DateTime? noteDate = () {
-    final m = RegExp(r'^\s*(\d{1,2})[/.-](\d{1,2})[/.-](\d{2,4})')
-        .firstMatch(latestNote);
+  /// The date of the newest notes entry: updates are written in the notes
+  /// with their date ("25/11/2026 Yego - visa lodged"). Day/month/year at
+  /// or near its start (after a name, say), or 2026-11-25.
+  late final DateTime? noteDate = _noteDate?.$1;
+
+  /// What the newest entry says, without its date.
+  late final String noteText = () {
+    final m = _noteDate;
+    if (m == null) return latestNote.trim();
+    final rest = latestNote.replaceRange(m.$2, m.$3, '').trim();
+    return rest.replaceFirst(RegExp(r'^[\s:,;–—-]+'), '').trim();
+  }();
+
+  /// The date and where it sits in [latestNote].
+  late final (DateTime, int, int)? _noteDate = () {
+    final head = latestNote.length > 60
+        ? latestNote.substring(0, 60)
+        : latestNote;
+    final iso = RegExp(r'(\d{4})-(\d{1,2})-(\d{1,2})').firstMatch(head);
+    final dmy = RegExp(
+      r'(?<!\d)(\d{1,2})[/.-](\d{1,2})[/.-](\d{4}|\d{2})(?!\d)',
+    ).firstMatch(head);
+    final m = dmy ?? iso;
     if (m == null) return null;
-    var y = int.parse(m.group(3)!);
+    final int d, mo;
+    var y = 0;
+    if (identical(m, dmy)) {
+      d = int.parse(m.group(1)!);
+      mo = int.parse(m.group(2)!);
+      y = int.parse(m.group(3)!);
+    } else {
+      y = int.parse(m.group(1)!);
+      mo = int.parse(m.group(2)!);
+      d = int.parse(m.group(3)!);
+    }
     if (y < 100) y += 2000;
-    final d = int.parse(m.group(1)!), mo = int.parse(m.group(2)!);
     if (mo < 1 || mo > 12 || d < 1 || d > 31) return null;
-    return DateTime(y, mo, d);
+    return (DateTime(y, mo, d), m.start, m.end);
   }();
 
   factory Student.fromJson(Map<String, Object?> j) => Student(
@@ -180,6 +208,54 @@ class Student {
       contactColumn: '${j['c'] ?? ''}',
     },
   );
+}
+
+/// Something that happened for a student: a dated note (updates are
+/// written in the notes) or a step's date in the tracker.
+typedef StudentUpdate = ({
+  Student student,
+  DateTime at,
+
+  /// The step's column; null for a note.
+  String? step,
+
+  /// The note's words (a step's is its column).
+  String text,
+});
+
+/// What happened for [students] from [since] to [today], newest first:
+/// each one's newest dated note and every step dated in that time.
+List<StudentUpdate> studentUpdates(
+  List<Student> students,
+  List<StudentColumn> columns, {
+  required DateTime since,
+  required DateTime today,
+}) {
+  bool inside(DateTime d) => !d.isBefore(since) && !d.isAfter(today);
+  final out = <StudentUpdate>[];
+  for (final s in students) {
+    final n = s.noteDate;
+    if (n != null && inside(n)) {
+      out.add((student: s, at: n, step: null, text: s.noteText));
+    }
+    for (final col in columns) {
+      if (!col.isDate) continue;
+      final d = s.date(col.name);
+      if (d == null) continue;
+      final day = DateTime(d.year, d.month, d.day);
+      if (inside(day)) {
+        out.add((student: s, at: day, step: col.name, text: col.name));
+      }
+    }
+  }
+  out.sort((a, b) {
+    final byDay = b.at.compareTo(a.at);
+    if (byDay != 0) return byDay;
+    // The same day: steps before notes, then by name.
+    if ((a.step == null) != (b.step == null)) return a.step == null ? 1 : -1;
+    return a.student.name.compareTo(b.student.name);
+  });
+  return out;
 }
 
 /// How long without a dated note before a student needs a follow-up.

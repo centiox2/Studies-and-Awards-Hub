@@ -303,9 +303,12 @@ class ApplicationRepository {
     'refunded',
   };
 
-  static bool isInProgress(String status) =>
-      status.trim().isNotEmpty &&
-      !_notInProgress.contains(status.trim().toLowerCase());
+  /// Not finished, on hold, dropped or archived ("Archived", "Archive -
+  /// 2025"): still being worked on, so it gets reminders.
+  static bool isInProgress(String status) {
+    final s = status.trim().toLowerCase();
+    return s.isNotEmpty && !_notInProgress.contains(s) && !s.contains('archiv');
+  }
 
   /// After this many days without an offer letter, a reminder shows.
   static const offerReminderDays = 7;
