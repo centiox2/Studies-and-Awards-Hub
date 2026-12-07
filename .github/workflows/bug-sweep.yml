@@ -1,0 +1,68 @@
+name: S&A Hub – Bug sweep
+
+# Taps every button on every page (test/bug_sweep_test.dart), split over
+# several machines at once: phone and desktop size, with sample data and
+# with nothing (the online service failing). Each part uploads what it
+# found. Runs on request, or on a push whose message has [sweep] in it.
+on:
+  workflow_dispatch:
+  push:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  sweep:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[sweep]')
+    name: ${{ matrix.mode }} · ${{ matrix.part }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [phone-full, desktop-full, phone-empty, desktop-empty]
+        part: [a, b, c]
+        include:
+          - part: a
+            tabs: home,dailyReports,todo,week
+          - part: b
+            tabs: revenue,applications,students,history
+          - part: c
+            tabs: staff,reports,aiSummary,settings
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+
+      - uses: subosito/flutter-action@fd55f4c5af5b953cc57a2be44cb082c8f6635e8e # v2.21.0
+        with:
+          channel: stable
+          flutter-version: 3.47.9
+          cache: true
+
+      - name: Get packages
+        run: flutter pub get
+
+      - name: Sweep
+        env:
+          BUG_SWEEP: '1'
+          SWEEP_MODES: ${{ matrix.mode }}
+          SWEEP_TABS: ${{ matrix.tabs }}
+        run: flutter test test/bug_sweep_test.dart
+
+      - name: Findings
+        if: always()
+        run: |
+          mv tool/sweep/${{ matrix.mode }}.txt tool/sweep/${{ matrix.mode }}-${{ matrix.part }}.txt || true
+          grep -E '^(!|    at|==)' tool/sweep/*.txt >> "$GITHUB_STEP_SUMMARY" || echo 'No report.' >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: sweep-${{ matrix.mode }}-${{ matrix.part }}
+          path: tool/sweep/
+          retention-days: 14
