@@ -36,10 +36,10 @@ class StudentsScreen extends ConsumerStatefulWidget {
   ConsumerState<StudentsScreen> createState() => _StudentsScreenState();
 }
 
-enum _Tab { mine, all }
+enum _Tab { mine, all, quick }
 
 /// The students as rows (List) or as a grid with every column (Table).
-enum _View { quick, list, table }
+enum _View { list, table }
 
 /// How the list is ordered.
 enum _Sort {
@@ -66,6 +66,7 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
   late _Tab? _tabSaved = switch (ref.read(uiPrefProvider).get('students.tab')) {
     'mine' => _Tab.mine,
     'all' => _Tab.all,
+    'quick' => _Tab.quick,
     _ => null,
   };
   set _tab(_Tab v) {
@@ -239,6 +240,42 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
   List<Widget> _content(BuildContext context, StudentsData data, bool phone) {
     final tab = _tabSaved ?? (data.mine.isEmpty ? _Tab.all : _Tab.mine);
     final header = _header(context, data, tab, phone);
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+
+    // The Quick view tab: everyone's students for whoever sees them all,
+    // else your own; those still being followed.
+    if (tab == _Tab.quick) {
+      final list = data.seesAll ? _Tab.all : _Tab.mine;
+      final students = [
+        for (final s in data.seesAll ? data.students : data.mine)
+          if (!s.finished) s,
+      ];
+      void toList(void Function() pick) {
+        _clearFilters();
+        setState(() {
+          _tab = list;
+          _view = _View.list;
+          pick();
+        });
+      }
+
+      return [
+        header,
+        const SizedBox(height: 14),
+        StudentsQuickView(
+          data: data,
+          students: students,
+          today: today,
+          phone: phone,
+          showContacts: data.seesAll,
+          onOpen: (s) => showStudentDetails(context, s, data),
+          onFollowUps: () => toList(() => _quiet = true),
+          onContact: (who) => toList(() => _contact = who),
+          onStatus: (status) => toList(() => _status = status),
+        ),
+      ];
+    }
     final scope = tab == _Tab.mine ? data.mine : data.students;
 
     if (tab == _Tab.mine && data.mine.isEmpty && data.finishedMine == 0) {
@@ -287,8 +324,6 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
             terms.every(s.searchText.contains))
           s,
     ];
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
     final byStage = {for (final g in StudentStage.values) g: 0};
     var quiet = 0;
     for (final s in pool) {
@@ -356,30 +391,7 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
       ),
       const SizedBox(height: 12),
       _filtersPanel(context, data, tab, scope, byStatus, shown, phone),
-      if (_view == _View.quick && !_finished && shown.isNotEmpty) ...[
-        const SizedBox(height: Dt.gap),
-        StudentsQuickView(
-          data: data,
-          students: shown,
-          today: today,
-          phone: phone,
-          showContacts: tab == _Tab.all && data.seesAll,
-          onOpen: (s) => showStudentDetails(context, s, data),
-          onFollowUps: () => setState(() {
-            _quiet = true;
-            _view = _View.list;
-          }),
-          onContact: (who) => setState(() {
-            _contact = who;
-            _view = _View.list;
-          }),
-          onStatus: (status) => setState(() {
-            _status = status;
-            _view = _View.list;
-          }),
-        ),
-      ] else if (_view != _View.quick || _finished)
-        ..._rows(context, data, tab, shown, phone, today),
+      ..._rows(context, data, tab, shown, phone, today),
     ];
   }
 
@@ -474,7 +486,11 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
             icon: const Icon(Icons.visibility_outlined, size: 16),
             label: const Text('Who sees what'),
           );
-    const tabs = [(_Tab.mine, 'My students'), (_Tab.all, 'All students')];
+    const tabs = [
+      (_Tab.mine, 'My students'),
+      (_Tab.all, 'All students'),
+      (_Tab.quick, 'Quick view'),
+    ];
     void pick(_Tab t) => setState(() {
       _tab = t;
       _contact = null;
@@ -715,11 +731,6 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
       showSelectedIcon: false,
       style: const ButtonStyle(visualDensity: VisualDensity.compact),
       segments: [
-        const ButtonSegment(
-          value: _View.quick,
-          icon: Icon(Icons.dashboard_outlined, size: 16),
-          label: Text('Quick view', key: ValueKey('students-view-quick')),
-        ),
         const ButtonSegment(
           value: _View.list,
           icon: Icon(Icons.view_agenda_outlined, size: 16),

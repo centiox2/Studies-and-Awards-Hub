@@ -11,6 +11,7 @@ import '../../state/app_state.dart';
 import '../../widgets/card_board.dart';
 import '../../widgets/clarity.dart';
 import '../../widgets/panels.dart';
+import '../../widgets/updates_dialog.dart';
 import 'application_parts.dart';
 import '../../widgets/chart_tip.dart';
 import 'applications_screen.dart'
@@ -177,6 +178,18 @@ class ApplicationsQuickView extends ConsumerWidget {
                 style: theme.textTheme.bodySmall?.copyWith(color: muted),
               )
             : FirstFew(
+                title: 'Today',
+                searchTexts: [
+                  for (final e in activity.where((e) => !e.note))
+                    '${e.app.student} ${e.text}',
+                  for (final entry in changesByStudent.entries)
+                    [
+                      entry.value.first.student,
+                      for (final c in entry.value) '${c.field} ${c.newValue}',
+                    ].join(' '),
+                  for (final e in activity.where((e) => e.note))
+                    '${e.app.student} ${e.text}',
+                ],
                 // Milestones, then status moves, then the day's notes.
                 children: [
                   for (final e in activity.where((e) => !e.note))
@@ -445,6 +458,10 @@ class ApplicationsQuickView extends ConsumerWidget {
             else
               FirstFew(
                 showAllKey: const ValueKey('offer-show-all'),
+                title: 'Offer letter reminders',
+                searchTexts: [
+                  for (final (a, _) in offerWaits) '${a.student} ${a.status}',
+                ],
                 children: [
                   for (final (a, days) in offerWaits)
                     InkWell(
@@ -944,41 +961,46 @@ class _EventRow extends StatelessWidget {
 }
 
 /// The first [count] children, with "Show all" for the rest.
-class FirstFew extends StatefulWidget {
+class FirstFew extends StatelessWidget {
   const FirstFew({
     super.key,
     required this.children,
     this.showAllKey = const ValueKey('today-show-all'),
+    this.title = 'All',
+    this.searchTexts,
   });
   final List<Widget> children;
   final Key showAllKey;
+
+  /// The dialog's title when View all opens the rest.
+  final String title;
+
+  /// What the dialog's search looks in, one per child; null: no search.
+  final List<String>? searchTexts;
   static const count = 8;
 
   @override
-  State<FirstFew> createState() => FirstFewState();
-}
-
-class FirstFewState extends State<FirstFew> {
-  bool _all = false;
-
-  @override
   Widget build(BuildContext context) {
-    final more = widget.children.length - FirstFew.count;
+    final more = children.length - count;
+    // The first few here; the rest in a dialog, so a long day (hundreds
+    // of changes) doesn't stretch the card down the page.
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        ...(_all || more <= 0
-            ? widget.children
-            : widget.children.take(FirstFew.count)),
+        ...children.take(count),
         if (more > 0)
           Align(
             alignment: Alignment.centerLeft,
             child: TextButton(
-              key: widget.showAllKey,
-              onPressed: () => setState(() => _all = !_all),
-              child: Text(
-                _all ? 'Show fewer' : 'Show all ${widget.children.length}',
+              key: showAllKey,
+              onPressed: () => showUpdatesDialog<int>(
+                context,
+                title: title,
+                items: [for (var i = 0; i < children.length; i++) i],
+                row: (_, i) => children[i],
+                searchText: searchTexts == null ? null : (i) => searchTexts![i],
               ),
+              child: Text('View all ${children.length}'),
             ),
           ),
       ],

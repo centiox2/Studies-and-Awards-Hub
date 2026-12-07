@@ -6,9 +6,11 @@ import '../../design/app_theme.dart';
 import '../../services/students_service.dart';
 import '../../widgets/chart_tip.dart';
 import '../../widgets/panels.dart';
+import '../../widgets/updates_dialog.dart';
 
 /// The Student tracker at a glance, for whoever follows up: who needs a
-/// call (no note for a month), what the team noted this week, the steps
+/// call (no note for a month), the latest updates (dated notes and steps,
+/// with View all), the steps
 /// reached this week and this month (from the tracker's date columns), and
 /// who looks after how many.
 ///
@@ -72,14 +74,14 @@ class StudentsQuickView extends StatelessWidget {
           return x.compareTo(y);
         });
 
-    // Noted this week, newest first.
-    final noted = [
-      for (final s in students)
-        if (s.noteDate != null &&
-            !s.noteDate!.isBefore(weekAgo) &&
-            !s.noteDate!.isAfter(today))
-          s,
-    ]..sort((a, b) => b.noteDate!.compareTo(a.noteDate!));
+    // What happened in the last 30 days: dated notes (updates are written
+    // in the notes) and the steps' dates, newest first.
+    final updates = studentUpdates(
+      students,
+      data.columns,
+      since: today.subtract(const Duration(days: 29)),
+      today: today,
+    );
 
     // Steps reached: each date column's dates this week and this month.
     final steps = <(String, int, int)>[];
@@ -190,28 +192,110 @@ class StudentsQuickView extends StatelessWidget {
       ),
     );
 
+    // One update: who, when, and the note's words or the step reached.
+    Widget update(BuildContext context, StudentUpdate u) {
+      final step = u.step != null;
+      final c = Clarity.of(theme);
+      return InkWell(
+        key: ValueKey(
+          'students-quick-update-${u.student.id}-${u.step ?? 'note'}',
+        ),
+        borderRadius: BorderRadius.circular(Dt.rSm),
+        onTap: () => onOpen(u.student),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 4),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 24,
+                height: 24,
+                margin: const EdgeInsets.only(right: 10, top: 1),
+                decoration: BoxDecoration(
+                  color: (step ? c.positiveFg : c.accent).withValues(
+                    alpha: .12,
+                  ),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  step ? Icons.flag_rounded : Icons.notes_rounded,
+                  size: 13,
+                  color: step ? c.positiveFg : c.accent,
+                ),
+              ),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            u.student.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          u.at == today ? 'Today' : day.format(u.at),
+                          style: muted,
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      step ? '${u.step} reached' : u.text,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: muted?.copyWith(
+                        color: step ? c.positiveFg : null,
+                        fontWeight: step ? FontWeight.w600 : null,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
     final notes = AppPanel(
-      key: const ValueKey('students-quick-notes'),
-      title: 'Notes this week',
-      trailing: '${noted.length}',
+      key: const ValueKey('students-quick-updates'),
+      title: 'Updates',
+      subtitle: 'Dated notes and steps, the last 30 days',
+      trailing: '${updates.length}',
       child: _Inset(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (noted.isEmpty) empty('No notes dated in the last 7 days.'),
-            for (final s in noted.take(shownRows))
-              person(
-                s,
-                s.latestNote,
-                key: ValueKey('students-quick-note-${s.id}'),
-              ),
-            if (noted.length > shownRows)
-              Padding(
-                padding: const EdgeInsets.only(top: 4, left: 4),
-                child: Text(
-                  'and ${noted.length - shownRows} more: sort the list by '
-                  'latest note to see them all.',
-                  style: muted,
+            if (updates.isEmpty)
+              empty('No dated notes or steps in the last 30 days.'),
+            for (final u in updates.take(shownRows)) update(context, u),
+            if (updates.length > shownRows)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton(
+                  key: const ValueKey('students-quick-updates-all'),
+                  onPressed: () => showUpdatesDialog<StudentUpdate>(
+                    context,
+                    title: 'Updates, the last 30 days',
+                    items: updates,
+                    row: update,
+                    searchText: (u) =>
+                        '${u.student.name} ${u.text} ${u.student.status}',
+                    filters: [
+                      ('Notes', (u) => u.step == null),
+                      ('Steps', (u) => u.step != null),
+                    ],
+                    empty: 'No updates match.',
+                  ),
+                  child: Text('View all ${updates.length}'),
                 ),
               ),
           ],
@@ -754,8 +838,8 @@ class StudentsQuickView extends StatelessWidget {
       ),
     );
 
-    final left = [whereChart, followUp, notes];
-    final right = [stepsChart, notesChart, stepsPanel, ?contactsPanel];
+    final left = [notes, followUp, stepsPanel];
+    final right = [whereChart, stepsChart, notesChart, ?contactsPanel];
     const gap = SizedBox(height: Dt.gap, width: Dt.gap);
     return LayoutBuilder(
       key: const ValueKey('students-quick'),
