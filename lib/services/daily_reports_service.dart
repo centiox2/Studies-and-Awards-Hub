@@ -225,6 +225,16 @@ class DailyReportsService {
       ReportComment.fromJson(_map(r)),
   ];
 
+  /// Reminds [userIds] to send today's report: a notification each (on
+  /// their phone and computer too), once a day. Online leaves out anyone
+  /// the caller doesn't oversee, off today, already reported or already
+  /// reminded; answers how many were reminded now.
+  Future<int> remind(List<int> userIds) async {
+    final n = await _call('report_remind', {'p_users': userIds});
+    onChanged?.call();
+    return (n as num?)?.toInt() ?? 0;
+  }
+
   /// The badge counts; also makes the day's due / overdue reminders.
   Future<ReportBadge> badge() async =>
       ReportBadge.fromJson(_map(await _call('report_badge')));
@@ -488,6 +498,9 @@ String describeReportError(Object e) {
       'It’s already been submitted. Ask the reviewer to return it if '
           'something needs changing.',
     'not_submitted' => 'It isn’t waiting for review any more.',
+    'set_by_assigner' =>
+      'Its title, urgency, due date and repeat were set by whoever gave it '
+          'to you. Ask them in a comment to change them.',
     'not_allowed' =>
       'You can’t do that for this task. Only the person it belongs to, '
           'whoever assigned it, their department head, a manager or an '

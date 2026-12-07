@@ -7,11 +7,12 @@ import 'phone_alerts_stub.dart'
 import 'todo_service.dart';
 
 /// Which Daily reports notifications pop up on a device: a task given to
-/// you or returned, and an @mention.
+/// you or returned, an @mention, and a reminder to send today's report.
 const alertKinds = {
   NotificationKind.assigned,
   NotificationKind.returned,
   NotificationKind.mention,
+  NotificationKind.reminder,
 };
 
 /// The notifications to show from [items], the newest list from online,

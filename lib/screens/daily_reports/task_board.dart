@@ -7,19 +7,22 @@ import '../../design/app_theme.dart';
 import '../../state/app_state.dart';
 import 'report_ui.dart';
 
-/// The columns a board can have, left to right. Your own board has To do
-/// (whatever its status: To do, Doing or Blocked, shown and changed on the
-/// card), In review and Approved; the team board adds Blocked, so the
-/// people who review see what's stuck at a glance.
+/// The columns of both boards, left to right: To do, Doing, In review
+/// (Needs review on the team board) and Approved. The column is the
+/// status: there's nothing on a card to repeat it. Blocked work stays in
+/// Doing, marked in red with its reason.
 enum BoardColumn {
   toDo('To do', Icons.radio_button_unchecked),
-  blocked('Blocked', Icons.block),
+  doing('Doing', Icons.timelapse),
   review('In review', Icons.hourglass_top),
   approved('Approved', Icons.check_circle);
 
   const BoardColumn(this.label, this.icon);
   final String label;
   final IconData icon;
+
+  /// To do and Doing: work still on someone's list.
+  bool get isOpen => this == toDo || this == doing;
 
   /// "Needs review" on the team board: it's waiting for the reviewer.
   String labelOn({required bool team}) =>
@@ -29,35 +32,40 @@ enum BoardColumn {
     final c = Clarity.of(theme);
     return switch (this) {
       toDo => c.textMuted,
-      blocked => negativeTag(theme).fg,
+      doing => c.accent,
       review => c.warningFg,
       approved => c.positiveFg,
     };
   }
 }
 
-/// Which column [t] is in: returned work is back under To do; work sent
-/// for review is In review; approved work, Approved. On the team board,
-/// blocked work has its own column.
+/// Which column [t] is in, the same on both boards: approved work is
+/// Approved; work sent for review, In review; open work by its status
+/// (returned work is being fixed, so it's under Doing unless moved back to
+/// To do; blocked work stays in Doing).
 BoardColumn boardColumnOf(ActivityReport t, {bool team = false}) {
-  if (t.review == ReviewState.returned) return BoardColumn.toDo;
   if (t.review == ReviewState.approved) return BoardColumn.approved;
-  if (t.isSubmitted || t.status == ReportStatus.done) {
+  if (t.isSubmitted ||
+      (t.status == ReportStatus.done && t.review != ReviewState.returned)) {
     return BoardColumn.review;
   }
-  if (team && t.status == ReportStatus.blocked) return BoardColumn.blocked;
-  return BoardColumn.toDo;
+  if (t.status == ReportStatus.toDo) return BoardColumn.toDo;
+  return BoardColumn.doing;
 }
 
-/// Your board: whether [t] may be dragged to [to]. From the list onto In
-/// review to send it (or send returned work again), and from In review
-/// back onto the list to take it back. Approving is the reviewer's.
+/// Your board: whether [t] may be dragged to [to]. Between To do and Doing
+/// to change its status; onto In review to send it (or send returned work
+/// again); from In review back onto Doing to take it back. Approving is
+/// the reviewer's.
 bool canMoveOnBoard(ActivityReport t, BoardColumn to) {
   if (t.pending) return false;
   final from = boardColumnOf(t);
-  if (from == BoardColumn.toDo) return to == BoardColumn.review;
+  if (from == BoardColumn.toDo || from == BoardColumn.doing) {
+    return to == BoardColumn.review ||
+        (to == BoardColumn.toDo || to == BoardColumn.doing) && to != from;
+  }
   if (from == BoardColumn.review) {
-    return to == BoardColumn.toDo &&
+    return to == BoardColumn.doing &&
         t.isSaved &&
         t.review == ReviewState.submitted;
   }
@@ -65,8 +73,8 @@ bool canMoveOnBoard(ActivityReport t, BoardColumn to) {
 }
 
 /// The team board: work waiting for review that this person may review
-/// can go onto Approved (approve it) or back onto To do (return it, with
-/// a comment). Everything else is its owner's to move.
+/// can go onto Approved (approve it) or back onto Doing (return it, with
+/// a comment, to be fixed). Everything else is its owner's to move.
 bool canMoveOnTeamBoard(
   ActivityReport t,
   BoardColumn to, {
@@ -75,17 +83,19 @@ bool canMoveOnTeamBoard(
     reviewable &&
     !t.pending &&
     t.review == ReviewState.submitted &&
-    (to == BoardColumn.approved || to == BoardColumn.toDo);
+    (to == BoardColumn.approved || to == BoardColumn.doing);
 
 /// Tasks as a board: a column per stage with its count, each task a card
-/// with its number, urgency, status, title and labels (due date, who
-/// assigned it, comments). Side by side on wide screens (scrolling
-/// sideways when they don't fit), one above the other on a phone.
+/// with its title, labels (due date, who assigned it, comments) and, when
+/// it's High or Urgent, its urgency. Side by side on wide screens
+/// (scrolling sideways when they don't fit), one above the other on a
+/// phone.
 ///
-/// Your board ([team] false): drag a card onto In review to send it, or
-/// back onto To do to take it back. The team board: each card says whose
-/// it is, and work waiting for review has Approve and Return on it (or
-/// drag it onto Approved, or back onto To do).
+/// Your board ([team] false): the tick on a card marks it done and sends
+/// it for review; drag between To do and Doing, onto In review to send
+/// it, or back onto Doing to take it back. The team board: each card says
+/// whose it is, and work waiting for review has Approve and Return on it
+/// (or drag it onto Approved, or back onto Doing).
 class TaskBoard extends StatefulWidget {
   const TaskBoard({
     super.key,
@@ -108,17 +118,8 @@ class TaskBoard extends StatefulWidget {
     this.headerActions = const {},
   });
 
-  static const myBoard = [
-    BoardColumn.toDo,
-    BoardColumn.review,
-    BoardColumn.approved,
-  ];
-  static const teamBoard = [
-    BoardColumn.toDo,
-    BoardColumn.blocked,
-    BoardColumn.review,
-    BoardColumn.approved,
-  ];
+  static const myBoard = BoardColumn.values;
+  static const teamBoard = BoardColumn.values;
 
   final Map<BoardColumn, List<ActivityReport>> columns;
   final List<BoardColumn> order;
@@ -132,11 +133,12 @@ class TaskBoard extends StatefulWidget {
   final VoidCallback? onAdd;
   final String addLabel;
 
-  /// Changes an open task's status from its card (To do, Doing, Blocked).
+  /// Changes an open task's status from its card's menu (To do, Doing,
+  /// Blocked).
   final void Function(ActivityReport task, ReportStatus status)? onStatus;
 
   /// Marks a task on the list done (sends it for review) in one tap, from
-  /// the circle on its card.
+  /// the tick on its card.
   final ValueChanged<ActivityReport>? onDone;
 
   /// Takes work sent for review back onto the list.
@@ -154,7 +156,7 @@ class TaskBoard extends StatefulWidget {
   final Map<BoardColumn, Widget> headerActions;
 
   /// Narrower than this, the columns scroll sideways instead of shrinking.
-  static const columnMin = 228.0;
+  static const columnMin = 200.0;
 
   /// Narrower than this (a phone), the columns sit one above the other.
   static const stackBelow = 600.0;
@@ -338,9 +340,12 @@ class _Column extends StatelessWidget {
   String get _empty => switch (column) {
     BoardColumn.toDo =>
       team
-          ? 'Nobody has open work.'
+          ? 'Nothing waiting to be started.'
           : 'Nothing to do. Type a task above to add one.',
-    BoardColumn.blocked => 'Nothing blocked.',
+    BoardColumn.doing =>
+      team
+          ? 'Nobody is working on anything.'
+          : 'Drag a task here when you start it.',
     BoardColumn.review =>
       team
           ? 'Nothing waiting for review.'
@@ -521,7 +526,7 @@ class _Column extends StatelessWidget {
         ? () => onApprove!(t)
         : onDone != null &&
               !team &&
-              column == BoardColumn.toDo &&
+              column.isOpen &&
               !(t.pending && t.isSubmitted)
         ? () => onDone!(t)
         : null;
@@ -588,11 +593,10 @@ class _Column extends StatelessWidget {
       meta: meta,
       busy: busy.contains(t.id),
       onTap: () => onOpen(t),
-      onStatus: onStatus == null ? null : (s) => onStatus!(t, s),
       onDone:
           onDone != null &&
               !team &&
-              column == BoardColumn.toDo &&
+              column.isOpen &&
               !(t.pending && t.isSubmitted)
           ? () => onDone!(t)
           : null,
@@ -601,6 +605,9 @@ class _Column extends StatelessWidget {
       menu: _CardMenu(
         task: t,
         onOpen: () => onOpen(t),
+        onStatus: onStatus != null && !team && column.isOpen && !t.pending
+            ? (s) => onStatus!(t, s)
+            : null,
         onSend: !team && canMove(t, BoardColumn.review)
             ? () => onMove(t, BoardColumn.review)
             : null,
@@ -683,7 +690,6 @@ class _Card extends StatelessWidget {
     required this.meta,
     required this.busy,
     required this.onTap,
-    this.onStatus,
     this.onDone,
     this.onApprove,
     this.onReturn,
@@ -696,9 +702,8 @@ class _Card extends StatelessWidget {
   final ReportsMeta meta;
   final bool busy;
   final VoidCallback onTap;
-  final ValueChanged<ReportStatus>? onStatus;
 
-  /// The circle at the top: done (sent for review) in one tap.
+  /// The tick at the top: done (sent for review) in one tap.
   final VoidCallback? onDone;
 
   /// Work waiting for this person's review: its two decisions.
@@ -727,22 +732,19 @@ class _Card extends StatelessWidget {
         : t.assignedByName;
     final dept = meta.department(t.departmentId);
     final counts = countsText(t, dept);
-    // Open work: its status, changed right here on your own board.
-    final working =
-        (column == BoardColumn.toDo || column == BoardColumn.blocked) &&
-        !returned &&
-        t.status.isOpen;
+    final blocked = column.isOpen && t.status == ReportStatus.blocked;
     final whose = [
       t.userId == meta.myId ? 'You' : t.userName,
       if (meta.departments.length > 1) t.departmentName,
     ].where((s) => s.isNotEmpty).join(' · ');
     final labels = <Widget>[
-      if (working &&
-          column != BoardColumn.blocked &&
-          !(onStatus == null && t.status == ReportStatus.toDo))
-        t.pending || onStatus == null
-            ? _Label(t.status.label, dot: statusTag(t.status, theme).fg)
-            : _StatusPill(task: t, onStatus: onStatus!),
+      if (blocked)
+        _Label(
+          'Blocked',
+          icon: Icons.block,
+          strong: red.fg,
+          key: ValueKey('board-blocked-${t.id}'),
+        ),
       if (t.pending)
         _Label(
           t.isSubmitted ? 'Not sent yet' : 'Not saved yet',
@@ -770,8 +772,8 @@ class _Card extends StatelessWidget {
     ];
     final note = returned
         ? t.lastReviewNote
-        : working && t.status == ReportStatus.blocked
-        ? 'Blocked: ${t.blocker}'
+        : blocked
+        ? t.blocker
         : '';
     // What the reviewer reads before deciding.
     final details = team && column == BoardColumn.review
@@ -782,7 +784,7 @@ class _Card extends StatelessWidget {
       color: returned ? red.bg : c.surface,
       shape: RoundedRectangleBorder(
         side: BorderSide(
-          color: returned ? red.fg.withValues(alpha: .5) : c.border,
+          color: returned || blocked ? red.fg.withValues(alpha: .5) : c.border,
         ),
         borderRadius: BorderRadius.circular(Dt.rMd),
       ),
@@ -797,17 +799,10 @@ class _Card extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  if (onDone != null)
-                    _DoneButton(task: t, onDone: onDone!)
-                  else
-                    Icon(
-                      working ? t.status.icon : column.icon,
-                      size: 14,
-                      color: working
-                          ? statusTag(t.status, theme).fg
-                          : column.color(theme),
-                    ),
-                  const SizedBox(width: 6),
+                  if (onDone != null) ...[
+                    _DoneButton(task: t, onDone: onDone!),
+                    const SizedBox(width: 6),
+                  ],
                   if (team && whose.isNotEmpty) ...[
                     _Initials(t.userId == meta.myId ? meta.myName : t.userName),
                     const SizedBox(width: 6),
@@ -827,15 +822,7 @@ class _Card extends StatelessWidget {
                               ),
                             ),
                           )
-                        : Text(
-                            t.ref.isEmpty ? 'New' : t.ref,
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: c.textMuted,
-                              fontFeatures: const [
-                                FontFeature.tabularFigures(),
-                              ],
-                            ),
-                          ),
+                        : const SizedBox.shrink(),
                   ),
                   if (t.repeat != null)
                     Padding(
@@ -850,7 +837,15 @@ class _Card extends StatelessWidget {
                         ),
                       ),
                     ),
-                  UrgencyIcon(t.urgency),
+                  if (t.urgency == TaskUrgency.high ||
+                      t.urgency == TaskUrgency.urgent)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 4),
+                      child: _UrgencyWord(
+                        t.urgency,
+                        key: ValueKey('board-urgency-${t.id}'),
+                      ),
+                    ),
                   ?menu,
                 ],
               ),
@@ -884,9 +879,7 @@ class _Card extends StatelessWidget {
                       : note,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: returned ? red.fg : c.textSecondary,
-                  ),
+                  style: theme.textTheme.bodySmall?.copyWith(color: red.fg),
                 ),
               ],
               if (labels.isNotEmpty) ...[
@@ -935,9 +928,9 @@ class _Card extends StatelessWidget {
   );
 }
 
-/// The circle on a card on your list: tap it and the task is done (sent
-/// for review), the same as Mark done. It shows the status until hovered,
-/// then a tick.
+/// The tick on a card on your list: tap it and the task is done and sent
+/// for review, the same as Mark done. An outlined tick, filled green when
+/// pointed at.
 class _DoneButton extends StatefulWidget {
   const _DoneButton({required this.task, required this.onDone});
   final ActivityReport task;
@@ -957,20 +950,25 @@ class _DoneButtonState extends State<_DoneButton> {
     final t = widget.task;
     final again = t.review == ReviewState.returned;
     return Tooltip(
-      message: again ? 'Send again' : 'Mark done',
+      message: again
+          ? 'Send again for review'
+          : 'Mark done and send for review',
       child: MouseRegion(
         onEnter: (_) => setState(() => _hover = true),
         onExit: (_) => setState(() => _hover = false),
         child: InkResponse(
           key: ValueKey('submit-${t.id}'),
-          radius: 14,
+          radius: 16,
           onTap: widget.onDone,
           child: SizedBox.square(
-            dimension: 18,
+            dimension: 22,
             child: Icon(
-              _hover ? Icons.check_circle : t.status.icon,
-              size: 16,
-              color: _hover ? c.positiveFg : statusTag(t.status, theme).fg,
+              _hover ? Icons.check_circle : Icons.check_circle_outline,
+              size: 20,
+              semanticLabel: again
+                  ? 'Send again for review'
+                  : 'Mark done and send for review',
+              color: _hover ? c.positiveFg : c.textMuted,
             ),
           ),
         ),
@@ -1015,7 +1013,7 @@ class _Initials extends StatelessWidget {
 
 /// A small bordered label on a card: an icon or a coloured dot, and a word.
 class _Label extends StatelessWidget {
-  const _Label(this.text, {this.icon, this.dot, this.strong});
+  const _Label(this.text, {super.key, this.icon, this.dot, this.strong});
 
   final String text;
   final IconData? icon;
@@ -1070,13 +1068,15 @@ class _Label extends StatelessWidget {
   }
 }
 
-/// A card's ⋯ menu: open it, send it for review or take it back, approve
-/// or return it. The same moves as dragging, for the keyboard, screen
+/// A card's ⋯ menu: open it, move it between To do and Doing, mark it
+/// blocked (or not), send it for review or take it back, approve or
+/// return it. The same moves as dragging, for the keyboard, screen
 /// readers, and anyone who'd rather click.
 class _CardMenu extends StatelessWidget {
   const _CardMenu({
     required this.task,
     required this.onOpen,
+    this.onStatus,
     this.onSend,
     this.onTakeBack,
     this.onApprove,
@@ -1085,10 +1085,19 @@ class _CardMenu extends StatelessWidget {
 
   final ActivityReport task;
   final VoidCallback onOpen;
+  final ValueChanged<ReportStatus>? onStatus;
   final VoidCallback? onSend;
   final VoidCallback? onTakeBack;
   final VoidCallback? onApprove;
   final VoidCallback? onReturn;
+
+  Widget _statusItem(ReportStatus s, IconData icon, String label) =>
+      MenuItemButton(
+        key: ValueKey('board-status-${task.id}-${s.code}'),
+        leadingIcon: Icon(icon, size: 18),
+        onPressed: () => onStatus!(s),
+        child: Text(label),
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -1101,13 +1110,33 @@ class _CardMenu extends StatelessWidget {
           onPressed: onOpen,
           child: const Text('Open'),
         ),
+        if (onStatus != null) ...[
+          if (t.status != ReportStatus.toDo)
+            _statusItem(
+              ReportStatus.toDo,
+              Icons.radio_button_unchecked,
+              'Move to To do',
+            ),
+          if (t.status == ReportStatus.toDo)
+            _statusItem(
+              ReportStatus.inProgress,
+              Icons.timelapse,
+              'Start (Doing)',
+            ),
+          if (t.status == ReportStatus.blocked)
+            _statusItem(ReportStatus.inProgress, Icons.play_arrow, 'Unblock')
+          else
+            _statusItem(ReportStatus.blocked, Icons.block, 'Blocked…'),
+        ],
         if (onSend != null)
           MenuItemButton(
             key: ValueKey('board-send-${t.id}'),
             leadingIcon: const Icon(Icons.send_outlined, size: 18),
             onPressed: onSend,
             child: Text(
-              t.review == ReviewState.returned ? 'Send again' : 'Mark done',
+              t.review == ReviewState.returned
+                  ? 'Send again for review'
+                  : 'Mark done and send for review',
             ),
           ),
         if (onTakeBack != null)
@@ -1151,59 +1180,29 @@ class _CardMenu extends StatelessWidget {
   }
 }
 
-/// An open task's status on its card, as a small menu: To do, Doing or
-/// Blocked (which asks why).
-class _StatusPill extends StatelessWidget {
-  const _StatusPill({required this.task, required this.onStatus});
-
-  final ActivityReport task;
-  final ValueChanged<ReportStatus> onStatus;
+/// "High" or "Urgent" on a card, as a word (normal and low say nothing).
+class _UrgencyWord extends StatelessWidget {
+  const _UrgencyWord(this.u, {super.key});
+  final TaskUrgency u;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final t = task;
-    final colors = statusTag(t.status, theme);
-    return MenuAnchor(
-      menuChildren: [
-        for (final s in ReportStatus.working)
-          MenuItemButton(
-            key: ValueKey('board-status-${t.id}-${s.code}'),
-            leadingIcon: Icon(s == t.status ? Icons.check : s.icon, size: 18),
-            onPressed: s == t.status ? null : () => onStatus(s),
-            child: Text(s == ReportStatus.blocked ? 'Blocked…' : s.label),
-          ),
-      ],
-      builder: (context, controller, _) => Semantics(
-        button: true,
-        label: 'Status: ${t.status.label}. Change',
-        excludeSemantics: true,
-        child: InkWell(
-          key: ValueKey('board-status-${t.id}'),
-          borderRadius: BorderRadius.circular(Dt.rTag),
-          onTap: () =>
-              controller.isOpen ? controller.close() : controller.open(),
-          child: Container(
-            padding: const EdgeInsets.fromLTRB(8, 3, 4, 3),
-            decoration: BoxDecoration(
-              color: colors.bg,
-              borderRadius: BorderRadius.circular(Dt.rTag),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  t.status.label,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: colors.fg,
-                  ),
-                ),
-                Icon(Icons.arrow_drop_down, size: 16, color: colors.fg),
-              ],
-            ),
-          ),
+    final c = Clarity.of(theme);
+    final urgent = u == TaskUrgency.urgent;
+    final fg = urgent ? c.negativeFg : c.warningFg;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+      decoration: BoxDecoration(
+        color: urgent ? c.negativeFg.withValues(alpha: 0.12) : c.warningBg,
+        borderRadius: BorderRadius.circular(Dt.rTag),
+      ),
+      child: Text(
+        u.label,
+        style: theme.textTheme.labelSmall?.copyWith(
+          fontSize: 11,
+          fontWeight: FontWeight.w700,
+          color: fg,
         ),
       ),
     );
