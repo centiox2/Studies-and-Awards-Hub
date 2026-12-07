@@ -3286,7 +3286,8 @@ void main() {
     await settle(tester);
     // No department of her own: straight to Team.
     expect(find.text('Who has reported'), findsOneWidget);
-    expect(find.text('1 of 3 today'), findsOneWidget);
+    // The count is in the line above the board (no longer repeated here).
+    expect(find.text('1 of 3 have reported today'), findsOneWidget);
     expect(find.textContaining('Applications submitted: 4'), findsWidgets);
     Finder stat(String key, String value) => find.descendant(
       of: find.byKey(ValueKey(key)),
