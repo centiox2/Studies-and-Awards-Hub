@@ -141,7 +141,7 @@ class _AirtableSectionState extends ConsumerState<AirtableSection> {
               style: muted,
             ),
             const SizedBox(height: 12),
-            if (async.isLoading && s == null)
+            if (async.isLoading && !async.hasError && s == null)
               const Align(
                 alignment: Alignment.centerLeft,
                 child: SizedBox.square(

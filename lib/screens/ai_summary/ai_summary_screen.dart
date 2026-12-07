@@ -91,53 +91,62 @@ class AiSummaryPreview extends ConsumerWidget {
         ),
         child: Padding(
           padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
-          child: state.when(
-            loading: () => const Text('Loading AI summary…'),
-            error: (_, _) => const Text(
-              'Unable to load the summary. Open the summary page to retry.',
-            ),
-            data: (data) {
-              final latest = _reports(data['summaries']).values.firstOrNull;
-              final brief = (latest?['content'] as Map?)?['brief'];
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    summaryStatus(data),
-                    key: const ValueKey('summary-status'),
-                    style: summaryMissed(data)
-                        ? TextStyle(
-                            color: context.clarity.warningFg,
-                            fontWeight: FontWeight.w600,
-                          )
-                        : null,
+          // Offline, it tries again a few times: says so meanwhile rather
+          // than "Loading" for half a minute.
+          child: state.hasError && !state.hasValue
+              ? const Text(
+                  'Unable to load the summary. Open the summary page to retry.',
+                )
+              : state.when(
+                  loading: () => const Text('Loading AI summary…'),
+                  error: (_, _) => const Text(
+                    'Unable to load the summary. Open the summary page to retry.',
                   ),
-                  if (data['can_generate'] == true) ...[
-                    const SizedBox(height: 12),
-                    AiGenerateReportButton(data: data),
-                  ],
-                  if (latest != null) ...[
-                    const SizedBox(height: 12),
-                    Text(
-                      'Latest · ${_reportDate(latest['summary_date'])}',
-                      style: Theme.of(context).textTheme.labelMedium,
-                    ),
-                    if (brief is String && brief.trim().isNotEmpty) ...[
-                      const SizedBox(height: 8),
-                      Text(brief),
-                    ],
-                    if (_stamp(latest['cutoff_at']) case final cutoff?) ...[
-                      const SizedBox(height: 8),
-                      Text(
-                        'Data as of $cutoff',
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
-                    ],
-                  ],
-                ],
-              );
-            },
-          ),
+                  data: (data) {
+                    final latest = _reports(data['summaries'])
+                        .values
+                        .firstOrNull;
+                    final brief = (latest?['content'] as Map?)?['brief'];
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          summaryStatus(data),
+                          key: const ValueKey('summary-status'),
+                          style: summaryMissed(data)
+                              ? TextStyle(
+                                  color: context.clarity.warningFg,
+                                  fontWeight: FontWeight.w600,
+                                )
+                              : null,
+                        ),
+                        if (data['can_generate'] == true) ...[
+                          const SizedBox(height: 12),
+                          AiGenerateReportButton(data: data),
+                        ],
+                        if (latest != null) ...[
+                          const SizedBox(height: 12),
+                          Text(
+                            'Latest · ${_reportDate(latest['summary_date'])}',
+                            style: Theme.of(context).textTheme.labelMedium,
+                          ),
+                          if (brief is String && brief.trim().isNotEmpty) ...[
+                            const SizedBox(height: 8),
+                            Text(brief),
+                          ],
+                          if (_stamp(latest['cutoff_at'])
+                              case final cutoff?) ...[
+                            const SizedBox(height: 8),
+                            Text(
+                              'Data as of $cutoff',
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
+                          ],
+                        ],
+                      ],
+                    );
+                  },
+                ),
         ),
       ),
     );
@@ -174,7 +183,7 @@ class _AiSummaryScreenState extends ConsumerState<AiSummaryScreen> {
         reportDate: null,
         detailed: false,
         header: const _ReportHeader(),
-        fallback: access.isLoading
+        fallback: access.isLoading && !access.hasError
             ? const Text('Checking access…')
             : access.hasError
             ? _ReportNotice(
@@ -221,10 +230,14 @@ class _AiSummaryScreenState extends ConsumerState<AiSummaryScreen> {
         ref.watch(aiAskProvider).value?['enabled'] == true;
     final fallback = switch ((data, row, template)) {
       (null, _, _) =>
-        state.isLoading
+        // Offline it tries again a few times on its own (half a minute):
+        // say so meanwhile instead of loading all that time.
+        state.isLoading && !state.hasError
             ? const Skeleton(cards: 1, lines: 8)
             : _ReportNotice(
-                message: 'Unable to load AI summaries.',
+                message: state.isLoading
+                    ? 'Unable to load AI summaries. Trying again shortly.'
+                    : 'Unable to load AI summaries.',
                 onRetry: () => ref.invalidate(aiSummariesProvider),
               ),
       (_, null, _) => const PanelEmpty(
