@@ -443,7 +443,6 @@ class _WeekPanel extends ConsumerWidget {
                 key: const ValueKey('overview-staff'),
                 label: 'Active staff',
                 value: '$activeStaff',
-                caption: 'team',
                 large: true,
               ),
           ];

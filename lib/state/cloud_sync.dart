@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../config/cloud_config.dart';
+import '../repositories/auth_repository.dart' show PreparedHash;
 import '../services/app_diagnostic_log.dart';
 import '../services/app_info.dart';
 import '../services/cloud/cloud_api.dart';
@@ -495,6 +496,7 @@ class CloudSyncController extends Notifier<CloudSyncState> {
     UserSignIn signIn,
     String password, {
     required bool remember,
+    PreparedHash? prepared,
   }) {
     _userToken = signIn.token;
     _remember = remember;
@@ -507,6 +509,7 @@ class CloudSyncController extends Notifier<CloudSyncState> {
           password,
           token: signIn.token,
           remember: remember,
+          prepared: prepared,
         );
     ref.read(signInNoticeProvider.notifier).set(null);
     ref.read(currentUserProvider.notifier).signedIn(signIn.user);

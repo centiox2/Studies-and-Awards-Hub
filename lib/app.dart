@@ -854,46 +854,54 @@ class _HomeShellState extends ConsumerState<HomeShell> {
     // frame: squeezing it frame by frame laid every card and chart out
     // again, which was slow), and slides with the sidebar's edge, so the
     // two move together as one.
-    final sideWidth = ref.watch(sidebarCollapsedProvider)
-        ? _AppSidebar.stripWidth
-        : _AppSidebar.fullWidth;
     final c = context.clarity;
+    // The page on a panel inset from the frame. Built here once: opening
+    // or closing the sidebar only moves it (the Consumer below), so the
+    // page isn't rebuilt for it.
+    final page = Padding(
+      padding: const EdgeInsets.fromLTRB(0, 8, 8, 8),
+      child: Container(
+        key: const ValueKey('page-panel'),
+        clipBehavior: Clip.antiAlias,
+        decoration: BoxDecoration(
+          color: c.bg,
+          borderRadius: BorderRadius.circular(Dt.rMd + 2),
+          border: Border.all(color: c.border),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // Offline, a new version, or a health problem.
+            const AttentionLine(),
+            Expanded(child: RepaintBoundary(child: content)),
+          ],
+        ),
+      ),
+    );
     return Scaffold(
       backgroundColor: c.chrome,
       body: Stack(
         children: [
-          Positioned.fill(
-            left: sideWidth,
-            child: TweenAnimationBuilder<double>(
-              tween: Tween(end: sideWidth),
-              duration: Motion.of(context, _AppSidebar.duration),
-              curve: _AppSidebar.curve,
-              builder: (_, edge, page) => Transform.translate(
-                offset: Offset(edge - sideWidth, 0),
-                child: page,
-              ),
-              // The page on a panel inset from the frame.
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(0, 8, 8, 8),
-                child: Container(
-                  key: const ValueKey('page-panel'),
-                  clipBehavior: Clip.antiAlias,
-                  decoration: BoxDecoration(
-                    color: c.bg,
-                    borderRadius: BorderRadius.circular(Dt.rMd + 2),
-                    border: Border.all(color: c.border),
+          Consumer(
+            builder: (context, ref, page) {
+              final sideWidth = ref.watch(sidebarCollapsedProvider)
+                  ? _AppSidebar.stripWidth
+                  : _AppSidebar.fullWidth;
+              return Positioned.fill(
+                left: sideWidth,
+                child: TweenAnimationBuilder<double>(
+                  tween: Tween(end: sideWidth),
+                  duration: Motion.of(context, _AppSidebar.duration),
+                  curve: _AppSidebar.curve,
+                  builder: (_, edge, page) => Transform.translate(
+                    offset: Offset(edge - sideWidth, 0),
+                    child: page,
                   ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      // Offline, a new version, or a health problem.
-                      const AttentionLine(),
-                      Expanded(child: RepaintBoundary(child: content)),
-                    ],
-                  ),
+                  child: page,
                 ),
-              ),
-            ),
+              );
+            },
+            child: page,
           ),
           Positioned(
             left: 0,
@@ -950,7 +958,6 @@ class _AppSidebar extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final collapsed = ref.watch(sidebarCollapsedProvider);
     final c = context.clarity;
     // Each layout keeps its own width while the sidebar opens or closes:
     // the edge reveals or covers it (nothing is squeezed or laid out again
@@ -962,33 +969,77 @@ class _AppSidebar extends ConsumerWidget {
       maxWidth: width,
       child: child,
     );
-    return AnimatedContainer(
-      key: const ValueKey('sidebar'),
+    final strip = fixed(stripWidth, _strip(context, ref));
+    final full = fixed(fullWidth, _full(context, ref));
+    return Consumer(
+      builder: (context, ref, _) {
+        final collapsed = ref.watch(sidebarCollapsedProvider);
+        return AnimatedContainer(
+          key: const ValueKey('sidebar'),
+          duration: Motion.of(context, duration),
+          curve: curve,
+          width: collapsed ? stripWidth : fullWidth,
+          // The frame's colour; the page panel beside it draws the edge.
+          decoration: BoxDecoration(color: c.chrome),
+          clipBehavior: Clip.hardEdge,
+          // Both are kept built and cross-fade: opening the sidebar used to
+          // build the whole menu afresh (over a thousand widgets in one frame),
+          // which made it stutter. The hidden one is offstage (not laid out or
+          // painted) once the move has finished.
+          child: _fade(context, collapsed, strip, full),
+        );
+      },
+    );
+  }
+
+  /// The strip of icons and the full menu, built once each; only their
+  /// fade changes from frame to frame.
+  Widget _fade(
+    BuildContext context,
+    bool collapsed,
+    Widget strip,
+    Widget full,
+  ) {
+    return TweenAnimationBuilder<double>(
+      tween: Tween(end: collapsed ? 0 : 1),
       duration: Motion.of(context, duration),
-      curve: curve,
-      width: collapsed ? stripWidth : fullWidth,
-      // The frame's colour; the page panel beside it draws the edge.
-      decoration: BoxDecoration(color: c.chrome),
-      clipBehavior: Clip.hardEdge,
-      child: AnimatedSwitcher(
-        duration: Motion.of(context, duration),
-        switchInCurve: const Interval(0.25, 1, curve: Curves.easeOut),
-        switchOutCurve: const Interval(0.5, 1, curve: Curves.easeIn),
-        layoutBuilder: (current, previous) => Stack(
+      builder: (context, open, _) {
+        Widget layer(String key, double opacity, Widget child) {
+          final shown = opacity > 0;
+          return Offstage(
+            offstage: !shown,
+            child: IgnorePointer(
+              ignoring: opacity < 1,
+              child: ExcludeFocus(
+                excluding: opacity < 1,
+                child: Opacity(
+                  opacity: opacity,
+                  child: KeyedSubtree(key: ValueKey(key), child: child),
+                ),
+              ),
+            ),
+          );
+        }
+
+        final fullOpacity = const Interval(
+          0.25,
+          1,
+          curve: Curves.easeOut,
+        ).transform(open);
+        final stripOpacity = const Interval(
+          0.5,
+          1,
+          curve: Curves.easeIn,
+        ).transform(1 - open);
+        return Stack(
           alignment: Alignment.topLeft,
           fit: StackFit.expand,
-          children: [...previous, ?current],
-        ),
-        child: collapsed
-            ? KeyedSubtree(
-                key: const ValueKey('sidebar-strip'),
-                child: fixed(stripWidth, _strip(context, ref)),
-              )
-            : KeyedSubtree(
-                key: const ValueKey('sidebar-full'),
-                child: fixed(fullWidth, _full(context, ref)),
-              ),
-      ),
+          children: [
+            layer('sidebar-strip', stripOpacity, strip),
+            layer('sidebar-full', fullOpacity, full),
+          ],
+        );
+      },
     );
   }
 

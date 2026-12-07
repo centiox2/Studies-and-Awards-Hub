@@ -670,7 +670,6 @@ class _AddStaffPanelState extends State<_AddStaffPanel> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     return _Panel(
       title: 'Add staff member',
       icon: Icons.person_add_alt,
@@ -693,15 +692,6 @@ class _AddStaffPanelState extends State<_AddStaffPanel> {
               onPressed: _submit,
               icon: const Icon(Icons.add, size: 16),
               label: const Text('Add to the team'),
-            ),
-            const SizedBox(height: 10),
-            Text(
-              'New staff go to the bottom of the list and join new weeks '
-              'automatically. Drag the handle on a row to reorder.',
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: Dt.textMuted(theme),
-                height: 1.45,
-              ),
             ),
           ],
         ),
@@ -728,8 +718,7 @@ class _InactivePanel extends StatelessWidget {
           ? Padding(
               padding: const EdgeInsets.fromLTRB(20, 16, 20, 18),
               child: Text(
-                'No one is inactive. Marking someone inactive keeps their past '
-                'numbers but leaves them out of new weeks.',
+                'No one is inactive.',
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: Dt.textMuted(theme),
                   height: 1.45,

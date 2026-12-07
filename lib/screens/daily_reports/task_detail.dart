@@ -97,7 +97,18 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
   late ActivityReport _task = widget.task;
   late final _title = TextEditingController(text: _task.description);
   late final _details = TextEditingController(text: _task.details);
-  late final _reference = TextEditingController(text: _task.reference);
+  late final _refApplication = TextEditingController(
+    text: TaskRefs.parse(_task.reference).application,
+  );
+  late final _refTracker = TextEditingController(
+    text: TaskRefs.parse(_task.reference).tracker,
+  );
+
+  /// Both references, as saved.
+  String get _reference => TaskRefs(
+    application: _refApplication.text,
+    tracker: _refTracker.text,
+  ).text;
   late final _blocker = TextEditingController(text: _task.blocker);
   late TaskUrgency _urgency = _task.urgency;
   late DateTime? _due = _task.dueDate;
@@ -179,7 +190,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
   @override
   void initState() {
     super.initState();
-    for (final c in [_title, _details, _reference]) {
+    for (final c in [_title, _details, _refApplication, _refTracker]) {
       c.addListener(() => setState(() {}));
     }
     _load();
@@ -190,7 +201,8 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
     for (final c in [
       _title,
       _details,
-      _reference,
+      _refApplication,
+      _refTracker,
       _blocker,
       _comment,
       _returnNote,
@@ -255,7 +267,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
       _canEdit &&
       (_title.text.trim() != _task.description ||
           _details.text != _task.details ||
-          _reference.text != _task.reference ||
+          _reference != TaskRefs.parse(_task.reference).text ||
           _urgency != _task.urgency ||
           _due != _task.dueDate ||
           _repeat != _task.repeat ||
@@ -265,7 +277,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
   ActivityReport _edited() => _task.copyWith(
     description: _title.text.trim(),
     details: _details.text,
-    reference: _reference.text,
+    reference: _reference,
     urgency: _urgency,
     dueDate: _due,
     repeat: _repeat,
@@ -286,9 +298,11 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
         _title.text = saved.description;
       }
       if (_details.text != saved.details) _details.text = saved.details;
-      if (_reference.text != saved.reference) {
-        _reference.text = saved.reference;
+      final refs = TaskRefs.parse(saved.reference);
+      if (_refApplication.text != refs.application) {
+        _refApplication.text = refs.application;
       }
+      if (_refTracker.text != refs.tracker) _refTracker.text = refs.tracker;
       _blocker.text = saved.blocker;
     });
     _load();
@@ -909,13 +923,26 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
           ),
           TextField(
             key: const ValueKey('detail-reference'),
-            controller: _reference,
+            controller: _refApplication,
             enabled: !_busy,
-            maxLength: 200,
-            decoration: const InputDecoration(
-              labelText: 'Reference (optional)',
+            maxLength: 90,
+            decoration: InputDecoration(
+              labelText: 'Application (optional)',
               isDense: true,
-              helperText: 'A student or case reference. No passport numbers.',
+              prefixIcon: Icon(AppTab.applications.icon, size: 18),
+              counterText: '',
+            ),
+          ),
+          const SizedBox(height: 8),
+          TextField(
+            key: const ValueKey('detail-reference-tracker'),
+            controller: _refTracker,
+            enabled: !_busy,
+            maxLength: 90,
+            decoration: InputDecoration(
+              labelText: 'Student tracker (optional)',
+              isDense: true,
+              prefixIcon: Icon(AppTab.students.icon, size: 18),
               counterText: '',
             ),
           ),
@@ -927,9 +954,16 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
               style: theme.textTheme.bodyMedium?.copyWith(height: 1.45),
             ),
           ],
-          if (t.reference.trim().isNotEmpty) ...[
-            _label(theme, 'Reference'),
-            SelectableText(t.reference),
+          if (TaskRefs.parse(t.reference) case final refs
+              when !refs.isEmpty) ...[
+            if (refs.application.isNotEmpty) ...[
+              _label(theme, 'Application'),
+              SelectableText(refs.application),
+            ],
+            if (refs.tracker.isNotEmpty) ...[
+              _label(theme, 'Student tracker'),
+              SelectableText(refs.tracker),
+            ],
           ],
         ],
         if (dept != null && dept.outputs.isNotEmpty) ...[

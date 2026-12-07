@@ -1040,3 +1040,43 @@ class ReportFilter {
     'limit': ?limit,
   };
 }
+
+/// A task's references: an application and a student in Student tracker.
+/// Kept in the task's one reference text ("Applications: Brian Sample ·
+/// Student tracker: Doreen Kiptoo"), so search, exports and the AI summary
+/// read it as before. Older free text counts as the application one.
+class TaskRefs {
+  const TaskRefs({this.application = '', this.tracker = ''});
+
+  factory TaskRefs.parse(String text) {
+    var application = <String>[];
+    var tracker = '';
+    for (final part in text.split(_sep)) {
+      final t = part.trim();
+      if (t.isEmpty) continue;
+      if (t.startsWith(_app)) {
+        application.add(t.substring(_app.length).trim());
+      } else if (t.startsWith(_tracker)) {
+        tracker = t.substring(_tracker.length).trim();
+      } else {
+        application.add(t);
+      }
+    }
+    return TaskRefs(application: application.join(_sep), tracker: tracker);
+  }
+
+  static const _app = 'Applications:';
+  static const _tracker = 'Student tracker:';
+  static const _sep = ' · ';
+
+  final String application;
+  final String tracker;
+
+  bool get isEmpty => application.trim().isEmpty && tracker.trim().isEmpty;
+
+  /// What is saved.
+  String get text => [
+    if (application.trim().isNotEmpty) '$_app ${application.trim()}',
+    if (tracker.trim().isNotEmpty) '$_tracker ${tracker.trim()}',
+  ].join(_sep);
+}

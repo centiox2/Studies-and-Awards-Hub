@@ -66,21 +66,17 @@ class _Card extends StatelessWidget {
     required this.title,
     required this.child,
     this.trailing,
-    this.caption,
   });
 
   final String title;
   final Widget? trailing;
 
-  /// A short caption on the right ("From Mon 30 Nov").
-  final String? caption;
   final Widget child;
 
   // The app's standard card, as on the Overview.
   @override
   Widget build(BuildContext context) => AppPanel(
     title: title,
-    trailing: caption,
     trailingWidget: trailing,
     compactHeader: trailing != null,
     child: Padding(
@@ -375,7 +371,6 @@ class _ThisWeek extends StatelessWidget {
     return _Card(
       key: const ValueKey('panel-this-week'),
       title: 'This week',
-      caption: 'From ${taskDay(monday, today: today)}',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

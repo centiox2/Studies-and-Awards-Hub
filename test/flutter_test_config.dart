@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:typed_data';
 
+import 'package:client_tracker/repositories/auth_repository.dart';
 import 'package:client_tracker/screens/revenue/scan_payments.dart';
 
 /// Runs before every test file. Nothing here answers the clipboard plugin,
@@ -8,6 +9,8 @@ import 'package:client_tracker/screens/revenue/scan_payments.dart';
 /// Windows the real plugin call would never return in a test).
 Future<void> testExecutable(FutureOr<void> Function() testMain) async {
   clipboardPhotos = const EmptyClipboard();
+  // A background worker never finishes on the tests' simulated clock.
+  AuthRepository.hashOffScreen = false;
   await testMain();
 }
 

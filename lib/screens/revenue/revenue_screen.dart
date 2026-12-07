@@ -832,6 +832,14 @@ class _AddPanel extends StatelessWidget {
       label: const Text('Add'),
     );
     final theme = Theme.of(context);
+    final paste = OutlinedButton.icon(
+      key: const ValueKey('paste-payment'),
+      onPressed: onPaste,
+      icon: const Icon(Icons.content_paste, size: 16),
+      label: Text(
+        photoPasteSupported ? 'Paste message or image' : 'Paste message',
+      ),
+    );
     final hint = theme.textTheme.labelSmall?.copyWith(
       color: Dt.textMuted(theme),
     );
@@ -847,16 +855,13 @@ class _AddPanel extends StatelessWidget {
             icon: const Icon(Icons.document_scanner_outlined, size: 16),
             label: const Text('Scan photos'),
           ),
-        OutlinedButton.icon(
-          key: const ValueKey('paste-payment'),
-          onPressed: onPaste,
-          icon: const Icon(Icons.content_paste, size: 16),
-          label: Text(
-            photoPasteSupported ? 'Paste message or image' : 'Paste message',
-          ),
-        ),
         if (!phone && photoDropSupported && onScan != null)
-          Text('or drag photos onto this page, or press Ctrl+V', style: hint),
+          Tooltip(
+            message: 'Or drag photos onto this page, or press Ctrl+V',
+            child: paste,
+          )
+        else
+          paste,
       ],
     );
     if (wide) {
