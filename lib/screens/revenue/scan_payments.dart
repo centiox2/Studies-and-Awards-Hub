@@ -15,6 +15,7 @@ import '../../services/photo_text.dart';
 import '../../services/share_receiver.dart';
 import '../../state/app_state.dart';
 import 'revenue_screen.dart' show PickerBox, PurposeField;
+import '../../widgets/app_select.dart';
 
 /// Image files that can be dropped or picked.
 const photoExtensions = {
@@ -1258,8 +1259,8 @@ class _DetailsDialogState extends State<_DetailsDialog> {
               isDense: true,
             ),
           ),
-          DropdownButtonFormField<String>(
-            initialValue: _method,
+          AppSelect<String>(
+            value: _method,
             isExpanded: true,
             style: theme.textTheme.bodyLarge,
             decoration: const InputDecoration(

@@ -8,6 +8,7 @@ import '../../design/app_theme.dart';
 import '../../services/excel_import.dart';
 import '../../services/file_delivery.dart';
 import '../../state/app_state.dart';
+import '../../widgets/app_select.dart';
 
 /// Picks an .xlsx file in the old spreadsheet layout, shows what was found,
 /// lets the admin match names to staff, and imports it.
@@ -210,8 +211,8 @@ class _ImportPreviewDialogState extends ConsumerState<ImportPreviewDialog> {
                       const SizedBox(width: 8),
                       SizedBox(
                         width: 230,
-                        child: DropdownButtonFormField<int>(
-                          initialValue: _valueOf(_targets[name]!),
+                        child: AppSelect<int>(
+                          value: _valueOf(_targets[name]!),
                           isExpanded: true,
                           isDense: true,
                           decoration: const InputDecoration(isDense: true),

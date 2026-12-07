@@ -41,6 +41,7 @@ import 'diagnostics_section.dart';
 import 'users_section.dart';
 import 'navigation_section.dart';
 import 'notifications_section.dart';
+import '../../widgets/app_select.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
@@ -320,8 +321,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 children: [
                   ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 360),
-                    child: DropdownButtonFormField<int>(
-                      initialValue: effectiveWeekId,
+                    child: AppSelect<int>(
+                      value: effectiveWeekId,
                       isExpanded: true,
                       decoration: const InputDecoration(
                         labelText: 'Week to export',

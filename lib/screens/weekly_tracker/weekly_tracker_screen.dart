@@ -20,6 +20,7 @@ import 'day_off_dialog.dart';
 import 'future_day_guard.dart';
 import 'new_week_dialog.dart';
 import 'time_off_dialog.dart';
+import '../../widgets/app_select.dart';
 
 /// "Now" for the tracker's today column (tests set it).
 @visibleForTesting
@@ -1783,9 +1784,9 @@ class _MobileWeekViewState extends State<_MobileWeekView> {
         Padding(
           padding: EdgeInsets.fromLTRB(pad, Dt.s12, pad, Dt.s4),
           child: narrowTextLayout
-              ? DropdownButtonFormField<int>(
+              ? AppSelect<int>(
                   key: ValueKey(day.day.id),
-                  initialValue: index,
+                  value: index,
                   isExpanded: true,
                   decoration: const InputDecoration(labelText: 'Day'),
                   items: [

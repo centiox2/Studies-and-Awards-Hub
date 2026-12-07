@@ -7,6 +7,7 @@ import 'package:intl/intl.dart';
 import '../../design/app_theme.dart';
 import '../../repositories/client_count_repository.dart';
 import '../../state/app_state.dart';
+import '../../widgets/app_select.dart';
 
 /// Every edit to a client number — which staff member's day, from what to
 /// what, and when — newest first. [weekId] opens it on one week; the week
@@ -113,9 +114,9 @@ class _ChangeHistoryDialogState extends ConsumerState<_ChangeHistoryDialog> {
                   ),
                   SizedBox(
                     width: 240,
-                    child: DropdownButtonFormField<int?>(
+                    child: AppSelect<int?>(
                       key: const ValueKey('change-history-week'),
-                      initialValue: _week,
+                      value: _week,
                       isExpanded: true,
                       decoration: const InputDecoration(
                         labelText: 'Week',
@@ -146,8 +147,8 @@ class _ChangeHistoryDialogState extends ConsumerState<_ChangeHistoryDialog> {
                     SizedBox(
                       key: ValueKey('staff-filter-$_week'),
                       width: 220,
-                      child: DropdownButtonFormField<String?>(
-                        initialValue: _staff,
+                      child: AppSelect<String?>(
+                        value: _staff,
                         isExpanded: true,
                         decoration: const InputDecoration(
                           labelText: 'Staff',

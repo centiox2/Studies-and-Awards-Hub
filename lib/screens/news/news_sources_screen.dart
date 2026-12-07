@@ -10,6 +10,7 @@ import '../../widgets/clarity.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/panels.dart';
 import 'news_pictures.dart';
+import '../../widgets/app_select.dart';
 
 Future<void> openNewsSources(BuildContext context) => Navigator.of(context)
     .push(MaterialPageRoute<void>(builder: (_) => const NewsSourcesScreen()));
@@ -411,9 +412,9 @@ class _SourceEditorState extends ConsumerState<_SourceEditor> {
                 ),
               ),
               const SizedBox(height: 10),
-              DropdownButtonFormField<NewsCountry>(
+              AppSelect<NewsCountry>(
                 key: const ValueKey('news-source-country'),
-                initialValue: _country,
+                value: _country,
                 decoration: const InputDecoration(labelText: 'Country'),
                 items: [
                   for (final c in NewsCountry.values)
@@ -422,9 +423,9 @@ class _SourceEditorState extends ConsumerState<_SourceEditor> {
                 onChanged: (v) => setState(() => _country = v),
               ),
               const SizedBox(height: 10),
-              DropdownButtonFormField<SourceKind>(
+              AppSelect<SourceKind>(
                 key: const ValueKey('news-source-kind'),
-                initialValue: _kind,
+                value: _kind,
                 decoration: const InputDecoration(
                   labelText: 'Publisher',
                   helperText:
@@ -446,8 +447,8 @@ class _SourceEditorState extends ConsumerState<_SourceEditor> {
                     setState(() => _kind = v ?? SourceKind.official),
               ),
               const SizedBox(height: 10),
-              DropdownButtonFormField<String>(
-                initialValue: _language,
+              AppSelect<String>(
+                value: _language,
                 decoration: const InputDecoration(labelText: 'Language'),
                 items: const [
                   DropdownMenuItem(value: 'en', child: Text('English')),

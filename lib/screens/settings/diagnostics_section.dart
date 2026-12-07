@@ -9,6 +9,7 @@ import '../../services/cloud/cloud_api.dart';
 import '../../state/app_state.dart' show currentUserProvider;
 import '../../state/cloud_sync.dart';
 import '../../widgets/panels.dart';
+import '../../widgets/app_select.dart';
 
 enum _LogFilter {
   all('All events'),
@@ -168,7 +169,8 @@ class _DiagnosticsSectionState extends ConsumerState<DiagnosticsSection> {
                         children: [
                           SizedBox(
                             width: MediaQuery.textScalerOf(context).scale(144),
-                            child: DropdownButton<_LogFilter>(
+                            child: AppSelect<_LogFilter>(
+                              bare: true,
                               isExpanded: true,
                               value: _filter,
                               items: [

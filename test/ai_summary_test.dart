@@ -16,6 +16,7 @@ import 'package:client_tracker/services/cloud/cloud_api.dart';
 import 'package:client_tracker/state/app_visibility.dart';
 import 'package:client_tracker/widgets/kept_pages.dart';
 import 'package:client_tracker/state/mobile_navigation.dart';
+import 'package:client_tracker/widgets/app_select.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -439,7 +440,7 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('generate-ai-report')));
     await tester.pumpAndSettle();
-    expect(tester.widget<DropdownButton<String>>(picker).value, '2026-11-17');
+    expect(tester.widget<AppSelect<String>>(picker).value, '2026-11-17');
     expect(find.text('Daily company overview for 2026-11-17.'), findsOneWidget);
   });
 

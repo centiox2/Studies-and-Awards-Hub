@@ -23,6 +23,7 @@ import '../applications/application_parts.dart' show StudentApplicationsSection;
 import '../applications/applications_screen.dart' show showApplicationDetails;
 import 'students_table.dart';
 import 'students_tools.dart';
+import '../../widgets/app_select.dart';
 
 /// Student tracker: the students in Airtable's STUDENT TRACKER, laid out
 /// like Applications: My students / All students, four counts that filter
@@ -523,9 +524,9 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
       ];
       return SizedBox(
         width: phone ? half : 200,
-        child: DropdownButtonFormField<String?>(
+        child: AppSelect<String?>(
           key: ValueKey(key),
-          initialValue: value,
+          value: value,
           isExpanded: true,
           isDense: true,
           style: theme.textTheme.bodyMedium,
@@ -615,9 +616,9 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
             ], (v) => _contact = v),
           SizedBox(
             width: phone ? half : 230,
-            child: DropdownButtonFormField<_Sort>(
+            child: AppSelect<_Sort>(
               key: const ValueKey('students-sort'),
-              initialValue: _sort,
+              value: _sort,
               isExpanded: true,
               isDense: true,
               style: theme.textTheme.bodyMedium,
@@ -1996,9 +1997,9 @@ class _ManageDialogState extends ConsumerState<_ManageDialog> {
                         const SizedBox(width: 8),
                         SizedBox(
                           width: 220,
-                          child: DropdownButtonFormField<Object?>(
+                          child: AppSelect<Object?>(
                             key: ValueKey('contact-${ct.name}'),
-                            initialValue: _contacts.containsKey(ct.name)
+                            value: _contacts.containsKey(ct.name)
                                 ? _contacts[ct.name]
                                 : ct.byHand
                                 ? ct.userId

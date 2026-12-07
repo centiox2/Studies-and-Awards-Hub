@@ -13,6 +13,7 @@ import '../../widgets/motion.dart';
 import '../../widgets/panels.dart';
 import '../quick_search/shortcuts_dialog.dart';
 import 'tour_dialog.dart';
+import '../../widgets/app_select.dart';
 
 String _when(DateTime? t) {
   if (t == null) return '—';
@@ -109,9 +110,9 @@ class TextSizePicker extends ConsumerWidget {
     if (MediaQuery.sizeOf(context).width < 600) {
       return SizedBox(
         width: 240,
-        child: DropdownButtonFormField<double>(
+        child: AppSelect<double>(
           key: const ValueKey('text-size'),
-          initialValue: scale,
+          value: scale,
           isExpanded: true,
           decoration: const InputDecoration(labelText: 'Text size'),
           items: [

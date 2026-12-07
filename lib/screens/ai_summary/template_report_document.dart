@@ -6,6 +6,7 @@ import 'package:flutter/rendering.dart' show RenderAbstractViewport;
 import '../../design/app_theme.dart';
 import '../../repositories/application_repository.dart';
 import '../../widgets/clarity.dart';
+import '../../widgets/app_select.dart';
 
 /// A responsive report with a persistent index when the viewport has room.
 class ReportReader extends StatefulWidget {
@@ -269,7 +270,8 @@ class _ReportReaderState extends State<ReportReader> {
                       child: Row(
                         children: [
                           Expanded(
-                            child: DropdownButton<String>(
+                            child: AppSelect<String>(
+                              bare: true,
                               key: const ValueKey('report-section-index'),
                               isExpanded: true,
                               value: active,

@@ -17,6 +17,7 @@ import '../../widgets/panels.dart';
 import 'departments_section.dart' show orgChangedProvider;
 import 'user_sign_ins.dart';
 import '../../services/search_text.dart';
+import '../../widgets/app_select.dart';
 
 /// Settings › Users (admins only): everyone's account. The admin adds
 /// people with a temporary password, gives out roles, resets forgotten
@@ -1024,9 +1025,9 @@ class _UserDialogState extends ConsumerState<_UserDialog> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              DropdownButtonFormField<int?>(
+              AppSelect<int?>(
                 key: const ValueKey('user-staff'),
-                initialValue: _staffId,
+                value: _staffId,
                 isExpanded: true,
                 decoration: const InputDecoration(
                   labelText: 'Staff member (optional)',
@@ -1070,9 +1071,9 @@ class _UserDialogState extends ConsumerState<_UserDialog> {
                 ),
               ),
               const SizedBox(height: 10),
-              DropdownButtonFormField<UserRole>(
+              AppSelect<UserRole>(
                 key: const ValueKey('user-role'),
-                initialValue: _role,
+                value: _role,
                 isExpanded: true,
                 decoration: const InputDecoration(labelText: 'Role'),
                 items: [
@@ -1091,9 +1092,9 @@ class _UserDialogState extends ConsumerState<_UserDialog> {
                 const SizedBox(height: 14),
                 Text('DAILY REPORTS', style: microLabel(theme)),
                 const SizedBox(height: 4),
-                DropdownButtonFormField<int?>(
+                AppSelect<int?>(
                   key: const ValueKey('user-department'),
-                  initialValue: _departmentId,
+                  value: _departmentId,
                   isExpanded: true,
                   decoration: const InputDecoration(labelText: 'Department'),
                   items: [
@@ -1113,9 +1114,9 @@ class _UserDialogState extends ConsumerState<_UserDialog> {
                       : (v) => setState(() => _departmentId = v),
                 ),
                 const SizedBox(height: 10),
-                DropdownButtonFormField<ReportAccess>(
+                AppSelect<ReportAccess>(
                   key: const ValueKey('user-access'),
-                  initialValue: _access,
+                  value: _access,
                   isExpanded: true,
                   decoration: const InputDecoration(labelText: 'Report access'),
                   items: [

@@ -17,6 +17,7 @@ import '../../widgets/kept_pages.dart';
 import 'ask_dialog.dart';
 import 'report_document.dart';
 import 'template_report_document.dart';
+import '../../widgets/app_select.dart';
 
 String _reportDate(Object? raw) {
   final value = raw?.toString() ?? '';
@@ -407,7 +408,8 @@ class _ReportHeader extends StatelessWidget {
                     ),
                   ),
                   child: DropdownButtonHideUnderline(
-                    child: DropdownButton<String>(
+                    child: AppSelect<String>(
+                      bare: true,
                       key: const ValueKey('report-date-picker'),
                       value: date,
                       isExpanded: true,
