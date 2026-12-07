@@ -1,0 +1,91 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart' show kReleaseMode;
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../state/app_state.dart';
+import 'desktop_alerts.dart';
+
+/// Settings › Notifications (Windows): closing the window leaves S&A Hub
+/// running in the tray, so notifications keep coming (on unless switched
+/// off).
+const keepInTrayPref = 'desktop.tray';
+bool keepInTrayOn(UiPrefs prefs) => prefs.get(keepInTrayPref) != 'off';
+
+/// …and it starts with Windows, in the tray (on unless switched off; only
+/// with the tray).
+const startWithWindowsPref = 'desktop.startup';
+bool startWithWindowsOn(UiPrefs prefs) =>
+    keepInTrayOn(prefs) && prefs.get(startWithWindowsPref) != 'off';
+
+/// Said once, the first time the window goes to the tray.
+const trayToldPref = 'desktop.tray.told';
+
+/// Windows: the tray icon, closing to the tray and starting with Windows.
+/// The work is done by the app's window (windows/runner/flutter_window.cpp)
+/// over this channel.
+class DesktopShell {
+  /// Set by main() for the real app on Windows.
+  static bool enabled = false;
+
+  static const channel = MethodChannel('sahub/desktop');
+
+  /// Applies this computer's settings. "Start with Windows" is left alone
+  /// in debug builds, so a developer's copy isn't put in Windows' start-up
+  /// list.
+  static Future<void> configure(UiPrefs prefs, {bool? release}) async {
+    if (!enabled) return;
+    try {
+      await channel.invokeMethod<void>('configure', {
+        'keepInTray': keepInTrayOn(prefs),
+        if (release ?? kReleaseMode)
+          'startWithWindows': startWithWindowsOn(prefs),
+      });
+    } on MissingPluginException {
+      // An older window without the tray: nothing to set.
+    } on PlatformException {
+      // Windows refused (the registry, say): the window carries on.
+    }
+  }
+
+  /// Brings the window up (from the tray, or a notification).
+  static Future<void> show() async {
+    if (!enabled) return;
+    try {
+      await channel.invokeMethod<void>('show');
+    } on MissingPluginException {
+      // Nothing to bring up.
+    } on PlatformException {
+      // Nothing to bring up.
+    }
+  }
+}
+
+/// Starts the tray (main() turns it on, on Windows) and answers the window:
+/// the first time it goes to the tray, a notification says where it is.
+final desktopShellProvider = Provider<void>((ref) {
+  if (!DesktopShell.enabled) return;
+  final prefs = ref.read(uiPrefProvider);
+  unawaited(DesktopShell.configure(prefs));
+  DesktopShell.channel.setMethodCallHandler((call) async {
+    if (call.method != 'hiddenToTray') return null;
+    if (prefs.get(trayToldPref) != null || !desktopAlertsOn(prefs)) {
+      return null;
+    }
+    prefs.set(trayToldPref, '1');
+    try {
+      final show = await ref.read(desktopToasterProvider.future);
+      await show?.call(
+        700001,
+        'S&A Hub is still running',
+        'It’s in the tray, by the clock, so notifications keep coming. '
+            'Right-click its icon to quit.',
+      );
+    } catch (_) {
+      // Windows refused the notification: the tray icon is still there.
+    }
+    return null;
+  });
+  ref.onDispose(() => DesktopShell.channel.setMethodCallHandler(null));
+});

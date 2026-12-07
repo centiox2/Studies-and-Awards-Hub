@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../design/app_theme.dart';
 import '../../services/account_services.dart';
 import '../../services/desktop_alerts.dart';
+import '../../services/desktop_shell.dart';
 import '../../state/app_state.dart';
 import '../../state/mobile_navigation.dart';
 import '../../widgets/panels.dart';
@@ -168,7 +169,7 @@ class _NotificationsSectionState extends ConsumerState<NotificationsSection> {
                   subtitle: Text(
                     'Tasks given to you or returned, @mentions, to-dos whose '
                     'time has come and your overdue offer letters, even while '
-                    'S&A Hub is minimised. On this computer.',
+                    'S&A Hub is minimised or in the tray. On this computer.',
                     style: muted,
                   ),
                   value: desktopAlertsOn(prefs),
@@ -177,6 +178,51 @@ class _NotificationsSectionState extends ConsumerState<NotificationsSection> {
                         ? prefs.remove(desktopAlertsPref)
                         : prefs.set(desktopAlertsPref, 'off'),
                   ),
+                ),
+              ],
+              // Windows: they keep coming with the window closed.
+              if (DesktopShell.enabled) ...[
+                const Divider(height: 24),
+                SwitchListTile(
+                  key: const ValueKey('desktop-tray'),
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Keep running in the tray'),
+                  subtitle: Text(
+                    'Closing the window keeps notifications coming. Quit '
+                    'from the icon by the clock.',
+                    style: muted,
+                  ),
+                  value: keepInTrayOn(prefs),
+                  onChanged: (v) {
+                    setState(
+                      () => v
+                          ? prefs.remove(keepInTrayPref)
+                          : prefs.set(keepInTrayPref, 'off'),
+                    );
+                    DesktopShell.configure(prefs);
+                  },
+                ),
+                SwitchListTile(
+                  key: const ValueKey('desktop-startup'),
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Start with Windows'),
+                  subtitle: Text(
+                    'Waits in the tray when you sign in to Windows.',
+                    style: muted,
+                  ),
+                  value: startWithWindowsOn(prefs),
+                  onChanged: keepInTrayOn(prefs)
+                      ? (v) {
+                          setState(
+                            () => v
+                                ? prefs.remove(startWithWindowsPref)
+                                : prefs.set(startWithWindowsPref, 'off'),
+                          );
+                          DesktopShell.configure(prefs);
+                        }
+                      : null,
                 ),
               ],
               if (!reportsTab && !todoTab)

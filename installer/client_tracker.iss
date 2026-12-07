@@ -70,3 +70,8 @@ Name: "{autodesktop}\S&A Hub"; Filename: "{app}\client_tracker.exe"; Tasks: desk
 
 [Run]
 Filename: "{app}\client_tracker.exe"; Description: "Open S&A Hub"; Flags: nowait postinstall skipifsilent
+
+; "Start with Windows" (in Settings, Notifications) is written by the app
+; itself; uninstalling removes it.
+[Registry]
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: none; ValueName: "S&A Hub"; Flags: uninsdeletevalue dontcreatekey

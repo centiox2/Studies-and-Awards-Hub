@@ -20,7 +20,9 @@ import 'services/app_info.dart';
 import 'services/backup_crypto.dart';
 import 'services/backup_service.dart';
 import 'services/database_key_store.dart';
+import 'services/daily_reports_service.dart';
 import 'services/desktop_alerts.dart';
+import 'services/desktop_shell.dart';
 import 'services/error_reporter.dart';
 import 'services/session_secrets.dart';
 import 'services/update_check.dart';
@@ -48,9 +50,12 @@ Future<void> main() async {
   AppInfo.showWhatsNew = true;
   // A new version: said in one line, with its download (not in tests).
   UpdateCheckNotifier.enabled = true;
-  // Windows: notifications in the corner of the screen.
-  DesktopAlerts.enabled =
-      !kIsWeb && defaultTargetPlatform == TargetPlatform.windows;
+  // Windows: notifications in the corner of the screen, also while the
+  // window is minimised or in the tray (and starting with Windows).
+  final windows = !kIsWeb && defaultTargetPlatform == TargetPlatform.windows;
+  DesktopAlerts.enabled = windows;
+  DesktopShell.enabled = windows;
+  ReportBadgeNotifier.checkWhileHidden = windows;
   // Recorded with each revenue change, so the history says where it came
   // from.
   RevenueRepository.deviceLabel = kIsWeb

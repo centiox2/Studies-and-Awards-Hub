@@ -412,6 +412,12 @@ class ReportBadgeNotifier extends Notifier<ReportBadge?> {
   /// How often the badge is checked while online.
   static const every = Duration(seconds: 60);
 
+  /// Windows: checked while the window is minimised or in the tray too
+  /// (every other minute), so its notifications come on time. Set by
+  /// main().
+  static bool checkWhileHidden = false;
+  int _hiddenTicks = 0;
+
   @override
   ReportBadge? build() {
     ref.watch(reportsChangedProvider);
@@ -420,7 +426,11 @@ class ReportBadgeNotifier extends Notifier<ReportBadge?> {
     ref.onDispose(() => _timer?.cancel());
     if (me == null) return null;
     _timer = Timer.periodic(every, (_) {
-      if (ref.read(appVisibleProvider)) refresh();
+      if (ref.read(appVisibleProvider)) {
+        refresh();
+      } else if (checkWhileHidden && ++_hiddenTicks % 2 == 0) {
+        refresh();
+      }
     });
     ref.listen(appVisibleProvider, (before, visible) {
       if (visible && before == false) refresh();

@@ -11,6 +11,7 @@ import 'package:excel/excel.dart';
 import 'package:client_tracker/app.dart';
 import 'package:client_tracker/services/daily_report_export.dart';
 import 'package:client_tracker/services/daily_reports_service.dart';
+import 'package:client_tracker/state/app_visibility.dart';
 import 'package:client_tracker/services/ai_summary_service.dart';
 import 'package:client_tracker/services/todo_service.dart';
 import 'package:client_tracker/screens/daily_reports/report_ui.dart'
@@ -4510,6 +4511,41 @@ void main() {
     expect(n('report_start'), 0, reason: cloud.calls.join(', '));
     expect(n('report_badge'), 0, reason: cloud.calls.join(', '));
     expect(n('snapshot'), 1, reason: cloud.calls.join(', '));
+    container.dispose();
+  });
+
+  testWidgets('Windows: the badge is still checked with the window hidden, '
+      'so notifications come on time', (tester) async {
+    cloud.addUser('zawadi', 'zawadi-pass1', name: 'Zawadi', departmentId: 2);
+    final container = await pumpAccounts(
+      tester,
+      boss,
+      size: const Size(1600, 1400),
+    );
+    await signIn(tester, 'zawadi', 'zawadi-pass1');
+    await settle(tester);
+    int n() => cloud.calls.where((c) => c == 'report_badge').length;
+    Future<int> hiddenFor(Duration time) async {
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      await tester.pump();
+      expect(container.read(appVisibleProvider), isFalse);
+      final before = n();
+      await tester.pump(time);
+      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+      final checks = n() - before;
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await settle(tester);
+      return checks;
+    }
+
+    // Elsewhere: not while hidden (it catches up when the window is back).
+    expect(await hiddenFor(const Duration(minutes: 4)), 0);
+    // Windows: every other minute.
+    ReportBadgeNotifier.checkWhileHidden = true;
+    addTearDown(() => ReportBadgeNotifier.checkWhileHidden = false);
+    expect(await hiddenFor(const Duration(minutes: 4)), 2);
     container.dispose();
   });
 
