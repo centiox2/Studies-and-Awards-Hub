@@ -7,7 +7,7 @@ import 'package:flutter/foundation.dart'
 /// pubspec.yaml (a test checks), so Settings, the "What's new" window and
 /// the installers all say the same.
 abstract final class AppInfo {
-  static const version = '3.2.0';
+  static const version = '3.3.0';
 
   /// Show "What's new" after an update (the real app only; tests leave it
   /// off so it never covers the screen under test).
@@ -39,6 +39,17 @@ abstract final class AppInfo {
 
   /// Newest first.
   static const releases = <Release>[
+    Release('3.3.0', 'December 2026', [
+      'Daily reports: work sent for review is locked for everyone, including whoever gave it, heads and admins. They can approve, return or comment; its owner takes it back to change it.',
+      'Due times: give a task a time as well as a date (5 pm if you don’t). If it isn’t sent for review by then, its owner and whoever gave it get one notification, on phones too. This replaces the “due today” and 4 pm reminders.',
+      'Attach files to a task (up to 10 MB each). Open one and it opens in your computer’s usual app; on a phone or in a browser you save a copy.',
+      'Boards: a task given to you shows under New until you open it. Pin tasks to the top, and delete from a card’s ⋯ menu where you’re allowed. Cards in review no longer have an empty top row.',
+      'The “What are you working on?” box is gone: use New task (or press N) and Wrap up my day above the board.',
+      'Task timeline: comments, sends, approvals and returns stand out, with what was written in full. Add a comment with the + button.',
+      'Student tracker: Quick view is its own tab. A new Updates card lists dated notes and steps from the last 30 days, newest first; View all opens the full list with search.',
+      'Applications: archived applications no longer get offer letter reminders. Long lists in Today and Offer letter reminders open in a window instead of stretching the card.',
+      'The sidebar opens and closes smoothly, without pausing first on long pages.',
+    ]),
     Release('3.2.0', 'December 2026', [
       'Daily reports: the boards have three columns, To do, In review and Approved. Started, blocked and returned work stays under To do (started work says Started; blocked and returned are in red and come first). The columns reach to the bottom of the page, and the panel beside My board is narrower.',
       'Reporting has its own tab: who has reported, the figures, department totals and the exports, with the department and person pickers. Tapping a name or department shows their work on the Team board.',
