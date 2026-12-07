@@ -780,6 +780,13 @@ class _Card extends StatelessWidget {
           dot: c.warningFg,
         ),
       if (returned) _Label('Returned', dot: red.fg, strong: red.fg),
+      // Started: with no Doing column, the card says so.
+      if (column.isOpen && t.status == ReportStatus.inProgress && !returned)
+        _Label(
+          'Started',
+          icon: Icons.timelapse,
+          key: ValueKey('board-started-${t.id}'),
+        ),
       if (due.isNotEmpty && !finished && column != BoardColumn.review)
         _Label(
           due,

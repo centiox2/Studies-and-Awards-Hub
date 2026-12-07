@@ -6296,10 +6296,13 @@ void main() {
     await settle(tester);
     await tester.tap(find.byKey(const ValueKey('board-card-95')));
     await settle(tester);
-    // Nothing to change or delete; taking it back is offered.
+    // Nothing to change or delete, and it says why; taking it back is
+    // offered.
     for (final key in ['detail-title', 'detail-details', 'delete-report']) {
       expect(find.byKey(ValueKey(key)), findsNothing);
     }
+    expect(find.byKey(const ValueKey('detail-locked')), findsOneWidget);
+    expect(find.byKey(const ValueKey('withdraw-report')), findsOneWidget);
     final service = container.read(dailyReportsProvider);
     final sent = ActivityReport.fromJson(cloud._reportJson(cloud.reports[95]!));
     await expectLater(
@@ -6501,6 +6504,9 @@ void main() {
     expect(find.byKey(const ValueKey('board-doing')), findsNothing);
     expect(inColumn('toDo', 94), findsOneWidget);
     expect(inColumn('toDo', 95), findsOneWidget);
+    // Started work says so on its card.
+    expect(find.byKey(const ValueKey('board-started-95')), findsOneWidget);
+    expect(find.byKey(const ValueKey('board-started-94')), findsNothing);
     // Blocked stays in To do, in red with its reason.
     expect(inColumn('toDo', 96), findsOneWidget);
     expect(find.byKey(const ValueKey('board-blocked-96')), findsOneWidget);
