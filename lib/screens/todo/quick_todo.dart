@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../design/app_theme.dart';
 import '../../services/desktop_alerts.dart';
+import '../../services/phone_alerts.dart';
 import '../../services/todo_service.dart';
 import '../../state/app_state.dart';
 import '../settings/notifications_section.dart' show todoRemindersOn;
@@ -236,10 +237,14 @@ class TodoReminder {
     if (!ref.read(availableAppTabsProvider).contains(AppTab.todo)) return;
     // Switched off in Settings › Your account › Notifications.
     if (!todoRemindersOn(ref.read(uiPrefProvider))) return;
-    // Minimised: on Windows a notification says it now; elsewhere it is
-    // kept until the window is back, so it isn't missed.
+    // Minimised: on Windows a notification says it now; on Android, Android
+    // shows it when the time comes (PhoneAlerts); elsewhere it is kept until
+    // the window is back, so it isn't missed.
     final visible = ref.read(appVisibleProvider);
-    final toaster = visible || !desktopAlertsOn(ref.read(uiPrefProvider))
+    final toaster =
+        visible ||
+            PhoneAlerts.enabled ||
+            !desktopAlertsOn(ref.read(uiPrefProvider))
         ? null
         : ref.read(desktopToasterProvider).value;
     if (!visible && toaster == null) return;
@@ -253,6 +258,10 @@ class TodoReminder {
       now: todoClock(),
     );
     if (due.isEmpty) return;
+    // Said here: Android doesn't say it again.
+    for (final t in due) {
+      unawaited(PhoneAlerts.cancelTodo(t));
+    }
     final kept = [...reminded, for (final t in due) dueReminderId(t)];
     await prefs.setStringList(
       key,

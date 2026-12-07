@@ -43,6 +43,10 @@ class SessionSecrets {
 
   String? get(String key) => _values['$_prefix$key'];
 
+  /// Where [key] is kept in secure storage (the phone's background check
+  /// reads the signed-in account from there).
+  static String storageKey(String key) => '$_prefix$key';
+
   void set(String key, String? value) {
     final storageKey = '$_prefix$key';
     if (value == null) {

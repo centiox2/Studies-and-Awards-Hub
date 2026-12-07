@@ -1,0 +1,107 @@
+function assert(ok: boolean) {
+  if (!ok) throw new Error("Assertion failed");
+}
+function assertEquals(actual: unknown, expected: unknown) {
+  const a = JSON.stringify(actual);
+  const e = JSON.stringify(expected);
+  if (a !== e) throw new Error(`Expected ${e}, got ${a}`);
+}
+import {
+  isDeadToken,
+  messages,
+  readServiceAccount,
+  signedAssertion,
+  wording,
+} from "./send.ts";
+
+const note = (kind: string, extra: Record<string, unknown> = {}) => ({
+  id: 7,
+  kind,
+  body: "",
+  actor_name: "Grace",
+  task: "Visa file",
+  tokens: ["phone-a", "phone-b"],
+  ...extra,
+});
+
+Deno.test("worded as in the app", () => {
+  assertEquals(wording(note("assigned")), {
+    title: "Grace assigned you a task",
+    body: "Visa file",
+  });
+  assertEquals(
+    wording(note("assigned", { body: "Updated: due Friday" })).title,
+    "Grace updated a task for you",
+  );
+  assertEquals(wording(note("returned", { body: "Add the receipt" })), {
+    title: "Grace returned your task",
+    body: "“Visa file”: Add the receipt",
+  });
+  assertEquals(
+    wording(note("mention", { actor_name: null })).title,
+    "Someone mentioned you in a comment",
+  );
+});
+
+Deno.test("one message per phone, tagged and in the app's channel", () => {
+  const out = messages([note("assigned")]);
+  assertEquals(out.map((m) => m.token), ["phone-a", "phone-b"]);
+  const payload = out[0].payload as {
+    message: { android: { notification: Record<string, string> } };
+  };
+  assertEquals(payload.message.android.notification.tag, "report-7");
+  assertEquals(payload.message.android.notification.channel_id, "sahub_alerts");
+  assertEquals(messages([note("assigned", { tokens: null })]), []);
+});
+
+Deno.test("the service account: missing or unreadable is none", () => {
+  assertEquals(readServiceAccount(undefined), null);
+  assertEquals(readServiceAccount("not json"), null);
+  assertEquals(readServiceAccount('{"project_id":"p"}'), null);
+});
+
+Deno.test("a signed request Google can check", async () => {
+  const pair = await crypto.subtle.generateKey(
+    {
+      name: "RSASSA-PKCS1-v1_5",
+      modulusLength: 2048,
+      publicExponent: new Uint8Array([1, 0, 1]),
+      hash: "SHA-256",
+    },
+    true,
+    ["sign", "verify"],
+  );
+  const der = new Uint8Array(
+    await crypto.subtle.exportKey("pkcs8", pair.privateKey),
+  );
+  let text = "";
+  for (const b of der) text += String.fromCharCode(b);
+  const pem = `-----BEGIN PRIVATE KEY-----\n${btoa(text)}\n-----END PRIVATE KEY-----\n`;
+  const jwt = await signedAssertion(
+    { project_id: "p", client_email: "sender@p.iam", private_key: pem },
+    1000,
+  );
+  const [h, c, s] = jwt.split(".");
+  const decode = (part: string) =>
+    Uint8Array.from(
+      atob(part.replace(/-/g, "+").replace(/_/g, "/")),
+      (ch) => ch.charCodeAt(0),
+    );
+  const claims = JSON.parse(new TextDecoder().decode(decode(c)));
+  assertEquals(claims.iss, "sender@p.iam");
+  assertEquals(claims.exp, 4600);
+  assert(
+    await crypto.subtle.verify(
+      "RSASSA-PKCS1-v1_5",
+      pair.publicKey,
+      decode(s),
+      new TextEncoder().encode(`${h}.${c}`),
+    ),
+  );
+});
+
+Deno.test("a phone Firebase no longer knows", () => {
+  assert(isDeadToken(404, ""));
+  assert(isDeadToken(400, '{"error":{"details":[{"errorCode":"UNREGISTERED"}]}}'));
+  assert(!isDeadToken(500, ""));
+});

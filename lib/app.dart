@@ -193,8 +193,10 @@ class _HomeShellState extends ConsumerState<HomeShell> {
       });
       // Share → S&A Hub (phones): payment photos or an M-Pesa SMS.
       listenForShares(_onShared);
-      // Windows notifications (tasks, mentions, overdue offers).
+      // Windows and Android notifications (tasks, mentions, overdue
+      // offers), and Android's checks with the app closed.
       ref.read(desktopAlertsProvider);
+      ref.read(phoneAlertsProvider);
       _checkKeptSignIn();
     });
   }

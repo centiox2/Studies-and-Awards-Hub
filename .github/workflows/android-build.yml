@@ -81,9 +81,20 @@ jobs:
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_KEY: ${{ secrets.SUPABASE_KEY }}
+          # Instant notifications (Firebase). Optional: without them phones
+          # check every 15 minutes instead. Not secret (every Android app
+          # carries them), kept with the others for one place to look.
+          FIREBASE_API_KEY: ${{ secrets.FIREBASE_API_KEY }}
+          FIREBASE_APP_ID: ${{ secrets.FIREBASE_APP_ID }}
+          FIREBASE_PROJECT_ID: ${{ secrets.FIREBASE_PROJECT_ID }}
+          FIREBASE_SENDER_ID: ${{ secrets.FIREBASE_SENDER_ID }}
         # Phones only: ARM (32- and 64-bit). x86_64 is for emulators and
         # Chromebooks and made every download bigger.
-        run: flutter build apk --release --target-platform android-arm,android-arm64 --dart-define=SUPABASE_URL="$SUPABASE_URL" --dart-define=SUPABASE_KEY="$SUPABASE_KEY"
+        run: >-
+          flutter build apk --release --target-platform android-arm,android-arm64
+          --dart-define=SUPABASE_URL="$SUPABASE_URL" --dart-define=SUPABASE_KEY="$SUPABASE_KEY"
+          --dart-define=FIREBASE_API_KEY="$FIREBASE_API_KEY" --dart-define=FIREBASE_APP_ID="$FIREBASE_APP_ID"
+          --dart-define=FIREBASE_PROJECT_ID="$FIREBASE_PROJECT_ID" --dart-define=FIREBASE_SENDER_ID="$FIREBASE_SENDER_ID"
 
       # What makes the download its size: the biggest files inside.
       - name: APK size

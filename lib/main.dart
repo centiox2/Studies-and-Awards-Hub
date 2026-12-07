@@ -23,6 +23,7 @@ import 'services/database_key_store.dart';
 import 'services/daily_reports_service.dart';
 import 'services/desktop_alerts.dart';
 import 'services/desktop_shell.dart';
+import 'services/phone_alerts.dart';
 import 'services/error_reporter.dart';
 import 'services/session_secrets.dart';
 import 'services/update_check.dart';
@@ -53,7 +54,10 @@ Future<void> main() async {
   // Windows: notifications in the corner of the screen, also while the
   // window is minimised or in the tray (and starting with Windows).
   final windows = !kIsWeb && defaultTargetPlatform == TargetPlatform.windows;
-  DesktopAlerts.enabled = windows;
+  // Android: the phone's notifications, also with the app closed.
+  final android = !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+  DesktopAlerts.enabled = windows || android;
+  PhoneAlerts.enabled = android;
   DesktopShell.enabled = windows;
   ReportBadgeNotifier.checkWhileHidden = windows;
   // Recorded with each revenue change, so the history says where it came

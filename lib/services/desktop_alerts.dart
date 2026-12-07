@@ -3,38 +3,41 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../repositories/application_repository.dart';
+import '../screens/settings/notifications_section.dart';
 import '../state/app_state.dart';
 import '../state/mobile_navigation.dart';
 import 'daily_reports_service.dart';
+import '../state/app_visibility.dart';
+import '../state/cloud_sync.dart';
+import 'phone_alerts.dart';
+import 'push_setup.dart';
+import 'todo_service.dart';
 import 'desktop_toast_stub.dart'
     if (dart.library.io) 'desktop_toast_io.dart'
     as toast;
 
-/// Shows one notification on the desktop (Windows).
+/// Shows one notification on the desktop (Windows) or the phone
+/// (Android).
 typedef DesktopToaster = Future<void> Function(
   int id,
   String title,
   String body,
 );
 
-/// The device's notifier: Windows only, in the real app (main() turns it
-/// on); tests put in their own.
+/// The device's notifier: Windows and Android, in the real app (main()
+/// turns it on); tests put in their own.
 final desktopToasterProvider = FutureProvider<DesktopToaster?>((ref) async {
   if (!DesktopAlerts.enabled) return null;
   return toast.openDesktopToaster();
 });
 
-/// Settings › Your account › Notifications: Windows notifications on this
-/// computer (on unless switched off).
+/// Settings › Your account › Notifications: notifications on this computer
+/// or phone (on unless switched off).
 const desktopAlertsPref = 'notify.desktop';
 bool desktopAlertsOn(UiPrefs prefs) => prefs.get(desktopAlertsPref) != 'off';
 
-/// Which Daily reports notifications also show on the desktop.
-const desktopKinds = {
-  NotificationKind.assigned,
-  NotificationKind.returned,
-  NotificationKind.mention,
-};
+/// Which Daily reports notifications also show on the desktop or phone.
+const desktopKinds = alertKinds;
 
 /// Windows notifications for what shouldn't wait until someone looks: a
 /// task given to you or returned, an @mention, and (once a day) your offer
@@ -51,8 +54,14 @@ class DesktopAlerts extends Notifier<int> {
   bool _checking = false;
   bool _checkingOffers = false;
 
+  /// Since when the window or app has been in view.
+  DateTime _visibleSince = DateTime.now();
+
   @override
   int build() {
+    ref.listen(appVisibleProvider, (before, visible) {
+      if (visible && before != true) _visibleSince = DateTime.now();
+    });
     // Something new in Daily reports: the badge's count went up.
     ref.listen(reportBadgeProvider, (before, now) {
       if (now != null && (before == null || now.unread > before.unread)) {
@@ -98,25 +107,30 @@ class DesktopAlerts extends Notifier<int> {
       if (!ref.mounted) return;
       final key = 'notify.desktop.last.$user';
       final prefs = ref.read(uiPrefProvider);
-      final last = int.tryParse(prefs.get(key) ?? '');
-      final newest = items.fold<int>(0, (m, n) => n.id > m ? n.id : m);
-      if (newest > (last ?? 0)) prefs.set(key, '$newest');
-      if (last == null) return;
-      final fresh = [
-        for (final n in items)
-          if (n.id > last && !n.read && desktopKinds.contains(n.kind)) n,
-      ];
-      if (fresh.length > 3) {
-        await _show(
-          show,
-          fresh.first.id,
-          '${fresh.length} new in Daily reports',
-          fresh.map((n) => n.title).take(3).join(' · '),
-        );
-        return;
+      var last = int.tryParse(prefs.get(key) ?? '');
+      // Android: the background check may have shown some already.
+      final username = ref.read(currentUserProvider)?.username;
+      if (PhoneAlerts.enabled && username != null) {
+        final phone = await PhoneAlerts.lastShown(username);
+        if (phone != null && (last == null || phone > last)) last = phone;
       }
-      for (final n in fresh) {
-        await _show(show, n.id, n.title, n.detail);
+      final newest = newestId(items);
+      if (newest > (last ?? 0)) {
+        prefs.set(key, '$newest');
+        if (PhoneAlerts.enabled && username != null) {
+          await PhoneAlerts.setLastShown(username, newest);
+        }
+      }
+      // Android with instant notifications: what came while the app was
+      // closed or hidden was shown by Android already.
+      final unseen = PhoneAlerts.pushReady
+          ? [
+              for (final n in items)
+                if (n.createdAt.isAfter(_visibleSince)) n,
+            ]
+          : items;
+      for (final alert in alertsToShow(unseen, last)) {
+        await _show(show, alert.id, alert.title, alert.body);
       }
     } catch (_) {
       // Offline: asked again when the badge next changes.
@@ -184,5 +198,82 @@ class DesktopAlerts extends Notifier<int> {
       'Waiting more than ${ApplicationRepository.offerReminderDays} days. '
       'Open Applications › My overdue offers.',
     );
+  }
+}
+
+/// Android: the background check (new Daily reports notifications with the
+/// app closed) and the to-dos Android shows when their time comes. They
+/// follow who is kept signed in and the notification settings.
+final phoneAlertsProvider = NotifierProvider<PhoneAlertsNotifier, int>(
+  PhoneAlertsNotifier.new,
+);
+
+class PhoneAlertsNotifier extends Notifier<int> {
+  @override
+  int build() {
+    if (!PhoneAlerts.enabled) return 0;
+    ref.listen(currentUserProvider.select((u) => u?.id), (_, id) {
+      if (id != null) unawaited(PhoneAlerts.askPermission());
+      apply();
+    });
+    ref.listen(todoListProvider, (_, _) => _todos());
+    if (ref.read(currentUserProvider) != null) {
+      unawaited(PhoneAlerts.askPermission());
+    }
+    apply();
+    return 0;
+  }
+
+  /// After a sign-in or out, or a setting switched.
+  void apply() {
+    if (!PhoneAlerts.enabled) return;
+    final kept =
+        ref.read(currentUserProvider) != null &&
+        ref.read(authRepositoryProvider).rememberedUser != null;
+    unawaited(_push(on: desktopAlertsOn(ref.read(uiPrefProvider)) && kept));
+    _todos();
+  }
+
+  /// The to-dos Android shows when their time comes.
+  void _todos() {
+    final prefs = ref.read(uiPrefProvider);
+    unawaited(
+      PhoneAlerts.scheduleTodos(
+        ref.read(todoListProvider),
+        on:
+            desktopAlertsOn(prefs) &&
+            todoRemindersOn(prefs) &&
+            ref.read(currentUserProvider) != null,
+        now: DateTime.now(),
+      ),
+    );
+  }
+
+  /// Instant notifications when this build has Firebase's details and the
+  /// online database can send them; otherwise the 15-minute check.
+  Future<void> _push({required bool on}) async {
+    var ready = false;
+    try {
+      final token = await PushSetup.token();
+      if (token != null) {
+        final sync = ref.read(cloudSyncProvider.notifier);
+        if (on) {
+          final reply = await sync.callAsUserWhenReady('push_register', {
+            'p_fcm_token': token,
+            'p_platform': 'android',
+          });
+          ready = reply is Map && reply['ready'] == true;
+        } else if (ref.read(currentUserProvider) != null) {
+          await sync.callAsUserWhenReady('push_unregister', {
+            'p_fcm_token': token,
+          });
+        }
+      }
+    } catch (_) {
+      // Offline, or an older online database: the 15-minute check covers it.
+    }
+    if (!ref.mounted) return;
+    PhoneAlerts.pushReady = on && ready;
+    await PhoneAlerts.sync(on: on && !ready);
   }
 }

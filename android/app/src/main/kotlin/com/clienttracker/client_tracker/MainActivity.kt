@@ -40,6 +40,9 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        // Instant notifications: the channel, and the phone's Firebase token.
+        PushSetup.createChannel(this)
+        PushSetup.register(applicationContext, flutterEngine.dartExecutor.binaryMessenger)
         channel = MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
             "client_tracker/share",

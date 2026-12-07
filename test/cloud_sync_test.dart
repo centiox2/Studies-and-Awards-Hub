@@ -12,6 +12,9 @@ import 'package:client_tracker/app.dart';
 import 'package:client_tracker/services/daily_report_export.dart';
 import 'package:client_tracker/services/daily_reports_service.dart';
 import 'package:client_tracker/state/app_visibility.dart';
+import 'package:client_tracker/services/desktop_alerts.dart';
+import 'package:client_tracker/services/phone_alerts.dart';
+import 'package:client_tracker/services/push_setup.dart';
 import 'package:client_tracker/services/ai_summary_service.dart';
 import 'package:client_tracker/services/todo_service.dart';
 import 'package:client_tracker/screens/daily_reports/report_ui.dart'
@@ -523,6 +526,11 @@ class FakeCloud implements CloudApi {
   final reportChanges = <Map<String, Object?>>[];
   final calls = <String>[];
   final notifications = <Map<String, Object?>>[];
+
+  /// Phones registered for instant notifications (token → account), and
+  /// whether sending works.
+  final pushDevices = <String, int>{};
+  bool pushReady = false;
   int _nextReport = 100;
   int _tick = 0;
 
@@ -776,6 +784,12 @@ class FakeCloud implements CloudApi {
                 {'id': u.id, 'full_name': u.fullName, 'username': u.username},
           ],
         };
+      case 'push_register':
+        pushDevices[p['p_fcm_token']! as String] = uid;
+        return {'ready': pushReady};
+      case 'push_unregister':
+        pushDevices.remove(p['p_fcm_token']);
+        return null;
       case 'report_badge':
         return {
           'unread': notifications
@@ -4511,6 +4525,56 @@ void main() {
     expect(n('report_start'), 0, reason: cloud.calls.join(', '));
     expect(n('report_badge'), 0, reason: cloud.calls.join(', '));
     expect(n('snapshot'), 1, reason: cloud.calls.join(', '));
+    container.dispose();
+  });
+
+  testWidgets('Android: a phone kept signed in registers for instant '
+      'notifications; while sending is not set up yet, the 15-minute check '
+      'stays on', (tester) async {
+    PhoneAlerts.enabled = true;
+    PushSetup.configuredForTests = true;
+    final pushCalls = <String>[];
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(PushSetup.channel, (call) async {
+          pushCalls.add(call.method);
+          return 'fcm-token-of-this-phone-0001';
+        });
+    addTearDown(() {
+      PhoneAlerts.enabled = false;
+      PhoneAlerts.pushReady = false;
+      PushSetup.configuredForTests = null;
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(PushSetup.channel, null);
+    });
+    cloud.addUser('zawadi', 'zawadi-pass1', name: 'Zawadi', departmentId: 2);
+    final container = await pumpAccounts(
+      tester,
+      boss,
+      size: const Size(420, 900),
+    );
+    await signIn(tester, 'zawadi', 'zawadi-pass1', remember: true);
+    await settle(tester);
+    final zawadi = container.read(currentUserProvider)!.id;
+    expect(pushCalls, contains('token'));
+    expect(cloud.pushDevices, {'fcm-token-of-this-phone-0001': zawadi});
+    expect(PhoneAlerts.pushReady, isFalse);
+
+    // Sending works now: the next sign-in or setting change says so.
+    cloud.pushReady = true;
+    container.read(phoneAlertsProvider.notifier).apply();
+    for (var i = 0; i < 5; i++) {
+      await settle(tester);
+    }
+    expect(PhoneAlerts.pushReady, isTrue);
+
+    // Notifications off on this phone: it leaves the list.
+    UiPrefs(container.read(databaseProvider)).set(desktopAlertsPref, 'off');
+    container.read(phoneAlertsProvider.notifier).apply();
+    for (var i = 0; i < 5; i++) {
+      await settle(tester);
+    }
+    expect(cloud.pushDevices, isEmpty);
+    expect(PhoneAlerts.pushReady, isFalse);
     container.dispose();
   });
 
