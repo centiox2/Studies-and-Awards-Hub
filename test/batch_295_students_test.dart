@@ -282,6 +282,18 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('students-view-quick')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('students-quick')), findsOneWidget);
+    // The charts: the stages as one bar, each status, the steps by month
+    // and the notes by week.
+    for (final key in [
+      'students-quick-where',
+      'students-quick-months',
+      'students-quick-weeks',
+      'students-quick-stage-active',
+      'students-quick-status-Ongoing',
+    ]) {
+      expect(find.byKey(ValueKey(key)), findsOneWidget, reason: key);
+    }
+    expect(find.text('Application date'), findsWidgets);
     // No note for over a month and still being worked on: Ivy and Brian
     // (on hold), longest first; not Peter (granted).
     final ivy = find.byKey(const ValueKey('students-quick-quiet-recBBB222'));
@@ -306,6 +318,23 @@ void main() {
     expect(find.byKey(const ValueKey('students-quick')), findsNothing);
     expect(find.byKey(const ValueKey('student-recEEE555')), findsOneWidget);
     expect(find.byKey(const ValueKey('student-recAAA111')), findsNothing);
+  });
+
+  testWidgets('Quick view: a status bar opens those students in the list', (
+    tester,
+  ) async {
+    await pump(tester, _read(seesAll: true));
+    await tester.tap(find.text('All students').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('students-view-quick')));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.byKey(const ValueKey('students-quick-status-On hold')),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('students-quick')), findsNothing);
+    expect(find.byKey(const ValueKey('student-recDDD444')), findsOneWidget);
+    expect(find.byKey(const ValueKey('student-recBBB222')), findsNothing);
   });
 
   testWidgets('Table: the same students as a grid, sortable', (tester) async {

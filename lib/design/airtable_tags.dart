@@ -235,6 +235,11 @@ class AirtableTags {
   /// (the palest tags step up one shade, as Airtable's own charts do).
   static Color assigneeBar(String v) => _bar(_name(const {}, v));
 
+  /// A tag in Airtable's own colour ([color], "blueLight2") as a chart
+  /// bar, else a steady colour from the text.
+  static Color namedBar(String? color, String v) =>
+      _bar(_palette.containsKey(color) ? color! : _name(const {}, v));
+
   /// A status's tag colour for a chart bar.
   static Color statusBar(String v) => _bar(_name(_status, v));
 
