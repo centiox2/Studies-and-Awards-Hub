@@ -37,7 +37,7 @@ final _on = _env['BUG_SWEEP'] == '1';
 /// Taps that would leave the page for good, or open the system.
 final _skip = RegExp(
   r'sign out|log out|lock|quit|exit|delete all|erase|reset everything|'
-  r'restore|import|choose file|pick',
+  r'restore|import|upload|choose file|pick',
   caseSensitive: false,
 );
 
