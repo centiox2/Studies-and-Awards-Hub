@@ -191,10 +191,20 @@ String _day(DateTime d, DateTime today) =>
 String dueText(ActivityReport t, DateTime today) {
   final due = t.dueDate;
   if (due == null || !t.status.isOpen) return '';
-  if (t.isOverdue(today)) return 'Overdue, ${_day(due, today)}';
-  if (t.isDueToday(today)) return 'Due today';
-  if (due == today.add(const Duration(days: 1))) return 'Due tomorrow';
-  return 'Due ${_day(due, today)}';
+  final at = t.dueMinute == null ? '' : ', ${dueTimeText(t.dueMinute!)}';
+  if (t.isOverdue(today)) return 'Overdue, ${_day(due, today)}$at';
+  if (t.isDueToday(today)) return 'Due today$at';
+  if (due == today.add(const Duration(days: 1))) return 'Due tomorrow$at';
+  return 'Due ${_day(due, today)}$at';
+}
+
+/// Minutes after midnight as "3 pm" or "9:30 am", as the due alerts say.
+String dueTimeText(int minute) {
+  final h = minute ~/ 60;
+  final m = minute % 60;
+  final h12 = h % 12 == 0 ? 12 : h % 12;
+  final half = h < 12 ? 'am' : 'pm';
+  return m == 0 ? '$h12 $half' : '$h12:${m.toString().padLeft(2, '0')} $half';
 }
 
 /// "Sent 10:42", "Sent yesterday 15:05" or "Sent Wed 2 Dec".

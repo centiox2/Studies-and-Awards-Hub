@@ -2,6 +2,9 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 /// Saves [bytes] via a native save dialog. Returns the path, or null if the
 /// user cancelled. (io platforms: Windows, Android, iOS.)
@@ -54,3 +57,29 @@ Future<Uint8List?> openFileBytes({
 /// True when files are real OS files (enables the io-only auto-backups UI
 /// copy in Settings).
 bool get isDesktopFiles => true;
+
+/// Writes [bytes] as [name] to a folder of this app's in the system's
+/// temporary files and opens it in the app the computer uses for that
+/// kind of file (Word for .docx, a PDF reader for .pdf, ...). Desktop
+/// only; false on a phone (save a copy there instead) or if nothing
+/// opened it.
+Future<bool> launchFileBytes({
+  required String name,
+  required Uint8List bytes,
+}) async {
+  if (!(Platform.isWindows || Platform.isMacOS || Platform.isLinux)) {
+    return false;
+  }
+  final safe = name.replaceAll(RegExp(r'[\\/:*?"<>|\x00-\x1f]'), '_').trim();
+  final dir = Directory(
+    p.join(
+      (await getTemporaryDirectory()).path,
+      'sa_hub_files',
+      '${DateTime.now().microsecondsSinceEpoch}',
+    ),
+  );
+  await dir.create(recursive: true);
+  final file = File(p.join(dir.path, safe.isEmpty ? 'file' : safe));
+  await file.writeAsBytes(bytes, flush: true);
+  return launchUrl(Uri.file(file.path));
+}

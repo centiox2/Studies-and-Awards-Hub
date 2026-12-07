@@ -252,6 +252,10 @@ class ActivityReport {
     this.pending = false,
     this.clientOp,
     this.repeat,
+    this.dueMinute,
+    this.openedAt,
+    this.pinnedBy = const [],
+    this.fileCount = 0,
   });
 
   final int? id;
@@ -304,6 +308,45 @@ class ActivityReport {
 
   /// Comes back every week or month (null: once).
   final TaskRepeat? repeat;
+
+  /// The time on [dueDate] it's due by, in minutes after midnight (Kenya
+  /// time). Null: by 5 pm, when its owner and whoever gave it are told if
+  /// it hasn't been sent for review.
+  final int? dueMinute;
+
+  /// When its owner first opened it; null while a task given to them is
+  /// still new.
+  final DateTime? openedAt;
+
+  /// Who pinned it to the top of their board.
+  final List<int> pinnedBy;
+
+  /// How many files are attached to it.
+  final int fileCount;
+
+  /// 5 pm: when a task with a date and no time is due.
+  static const defaultDueMinute = 17 * 60;
+
+  /// Given to [me] by someone else and not opened yet.
+  bool isNewFor(int? me) =>
+      me != null &&
+      userId == me &&
+      isSaved &&
+      assignedBy != null &&
+      assignedBy != me &&
+      openedAt == null &&
+      review == ReviewState.none;
+
+  bool isPinnedBy(int? me) => me != null && pinnedBy.contains(me);
+
+  /// When it's due: [dueDate] at [dueMinute] (5 pm without one), as a
+  /// time on the same clock as [dueDate]. Null without a date.
+  DateTime? get dueAt {
+    final d = dueDate;
+    if (d == null) return null;
+    final m = dueMinute ?? defaultDueMinute;
+    return DateTime(d.year, d.month, d.day, m ~/ 60, m % 60);
+  }
 
   bool get isAssigned => assignedBy != null || assignedByName.isNotEmpty;
 
@@ -360,7 +403,33 @@ class ActivityReport {
     pending: json['pending'] as bool? ?? false,
     clientOp: json['client_op'] as String?,
     repeat: TaskRepeat.fromCode(json['repeat'] as String?),
+    dueMinute: parseDueTime(json['due_time'] as String?),
+    // Saved before 3.3.0 (no opened_at at all): counts as seen.
+    openedAt: json.containsKey('opened_at')
+        ? _date(json['opened_at'])?.toLocal()
+        : DateTime.fromMillisecondsSinceEpoch(0),
+    pinnedBy: [
+      for (final v in (json['pinned_by'] as List?) ?? const [])
+        (v as num).toInt(),
+    ],
+    fileCount: (json['file_count'] as num?)?.toInt() ?? 0,
   );
+
+  /// "09:30" or "09:30:00" to minutes after midnight; null if empty or
+  /// not a time.
+  static int? parseDueTime(String? s) {
+    final m = RegExp(r'^(\d{1,2}):(\d{2})').firstMatch(s ?? '');
+    if (m == null) return null;
+    final h = int.parse(m.group(1)!);
+    final min = int.parse(m.group(2)!);
+    if (h > 23 || min > 59) return null;
+    return h * 60 + min;
+  }
+
+  /// Minutes after midnight as "09:30".
+  static String dueTimeKey(int minute) =>
+      '${(minute ~/ 60).toString().padLeft(2, '0')}:'
+      '${(minute % 60).toString().padLeft(2, '0')}';
 
   /// The same shape the server sends, to keep a copy on this device.
   Map<String, Object?> toJson() => {
@@ -392,6 +461,10 @@ class ActivityReport {
     if (pending) 'pending': true,
     'client_op': ?clientOp,
     'repeat': ?repeat?.code,
+    if (dueMinute != null) 'due_time': dueTimeKey(dueMinute!),
+    'opened_at': openedAt?.toUtc().toIso8601String(),
+    if (pinnedBy.isNotEmpty) 'pinned_by': pinnedBy,
+    if (fileCount > 0) 'file_count': fileCount,
   };
 
   ActivityReport copyWith({
@@ -412,6 +485,9 @@ class ActivityReport {
     bool? pending,
     String? clientOp,
     Object? repeat = _unset,
+    Object? dueMinute = _unset,
+    DateTime? openedAt,
+    List<int>? pinnedBy,
   }) => ActivityReport(
     id: id ?? this.id,
     userId: userId ?? this.userId,
@@ -441,6 +517,12 @@ class ActivityReport {
     pending: pending ?? this.pending,
     clientOp: clientOp ?? this.clientOp,
     repeat: identical(repeat, _unset) ? this.repeat : repeat as TaskRepeat?,
+    dueMinute: identical(dueMinute, _unset)
+        ? this.dueMinute
+        : dueMinute as int?,
+    openedAt: openedAt ?? this.openedAt,
+    pinnedBy: pinnedBy ?? this.pinnedBy,
+    fileCount: fileCount,
   );
 
   /// The same task with another status (one-tap status changes).
@@ -466,11 +548,58 @@ class ActivityReport {
     'blocker': blocker.trim(),
     'urgency': urgency.code,
     'due_date': dueDate == null ? null : dateKey(dueDate!),
+    'due_time': dueDate == null || dueMinute == null
+        ? null
+        : dueTimeKey(dueMinute!),
     'repeat': repeat?.code,
     if (submit) 'submit': true,
     if (submit && note.trim().isNotEmpty) 'note': note.trim(),
     if (submit && doneOn != null) 'done_on': dateKey(doneOn),
   };
+}
+
+/// A file attached to a task (its contents are fetched when it's opened).
+class ReportFile {
+  const ReportFile({
+    required this.id,
+    required this.reportId,
+    required this.name,
+    required this.size,
+    this.mime = 'application/octet-stream',
+    this.userId,
+    this.userName = '',
+    this.createdAt,
+  });
+
+  final int id;
+  final int reportId;
+  final String name;
+  final int size;
+  final String mime;
+  final int? userId;
+  final String userName;
+  final DateTime? createdAt;
+
+  factory ReportFile.fromJson(Map<String, Object?> j) => ReportFile(
+    id: (j['id'] as num).toInt(),
+    reportId: (j['report_id'] as num).toInt(),
+    name: j['name'] as String? ?? 'file',
+    size: (j['size'] as num?)?.toInt() ?? 0,
+    mime: j['mime'] as String? ?? 'application/octet-stream',
+    userId: (j['user_id'] as num?)?.toInt(),
+    userName: j['user_name'] as String? ?? '',
+    createdAt: _date(j['created_at'])?.toLocal(),
+  );
+
+  /// The largest file that can be attached: 10 MB.
+  static const maxBytes = 10 * 1024 * 1024;
+
+  /// "820 KB", "2.4 MB".
+  String get sizeText {
+    if (size < 1024) return '$size B';
+    if (size < 1024 * 1024) return '${(size / 1024).round()} KB';
+    return '${(size / (1024 * 1024)).toStringAsFixed(1)} MB';
+  }
 }
 
 /// One line in a task's timeline: a comment, or a submit / approve /
@@ -736,9 +865,15 @@ class ReportNotification {
       NotificationKind.comment => '$who commented on a task',
       NotificationKind.blocked => '$who is blocked on a task',
       NotificationKind.dueToday => 'A task is due today',
-      NotificationKind.overdue => 'A task is overdue',
+      NotificationKind.overdue =>
+        body.startsWith('Not sent')
+            ? 'Your task is past its due time'
+            : 'A task you gave is past its due time',
       NotificationKind.reminder => 'Daily report reminder',
-      NotificationKind.mention => '$who mentioned you in a comment',
+      NotificationKind.mention =>
+        body.startsWith('Details: ')
+            ? '$who mentioned you in a task'
+            : '$who mentioned you in a comment',
     };
   }
 
@@ -762,9 +897,12 @@ class ReportNotification {
         kind == NotificationKind.comment ||
         kind == NotificationKind.blocked ||
         kind == NotificationKind.approved ||
+        kind == NotificationKind.overdue ||
         kind == NotificationKind.reminder) {
       if (body.isEmpty) return task;
-      return task.isEmpty || kind == NotificationKind.reminder
+      return task.isEmpty ||
+              kind == NotificationKind.reminder ||
+              kind == NotificationKind.overdue
           ? body
           : '“$task”: $body';
     }

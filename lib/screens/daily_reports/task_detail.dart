@@ -8,6 +8,7 @@ import '../../services/daily_reports_service.dart';
 import '../../state/app_state.dart';
 import 'report_editor.dart';
 import 'report_ui.dart';
+import 'task_files.dart';
 import '../../widgets/app_select.dart';
 
 /// From this width the task opens as a panel on the right; narrower, it
@@ -116,6 +117,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
   late final _blocker = TextEditingController(text: _task.blocker);
   late TaskUrgency _urgency = _task.urgency;
   late DateTime? _due = _task.dueDate;
+  late int? _dueMinute = _task.dueMinute;
   late TaskRepeat? _repeat = _task.repeat;
   late int? _owner = _task.userId;
   late Map<String, int> _counts = {..._task.outputs};
@@ -260,11 +262,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
 
   /// Online checks the same: not while it's waiting for review, by anyone
   /// (its owner takes it back first).
-  bool get _canDelete =>
-      _task.review != ReviewState.submitted &&
-      (_task.assignedBy == meta.myId ||
-          _admin ||
-          (_mine && !_task.isAssigned && !_sent));
+  bool get _canDelete => canDeleteTask(meta, _task, admin: _admin);
 
   bool get _canReview =>
       _task.review == ReviewState.submitted && canReviewTask(meta, _task);
@@ -307,6 +305,10 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
       return;
     }
     final service = ref.read(dailyReportsProvider);
+    // Given to you and opened for the first time: no longer new.
+    if (_task.isNewFor(meta.myId)) {
+      service.open(id).catchError((_) {});
+    }
     service
         .comments(id)
         .then((c) {
@@ -355,6 +357,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
           _reference != TaskRefs.parse(_task.reference).text ||
           _urgency != _task.urgency ||
           _due != _task.dueDate ||
+          (_due != null && _dueMinute != _task.dueMinute) ||
           _repeat != _task.repeat ||
           _owner != _task.userId ||
           !_sameCounts(_counts, _task.outputs));
@@ -366,6 +369,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
     reference: _reference,
     urgency: _urgency,
     dueDate: _due,
+    dueMinute: _due == null ? null : _dueMinute,
     repeat: _repeat,
     outputs: _outputs,
     userId: _owner,
@@ -379,6 +383,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
       _error = null;
       _urgency = saved.urgency;
       _due = saved.dueDate;
+      _dueMinute = saved.dueMinute;
       _repeat = saved.repeat;
       _owner = saved.userId;
       _counts = {...saved.outputs};
@@ -473,6 +478,18 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
       helpText: 'Due date',
     );
     if (picked != null) setState(() => _due = picked);
+  }
+
+  Future<void> _pickDueTime() async {
+    final m = _dueMinute ?? ActivityReport.defaultDueMinute;
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay(hour: m ~/ 60, minute: m % 60),
+      helpText: 'Due by',
+    );
+    if (picked != null) {
+      setState(() => _dueMinute = picked.hour * 60 + picked.minute);
+    }
   }
 
   // ------------------------------------------------------------ Actions ---
@@ -1012,6 +1029,34 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
                 ),
               ],
             ),
+            if (_due != null) ...[
+              const SizedBox(height: 14),
+              InkWell(
+                key: const ValueKey('detail-due-time'),
+                onTap: _busy ? null : _pickDueTime,
+                borderRadius: BorderRadius.circular(Dt.rSm),
+                child: InputDecorator(
+                  decoration: InputDecoration(
+                    labelText: 'Due by',
+                    isDense: true,
+                    helperText:
+                        'Not sent for review by then: a notification goes '
+                        'out.',
+                    suffixIcon: _dueMinute == null
+                        ? const Icon(Icons.schedule, size: 18)
+                        : IconButton(
+                            key: const ValueKey('detail-due-time-clear'),
+                            tooltip: 'Back to 5 pm',
+                            onPressed: () => setState(() => _dueMinute = null),
+                            icon: const Icon(Icons.close, size: 16),
+                          ),
+                  ),
+                  child: Text(
+                    _dueMinute == null ? '5 pm' : dueTimeText(_dueMinute!),
+                  ),
+                ),
+              ),
+            ],
             const SizedBox(height: 14),
             AppSelect<TaskRepeat?>(
               key: const ValueKey('detail-repeat'),
@@ -1165,6 +1210,13 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
             ),
           ),
         ],
+        if (_task.isSaved && !_task.pending)
+          TaskFiles(
+            task: _task,
+            meta: meta,
+            admin: _admin,
+            onChanged: () => _changed = true,
+          ),
         _label(theme, 'Timeline'),
         if (_comments == null)
           const LinearProgressIndicator()

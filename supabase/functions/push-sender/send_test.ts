@@ -42,6 +42,27 @@ Deno.test("worded as in the app", () => {
     "Someone mentioned you in a comment",
   );
   assertEquals(
+    wording(note("mention", { body: "Details: @mary check it" })).title,
+    "Grace mentioned you in a task",
+  );
+  assertEquals(
+    wording(note("overdue", {
+      actor_name: null,
+      body: "Not sent for review by 3 pm: Visa file",
+    })),
+    {
+      title: "Your task is past its due time",
+      body: "Not sent for review by 3 pm: Visa file",
+    },
+  );
+  assertEquals(
+    wording(note("overdue", {
+      actor_name: null,
+      body: "Sam hasn't sent it for review (due 5 pm): Visa file",
+    })).title,
+    "A task you gave is past its due time",
+  );
+  assertEquals(
     wording(note("reminder", {
       body: "Joyner reminded you to send today's report.",
     })),

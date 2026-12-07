@@ -36,8 +36,19 @@ export function wording(n: Waiting): { title: string; body: string } {
       };
     case "mention":
       return {
-        title: `${who} mentioned you in a comment`,
-        body: task || body,
+        title: body.startsWith("Details: ")
+          ? `${who} mentioned you in a task`
+          : `${who} mentioned you in a comment`,
+        body: task || body.replace(/^Details: /, ""),
+      };
+    case "overdue":
+      // The server words it: "Not sent for review by 3 pm: <task>", or
+      // "<name> hasn't sent it for review (due 3 pm): <task>".
+      return {
+        title: body.startsWith("Not sent")
+          ? "Your task is past its due time"
+          : "A task you gave is past its due time",
+        body,
       };
     case "reminder":
       return { title: "Daily report reminder", body };

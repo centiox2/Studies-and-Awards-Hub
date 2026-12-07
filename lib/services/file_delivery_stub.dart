@@ -18,3 +18,10 @@ Future<Uint8List?> openFileBytes({
 }
 
 bool get isDesktopFiles => false;
+
+/// Opens [bytes] as [name] in the app the computer uses for that kind of
+/// file. False where that isn't possible (then save a copy instead).
+Future<bool> launchFileBytes({
+  required String name,
+  required Uint8List bytes,
+}) async => false;

@@ -12,7 +12,7 @@ import '../../widgets/clarity.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/kept_pages.dart';
 import '../daily_reports/report_editor.dart' show reportSnack;
-import '../daily_reports/add_box.dart' show LinesFormatter;
+import '../daily_reports/lines_formatter.dart';
 import 'todo_client.dart';
 import 'todo_editor.dart';
 import 'todo_row.dart';

@@ -79,7 +79,7 @@ void main() {
     (AppTab.dailyReports, 'daily-board', []),
     (AppTab.dailyReports, 'daily-team-board', ['Team board']),
     (AppTab.dailyReports, 'daily-reporting', ['Reporting']),
-    (AppTab.dailyReports, 'task-form-dialog', ['More details']),
+    (AppTab.dailyReports, 'task-form-dialog', ['New task']),
     (
       AppTab.dailyReports,
       'daily-task-detail',

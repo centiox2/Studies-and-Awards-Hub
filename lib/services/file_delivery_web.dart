@@ -89,3 +89,9 @@ String _mimeType(String name) {
   if (name.endsWith('.html')) return 'text/html';
   return 'application/octet-stream';
 }
+
+/// In a browser there's no app to hand a file to: save a copy instead.
+Future<bool> launchFileBytes({
+  required String name,
+  required Uint8List bytes,
+}) async => false;
