@@ -42,7 +42,7 @@ class DailyReportsScreen extends ConsumerStatefulWidget {
   ConsumerState<DailyReportsScreen> createState() => _DailyReportsScreenState();
 }
 
-enum _Tab { mine, team }
+enum _Tab { mine, team, reporting }
 
 /// From this content width the side panel sits beside your board (two
 /// thirds and one third, as on the Overview); narrower, there's no panel.
@@ -201,6 +201,9 @@ class _DailyReportsScreenState extends ConsumerState<DailyReportsScreen> {
           (_Tab.mine, phone ? 'Mine' : 'My board'),
           if (meta.reviews || meta.seesOthers)
             (_Tab.team, waiting == 0 ? team : '$team ($waiting)'),
+          // Who has reported, the figures and the exports: a page of
+          // their own, so the board is only the board.
+          if (meta.seesOthers) (_Tab.reporting, 'Reporting'),
         ];
         var tab = _tab ?? _firstTab(meta);
         if (!tabs.any((t) => t.$1 == tab)) tab = _Tab.mine;
@@ -300,7 +303,15 @@ class _DailyReportsScreenState extends ConsumerState<DailyReportsScreen> {
                               phone: phone,
                               addFocus: _addFocus,
                             ),
-                            _Tab.team => _TeamBoard(meta: meta, phone: phone),
+                            // One page for both, so the filters, the figures
+                            // and the period carry over between them.
+                            _Tab.team || _Tab.reporting => _TeamBoard(
+                              meta: meta,
+                              phone: phone,
+                              reporting: tab == _Tab.reporting,
+                              onShowBoard: () =>
+                                  setState(() => _tab = _Tab.team),
+                            ),
                           },
                   ),
                 ],
@@ -975,10 +986,22 @@ final _teamFiltersProvider = Provider<_TeamFilters>((ref) {
 /// Below, for those who oversee departments: who has reported, the
 /// figures and department totals for a period, and the exports.
 class _TeamBoard extends ConsumerStatefulWidget {
-  const _TeamBoard({required this.meta, required this.phone});
+  const _TeamBoard({
+    required this.meta,
+    required this.phone,
+    this.reporting = false,
+    this.onShowBoard,
+  });
 
   final ReportsMeta meta;
   final bool phone;
+
+  /// The Reporting tab: who has reported, the figures and the exports,
+  /// instead of the board.
+  final bool reporting;
+
+  /// From Reporting: back to the board (a name or department was picked).
+  final VoidCallback? onShowBoard;
 
   @override
   ConsumerState<_TeamBoard> createState() => _TeamBoardState();
@@ -1301,14 +1324,17 @@ class _TeamBoardState extends ConsumerState<_TeamBoard> {
     } else {
       _pickPerson(person);
     }
-    final top = _top.currentContext;
-    if (top != null) {
+    widget.onShowBoard?.call();
+    // The board (and its filters) at the top, once it's shown.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final top = _top.currentContext;
+      if (!mounted || top == null) return;
       Scrollable.ensureVisible(
         top,
         duration: Motion.of(context, const Duration(milliseconds: 300)),
         curve: Curves.easeOutCubic,
       );
-    }
+    });
   }
 
   void _clearFilters() {
@@ -1561,16 +1587,14 @@ class _TeamBoardState extends ConsumerState<_TeamBoard> {
 
   // ------------------------------------------------------------- build --
 
-  Widget _toolbar(ThemeData theme, Clarity c) {
-    final muted = theme.textTheme.bodySmall?.copyWith(
-      color: c.textMuted,
-      fontSize: 13,
-    );
+  /// Which department and person: the board and Reporting both follow
+  /// them.
+  List<Widget> _scopeFilters() {
     final people = [
       for (final p in meta.people)
         if (_departmentId == null || p.departmentId == _departmentId) p,
     ];
-    final filters = <Widget>[
+    return [
       if (meta.scope == ReportScope.all)
         _Dropdown<int?>(
           key: const ValueKey('report-department'),
@@ -1590,6 +1614,16 @@ class _TeamBoardState extends ConsumerState<_TeamBoard> {
           items: {null: 'Everyone', for (final p in people) p.id: p.fullName},
           onChanged: _pickPerson,
         ),
+    ];
+  }
+
+  Widget _toolbar(ThemeData theme, Clarity c) {
+    final muted = theme.textTheme.bodySmall?.copyWith(
+      color: c.textMuted,
+      fontSize: 13,
+    );
+    final filters = <Widget>[
+      ..._scopeFilters(),
       PopupMenuButton<TaskUrgency?>(
         key: const ValueKey('team-urgency'),
         tooltip: 'Urgency',
@@ -1729,6 +1763,19 @@ class _TeamBoardState extends ConsumerState<_TeamBoard> {
     ];
     final off = rows.length - expected.length;
     final remindable = _remindable(rows);
+    if (widget.reporting) {
+      return Column(
+        key: const ValueKey('team-reporting-page'),
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (_error != null) ...[
+            Text(describeReportError(_error!), style: muted),
+            const SizedBox(height: 8),
+          ],
+          _reporting(theme, c, muted),
+        ],
+      );
+    }
     return Column(
       key: const ValueKey('team-board-page'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1817,10 +1864,6 @@ class _TeamBoardState extends ConsumerState<_TeamBoard> {
                 ),
             },
           ),
-        if (meta.seesOthers) ...[
-          const SizedBox(height: 32),
-          _reporting(theme, c, muted),
-        ],
       ],
     );
   }
@@ -1882,32 +1925,36 @@ class _TeamBoardState extends ConsumerState<_TeamBoard> {
         label: const Text('Export'),
       ),
     );
+    final scope = _scopeFilters();
     final controls = widget.phone
         ? Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               periodPills,
+              if (scope.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                Wrap(spacing: 8, runSpacing: 8, children: scope),
+              ],
               const SizedBox(height: 10),
               Align(alignment: Alignment.centerLeft, child: export),
             ],
           )
         : Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Expanded(
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: periodPills,
+                child: Wrap(
+                  spacing: 12,
+                  runSpacing: 10,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [periodPills, ...scope],
                 ),
               ),
               const SizedBox(width: 12),
               export,
             ],
           );
-    final head = <Widget>[
-      const ReportHeading('Reporting'),
-      const SizedBox(height: 12),
-      controls,
-    ];
+    final head = <Widget>[controls];
     if (summary == null) {
       return Column(
         key: const ValueKey('team-reporting'),
