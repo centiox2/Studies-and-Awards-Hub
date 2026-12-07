@@ -1063,10 +1063,9 @@ class FakeCloud implements CloudApi {
               !oversees) {
             throw CloudException('not_allowed');
           }
-          // Sent for review: its owner changes nothing until they take
-          // it back (an admin too).
-          if (['submitted', 'approved'].contains(before['review']) &&
-              before['user_id'] == uid) {
+          // Sent for review (or approved): nobody changes it, whoever
+          // gave it and an admin too; its owner takes it back first.
+          if (['submitted', 'approved'].contains(before['review'])) {
             throw CloudException('already_submitted');
           }
           // Given to you by someone else: what they set stays theirs (an
@@ -1372,9 +1371,9 @@ class FakeCloud implements CloudApi {
         final id = p['p_report'] as int;
         final r = reports[id];
         if (r == null) return null;
-        // Your own: not while it waits for review (an admin too) or is
-        // approved.
-        if ((r['user_id'] == uid && r['review'] == 'submitted') ||
+        // Not while it waits for review, by anyone; your own not once
+        // approved either.
+        if (r['review'] == 'submitted' ||
             !(r['assigned_by'] == uid ||
                 me.role == UserRole.admin ||
                 (r['user_id'] == uid &&
@@ -6338,6 +6337,77 @@ void main() {
     container.dispose();
   });
 
+  testWidgets('sent for review: whoever gave it can’t change or delete it, '
+      'only comment', (tester) async {
+    final ruth = cloud
+        .addUser(
+          'ruth',
+          'ruth-pass-1',
+          name: 'Ruth',
+          reportAccess: ReportAccess.manager,
+        )
+        .id;
+    final sam = cloud.addUser(
+      'sam',
+      'sam-pass-1',
+      name: 'Sam',
+      departmentId: 2,
+    );
+    seedReport(98, sam.id, 2, assignedBy: ruth, description: 'Book the hall');
+    final container = await pumpAccounts(
+      tester,
+      boss,
+      size: const Size(1600, 1400),
+    );
+    await signIn(tester, 'ruth', 'ruth-pass-1');
+    await settle(tester);
+    await openReportsTab(tester, 'Team');
+    await tester.tap(find.byKey(const ValueKey('board-card-98')));
+    await settle(tester);
+    for (final key in ['detail-title', 'detail-details', 'delete-report']) {
+      expect(find.byKey(ValueKey(key)), findsNothing);
+    }
+    expect(find.byKey(const ValueKey('detail-locked')), findsOneWidget);
+    expect(
+      find.textContaining('Approve it, return it, or add a comment'),
+      findsOneWidget,
+    );
+    // A comment still goes on it; the + adds it once there's text.
+    final send = find.byKey(const ValueKey('comment-send'));
+    expect(tester.widget<IconButton>(send).onPressed, isNull);
+    await tester.enterText(
+      find.byKey(const ValueKey('comment-field')),
+      'Which hall?',
+    );
+    await tester.pump();
+    await tester.tap(send);
+    await settle(tester);
+    expect(
+      cloud.comments.where((c) => c['body'] == 'Which hall?'),
+      hasLength(1),
+    );
+    // Shown in the timeline as a comment, in full.
+    expect(
+      find.byWidgetPredicate((w) => '${w.key}'.contains('timeline-comment-')),
+      findsOneWidget,
+    );
+    final service = container.read(dailyReportsProvider);
+    final sent = ActivityReport.fromJson(cloud._reportJson(cloud.reports[98]!));
+    await expectLater(
+      service.save(sent.copyWith(description: 'Book a hall')),
+      throwsA(
+        isA<CloudException>().having(
+          (e) => e.code,
+          'code',
+          'already_submitted',
+        ),
+      ),
+    );
+    await expectLater(service.delete(98), throwsA(isA<CloudException>()));
+    expect(cloud.reports[98]!['description'], 'Book the hall');
+    container.dispose();
+  });
+
   testWidgets('@someone in a task\'s details tells them once', (tester) async {
     cloud.addUser('zawadi', 'zawadi-pass1', name: 'Zawadi', departmentId: 2);
     cloud.addUser(
@@ -6696,6 +6766,7 @@ void main() {
     final field = find.byKey(const ValueKey('comment-field'));
     expect(tester.widget<TextField>(field).controller!.text, '@mary ');
     await tester.enterText(field, '@mary can you check these?');
+    await tester.pump();
     await tester.tap(find.byKey(const ValueKey('comment-send')));
     await settle(tester);
     expect(
@@ -6738,6 +6809,7 @@ void main() {
       find.byKey(const ValueKey('comment-field')),
       'Start with the Australian ones',
     );
+    await tester.pump();
     await tester.tap(find.byKey(const ValueKey('comment-send')));
     await settle(tester);
     expect(
@@ -6771,6 +6843,7 @@ void main() {
       find.byKey(const ValueKey('comment-field')),
       'Will do',
     );
+    await tester.pump();
     await tester.tap(find.byKey(const ValueKey('comment-send')));
     await settle(tester);
     expect(cloud.comments, hasLength(2));
