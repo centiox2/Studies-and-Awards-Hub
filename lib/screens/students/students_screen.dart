@@ -20,6 +20,7 @@ import '../todo/quick_todo.dart';
 import '../todo/todo_client.dart' show studentClientKey;
 import '../todo/todo_editor.dart' show todoDayLabel;
 import '../applications/application_parts.dart' show StudentApplicationsSection;
+import 'students_quick_view.dart';
 import '../applications/applications_screen.dart' show showApplicationDetails;
 import 'students_table.dart';
 import 'students_tools.dart';
@@ -38,7 +39,7 @@ class StudentsScreen extends ConsumerStatefulWidget {
 enum _Tab { mine, all }
 
 /// The students as rows (List) or as a grid with every column (Table).
-enum _View { list, table }
+enum _View { quick, list, table }
 
 /// How the list is ordered.
 enum _Sort {
@@ -355,7 +356,26 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
       ),
       const SizedBox(height: 12),
       _filtersPanel(context, data, tab, scope, byStatus, shown, phone),
-      ..._rows(context, data, tab, shown, phone, today),
+      if (_view == _View.quick && !_finished && shown.isNotEmpty) ...[
+        const SizedBox(height: Dt.gap),
+        StudentsQuickView(
+          data: data,
+          students: shown,
+          today: today,
+          phone: phone,
+          showContacts: tab == _Tab.all && data.seesAll,
+          onOpen: (s) => showStudentDetails(context, s, data),
+          onFollowUps: () => setState(() {
+            _quiet = true;
+            _view = _View.list;
+          }),
+          onContact: (who) => setState(() {
+            _contact = who;
+            _view = _View.list;
+          }),
+        ),
+      ] else if (_view != _View.quick || _finished)
+        ..._rows(context, data, tab, shown, phone, today),
     ];
   }
 
@@ -684,27 +704,33 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
           label: Text(phone ? 'Excel' : 'Download Excel'),
         ),
     ];
-    final viewSwitch = phone
-        ? null
-        : SegmentedButton<_View>(
-            key: const ValueKey('students-view'),
-            showSelectedIcon: false,
-            style: const ButtonStyle(visualDensity: VisualDensity.compact),
-            segments: const [
-              ButtonSegment(
-                value: _View.list,
-                icon: Icon(Icons.view_agenda_outlined, size: 16),
-                label: Text('List'),
-              ),
-              ButtonSegment(
-                value: _View.table,
-                icon: Icon(Icons.table_chart_outlined, size: 16),
-                label: Text('Table'),
-              ),
-            ],
-            selected: {_view},
-            onSelectionChanged: (v) => setState(() => _view = v.first),
-          );
+    // Phones: the quick view or the list (the table needs the width).
+    final viewShown = phone && _view == _View.table ? _View.list : _view;
+    final viewSwitch = SegmentedButton<_View>(
+      key: const ValueKey('students-view'),
+      showSelectedIcon: false,
+      style: const ButtonStyle(visualDensity: VisualDensity.compact),
+      segments: [
+        const ButtonSegment(
+          value: _View.quick,
+          icon: Icon(Icons.dashboard_outlined, size: 16),
+          label: Text('Quick view', key: ValueKey('students-view-quick')),
+        ),
+        const ButtonSegment(
+          value: _View.list,
+          icon: Icon(Icons.view_agenda_outlined, size: 16),
+          label: Text('List'),
+        ),
+        if (!phone)
+          const ButtonSegment(
+            value: _View.table,
+            icon: Icon(Icons.table_chart_outlined, size: 16),
+            label: Text('Table'),
+          ),
+      ],
+      selected: {viewShown},
+      onSelectionChanged: (v) => setState(() => _view = v.first),
+    );
 
     return AppPanel(
       // Keyed by the filters so the dropdowns show the current choice.
@@ -724,7 +750,7 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             filters,
-            if (viewSwitch != null || tools.isNotEmpty) ...[
+            ...[
               const SizedBox(height: 10),
               Wrap(
                 spacing: 8,
@@ -732,7 +758,7 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
                 alignment: WrapAlignment.spaceBetween,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  ?viewSwitch,
+                  viewSwitch,
                   Wrap(spacing: 8, runSpacing: 8, children: tools),
                 ],
               ),

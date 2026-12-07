@@ -274,6 +274,40 @@ void main() {
     expect(find.byKey(const ValueKey('students-excel')), findsOneWidget);
   });
 
+  testWidgets('Quick view: who needs a call, this week’s notes, who looks '
+      'after whom', (tester) async {
+    await pump(tester, _read(seesAll: true));
+    await tester.tap(find.text('All students').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('students-view-quick')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('students-quick')), findsOneWidget);
+    // No note for over a month and still being worked on: Ivy and Brian
+    // (on hold), longest first; not Peter (granted).
+    final ivy = find.byKey(const ValueKey('students-quick-quiet-recBBB222'));
+    final brian = find.byKey(const ValueKey('students-quick-quiet-recDDD444'));
+    expect(ivy, findsOneWidget);
+    expect(brian, findsOneWidget);
+    expect(tester.getTopLeft(brian).dy, lessThan(tester.getTopLeft(ivy).dy));
+    expect(
+      find.byKey(const ValueKey('students-quick-quiet-recCCC333')),
+      findsNothing,
+    );
+    // Noted in the last week: Kevin (2 days) above Doreen (3).
+    final kevin = find.byKey(const ValueKey('students-quick-note-recEEE555'));
+    final doreen = find.byKey(const ValueKey('students-quick-note-recAAA111'));
+    expect(tester.getTopLeft(kevin).dy, lessThan(tester.getTopLeft(doreen).dy));
+    // Who looks after them: a contact opens their students in the list.
+    final joy = find.byKey(const ValueKey('students-quick-contact-joy'));
+    await tester.ensureVisible(joy);
+    await tester.pumpAndSettle();
+    await tester.tap(joy);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('students-quick')), findsNothing);
+    expect(find.byKey(const ValueKey('student-recEEE555')), findsOneWidget);
+    expect(find.byKey(const ValueKey('student-recAAA111')), findsNothing);
+  });
+
   testWidgets('Table: the same students as a grid, sortable', (tester) async {
     await pump(tester, _read(seesAll: true));
     await tester.tap(find.text('All students').first);
