@@ -324,8 +324,7 @@ class _DailyReportsScreenState extends ConsumerState<DailyReportsScreen> {
   }
 }
 
-/// The page, with the side panel on its right when there's room: two
-/// thirds and one third, as the Overview's main and side cards.
+/// The page, with the side panel on its right when there's room.
 class _WithPanel extends StatelessWidget {
   const _WithPanel({required this.child, required this.panel});
 
@@ -335,13 +334,20 @@ class _WithPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (panel == null) return child;
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Expanded(flex: 2, child: child),
-        const SizedBox(width: Dt.gap),
-        Expanded(child: panel!),
-      ],
+    // A narrow column of its own (about a fifth of the page), so the
+    // board keeps the room.
+    return LayoutBuilder(
+      builder: (context, box) => Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(child: child),
+          const SizedBox(width: Dt.gap),
+          SizedBox(
+            width: (box.maxWidth * .22).clamp(280.0, 340.0),
+            child: panel!,
+          ),
+        ],
+      ),
     );
   }
 }
