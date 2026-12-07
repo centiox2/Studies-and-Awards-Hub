@@ -908,6 +908,11 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
           const SizedBox(height: 16),
           _setByLine(theme, c),
         ],
+        // Your own work waiting for review: why nothing can be changed.
+        if (_mine && _task.review == ReviewState.submitted) ...[
+          const SizedBox(height: 16),
+          _lockedLine(theme, c),
+        ],
         if (_canGive && _givable.isNotEmpty) ...[
           const SizedBox(height: 16),
           AppSelect<int>(
@@ -1203,6 +1208,35 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
       ],
     );
   }
+
+  /// Sent for review: locked until it's taken back.
+  Widget _lockedLine(ThemeData theme, Clarity c) => Container(
+    key: const ValueKey('detail-locked'),
+    padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+    decoration: BoxDecoration(
+      color: c.chrome,
+      border: Border.all(color: c.borderSubtle),
+      borderRadius: BorderRadius.circular(Dt.rSm),
+    ),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(Icons.lock_outline, size: 16, color: c.textMuted),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            'Waiting for review, so it can’t be changed. To change '
+            'something, take it back first (it comes off the reviewer’s '
+            'list until you send it again).',
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: c.textSecondary,
+              fontSize: 13,
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
 
   /// On a task given to you: its urgency, due date and repeat as set by
   /// the person who gave it.
