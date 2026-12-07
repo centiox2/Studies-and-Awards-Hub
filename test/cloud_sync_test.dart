@@ -1063,17 +1063,17 @@ class FakeCloud implements CloudApi {
               !oversees) {
             throw CloudException('not_allowed');
           }
+          // Sent for review: its owner changes nothing until they take
+          // it back (an admin too).
           if (['submitted', 'approved'].contains(before['review']) &&
-              before['user_id'] == uid &&
-              before['assigned_by'] != uid &&
-              me.role != UserRole.admin) {
+              before['user_id'] == uid) {
             throw CloudException('already_submitted');
           }
-          // Given to you by someone else: what they set stays theirs.
+          // Given to you by someone else: what they set stays theirs (an
+          // admin too).
           if (before['user_id'] == uid &&
               before['assigned_by'] != null &&
               before['assigned_by'] != uid &&
-              me.role != UserRole.admin &&
               ('${r['description']}'.trim() != before['description'] ||
                   r['due_date'] != before['due_date'] ||
                   urgency != before['urgency'] ||
@@ -1235,6 +1235,29 @@ class FakeCloud implements CloudApi {
           _comment(sid, uid, 'submitted', '${r['note'] ?? ''}'.trim());
           _notify(assigned, 'submitted', sid, uid, title);
         }
+        // "@username" newly in the details: they're told.
+        final details = '${saved['details'] ?? ''}';
+        final had = '${before?['details'] ?? ''}'.toLowerCase();
+        final mentioned = <int>{};
+        for (final m in RegExp(
+          r'@([A-Za-z0-9][A-Za-z0-9._-]*[A-Za-z0-9])',
+        ).allMatches(details)) {
+          final u = users.values
+              .where((u) => u.active && u.username == m.group(1)!.toLowerCase())
+              .firstOrNull;
+          if (u == null || u.id == uid || mentioned.contains(u.id)) continue;
+          if (RegExp('@${RegExp.escape(u.username)}([^a-z0-9._-]|\$)')
+              .hasMatch(had)) {
+            continue;
+          }
+          mentioned.add(u.id);
+          if (_canSeeTask(u.id, saved)) {
+            final short = details.length > 280
+                ? details.substring(0, 280)
+                : details;
+            _notify(u.id, 'mention', sid, uid, 'Details: $short');
+          }
+        }
         return _reportJson(saved);
       case 'report_withdraw':
         final id = p['p_report'] as int;
@@ -1349,12 +1372,14 @@ class FakeCloud implements CloudApi {
         final id = p['p_report'] as int;
         final r = reports[id];
         if (r == null) return null;
-        // Your own: not while it waits for review or is approved.
-        if (!(r['assigned_by'] == uid ||
-            me.role == UserRole.admin ||
-            (r['user_id'] == uid &&
-                r['assigned_by'] == null &&
-                !['submitted', 'approved'].contains(r['review'])))) {
+        // Your own: not while it waits for review (an admin too) or is
+        // approved.
+        if ((r['user_id'] == uid && r['review'] == 'submitted') ||
+            !(r['assigned_by'] == uid ||
+                me.role == UserRole.admin ||
+                (r['user_id'] == uid &&
+                    r['assigned_by'] == null &&
+                    !['submitted', 'approved'].contains(r['review'])))) {
           throw CloudException('not_allowed');
         }
         reports.remove(id);
@@ -6210,6 +6235,144 @@ void main() {
       ),
     );
     expect(cloud.reports[90]!['due_date'], '2026-11-20');
+    container.dispose();
+  });
+
+  testWidgets('sent for review: locked for its owner until they take it '
+      'back, an admin too; given work keeps its title', (tester) async {
+    final ada = cloud
+        .addUser(
+          'ada',
+          'ada-pass-1',
+          name: 'Ada',
+          role: UserRole.admin,
+          departmentId: 2,
+        )
+        .id;
+    final ruth = cloud
+        .addUser(
+          'ruth',
+          'ruth-pass-1',
+          name: 'Ruth',
+          reportAccess: ReportAccess.manager,
+        )
+        .id;
+    seedReport(95, ada, 2, description: 'Renew the licence');
+    seedReport(
+      96,
+      ada,
+      2,
+      status: 'to_do',
+      assignedBy: ruth,
+      description: 'Book the venue',
+    );
+    final container = await pumpAccounts(
+      tester,
+      boss,
+      size: const Size(1600, 1400),
+    );
+    await signIn(tester, 'ada', 'ada-pass-1');
+    await settle(tester);
+    container.read(navTabProvider.notifier).set(AppTab.dailyReports);
+    await settle(tester);
+    await tester.tap(find.byKey(const ValueKey('board-card-95')));
+    await settle(tester);
+    // Nothing to change or delete; taking it back is offered.
+    for (final key in ['detail-title', 'detail-details', 'delete-report']) {
+      expect(find.byKey(ValueKey(key)), findsNothing);
+    }
+    final service = container.read(dailyReportsProvider);
+    final sent = ActivityReport.fromJson(cloud._reportJson(cloud.reports[95]!));
+    await expectLater(
+      service.save(sent.copyWith(description: 'Renew it')),
+      throwsA(
+        isA<CloudException>().having(
+          (e) => e.code,
+          'code',
+          'already_submitted',
+        ),
+      ),
+    );
+    await expectLater(service.delete(95), throwsA(isA<CloudException>()));
+    expect(cloud.reports[95]!['description'], 'Renew the licence');
+    // Taken back: hers to change again.
+    await service.withdraw(95);
+    final back = ActivityReport.fromJson(cloud._reportJson(cloud.reports[95]!));
+    await service.save(back.copyWith(description: 'Renew it'));
+    expect(cloud.reports[95]!['description'], 'Renew it');
+
+    // Given to her by Ruth: the title stays Ruth's, admin or not.
+    final given = ActivityReport.fromJson(
+      cloud._reportJson(cloud.reports[96]!),
+    );
+    await expectLater(
+      service.save(given.copyWith(description: 'Book a venue')),
+      throwsA(
+        isA<CloudException>().having((e) => e.code, 'code', 'set_by_assigner'),
+      ),
+    );
+    await service.save(given.copyWith(details: 'Two quotes so far'));
+    expect(cloud.reports[96]!['details'], 'Two quotes so far');
+    container.dispose();
+  });
+
+  testWidgets('@someone in a task\'s details tells them once', (tester) async {
+    cloud.addUser('zawadi', 'zawadi-pass1', name: 'Zawadi', departmentId: 2);
+    cloud.addUser(
+      'grace',
+      'grace-pass-1',
+      name: 'Grace',
+      departmentId: 2,
+      reportAccess: ReportAccess.head,
+    );
+    final mary = cloud.addUser(
+      'mary',
+      'mary-pass-1',
+      name: 'Mary Wanjiku',
+      departmentId: 2,
+      reportAccess: ReportAccess.head,
+    );
+    seedReport(
+      10,
+      1,
+      2,
+      status: 'to_do',
+      assignedBy: 2,
+      description: 'Audit January files',
+    );
+    final container = await pumpAccounts(
+      tester,
+      boss,
+      size: const Size(1600, 2600),
+    );
+    await signIn(tester, 'grace', 'grace-pass-1');
+    await settle(tester);
+    await openReportsTab(tester, 'Team');
+    await tester.tap(find.byKey(const ValueKey('board-card-10')));
+    await settle(tester);
+    final details = find.byKey(const ValueKey('detail-details'));
+    await tester.enterText(details, 'Ask @wan');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('detail-mention-mary')));
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(details).controller!.text, 'Ask @mary ');
+    await tester.enterText(details, 'Ask @mary about the March ones');
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const ValueKey('detail-save')));
+    await tester.tap(find.byKey(const ValueKey('detail-save')));
+    await settle(tester);
+    bool toldMary(Map<String, Object?> n) =>
+        n['user_id'] == mary.id && n['kind'] == 'mention';
+    expect(cloud.notifications.where(toldMary), hasLength(1));
+    expect(
+      cloud.notifications.firstWhere(toldMary)['body'],
+      startsWith('Details: Ask @mary'),
+    );
+    // Saved again with Mary still named: not told twice.
+    final service = container.read(dailyReportsProvider);
+    final task = ActivityReport.fromJson(cloud._reportJson(cloud.reports[10]!));
+    await service.save(task.copyWith(details: '${task.details} and February'));
+    expect(cloud.notifications.where(toldMary), hasLength(1));
     container.dispose();
   });
 
