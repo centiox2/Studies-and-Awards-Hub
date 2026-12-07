@@ -7,7 +7,7 @@ import 'package:flutter/foundation.dart'
 /// pubspec.yaml (a test checks), so Settings, the "What's new" window and
 /// the installers all say the same.
 abstract final class AppInfo {
-  static const version = '3.0.1';
+  static const version = '3.0.2';
 
   /// Show "What's new" after an update (the real app only; tests leave it
   /// off so it never covers the screen under test).
@@ -39,6 +39,13 @@ abstract final class AppInfo {
 
   /// Newest first.
   static const releases = <Release>[
+    Release('3.0.2', 'December 2026', [
+      'Signing in is quicker: the form shows at once, and the screen no longer freezes for a moment after the password is accepted.',
+      'Opening and closing the sidebar is smoother.',
+      'Daily reports: a task has two reference boxes, Application and Student tracker, each suggesting names from its page.',
+      'The Team board stays as it was when you come back from My board (and updates quietly), and is easier to read: whose task it is at the top of each card, and fewer labels.',
+      'Who has reported and the department totals sit side by side, and several pages lost lines of explanation they didn’t need.',
+    ]),
     Release('3.0.1', 'December 2026', [
       'Every list to choose from (the Student tracker and Applications filters and all the others) opens the same menu as the rest of the app.',
       'Staff › Rename and the backup password box no longer show an error when closed.',
