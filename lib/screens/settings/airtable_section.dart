@@ -123,21 +123,21 @@ class _AirtableSectionState extends ConsumerState<AirtableSection> {
           ? 'Off'
           : s.failing || (s.students?.failing ?? false)
           ? 'Failing'
-          : '${s.callsThisMonth} of ${s.limit} calls',
+          : '${_n(s.callsThisMonth)} of ${_n(s.limit)} calls',
       child: Padding(
         padding: const EdgeInsets.fromLTRB(20, 16, 20, 18),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              'Applications and Student tracker both read from Airtable. '
-              'Applications: what changed every 30 minutes on weekdays (8 am '
-              'to 6:30 pm) and hourly on Saturdays (8 am to 6 pm), and '
-              'everything every night at 2 am. '
-              'Both share Airtable’s free plan of ${s?.limit ?? 1000} API '
-              'calls a month; above ${s?.slowAt ?? 700} Applications reads '
-              'once an hour, and above ${s?.stopAt ?? 850} it waits for next '
-              'month (the CSV upload still works).',
+              'Applications and Student tracker both read from Airtable: '
+              'what changed every 5 minutes, 8 am to 7 pm, Monday to '
+              'Saturday. Applications is read in full every night at 2 am, '
+              'Student tracker early every Monday. '
+              'They share the workspace’s ${_n(s?.limit ?? 100000)} API calls '
+              'a month; above ${_n(s?.slowAt ?? 70000)} Applications reads '
+              'once an hour, and above ${_n(s?.stopAt ?? 85000)} it waits for '
+              'next month (the CSV upload still works).',
               style: muted,
             ),
             const SizedBox(height: 12),
@@ -234,3 +234,6 @@ class _AirtableSectionState extends ConsumerState<AirtableSection> {
     );
   }
 }
+
+/// 100000 as "100,000".
+String _n(int n) => NumberFormat.decimalPattern('en').format(n);

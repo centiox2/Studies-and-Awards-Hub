@@ -396,9 +396,9 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
         : Tooltip(
             message: warn
                 ? describeStudentsError(data.lastError!)
-                : 'Read from Airtable at 9 am, 1 pm and 5 pm on weekdays, '
-                      'and in full early every Monday. Pull down or tap '
-                      'refresh to get the latest.',
+                : 'Read from Airtable every 5 minutes, 8 am to 7 pm, Monday '
+                      'to Saturday, and in full early every Monday. Pull down '
+                      'or tap refresh to get the latest.',
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -2040,9 +2040,10 @@ class _ManageDialogState extends ConsumerState<_ManageDialog> {
               ],
               heading(
                 'Reading from Airtable',
-                'Read at 9 am, 1 pm and 5 pm on weekdays, and in full early '
-                    'every Monday. It stops at 650 of the month’s 1000 '
-                    'Airtable calls so Applications keeps the rest.',
+                'Read every 5 minutes, 8 am to 7 pm, Monday to Saturday, and '
+                    'in full early every Monday. It stops at 65,000 of the '
+                    'month’s 100,000 Airtable calls so Applications keeps the '
+                    'rest.',
               ),
               Wrap(
                 spacing: 8,
@@ -2066,8 +2067,9 @@ class _ManageDialogState extends ConsumerState<_ManageDialog> {
               if (calls != null) ...[
                 const SizedBox(height: 8),
                 Text(
-                  '$calls of 1000 Airtable calls used this month '
-                  '(Student tracker and Applications together).',
+                  '${NumberFormat.decimalPattern('en').format(calls)} of '
+                  '100,000 Airtable calls used this month (Student tracker '
+                  'and Applications together).',
                   key: const ValueKey('students-calls'),
                   style: muted,
                 ),

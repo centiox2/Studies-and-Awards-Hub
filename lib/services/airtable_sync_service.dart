@@ -5,7 +5,7 @@ import '../state/cloud_sync.dart';
 import 'cloud/cloud_api.dart';
 
 /// How the online database's Airtable sync is doing (it reads the
-/// Applications Tracker itself: what changed every 30 minutes in working
+/// Applications Tracker itself: what changed every 5 minutes in working
 /// hours, everything at night).
 class AirtableStatus {
   const AirtableStatus({
@@ -15,10 +15,10 @@ class AirtableStatus {
     this.lastError,
     this.lastErrorAt,
     this.callsThisMonth = 0,
-    this.limit = 1000,
-    this.slowAt = 700,
-    this.stopAt = 850,
-    this.manualStopAt = 980,
+    this.limit = 100000,
+    this.slowAt = 70000,
+    this.stopAt = 85000,
+    this.manualStopAt = 98000,
     this.students,
   });
 
@@ -34,12 +34,12 @@ class AirtableStatus {
   final String? lastError;
   final DateTime? lastErrorAt;
 
-  /// Airtable API calls this month (Kenya time). Airtable's free plan
-  /// allows [limit] a month.
+  /// Airtable API calls this month (Kenya time). The workspace's plan
+  /// allows [limit] a month (Team: 100,000).
   final int callsThisMonth;
   final int limit;
 
-  /// From here the schedule reads once an hour instead of every 30 minutes;
+  /// From here the schedule reads once an hour instead of every 5 minutes;
   /// from [stopAt] it waits for next month; "Sync now" works until
   /// [manualStopAt].
   final int slowAt;
@@ -65,10 +65,10 @@ class AirtableStatus {
     lastError: j['last_error'] as String?,
     lastErrorAt: _time(j['last_error_at']),
     callsThisMonth: (j['calls_this_month'] as num?)?.toInt() ?? 0,
-    limit: (j['limit'] as num?)?.toInt() ?? 1000,
-    slowAt: (j['slow_at'] as num?)?.toInt() ?? 700,
-    stopAt: (j['stop_at'] as num?)?.toInt() ?? 850,
-    manualStopAt: (j['manual_stop_at'] as num?)?.toInt() ?? 980,
+    limit: (j['limit'] as num?)?.toInt() ?? 100000,
+    slowAt: (j['slow_at'] as num?)?.toInt() ?? 70000,
+    stopAt: (j['stop_at'] as num?)?.toInt() ?? 85000,
+    manualStopAt: (j['manual_stop_at'] as num?)?.toInt() ?? 98000,
     students: j['students'] is Map
         ? StudentSyncHealth.fromJson(
             (j['students'] as Map).cast<String, Object?>(),
