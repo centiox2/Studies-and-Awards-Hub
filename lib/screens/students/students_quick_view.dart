@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
+import '../../design/airtable_tags.dart';
 import '../../design/app_theme.dart';
 import '../../services/students_service.dart';
+import '../../widgets/chart_tip.dart';
 import '../../widgets/panels.dart';
 
 /// The Student tracker at a glance, for whoever follows up: who needs a
@@ -23,7 +25,11 @@ class StudentsQuickView extends StatelessWidget {
     required this.onOpen,
     required this.onFollowUps,
     required this.onContact,
+    required this.onStatus,
   });
+
+  /// The list, only this status.
+  final ValueChanged<String> onStatus;
 
   final StudentsData data;
   final List<Student> students;
@@ -328,10 +334,57 @@ class StudentsQuickView extends StatelessWidget {
                                   ),
                                 ),
                               ),
-                            Text(
-                              '${e.value.$2}',
-                              style: theme.textTheme.bodyMedium?.copyWith(
-                                fontWeight: FontWeight.w600,
+                            SizedBox(
+                              width: 90,
+                              child: ChartTip(
+                                message:
+                                    '${e.value.$1}: ${e.value.$2} in progress, '
+                                    '${e.value.$3} to call',
+                                child: ClipRRect(
+                                  borderRadius: BorderRadius.circular(Dt.rPill),
+                                  child: SizedBox(
+                                    height: 8,
+                                    child: Row(
+                                      children: [
+                                        if (e.value.$2 > e.value.$3)
+                                          Expanded(
+                                            flex: e.value.$2 - e.value.$3,
+                                            child: ColoredBox(
+                                              color: Clarity.of(theme).accent,
+                                            ),
+                                          ),
+                                        if (e.value.$3 > 0)
+                                          Expanded(
+                                            flex: e.value.$3,
+                                            child: ColoredBox(
+                                              color: Clarity.of(theme)
+                                                  .negativeFg,
+                                            ),
+                                          ),
+                                        if (byContact.first.value.$2 >
+                                            e.value.$2)
+                                          Expanded(
+                                            flex:
+                                                byContact.first.value.$2 -
+                                                e.value.$2,
+                                            child: ColoredBox(
+                                              color: Clarity.of(theme).track,
+                                            ),
+                                          ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                            SizedBox(
+                              width: 32,
+                              child: Text(
+                                '${e.value.$2}',
+                                textAlign: TextAlign.right,
+                                style: theme.textTheme.bodyMedium?.copyWith(
+                                  fontWeight: FontWeight.w600,
+                                ),
                               ),
                             ),
                           ],
@@ -354,8 +407,355 @@ class StudentsQuickView extends StatelessWidget {
             ),
           );
 
-    final left = [followUp, notes];
-    final right = [stepsPanel, ?contactsPanel];
+    // ---- Charts ----
+    final c = Clarity.of(theme);
+    final statusColors = data.columnByName[Student.statusColumn]?.choices;
+    Color stageColor(StudentStage g) => switch (g) {
+      StudentStage.active => c.accent,
+      StudentStage.hold => c.warningFg,
+      StudentStage.granted => c.positiveFg,
+      StudentStage.closed => c.negativeFg,
+    };
+    final byStage = {for (final g in StudentStage.values) g: 0};
+    final byStatus = <String, int>{};
+    for (final s in students) {
+      byStage[s.stage] = byStage[s.stage]! + 1;
+      final k = s.status.isEmpty ? 'No status' : s.status;
+      byStatus[k] = (byStatus[k] ?? 0) + 1;
+    }
+    final statuses = byStatus.entries.toList()
+      ..sort((a, b) => b.value.compareTo(a.value));
+    final topStatus = statuses.isEmpty ? 1 : statuses.first.value;
+    final label = theme.textTheme.bodySmall;
+    final whereChart = AppPanel(
+      key: const ValueKey('students-quick-where'),
+      title: 'Where they are',
+      trailing: '${students.length}',
+      child: _Inset(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const SizedBox(height: 6),
+            // The four stages as one bar.
+            ClipRRect(
+              borderRadius: BorderRadius.circular(Dt.rPill),
+              child: SizedBox(
+                height: 14,
+                child: Row(
+                  children: [
+                    for (final g in StudentStage.values)
+                      if (byStage[g]! > 0)
+                        Expanded(
+                          flex: byStage[g]!,
+                          child: ChartTip(
+                            message: '${g.label}: ${byStage[g]}',
+                            child: ColoredBox(
+                              key: ValueKey('students-quick-stage-${g.name}'),
+                              color: stageColor(g),
+                              child: const SizedBox.expand(),
+                            ),
+                          ),
+                        ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 14,
+              runSpacing: 4,
+              children: [
+                for (final g in StudentStage.values)
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        width: 9,
+                        height: 9,
+                        decoration: BoxDecoration(
+                          color: stageColor(g),
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                      const SizedBox(width: 5),
+                      Text('${g.label} ${byStage[g]}', style: label),
+                    ],
+                  ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            // Each status, longest bar first; tap for the list.
+            for (final e in statuses.take(8))
+              ChartTip(
+                message: '${e.key}: ${e.value}',
+                child: InkWell(
+                  key: ValueKey('students-quick-status-${e.key}'),
+                  borderRadius: BorderRadius.circular(Dt.rSm),
+                  onTap: e.key == 'No status' ? null : () => onStatus(e.key),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    child: Row(
+                      children: [
+                        SizedBox(
+                          width: phone ? 110 : 150,
+                          child: Text(
+                            e.key,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              fontSize: 13,
+                            ),
+                          ),
+                        ),
+                        Expanded(
+                          child: LayoutBuilder(
+                            builder: (context, box) => Align(
+                              alignment: Alignment.centerLeft,
+                              child: Container(
+                                height: 8,
+                                width: box.maxWidth * e.value / topStatus,
+                                decoration: BoxDecoration(
+                                  color: AirtableTags.namedBar(
+                                    statusColors?[e.key],
+                                    e.key,
+                                  ),
+                                  borderRadius: BorderRadius.circular(Dt.rPill),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                        SizedBox(
+                          width: 36,
+                          child: Text(
+                            '${e.value}',
+                            textAlign: TextAlign.right,
+                            style: Dt.tab(theme.textTheme.labelMedium!),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            if (statuses.length > 8)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(
+                  'and ${statuses.length - 8} other statuses',
+                  style: muted,
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+
+    // Steps reached each month, the last six, one colour per step.
+    final months = [
+      for (var i = 5; i >= 0; i--) DateTime(today.year, today.month - i),
+    ];
+    final dateColumns = [
+      for (final col in data.columns)
+        if (col.isDate) col.name,
+    ];
+    final perMonth = [
+      for (final m in months)
+        {
+          for (final name in dateColumns)
+            name: students.where((s) {
+              final d = s.date(name);
+              return d != null && d.year == m.year && d.month == m.month;
+            }).length,
+        },
+    ];
+    final usedColumns = [
+      for (final name in dateColumns)
+        if (perMonth.any((m) => m[name]! > 0)) name,
+    ];
+    int monthTotal(int i) =>
+        usedColumns.fold(0, (n, name) => n + perMonth[i][name]!);
+    final topMonth = [for (var i = 0; i < months.length; i++) monthTotal(i)]
+        .fold(1, (a, b) => b > a ? b : a);
+    final stepsChart = AppPanel(
+      key: const ValueKey('students-quick-months'),
+      title: 'Steps by month',
+      subtitle: 'Dates in the tracker, the last 6 months',
+      child: _Inset(
+        child: usedColumns.isEmpty
+            ? empty('No dates in the last 6 months.')
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const SizedBox(height: 8),
+                  SizedBox(
+                    height: 120 + MediaQuery.textScalerOf(context).scale(48),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        for (var i = 0; i < months.length; i++)
+                          Expanded(
+                            child: ChartTip(
+                              message: [
+                                '${DateFormat('MMMM y').format(months[i])}: '
+                                    '${monthTotal(i)}',
+                                for (final name in usedColumns)
+                                  if (perMonth[i][name]! > 0)
+                                    '$name: ${perMonth[i][name]}',
+                              ].join('\n'),
+                              child: Column(
+                                key: ValueKey('students-quick-month-$i'),
+                                mainAxisAlignment: MainAxisAlignment.end,
+                                children: [
+                                  Text(
+                                    '${monthTotal(i)}',
+                                    style: Dt.tab(theme.textTheme.labelMedium!),
+                                  ),
+                                  const SizedBox(height: 3),
+                                  Container(
+                                    height: 100 * monthTotal(i) / topMonth + 2,
+                                    margin: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                    ),
+                                    clipBehavior: Clip.antiAlias,
+                                    decoration: BoxDecoration(
+                                      color: c.track,
+                                      borderRadius: const BorderRadius.vertical(
+                                        top: Radius.circular(3),
+                                      ),
+                                    ),
+                                    child: Column(
+                                      children: [
+                                        for (final name in usedColumns.reversed)
+                                          if (perMonth[i][name]! > 0)
+                                            Expanded(
+                                              flex: perMonth[i][name]!,
+                                              child: ColoredBox(
+                                                color: AirtableTags.assigneeBar(
+                                                  name,
+                                                ),
+                                                child: const SizedBox.expand(),
+                                              ),
+                                            ),
+                                      ],
+                                    ),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    DateFormat('MMM').format(months[i]),
+                                    style: label,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 14,
+                    runSpacing: 4,
+                    children: [
+                      for (final name in usedColumns)
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Container(
+                              width: 9,
+                              height: 9,
+                              decoration: BoxDecoration(
+                                color: AirtableTags.assigneeBar(name),
+                                borderRadius: BorderRadius.circular(2),
+                              ),
+                            ),
+                            const SizedBox(width: 5),
+                            Text(name, style: label),
+                          ],
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+      ),
+    );
+
+    // Follow-up activity: students whose newest note falls in each of the
+    // last 8 weeks (Monday to Sunday).
+    final thisMonday = today.subtract(Duration(days: today.weekday - 1));
+    final weeks = [
+      for (var i = 7; i >= 0; i--) thisMonday.subtract(Duration(days: 7 * i)),
+    ];
+    final perWeek = [
+      for (final w in weeks)
+        students.where((s) {
+          final d = s.noteDate;
+          return d != null &&
+              !d.isBefore(w) &&
+              d.isBefore(w.add(const Duration(days: 7)));
+        }).length,
+    ];
+    final topWeek = perWeek.fold(1, (a, b) => b > a ? b : a);
+    final notesChart = AppPanel(
+      key: const ValueKey('students-quick-weeks'),
+      title: 'Notes by week',
+      subtitle: 'Students whose latest note is from that week',
+      child: _Inset(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const SizedBox(height: 8),
+            SizedBox(
+              height: 90 + MediaQuery.textScalerOf(context).scale(48),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  for (var i = 0; i < weeks.length; i++)
+                    Expanded(
+                      child: ChartTip(
+                        message:
+                            'Week of ${day.format(weeks[i])}: '
+                            '${perWeek[i]} student${perWeek[i] == 1 ? '' : 's'}',
+                        child: Column(
+                          key: ValueKey('students-quick-week-$i'),
+                          mainAxisAlignment: MainAxisAlignment.end,
+                          children: [
+                            Text(
+                              '${perWeek[i]}',
+                              style: Dt.tab(theme.textTheme.labelMedium!),
+                            ),
+                            const SizedBox(height: 3),
+                            Container(
+                              height: 70 * perWeek[i] / topWeek + 2,
+                              margin: const EdgeInsets.symmetric(horizontal: 5),
+                              decoration: BoxDecoration(
+                                color: i == weeks.length - 1
+                                    ? c.accent
+                                    : c.accent.withValues(alpha: .45),
+                                borderRadius: const BorderRadius.vertical(
+                                  top: Radius.circular(3),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(day.format(weeks[i]), style: label),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    final left = [whereChart, followUp, notes];
+    final right = [stepsChart, notesChart, stepsPanel, ?contactsPanel];
     const gap = SizedBox(height: Dt.gap, width: Dt.gap);
     return LayoutBuilder(
       key: const ValueKey('students-quick'),
@@ -387,5 +787,5 @@ class _Inset extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) =>
-      Padding(padding: const EdgeInsets.fromLTRB(16, 4, 16, 14), child: child);
+      Padding(padding: const EdgeInsets.fromLTRB(20, 4, 20, 14), child: child);
 }

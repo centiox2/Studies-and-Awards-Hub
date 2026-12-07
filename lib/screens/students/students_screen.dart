@@ -373,6 +373,10 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
             _contact = who;
             _view = _View.list;
           }),
+          onStatus: (status) => setState(() {
+            _status = status;
+            _view = _View.list;
+          }),
         ),
       ] else if (_view != _View.quick || _finished)
         ..._rows(context, data, tab, shown, phone, today),
