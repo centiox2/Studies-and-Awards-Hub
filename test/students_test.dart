@@ -353,7 +353,10 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('students-manage')));
     await tester.pumpAndSettle();
-    expect(find.textContaining('145 of 1000 Airtable calls'), findsOneWidget);
+    expect(
+      find.textContaining('145 of 100,000 Airtable calls'),
+      findsOneWidget,
+    );
     // Managers always see everything: their chip can't be changed.
     expect(
       tester

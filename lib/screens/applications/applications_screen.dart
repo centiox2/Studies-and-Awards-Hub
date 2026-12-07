@@ -509,8 +509,8 @@ class _ApplicationsScreenState extends ConsumerState<ApplicationsScreen> {
             message: warn
                 ? describeAirtableError(airtable.lastError!)
                 : synced
-                ? 'Airtable is read every 30 minutes on weekdays, hourly on '
-                      'Saturdays, and in full every night.'
+                ? 'Airtable is read every 5 minutes, 8 am to 7 pm, Monday to '
+                      'Saturday, and in full every night.'
                 : '',
             child: Row(
               mainAxisSize: MainAxisSize.min,

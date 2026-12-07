@@ -449,7 +449,7 @@ class StudentsService {
         .cast<String, Object?>();
     if (r['skipped'] == 'budget') {
       return 'Not read: this month’s Airtable calls are nearly used up '
-          '(${r['calls_this_month']} of 1000).';
+          '(${r['calls_this_month']} of 100,000).';
     }
     if (r['error'] case final String e) return describeStudentsError(e);
     final read = r['read'] ?? 0;
