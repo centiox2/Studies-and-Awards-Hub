@@ -443,7 +443,7 @@ class DepartmentPanel extends ConsumerWidget {
       );
     } else if (s == null) {
       body = InlineEmpty(
-        summary.isLoading
+        summary.isLoading && !summary.hasError
             ? 'Loading…'
             : summary.hasError
             ? 'Your department couldn’t be read. Try again in a moment.'

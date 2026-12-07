@@ -9,6 +9,7 @@ import '../../services/backup_crypto.dart';
 import '../../state/app_state.dart';
 import '../../widgets/clarity.dart';
 import '../../widgets/panels.dart';
+import '../../widgets/dispose_with.dart';
 
 /// Changes whenever the backup password is set, so the section redraws.
 final backupPasswordVersionProvider = NotifierProvider<_Version, int>(
@@ -47,42 +48,45 @@ Future<String?> askBackupPassword(
   final controller = TextEditingController();
   return showAppDialog<String>(
     context: context,
-    builder: (dialogContext) => AlertDialog(
-      title: Text(title),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(message),
-          const SizedBox(height: 12),
-          TextField(
-            key: const ValueKey('backup-password-field'),
-            controller: controller,
-            autofocus: true,
-            obscureText: true,
-            enableSuggestions: false,
-            autocorrect: false,
-            decoration: InputDecoration(
-              labelText: 'Backup password',
-              errorText: error,
+    builder: (dialogContext) => DisposeWith(
+      notifier: controller,
+      child: AlertDialog(
+        title: Text(title),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(message),
+            const SizedBox(height: 12),
+            TextField(
+              key: const ValueKey('backup-password-field'),
+              controller: controller,
+              autofocus: true,
+              obscureText: true,
+              enableSuggestions: false,
+              autocorrect: false,
+              decoration: InputDecoration(
+                labelText: 'Backup password',
+                errorText: error,
+              ),
+              onSubmitted: (v) => Navigator.pop(dialogContext, v),
             ),
-            onSubmitted: (v) => Navigator.pop(dialogContext, v),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            key: const ValueKey('backup-password-ok'),
+            onPressed: () => Navigator.pop(dialogContext, controller.text),
+            child: const Text('Open'),
           ),
         ],
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(dialogContext),
-          child: const Text('Cancel'),
-        ),
-        FilledButton(
-          key: const ValueKey('backup-password-ok'),
-          onPressed: () => Navigator.pop(dialogContext, controller.text),
-          child: const Text('Open'),
-        ),
-      ],
     ),
-  ).whenComplete(controller.dispose);
+  );
 }
 
 /// Settings › Backups: the password that opens backups on any computer.

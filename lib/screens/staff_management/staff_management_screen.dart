@@ -11,6 +11,7 @@ import '../../widgets/clarity.dart';
 import '../../widgets/panels.dart';
 import '../../widgets/undo_snack.dart';
 import '../reports/reports_screen.dart' show showStaffProfile;
+import '../../widgets/dispose_with.dart';
 
 /// The team: order, rename, deactivate or delete staff, and add new ones.
 /// Same panel style as the dashboard and Reports.
@@ -169,27 +170,30 @@ Future<String?> _promptName(
   final controller = TextEditingController(text: initial ?? '');
   return showAppDialog<String>(
     context: context,
-    builder: (context) => AlertDialog(
-      title: Text(title),
-      content: TextField(
-        controller: controller,
-        autofocus: true,
-        textCapitalization: TextCapitalization.words,
-        decoration: const InputDecoration(labelText: 'Full name'),
-        onSubmitted: (v) => Navigator.pop(context, v),
+    builder: (context) => DisposeWith(
+      notifier: controller,
+      child: AlertDialog(
+        title: Text(title),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          textCapitalization: TextCapitalization.words,
+          decoration: const InputDecoration(labelText: 'Full name'),
+          onSubmitted: (v) => Navigator.pop(context, v),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, controller.text),
+            child: const Text('Save'),
+          ),
+        ],
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel'),
-        ),
-        FilledButton(
-          onPressed: () => Navigator.pop(context, controller.text),
-          child: const Text('Save'),
-        ),
-      ],
     ),
-  ).whenComplete(controller.dispose);
+  );
 }
 
 // ---------------------------------------------------------------- table -----

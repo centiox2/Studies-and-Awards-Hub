@@ -54,7 +54,7 @@ class TodayReportsPanel extends ConsumerWidget {
       ),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(20, 14, 20, 14),
-        child: summary.isLoading && s == null
+        child: summary.isLoading && !summary.hasError && s == null
             ? const SizedBox(
                 height: 48,
                 child: Center(
