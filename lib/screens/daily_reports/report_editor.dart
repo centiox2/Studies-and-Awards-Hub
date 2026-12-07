@@ -9,6 +9,8 @@ import 'package:intl/intl.dart';
 
 import '../../design/app_theme.dart';
 import '../../services/daily_reports_service.dart';
+import '../../services/students_service.dart';
+import '../../state/mobile_navigation.dart';
 import '../../state/app_state.dart';
 import 'report_ui.dart';
 
@@ -442,9 +444,18 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
   late final _details = TextEditingController(
     text: _full?.details ?? widget.details,
   );
-  late final _reference = TextEditingController(text: _from?.reference);
+  late final _refs = TaskRefs.parse(_from?.reference ?? '');
+  late final _refApplication = TextEditingController(text: _refs.application);
+  late final _refTracker = TextEditingController(text: _refs.tracker);
   late final _blocker = TextEditingController(text: _full?.blocker);
-  final _referenceFocus = FocusNode();
+  final _refApplicationFocus = FocusNode();
+  final _refTrackerFocus = FocusNode();
+
+  /// Both references, as saved.
+  String get _reference => TaskRefs(
+    application: _refApplication.text,
+    tracker: _refTracker.text,
+  ).text;
   final _personSearch = TextEditingController();
   late final Set<int> _people = {...?_draft?.people, ?widget.assignTo};
   late ReportStatus _status = _full?.status.isOpen == true
@@ -479,7 +490,7 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
   String get _snapshot => [
     _title.text,
     _details.text,
-    _reference.text,
+    _reference,
     _blocker.text,
     _status,
     _urgency,
@@ -500,9 +511,11 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
   void dispose() {
     _title.dispose();
     _details.dispose();
-    _reference.dispose();
+    _refApplication.dispose();
+    _refTracker.dispose();
     _blocker.dispose();
-    _referenceFocus.dispose();
+    _refApplicationFocus.dispose();
+    _refTrackerFocus.dispose();
     _personSearch.dispose();
     super.dispose();
   }
@@ -575,7 +588,7 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
     userId: forUser ?? _e?.userId,
     description: _title.text,
     details: _details.text,
-    reference: _reference.text,
+    reference: _reference,
     outputs: {
       for (final e in (_e?.outputs ?? const <String, int>{}).entries)
         if (!_outputs.containsKey(e.key)) e.key: e.value,
@@ -647,7 +660,8 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
           _busy = false;
           _title.clear();
           _details.clear();
-          _reference.clear();
+          _refApplication.clear();
+          _refTracker.clear();
           _blocker.clear();
           for (final k in _outputs.keys) {
             _outputs[k] = 0;
@@ -927,7 +941,25 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
                 ),
             ],
             const SizedBox(height: 8),
-            _referenceField(),
+            // Which application and which student it's about, each with
+            // suggestions from its page.
+            _referenceField(
+              key: 'report-reference',
+              label: 'Application (optional)',
+              controller: _refApplication,
+              focus: _refApplicationFocus,
+              names: _students,
+              icon: AppTab.applications.icon,
+            ),
+            const SizedBox(height: 8),
+            _referenceField(
+              key: 'report-reference-tracker',
+              label: 'Student tracker (optional)',
+              controller: _refTracker,
+              focus: _refTrackerFocus,
+              names: _trackerStudents,
+              icon: AppTab.students.icon,
+            ),
             if (_error != null) ...[
               const SizedBox(height: 8),
               Text(
@@ -983,30 +1015,57 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
     }
   }();
 
-  Widget _referenceField() => RawAutocomplete<String>(
-    textEditingController: _reference,
-    focusNode: _referenceFocus,
+  /// Student names in Student tracker (as last read), for whoever may
+  /// open it.
+  late final List<String> _trackerStudents = () {
+    if (!ref.read(availableAppTabsProvider).contains(AppTab.students)) {
+      return const <String>[];
+    }
+    final data = ref.read(studentsCacheProvider);
+    if (data == null) {
+      // Not read yet on this device: read it for next time.
+      ref
+          .read(studentsProvider)
+          .read()
+          .then((d) {
+            if (mounted) ref.read(studentsCacheProvider.notifier).put(d);
+          })
+          .catchError((_) {});
+      return const <String>[];
+    }
+    return <String>{
+      for (final s in data.students)
+        if (s.name.trim().isNotEmpty) s.name.trim(),
+    }.toList()..sort();
+  }();
+
+  Widget _referenceField({
+    required String key,
+    required String label,
+    required TextEditingController controller,
+    required FocusNode focus,
+    required List<String> names,
+    required IconData icon,
+  }) => RawAutocomplete<String>(
+    textEditingController: controller,
+    focusNode: focus,
     optionsBuilder: (value) {
       final q = value.text.trim().toLowerCase();
-      if (q.length < 2 || _students.isEmpty) return const [];
-      return _students
+      if (q.length < 2 || names.isEmpty) return const [];
+      return names
           .where((n) => n.toLowerCase().contains(q) && n.toLowerCase() != q)
           .take(6);
     },
     fieldViewBuilder: (context, controller, focus, onSubmit) => TextField(
-      key: const ValueKey('report-reference'),
+      key: ValueKey(key),
       controller: controller,
       focusNode: focus,
       enabled: !_busy,
-      maxLength: 200,
+      maxLength: 90,
       decoration: InputDecoration(
-        labelText: 'Reference (optional)',
-        helperText: _students.isEmpty
-            ? 'Student, application or case reference. No passport '
-                  'numbers or other personal details.'
-            : 'Start typing a student’s name, or a case reference. No '
-                  'passport numbers or other personal details.',
-        helperMaxLines: 2,
+        labelText: label,
+        prefixIcon: Icon(icon, size: 18),
+        counterText: '',
       ),
     ),
     optionsViewBuilder: (context, onSelected, options) => Align(
@@ -1024,7 +1083,7 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
                 ListTile(
                   key: ValueKey('reference-option-$o'),
                   dense: true,
-                  leading: const Icon(Icons.school_outlined, size: 18),
+                  leading: Icon(icon, size: 18),
                   title: Text(o),
                   onTap: () => onSelected(o),
                 ),

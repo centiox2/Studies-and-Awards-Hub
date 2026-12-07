@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../design/app_theme.dart';
+import '../../repositories/auth_repository.dart';
 import '../../services/cloud/cloud_api.dart';
 import '../../state/app_state.dart';
 import '../../state/cloud_sync.dart';
@@ -38,6 +39,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   @override
   void initState() {
     super.initState();
+    // Someone signed in here before: the accounts are set up, so the form
+    // shows at once (the check below still runs, in case the online
+    // database was started afresh).
+    if (ref.read(authRepositoryProvider).hasSignedInBefore) {
+      _stage = _Stage.signIn;
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) => _checkStatus());
   }
 
@@ -48,7 +55,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       const Duration(seconds: 10),
       onTimeout: () => null,
     );
-    if (!mounted) return;
+    if (!mounted || _stage == _Stage.newPassword) return;
     setState(() => _stage = status == 'empty' ? _Stage.setup : _Stage.signIn);
   }
 
@@ -383,10 +390,14 @@ class _SignInFormState extends ConsumerState<_SignInForm> {
     });
     final sync = ref.read(cloudSyncProvider.notifier);
     String? error;
+    // The offline check is worked out while the server checks the password
+    // (and away from the screen, so it doesn't freeze).
+    final prepared = AuthRepository.prepareHash(password);
     try {
       final signIn = await sync
           .checkSignIn(username, password, remember: _remember)
           .timeout(const Duration(seconds: 15));
+      final hash = await prepared;
       if (!mounted) return;
       TextInput.finishAutofillContext();
       unawaited(_rememberUsername(username));
@@ -394,7 +405,12 @@ class _SignInFormState extends ConsumerState<_SignInForm> {
         widget.onTemporaryPassword(signIn, password, _remember);
         return;
       }
-      sync.completeSignIn(signIn, password, remember: _remember);
+      sync.completeSignIn(
+        signIn,
+        password,
+        remember: _remember,
+        prepared: hash,
+      );
       return;
     } on CloudException catch (e) {
       error = switch (e.code) {
@@ -418,7 +434,8 @@ class _SignInFormState extends ConsumerState<_SignInForm> {
       // get in, and is signed in online once the connection is back.
       if (!mounted) return;
       final auth = ref.read(authRepositoryProvider);
-      final user = auth.verifyOffline(username, password);
+      final user = await auth.verifyOfflineAsync(username, password);
+      if (!mounted) return;
       if (user != null && user.mustChange) {
         // A temporary password has to be changed, and that needs internet.
         error =

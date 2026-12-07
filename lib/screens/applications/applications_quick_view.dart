@@ -296,7 +296,6 @@ class ApplicationsQuickView extends ConsumerWidget {
     // follow-up, assignee…), a date written in the notes, or a step date.
     final inProgress = apps.where((a) => a.inProgress).toList();
     final changes = repo.lastChanges();
-    final since = repo.firstImportAt;
     DateTime? lastActivity(Application a) =>
         ApplicationActivity.of(a, now, change: changes[a.key])?.day;
     final waiting = [
@@ -415,15 +414,6 @@ class ApplicationsQuickView extends ConsumerWidget {
                 ),
               ),
             ],
-            const SizedBox(height: 4),
-            Text(
-              'Days since anything changed in Airtable (status, notes, '
-              'follow-up, assignee, step dates) or a date written in the '
-              'notes.${since == null ? '' : ' Changes are known from '
-                        '${DateFormat('d MMMM y').format(since)}, when '
-                        'syncing started.'}',
-              style: theme.textTheme.labelSmall?.copyWith(color: muted),
-            ),
           ],
         ),
       ),
@@ -438,9 +428,6 @@ class ApplicationsQuickView extends ConsumerWidget {
     final offerPanel = AppPanel(
       key: const ValueKey('offer-reminders'),
       title: 'Offer letter reminders',
-      subtitle:
-          'Submitted more than ${ApplicationRepository.offerReminderDays} '
-          'days ago, no offer letter yet',
       trailingWidget: offerWaits.isEmpty
           ? null
           : StatusPill('${offerWaits.length} waiting', tone: PillTone.warning),
@@ -614,15 +601,6 @@ class ApplicationsQuickView extends ConsumerWidget {
                       ],
                     ),
                   ),
-                ),
-              ),
-            if (people.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.only(top: 4),
-                child: Text(
-                  'Tap a name to see who they’re handling, and what has no '
-                  'one yet.',
-                  style: theme.textTheme.labelSmall?.copyWith(color: muted),
                 ),
               ),
           ],

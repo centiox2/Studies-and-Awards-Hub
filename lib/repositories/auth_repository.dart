@@ -44,6 +44,14 @@ class AuthRepository {
 
   static int get _iterations => iterationsForTests ?? defaultIterations;
 
+  /// Password hashes for sign-in are worked out in a background worker so
+  /// the screen doesn't freeze. Tests turn this off (flutter_test_config):
+  /// their simulated clock can't wait for a worker. Same hash either way.
+  static bool hashOffScreen = true;
+
+  static Future<R> _offScreen<A, R>(R Function(A) work, A args) =>
+      hashOffScreen ? compute(work, args) : Future.value(work(args));
+
   static const int minPasswordLength = AppUser.minPasswordLength;
 
   bool get hasAdminPassword => _db.raw
@@ -246,8 +254,9 @@ class AuthRepository {
     String password, {
     required String? token,
     required bool remember,
+    PreparedHash? prepared,
   }) {
-    final salt = _randomSalt();
+    final salt = prepared?.salt ?? _randomSalt();
     _db.transaction(() {
       _db.raw.execute('UPDATE user_signins SET remembered = 0, token = NULL;');
       _db.raw.execute(
@@ -260,7 +269,7 @@ class AuthRepository {
         [
           user.username,
           jsonEncode(user.toJson()),
-          _hash(password, salt),
+          prepared?.hash ?? _hash(password, salt),
           base64Encode(salt),
           null,
           remember && token != null ? 1 : 0,
@@ -300,9 +309,47 @@ class AuthRepository {
     _db.raw.execute('DELETE FROM user_signins WHERE username = ?;', [name]);
   }
 
+  /// The offline password check for a sign-in, worked out away from the
+  /// screen (about a second of work that would otherwise freeze it): start
+  /// it while the server checks the password, then pass it to [saveSignIn].
+  static Future<PreparedHash> prepareHash(String password) {
+    final salt = _randomSalt();
+    final n = _iterations;
+    return _offScreen(
+      (args) => PreparedHash(
+        args.$2,
+        'pbkdf2\$${args.$3}\$${_pbkdf2(args.$1, args.$2, args.$3)}',
+      ),
+      (password, salt, n),
+    );
+  }
+
+  /// [verifyOffline], with the slow password check away from the screen.
+  Future<AppUser?> verifyOfflineAsync(String username, String password) async {
+    final rows = _db.raw.select(
+      'SELECT password_hash, salt FROM user_signins WHERE username = ?;',
+      [username.trim().toLowerCase()],
+    );
+    if (rows.isEmpty) return null;
+    final hash = rows.first['password_hash'] as String?;
+    final salt = rows.first['salt'] as String?;
+    if (hash == null || salt == null) return null;
+    final ok = await _offScreen(
+      (args) => _check(args.$1, base64Decode(args.$2), args.$3),
+      (password, salt, hash),
+    );
+    if (!ok) return null;
+    return verifyOffline(username, password, checked: true);
+  }
+
   /// Without internet: the account, if [username] signed in on this device
-  /// before with this [password]; null otherwise.
-  AppUser? verifyOffline(String username, String password) {
+  /// before with this [password]; null otherwise. [checked]: the password
+  /// was already checked ([verifyOfflineAsync]).
+  AppUser? verifyOffline(
+    String username,
+    String password, {
+    bool checked = false,
+  }) {
     final rows = _db.raw.select(
       'SELECT user_json, password_hash, salt FROM user_signins '
       'WHERE username = ?;',
@@ -312,7 +359,7 @@ class AuthRepository {
     final hash = rows.first['password_hash'] as String?;
     final salt = rows.first['salt'] as String?;
     if (hash == null || salt == null) return null;
-    if (!_check(password, base64Decode(salt), hash)) return null;
+    if (!checked && !_check(password, base64Decode(salt), hash)) return null;
     final user = AppUser.fromJson(
       (jsonDecode(rows.first['user_json']! as String) as Map)
           .cast<String, Object?>(),
@@ -326,6 +373,11 @@ class AuthRepository {
     }
     return user.active ? user : null;
   }
+
+  /// Whether anyone has signed in on this device before (so the online
+  /// accounts are set up).
+  bool get hasSignedInBefore =>
+      _db.raw.select('SELECT 1 FROM user_signins LIMIT 1;').isNotEmpty;
 
   /// Whether [username] has signed in on this device before.
   bool knowsUser(String username) => _db.raw.select(
@@ -386,4 +438,11 @@ class AuthRepository {
     }
     return diff == 0;
   }
+}
+
+/// A password's offline check, made by [AuthRepository.prepareHash].
+class PreparedHash {
+  const PreparedHash(this.salt, this.hash);
+  final List<int> salt;
+  final String hash;
 }

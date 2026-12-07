@@ -348,18 +348,7 @@ class _EditorialBoardState extends ConsumerState<_EditorialBoard> {
             ),
           ),
         ),
-        Padding(
-          padding: EdgeInsets.fromLTRB(hPad, 6, hPad, 8),
-          child: Text(
-            'Saves as you type  ·  Enter or Tab moves to the next box  ·  '
-            'Click a name to set time off',
-            textAlign: TextAlign.center,
-            style: theme.textTheme.labelSmall?.copyWith(
-              fontSize: 10.5,
-              color: Dt.textFaint(theme),
-            ),
-          ),
-        ),
+        const SizedBox(height: 8),
       ],
     );
   }

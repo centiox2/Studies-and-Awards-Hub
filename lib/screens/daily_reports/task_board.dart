@@ -402,10 +402,15 @@ class _Column extends StatelessWidget {
                             child: Row(
                               children: [
                                 Flexible(
-                                  child: Text(
-                                    column.labelOn(team: team),
-                                    style: title,
-                                    overflow: TextOverflow.ellipsis,
+                                  child: _maybeTip(
+                                    column == BoardColumn.approved
+                                        ? 'Approved in the last 7 days'
+                                        : null,
+                                    Text(
+                                      column.labelOn(team: team),
+                                      style: title,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
                                   ),
                                 ),
                                 const SizedBox(width: 8),
@@ -461,14 +466,6 @@ class _Column extends StatelessWidget {
     final cut = limit != null && tasks.length > limit!;
     final shown = cut ? tasks.take(limit!) : tasks;
     return [
-      if (column == BoardColumn.approved)
-        Padding(
-          padding: const EdgeInsets.fromLTRB(6, 0, 6, 8),
-          child: Text(
-            'Last 7 days',
-            style: theme.textTheme.bodySmall?.copyWith(color: c.textMuted),
-          ),
-        ),
       // Keyed by task: a card that lands in this column (moved,
       // added) fades up into place; the rest stay put.
       for (final (i, t) in shown.indexed)
@@ -737,10 +734,12 @@ class _Card extends StatelessWidget {
         t.status.isOpen;
     final whose = [
       t.userId == meta.myId ? 'You' : t.userName,
-      t.departmentName,
+      if (meta.departments.length > 1) t.departmentName,
     ].where((s) => s.isNotEmpty).join(' · ');
     final labels = <Widget>[
-      if (working && column != BoardColumn.blocked)
+      if (working &&
+          column != BoardColumn.blocked &&
+          !(onStatus == null && t.status == ReportStatus.toDo))
         t.pending || onStatus == null
             ? _Label(t.status.label, dot: statusTag(t.status, theme).fg)
             : _StatusPill(task: t, onStatus: onStatus!),
@@ -809,14 +808,32 @@ class _Card extends StatelessWidget {
                           : column.color(theme),
                     ),
                   const SizedBox(width: 6),
+                  if (team && whose.isNotEmpty) ...[
+                    _Initials(t.userId == meta.myId ? meta.myName : t.userName),
+                    const SizedBox(width: 6),
+                  ],
                   Expanded(
-                    child: Text(
-                      t.ref.isEmpty ? 'New' : t.ref,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: c.textMuted,
-                        fontFeatures: const [FontFeature.tabularFigures()],
-                      ),
-                    ),
+                    child: team && whose.isNotEmpty
+                        ? Text(
+                            whose,
+                            key: ValueKey('board-whose-${t.id}'),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              fontSize: 12,
+                              color: c.textSecondary,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          )
+                        : Text(
+                            t.ref.isEmpty ? 'New' : t.ref,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: c.textMuted,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                            ),
+                          ),
                   ),
                   if (t.repeat != null)
                     Padding(
@@ -835,28 +852,6 @@ class _Card extends StatelessWidget {
                   ?menu,
                 ],
               ),
-              if (team && whose.isNotEmpty) ...[
-                const SizedBox(height: 6),
-                Row(
-                  key: ValueKey('board-whose-${t.id}'),
-                  children: [
-                    _Initials(t.userId == meta.myId ? meta.myName : t.userName),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: Text(
-                        whose,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          fontSize: 12,
-                          color: c.textSecondary,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
               const SizedBox(height: 6),
               Text(
                 t.description,
@@ -1212,3 +1207,7 @@ class _StatusPill extends StatelessWidget {
     );
   }
 }
+
+/// [child], with a tooltip when there is something to say.
+Widget _maybeTip(String? message, Widget child) =>
+    message == null ? child : Tooltip(message: message, child: child);

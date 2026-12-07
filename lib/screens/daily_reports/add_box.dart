@@ -247,10 +247,7 @@ class _AddBoxState extends ConsumerState<AddBox> {
                 horizontal: 8,
                 vertical: 12,
               ),
-              hintText: phone
-                  ? 'Add a task'
-                  : 'What are you working on? Try “Call embassy tomorrow '
-                        'urgent”',
+              hintText: phone ? 'Add a task' : 'What are you working on?',
               hintMaxLines: 1,
             ),
           ),

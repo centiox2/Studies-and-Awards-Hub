@@ -910,6 +910,22 @@ class _TeamFilters {
   bool overdue = false;
   bool assignedByMe = false;
 
+  /// The board and reporting as last loaded: shown at once when the Team
+  /// board opens again (then brought up to date quietly), instead of
+  /// loading from nothing each time.
+  Map<BoardColumn, List<ActivityReport>>? columns;
+  Set<int> reviewable = {};
+  ReportSummary? summary;
+  _Period? period;
+  DateTime? from;
+  DateTime? to;
+
+  /// Another filter: what was kept is for the old one.
+  void forget() {
+    columns = null;
+    summary = null;
+  }
+
   bool get any =>
       departmentId != null ||
       userId != null ||
@@ -923,6 +939,7 @@ class _TeamFilters {
     urgency = null;
     overdue = false;
     assignedByMe = false;
+    forget();
   }
 }
 
@@ -985,6 +1002,15 @@ class _TeamBoardState extends ConsumerState<_TeamBoard> {
   @override
   void initState() {
     super.initState();
+    // What was on the board last time, while it's brought up to date.
+    _columns = _f.columns;
+    _reviewable = _f.reviewable;
+    if (_f.period != null && _f.from != null && _f.to != null) {
+      _period = _f.period!;
+      _from = _f.from!;
+      _to = _f.to!;
+      _summary = _f.summary;
+    }
     _load();
     // Picks up new work sent for review even when the count stays the same.
     _timer = Timer.periodic(const Duration(seconds: 30), (_) {
@@ -1080,6 +1106,9 @@ class _TeamBoardState extends ConsumerState<_TeamBoard> {
         _error = null;
         _loading = false;
       });
+      _f
+        ..columns = _columns
+        ..reviewable = _reviewable;
     } catch (e) {
       if (mounted && seq == _seq) {
         setState(() {
@@ -1143,7 +1172,14 @@ class _TeamBoardState extends ConsumerState<_TeamBoard> {
       final s = await ref
           .read(dailyReportsProvider)
           .summary(_from, _to, departmentId: _departmentId, userId: _userId);
-      if (mounted && seq == _summarySeq) setState(() => _summary = s);
+      if (mounted && seq == _summarySeq) {
+        setState(() => _summary = s);
+        _f
+          ..summary = s
+          ..period = _period
+          ..from = _from
+          ..to = _to;
+      }
     } catch (e) {
       if (mounted && seq == _summarySeq) setState(() => _error = e);
     }
@@ -1803,10 +1839,7 @@ class _TeamBoardState extends ConsumerState<_TeamBoard> {
             ],
           );
     final head = <Widget>[
-      const ReportHeading(
-        'Reporting',
-        subtitle: 'Who has reported, and the figures for a period.',
-      ),
+      const ReportHeading('Reporting'),
       const SizedBox(height: 12),
       controls,
     ];
@@ -1839,12 +1872,11 @@ class _TeamBoardState extends ConsumerState<_TeamBoard> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         ...head,
-        const SizedBox(height: 8),
-        Text(
-          '$_periodLabel · ${s.workingDays} working '
-          'day${s.workingDays == 1 ? '' : 's'}',
-          style: muted,
-        ),
+        // Chosen dates: which ones (the other periods say it on the chip).
+        if (_period == _Period.custom) ...[
+          const SizedBox(height: 8),
+          Text(_periodLabel, style: muted),
+        ],
         const SizedBox(height: 16),
         SummaryRow(
           tiles: [
@@ -1869,108 +1901,141 @@ class _TeamBoardState extends ConsumerState<_TeamBoard> {
           ],
         ),
         const SizedBox(height: 24),
-        ReportHeading(
-          'Who has reported',
-          subtitle: todayOnly && s.compliance.isNotEmpty
-              ? '${reported.length} of ${s.compliance.length} today'
-              : null,
-          trailing: todayOnly && notYet.isNotEmpty
-              ? TextButton(
-                  key: const ValueKey('copy-reminder'),
-                  onPressed: () => _copyReminder(notYet),
-                  child: const Text('Copy reminder'),
-                )
-              : null,
-        ),
-        const SizedBox(height: 8),
-        ReportList(
-          key: const ValueKey('who-reported'),
-          empty: const ListEmpty(
-            'Nobody is in a department yet. An admin puts people in them in '
-            'Settings › People › Departments.',
-          ),
-          children: [
-            for (final r in compliance)
-              ReportRow(
-                tapKey: ValueKey('person-${r.id}'),
-                title: r.fullName,
-                meta: [r.departmentName, if (r.open > 0) '${r.open} open'],
-                actions: [
-                  if (todayOnly)
-                    r.submittedToday
-                        ? StatusTag('Reported (${r.entries})', (
-                            bg: c.positiveBg,
-                            fg: c.positiveFg,
-                          ))
-                        : StatusTag('Not yet', (
-                            bg: c.warningBg,
-                            fg: c.warningFg,
-                          ))
-                  else
-                    StatusTag(
-                      '${r.daysSubmitted} of ${s.workingDays} days',
-                      r.daysSubmitted >= s.workingDays && s.workingDays > 0
-                          ? (bg: c.positiveBg, fg: c.positiveFg)
-                          : (bg: c.neutralBg, fg: c.neutralFg),
-                    ),
-                  if (meta.person(r.id) != null)
-                    IconButton(
-                      key: ValueKey('weekly-pdf-${r.id}'),
-                      tooltip: 'This week’s report for ${r.fullName} (PDF)',
-                      visualDensity: VisualDensity.compact,
-                      onPressed: _exporting
-                          ? null
-                          : () => _weeklyFor(meta.person(r.id)!),
-                      icon: const Icon(Icons.picture_as_pdf_outlined, size: 18),
-                    ),
-                ],
-                // Their work on the board above.
-                onTap: () => _showOnBoard(person: r.id),
+        // Who has reported and the department totals: side by side when
+        // there's room.
+        _sideBySide(
+          [
+            ReportHeading(
+              'Who has reported',
+              trailing: todayOnly && notYet.isNotEmpty
+                  ? TextButton(
+                      key: const ValueKey('copy-reminder'),
+                      onPressed: () => _copyReminder(notYet),
+                      child: const Text('Copy reminder'),
+                    )
+                  : null,
+            ),
+            const SizedBox(height: 8),
+            ReportList(
+              key: const ValueKey('who-reported'),
+              empty: const ListEmpty(
+                'Nobody is in a department yet. An admin puts people in them in '
+                'Settings › People › Departments.',
               ),
-          ],
-        ),
-        const SizedBox(height: 24),
-        const ReportHeading('Department totals'),
-        const SizedBox(height: 8),
-        ReportList(
-          empty: const ListEmpty('No departments.'),
-          children: [
-            for (final d in s.departments)
-              ReportRow(
-                tapKey: ValueKey('department-total-${d.id}'),
-                title: d.name,
-                meta: [
-                  '${d.activities} sent',
-                  '${d.completed} approved',
-                  if (d.awaiting > 0) '${d.awaiting} waiting',
-                  '${d.open} open',
-                  if (d.blocked > 0) '${d.blocked} blocked',
-                ],
-                notes: [
-                  if (d.outputs.isNotEmpty)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 2),
-                      child: Text(
-                        [
-                          for (final e in d.outputs.entries)
-                            '${meta.department(d.id)?.outputLabel(e.key) ?? e.key}: ${e.value}',
-                        ].join(' · '),
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
+              children: [
+                for (final r in compliance)
+                  ReportRow(
+                    tapKey: ValueKey('person-${r.id}'),
+                    title: r.fullName,
+                    meta: [r.departmentName, if (r.open > 0) '${r.open} open'],
+                    actions: [
+                      if (todayOnly)
+                        r.submittedToday
+                            ? StatusTag('Reported (${r.entries})', (
+                                bg: c.positiveBg,
+                                fg: c.positiveFg,
+                              ))
+                            : StatusTag('Not yet', (
+                                bg: c.warningBg,
+                                fg: c.warningFg,
+                              ))
+                      else
+                        StatusTag(
+                          '${r.daysSubmitted} of ${s.workingDays} days',
+                          r.daysSubmitted >= s.workingDays && s.workingDays > 0
+                              ? (bg: c.positiveBg, fg: c.positiveFg)
+                              : (bg: c.neutralBg, fg: c.neutralFg),
                         ),
-                      ),
-                    ),
-                ],
-                onTap: meta.scope == ReportScope.all
-                    ? () => _showOnBoard(department: d.id)
-                    : null,
-              ),
+                      if (meta.person(r.id) != null)
+                        IconButton(
+                          key: ValueKey('weekly-pdf-${r.id}'),
+                          tooltip: 'This week’s report for ${r.fullName} (PDF)',
+                          visualDensity: VisualDensity.compact,
+                          onPressed: _exporting
+                              ? null
+                              : () => _weeklyFor(meta.person(r.id)!),
+                          icon: const Icon(
+                            Icons.picture_as_pdf_outlined,
+                            size: 18,
+                          ),
+                        ),
+                    ],
+                    // Their work on the board above.
+                    onTap: () => _showOnBoard(person: r.id),
+                  ),
+              ],
+            ),
+          ],
+          [
+            // As tall as the heading beside it (with its button).
+            const ReportHeading(
+              'Department totals',
+              trailing: SizedBox(height: 48),
+            ),
+            const SizedBox(height: 8),
+            ReportList(
+              empty: const ListEmpty('No departments.'),
+              children: [
+                for (final d in s.departments)
+                  ReportRow(
+                    tapKey: ValueKey('department-total-${d.id}'),
+                    title: d.name,
+                    meta: [
+                      '${d.activities} sent',
+                      '${d.completed} approved',
+                      if (d.awaiting > 0) '${d.awaiting} waiting',
+                      '${d.open} open',
+                      if (d.blocked > 0) '${d.blocked} blocked',
+                    ],
+                    notes: [
+                      if (d.outputs.isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 2),
+                          child: Text(
+                            [
+                              for (final e in d.outputs.entries)
+                                '${meta.department(d.id)?.outputLabel(e.key) ?? e.key}: ${e.value}',
+                            ].join(' · '),
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                    ],
+                    onTap: meta.scope == ReportScope.all
+                        ? () => _showOnBoard(department: d.id)
+                        : null,
+                  ),
+              ],
+            ),
           ],
         ),
       ],
     );
   }
+
+  /// Two lists side by side when there's room (900px), else one under the
+  /// other.
+  Widget _sideBySide(List<Widget> left, List<Widget> right) => LayoutBuilder(
+    builder: (context, box) {
+      Widget col(List<Widget> children) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: children,
+      );
+      if (box.maxWidth < 900) {
+        return col([...left, const SizedBox(height: 24), ...right]);
+      }
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(child: col(left)),
+          const SizedBox(width: 20),
+          Expanded(child: col(right)),
+        ],
+      );
+    },
+  );
 }
 
 /// Asks what should change before work goes back: the comment is
