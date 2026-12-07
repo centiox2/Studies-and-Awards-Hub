@@ -214,15 +214,21 @@ void main() {
     final page = find.byWidgetPredicate((w) => w is KeptPages);
     double pageLeft() => tester.getTopLeft(page.first).dx;
     final gap = pageLeft() - width();
+    // What's on the page keeps its width while the sidebar moves (it's
+    // laid out again once, at the end), so the move starts at once.
+    double pageWidth() => tester.getSize(page.first).width;
+    final before = pageWidth();
     await tester.tap(find.byKey(const ValueKey('sidebar-collapse')));
     for (var i = 0; i < 5; i++) {
       await tester.pump(const Duration(milliseconds: 40));
       expect(pageLeft() - width(), closeTo(gap, 1));
+      expect(pageWidth(), before);
       expect(tester.takeException(), isNull);
     }
     await tester.pumpAndSettle();
     expect(width(), 64);
     expect(pageLeft() - width(), closeTo(gap, 1));
+    expect(pageWidth(), closeTo(before + 248 - 64, 1));
     // Names are gone; icons still open their pages.
     expect(find.text('WORKSPACE'), findsNothing);
     await tester.tap(find.byKey(const ValueKey('strip-staff')));

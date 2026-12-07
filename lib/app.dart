@@ -855,10 +855,11 @@ class _HomeShellState extends ConsumerState<HomeShell> {
       );
     }
 
-    // The page takes its final width at once (laid out once, not on every
-    // frame: squeezing it frame by frame laid every card and chart out
-    // again, which was slow), and slides with the sidebar's edge, so the
-    // two move together as one.
+    // The page's panel follows the sidebar's edge frame by frame (only its
+    // box moves), while what's on the page keeps the width it had until
+    // the move ends and is laid out once, at the new width. Laying the
+    // page out at its new width before the move (a long list or table
+    // takes a moment) held the sidebar still, then it jumped.
     final c = context.clarity;
     // The page on a panel inset from the frame. Built here once: opening
     // or closing the sidebar only moves it (the Consumer below), so the
@@ -873,13 +874,19 @@ class _HomeShellState extends ConsumerState<HomeShell> {
           borderRadius: BorderRadius.circular(Dt.rMd + 2),
           border: Border.all(color: c.border),
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            // Offline, a new version, or a health problem.
-            const AttentionLine(),
-            Expanded(child: RepaintBoundary(child: content)),
-          ],
+        child: Consumer(
+          builder: (context, ref, column) => _SettledWidth(
+            moving: ref.watch(_sidebarMovingProvider),
+            child: column!,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // Offline, a new version, or a health problem.
+              const AttentionLine(),
+              Expanded(child: RepaintBoundary(child: content)),
+            ],
+          ),
         ),
       ),
     );
@@ -892,18 +899,15 @@ class _HomeShellState extends ConsumerState<HomeShell> {
               final sideWidth = ref.watch(sidebarCollapsedProvider)
                   ? _AppSidebar.stripWidth
                   : _AppSidebar.fullWidth;
-              return Positioned.fill(
-                left: sideWidth,
-                child: TweenAnimationBuilder<double>(
-                  tween: Tween(end: sideWidth),
-                  duration: Motion.of(context, _AppSidebar.duration),
-                  curve: _AppSidebar.curve,
-                  builder: (_, edge, page) => Transform.translate(
-                    offset: Offset(edge - sideWidth, 0),
-                    child: page,
-                  ),
-                  child: page,
-                ),
+              return TweenAnimationBuilder<double>(
+                tween: Tween(end: sideWidth),
+                duration: Motion.of(context, _AppSidebar.duration),
+                curve: _AppSidebar.curve,
+                onEnd: () =>
+                    ref.read(_sidebarMovingProvider.notifier).set(false),
+                builder: (_, edge, page) =>
+                    Positioned.fill(left: edge, child: page!),
+                child: page,
               );
             },
             child: page,
@@ -1252,8 +1256,7 @@ class _AppSidebar extends ConsumerWidget {
               IconButton(
                 key: const ValueKey('sidebar-collapse'),
                 tooltip: 'Close sidebar',
-                onPressed: () =>
-                    ref.read(sidebarCollapsedProvider.notifier).set(true),
+                onPressed: () => _moveSidebar(ref, collapsed: true),
                 icon: const Icon(Icons.chevron_left_rounded, size: 20),
               ),
             ],
@@ -1367,8 +1370,7 @@ class _AppSidebar extends ConsumerWidget {
             key: const ValueKey('sidebar-expand'),
             tooltip: 'Open sidebar',
             icon: Icons.keyboard_double_arrow_right_rounded,
-            onPressed: () =>
-                ref.read(sidebarCollapsedProvider.notifier).set(false),
+            onPressed: () => _moveSidebar(ref, collapsed: false),
           ),
           const SizedBox(height: 4),
           const _UserRow(strip: true),
@@ -1872,4 +1874,59 @@ class _ScrollEdgeHeaderState extends State<_ScrollEdgeHeader> {
       ],
     );
   }
+}
+
+/// The sidebar opening or closing: the page keeps its width until it ends.
+final _sidebarMovingProvider = NotifierProvider<_SidebarMoving, bool>(
+  _SidebarMoving.new,
+);
+
+class _SidebarMoving extends Notifier<bool> {
+  @override
+  bool build() => false;
+  void set(bool v) => state = v;
+}
+
+/// Opens or closes the sidebar, the page keeping its width while it moves.
+void _moveSidebar(WidgetRef ref, {required bool collapsed}) {
+  if (ref.read(sidebarCollapsedProvider) == collapsed) return;
+  final moving = ref.read(_sidebarMovingProvider.notifier)..set(true);
+  ref.read(sidebarCollapsedProvider.notifier).set(collapsed);
+  // In case the move's end is never heard (no animation at all).
+  Future.delayed(
+    _AppSidebar.duration + const Duration(milliseconds: 120),
+    () => moving.set(false),
+  );
+}
+
+/// [child] at the width it last had while [moving]: the box around it can
+/// change size frame by frame without laying the page out again (wider
+/// content is cut off at the edge; narrower leaves the page's background).
+/// Once [moving] ends it takes the room it has, once.
+class _SettledWidth extends StatefulWidget {
+  const _SettledWidth({required this.moving, required this.child});
+  final bool moving;
+  final Widget child;
+
+  @override
+  State<_SettledWidth> createState() => _SettledWidthState();
+}
+
+class _SettledWidthState extends State<_SettledWidth> {
+  double? _width;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) {
+      if (!widget.moving || _width == null) _width = box.maxWidth;
+      return ClipRect(
+        child: OverflowBox(
+          alignment: Alignment.topLeft,
+          minWidth: _width,
+          maxWidth: _width,
+          child: widget.child,
+        ),
+      );
+    },
+  );
 }
