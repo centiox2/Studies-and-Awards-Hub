@@ -7,7 +7,7 @@ import 'package:flutter/foundation.dart'
 /// pubspec.yaml (a test checks), so Settings, the "What's new" window and
 /// the installers all say the same.
 abstract final class AppInfo {
-  static const version = '3.0.2';
+  static const version = '3.0.3';
 
   /// Show "What's new" after an update (the real app only; tests leave it
   /// off so it never covers the screen under test).
@@ -39,6 +39,11 @@ abstract final class AppInfo {
 
   /// Newest first.
   static const releases = <Release>[
+    Release('3.0.3', 'December 2026', [
+      'Windows: closing the window leaves S&A Hub running in the tray, by the clock, so notifications keep coming. It can also start with Windows. Both are in Settings › Notifications; right-click the tray icon to quit.',
+      'Windows: notifications arrive on time while the window is minimised or in the tray, and clicking one brings the window up.',
+      'Android: notifications on the phone, also with the app closed: new tasks given to you or returned and @mentions (checked about every 15 minutes while you stay signed in), and to-dos at their time.',
+    ]),
     Release('3.0.2', 'December 2026', [
       'Signing in is quicker: the form shows at once, and the screen no longer freezes for a moment after the password is accepted.',
       'Opening and closing the sidebar is smoother.',
