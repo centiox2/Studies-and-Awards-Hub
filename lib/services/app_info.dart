@@ -7,7 +7,7 @@ import 'package:flutter/foundation.dart'
 /// pubspec.yaml (a test checks), so Settings, the "What's new" window and
 /// the installers all say the same.
 abstract final class AppInfo {
-  static const version = '3.0.0';
+  static const version = '3.0.1';
 
   /// Show "What's new" after an update (the real app only; tests leave it
   /// off so it never covers the screen under test).
@@ -39,6 +39,12 @@ abstract final class AppInfo {
 
   /// Newest first.
   static const releases = <Release>[
+    Release('3.0.1', 'December 2026', [
+      'Every list to choose from (the Student tracker and Applications filters and all the others) opens the same menu as the rest of the app.',
+      'Staff › Rename and the backup password box no longer show an error when closed.',
+      'Offline, the AI summary and the Overview, Daily reports and Airtable cards say straight away that they couldn’t load, instead of loading for half a minute.',
+      'Every button on every page was checked, on phone and desktop, with and without data.',
+    ]),
     Release('3.0.0', 'December 2026', [
       'S&A Hub 3.0: a short tour of what changed opens once after the update.',
       'A new version is announced in one line above the page, with its download.',
