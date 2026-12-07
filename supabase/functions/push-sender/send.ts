@@ -39,6 +39,8 @@ export function wording(n: Waiting): { title: string; body: string } {
         title: `${who} mentioned you in a comment`,
         body: task || body,
       };
+    case "reminder":
+      return { title: "Daily report reminder", body };
     default:
       return { title: "New in Daily reports", body: task || body };
   }

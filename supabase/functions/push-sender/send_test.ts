@@ -41,6 +41,15 @@ Deno.test("worded as in the app", () => {
     wording(note("mention", { actor_name: null })).title,
     "Someone mentioned you in a comment",
   );
+  assertEquals(
+    wording(note("reminder", {
+      body: "Joyner reminded you to send today's report.",
+    })),
+    {
+      title: "Daily report reminder",
+      body: "Joyner reminded you to send today's report.",
+    },
+  );
 });
 
 Deno.test("one message per phone, tagged and in the app's channel", () => {
