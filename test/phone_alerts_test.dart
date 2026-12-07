@@ -10,11 +10,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'review_fonts.dart';
 import 'test_helpers.dart';
 
 /// Android: notifications with the app closed (a background check every
 /// 15 minutes or so, and to-dos Android shows when their time comes).
 void main() {
+  setUpAll(loadReviewFonts);
   Map<String, Object?> note(
     int id,
     String kind, {
@@ -193,6 +195,14 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    if (reviewCapture) {
+      await expectLater(
+        find.byType(MaterialApp),
+        matchesGoldenFile(
+          '../tool/shots/review/phone-settings-notifications.png',
+        ),
+      );
+    }
     expect(find.text('Phone notifications'), findsOneWidget);
     expect(find.text('Windows notifications'), findsNothing);
     final tile = find.byKey(const ValueKey('notify-desktop'));

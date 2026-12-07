@@ -10,6 +10,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'review_fonts.dart';
 import 'test_helpers.dart';
 
 /// Windows: the tray (keep running with the window closed, start with
@@ -17,6 +18,7 @@ import 'test_helpers.dart';
 void main() {
   late AppDatabase db;
   late List<MethodCall> calls;
+  setUpAll(loadReviewFonts);
 
   setUp(() {
     db = openWorkspaceTestDatabase();
@@ -120,6 +122,23 @@ void main() {
     SwitchListTile tile(String key) => tester.widget(find.byKey(ValueKey(key)));
     expect(tile('desktop-tray').value, isTrue);
     expect(tile('desktop-startup').value, isTrue);
+    if (reviewCapture) {
+      await expectLater(
+        find.byType(MaterialApp),
+        matchesGoldenFile('../tool/shots/review/desktop-settings-tray.png'),
+      );
+      // 3000×2000 at 200%.
+      tester.view.physicalSize = const Size(3000, 2000);
+      tester.view.devicePixelRatio = 2;
+      await tester.pumpAndSettle();
+      await expectLater(
+        find.byType(MaterialApp),
+        matchesGoldenFile('../tool/shots/review/hi-res-settings-tray.png'),
+      );
+      tester.view.physicalSize = const Size(1200, 1000);
+      tester.view.devicePixelRatio = 1;
+      await tester.pumpAndSettle();
+    }
 
     await tester.tap(find.byKey(const ValueKey('desktop-tray')));
     await tester.pumpAndSettle();

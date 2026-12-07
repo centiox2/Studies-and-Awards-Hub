@@ -8,6 +8,7 @@ import 'package:intl/intl.dart';
 import '../../design/app_theme.dart';
 import '../../models/daily_report.dart' show OutputField;
 import '../../services/daily_reports_service.dart';
+import '../../services/phone_alerts.dart';
 import '../../services/todo_service.dart';
 import '../daily_reports/report_editor.dart' show reportSnack, taskDay;
 import '../../state/app_state.dart' show uiPrefProvider;
@@ -605,9 +606,13 @@ class TodoEditorState extends ConsumerState<TodoEditor> {
               Expanded(
                 child: Text(
                   todoRemindersOn(ref.watch(uiPrefProvider))
-                      ? 'You’ll get a reminder at '
-                            '${DateFormat('HH:mm').format(_due!)} while S&A '
-                            'Hub is open.'
+                      // Android shows it even with the app closed.
+                      ? PhoneAlerts.enabled
+                            ? 'You’ll get a reminder at '
+                                  '${DateFormat('HH:mm').format(_due!)}.'
+                            : 'You’ll get a reminder at '
+                                  '${DateFormat('HH:mm').format(_due!)} while '
+                                  'S&A Hub is open.'
                       : 'To-do reminders are off on this device '
                             '(Settings › Your account).',
                   key: const ValueKey('todo-reminder-note'),

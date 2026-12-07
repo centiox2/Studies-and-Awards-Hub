@@ -147,8 +147,11 @@ class _NotificationsSectionState extends ConsumerState<NotificationsSection> {
                   contentPadding: EdgeInsets.zero,
                   title: const Text('To-do reminders'),
                   subtitle: Text(
-                    'A message when a to-do’s time comes, while S&A Hub is '
-                    'open. On this device.',
+                    PhoneAlerts.enabled
+                        ? 'A message when a to-do’s time comes, also with the '
+                              'app closed. On this device.'
+                        : 'A message when a to-do’s time comes, while S&A Hub '
+                              'is open. On this device.',
                     style: muted,
                   ),
                   value: todoRemindersOn(prefs),
