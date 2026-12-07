@@ -802,11 +802,13 @@ class _MyBoardState extends ConsumerState<_MyBoard> {
                 Align(alignment: Alignment.centerRight, child: buttons),
               ],
             )
+          : note == null
+          ? Align(alignment: Alignment.centerRight, child: buttons)
           : Row(
               children: [
-                Expanded(child: note ?? const SizedBox.shrink()),
+                Expanded(child: note),
                 const SizedBox(width: 12),
-                Flexible(child: buttons),
+                buttons,
               ],
             ),
     );

@@ -41,6 +41,9 @@ class _TaskFilesState extends ConsumerState<TaskFiles> {
 
   /// The online database has no files yet (it needs the update).
   bool _unavailable = false;
+
+  /// Couldn't reach the online database: files show once it's back.
+  bool _offline = false;
   String? _error;
 
   /// Files being sent or fetched right now.
@@ -70,11 +73,11 @@ class _TaskFilesState extends ConsumerState<TaskFiles> {
           _error = describeReportError(e);
         }
       });
-    } catch (e) {
+    } catch (_) {
       if (mounted) {
         setState(() {
           _files = const [];
-          _error = describeReportError(e);
+          _offline = true;
         });
       }
     }
@@ -224,7 +227,7 @@ class _TaskFilesState extends ConsumerState<TaskFiles> {
                   ),
                 ),
               ),
-              if (!_unavailable && files != null)
+              if (!_unavailable && !_offline && files != null)
                 TextButton.icon(
                   key: const ValueKey('file-attach'),
                   onPressed: adding ? null : _attach,
@@ -241,6 +244,12 @@ class _TaskFilesState extends ConsumerState<TaskFiles> {
         ),
         if (files == null)
           const LinearProgressIndicator()
+        else if (_offline)
+          Text(
+            'Files show when you’re online.',
+            key: const ValueKey('files-offline'),
+            style: muted,
+          )
         else if (_unavailable)
           Text(
             'Files can’t be attached yet: the online database needs the '
