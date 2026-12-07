@@ -23,6 +23,7 @@ import 'side_panel.dart';
 import 'task_board.dart';
 import 'task_detail.dart';
 import 'wrap_up.dart';
+import '../../widgets/app_select.dart';
 
 /// Daily reports, as tasks on boards.
 ///
@@ -2073,9 +2074,9 @@ class _Dropdown<T> extends StatelessWidget {
     constraints: fill
         ? const BoxConstraints(minWidth: double.infinity)
         : const BoxConstraints(maxWidth: 260, minWidth: 200),
-    child: DropdownButtonFormField<T>(
+    child: AppSelect<T>(
       key: ValueKey(value),
-      initialValue: items.containsKey(value) ? value : items.keys.first,
+      value: items.containsKey(value) ? value : items.keys.first,
       isExpanded: true,
       isDense: true,
       decoration: const InputDecoration(isDense: true),

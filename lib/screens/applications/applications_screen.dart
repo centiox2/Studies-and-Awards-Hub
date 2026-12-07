@@ -22,6 +22,7 @@ import 'application_parts.dart';
 import 'applications_quick_view.dart';
 import 'applications_table.dart';
 import '../../services/search_text.dart';
+import '../../widgets/app_select.dart';
 
 /// Applications: the Airtable "Applications Tracker", uploaded as its CSV
 /// export. Shows where every application stands, grouped by status as in
@@ -606,10 +607,11 @@ class _ApplicationsScreenState extends ConsumerState<ApplicationsScreen> {
       icon: Icons.notifications_active_outlined,
       trailingWidget: imports.length < 2
           ? null
-          : DropdownButton<int>(
+          : AppSelect<int>(
+              bare: true,
               key: const ValueKey('applications-upload-picker'),
               value: shown.id,
-              underline: const SizedBox(),
+
               isDense: true,
               style: theme.textTheme.labelMedium,
               items: [
@@ -876,8 +878,8 @@ class _ApplicationsScreenState extends ConsumerState<ApplicationsScreen> {
       ValueChanged<String?> onChanged,
     ) => SizedBox(
       width: phone ? half : 200,
-      child: DropdownButtonFormField<String?>(
-        initialValue: value,
+      child: AppSelect<String?>(
+        value: value,
         isExpanded: true,
         isDense: true,
         style: theme.textTheme.bodyMedium,
@@ -948,9 +950,9 @@ class _ApplicationsScreenState extends ConsumerState<ApplicationsScreen> {
         if (!table)
           SizedBox(
             width: phone ? double.infinity : 230,
-            child: DropdownButtonFormField<_AppSort>(
+            child: AppSelect<_AppSort>(
               key: const ValueKey('applications-sort'),
-              initialValue: _sort,
+              value: _sort,
               isExpanded: true,
               isDense: true,
               style: theme.textTheme.bodyMedium,

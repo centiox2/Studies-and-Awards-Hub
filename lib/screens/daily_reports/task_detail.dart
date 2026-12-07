@@ -8,6 +8,7 @@ import '../../services/daily_reports_service.dart';
 import '../../state/app_state.dart';
 import 'report_editor.dart';
 import 'report_ui.dart';
+import '../../widgets/app_select.dart';
 
 /// From this width the task opens as a panel on the right; narrower, it
 /// fills the screen with a back arrow.
@@ -804,9 +805,9 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Expanded(
-                child: DropdownButtonFormField<TaskUrgency>(
+                child: AppSelect<TaskUrgency>(
                   key: const ValueKey('detail-urgency'),
-                  initialValue: _urgency,
+                  value: _urgency,
                   isExpanded: true,
                   decoration: const InputDecoration(
                     labelText: 'Urgency',
@@ -871,9 +872,9 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
             ],
           ),
           const SizedBox(height: 14),
-          DropdownButtonFormField<TaskRepeat?>(
+          AppSelect<TaskRepeat?>(
             key: const ValueKey('detail-repeat'),
-            initialValue: _repeat,
+            value: _repeat,
             isExpanded: true,
             decoration: const InputDecoration(
               labelText: 'Repeats',

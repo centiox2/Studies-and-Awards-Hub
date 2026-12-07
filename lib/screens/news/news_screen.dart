@@ -19,6 +19,7 @@ import 'news_reader_screen.dart';
 import 'news_share.dart';
 import 'news_sources_screen.dart';
 import 'news_today.dart';
+import '../../widgets/app_select.dart';
 
 /// Opens an article's official page in the browser. A provider so tests
 /// can see what would be opened.
@@ -997,9 +998,9 @@ class _ArticleEditorState extends ConsumerState<_ArticleEditor> {
                 onChanged: (v) => setState(() => _hidden = v),
               ),
               const SizedBox(height: 8),
-              DropdownButtonFormField<NewsCountry>(
+              AppSelect<NewsCountry>(
                 key: const ValueKey('news-edit-country'),
-                initialValue: _country,
+                value: _country,
                 decoration: const InputDecoration(labelText: 'Country'),
                 items: [
                   for (final c in NewsCountry.values)
@@ -1027,9 +1028,9 @@ class _ArticleEditorState extends ConsumerState<_ArticleEditor> {
                 ],
               ),
               const SizedBox(height: 12),
-              DropdownButtonFormField<ChangeStatus?>(
+              AppSelect<ChangeStatus?>(
                 key: const ValueKey('news-edit-status'),
-                initialValue: _status,
+                value: _status,
                 decoration: const InputDecoration(labelText: 'Change status'),
                 items: [
                   const DropdownMenuItem(

@@ -17,6 +17,7 @@ import '../../widgets/chart_tip.dart';
 import 'revenue_all.dart';
 import 'revenue_insights.dart';
 import 'scan_payments.dart';
+import '../../widgets/app_select.dart';
 
 /// Revenue for one day: the admin types in each transaction (e.g. from the
 /// WhatsApp payment photos) and the day's total adds itself up. Below: every
@@ -985,8 +986,8 @@ class PurposeField extends StatelessWidget {
       ...purposes,
       if (value.isNotEmpty && !purposes.contains(value)) value,
     ];
-    return DropdownButtonFormField<String>(
-      initialValue: value,
+    return AppSelect<String>(
+      value: value,
       // The same size as the text fields beside it.
       style: Theme.of(context).textTheme.bodyLarge,
       isExpanded: true,
