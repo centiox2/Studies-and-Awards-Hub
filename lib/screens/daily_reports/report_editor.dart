@@ -459,7 +459,6 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
     application: _refApplication.text,
     tracker: _refTracker.text,
   ).text;
-  final _personSearch = TextEditingController();
   late final Set<int> _people = {...?_draft?.people, ?widget.assignTo};
   late ReportStatus _status = _full?.status.isOpen == true
       ? _full!.status
@@ -519,7 +518,6 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
     _blocker.dispose();
     _refApplicationFocus.dispose();
     _refTrackerFocus.dispose();
-    _personSearch.dispose();
     super.dispose();
   }
 
@@ -1097,65 +1095,224 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
     ),
   );
 
+  /// Everyone they can give work to, by department then name.
+  List<ReportPerson> get _assignable {
+    final meta = widget.meta;
+    String dept(ReportPerson p) => meta.department(p.departmentId)?.name ?? '~';
+    return [
+      for (final p in meta.people)
+        if (p.active && p.id != meta.myId) p,
+    ]..sort((a, b) {
+      final d = dept(a).compareTo(dept(b));
+      return d != 0 ? d : a.fullName.compareTo(b.fullName);
+    });
+  }
+
+  /// Opens the list of people under the field; picking one adds them.
+  Future<void> _pickPerson(BuildContext field) async {
+    final box = field.findRenderObject()! as RenderBox;
+    final overlay =
+        Navigator.of(field).overlay!.context.findRenderObject()! as RenderBox;
+    final below = box.localToGlobal(
+      Offset(0, box.size.height + 4),
+      ancestor: overlay,
+    );
+    final picked = await showMenu<int>(
+      context: field,
+      position: RelativeRect.fromRect(
+        below & Size(box.size.width, 0),
+        Offset.zero & overlay.size,
+      ),
+      constraints: BoxConstraints(
+        minWidth: box.size.width,
+        maxWidth: box.size.width,
+      ),
+      items: [
+        _PeopleMenu(
+          people: [
+            for (final p in _assignable)
+              if (!_people.contains(p.id)) p,
+          ],
+          meta: widget.meta,
+          search: _assignable.length > 8,
+        ),
+      ],
+    );
+    if (picked != null && mounted) setState(() => _people.add(picked));
+  }
+
   List<Widget> _peoplePicker(ThemeData theme, TextStyle? muted) {
-    final query = _personSearch.text.trim().toLowerCase();
-    final people = [
-      for (final p in widget.meta.people)
-        if (p.active &&
-            p.id != widget.meta.myId &&
-            (query.isEmpty || p.fullName.toLowerCase().contains(query)))
-          p,
+    final meta = widget.meta;
+    final chosen = [
+      for (final p in _assignable)
+        if (_people.contains(p.id)) p,
     ];
+    final left = _assignable.length - chosen.length;
     return [
       Text('FOR', style: microLabel(theme)),
       const SizedBox(height: 6),
-      if (widget.meta.people.length > 8)
-        Padding(
-          padding: const EdgeInsets.only(bottom: 8),
-          child: TextField(
-            key: const ValueKey('assign-search'),
-            controller: _personSearch,
-            decoration: const InputDecoration(
+      Builder(
+        builder: (field) => InkWell(
+          key: const ValueKey('assign-person'),
+          borderRadius: BorderRadius.circular(Dt.rSm),
+          onTap: _busy || left == 0 ? null : () => _pickPerson(field),
+          child: InputDecorator(
+            isEmpty: true,
+            decoration: InputDecoration(
               isDense: true,
-              prefixIcon: Icon(Icons.search, size: 18),
-              hintText: 'Find a person',
+              enabled: !_busy && left > 0,
+              prefixIcon: const Icon(Icons.person_add_alt, size: 18),
+              hintText: chosen.isEmpty ? 'Choose a person' : 'Add another',
+              suffixIcon: const Icon(Icons.expand_more, size: 20),
             ),
-            onChanged: (_) => setState(() {}),
           ),
         ),
-      Wrap(
-        key: const ValueKey('assign-person'),
-        spacing: 6,
-        runSpacing: 6,
-        children: [
-          for (final p in people)
-            FilterChip(
-              key: ValueKey('assign-${p.id}'),
-              label: Text(
-                [
-                  p.fullName,
-                  widget.meta.department(p.departmentId)?.name,
-                ].nonNulls.join(' · '),
-              ),
-              selected: _people.contains(p.id),
-              onSelected: _busy
-                  ? null
-                  : (on) => setState(
-                      () => on ? _people.add(p.id) : _people.remove(p.id),
-                    ),
-            ),
-          if (people.isEmpty) Text('Nobody matches.', style: muted),
-        ],
       ),
+      if (chosen.isNotEmpty) ...[
+        const SizedBox(height: 8),
+        Wrap(
+          key: const ValueKey('assign-chosen'),
+          spacing: 6,
+          runSpacing: 6,
+          children: [
+            for (final p in chosen)
+              InputChip(
+                key: ValueKey('assigned-${p.id}'),
+                label: Text(
+                  [
+                    p.fullName,
+                    meta.department(p.departmentId)?.name,
+                  ].nonNulls.join(' · '),
+                ),
+                onDeleted: _busy
+                    ? null
+                    : () => setState(() => _people.remove(p.id)),
+                deleteButtonTooltipMessage: 'Remove ${p.fullName}',
+              ),
+          ],
+        ),
+      ],
       const SizedBox(height: 6),
       Text(
-        'Pick one or more people. Each gets their own copy on their list, '
+        'Choose one or more people. Each gets their own copy on their list, '
         'marked as from you, and a notification. When they submit it, it '
         'comes to you for review.',
         style: muted,
       ),
       const SizedBox(height: 10),
     ];
+  }
+}
+
+/// The people to choose from, under the "For" field: a search box on top
+/// when there are many, then each name with their department.
+class _PeopleMenu extends PopupMenuEntry<int> {
+  const _PeopleMenu({
+    required this.people,
+    required this.meta,
+    required this.search,
+  });
+
+  final List<ReportPerson> people;
+  final ReportsMeta meta;
+  final bool search;
+
+  @override
+  double get height => 320;
+
+  @override
+  bool represents(int? value) => false;
+
+  @override
+  State<_PeopleMenu> createState() => _PeopleMenuState();
+}
+
+class _PeopleMenuState extends State<_PeopleMenu> {
+  final _query = TextEditingController();
+
+  @override
+  void dispose() {
+    _query.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final q = _query.text.trim().toLowerCase();
+    final shown = [
+      for (final p in widget.people)
+        if (q.isEmpty ||
+            p.fullName.toLowerCase().contains(q) ||
+            (widget.meta.department(p.departmentId)?.name ?? '')
+                .toLowerCase()
+                .contains(q))
+          p,
+    ];
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (widget.search)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(8, 4, 8, 6),
+            child: TextField(
+              key: const ValueKey('assign-search'),
+              controller: _query,
+              // Typing straight away on a computer; on a phone the
+              // keyboard would cover the list.
+              autofocus: switch (theme.platform) {
+                TargetPlatform.android || TargetPlatform.iOS => false,
+                _ => true,
+              },
+              decoration: const InputDecoration(
+                isDense: true,
+                prefixIcon: Icon(Icons.search, size: 18),
+                hintText: 'Find a person or department',
+              ),
+              onChanged: (_) => setState(() {}),
+            ),
+          ),
+        ConstrainedBox(
+          constraints: const BoxConstraints(maxHeight: 280),
+          child: shown.isEmpty
+              ? Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Text(
+                    'Nobody matches.',
+                    style: theme.textTheme.bodySmall,
+                  ),
+                )
+              : ListView(
+                  padding: EdgeInsets.zero,
+                  shrinkWrap: true,
+                  children: [
+                    for (final p in shown)
+                      ListTile(
+                        key: ValueKey('assign-${p.id}'),
+                        dense: true,
+                        visualDensity: VisualDensity.compact,
+                        leading: CircleAvatar(
+                          radius: 13,
+                          child: Text(
+                            p.fullName.isEmpty
+                                ? '?'
+                                : p.fullName.characters.first.toUpperCase(),
+                            style: const TextStyle(fontSize: 12),
+                          ),
+                        ),
+                        title: Text(p.fullName),
+                        subtitle: Text(
+                          widget.meta.department(p.departmentId)?.name ??
+                              'No department',
+                        ),
+                        onTap: () => Navigator.of(context).pop(p.id),
+                      ),
+                  ],
+                ),
+        ),
+      ],
+    );
   }
 }
 

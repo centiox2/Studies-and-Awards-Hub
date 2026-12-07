@@ -3041,11 +3041,21 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('assign-task')));
     await tester.pumpAndSettle();
     expect(find.widgetWithText(AlertDialog, 'Assign a task'), findsOneWidget);
-    // A department head can assign to anyone.
+    // People are chosen from a menu, one at a time. A department head can
+    // assign to anyone.
+    await tester.tap(find.byKey(const ValueKey('assign-person')));
+    await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('assign-3')), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('assign-1')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('assigned-1')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('assign-person')));
+    await tester.pumpAndSettle();
+    // Who's chosen already isn't offered again.
+    expect(find.byKey(const ValueKey('assign-1')), findsNothing);
     await tester.tap(find.byKey(const ValueKey('assign-3')));
-    await tester.pump();
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('assigned-3')), findsOneWidget);
     await tester.enterText(
       find.byKey(const ValueKey('report-description')),
       'Audit January files',
