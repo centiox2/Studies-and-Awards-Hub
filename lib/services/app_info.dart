@@ -7,7 +7,7 @@ import 'package:flutter/foundation.dart'
 /// pubspec.yaml (a test checks), so Settings, the "What's new" window and
 /// the installers all say the same.
 abstract final class AppInfo {
-  static const version = '3.1.0';
+  static const version = '3.2.0';
 
   /// Show "What's new" after an update (the real app only; tests leave it
   /// off so it never covers the screen under test).
@@ -39,6 +39,15 @@ abstract final class AppInfo {
 
   /// Newest first.
   static const releases = <Release>[
+    Release('3.2.0', 'December 2026', [
+      'Daily reports: the boards have three columns, To do, In review and Approved. Started, blocked and returned work stays under To do (started work says Started; blocked and returned are in red and come first). The columns reach to the bottom of the page, and the panel beside My board is narrower.',
+      'Reporting has its own tab: who has reported, the figures, department totals and the exports, with the department and person pickers. Tapping a name or department shows their work on the Team board.',
+      'Once you send work for review you can’t change or delete it until you take it back, admins too, and the task says so. A task someone gave you keeps the title, due date, urgency and repeat they set, admin or not.',
+      'Type @ in a task’s details to tell someone, as in comments: they’re notified once.',
+      'Assign a task: choose people from a list (with a search box when there are many) instead of seeing everyone’s name at once.',
+      'Student tracker: a Quick view with charts: where students are by stage and status, steps by month, notes by week, who needs a follow-up and who looks after how many. Tap a status or a name for the list.',
+      'Applications and Student tracker are read from Airtable every 5 minutes, 8 am to 7 pm, Monday to Saturday (was every 30 minutes, and three times a day for Student tracker), now that the workspace is on Airtable’s Team plan of 100,000 calls a month.',
+    ]),
     Release('3.1.0', 'December 2026', [
       'Daily reports: both boards now have the same four columns, To do, Doing, In review and Approved. The column is the status: drag a card between To do and Doing, or use its menu. Blocked work stays in Doing, in red with the reason, and the Team board has a Blocked filter.',
       'Cards are simpler: a clear tick to mark work done and send it for review, urgency only when it’s High or Urgent, and no task numbers.',
