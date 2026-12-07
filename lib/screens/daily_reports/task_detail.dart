@@ -113,6 +113,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
   late TaskUrgency _urgency = _task.urgency;
   late DateTime? _due = _task.dueDate;
   late TaskRepeat? _repeat = _task.repeat;
+  late int? _owner = _task.userId;
   late Map<String, int> _counts = {..._task.outputs};
   final _comment = TextEditingController();
   final _returnNote = TextEditingController();
@@ -162,13 +163,50 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
       _task.review == ReviewState.submitted ||
       _task.review == ReviewState.approved;
 
-  /// Title, details, urgency, due date and counts can be changed.
+  /// A head (their department) or a manager, on someone else's work.
+  bool get _oversees => canReviewTask(meta, _task);
+
+  /// Details, references and counts can be changed (and, unless
+  /// [_setByOther], the title, urgency, due date and repeat). Online
+  /// checks the same.
   bool get _canEdit =>
       !_task.pending &&
-      ((_mine && !_sent) || _task.assignedBy == meta.myId || _admin);
+      ((_mine && !_sent) ||
+          _task.assignedBy == meta.myId ||
+          _admin ||
+          (_oversees && !_sent));
 
-  /// An assigned task keeps the title it was given.
-  bool get _canRename => _canEdit && (!_task.isAssigned || !_mine);
+  /// Given to you by someone else: its title, urgency, due date and repeat
+  /// are theirs to change (ask in a comment).
+  bool get _setByOther =>
+      _mine && _task.isAssigned && _task.assignedBy != meta.myId && !_admin;
+
+  bool get _canRename => _canEdit && !_setByOther;
+
+  /// Who set it, for "Set by Ellis".
+  String get _setBy =>
+      _task.assignedByName.isEmpty ? 'your manager' : _task.assignedByName;
+
+  /// Can give it to someone else: who assigned it, an admin, or a head or
+  /// manager over it; open work only.
+  bool get _canGive =>
+      _canEdit &&
+      !_mine &&
+      _task.status.isOpen &&
+      (_task.assignedBy == meta.myId || _admin || _oversees);
+
+  /// Who it can go to: active people this person oversees.
+  List<ReportPerson> get _givable => [
+    for (final p in meta.people)
+      if (p.active &&
+          p.departmentId != null &&
+          (_admin ||
+              _task.assignedBy == meta.myId ||
+              meta.scope == ReportScope.all ||
+              (meta.scope == ReportScope.department &&
+                  p.departmentId == meta.myDepartmentId)))
+        p,
+  ];
 
   bool get _canFinish => _mine && !_sent;
 
@@ -176,10 +214,11 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
   /// it as it is (still a to-do), and marking it done comes second.
   bool get _keepOffered => _dirty && _canFinish && !_task.pending;
 
+  /// Online checks the same: not your own work while it's in review.
   bool get _canDelete =>
       _task.assignedBy == meta.myId ||
       _admin ||
-      (_mine && !_task.isAssigned && _task.review != ReviewState.approved);
+      (_mine && !_task.isAssigned && !_sent);
 
   bool get _canReview =>
       _task.review == ReviewState.submitted && canReviewTask(meta, _task);
@@ -271,6 +310,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
           _urgency != _task.urgency ||
           _due != _task.dueDate ||
           _repeat != _task.repeat ||
+          _owner != _task.userId ||
           !_sameCounts(_counts, _task.outputs));
 
   /// The task with what's typed here.
@@ -282,6 +322,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
     dueDate: _due,
     repeat: _repeat,
     outputs: _outputs,
+    userId: _owner,
   );
 
   void _took(ActivityReport saved) {
@@ -293,6 +334,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
       _urgency = saved.urgency;
       _due = saved.dueDate;
       _repeat = saved.repeat;
+      _owner = saved.userId;
       _counts = {...saved.outputs};
       if (_title.text.trim() != saved.description) {
         _title.text = saved.description;
@@ -652,8 +694,11 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
     );
     final dept = _dept;
     final open = t.status.isOpen && !_sent;
+    final statusButtons = open && (_mine || _canEdit) && !t.pending;
+    // The due date field (or "Set by") says it when it's there.
+    final dueShown = _canEdit;
     final facts = [
-      dueText(t, _today),
+      if (!dueShown) dueText(t, _today),
       if (t.review != ReviewState.none) sentText(t, _today),
       if (t.reviewedAt != null && t.review != ReviewState.submitted)
         '${t.review == ReviewState.approved ? 'Approved' : 'Returned'} '
@@ -666,8 +711,10 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
       children: [
         Row(
           children: [
-            StatusTag.of(t, theme),
-            const SizedBox(width: 10),
+            if (!statusButtons) ...[
+              StatusTag.of(t, theme),
+              const SizedBox(width: 10),
+            ],
             if (t.isSaved)
               Text(
                 'Task ${t.ref}',
@@ -742,7 +789,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
             (bg: c.positiveBg, fg: c.positiveFg),
           ),
         ],
-        if (open && (_mine || _canEdit) && !t.pending) ...[
+        if (statusButtons) ...[
           _label(theme, 'Status'),
           Wrap(
             spacing: 8,
@@ -813,98 +860,128 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
             ),
           ),
         ],
-        if (_canEdit) ...[
+        if (_canEdit && _setByOther) ...[
           const SizedBox(height: 16),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: AppSelect<TaskUrgency>(
-                  key: const ValueKey('detail-urgency'),
-                  value: _urgency,
-                  isExpanded: true,
-                  decoration: const InputDecoration(
-                    labelText: 'Urgency',
-                    isDense: true,
-                  ),
-                  items: [
-                    for (final u in TaskUrgency.values)
-                      DropdownMenuItem(
-                        value: u,
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            UrgencyIcon(u, labelled: false),
-                            const SizedBox(width: 6),
-                            Flexible(
-                              child: Text(
-                                u.label,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                  ],
-                  onChanged: _busy
-                      ? null
-                      : (u) => setState(() => _urgency = u ?? _urgency),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: InkWell(
-                  key: const ValueKey('detail-due'),
-                  onTap: _busy ? null : _pickDue,
-                  borderRadius: BorderRadius.circular(Dt.rSm),
-                  child: InputDecorator(
-                    decoration: InputDecoration(
-                      labelText: 'Due date',
-                      isDense: true,
-                      suffixIcon: _due == null
-                          ? const Icon(Icons.event, size: 18)
-                          : IconButton(
-                              key: const ValueKey('detail-due-clear'),
-                              tooltip: 'No due date',
-                              onPressed: () => setState(() => _due = null),
-                              icon: const Icon(Icons.close, size: 16),
-                            ),
-                    ),
-                    child: Text(
-                      _due == null
-                          ? 'None'
-                          // The year only when it isn't this one: room on
-                          // a phone.
-                          : (_due!.year == _today.year ? _day : _longDay)
-                                .format(_due!),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 14),
-          AppSelect<TaskRepeat?>(
-            key: const ValueKey('detail-repeat'),
-            value: _repeat,
+          _setByLine(theme, c),
+        ],
+        if (_canGive && _givable.isNotEmpty) ...[
+          const SizedBox(height: 16),
+          AppSelect<int>(
+            key: const ValueKey('detail-owner'),
+            value: _givable.any((p) => p.id == _owner) ? _owner : null,
             isExpanded: true,
             decoration: const InputDecoration(
-              labelText: 'Repeats',
+              labelText: 'Whose task',
               isDense: true,
-              helperText: 'When it’s done, the next one is added to the list.',
+              helperText:
+                  'Give it to someone else, e.g. while they’re away. '
+                  'Both are told.',
             ),
             items: [
-              const DropdownMenuItem<TaskRepeat?>(
-                value: null,
-                child: Text('Never'),
-              ),
-              for (final r in TaskRepeat.values)
-                DropdownMenuItem<TaskRepeat?>(value: r, child: Text(r.label)),
+              for (final p in _givable)
+                DropdownMenuItem(
+                  value: p.id,
+                  child: Text(p.fullName, overflow: TextOverflow.ellipsis),
+                ),
             ],
-            onChanged: _busy ? null : (r) => setState(() => _repeat = r),
+            onChanged: _busy ? null : (id) => setState(() => _owner = id),
           ),
+        ],
+        if (_canEdit) ...[
+          if (!_setByOther) ...[
+            const SizedBox(height: 16),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: AppSelect<TaskUrgency>(
+                    key: const ValueKey('detail-urgency'),
+                    value: _urgency,
+                    isExpanded: true,
+                    decoration: const InputDecoration(
+                      labelText: 'Urgency',
+                      isDense: true,
+                    ),
+                    items: [
+                      for (final u in TaskUrgency.values)
+                        DropdownMenuItem(
+                          value: u,
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              UrgencyIcon(u, labelled: false),
+                              const SizedBox(width: 6),
+                              Flexible(
+                                child: Text(
+                                  u.label,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                    ],
+                    onChanged: _busy
+                        ? null
+                        : (u) => setState(() => _urgency = u ?? _urgency),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: InkWell(
+                    key: const ValueKey('detail-due'),
+                    onTap: _busy ? null : _pickDue,
+                    borderRadius: BorderRadius.circular(Dt.rSm),
+                    child: InputDecorator(
+                      decoration: InputDecoration(
+                        labelText: 'Due date',
+                        isDense: true,
+                        suffixIcon: _due == null
+                            ? const Icon(Icons.event, size: 18)
+                            : IconButton(
+                                key: const ValueKey('detail-due-clear'),
+                                tooltip: 'No due date',
+                                onPressed: () => setState(() => _due = null),
+                                icon: const Icon(Icons.close, size: 16),
+                              ),
+                      ),
+                      child: Text(
+                        _due == null
+                            ? 'None'
+                            // The year only when it isn't this one: room on
+                            // a phone.
+                            : (_due!.year == _today.year ? _day : _longDay)
+                                  .format(_due!),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            AppSelect<TaskRepeat?>(
+              key: const ValueKey('detail-repeat'),
+              value: _repeat,
+              isExpanded: true,
+              decoration: const InputDecoration(
+                labelText: 'Repeats',
+                isDense: true,
+                helperText:
+                    'When it’s done, the next one is added to the list.',
+              ),
+              items: [
+                const DropdownMenuItem<TaskRepeat?>(
+                  value: null,
+                  child: Text('Never'),
+                ),
+                for (final r in TaskRepeat.values)
+                  DropdownMenuItem<TaskRepeat?>(value: r, child: Text(r.label)),
+              ],
+              onChanged: _busy ? null : (r) => setState(() => _repeat = r),
+            ),
+          ],
           const SizedBox(height: 14),
           TextField(
             key: const ValueKey('detail-details'),
@@ -1084,6 +1161,56 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
           ],
         ],
       ],
+    );
+  }
+
+  /// On a task given to you: its urgency, due date and repeat as set by
+  /// the person who gave it.
+  Widget _setByLine(ThemeData theme, Clarity c) {
+    final t = _task;
+    final parts = [
+      if (t.urgency == TaskUrgency.high || t.urgency == TaskUrgency.urgent)
+        t.urgency.label,
+      t.dueDate == null ? 'No due date' : dueText(t, _today),
+      if (t.repeat != null) 'Repeats ${t.repeat!.label.toLowerCase()}',
+    ];
+    return Container(
+      key: const ValueKey('detail-set-by'),
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+      decoration: BoxDecoration(
+        color: c.chrome,
+        border: Border.all(color: c.borderSubtle),
+        borderRadius: BorderRadius.circular(Dt.rSm),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.lock_outline, size: 16, color: c.textMuted),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  parts.join(' · '),
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    fontWeight: FontWeight.w600,
+                    color: t.isOverdue(_today) ? negativeTag(theme).fg : null,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  'Set by $_setBy. To change them, ask in a comment.',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: c.textMuted,
+                    fontSize: 13,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 

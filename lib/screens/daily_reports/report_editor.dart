@@ -133,6 +133,9 @@ class TaskActions {
     }
     try {
       if (created) {
+        // Work waiting for review can't be deleted (online refuses it):
+        // taken back first, then it goes.
+        if (o.task.isSubmitted) await _service.withdraw(id);
         await _service.delete(id);
       } else {
         await _service.withdraw(id);

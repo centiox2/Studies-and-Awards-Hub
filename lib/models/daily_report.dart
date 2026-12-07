@@ -852,6 +852,8 @@ class ComplianceRow {
     required this.submittedToday,
     this.open = 0,
     this.lastDate,
+    this.offToday = false,
+    this.remindedToday = false,
   });
 
   final int id;
@@ -860,6 +862,15 @@ class ComplianceRow {
   final int daysSubmitted;
   final int entries;
   final bool submittedToday;
+
+  /// Off today in the Tracker: not chased for a report.
+  final bool offToday;
+
+  /// Already reminded today (by someone, from Who has reported).
+  final bool remindedToday;
+
+  /// Expected to report today and hasn't yet.
+  bool get missingToday => !submittedToday && !offToday;
 
   /// Tasks on their list now.
   final int open;
@@ -874,6 +885,8 @@ class ComplianceRow {
     submittedToday: json['submitted_today'] as bool? ?? false,
     open: (json['open'] as num?)?.toInt() ?? 0,
     lastDate: _day(json['last_date']),
+    offToday: json['off_today'] as bool? ?? false,
+    remindedToday: json['reminded_today'] as bool? ?? false,
   );
 }
 

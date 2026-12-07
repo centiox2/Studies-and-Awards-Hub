@@ -1,20 +1,16 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../design/app_theme.dart';
 import '../../services/daily_reports_service.dart';
 import '../../state/app_state.dart';
 import '../../widgets/clarity.dart';
 import '../../widgets/panels.dart';
-import '../dashboard/overview_cards.dart' show OverviewViewAll;
-import 'notifications_sheet.dart';
-import 'report_editor.dart';
 import 'report_ui.dart';
-import 'task_detail.dart';
 
 /// The column beside the page on wide screens: what needs you, what's due
-/// soon, how your week is going, and the newest notifications. Everything
-/// here is also elsewhere on the page; this keeps it in view.
+/// soon and how your week is going. Everything here is also elsewhere on
+/// the page; this keeps it in view. Notifications are under the bell at
+/// the top, with how many are new.
 class ReportSidePanel extends StatelessWidget {
   const ReportSidePanel({
     super.key,
@@ -52,8 +48,6 @@ class ReportSidePanel extends StatelessWidget {
         _ComingUp(start: start, onOpen: onOpen),
         const SizedBox(height: 16),
         _ThisWeek(start: start),
-        const SizedBox(height: 16),
-        _LatestNotifications(meta: meta),
       ],
     );
   }
@@ -61,24 +55,15 @@ class ReportSidePanel extends StatelessWidget {
 
 /// A card in the panel: a heading, then its content.
 class _Card extends StatelessWidget {
-  const _Card({
-    super.key,
-    required this.title,
-    required this.child,
-    this.trailing,
-  });
+  const _Card({super.key, required this.title, required this.child});
 
   final String title;
-  final Widget? trailing;
-
   final Widget child;
 
   // The app's standard card, as on the Overview.
   @override
   Widget build(BuildContext context) => AppPanel(
     title: title,
-    trailingWidget: trailing,
-    compactHeader: trailing != null,
     child: Padding(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
       child: child,
@@ -94,16 +79,12 @@ class _Item extends StatelessWidget {
     this.sub = '',
     this.subColor,
     this.onTap,
-    this.unread = false,
   });
 
   final String title;
   final String sub;
   final Color? subColor;
   final VoidCallback? onTap;
-
-  /// A dot before the title (a notification not read yet).
-  final bool unread;
 
   @override
   Widget build(BuildContext context) {
@@ -117,18 +98,6 @@ class _Item extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            if (unread)
-              Padding(
-                padding: const EdgeInsets.only(top: 6, right: 8),
-                child: Container(
-                  width: 7,
-                  height: 7,
-                  decoration: BoxDecoration(
-                    color: negativeTag(theme).fg,
-                    shape: BoxShape.circle,
-                  ),
-                ),
-              ),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -139,7 +108,7 @@ class _Item extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.bodyMedium?.copyWith(
                       fontSize: 13,
-                      fontWeight: unread ? FontWeight.w600 : FontWeight.w500,
+                      fontWeight: FontWeight.w500,
                     ),
                   ),
                   if (sub.isNotEmpty)
@@ -396,131 +365,6 @@ class _ThisWeek extends StatelessWidget {
               ),
             ),
           ],
-        ],
-      ),
-    );
-  }
-}
-
-// -------------------------------------------------------- Notifications ---
-
-class _LatestNotifications extends ConsumerStatefulWidget {
-  const _LatestNotifications({required this.meta});
-
-  final ReportsMeta meta;
-
-  @override
-  ConsumerState<_LatestNotifications> createState() =>
-      _LatestNotificationsState();
-}
-
-class _LatestNotificationsState extends ConsumerState<_LatestNotifications> {
-  static const _shown = 5;
-
-  List<ReportNotification>? _items;
-  Object? _error;
-  int _seq = 0;
-
-  @override
-  void initState() {
-    super.initState();
-    _load();
-  }
-
-  Future<void> _load() async {
-    final seq = ++_seq;
-    try {
-      final items = await ref.read(reportNotificationsProvider).load();
-      if (!mounted || seq != _seq) return;
-      setState(() {
-        _items = items;
-        _error = null;
-      });
-    } catch (e) {
-      if (mounted && seq == _seq) setState(() => _error = e);
-    }
-  }
-
-  Future<void> _open(ReportNotification n) async {
-    final service = ref.read(dailyReportsProvider);
-    final messenger = ScaffoldMessenger.of(context);
-    if (!n.read) {
-      setState(() {
-        _items = [
-          for (final x in _items ?? const <ReportNotification>[])
-            x.id == n.id ? x.asRead() : x,
-        ];
-      });
-      try {
-        await service.markRead([n.id]);
-        if (mounted) ref.read(reportBadgeProvider.notifier).refresh();
-      } catch (_) {
-        // Still opens; it shows as unread again at the next check.
-      }
-    }
-    if (!mounted) return;
-    if (n.kind == NotificationKind.reminder) {
-      ref.read(reportFocusProvider.notifier).request(ReportFocus.quickLine);
-      return;
-    }
-    if (n.reportId == null) return;
-    try {
-      final task = await notificationTask(service, n);
-      if (!mounted) return;
-      if (task == null) {
-        reportSnack(messenger, 'That task has been deleted.');
-        return;
-      }
-      await showReportDetails(context, meta: widget.meta, report: task);
-    } catch (e) {
-      reportSnack(messenger, describeReportError(e));
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    // Something changed, or a notification came or was read elsewhere.
-    ref.listen(reportsChangedProvider, (_, _) => _load());
-    ref.listen(reportBadgeProvider, (before, after) {
-      if (before?.unread != after?.unread) _load();
-    });
-    final items = _items;
-    final unread = items?.where((n) => !n.read).length ?? 0;
-    return _Card(
-      key: const ValueKey('panel-notifications'),
-      title: unread == 0 ? 'Notifications' : 'Notifications ($unread new)',
-      trailing: OverviewViewAll(
-        key: const ValueKey('panel-notifications-all'),
-        tooltip: 'All notifications',
-        onPressed: () async {
-          await showReportNotifications(context, ref);
-          if (mounted) _load();
-        },
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (items == null)
-            _error == null
-                ? const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 8),
-                    child: LinearProgressIndicator(),
-                  )
-                : _nothing(context, describeReportError(_error!))
-          else if (items.isEmpty)
-            _nothing(context, 'No notifications yet.')
-          else
-            for (final n in items.take(_shown))
-              _Item(
-                key: ValueKey('panel-notification-${n.id}'),
-                title: n.title,
-                sub: [
-                  if (n.detail.isNotEmpty) n.detail,
-                  taskStamp(n.createdAt),
-                ].join(' · '),
-                unread: !n.read,
-                onTap: () => _open(n),
-              ),
         ],
       ),
     );

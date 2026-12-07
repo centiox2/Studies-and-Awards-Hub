@@ -636,26 +636,37 @@ class _MyBoardState extends ConsumerState<_MyBoard> {
   Future<void> _done(ActivityReport t) =>
       finishTask(context, ref, meta: meta, task: t);
 
-  /// Dropped on another column: onto In review sends it; back onto To do
-  /// takes it back.
+  /// Dropped on another column: onto In review sends it; between To do
+  /// and Doing changes its status; back onto Doing takes it back.
   Future<void> _move(ActivityReport t, BoardColumn to) async {
     if (to == BoardColumn.review) return _done(t);
-    if (to == BoardColumn.toDo && t.isSubmitted) return _takeBack(t);
+    if (t.isSubmitted) {
+      if (to == BoardColumn.doing) return _takeBack(t);
+      return;
+    }
+    if (to == BoardColumn.toDo) return _setStatus(t, ReportStatus.toDo);
+    if (to == BoardColumn.doing && t.status == ReportStatus.toDo) {
+      return _setStatus(t, ReportStatus.inProgress);
+    }
   }
 
-  /// The columns: everything on your list under To do (returned work
-  /// first, then blocked and overdue); work sent for review; what was
-  /// approved in the last 7 days.
+  /// The columns: To do and Doing by status (returned work first, then
+  /// blocked and overdue); work sent for review; what was approved in the
+  /// last 7 days.
   Map<BoardColumn, List<ActivityReport>> _columns() {
     final today = meta.today;
     final tasks = widget.start.tasks;
-    final returned = _byUrgency(
-      tasks.where((t) => t.review == ReviewState.returned),
-    );
-    final open = _openOrder(
-      tasks.where((t) => t.review != ReviewState.returned),
-      today,
-    );
+    List<ActivityReport> inColumn(BoardColumn col) {
+      final here = tasks.where((t) => boardColumnOf(t) == col);
+      return [
+        ..._byUrgency(here.where((t) => t.review == ReviewState.returned)),
+        ..._openOrder(
+          here.where((t) => t.review != ReviewState.returned),
+          today,
+        ),
+      ];
+    }
+
     final weekAgo = today.subtract(const Duration(days: 6));
     final sent = widget.start.submissions;
     bool recent(ActivityReport s) {
@@ -664,7 +675,8 @@ class _MyBoardState extends ConsumerState<_MyBoard> {
     }
 
     return {
-      BoardColumn.toDo: [...returned, ...open],
+      BoardColumn.toDo: inColumn(BoardColumn.toDo),
+      BoardColumn.doing: inColumn(BoardColumn.doing),
       BoardColumn.review: [
         for (final s in sent)
           if (s.isSubmitted) s,
@@ -711,7 +723,10 @@ class _MyBoardState extends ConsumerState<_MyBoard> {
     final muted = theme.textTheme.bodySmall?.copyWith(color: c.textMuted);
     final columns = _columns();
     final wrappable = [
-      for (final t in columns[BoardColumn.toDo]!)
+      for (final t in [
+        ...columns[BoardColumn.doing]!,
+        ...columns[BoardColumn.toDo]!,
+      ])
         if (!t.pending && t.status != ReportStatus.blocked) t,
     ];
     final wrap = widget.phone
@@ -910,6 +925,9 @@ class _TeamFilters {
   bool overdue = false;
   bool assignedByMe = false;
 
+  /// Only blocked work (on the board; the figures below are unchanged).
+  bool blocked = false;
+
   /// The board and reporting as last loaded: shown at once when the Team
   /// board opens again (then brought up to date quietly), instead of
   /// loading from nothing each time.
@@ -931,7 +949,8 @@ class _TeamFilters {
       userId != null ||
       urgency != null ||
       overdue ||
-      assignedByMe;
+      assignedByMe ||
+      blocked;
 
   void clear() {
     departmentId = null;
@@ -939,6 +958,7 @@ class _TeamFilters {
     urgency = null;
     overdue = false;
     assignedByMe = false;
+    blocked = false;
     forget();
   }
 }
@@ -976,6 +996,8 @@ class _TeamBoardState extends ConsumerState<_TeamBoard> {
   set _overdue(bool v) => _f.overdue = v;
   bool get _assignedByMe => _f.assignedByMe;
   set _assignedByMe(bool v) => _f.assignedByMe = v;
+  bool get _blocked => _f.blocked;
+  set _blocked(bool v) => _f.blocked = v;
 
   /// The filters, scrolled back into view when a name below picks one.
   final _top = GlobalKey(debugLabel: 'team board top');
@@ -986,6 +1008,7 @@ class _TeamBoardState extends ConsumerState<_TeamBoard> {
   Object? _error;
   bool _loading = false;
   final Set<int> _busy = {};
+  final Set<int> _reminding = {};
   int _seq = 0;
   Timer? _timer;
 
@@ -1119,43 +1142,33 @@ class _TeamBoardState extends ConsumerState<_TeamBoard> {
     }
   }
 
-  /// Each task in its column: under To do, returned work first, then
-  /// what people are doing, then the rest (overdue first); blocked by
-  /// urgency; work waiting for review oldest first; approved newest first.
+  /// Each task in its column: under To do and Doing, returned work first,
+  /// then blocked and overdue, then by urgency; work waiting for review
+  /// oldest first; approved newest first. The Blocked filter keeps only
+  /// blocked work.
   Map<BoardColumn, List<ActivityReport>> _arrange(List<ActivityReport> all) {
     final byId = <int, ActivityReport>{
       for (final t in all)
-        if (t.id != null) t.id!: t,
+        if (t.id != null && (!_blocked || t.status == ReportStatus.blocked))
+          t.id!: t,
     };
     final cols = {for (final c in TaskBoard.teamBoard) c: <ActivityReport>[]};
     for (final t in byId.values) {
       cols[boardColumnOf(t, team: true)]!.add(t);
     }
     final today = meta.today;
-    final open = cols[BoardColumn.toDo]!;
     DateTime when(ActivityReport t) =>
         t.submittedAt ?? t.date ?? DateTime(1970);
+    List<ActivityReport> open(BoardColumn col) => [
+      ..._byUrgency(cols[col]!.where((t) => t.review == ReviewState.returned)),
+      ..._openOrder(
+        cols[col]!.where((t) => t.review != ReviewState.returned),
+        today,
+      ),
+    ];
     return {
-      BoardColumn.toDo: [
-        ..._byUrgency(open.where((t) => t.review == ReviewState.returned)),
-        ..._openOrder(
-          open.where(
-            (t) =>
-                t.review != ReviewState.returned &&
-                t.status == ReportStatus.inProgress,
-          ),
-          today,
-        ),
-        ..._openOrder(
-          open.where(
-            (t) =>
-                t.review != ReviewState.returned &&
-                t.status != ReportStatus.inProgress,
-          ),
-          today,
-        ),
-      ],
-      BoardColumn.blocked: _byUrgency(cols[BoardColumn.blocked]!),
+      BoardColumn.toDo: open(BoardColumn.toDo),
+      BoardColumn.doing: open(BoardColumn.doing),
       BoardColumn.review: [...cols[BoardColumn.review]!]
         ..sort((a, b) => when(a).compareTo(when(b))),
       BoardColumn.approved: [...cols[BoardColumn.approved]!]
@@ -1256,10 +1269,10 @@ class _TeamBoardState extends ConsumerState<_TeamBoard> {
     _load();
   }
 
-  /// Dropped on Approved: approve it. Back on To do: return it.
+  /// Dropped on Approved: approve it. Back on Doing: return it.
   void _move(ActivityReport t, BoardColumn to) {
     if (to == BoardColumn.approved) _approve(t);
-    if (to == BoardColumn.toDo) _return(t);
+    if (to == BoardColumn.doing) _return(t);
   }
 
   bool _canReview(ActivityReport t) => _reviewable.contains(t.id);
@@ -1498,21 +1511,51 @@ class _TeamBoardState extends ConsumerState<_TeamBoard> {
     }
   }
 
-  Future<void> _copyReminder(List<ComplianceRow> notYet) async {
-    final names = [for (final c in notYet) c.fullName];
-    final list = names.length == 1
-        ? names.first
-        : '${names.sublist(0, names.length - 1).join(', ')} and ${names.last}';
-    final text =
-        'Hi $list, a reminder to send today’s work in ${Dt.appName} '
-        '(Daily reports › My board). Thank you!';
-    await Clipboard.setData(ClipboardData(text: text));
-    if (!mounted) return;
-    _snack(
-      context,
-      'Reminder for ${names.length} '
-      '${names.length == 1 ? 'person' : 'people'} copied. Paste it in '
-      'WhatsApp or email.',
+  /// People who haven't reported today, whom this person can remind now
+  /// (not themselves, nor anyone already reminded today).
+  List<ComplianceRow> _remindable(List<ComplianceRow> rows) => [
+    for (final r in rows)
+      if (r.missingToday && !r.remindedToday && r.id != meta.myId) r,
+  ];
+
+  /// Sends [people] a reminder to send today's report (a notification on
+  /// their phone and computer).
+  Future<void> _remind(List<ComplianceRow> people) async {
+    if (people.isEmpty || _reminding.isNotEmpty) return;
+    setState(() => _reminding.addAll([for (final p in people) p.id]));
+    try {
+      final n = await ref.read(dailyReportsProvider).remind([
+        for (final p in people) p.id,
+      ]);
+      if (!mounted) return;
+      _snack(
+        context,
+        n == 0
+            ? 'Nobody to remind: they’ve reported, are off or were reminded '
+                  'already.'
+            : people.length == 1 && n == 1
+            ? 'Reminded ${people.single.fullName}'
+            : 'Reminded $n ${n == 1 ? 'person' : 'people'}',
+      );
+      _load();
+    } catch (e) {
+      if (mounted) _snack(context, describeReportError(e));
+    } finally {
+      if (mounted) setState(_reminding.clear);
+    }
+  }
+
+  /// "Remind Grace" / "Remind 3 people".
+  Widget _remindButton(List<ComplianceRow> people, {required Key key}) {
+    final label = people.length == 1
+        ? 'Remind ${people.single.fullName.split(' ').first}'
+        : 'Remind ${people.length} people';
+    return TextButton.icon(
+      key: key,
+      style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
+      onPressed: _reminding.isNotEmpty ? null : () => _remind(people),
+      icon: const Icon(Icons.notifications_active_outlined, size: 16),
+      label: Text(label),
     );
   }
 
@@ -1587,6 +1630,15 @@ class _TeamBoardState extends ConsumerState<_TeamBoard> {
         selected: _overdue,
         onSelected: (on) {
           setState(() => _overdue = on);
+          _loadBoard();
+        },
+      ),
+      FilterChip(
+        key: const ValueKey('filter-blocked'),
+        label: const Text('Blocked'),
+        selected: _blocked,
+        onSelected: (on) {
+          setState(() => _blocked = on);
           _loadBoard();
         },
       ),
@@ -1666,10 +1718,17 @@ class _TeamBoardState extends ConsumerState<_TeamBoard> {
     ];
 
     final today = _summary?.compliance;
+    final rows = today ?? const <ComplianceRow>[];
+    final expected = [
+      for (final r in rows)
+        if (!r.offToday) r,
+    ];
     final notYet = [
-      for (final r in today ?? const <ComplianceRow>[])
+      for (final r in expected)
         if (!r.submittedToday) r,
     ];
+    final off = rows.length - expected.length;
+    final remindable = _remindable(rows);
     return Column(
       key: const ValueKey('team-board-page'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1690,24 +1749,30 @@ class _TeamBoardState extends ConsumerState<_TeamBoard> {
               ),
               const SizedBox(width: 2),
               Text(
-                notYet.isEmpty
-                    ? 'Everyone has reported today'
-                    : '${today.length - notYet.length} of ${today.length} '
-                          'have reported today',
+                [
+                  notYet.isEmpty
+                      ? 'Everyone has reported today'
+                      : '${expected.length - notYet.length} of '
+                            '${expected.length} have reported today',
+                  if (off > 0) '$off off',
+                ].join(' · '),
                 style: theme.textTheme.bodySmall?.copyWith(
                   fontSize: 13,
                   color: c.textSecondary,
                 ),
               ),
-              if (notYet.isNotEmpty)
-                TextButton(
-                  key: const ValueKey('copy-reminder-top'),
-                  style: TextButton.styleFrom(
-                    visualDensity: VisualDensity.compact,
-                  ),
-                  onPressed: () => _copyReminder(notYet),
+              if (remindable.isNotEmpty)
+                _remindButton(remindable, key: const ValueKey('remind-top'))
+              else if (notYet.isNotEmpty && notYet.any((r) => r.remindedToday))
+                Padding(
+                  padding: const EdgeInsets.only(left: 8),
                   child: Text(
-                    'Copy a reminder for ${notYet.length == 1 ? notYet.single.fullName : '${notYet.length} people'}',
+                    'Reminded',
+                    key: const ValueKey('reminded-top'),
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      fontSize: 13,
+                      color: c.textMuted,
+                    ),
                   ),
                 ),
             ],
@@ -1861,11 +1926,20 @@ class _TeamBoardState extends ConsumerState<_TeamBoard> {
     ];
     final notYet = [
       for (final r in s.compliance)
-        if (!r.submittedToday) r,
+        if (r.missingToday) r,
+    ];
+    final off = [
+      for (final r in s.compliance)
+        if (!r.submittedToday && r.offToday) r,
     ];
     final todayOnly = _from == _to && _to == meta.today;
-    // Today: who hasn't sent anything comes first.
-    final compliance = todayOnly ? [...notYet, ...reported] : s.compliance;
+    // Today: who hasn't sent anything comes first, those off last.
+    final compliance = todayOnly
+        ? [...notYet, ...reported, ...off]
+        : s.compliance;
+    final remindable = todayOnly
+        ? _remindable(s.compliance)
+        : const <ComplianceRow>[];
 
     return Column(
       key: const ValueKey('team-reporting'),
@@ -1907,13 +1981,19 @@ class _TeamBoardState extends ConsumerState<_TeamBoard> {
           [
             ReportHeading(
               'Who has reported',
-              trailing: todayOnly && notYet.isNotEmpty
-                  ? TextButton(
-                      key: const ValueKey('copy-reminder'),
-                      onPressed: () => _copyReminder(notYet),
-                      child: const Text('Copy reminder'),
-                    )
-                  : null,
+              // As tall as the heading beside it, with or without it.
+              trailing: SizedBox(
+                height: 48,
+                child: remindable.length > 1
+                    ? Center(
+                        widthFactor: 1,
+                        child: _remindButton(
+                          remindable,
+                          key: const ValueKey('remind-all'),
+                        ),
+                      )
+                    : null,
+              ),
             ),
             const SizedBox(height: 8),
             ReportList(
@@ -1929,17 +2009,32 @@ class _TeamBoardState extends ConsumerState<_TeamBoard> {
                     title: r.fullName,
                     meta: [r.departmentName, if (r.open > 0) '${r.open} open'],
                     actions: [
-                      if (todayOnly)
-                        r.submittedToday
-                            ? StatusTag('Reported (${r.entries})', (
-                                bg: c.positiveBg,
-                                fg: c.positiveFg,
-                              ))
-                            : StatusTag('Not yet', (
-                                bg: c.warningBg,
-                                fg: c.warningFg,
-                              ))
-                      else
+                      if (todayOnly && r.submittedToday)
+                        StatusTag('Reported (${r.entries})', (
+                          bg: c.positiveBg,
+                          fg: c.positiveFg,
+                        ))
+                      else if (todayOnly && r.offToday)
+                        StatusTag('Off today', (
+                          bg: c.neutralBg,
+                          fg: c.neutralFg,
+                        ))
+                      else if (todayOnly) ...[
+                        if (r.id != meta.myId)
+                          r.remindedToday
+                              ? Text(
+                                  'Reminded',
+                                  key: ValueKey('reminded-${r.id}'),
+                                  style: muted,
+                                )
+                              : _remindButton([
+                                  r,
+                                ], key: ValueKey('remind-${r.id}')),
+                        StatusTag('Not yet', (
+                          bg: c.warningBg,
+                          fg: c.warningFg,
+                        )),
+                      ] else
                         StatusTag(
                           '${r.daysSubmitted} of ${s.workingDays} days',
                           r.daysSubmitted >= s.workingDays && s.workingDays > 0
