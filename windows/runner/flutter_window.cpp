@@ -1,13 +1,74 @@
 #include "flutter_window.h"
 
+#include <flutter/standard_method_codec.h>
+
 #include <optional>
+#include <string>
 
 #include "flutter/generated_plugin_registrant.h"
+#include "resource.h"
 
-FlutterWindow::FlutterWindow(const flutter::DartProject& project)
-    : project_(project) {}
+namespace {
+
+// The tray icon's messages to this window.
+constexpr UINT kTrayMessage = WM_APP + 1;
+constexpr UINT kTrayId = 1;
+constexpr UINT kMenuOpen = 1;
+constexpr UINT kMenuQuit = 2;
+
+// Windows › Settings › Apps › Startup lists it by this name.
+constexpr wchar_t kRunKey[] =
+    L"Software\\Microsoft\\Windows\\CurrentVersion\\Run";
+constexpr wchar_t kRunValue[] = L"S&A Hub";
+
+// Starts with Windows: this program, hidden in the tray.
+void SetStartWithWindows(bool on) {
+  if (!on) {
+    ::RegDeleteKeyValueW(HKEY_CURRENT_USER, kRunKey, kRunValue);
+    return;
+  }
+  wchar_t path[MAX_PATH];
+  const DWORD length = ::GetModuleFileNameW(nullptr, path, MAX_PATH);
+  if (length == 0 || length == MAX_PATH) {
+    return;
+  }
+  const std::wstring command =
+      L"\"" + std::wstring(path, length) + L"\" --background";
+  ::RegSetKeyValueW(HKEY_CURRENT_USER, kRunKey, kRunValue, REG_SZ,
+                    command.c_str(),
+                    static_cast<DWORD>((command.size() + 1) * sizeof(wchar_t)));
+}
+
+std::optional<bool> BoolArgument(const flutter::EncodableValue* arguments,
+                                 const char* name) {
+  const auto* map = std::get_if<flutter::EncodableMap>(arguments);
+  if (map == nullptr) {
+    return std::nullopt;
+  }
+  const auto found = map->find(flutter::EncodableValue(name));
+  if (found == map->end()) {
+    return std::nullopt;
+  }
+  const auto* value = std::get_if<bool>(&found->second);
+  if (value == nullptr) {
+    return std::nullopt;
+  }
+  return *value;
+}
+
+}  // namespace
+
+FlutterWindow::FlutterWindow(const flutter::DartProject& project,
+                             bool start_hidden)
+    : project_(project), start_hidden_(start_hidden) {}
 
 FlutterWindow::~FlutterWindow() {}
+
+UINT FlutterWindow::ShowRequestMessage() {
+  static const UINT message =
+      ::RegisterWindowMessageW(L"StudiesAndAwards.SAHub.Show");
+  return message;
+}
 
 bool FlutterWindow::OnCreate() {
   if (!Win32Window::OnCreate()) {
@@ -25,10 +86,21 @@ bool FlutterWindow::OnCreate() {
     return false;
   }
   RegisterPlugins(flutter_controller_->engine());
+  SetUpChannel();
+  // Started with Windows: the tray icon at once, so the window can always
+  // be opened (the app's settings follow once it has started).
+  if (start_hidden_) {
+    keep_in_tray_ = true;
+    AddTrayIcon();
+  }
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
 
+  // Started with Windows: the window stays hidden until it's opened from
+  // the tray.
   flutter_controller_->engine()->SetNextFrameCallback([&]() {
-    this->Show();
+    if (!start_hidden_) {
+      this->Show();
+    }
   });
 
   // Flutter can complete the first frame before the "show window" callback is
@@ -39,8 +111,132 @@ bool FlutterWindow::OnCreate() {
   return true;
 }
 
+void FlutterWindow::SetUpChannel() {
+  channel_ = std::make_unique<flutter::MethodChannel<flutter::EncodableValue>>(
+      flutter_controller_->engine()->messenger(), "sahub/desktop",
+      &flutter::StandardMethodCodec::GetInstance());
+  channel_->SetMethodCallHandler(
+      [this](const flutter::MethodCall<flutter::EncodableValue>& call,
+             std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>>
+                 result) {
+        const std::string& method = call.method_name();
+        if (method == "configure") {
+          const auto keep = BoolArgument(call.arguments(), "keepInTray");
+          if (keep.has_value()) {
+            SetKeepInTray(*keep);
+          }
+          const auto startup =
+              BoolArgument(call.arguments(), "startWithWindows");
+          if (startup.has_value()) {
+            SetStartWithWindows(*startup);
+          }
+          result->Success();
+        } else if (method == "show") {
+          ShowFromTray();
+          result->Success();
+        } else if (method == "isHidden") {
+          result->Success(flutter::EncodableValue(
+              GetHandle() != nullptr && !::IsWindowVisible(GetHandle())));
+        } else {
+          result->NotImplemented();
+        }
+      });
+}
+
+void FlutterWindow::SetKeepInTray(bool keep) {
+  keep_in_tray_ = keep;
+  if (keep) {
+    AddTrayIcon();
+  } else {
+    RemoveTrayIcon();
+    // Nothing to open it from any more: bring it back.
+    if (GetHandle() != nullptr && !::IsWindowVisible(GetHandle())) {
+      ShowFromTray();
+    }
+  }
+}
+
+void FlutterWindow::AddTrayIcon() {
+  HWND window = GetHandle();
+  if (tray_added_ || window == nullptr) {
+    return;
+  }
+  tray_ = {};
+  tray_.cbSize = sizeof(tray_);
+  tray_.hWnd = window;
+  tray_.uID = kTrayId;
+  tray_.uFlags = NIF_ICON | NIF_MESSAGE | NIF_TIP;
+  tray_.uCallbackMessage = kTrayMessage;
+  tray_.hIcon = static_cast<HICON>(::LoadImageW(
+      ::GetModuleHandleW(nullptr), MAKEINTRESOURCEW(IDI_APP_ICON), IMAGE_ICON,
+      ::GetSystemMetrics(SM_CXSMICON), ::GetSystemMetrics(SM_CYSMICON), 0));
+  wcscpy_s(tray_.szTip, L"S&A Hub");
+  tray_added_ = ::Shell_NotifyIconW(NIM_ADD, &tray_) == TRUE;
+}
+
+void FlutterWindow::RemoveTrayIcon() {
+  if (tray_added_) {
+    ::Shell_NotifyIconW(NIM_DELETE, &tray_);
+    tray_added_ = false;
+  }
+  if (tray_.hIcon != nullptr) {
+    ::DestroyIcon(tray_.hIcon);
+    tray_.hIcon = nullptr;
+  }
+}
+
+void FlutterWindow::ShowTrayMenu() {
+  HWND window = GetHandle();
+  HMENU menu = ::CreatePopupMenu();
+  if (menu == nullptr) {
+    return;
+  }
+  ::AppendMenuW(menu, MF_STRING, kMenuOpen, L"Open S&&A Hub");
+  ::AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
+  ::AppendMenuW(menu, MF_STRING, kMenuQuit, L"Quit");
+  ::SetMenuDefaultItem(menu, kMenuOpen, FALSE);
+  POINT cursor;
+  ::GetCursorPos(&cursor);
+  // So the menu closes when clicking elsewhere.
+  ::SetForegroundWindow(window);
+  const UINT chosen = ::TrackPopupMenu(
+      menu, TPM_RETURNCMD | TPM_NONOTIFY | TPM_RIGHTBUTTON, cursor.x, cursor.y,
+      0, window, nullptr);
+  ::PostMessageW(window, WM_NULL, 0, 0);
+  ::DestroyMenu(menu);
+  if (chosen == kMenuOpen) {
+    ShowFromTray();
+  } else if (chosen == kMenuQuit) {
+    Quit();
+  }
+}
+
+void FlutterWindow::HideToTray() {
+  ::ShowWindow(GetHandle(), SW_HIDE);
+  if (channel_) {
+    channel_->InvokeMethod("hiddenToTray", nullptr);
+  }
+}
+
+void FlutterWindow::ShowFromTray() {
+  HWND window = GetHandle();
+  if (window == nullptr) {
+    return;
+  }
+  start_hidden_ = false;
+  ::ShowWindow(window, ::IsIconic(window) ? SW_RESTORE : SW_SHOW);
+  ::SetForegroundWindow(window);
+}
+
+void FlutterWindow::Quit() {
+  quitting_ = true;
+  ::PostMessageW(GetHandle(), WM_CLOSE, 0, 0);
+}
+
 void FlutterWindow::OnDestroy() {
+  RemoveTrayIcon();
   if (flutter_controller_) {
+    channel_ = nullptr;
     flutter_controller_ = nullptr;
   }
 
@@ -51,6 +247,54 @@ LRESULT
 FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
                               WPARAM const wparam,
                               LPARAM const lparam) noexcept {
+  // The tray comes first: closing the window must not reach Flutter (which
+  // would end the app) while it's kept running there.
+  static const UINT taskbar_created =
+      ::RegisterWindowMessageW(L"TaskbarCreated");
+  if (message == ShowRequestMessage()) {
+    ShowFromTray();
+    return 0;
+  }
+  if (message == taskbar_created && tray_added_) {
+    // Explorer restarted: the icon has to be added again.
+    tray_added_ = false;
+    ::Shell_NotifyIconW(NIM_ADD, &tray_);
+    tray_added_ = true;
+    return 0;
+  }
+  switch (message) {
+    case kTrayMessage:
+      switch (LOWORD(lparam)) {
+        case WM_LBUTTONUP:
+        case WM_LBUTTONDBLCLK:
+          ShowFromTray();
+          break;
+        case WM_RBUTTONUP:
+        case WM_CONTEXTMENU:
+          ShowTrayMenu();
+          break;
+      }
+      return 0;
+    case WM_CLOSE:
+      if (keep_in_tray_ && tray_added_ && !quitting_) {
+        HideToTray();
+        return 0;
+      }
+      break;
+    case WM_QUERYENDSESSION:
+      // Signing out of Windows, or the installer replacing the app: really
+      // close.
+      quitting_ = true;
+      break;
+    case WM_ENDSESSION:
+      if (wparam == FALSE) {
+        quitting_ = false;
+      } else if (keep_in_tray_) {
+        ::PostMessageW(hwnd, WM_CLOSE, 0, 0);
+      }
+      break;
+  }
+
   // Give Flutter, including plugins, an opportunity to handle window messages.
   if (flutter_controller_) {
     std::optional<LRESULT> result =

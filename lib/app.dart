@@ -28,6 +28,7 @@ import 'screens/todo/quick_todo.dart';
 import 'screens/todo/todo_screen.dart';
 import 'services/ai_summary_service.dart' show aiSummariesProvider;
 import 'services/desktop_alerts.dart';
+import 'services/desktop_shell.dart';
 import 'services/todo_service.dart';
 import 'widgets/attention_line.dart';
 import 'screens/staff_management/staff_management_screen.dart';
@@ -58,6 +59,8 @@ class ClientTrackerApp extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final themeMode = ref.watch(themeModeProvider);
     final scale = ref.watch(textScaleProvider);
+    // Windows: the tray, from the sign-in page on.
+    ref.watch(desktopShellProvider);
     return MaterialApp(
       title: '${Dt.appName} · ${Dt.companyName}',
       debugShowCheckedModeBanner: false,

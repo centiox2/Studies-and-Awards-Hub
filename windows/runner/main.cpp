@@ -2,6 +2,8 @@
 #include <flutter/flutter_view_controller.h>
 #include <windows.h>
 
+#include <algorithm>
+
 #include "flutter_window.h"
 #include "utils.h"
 
@@ -21,13 +23,37 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
 
   std::vector<std::string> command_line_arguments =
       GetCommandLineArguments();
+  // Started with Windows: wait in the tray, without opening the window.
+  const bool background =
+      std::find(command_line_arguments.begin(), command_line_arguments.end(),
+                "--background") != command_line_arguments.end();
+
+  // One copy at a time: opening S&A Hub again (it may be in the tray) brings
+  // up the one that's running.
+  constexpr wchar_t kTitle[] = L"S&A Hub - Studies and Awards Limited";
+  HANDLE single =
+      ::CreateMutexW(nullptr, TRUE, L"Local\\StudiesAndAwards.SAHub");
+  if (single != nullptr && ::GetLastError() == ERROR_ALREADY_EXISTS) {
+    HWND running = ::FindWindowW(L"FLUTTER_RUNNER_WIN32_WINDOW", kTitle);
+    if (running != nullptr) {
+      if (!background) {
+        DWORD process = 0;
+        ::GetWindowThreadProcessId(running, &process);
+        ::AllowSetForegroundWindow(process);
+        ::PostMessageW(running, FlutterWindow::ShowRequestMessage(), 0, 0);
+      }
+      ::CloseHandle(single);
+      ::CoUninitialize();
+      return EXIT_SUCCESS;
+    }
+  }
 
   project.set_dart_entrypoint_arguments(std::move(command_line_arguments));
 
-  FlutterWindow window(project);
+  FlutterWindow window(project, background);
   Win32Window::Point origin(10, 10);
   Win32Window::Size size(1280, 720);
-  if (!window.Create(L"S&A Hub - Studies and Awards Limited", origin, size)) {
+  if (!window.Create(kTitle, origin, size)) {
     return EXIT_FAILURE;
   }
   window.SetQuitOnClose(true);
@@ -38,6 +64,9 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
     ::DispatchMessage(&msg);
   }
 
+  if (single != nullptr) {
+    ::CloseHandle(single);
+  }
   ::CoUninitialize();
   return EXIT_SUCCESS;
 }
