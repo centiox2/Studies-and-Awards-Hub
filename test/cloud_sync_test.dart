@@ -3389,10 +3389,21 @@ void main() {
     );
     await signIn(tester, 'ruth', 'ruth-pass-1');
     await settle(tester);
-    // No department of her own: straight to Team.
-    expect(find.text('Who has reported'), findsOneWidget);
-    // The count is in the line above the board (no longer repeated here).
+    // No department of her own: straight to the team board, with the
+    // count above it.
+    expect(find.byKey(const ValueKey('team-board')), findsOneWidget);
     expect(find.text('1 of 3 have reported today'), findsOneWidget);
+    // The blocked one, red note.
+    expect(taskTitle('Waiting on clinic'), findsOneWidget);
+    expect(
+      find.textContaining('Clinic closed', findRichText: true),
+      findsOneWidget,
+    );
+    // The figures are on a page of their own.
+    expect(find.text('Who has reported'), findsNothing);
+    await openReportsTab(tester, 'Reporting');
+    expect(find.text('Who has reported'), findsOneWidget);
+    expect(find.byKey(const ValueKey('team-board')), findsNothing);
     expect(find.textContaining('Applications submitted: 4'), findsWidgets);
     Finder stat(String key, String value) => find.descendant(
       of: find.byKey(ValueKey(key)),
@@ -3400,16 +3411,12 @@ void main() {
     );
     expect(stat('stat-total', '1'), findsOneWidget);
     expect(stat('stat-overdue', '1'), findsOneWidget);
-    // Open tasks list: the blocked one, red note.
-    expect(taskTitle('Waiting on clinic'), findsOneWidget);
-    expect(
-      find.textContaining('Clinic closed', findRichText: true),
-      findsOneWidget,
-    );
 
-    // A department: the figures follow.
+    // A department's totals: its work on the board, and the figures
+    // follow.
     await tester.tap(find.text('Admissions & Applications').last);
     await settle(tester);
+    expect(find.byKey(const ValueKey('team-board')), findsOneWidget);
     expect(
       find.descendant(
         of: find.byKey(const ValueKey('report-department')),
@@ -3417,6 +3424,7 @@ void main() {
       ),
       findsOneWidget,
     );
+    await openReportsTab(tester, 'Reporting');
     expect(stat('stat-overdue', '0'), findsOneWidget);
     container.dispose();
 
@@ -3426,10 +3434,11 @@ void main() {
     await signIn(tester, 'grace', 'grace-pass-1');
     await settle(tester);
     await openReportsTab(tester, 'Team');
-    expect(find.text('Visa Processing & Documentation'), findsWidgets);
-    expect(find.text('Admissions & Applications'), findsNothing);
     expect(taskTitle('Submitted applications'), findsNothing);
     expect(taskTitle('Waiting on clinic'), findsWidgets);
+    await openReportsTab(tester, 'Reporting');
+    expect(find.text('Visa Processing & Documentation'), findsWidgets);
+    expect(find.text('Admissions & Applications'), findsNothing);
     container.dispose();
   });
 
@@ -5322,10 +5331,12 @@ void main() {
     await signIn(tester, 'ruth', 'ruth-pass-1');
     await settle(tester);
     await openReportsTab(tester, 'Team');
-    // Needs review first on a phone, then the rest; the figures below.
+    // Needs review first on a phone, then the rest; the figures on
+    // Reports.
     final needs = tester.getRect(find.byKey(const ValueKey('board-review')));
     final open = tester.getRect(find.byKey(const ValueKey('board-toDo')));
     expect(needs.top, lessThan(open.top));
+    await openReportsTab(tester, 'Reporting');
     expect(find.byKey(const ValueKey('stat-total')), findsOneWidget);
     await tester.drag(
       find.byType(SingleChildScrollView).first,
@@ -6157,6 +6168,7 @@ void main() {
     await openReportsTab(tester, 'Team');
     // Amani is off: not counted, not reminded, and says so.
     expect(find.textContaining('have reported today · 1 off'), findsOneWidget);
+    await openReportsTab(tester, 'Reporting');
     final who = find.byKey(const ValueKey('who-reported'));
     await tester.ensureVisible(who);
     await tester.pumpAndSettle();
@@ -6186,6 +6198,7 @@ void main() {
       unorderedEquals([ellis, devon, grace]),
     );
     expect(find.byKey(const ValueKey('remind-all')), findsNothing);
+    await openReportsTab(tester, 'Team');
     expect(find.byKey(const ValueKey('reminded-top')), findsOneWidget);
     expect(tester.takeException(), isNull);
     container.dispose();
@@ -6619,7 +6632,7 @@ void main() {
     );
     await signIn(tester, 'grace', 'grace-pass-1');
     await settle(tester);
-    await openReportsTab(tester, 'Team');
+    await openReportsTab(tester, 'Reporting');
     final button = find.byKey(const ValueKey('weekly-pdf-1'));
     await tester.ensureVisible(button);
     expect(

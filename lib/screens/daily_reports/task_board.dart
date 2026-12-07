@@ -116,7 +116,12 @@ class TaskBoard extends StatefulWidget {
     this.onReturn,
     this.busy = const {},
     this.headerActions = const {},
+    this.fillBelow = 48,
   });
+
+  /// Room kept under the columns when they reach to the bottom of the
+  /// page: the page's own padding.
+  final double fillBelow;
 
   static const myBoard = BoardColumn.values;
   static const teamBoard = BoardColumn.values;
@@ -179,6 +184,33 @@ class _TaskBoardState extends State<TaskBoard> {
 
   /// Columns showing every card, not only the first few.
   final _all = <BoardColumn>{};
+
+  /// Side by side, the columns reach down to the bottom of the page (as
+  /// lanes), however few cards they hold: this tall at least.
+  double _fill = 0;
+  final _rowKey = GlobalKey(debugLabel: 'board columns');
+
+  /// How much room is left below the top of the columns, in the page that
+  /// scrolls (less the page's own bottom padding).
+  void _measure() {
+    if (!mounted) return;
+    final box = _rowKey.currentContext?.findRenderObject();
+    final scrollable = Scrollable.maybeOf(context, axis: Axis.vertical);
+    final page = scrollable?.context.findRenderObject();
+    if (box is! RenderBox || page is! RenderBox || !box.attached) return;
+    final top =
+        box.localToGlobal(Offset.zero, ancestor: page).dy +
+        scrollable!.position.pixels;
+    // The room the page may take: a scroll view under a pull-to-refresh
+    // is only as tall as what's in it.
+    final height = page.constraints.hasBoundedHeight
+        ? page.constraints.maxHeight
+        : page.size.height;
+    var fill = height - top - widget.fillBelow;
+    // Too little room (a short window): as tall as the cards.
+    if (fill < 240) fill = 0;
+    if ((fill - _fill).abs() > 1) setState(() => _fill = fill);
+  }
 
   @override
   void dispose() {
@@ -251,15 +283,20 @@ class _TaskBoardState extends State<TaskBoard> {
         final width = fits
             ? (box.maxWidth - gap * (n - 1)) / n
             : TaskBoard.columnMin;
-        final row = IntrinsicHeight(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              for (final col in order) ...[
-                if (col != order.first) const SizedBox(width: gap),
-                SizedBox(width: width, child: _column(col, width - 16)),
+        WidgetsBinding.instance.addPostFrameCallback((_) => _measure());
+        final row = ConstrainedBox(
+          key: _rowKey,
+          constraints: BoxConstraints(minHeight: _fill),
+          child: IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final col in order) ...[
+                  if (col != order.first) const SizedBox(width: gap),
+                  SizedBox(width: width, child: _column(col, width - 16)),
+                ],
               ],
-            ],
+            ),
           ),
         );
         return fits
@@ -421,6 +458,7 @@ class _Column extends StatelessWidget {
                                 const SizedBox(width: 8),
                                 _Count(
                                   tasks.length,
+                                  color: column.color(theme),
                                   key: ValueKey('board-count-${column.name}'),
                                 ),
                               ],
@@ -656,26 +694,31 @@ class _Column extends StatelessWidget {
   }
 }
 
+/// How many cards a column holds, in a pill of the column's colour.
 class _Count extends StatelessWidget {
-  const _Count(this.n, {super.key});
+  const _Count(this.n, {this.color, super.key});
   final int n;
+  final Color? color;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final c = Clarity.of(theme);
+    final fg = color ?? c.neutralFg;
     return Container(
+      constraints: const BoxConstraints(minWidth: 22),
       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
       decoration: BoxDecoration(
-        color: c.neutralBg,
+        color: color == null ? c.neutralBg : fg.withValues(alpha: .14),
         borderRadius: BorderRadius.circular(Dt.rPill),
       ),
       child: Text(
         '$n',
+        textAlign: TextAlign.center,
         style: theme.textTheme.labelSmall?.copyWith(
-          color: c.neutralFg,
+          color: fg,
           fontSize: 12,
-          fontWeight: FontWeight.w600,
+          fontWeight: FontWeight.w700,
         ),
       ),
     );
@@ -780,7 +823,7 @@ class _Card extends StatelessWidget {
         ? t.details.trim()
         : '';
     final decide = onApprove != null || onReturn != null;
-    return Material(
+    final card = Material(
       color: returned ? red.bg : c.surface,
       shape: RoundedRectangleBorder(
         side: BorderSide(
@@ -917,6 +960,21 @@ class _Card extends StatelessWidget {
           ),
         ),
       ),
+    );
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(Dt.rMd),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(
+              alpha: theme.brightness == Brightness.dark ? .28 : .05,
+            ),
+            blurRadius: 3,
+            offset: const Offset(0, 1),
+          ),
+        ],
+      ),
+      child: card,
     );
   }
 

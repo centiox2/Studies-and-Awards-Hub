@@ -159,7 +159,7 @@ void main() {
     ) async {
       await pumpTeam(tester);
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('tab-Team board')));
+      await tester.tap(find.byKey(const ValueKey('tab-Reporting')));
       await tester.pumpAndSettle();
       final who = find.text('Who has reported');
       final totals = find.text('Department totals');
@@ -179,6 +179,8 @@ void main() {
       );
       // A card: whose it is in its top line, no "#21" line, no "To do"
       // chip in the To do column.
+      await tester.tap(find.byKey(const ValueKey('tab-Team board')));
+      await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('board-whose-21')), findsOneWidget);
       expect(find.text('#21'), findsNothing);
       expect(
