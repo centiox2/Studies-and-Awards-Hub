@@ -61,6 +61,7 @@ void main() {
     (AppTab.applications, 'applications-table', ['Table']),
     // Table is for wider screens; phones keep the list.
     (AppTab.students, 'students-table', ['Table']),
+    (AppTab.students, 'students-quick', ['Quick view']),
     (AppTab.students, 'students-workload', ['Workload']),
     (AppTab.students, 'students-check', ['Check data']),
     (AppTab.reports, 'reports-details', ['Clients']),
