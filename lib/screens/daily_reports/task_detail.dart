@@ -63,11 +63,15 @@ Future<bool> showReportDetails(
 }
 
 /// One line of the timeline.
+/// One line of a task's timeline. [kind] null: a small event (created,
+/// assigned); else a comment or a review step, shown with [body] in full.
 typedef _Entry = ({
   DateTime at,
   String who,
   String text,
   ReportComment? comment,
+  CommentKind? kind,
+  String body,
 });
 
 final _dayTime = DateFormat('EEE d MMM, HH:mm');
@@ -207,16 +211,14 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
   bool get _oversees => canReviewTask(meta, _task);
 
   /// Details, references and counts can be changed (and, unless
-  /// [_setByOther], the title, urgency, due date and repeat). Your own
-  /// work sent for review is locked until you take it back, an admin's
-  /// too. Online checks the same.
+  /// [_setByOther], the title, urgency, due date and repeat). Sent for
+  /// review (or approved), it's locked for everyone, whoever gave it, a
+  /// head and an admin too: they comment; its owner takes it back to
+  /// change it. Online checks the same.
   bool get _canEdit =>
       !_task.pending &&
-      !(_mine && _sent) &&
-      (_mine ||
-          _task.assignedBy == meta.myId ||
-          _admin ||
-          (_oversees && !_sent));
+      !_sent &&
+      (_mine || _task.assignedBy == meta.myId || _admin || _oversees);
 
   /// Given to you by someone else: its title, urgency, due date and repeat
   /// are theirs to change (ask in a comment), an admin's too.
@@ -256,10 +258,10 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
   /// it as it is (still a to-do), and marking it done comes second.
   bool get _keepOffered => _dirty && _canFinish && !_task.pending;
 
-  /// Online checks the same: not your own work while it's in review
-  /// (take it back first), an admin's too.
+  /// Online checks the same: not while it's waiting for review, by anyone
+  /// (its owner takes it back first).
   bool get _canDelete =>
-      !(_mine && _task.review == ReviewState.submitted) &&
+      _task.review != ReviewState.submitted &&
       (_task.assignedBy == meta.myId ||
           _admin ||
           (_mine && !_task.isAssigned && !_sent));
@@ -601,6 +603,8 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
             : _name(t.userName, id: t.userId),
         text: t.isAssigned ? 'assigned this to $owner' : 'created this task',
         comment: null,
+        kind: null,
+        body: '',
       ));
     }
     for (final c in _comments ?? const <ReportComment>[]) {
@@ -610,15 +614,14 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
         at: c.createdAt,
         who: who,
         text: switch (c.kind) {
-          CommentKind.submitted =>
-            'sent it for review${body.isEmpty ? '' : ': “$body”'}',
-          CommentKind.approved =>
-            'approved it${body.isEmpty ? '' : ': “$body”'}',
-          CommentKind.returned =>
-            'returned it${body.isEmpty ? '' : ': “$body”'}',
-          CommentKind.comment => '“$body”',
+          CommentKind.submitted => 'sent it for review',
+          CommentKind.approved => 'approved it',
+          CommentKind.returned => 'returned it',
+          CommentKind.comment => 'commented',
         },
         comment: c.kind == CommentKind.comment ? c : null,
+        kind: c.kind,
+        body: body,
       ));
     }
     entries.sort((a, b) => a.at.compareTo(b.at));
@@ -908,8 +911,8 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
           const SizedBox(height: 16),
           _setByLine(theme, c),
         ],
-        // Your own work waiting for review: why nothing can be changed.
-        if (_mine && _task.review == ReviewState.submitted) ...[
+        // Waiting for review: why nothing can be changed.
+        if (_task.review == ReviewState.submitted && _task.isSaved) ...[
           const SizedBox(height: 16),
           _lockedLine(theme, c),
         ],
@@ -1194,10 +1197,13 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
                   ),
                 ),
                 const SizedBox(width: 8),
-                OutlinedButton(
+                IconButton.filled(
                   key: const ValueKey('comment-send'),
-                  onPressed: _busy ? null : _sendComment,
-                  child: const Text('Send'),
+                  tooltip: 'Add comment',
+                  onPressed: _busy || _comment.text.trim().isEmpty
+                      ? null
+                      : _sendComment,
+                  icon: const Icon(Icons.add, size: 20),
                 ),
               ],
             ),
@@ -1225,9 +1231,12 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
         const SizedBox(width: 8),
         Expanded(
           child: Text(
-            'Waiting for review, so it can’t be changed. To change '
-            'something, take it back first (it comes off the reviewer’s '
-            'list until you send it again).',
+            _mine
+                ? 'Waiting for review, so it can’t be changed. To change '
+                      'something, take it back first (it comes off the '
+                      'reviewer’s list until you send it again).'
+                : 'Sent for review, so it can’t be changed. Approve it, '
+                      'return it, or add a comment below.',
             style: theme.textTheme.bodySmall?.copyWith(
               color: c.textSecondary,
               fontSize: 13,
@@ -1312,33 +1321,126 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
         ),
       );
 
+  /// A timeline line. Small events (created, assigned) stay a quiet line;
+  /// comments and review steps (sent, approved, returned) stand out: an
+  /// icon in their colour, who and what in full text, and what they wrote
+  /// in a box beneath.
   Widget _entry(ThemeData theme, Clarity c, _Entry e) {
     final mineToDelete =
         e.comment != null && (e.comment!.userId == meta.myId || _admin);
+    final small = theme.textTheme.bodySmall?.copyWith(
+      fontSize: 13,
+      height: 1.4,
+    );
+    final kind = e.kind;
+    if (kind == null) {
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 10, left: 2),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.only(top: 6, right: 10, left: 5),
+              child: Container(
+                width: 6,
+                height: 6,
+                decoration: BoxDecoration(
+                  color: c.textMuted.withValues(alpha: .6),
+                  shape: BoxShape.circle,
+                ),
+              ),
+            ),
+            Expanded(
+              child: Text.rich(
+                TextSpan(
+                  children: [
+                    TextSpan(
+                      text: e.who,
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                    TextSpan(text: ' ${e.text} '),
+                    TextSpan(text: '· ${_when(e.at)}'),
+                  ],
+                ),
+                style: small?.copyWith(color: c.textMuted),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+    final (icon, color) = switch (kind) {
+      CommentKind.submitted => (Icons.send_rounded, c.warningFg),
+      CommentKind.approved => (Icons.check_circle_rounded, c.positiveFg),
+      CommentKind.returned => (Icons.undo_rounded, c.negativeFg),
+      CommentKind.comment => (Icons.chat_bubble_rounded, c.accent),
+    };
     return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
+      key: ValueKey('timeline-${kind.name}-${e.at.millisecondsSinceEpoch}'),
+      padding: const EdgeInsets.only(bottom: 12),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          Container(
+            width: 26,
+            height: 26,
+            margin: const EdgeInsets.only(right: 8),
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: .14),
+              shape: BoxShape.circle,
+            ),
+            child: Icon(icon, size: 14, color: color),
+          ),
           Expanded(
-            child: Text.rich(
-              TextSpan(
-                children: [
-                  TextSpan(
-                    text: e.who,
-                    style: const TextStyle(fontWeight: FontWeight.w700),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.only(top: 3),
+                  child: Text.rich(
+                    TextSpan(
+                      children: [
+                        TextSpan(
+                          text: e.who,
+                          style: const TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                        TextSpan(
+                          text: ' ${e.text}',
+                          style: kind == CommentKind.comment
+                              ? TextStyle(color: c.textSecondary)
+                              : TextStyle(
+                                  color: color,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                        ),
+                        TextSpan(
+                          text: '  ${_when(e.at)}',
+                          style: TextStyle(color: c.textMuted, fontSize: 12),
+                        ),
+                      ],
+                    ),
+                    style: theme.textTheme.bodyMedium?.copyWith(fontSize: 13.5),
                   ),
-                  TextSpan(text: ' ${e.text} '),
-                  TextSpan(
-                    text: '· ${_when(e.at)}',
-                    style: TextStyle(color: c.textMuted),
+                ),
+                if (e.body.isNotEmpty)
+                  Container(
+                    width: double.infinity,
+                    margin: const EdgeInsets.only(top: 6),
+                    padding: const EdgeInsets.fromLTRB(12, 9, 12, 10),
+                    decoration: BoxDecoration(
+                      color: c.chrome,
+                      border: Border.all(color: c.borderSubtle),
+                      borderRadius: BorderRadius.circular(Dt.rSm),
+                    ),
+                    child: SelectableText(
+                      e.body,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        fontSize: 14,
+                        height: 1.45,
+                      ),
+                    ),
                   ),
-                ],
-              ),
-              style: theme.textTheme.bodySmall?.copyWith(
-                fontSize: 13,
-                height: 1.4,
-              ),
+              ],
             ),
           ),
           if (mineToDelete)
@@ -1346,7 +1448,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
               tooltip: 'Delete comment',
               visualDensity: VisualDensity.compact,
               onPressed: () => _deleteComment(e.comment!),
-              icon: const Icon(Icons.delete_outline, size: 16),
+              icon: Icon(Icons.delete_outline, size: 16, color: c.textMuted),
             ),
         ],
       ),
