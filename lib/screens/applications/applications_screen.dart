@@ -543,16 +543,15 @@ class _ApplicationsScreenState extends ConsumerState<ApplicationsScreen> {
     final apps = ref.read(applicationRepositoryProvider).all();
     final download = apps.isEmpty || _view == _View.quick
         ? null
-        : Tooltip(
-            message: _isFiltered
-                ? 'The applications shown, with these filters'
-                : 'Every application',
-            child: OutlinedButton.icon(
-              key: const ValueKey('applications-excel'),
-              onPressed: () => _download(apps),
-              icon: const Icon(Icons.download_outlined, size: 16),
-              label: Text(phone ? 'Excel' : 'Download Excel'),
-            ),
+        // Small, so the header keeps room for the view switch.
+        : IconButton.outlined(
+            key: const ValueKey('applications-excel'),
+            tooltip: _isFiltered
+                ? 'Download to Excel: the applications shown, with these '
+                      'filters'
+                : 'Download to Excel: every application',
+            onPressed: () => _download(apps),
+            icon: const Icon(Icons.download_outlined, size: 18),
           );
     final actions = Row(
       mainAxisSize: MainAxisSize.min,
