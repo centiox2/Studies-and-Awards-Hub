@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 
 import '../../design/app_theme.dart';
 import '../../state/app_state.dart';
+import '../../widgets/unmeasured.dart';
 
 /// A task's checklist: a progress line, each item with its box (tap the
 /// text to change it, drag the handle to move it, × to remove it), and a
@@ -168,7 +168,7 @@ class _ChecklistEditorState extends State<ChecklistEditor> {
           // Dialogs (the new-task editor) measure their content first; a
           // list can't be measured without building every row, so it
           // answers from its real layout instead.
-          _Unmeasured(
+          Unmeasured(
             child: ReorderableListView.builder(
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
@@ -373,31 +373,4 @@ class _HoverState extends State<_Hover> {
       child: widget.builder(_on),
     );
   }
-}
-
-/// Lets a shrink-wrapped list sit inside a dialog that measures its content
-/// before laying it out: asked for a size it hasn't got, it says nothing
-/// (zero) rather than failing, and its parent's real constraints decide.
-class _Unmeasured extends SingleChildRenderObjectWidget {
-  const _Unmeasured({required super.child});
-
-  @override
-  RenderObject createRenderObject(BuildContext context) => _RenderUnmeasured();
-}
-
-class _RenderUnmeasured extends RenderProxyBox {
-  @override
-  double computeMinIntrinsicWidth(double height) => 0;
-
-  @override
-  double computeMaxIntrinsicWidth(double height) => 0;
-
-  @override
-  double computeMinIntrinsicHeight(double width) => 0;
-
-  @override
-  double computeMaxIntrinsicHeight(double width) => 0;
-
-  @override
-  Size computeDryLayout(BoxConstraints constraints) => constraints.smallest;
 }

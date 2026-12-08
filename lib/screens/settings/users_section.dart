@@ -954,9 +954,9 @@ class _UserDialogState extends ConsumerState<_UserDialog> {
       ),
       const SizedBox(height: 4),
       Text(
-        'My day: their tasks due, students to follow up and to-dos in one '
-        'card. Department: their department’s reports, open and overdue '
-        'tasks and students (needs a department).',
+        'Department: their department’s reports, open and overdue tasks '
+        'and students (needs a department). Everyone has My day and Team '
+        'activity, and chooses what shows with Customise.',
         style: muted,
       ),
     ],
@@ -1190,7 +1190,8 @@ class _UserDialogState extends ConsumerState<_UserDialog> {
 }
 
 /// The Overview cards an admin can give an account, as (id, label).
-const overviewCardChoices = [('myDay', 'My day'), ('department', 'Department')];
+/// (Everyone has My day now; they choose whether it shows.)
+const overviewCardChoices = [('department', 'Department')];
 
 /// The pages an account with [role] can be given, as (AppTab name, label),
 /// in menu order.

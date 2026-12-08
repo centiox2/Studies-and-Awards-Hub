@@ -15,6 +15,7 @@ import '../../repositories/revenue_repository.dart';
 import '../../services/export_actions.dart';
 import '../../services/print_views.dart';
 import '../../services/report_export.dart';
+import '../../services/table_export.dart';
 import '../../state/app_state.dart';
 import '../../state/mobile_navigation.dart';
 import '../../widgets/card_board.dart';
@@ -37,6 +38,7 @@ part 'quick_view.dart';
 part 'report_charts.dart';
 part 'report_trends.dart';
 part 'staff_profile.dart';
+part 'compare_periods.dart';
 part 'daily_summary.dart';
 part 'period_reports.dart';
 part 'trend_outlook.dart';
@@ -53,6 +55,7 @@ enum _View {
   students('Students'),
   revenue('Revenue'),
   trends('Trends'),
+  compare('Compare'),
   aiSummary('AI summary');
 
   const _View(this.label);
@@ -337,6 +340,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
       if (allowed.contains(AppTab.students)) _View.students,
       if (ref.watch(seesRevenueProvider)) _View.revenue,
       _View.trends,
+      _View.compare,
       if (ref.watch(aiSummaryAccessProvider.select(summaryAccessGranted)))
         _View.aiSummary,
     ];
@@ -407,6 +411,17 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
           report: report,
           previous: prior,
           forClients: view == _View.details,
+          onSideBySide: () {
+            final f = DateFormat('yyyy-MM-dd');
+            final (a, b) = (_range, _previousRange);
+            ref
+                .read(uiPrefProvider)
+                .set(
+                  'reports.compare',
+                  [a.$1, a.$2, b.$1, b.$2].map(f.format).join('|'),
+                );
+            setState(() => _view = _View.compare);
+          },
         );
         return ListView(
           padding: EdgeInsets.fromLTRB(pad, 18, pad, 28),
@@ -428,6 +443,11 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                     else if (view == _View.trends)
                       _TrendsView(
                         key: const ValueKey('trends'),
+                        compact: compact,
+                      )
+                    else if (view == _View.compare)
+                      _CompareView(
+                        key: const ValueKey('compare'),
                         compact: compact,
                       )
                     else if (view == _View.applications)
@@ -573,7 +593,11 @@ class _Toolbar extends ConsumerWidget {
     required this.report,
     this.previous,
     this.forClients = true,
+    this.onSideBySide,
   });
+
+  /// Opens Compare with this period and the one it's compared with.
+  final VoidCallback? onSideBySide;
 
   /// The client report: its downloads, last entry and "Edit in tracker".
   /// Applications and Revenue only use the period.
@@ -710,22 +734,33 @@ class _Toolbar extends ConsumerWidget {
           );
     final compare = period == ReportPeriod.year
         ? null
-        : PopupMenuButton<bool>(
+        : PopupMenuButton<int>(
+            key: const ValueKey('reports-compare-menu'),
             tooltip: 'What to compare with',
             position: PopupMenuPosition.under,
-            initialValue: vsLastYear,
-            onSelected: onVsLastYear,
+            initialValue: vsLastYear ? 1 : 0,
+            onSelected: (v) =>
+                v == 2 ? onSideBySide?.call() : onVsLastYear(v == 1),
             itemBuilder: (_) => [
               PopupMenuItem(
                 height: Dt.menuRow,
-                value: false,
+                value: 0,
                 child: Text('Compare with the previous $unit'),
               ),
               PopupMenuItem(
                 height: Dt.menuRow,
-                value: true,
+                value: 1,
                 child: Text('Compare with the same $unit last year'),
               ),
+              if (onSideBySide != null) ...[
+                const PopupMenuDivider(),
+                const PopupMenuItem(
+                  key: ValueKey('reports-side-by-side'),
+                  height: Dt.menuRow,
+                  value: 2,
+                  child: Text('Side by side with any dates…'),
+                ),
+              ],
             ],
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: 8),

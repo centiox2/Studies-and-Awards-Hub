@@ -164,9 +164,8 @@ class _StaffDayMatrixState extends State<_StaffDayMatrix> {
             '${s.name} · ${DateFormat('EEE d MMM').format(d.date)}\n'
             '${c.newClients} new · ${c.existingClients} existing';
       }
-      return Tooltip(
+      return ChartTip(
         message: tip,
-        waitDuration: const Duration(milliseconds: 200),
         child: Container(
           width: wide ? 44 : null,
           height: rowH,

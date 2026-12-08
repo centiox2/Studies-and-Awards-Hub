@@ -30,6 +30,7 @@ import '../reports/reports_screen.dart'
         showDailySummary;
 import '../../widgets/today_reports_panel.dart';
 import 'overview_cards.dart';
+import 'team_activity.dart';
 import '../../widgets/chart_tip.dart';
 
 /// The Overview: the week's clients beside the money that came in, then a
@@ -46,10 +47,19 @@ class DashboardScreen extends ConsumerWidget {
     final revenue = allowed.contains(AppTab.revenue);
     final width = MediaQuery.sizeOf(context).width;
 
-    final week = tracker
+    // The parts above the cards can be hidden too (Customise).
+    final prefs = ref.watch(uiPrefProvider);
+    ref.watch(cardOrderVersionProvider);
+    bool shows(String id) => !boardHidden(prefs, 'overview', id);
+    final extras = [
+      const BoardExtra('top-summary', 'Headline numbers'),
+      if (tracker) const BoardExtra('top-week', 'This week'),
+      if (revenue) const BoardExtra('top-money', 'Money in'),
+    ];
+    final week = tracker && shows('top-week')
         ? const _WeekPanel(key: ValueKey('overview-week'))
         : null;
-    final money = revenue ? const _RevenuePanel() : null;
+    final money = revenue && shows('top-money') ? const _RevenuePanel() : null;
 
     // Two columns on a wide screen, kept about the same height:
     // applications and today, then the client graphs and the AI summary.
@@ -57,9 +67,18 @@ class DashboardScreen extends ConsumerWidget {
     final user = ref.watch(currentUserProvider);
     final given = user?.cards ?? const <String>{};
     final cards = <BoardCard>[
-      // Cards the admin gives to people.
-      if (given.contains('myDay'))
+      // Everyone's own day: tasks due, students to follow up, to-dos.
+      if (user != null)
         const BoardCard('my-day', MyDayPanel(), label: 'My day'),
+      // What changed across the team (what this person may see of it).
+      if (user != null && ref.watch(accountsEnabledProvider))
+        const BoardCard(
+          'team-activity',
+          TeamActivityPanel(),
+          column: 1,
+          label: 'Team activity',
+        ),
+      // Cards the admin gives to people.
       if (given.contains('department'))
         const BoardCard(
           'department',
@@ -161,12 +180,14 @@ class DashboardScreen extends ConsumerWidget {
                   if (cards.isNotEmpty)
                     IconButton(
                       key: const ValueKey('overview-cards'),
-                      tooltip: 'Choose cards',
+                      tooltip: 'Customise the Overview',
                       onPressed: () => showBoardCardPicker(
                         context,
                         ref,
                         boardKey: 'overview',
                         cards: cards,
+                        extras: extras,
+                        maxColumns: 2,
                       ),
                       icon: const Icon(Icons.tune, size: 20),
                     ),
@@ -182,8 +203,10 @@ class DashboardScreen extends ConsumerWidget {
                 ],
               ),
               const SizedBox(height: Dt.s20),
-              const QuickSummary(),
-              const SizedBox(height: Dt.gap),
+              if (shows('top-summary')) ...[
+                const QuickSummary(),
+                const SizedBox(height: Dt.gap),
+              ],
               if (week != null || money != null)
                 LayoutBuilder(
                   builder: (context, box) {
@@ -211,7 +234,8 @@ class DashboardScreen extends ConsumerWidget {
                   },
                 ),
               if (cards.isNotEmpty) ...[
-                const SizedBox(height: Dt.gap),
+                if (week != null || money != null)
+                  const SizedBox(height: Dt.gap),
                 CardBoard(
                   boardKey: 'overview',
                   minColumnWidth: 340,
@@ -728,9 +752,12 @@ class _RevenuePanel extends ConsumerWidget {
                     Expanded(
                       child: InkWell(
                         key: ValueKey('overview-revenue-${d.date.weekday}'),
-                        onTap: () => open(d.date),
+                        // By touch the first tap shows the amount, the
+                        // second opens the day.
+                        onTap: ChartTip.byTouch ? null : () => open(d.date),
                         borderRadius: BorderRadius.circular(Dt.rSm),
                         child: ChartTip(
+                          onTap: ChartTip.byTouch ? () => open(d.date) : null,
                           message:
                               '${DateFormat('EEE d MMM').format(d.date)}: '
                               '${formatMoney(d.totalCents, currency)}',

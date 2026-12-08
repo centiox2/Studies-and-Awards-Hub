@@ -297,6 +297,16 @@ void main() {
 
       await tester.tap(find.byKey(const ValueKey('overview-cards')));
       await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.byKey(const ValueKey('board-show-top-staff')),
+        80,
+        scrollable: find
+            .descendant(
+              of: find.byKey(const ValueKey('board-picker')),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
       await tester.tap(find.byKey(const ValueKey('board-show-top-staff')));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Done'));
@@ -309,7 +319,7 @@ void main() {
 
       await tester.tap(find.byKey(const ValueKey('overview-cards')));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Show all'));
+      await tester.tap(find.byKey(const ValueKey('board-reset')));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Done'));
       await tester.pumpAndSettle();

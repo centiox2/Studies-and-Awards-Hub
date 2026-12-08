@@ -11,6 +11,7 @@ import 'package:intl/intl.dart';
 import '../../design/airtable_tags.dart';
 import '../../design/app_theme.dart';
 import '../../repositories/application_repository.dart';
+import '../../services/table_export.dart';
 import '../../services/airtable_sync_service.dart';
 import '../../services/file_delivery.dart';
 import '../../services/photo_text.dart' show photoDropSupported;
@@ -539,10 +540,25 @@ class _ApplicationsScreenState extends ConsumerState<ApplicationsScreen> {
               ],
             ),
           );
+    final apps = ref.read(applicationRepositoryProvider).all();
+    final download = apps.isEmpty || _view == _View.quick
+        ? null
+        : Tooltip(
+            message: _isFiltered
+                ? 'The applications shown, with these filters'
+                : 'Every application',
+            child: OutlinedButton.icon(
+              key: const ValueKey('applications-excel'),
+              onPressed: () => _download(apps),
+              icon: const Icon(Icons.download_outlined, size: 16),
+              label: Text(phone ? 'Excel' : 'Download Excel'),
+            ),
+          );
     final actions = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
         if (updated != null) Flexible(child: updated),
+        if (download != null) ...[const SizedBox(width: 12), download],
         if (widget.canUpload) ...[const SizedBox(width: 12), _uploadButton()],
       ],
     );
@@ -776,6 +792,103 @@ class _ApplicationsScreenState extends ConsumerState<ApplicationsScreen> {
       _inProgressOnly ||
       _offerOverdueOnly ||
       _search.text.trim().isNotEmpty;
+
+  /// [shown] in the chosen sort ("Stage" keeps the stage order, then by
+  /// name).
+  List<Application> _ordered(List<Application> shown) {
+    final now = DateTime.now();
+    int byDate(DateTime? x, DateTime? y, {bool newest = true}) {
+      if (x == null && y == null) return 0;
+      if (x == null) return 1; // undated last either way
+      if (y == null) return -1;
+      return newest ? y.compareTo(x) : x.compareTo(y);
+    }
+
+    String name(Application a) => a.student.toLowerCase();
+    return [...shown]..sort(
+      (x, y) => switch (_sort) {
+        _AppSort.stage => switch (ApplicationRepository.statusRank(
+          x.status.isEmpty ? 'No status' : x.status,
+        ).compareTo(
+          ApplicationRepository.statusRank(
+            y.status.isEmpty ? 'No status' : y.status,
+          ),
+        )) {
+          0 => name(x).compareTo(name(y)),
+          final r => r,
+        },
+        _AppSort.name => name(x).compareTo(name(y)),
+        _AppSort.appliedNewest => byDate(x.appDate, y.appDate),
+        _AppSort.appliedOldest => byDate(x.appDate, y.appDate, newest: false),
+        _AppSort.updated => byDate(x.updatedAt, y.updatedAt),
+        _AppSort.milestone => byDate(x.lastStep, y.lastStep),
+        _AppSort.offerWait => (y.offerWaitDays(now) ?? -1).compareTo(
+          x.offerWaitDays(now) ?? -1,
+        ),
+      },
+    );
+  }
+
+  /// The filters in words, for the top of a download.
+  List<String> get _filterWords => [
+    if (_status != null) 'Status: $_status',
+    if (_country != null) 'Country: $_country',
+    if (_assignee != null)
+      'Handled by: ${_assignee == _noAssignee ? 'nobody' : _assignee}',
+    if (_rto != null) 'School: $_rto',
+    if (_inProgressOnly) 'In progress only',
+    if (_offerOverdueOnly) 'Offer overdue only',
+    if (_search.text.trim().isNotEmpty) 'Search: ${_search.text.trim()}',
+  ];
+
+  /// The applications on screen (with the filters applied), as Excel.
+  Future<void> _download(List<Application> apps) async {
+    final shown = _ordered(_filter(apps));
+    final now = DateTime.now();
+    await saveTableAsExcel(
+      context,
+      ExportTable(
+        title: _isFiltered
+            ? 'Applications · ${shown.length} of ${apps.length}'
+            : 'Applications · all ${apps.length}',
+        filters: _filterWords,
+        sheet: 'Applications',
+        headers: const [
+          'Student',
+          'School',
+          'Country',
+          'Status',
+          'Handled by',
+          'Documents',
+          'Applied',
+          'Offer',
+          'COE',
+          'Days waiting for offer',
+          'To do',
+          'Follow-up',
+        ],
+        rows: [
+          for (final a in shown)
+            [
+              a.student,
+              a.rto,
+              a.country,
+              a.status,
+              a.assignee,
+              a.docDate,
+              a.appDate,
+              a.offerDate,
+              a.coeDate,
+              a.offerWaitDays(now),
+              a.todo,
+              a.followUp,
+            ],
+        ],
+        widths: const {0: 28, 1: 28, 2: 14, 3: 24, 4: 18, 10: 36, 11: 36},
+      ),
+      fileBase: 'applications',
+    );
+  }
 
   /// The applications the filters let through.
   List<Application> _filter(List<Application> apps) {
@@ -1088,7 +1201,6 @@ class _ApplicationsScreenState extends ConsumerState<ApplicationsScreen> {
   ) {
     final theme = Theme.of(context);
     final muted = Dt.textMuted(theme);
-    final now = DateTime.now();
     final shown = _filter(apps);
     final groups = <String, List<Application>>{};
     for (final a in shown) {
@@ -1103,29 +1215,7 @@ class _ApplicationsScreenState extends ConsumerState<ApplicationsScreen> {
                 .compareTo(ApplicationRepository.statusRank(b)),
       );
     // Any sort but "Stage" shows one flat list (each row with its status).
-    int byDate(DateTime? x, DateTime? y, {bool newest = true}) {
-      if (x == null && y == null) return 0;
-      if (x == null) return 1; // undated last either way
-      if (y == null) return -1;
-      return newest ? y.compareTo(x) : x.compareTo(y);
-    }
-
-    final flat = [...shown]
-      ..sort(
-        (x, y) => switch (_sort) {
-          _AppSort.stage => 0,
-          _AppSort.name => x.student.toLowerCase().compareTo(
-            y.student.toLowerCase(),
-          ),
-          _AppSort.appliedNewest => byDate(x.appDate, y.appDate),
-          _AppSort.appliedOldest => byDate(x.appDate, y.appDate, newest: false),
-          _AppSort.updated => byDate(x.updatedAt, y.updatedAt),
-          _AppSort.milestone => byDate(x.lastStep, y.lastStep),
-          _AppSort.offerWait => (y.offerWaitDays(now) ?? -1).compareTo(
-            x.offerWaitDays(now) ?? -1,
-          ),
-        },
-      );
+    final flat = _ordered(shown);
 
     final filtered = _isFiltered;
     return [
