@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../design/app_theme.dart';
 import 'motion.dart';
+import 'unmeasured.dart';
 import '../state/app_state.dart';
 
 /// One card on a [CardBoard].
@@ -30,73 +31,305 @@ Set<String> hiddenBoardCards(UiPrefs prefs, String boardKey) {
   return raw == null || raw.isEmpty ? {} : raw.split('').toSet();
 }
 
-/// Lists a board's cards with a switch each, to choose which show.
+/// Something on a page above its board that can be hidden like a card
+/// ("Headline numbers", "This week").
+class BoardExtra {
+  const BoardExtra(this.id, this.label);
+  final String id;
+  final String label;
+}
+
+/// Whether [id] (a card or a [BoardExtra]) is hidden on [boardKey].
+bool boardHidden(UiPrefs prefs, String boardKey, String id) =>
+    hiddenBoardCards(prefs, boardKey).contains(id);
+
+/// The saved layout key for [cols] columns.
+String _layoutPref(String boardKey, int cols) =>
+    '${CardBoard.prefPrefix}$boardKey.$cols';
+
+/// The default columns read across, as one list.
+List<String> _rowOrder(List<BoardCard> cards, int maxColumns) {
+  final byCol = List.generate(maxColumns, (_) => <String>[]);
+  for (final c in cards) {
+    byCol[c.column.clamp(0, maxColumns - 1)].add(c.id);
+  }
+  final out = <String>[];
+  for (var row = 0; ; row++) {
+    var any = false;
+    for (final col in byCol) {
+      if (row < col.length) {
+        out.add(col[row]);
+        any = true;
+      }
+    }
+    if (!any) break;
+  }
+  return out;
+}
+
+/// Where each of [cards] sits with [cols] columns: each column's ids, top
+/// to bottom. A saved layout first; then cards not in it in their own
+/// column (or, with fewer columns than the most and nothing saved, the
+/// default order dealt across so the columns stay balanced).
+List<List<String>> boardLayout(
+  UiPrefs prefs,
+  String boardKey,
+  List<BoardCard> cards,
+  int cols,
+  int maxColumns,
+) {
+  final ids = [for (final c in cards) c.id];
+  final columns = List.generate(cols, (_) => <String>[]);
+  final raw = prefs.get(_layoutPref(boardKey, cols));
+  if (cols < maxColumns && (raw == null || raw.isEmpty)) {
+    for (final (index, id) in _rowOrder(cards, maxColumns).indexed) {
+      columns[index % cols].add(id);
+    }
+    return columns;
+  }
+  final placed = <String>{};
+  if (raw != null && raw.isNotEmpty) {
+    for (final (i, col) in raw.split('\u0002').indexed) {
+      if (i >= cols) break;
+      for (final id in col.split('\u0001')) {
+        if (ids.contains(id) && placed.add(id)) columns[i].add(id);
+      }
+    }
+  }
+  for (final card in cards) {
+    if (placed.contains(card.id)) continue;
+    final col = cols == 1 ? 0 : card.column.clamp(0, cols - 1);
+    columns[col].add(card.id);
+  }
+  return columns;
+}
+
+void saveBoardLayout(
+  UiPrefs prefs,
+  String boardKey,
+  int cols,
+  List<List<String>> layout,
+) => prefs.set(
+  _layoutPref(boardKey, cols),
+  [for (final c in layout) c.join('\u0001')].join('\u0002'),
+);
+
+/// The cards in reading order: the one-column order (a phone's).
+List<String> boardOrder(
+  UiPrefs prefs,
+  String boardKey,
+  List<BoardCard> cards,
+  int maxColumns,
+) => boardLayout(prefs, boardKey, cards, 1, maxColumns).first;
+
+/// Puts the cards in [order] for every number of columns: one column
+/// takes it as it is; wider layouts keep each card in its column and order
+/// each column by it.
+void setBoardOrder(
+  UiPrefs prefs,
+  String boardKey,
+  List<BoardCard> cards,
+  int maxColumns,
+  List<String> order,
+) {
+  final rank = {for (final (i, id) in order.indexed) id: i};
+  int at(String id) => rank[id] ?? order.length;
+  for (var cols = 1; cols <= maxColumns; cols++) {
+    final layout = cols == 1
+        ? [
+            [...order],
+          ]
+        : [
+            for (final col in boardLayout(
+              prefs,
+              boardKey,
+              cards,
+              cols,
+              maxColumns,
+            ))
+              [...col]..sort((a, b) => at(a).compareTo(at(b))),
+          ];
+    saveBoardLayout(prefs, boardKey, cols, layout);
+  }
+}
+
+/// Choose what a board shows and in what order: a switch for each card
+/// (and for [extras], the parts above the board), cards dragged by their
+/// handle to reorder, and "Reset" for the starting layout.
 Future<void> showBoardCardPicker(
   BuildContext context,
   WidgetRef ref, {
   required String boardKey,
   required List<BoardCard> cards,
+  List<BoardExtra> extras = const [],
+  int maxColumns = 3,
 }) {
   final prefs = ref.read(uiPrefProvider);
   final named = [
     for (final c in cards)
       if (c.label != null) c,
   ];
+  final byId = {for (final c in named) c.id: c};
+  List<String> readOrder() => [
+    for (final id in boardOrder(prefs, boardKey, cards, maxColumns))
+      if (byId.containsKey(id)) id,
+  ];
   var hidden = hiddenBoardCards(prefs, boardKey);
-  void save(Set<String> next) {
+  var order = readOrder();
+  void bump() => ref.read(cardOrderVersionProvider.notifier).bump();
+  void saveHidden(Set<String> next) {
     hidden = next;
-    prefs.set('${CardBoard.prefPrefix}$boardKey.hidden', next.join(''));
-    ref.read(cardOrderVersionProvider.notifier).bump();
+    prefs.set('${CardBoard.prefPrefix}$boardKey.hidden', next.join('\u0001'));
+    bump();
   }
 
   return showAppDialog<void>(
     context: context,
     builder: (context) => StatefulBuilder(
-      builder: (context, setState) => AlertDialog(
-        title: const Text('Cards'),
-        content: SizedBox(
-          width: 380,
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  'Choose which cards show. Press and hold a card to move it.',
-                  style: Theme.of(context).textTheme.bodySmall
-                      ?.copyWith(color: context.clarity.textMuted),
+      builder: (context, setState) {
+        final theme = Theme.of(context);
+        final c = context.clarity;
+        final muted = theme.textTheme.bodySmall?.copyWith(color: c.textMuted);
+        Widget toggle(String id, String label, {Widget? leading}) => Row(
+          key: ValueKey('board-row-$id'),
+          children: [
+            ?leading,
+            Expanded(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: hidden.contains(id) ? c.textMuted : null,
                 ),
-                const SizedBox(height: 8),
-                for (final card in named)
-                  SwitchListTile(
-                    key: ValueKey('board-show-${card.id}'),
-                    contentPadding: EdgeInsets.zero,
-                    dense: true,
-                    title: Text(card.label!),
-                    value: !hidden.contains(card.id),
-                    onChanged: (show) => setState(
-                      () => save(
-                        show
-                            ? ({...hidden}..remove(card.id))
-                            : {...hidden, card.id},
-                      ),
+              ),
+            ),
+            Switch(
+              key: ValueKey('board-show-$id'),
+              value: !hidden.contains(id),
+              onChanged: (show) => setState(
+                () => saveHidden(
+                  show ? ({...hidden}..remove(id)) : {...hidden, id},
+                ),
+              ),
+            ),
+          ],
+        );
+        final screen = MediaQuery.sizeOf(context);
+        return AlertDialog(
+          key: const ValueKey('board-picker'),
+          title: const Text('Customise'),
+          contentPadding: const EdgeInsets.fromLTRB(24, 12, 16, 0),
+          content: SizedBox(
+            width: 420,
+            height: (screen.height * 0.62).clamp(240.0, 620.0),
+            child: Unmeasured(
+              child: CustomScrollView(
+                slivers: [
+                  SliverToBoxAdapter(
+                    child: Text(
+                      'Switch parts on or off, and drag a card by its handle '
+                      'to change the order. On the page, press and hold a '
+                      'card to move it to the other column.',
+                      style: muted,
                     ),
                   ),
-              ],
+                  if (extras.isNotEmpty) ...[
+                    const SliverToBoxAdapter(
+                      child: _PickerHeading('At the top'),
+                    ),
+                    SliverList.list(
+                      children: [
+                        for (final e in extras)
+                          Padding(
+                            padding: const EdgeInsets.only(left: 40),
+                            child: toggle(e.id, e.label),
+                          ),
+                      ],
+                    ),
+                  ],
+                  const SliverToBoxAdapter(child: _PickerHeading('Cards')),
+                  SliverReorderableList(
+                    itemCount: order.length,
+                    onReorderItem: (from, to) => setState(() {
+                      order.insert(to, order.removeAt(from));
+                      setBoardOrder(prefs, boardKey, cards, maxColumns, order);
+                      bump();
+                    }),
+                    proxyDecorator: (child, _, _) => Material(
+                      elevation: 6,
+                      color: c.surfaceRaised,
+                      borderRadius: BorderRadius.circular(Dt.rSm),
+                      child: child,
+                    ),
+                    itemBuilder: (context, i) {
+                      final id = order[i];
+                      return KeyedSubtree(
+                        key: ValueKey('board-order-$id'),
+                        child: toggle(
+                          id,
+                          byId[id]!.label!,
+                          leading: ReorderableDragStartListener(
+                            index: i,
+                            child: MouseRegion(
+                              cursor: SystemMouseCursors.grab,
+                              child: SizedBox(
+                                key: ValueKey('board-handle-$id'),
+                                width: 40,
+                                height: 44,
+                                child: Icon(
+                                  Icons.drag_indicator,
+                                  size: 20,
+                                  color: c.textMuted,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                  const SliverToBoxAdapter(child: SizedBox(height: 8)),
+                ],
+              ),
             ),
           ),
-        ),
-        actions: [
-          if (hidden.isNotEmpty)
+          actions: [
             TextButton(
-              onPressed: () => setState(() => save({})),
-              child: const Text('Show all'),
+              key: const ValueKey('board-reset'),
+              onPressed: () => setState(() {
+                prefs.clearPrefix('${CardBoard.prefPrefix}$boardKey.');
+                hidden = {};
+                order = readOrder();
+                bump();
+              }),
+              child: const Text('Reset'),
             ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Done'),
-          ),
-        ],
+            FilledButton(
+              key: const ValueKey('board-done'),
+              onPressed: () => Navigator.of(context).pop(),
+              child: const Text('Done'),
+            ),
+          ],
+        );
+      },
+    ),
+  );
+}
+
+class _PickerHeading extends StatelessWidget {
+  const _PickerHeading(this.text);
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: 16, bottom: 4),
+    child: Text(
+      text.toUpperCase(),
+      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+        color: context.clarity.textMuted,
+        letterSpacing: 0.8,
+        fontWeight: FontWeight.w600,
       ),
     ),
   );
@@ -136,8 +369,6 @@ class CardBoard extends ConsumerStatefulWidget {
 class _CardBoardState extends ConsumerState<CardBoard> {
   bool _dragging = false;
 
-  String _pref(int cols) => '${CardBoard.prefPrefix}${widget.boardKey}.$cols';
-
   /// The cards not hidden on this device.
   List<BoardCard> get _shown {
     final hidden = hiddenBoardCards(ref.read(uiPrefProvider), widget.boardKey);
@@ -148,65 +379,16 @@ class _CardBoardState extends ConsumerState<CardBoard> {
   }
 
   /// The saved layout: each column's card ids, top to bottom.
-  List<List<String>> _layout(int cols) {
-    final ids = [for (final c in _shown) c.id];
-    final columns = List.generate(cols, (_) => <String>[]);
-    final raw = ref.read(uiPrefProvider).get(_pref(cols));
-    if (cols < widget.maxColumns && (raw == null || raw.isEmpty)) {
-      // Read across the full layout to keep the default order balanced as
-      // the number of visible columns changes.
-      for (final (index, id) in _rowOrder().indexed) {
-        columns[index % cols].add(id);
-      }
-      return columns;
-    }
-    final placed = <String>{};
-    if (raw != null && raw.isNotEmpty) {
-      for (final (i, col) in raw.split('\u0002').indexed) {
-        if (i >= cols) break;
-        for (final id in col.split('\u0001')) {
-          if (ids.contains(id) && placed.add(id)) columns[i].add(id);
-        }
-      }
-    }
-    // Cards not placed yet (new ones, or nothing saved): their own column.
-    for (final card in _shown) {
-      if (placed.contains(card.id)) continue;
-      final col = cols == 1 ? 0 : card.column.clamp(0, cols - 1);
-      columns[col].add(card.id);
-    }
-    return columns;
-  }
+  List<List<String>> _layout(int cols) => boardLayout(
+    ref.read(uiPrefProvider),
+    widget.boardKey,
+    _shown,
+    cols,
+    widget.maxColumns,
+  );
 
-  /// The default columns read across, for one column.
-  List<String> _rowOrder() {
-    final cols = widget.maxColumns;
-    final byCol = List.generate(cols, (_) => <String>[]);
-    for (final c in _shown) {
-      byCol[c.column.clamp(0, cols - 1)].add(c.id);
-    }
-    final out = <String>[];
-    for (var row = 0; ; row++) {
-      var any = false;
-      for (final col in byCol) {
-        if (row < col.length) {
-          out.add(col[row]);
-          any = true;
-        }
-      }
-      if (!any) break;
-    }
-    return out;
-  }
-
-  void _save(int cols, List<List<String>> layout) {
-    ref
-        .read(uiPrefProvider)
-        .set(
-          _pref(cols),
-          [for (final c in layout) c.join('\u0001')].join('\u0002'),
-        );
-  }
+  void _save(int cols, List<List<String>> layout) =>
+      saveBoardLayout(ref.read(uiPrefProvider), widget.boardKey, cols, layout);
 
   /// Puts [id] into column [col] before [before] (null: at the bottom).
   void _move(int cols, String id, int col, String? before) {

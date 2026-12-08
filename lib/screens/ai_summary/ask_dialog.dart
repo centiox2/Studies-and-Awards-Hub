@@ -6,8 +6,10 @@ import '../../design/app_theme.dart';
 import '../../services/ai_summary_service.dart';
 import '../../widgets/motion.dart';
 
-/// AI summary › Ask (admins and managers): a question about today's
-/// figures, answered by Gemini on the server from totals and counts only.
+/// AI summary › Ask (admins and managers): a question about the figures
+/// (today, this and last week, month and year, per person), answered by
+/// Gemini on the server. People reach Gemini only as codes; their names
+/// are put back in the answer by the database.
 /// The page shows the button only to admins and managers, once the server
 /// says asking is switched on.
 class AiAskButton extends StatelessWidget {
@@ -26,6 +28,14 @@ class AiAskButton extends StatelessWidget {
     );
   }
 }
+
+/// Questions to start from (tap one to put it in the box).
+const askSuggestions = [
+  'Who saw the most new clients this month?',
+  'How do this month’s clients compare with last month’s?',
+  'Who has the most open applications waiting for a COE?',
+  'How many offers and COEs came in this year?',
+];
 
 class AiAskDialog extends ConsumerStatefulWidget {
   const AiAskDialog({super.key});
@@ -97,11 +107,31 @@ class _AiAskDialogState extends ConsumerState<AiAskDialog> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
-                'Answers come from today’s totals and counts: clients, '
-                'applications, Daily reports, Student tracker, and revenue '
-                'for admins and directors. No names are used, so ask about '
-                'numbers, not people.',
+                'Answers come from the figures: clients per person for '
+                'this and last week, month and year; applications, offers '
+                'and COEs; Daily reports; Student tracker; and revenue for '
+                'admins and directors. Gemini sees people only as codes, '
+                'never their names.',
                 style: muted,
+              ),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  for (final (i, s) in askSuggestions.indexed)
+                    ActionChip(
+                      key: ValueKey('ai-ask-suggestion-$i'),
+                      label: Text(s),
+                      visualDensity: VisualDensity.compact,
+                      onPressed: canSend
+                          ? () => setState(() {
+                              _question.text = s;
+                              _error = null;
+                            })
+                          : null,
+                    ),
+                ],
               ),
               const SizedBox(height: 12),
               TextField(
@@ -115,8 +145,7 @@ class _AiAskDialogState extends ConsumerState<AiAskDialog> {
                 onSubmitted: (_) => canSend ? _send() : null,
                 decoration: InputDecoration(
                   labelText: 'Your question',
-                  hintText:
-                      'e.g. How many students have had no note in 30 days?',
+                  hintText: 'e.g. Who saw the most clients last week?',
                   errorText: _error,
                   helperText: left == 0
                       ? 'You’ve asked $limit questions today.'

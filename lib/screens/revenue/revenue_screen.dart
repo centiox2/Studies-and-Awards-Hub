@@ -14,8 +14,10 @@ import '../../widgets/clarity.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/panels.dart';
 import '../../widgets/chart_tip.dart';
+import '../../state/mobile_navigation.dart' show availableAppTabsProvider;
 import 'revenue_all.dart';
 import 'revenue_insights.dart';
+import 'pipeline_forecast.dart';
 import 'scan_payments.dart';
 import '../../widgets/app_select.dart';
 
@@ -217,6 +219,12 @@ class _RevenueScreenState extends ConsumerState<RevenueScreen> {
                       viewSwitch,
                       const SizedBox(height: 12),
                       RevenueInsights(phone: phone),
+                      if (ref
+                          .watch(availableAppTabsProvider)
+                          .contains(AppTab.applications)) ...[
+                        const SizedBox(height: Dt.gap),
+                        PipelineForecastPanel(phone: phone),
+                      ],
                     ],
                   ),
                 ),
@@ -1305,6 +1313,8 @@ class _WeekBars extends StatelessWidget {
                   vertical: 7,
                 ),
                 child: ChartTip(
+                  // The row shows the amount; a tap opens the day.
+                  tapToShow: false,
                   message: d.entries == 0
                       ? '${DateFormat('EEEE d MMM').format(d.date)}: nothing'
                       : '${DateFormat('EEEE d MMM').format(d.date)}: '

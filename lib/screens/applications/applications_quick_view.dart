@@ -779,6 +779,8 @@ class ApplicationsQuickView extends ConsumerWidget {
                 key: ValueKey('stage-$s'),
                 onTap: () => onShowAll(status: s),
                 child: ChartTip(
+                  // The row shows the count; a tap lists them.
+                  tapToShow: false,
                   message:
                       '$s: ${stageCounts[s]} in progress '
                       '(${(stageCounts[s]! * 100 / inProgress.length).round()}%)',

@@ -132,6 +132,32 @@ String _due(DateTime? due, DateTime today) {
   return DateFormat('d MMM').format(d);
 }
 
+/// "3:30 pm", "5 pm".
+String _clock(DateTime t) =>
+    DateFormat(t.minute == 0 ? 'h a' : 'h:mm a').format(t).toLowerCase();
+
+/// A task's due time on My day: "Overdue", "Due 3 pm" (today, with a time
+/// set), "Today", or its date.
+String myDayTaskDue(ActivityReport t, DateTime now) {
+  final at = t.dueAt;
+  if (at == null) return '';
+  final today = DateUtils.dateOnly(now);
+  final day = DateUtils.dateOnly(at);
+  if (day.isBefore(today) || (t.dueMinute != null && at.isBefore(now))) {
+    return 'Overdue';
+  }
+  if (day == today) return t.dueMinute == null ? 'Today' : 'Due ${_clock(at)}';
+  return DateFormat('d MMM').format(day);
+}
+
+/// A to-do's due time on My day: "Overdue", "Due 3 pm", or none.
+String? myDayTodoDue(TodoItem t) {
+  if (t.overdue) return 'Overdue';
+  final due = t.due;
+  if (due == null || !t.dueTime) return null;
+  return DateUtils.isSameDay(due, DateTime.now()) ? 'Due ${_clock(due)}' : null;
+}
+
 /// Up to [shown] of [items], then "+ N more".
 List<Widget> _some<T>(
   BuildContext context,
@@ -152,7 +178,7 @@ List<Widget> _some<T>(
     ),
 ];
 
-/// "My day" (the admin gives it to people): the person's tasks due, their
+/// "My day" (on everyone's Overview, hidden from Cards): the person's tasks due, their
 /// students who need a follow-up, and their to-dos for today.
 class MyDayPanel extends ConsumerWidget {
   const MyDayPanel({super.key});
@@ -164,13 +190,15 @@ class MyDayPanel extends ConsumerWidget {
     void go(AppTab tab) => ref.read(appActionsProvider).selectTab(tab);
 
     final start = ref.watch(reportStartProvider);
+    final now = DateTime.now();
+    // Due today or before, soonest first (overdue at the top).
     final tasks = [
       for (final t in start?.tasks ?? const <ActivityReport>[])
         if (t.isOpen &&
             t.dueDate != null &&
             !DateUtils.dateOnly(t.dueDate!).isAfter(today))
           t,
-    ]..sort((a, b) => a.dueDate!.compareTo(b.dueDate!));
+    ]..sort((a, b) => a.dueAt!.compareTo(b.dueAt!));
 
     final showStudents = allowed.contains(AppTab.students);
     if (showStudents) ref.watch(overviewStudentsProvider);
@@ -209,8 +237,8 @@ class MyDayPanel extends ConsumerWidget {
           tasks,
           (t) => _Line(
             title: t.description,
-            detail: _due(t.dueDate, today),
-            warn: DateUtils.dateOnly(t.dueDate!).isBefore(today),
+            detail: myDayTaskDue(t, now),
+            warn: myDayTaskDue(t, now) == 'Overdue',
             onTap: () =>
                 showReportDetails(context, meta: start.meta, report: t),
           ),
@@ -245,7 +273,7 @@ class MyDayPanel extends ConsumerWidget {
           todos,
           (t) => _Line(
             title: t.title,
-            detail: t.overdue ? 'Overdue' : null,
+            detail: myDayTodoDue(t),
             warn: t.overdue,
             onTap: () => go(AppTab.todo),
           ),
@@ -254,9 +282,21 @@ class MyDayPanel extends ConsumerWidget {
       );
     }
 
+    final total = tasks.length + students.length + todos.length;
+    final late =
+        tasks.where((t) => myDayTaskDue(t, now) == 'Overdue').length +
+        todos.where((t) => t.overdue).length;
     return AppPanel(
       key: const ValueKey('overview-my-day'),
       title: 'My day',
+      icon: Icons.wb_sunny_outlined,
+      trailing: sections.isEmpty
+          ? null
+          : total == 0
+          ? 'All clear'
+          : late > 0
+          ? '$total to do · $late overdue'
+          : '$total to do',
       compactHeader: true,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(20, 4, 20, 14),

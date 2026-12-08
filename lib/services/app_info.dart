@@ -7,7 +7,7 @@ import 'package:flutter/foundation.dart'
 /// pubspec.yaml (a test checks), so Settings, the "What's new" window and
 /// the installers all say the same.
 abstract final class AppInfo {
-  static const version = '3.5.0';
+  static const version = '3.6.0';
 
   /// Show "What's new" after an update (the real app only; tests leave it
   /// off so it never covers the screen under test).
@@ -39,6 +39,16 @@ abstract final class AppInfo {
 
   /// Newest first.
   static const releases = <Release>[
+    Release('3.6.0', 'December 2026', [
+      'Overview: choose which cards show and put them in your order (Customise). The headline numbers at the top can be hidden too.',
+      'A new My day card: your tasks due today with their times, what’s overdue, and your to-dos.',
+      'A new Team activity card: what changed across the team today (tasks, client numbers, applications, students and, for managers, payments). Filter by kind, look back up to a week, and tap a line to open it.',
+      'Reports › Compare: put any two periods side by side (this month and last, this year and last, or your own dates), with the change for each figure and per person. Download it to Excel.',
+      'Revenue › Insights: a forecast from the open applications. Each one’s chance of a COE and the usual wait come from your last two years, and the money per COE from the last twelve months (or set your own).',
+      'Download the applications table to Excel with the sort and filters you have on; the filters are written at the top of the sheet.',
+      'On phones and tablets, tap a bar or a cell on a chart to see its exact numbers; tap again to open it.',
+      'Ask AI answers questions about people too (“Who saw the most new clients this month?”), with suggestions to start from. The figures go to the AI with codes in place of people’s names.',
+    ]),
     Release('3.5.0', 'December 2026', [
       'Student tracker: change a student from the app and it’s saved in Airtable. Add a dated note (today’s date and your name go in front, at the top of their notes), change the status, or set and clear a step’s date. Managers also change the contact person. (The app’s Airtable token needs write access.)',
       'A student’s steps show as a timeline: each date in order, how long after the one before, and the next step marked.',

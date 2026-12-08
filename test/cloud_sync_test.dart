@@ -48,6 +48,9 @@ class FakeCloud implements CloudApi {
   /// Every change applied, as live updates other devices would receive.
   final emitted = <CloudChange>[];
 
+  /// What team_activity answers with.
+  final teamEvents = <Map<String, Object?>>[];
+
   void _online() {
     // What a lost connection looks like to the app.
     if (offline) throw const SocketException('offline');
@@ -1694,6 +1697,8 @@ class FakeCloud implements CloudApi {
           (a, b) => (a['position'] as int).compareTo(b['position'] as int),
         );
         return null;
+      case 'team_activity':
+        return {'day': p['p_day'], 'events': teamEvents};
     }
     throw CloudException('needs_update');
   }
@@ -2675,7 +2680,7 @@ void main() {
     container.dispose();
   });
 
-  testWidgets('accounts: the admin gives someone the My day card', (
+  testWidgets('accounts: the admin gives someone the Department card', (
     tester,
   ) async {
     cloud.addUser('admin', 'admin-pass-1', role: UserRole.admin, name: 'Admin');
@@ -2694,13 +2699,15 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Edit'));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.byKey(const ValueKey('card-myDay')));
-    await tester.tap(find.byKey(const ValueKey('card-myDay')));
+    // Everyone has My day now: it isn't offered.
+    expect(find.byKey(const ValueKey('card-myDay')), findsNothing);
+    await tester.ensureVisible(find.byKey(const ValueKey('card-department')));
+    await tester.tap(find.byKey(const ValueKey('card-department')));
     await tester.pump();
     await tester.tap(find.byKey(const ValueKey('user-save')));
     await settle(tester);
-    expect(cloud.users[joy.id]!.cards, {'myDay'});
-    expect(find.textContaining('My day card'), findsOneWidget);
+    expect(cloud.users[joy.id]!.cards, {'department'});
+    expect(find.textContaining('Department card'), findsOneWidget);
     container.dispose();
   });
 

@@ -162,3 +162,39 @@ Deno.test("validateAnswer trims and drops unusable basis items", () => {
   assert(JSON.stringify(clean.basis) === '["a","c"]');
   assert(!("extra" in clean));
 });
+
+Deno.test("people reach Gemini only as codes, with their counts", () => {
+  const clean = askFigures({
+    ...figures,
+    people_facts: {
+      people: { P1: "Private Name" },
+      periods: {
+        this_month: {
+          from: "2026-12-01",
+          to: "2026-12-06",
+          clients_new: 14,
+          revenue_amount: 1200,
+          note: "Private Note",
+        },
+        next_month: { from: "2027-01-01", to: "2027-01-31", clients_new: 1 },
+      },
+      clients_by_person: [
+        { person: "P1", this_month_new: 5, name: "Private Name" },
+        { person: "Private Name", this_month_new: 9 },
+      ],
+      applications_by_person: [{ person: "P2", open: 4, student: "Private" }],
+    },
+  }) as Record<string, Record<string, unknown>>;
+  const input = JSON.stringify(clean);
+  assert(!input.includes("Private"), input);
+  assert(!input.includes("next_month"), input);
+  const people = clean.people_and_periods as Record<string, unknown>;
+  const rows = people.clients_by_person as Record<string, unknown>[];
+  assert(rows.length === 1 && rows[0].person === "P1");
+  assert(rows[0].this_month_new === 5);
+  const month = (people.periods as Record<string, Record<string, unknown>>)
+    .this_month;
+  assert(month.clients_new === 14 && month.revenue_amount === 1200);
+  const apps = people.applications_by_person as Record<string, unknown>[];
+  assert(apps[0].person === "P2" && apps[0].open === 4);
+});
