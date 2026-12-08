@@ -83,19 +83,19 @@ class StudentsQuickView extends StatelessWidget {
       today: today,
     );
 
-    // Steps reached: each date column's dates this week and this month.
+    // Steps reached: each date column's dates this week and this month
+    // (as day numbers: quick over hundreds of students).
     final steps = <(String, int, int)>[];
+    final weekK = dayKey(weekAgo), monthK = dayKey(monthStart);
+    final lastK = dayKey(today.add(const Duration(days: 1)));
     for (final col in data.columns) {
       if (!col.isDate) continue;
       var week = 0, month = 0;
       for (final s in students) {
-        final d = s.date(col.name);
-        if (d == null || d.isAfter(today.add(const Duration(days: 1)))) {
-          continue;
-        }
-        final dd = DateTime(d.year, d.month, d.day);
-        if (!dd.isBefore(weekAgo)) week++;
-        if (!dd.isBefore(monthStart)) month++;
+        final k = s.day(col.name);
+        if (k == null || k > lastK) continue;
+        if (k >= weekK) week++;
+        if (k >= monthK) month++;
       }
       if (month > 0 || week > 0) steps.add((col.name, week, month));
     }
@@ -643,16 +643,22 @@ class StudentsQuickView extends StatelessWidget {
       for (final col in data.columns)
         if (col.isDate) col.name,
     ];
+    // One pass over the students' dates, not one per month and column.
     final perMonth = [
-      for (final m in months)
-        {
-          for (final name in dateColumns)
-            name: students.where((s) {
-              final d = s.date(name);
-              return d != null && d.year == m.year && d.month == m.month;
-            }).length,
-        },
+      for (final _ in months) {for (final name in dateColumns) name: 0},
     ];
+    for (final s in students) {
+      for (final name in dateColumns) {
+        final k = s.day(name);
+        if (k == null) continue;
+        final i =
+            (k ~/ 10000 - months.first.year) * 12 +
+            k ~/ 100 % 100 -
+            months.first.month;
+        if (i < 0 || i >= months.length) continue;
+        perMonth[i][name] = perMonth[i][name]! + 1;
+      }
+    }
     final usedColumns = [
       for (final name in dateColumns)
         if (perMonth.any((m) => m[name]! > 0)) name,
