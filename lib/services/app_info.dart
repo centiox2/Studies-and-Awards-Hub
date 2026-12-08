@@ -7,7 +7,7 @@ import 'package:flutter/foundation.dart'
 /// pubspec.yaml (a test checks), so Settings, the "What's new" window and
 /// the installers all say the same.
 abstract final class AppInfo {
-  static const version = '3.3.2';
+  static const version = '3.4.0';
 
   /// Show "What's new" after an update (the real app only; tests leave it
   /// off so it never covers the screen under test).
@@ -39,6 +39,17 @@ abstract final class AppInfo {
 
   /// Newest first.
   static const releases = <Release>[
+    Release('3.4.0', 'December 2026', [
+      'Tasks: add a checklist to any task, from the start or later. Tick items off, drag them into order, and paste several lines to add several at once. Cards show how many are done.',
+      'Waiting on someone: a new status beside Blocked, with who or what you’re waiting for. Waiting work gets no due reminders.',
+      'Snooze a task until tomorrow, next Monday, in a week or a day you pick. It leaves the board until then; Snoozed at the bottom lists what’s resting, with Wake to bring it back.',
+      'Drag cards up and down within a column to put them in your own order.',
+      'Choose several cards at once (Select above the board) to send, change status, pin, snooze or delete them together. On the Team board, approve, reassign, pin or delete several at once.',
+      'Type @ in a task’s details or a comment for a list of people to tell; @names are highlighted everywhere in the app.',
+      'Preview pictures, PDFs and text files attached to a task without leaving the app, and drop files onto a task to attach them (Windows).',
+      'Reporting: a week summary for managers, per person: tasks given, sent, sent on time, approved, returned and late, with the late ones listed.',
+      'Ctrl K also runs commands: new task, assign a task, my board, team board, week summary, add a to-do, switch theme. Type > to see only commands.',
+    ]),
     Release('3.3.2', 'December 2026', [
       'Student tracker: on tablets the list lines up again, each student a full-width row.',
       'Reports: in Clients by staff, a share of 10% or more stays on one line.',
