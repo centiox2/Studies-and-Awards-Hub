@@ -7,7 +7,7 @@ import 'package:flutter/foundation.dart'
 /// pubspec.yaml (a test checks), so Settings, the "What's new" window and
 /// the installers all say the same.
 abstract final class AppInfo {
-  static const version = '3.4.0';
+  static const version = '3.5.0';
 
   /// Show "What's new" after an update (the real app only; tests leave it
   /// off so it never covers the screen under test).
@@ -39,6 +39,16 @@ abstract final class AppInfo {
 
   /// Newest first.
   static const releases = <Release>[
+    Release('3.5.0', 'December 2026', [
+      'Student tracker: change a student from the app and it’s saved in Airtable. Add a dated note (today’s date and your name go in front, at the top of their notes), change the status, or set and clear a step’s date. Managers also change the contact person. (The app’s Airtable token needs write access.)',
+      'A student’s steps show as a timeline: each date in order, how long after the one before, and the next step marked.',
+      'Follow-ups go by the newest date anywhere in a student’s notes, not only the first line. Each morning, contact people get one notification about their students with no dated note in 30 days (Settings → Notifications to switch it off).',
+      'Save the filters you use as a view, and get them back with one tap.',
+      'Managers: choose several students (Select) to give them a new contact person at once, or download just those.',
+      'Quick view: steps by month or by quarter, split by step or by contact person; tap a bar for its numbers.',
+      'Check data also finds steps out of order, granted visas with no lodge date, and notes whose newest line has no date.',
+      'Applications: link an application to the right student when the names differ, or mark a same-name student as not theirs. A new Conversion card shows how many applications got an offer, a COE and a visa, overall and per person.',
+    ]),
     Release('3.4.0', 'December 2026', [
       'Tasks: add a checklist to any task, from the start or later. Tick items off, drag them into order, and paste several lines to add several at once. Cards show how many are done.',
       'Waiting on someone: a new status beside Blocked, with who or what you’re waiting for. Waiting work gets no due reminders.',
