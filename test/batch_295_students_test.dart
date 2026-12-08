@@ -512,6 +512,21 @@ void main() {
         DateTime(2026, 11, 25),
       );
       expect(withNote('4', 'Called, no answer').noteDate, isNull);
+      // A step's date as a day number, read once.
+      final dated = withNote(
+        '7',
+        '',
+        more: {
+          'Visa lodged': '2026-11-25',
+          'COE': '2026-12-01T08:30:00.000Z',
+          'Bad': 'soon',
+        },
+      );
+      expect(dated.day('Visa lodged'), 20261125);
+      expect(dated.day('COE'), 20261201);
+      expect(dated.day('Bad'), isNull);
+      expect(dayOf(20261125), DateTime(2026, 11, 25));
+      expect(dayKey(DateTime(2026, 1, 5)), 20260105);
       expect(withNote('5', '45/13/2026 typo').noteDate, isNull);
       expect(withNote('6', '25/11/2026 - visa lodged').noteText, 'visa lodged');
     });

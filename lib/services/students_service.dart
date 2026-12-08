@@ -127,7 +127,24 @@ class Student {
 
   bool checked(String column) => fields[column] == true;
 
-  DateTime? date(String column) => DateTime.tryParse(text(column));
+  /// A date column's date, read once (charts ask for every student's
+  /// dates many times).
+  DateTime? date(String column) =>
+      _dates.putIfAbsent(column, () => DateTime.tryParse(text(column)));
+  final _dates = <String, DateTime?>{};
+
+  /// A date column's day as a number, 20261125, read once and without
+  /// making a DateTime (which looks up the time zone, slow over hundreds
+  /// of students and many columns). Null when empty or not a date.
+  int? day(String column) => _days.putIfAbsent(column, () {
+    final m = _isoDay.firstMatch(text(column));
+    if (m == null) return null;
+    final mo = int.parse(m[2]!), d = int.parse(m[3]!);
+    if (mo < 1 || mo > 12 || d < 1 || d > 31) return null;
+    return int.parse(m[1]!) * 10000 + mo * 100 + d;
+  });
+  final _days = <String, int?>{};
+  static final _isoDay = RegExp(r'^\s*(\d{4})-(\d{2})-(\d{2})');
 
   /// The newest notes entry ("25/11/2026 Yego - …").
   String get latestNote => text(notesColumn);
@@ -223,6 +240,12 @@ typedef StudentUpdate = ({
   String text,
 });
 
+/// [d]'s day as a number: 20261125.
+int dayKey(DateTime d) => d.year * 10000 + d.month * 100 + d.day;
+
+/// A [dayKey] back as a date.
+DateTime dayOf(int key) => DateTime(key ~/ 10000, key ~/ 100 % 100, key % 100);
+
 /// What happened for [students] from [since] to [today], newest first:
 /// each one's newest dated note and every step dated in that time.
 List<StudentUpdate> studentUpdates(
@@ -231,21 +254,24 @@ List<StudentUpdate> studentUpdates(
   required DateTime since,
   required DateTime today,
 }) {
-  bool inside(DateTime d) => !d.isBefore(since) && !d.isAfter(today);
+  final from = dayKey(since), to = dayKey(today);
+  final dates = [
+    for (final c in columns)
+      if (c.isDate) c.name,
+  ];
   final out = <StudentUpdate>[];
   for (final s in students) {
     final n = s.noteDate;
-    if (n != null && inside(n)) {
-      out.add((student: s, at: n, step: null, text: s.noteText));
-    }
-    for (final col in columns) {
-      if (!col.isDate) continue;
-      final d = s.date(col.name);
-      if (d == null) continue;
-      final day = DateTime(d.year, d.month, d.day);
-      if (inside(day)) {
-        out.add((student: s, at: day, step: col.name, text: col.name));
+    if (n != null) {
+      final k = dayKey(n);
+      if (k >= from && k <= to) {
+        out.add((student: s, at: n, step: null, text: s.noteText));
       }
+    }
+    for (final name in dates) {
+      final k = s.day(name);
+      if (k == null || k < from || k > to) continue;
+      out.add((student: s, at: dayOf(k), step: name, text: name));
     }
   }
   out.sort((a, b) {
