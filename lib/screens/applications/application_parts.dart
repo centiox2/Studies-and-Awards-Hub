@@ -9,6 +9,7 @@ import '../../state/app_state.dart';
 import '../../state/mobile_navigation.dart';
 import '../../widgets/chart_tip.dart';
 import '../../widgets/clarity.dart';
+import '../../widgets/motion.dart' show showAppDialog;
 import '../../widgets/panels.dart';
 import '../students/students_screen.dart' show showStudentDetails;
 
@@ -305,6 +306,41 @@ String _nameKey(String s) =>
           ..sort())
         .join(' ');
 
+/// The students [app] is for: the one linked by hand, none when the
+/// same-name student was marked as not theirs, else those with the same
+/// name.
+List<Student> studentsForApplication(
+  Application app,
+  List<Student> students,
+  Map<String, String?>? links,
+) {
+  if (links != null && links.containsKey(app.key)) {
+    final id = links[app.key];
+    return [
+      for (final s in students)
+        if (s.id == id) s,
+    ];
+  }
+  return [
+    for (final s in students)
+      if (sameStudentName(s.name, app.student)) s,
+  ];
+}
+
+/// A student's applications: linked by hand, or with the same name and not
+/// linked elsewhere.
+List<Application> applicationsForStudent(
+  Student s,
+  Iterable<Application> apps,
+  Map<String, String?>? links,
+) => [
+  for (final a in apps)
+    if (links != null && links.containsKey(a.key)
+        ? links[a.key] == s.id
+        : sameStudentName(a.student, s.name))
+      a,
+];
+
 /// The same person in Applications and Student tracker: the same name
 /// words in any order, ignoring case, dots and extra spaces ("Kamau
 /// Wanjiru" is "wanjiru  kamau"). One word alone is too little to go on.
@@ -327,13 +363,54 @@ class StudentLinkSection extends ConsumerStatefulWidget {
 class _StudentLinkSectionState extends ConsumerState<StudentLinkSection> {
   bool _failed = false;
 
+  bool _busy = false;
+
   @override
   void initState() {
     super.initState();
-    if (ref.read(studentsCacheProvider) == null &&
-        ref.read(availableAppTabsProvider).contains(AppTab.students)) {
-      _load();
+    if (ref.read(availableAppTabsProvider).contains(AppTab.students)) {
+      if (ref.read(studentsCacheProvider) == null) _load();
+      ref.read(studentLinksProvider.notifier).ensure();
     }
+  }
+
+  Future<void> _link(String? id, {bool clear = false}) async {
+    setState(() => _busy = true);
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await ref
+          .read(studentLinksProvider.notifier)
+          .set(widget.app.key, id, clear: clear);
+      if (!mounted) return;
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            clear
+                ? 'Matched by name again'
+                : id == null
+                ? 'Not linked to that student'
+                : 'Linked to the student',
+          ),
+        ),
+      );
+    } catch (e) {
+      if (mounted) {
+        messenger.showSnackBar(
+          SnackBar(content: Text(describeStudentsError(e))),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _pick(StudentsData data) async {
+    final s = await showAppDialog<Student>(
+      context: context,
+      builder: (_) =>
+          _StudentPickDialog(students: data.students, hint: widget.app.student),
+    );
+    if (s != null && mounted) await _link(s.id);
   }
 
   Future<void> _load() async {
@@ -362,12 +439,47 @@ class _StudentLinkSectionState extends ConsumerState<StudentLinkSection> {
           ? Text('Couldn’t load Student tracker.', style: muted)
           : const LinearProgressIndicator(minHeight: 2);
     } else {
-      final found = [
-        for (final s in data.students)
-          if (sameStudentName(s.name, widget.app.student)) s,
-      ];
+      final links = ref.watch(studentLinksProvider);
+      final byHand = links?.containsKey(widget.app.key) ?? false;
+      final found = studentsForApplication(widget.app, data.students, links);
+      final actions = Wrap(
+        spacing: 4,
+        children: [
+          TextButton.icon(
+            key: const ValueKey('app-student-pick'),
+            onPressed: _busy ? null : () => _pick(data),
+            icon: const Icon(Icons.link, size: 16),
+            label: Text(found.isEmpty ? 'Link a student…' : 'Link another…'),
+          ),
+          if (!byHand && found.isNotEmpty)
+            TextButton.icon(
+              key: const ValueKey('app-student-unlink'),
+              onPressed: _busy ? null : () => _link(null),
+              icon: const Icon(Icons.link_off, size: 16),
+              label: const Text('Not this student'),
+            ),
+          if (byHand)
+            TextButton.icon(
+              key: const ValueKey('app-student-reset'),
+              onPressed: _busy ? null : () => _link(null, clear: true),
+              icon: const Icon(Icons.restart_alt, size: 16),
+              label: const Text('Match by name'),
+            ),
+        ],
+      );
       body = found.isEmpty
-          ? Text('No student with this name in Student tracker.', style: muted)
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  byHand
+                      ? 'Not linked to a student.'
+                      : 'No student with this name in Student tracker.',
+                  style: muted,
+                ),
+                actions,
+              ],
+            )
           : Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -391,11 +503,25 @@ class _StudentLinkSectionState extends ConsumerState<StudentLinkSection> {
                               overflow: TextOverflow.ellipsis,
                             ),
                           ),
+                          if (byHand)
+                            Padding(
+                              padding: const EdgeInsets.only(left: 6),
+                              child: Tooltip(
+                                message: 'Linked by hand',
+                                child: Icon(
+                                  Icons.link,
+                                  key: const ValueKey('app-student-by-hand'),
+                                  size: 16,
+                                  color: Dt.textMuted(theme),
+                                ),
+                              ),
+                            ),
                           const Icon(Icons.chevron_right, size: 18),
                         ],
                       ),
                     ),
                   ),
+                actions,
               ],
             );
     }
@@ -421,9 +547,13 @@ class StudentApplicationsSection extends ConsumerWidget {
     super.key,
     required this.studentName,
     required this.onOpen,
+    this.student,
   });
 
   final String studentName;
+
+  /// The student (their links made by hand count too).
+  final Student? student;
   final void Function(Application) onOpen;
 
   @override
@@ -432,10 +562,15 @@ class StudentApplicationsSection extends ConsumerWidget {
       return const SizedBox.shrink();
     }
     ref.watch(dataVersionProvider);
-    final apps = [
-      for (final a in ref.read(applicationRepositoryProvider).all())
-        if (sameStudentName(a.student, studentName)) a,
-    ];
+    final links = ref.watch(studentLinksProvider);
+    if (links == null) ref.read(studentLinksProvider.notifier).ensure();
+    final all = ref.read(applicationRepositoryProvider).all();
+    final apps = student != null
+        ? applicationsForStudent(student!, all, links)
+        : [
+            for (final a in all)
+              if (sameStudentName(a.student, studentName)) a,
+          ];
     if (apps.isEmpty) return const SizedBox.shrink();
     final theme = Theme.of(context);
     return Padding(
@@ -466,6 +601,112 @@ class StudentApplicationsSection extends ConsumerWidget {
             ),
         ],
       ),
+    );
+  }
+}
+
+/// A student chosen from Student tracker, searched by name.
+class _StudentPickDialog extends StatefulWidget {
+  const _StudentPickDialog({required this.students, required this.hint});
+  final List<Student> students;
+
+  /// The application's name, to start the search from its surname.
+  final String hint;
+
+  @override
+  State<_StudentPickDialog> createState() => _StudentPickDialogState();
+}
+
+class _StudentPickDialogState extends State<_StudentPickDialog> {
+  late final _search = TextEditingController(
+    text: widget.hint.trim().split(RegExp(r'\s+')).last,
+  );
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final c = context.clarity;
+    final words = _search.text
+        .trim()
+        .toLowerCase()
+        .split(RegExp(r'\s+'))
+        .where((w) => w.isNotEmpty);
+    final shown = [
+      for (final s in widget.students)
+        if (words.every(s.name.toLowerCase().contains)) s,
+    ].take(60).toList();
+    return AlertDialog(
+      key: const ValueKey('student-pick-dialog'),
+      title: const Text('Link to a student'),
+      contentPadding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+      content: SizedBox(
+        width: 420,
+        height: 440,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            TextField(
+              key: const ValueKey('student-pick-search'),
+              controller: _search,
+              autofocus: true,
+              onChanged: (_) => setState(() {}),
+              decoration: const InputDecoration(
+                isDense: true,
+                prefixIcon: Icon(Icons.search, size: 18),
+                hintText: 'Student name',
+              ),
+            ),
+            const SizedBox(height: 8),
+            Expanded(
+              child: shown.isEmpty
+                  ? Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Text(
+                        'No student matches.',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: c.textMuted,
+                        ),
+                      ),
+                    )
+                  : ListView.builder(
+                      itemCount: shown.length,
+                      itemBuilder: (context, i) {
+                        final s = shown[i];
+                        return ListTile(
+                          key: ValueKey('student-pick-${s.id}'),
+                          dense: true,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(Dt.rSm),
+                          ),
+                          title: Text(s.name),
+                          subtitle: Text(
+                            [
+                              if (s.status.isNotEmpty) s.status,
+                              if (!s.unassigned) s.poc,
+                            ].join(' · '),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          onTap: () => Navigator.pop(context, s),
+                        );
+                      },
+                    ),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+      ],
     );
   }
 }

@@ -73,6 +73,20 @@ Deno.test("worded as in the app", () => {
   );
 });
 
+Deno.test("students to follow up", () => {
+  assertEquals(
+    wording(note("follow_up", {
+      body: "Ann Njeri has had no dated note for over 30 days.",
+      task: null,
+      actor_name: null,
+    })),
+    {
+      title: "Students to follow up",
+      body: "Ann Njeri has had no dated note for over 30 days.",
+    },
+  );
+});
+
 Deno.test("one message per phone, tagged and in the app's channel", () => {
   const out = messages([note("assigned")]);
   assertEquals(out.map((m) => m.token), ["phone-a", "phone-b"]);

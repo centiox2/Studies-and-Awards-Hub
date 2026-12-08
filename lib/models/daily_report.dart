@@ -900,7 +900,10 @@ enum NotificationKind {
   dueToday('due_today', Icons.today_outlined),
   overdue('overdue', Icons.warning_amber_outlined),
   reminder('reminder', Icons.edit_note_outlined),
-  mention('mention', Icons.alternate_email);
+  mention('mention', Icons.alternate_email),
+
+  /// Students with no dated note in 30 days (Student tracker).
+  followUp('follow_up', Icons.person_search_outlined);
 
   const NotificationKind(this.code, this.icon);
   final String code;
@@ -922,10 +925,14 @@ class ReportNotification {
     this.task = '',
     this.urgency,
     this.report,
+    this.studentId,
   });
 
   final int id;
   final NotificationKind kind;
+
+  /// The student a follow-up reminder is about (when it's only one).
+  final String? studentId;
   final DateTime createdAt;
   final int? reportId;
   final String body;
@@ -964,6 +971,7 @@ class ReportNotification {
         body.startsWith('Details: ')
             ? '$who mentioned you in a task'
             : '$who mentioned you in a comment',
+      NotificationKind.followUp => 'Students to follow up',
     };
   }
 
@@ -979,6 +987,7 @@ class ReportNotification {
     task: task,
     urgency: urgency,
     report: report,
+    studentId: studentId,
   );
 
   /// The detail under the title: the note or comment, else the task.
@@ -1017,6 +1026,7 @@ class ReportNotification {
                 (json['report'] as Map).cast<String, Object?>(),
               )
             : null,
+        studentId: json['student_id'] as String?,
       );
 }
 

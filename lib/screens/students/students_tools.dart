@@ -238,7 +238,10 @@ class _DataCheckDialog extends ConsumerWidget {
     final theme = Theme.of(context);
     final c = context.clarity;
     final muted = theme.textTheme.bodySmall?.copyWith(color: c.textMuted);
-    final issues = studentDataIssues(data.students);
+    final issues = studentDataIssues(
+      data.students,
+      trackerColumns: data.columns,
+    );
     final phone = MediaQuery.sizeOf(context).width < 600;
 
     Widget student(Student s) {

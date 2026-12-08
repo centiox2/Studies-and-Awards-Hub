@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -20,6 +22,8 @@ import '../todo/quick_todo.dart';
 import '../todo/todo_client.dart' show studentClientKey;
 import '../todo/todo_editor.dart' show todoDayLabel;
 import '../applications/application_parts.dart' show StudentApplicationsSection;
+import '../daily_reports/bulk_bar.dart' show BulkAction, BulkBar;
+import 'student_edit.dart';
 import 'students_quick_view.dart';
 import '../applications/applications_screen.dart' show showApplicationDetails;
 import 'students_table.dart';
@@ -57,6 +61,75 @@ enum _Sort {
 
 /// "No status" in the Status filter and as a group.
 const _noStatus = 'No status';
+
+/// A set of filters saved under a name ("Visa stage, mine"), kept on this
+/// device and applied with a tap.
+class _SavedView {
+  const _SavedView({
+    required this.name,
+    this.tab,
+    this.search = '',
+    this.stage,
+    this.status,
+    this.department,
+    this.contact,
+    this.quiet = false,
+    this.finished = false,
+    this.sort,
+  });
+
+  final String name;
+  final _Tab? tab;
+  final String search;
+  final StudentStage? stage;
+  final String? status;
+  final String? department;
+  final String? contact;
+  final bool quiet;
+  final bool finished;
+  final _Sort? sort;
+
+  Map<String, Object?> toJson() => {
+    'name': name,
+    'tab': ?tab?.name,
+    if (search.isNotEmpty) 'search': search,
+    'stage': ?stage?.name,
+    'status': ?status,
+    'department': ?department,
+    'contact': ?contact,
+    if (quiet) 'quiet': true,
+    if (finished) 'finished': true,
+    'sort': ?sort?.name,
+  };
+
+  static T? _enum<T extends Enum>(List<T> values, Object? name) =>
+      values.where((v) => v.name == name).firstOrNull;
+
+  factory _SavedView.fromJson(Map<String, Object?> j) => _SavedView(
+    name: '${j['name'] ?? ''}',
+    tab: _enum(_Tab.values, j['tab']),
+    search: '${j['search'] ?? ''}',
+    stage: _enum(StudentStage.values, j['stage']),
+    status: j['status'] as String?,
+    department: j['department'] as String?,
+    contact: j['contact'] as String?,
+    quiet: j['quiet'] == true,
+    finished: j['finished'] == true,
+    sort: _enum(_Sort.values, j['sort']),
+  );
+
+  /// The same filters (the name aside).
+  bool sameAs(_SavedView o) =>
+      tab == o.tab &&
+      search.trim().toLowerCase() == o.search.trim().toLowerCase() &&
+      stage == o.stage &&
+      status == o.status &&
+      department == o.department &&
+      contact == o.contact &&
+      quiet == o.quiet &&
+      finished == o.finished &&
+      sort == o.sort;
+}
 
 class _StudentsScreenState extends ConsumerState<StudentsScreen> {
   String? _error;
@@ -111,9 +184,131 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
   /// Phones: the dropdowns fold away under a Filters button.
   bool _moreFilters = false;
 
+  /// Saved filters, on this device.
+  late List<_SavedView> _views = _readViews();
+
+  /// Students chosen to change together (null: not choosing).
+  Set<String>? _chosen;
+  bool _bulkBusy = false;
+
+  /// A student to open once the list is read (from a notification).
+  String? _openWhenRead;
+
+  List<_SavedView> _readViews() {
+    try {
+      final raw = ref.read(uiPrefProvider).get('students.views');
+      if (raw == null) return [];
+      return [
+        for (final v in jsonDecode(raw) as List)
+          if (v is Map) _SavedView.fromJson(v.cast<String, Object?>()),
+      ];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  void _writeViews() => ref
+      .read(uiPrefProvider)
+      .set('students.views', jsonEncode([for (final v in _views) v.toJson()]));
+
+  /// The filters now, as a view called [name].
+  _SavedView _current(String name, _Tab tab) => _SavedView(
+    name: name,
+    tab: tab,
+    search: _search.text.trim(),
+    stage: _stage,
+    status: _status,
+    department: _department,
+    contact: _contact,
+    quiet: _quiet,
+    finished: _finished,
+    sort: _sort,
+  );
+
+  void _apply(_SavedView v, StudentsData data) {
+    setState(() {
+      _clearFilters();
+      if (v.tab != null) _tab = v.tab!;
+      _search.text = v.search;
+      _stage = v.stage;
+      _status = v.status;
+      _department = v.department;
+      _contact = v.contact;
+      _quiet = v.quiet;
+      if (v.sort != null) _sort = v.sort!;
+    });
+    if (v.finished) _showFinished(true, data);
+  }
+
+  Future<void> _saveView(_Tab tab) async {
+    final name = await showAppDialog<String>(
+      context: context,
+      builder: (_) => const _ViewNameDialog(),
+    );
+    if (name == null || !mounted) return;
+    setState(() {
+      _views = [
+        for (final v in _views)
+          if (v.name.toLowerCase() != name.toLowerCase()) v,
+        _current(name, tab),
+      ];
+    });
+    _writeViews();
+  }
+
+  void _deleteView(_SavedView v) {
+    final before = _views;
+    setState(
+      () => _views = [
+        for (final x in _views)
+          if (x != v) x,
+      ],
+    );
+    _writeViews();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('View “${v.name}” removed'),
+        action: SnackBarAction(
+          label: 'Undo',
+          onPressed: () {
+            if (!mounted) return;
+            setState(() => _views = before);
+            _writeViews();
+          },
+        ),
+      ),
+    );
+  }
+
+  /// A notification asked for My students to follow up (and perhaps one).
+  void _onFocus(StudentsFocus? f) {
+    if (f == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      ref.read(studentsFocusProvider.notifier).done();
+      setState(() {
+        _clearFilters();
+        _tab = _Tab.mine;
+        _view = _View.list;
+        _quiet = f.followUps;
+      });
+      final id = f.studentId;
+      if (id == null) return;
+      final data = ref.read(studentsCacheProvider);
+      final s = data?.students.where((x) => x.id == id).firstOrNull;
+      if (data != null && s != null) {
+        showStudentDetails(context, s, data);
+      } else {
+        _openWhenRead = id;
+      }
+    });
+  }
+
   @override
   void initState() {
     super.initState();
+    _onFocus(ref.read(studentsFocusProvider));
+    ref.listenManual(studentsFocusProvider, (_, f) => _onFocus(f));
     _load();
   }
 
@@ -139,6 +334,12 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
         _error = null;
         _loading = false;
       });
+      final open = _openWhenRead;
+      if (open != null) {
+        _openWhenRead = null;
+        final s = data.students.where((x) => x.id == open).firstOrNull;
+        if (s != null) showStudentDetails(context, s, data);
+      }
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -381,9 +582,49 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
         ),
     ];
 
+    final choosing = _chosen;
     return [
       header,
       const SizedBox(height: 14),
+      if (choosing != null) ...[
+        AnimatedSwitcher(
+          duration: Motion.fast,
+          child: BulkBar(
+            key: const ValueKey('students-bulk'),
+            count: choosing.length,
+            busy: _bulkBusy,
+            onDone: () => setState(() => _chosen = null),
+            onAll: () => setState(
+              () => _chosen = {for (final s in shown.take(100)) s.id},
+            ),
+            actions: [
+              BulkAction(
+                id: 'contact',
+                icon: Icons.person_outline,
+                label: 'Change contact person…',
+                hint: choosing.length > 100
+                    ? 'Up to 100 at a time'
+                    : 'Choose students first',
+                onPressed: choosing.isEmpty || choosing.length > 100
+                    ? null
+                    : () => _reassign(data, choosing),
+              ),
+              BulkAction(
+                id: 'excel',
+                icon: Icons.download_outlined,
+                label: 'Download Excel',
+                onPressed: choosing.isEmpty
+                    ? null
+                    : () => _download(data, tab, [
+                        for (final s in shown)
+                          if (choosing.contains(s.id)) s,
+                      ]),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+      ],
       KpiGrid(
         orderKey: 'students',
         // Very large text on a phone: one count to a row, readable.
@@ -721,6 +962,16 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
           icon: const Icon(Icons.rule, size: 16),
           label: const Text('Check data'),
         ),
+      if (data.manages && shown.isNotEmpty && _chosen == null)
+        OutlinedButton.icon(
+          key: const ValueKey('students-select-mode'),
+          onPressed: () => setState(() {
+            _chosen = {};
+            _view = _View.list;
+          }),
+          icon: const Icon(Icons.checklist_rtl, size: 16),
+          label: const Text('Select'),
+        ),
       if (shown.isNotEmpty)
         OutlinedButton.icon(
           key: const ValueKey('students-excel'),
@@ -783,6 +1034,10 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
                 ],
               ),
             ],
+            if (_views.isNotEmpty || _filtered) ...[
+              const SizedBox(height: 10),
+              _viewsRow(context, data, tab),
+            ],
             if (_filtered) ...[
               const SizedBox(height: 6),
               Wrap(
@@ -834,6 +1089,124 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
     );
   }
 
+  /// Saved views as chips (the one matching the filters now is chosen),
+  /// and Save view while filters are on.
+  Widget _viewsRow(BuildContext context, StudentsData data, _Tab tab) {
+    final theme = Theme.of(context);
+    final c = context.clarity;
+    final now = _current('', tab);
+    final matching = _views.where((v) => v.sameAs(now)).firstOrNull;
+    return Wrap(
+      key: const ValueKey('students-views'),
+      spacing: 8,
+      runSpacing: 6,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        if (_views.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(right: 2),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.bookmarks_outlined, size: 15, color: c.textMuted),
+                const SizedBox(width: 6),
+                Text(
+                  'Views',
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    color: c.textMuted,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        for (final (i, v) in _views.indexed)
+          InputChip(
+            key: ValueKey('students-view-$i'),
+            label: Text(v.name),
+            selected: identical(v, matching),
+            showCheckmark: false,
+            selectedColor: c.accentSoft,
+            side: BorderSide(
+              color: identical(v, matching) ? c.accent : c.border,
+            ),
+            onPressed: () => _apply(v, data),
+            onDeleted: () => _deleteView(v),
+            deleteButtonTooltipMessage: 'Remove this view',
+            deleteIcon: const Icon(Icons.close, size: 14),
+          ),
+        if (_filtered && matching == null)
+          TextButton.icon(
+            key: const ValueKey('students-view-save'),
+            onPressed: () => _saveView(tab),
+            icon: const Icon(Icons.bookmark_add_outlined, size: 16),
+            label: const Text('Save view'),
+          ),
+      ],
+    );
+  }
+
+  /// The admin and managers: a new contact person for the chosen students,
+  /// written to Airtable.
+  Future<void> _reassign(StudentsData data, Set<String> ids) async {
+    final col = data.columnByName[Student.contactColumn];
+    if (col == null) return;
+    final who = await pickStudentChoice(
+      context,
+      title:
+          'Contact person for ${ids.length} '
+          '${ids.length == 1 ? 'student' : 'students'}',
+      column: col,
+      current: '',
+      hint: 'Search people',
+    );
+    if (who == null || !mounted) return;
+    final ok = await showAppDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        key: const ValueKey('students-reassign-confirm'),
+        title: const Text('Change contact person?'),
+        content: Text(
+          '${ids.length} ${ids.length == 1 ? 'student' : 'students'} will '
+          'have $who as their contact person in Airtable.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            key: const ValueKey('students-reassign-go'),
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Change'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    setState(() => _bulkBusy = true);
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final n = await ref.read(studentsProvider).reassign(ids, who);
+      if (!mounted) return;
+      setState(() {
+        _bulkBusy = false;
+        _chosen = null;
+      });
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            '$n ${n == 1 ? 'student' : 'students'} now with $who in Airtable',
+          ),
+        ),
+      );
+      await _load();
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _bulkBusy = false);
+      messenger.showSnackBar(SnackBar(content: Text(describeStudentsError(e))));
+    }
+  }
+
   // ---- Rows ------------------------------------------------------------------
 
   List<Widget> _rows(
@@ -868,10 +1241,16 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
       phone: phone,
       first: first,
       last: last,
-      onTap: () => showStudentDetails(context, s, data),
+      selected: _chosen?.contains(s.id),
+      onTap: _chosen == null
+          ? () => showStudentDetails(context, s, data)
+          : () => setState(() {
+              final c = _chosen!;
+              c.contains(s.id) ? c.remove(s.id) : c.add(s.id);
+            }),
     );
 
-    final table = !phone && _view == _View.table;
+    final table = !phone && _view == _View.table && _chosen == null;
     if (_sort == _Sort.status) {
       final groups = <String, List<Student>>{};
       for (final s in shown) {
@@ -1166,7 +1545,11 @@ class _StudentRow extends StatelessWidget {
     this.quiet = false,
     required this.last,
     required this.onTap,
+    this.selected,
   });
+
+  /// Chosen (while choosing students); null when not choosing.
+  final bool? selected;
 
   final Student student;
   final StudentsData data;
@@ -1218,8 +1601,9 @@ class _StudentRow extends StatelessWidget {
       bottom: last ? const Radius.circular(Dt.rMd) : Radius.zero,
     );
     final edge = BorderSide(color: scheme.outline);
+    final chosen = selected ?? false;
     return Material(
-      color: scheme.surfaceContainerLow,
+      color: chosen ? context.clarity.accentSoft : scheme.surfaceContainerLow,
       borderRadius: radius,
       child: InkWell(
         onTap: onTap,
@@ -1241,72 +1625,167 @@ class _StudentRow extends StatelessWidget {
                     bottom: BorderSide(color: scheme.outlineVariant),
                   ),
                 ),
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 11),
-          child: narrow
-              ? Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      s.name,
-                      style: theme.textTheme.titleSmall,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    if (tags.children.isNotEmpty) ...[
-                      const SizedBox(height: 4),
-                      tags,
-                    ],
-                    if (stepText.isNotEmpty) ...[
-                      const SizedBox(height: 4),
-                      Row(
-                        children: [
-                          Icon(Icons.flag_outlined, size: 14, color: muted),
-                          const SizedBox(width: 4),
-                          Expanded(
-                            child: Text(
-                              stepText,
-                              style: theme.textTheme.labelSmall?.copyWith(
-                                color: muted,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                    if (note != null) ...[const SizedBox(height: 4), note],
-                  ],
-                )
-              : Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    SizedBox(
-                      width: 210,
-                      child: Text(
+          padding: EdgeInsets.fromLTRB(selected == null ? 20 : 10, 11, 20, 11),
+          child: _withBox(
+            context,
+            narrow
+                ? Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
                         s.name,
                         style: theme.textTheme.titleSmall,
-                        maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                       ),
-                    ),
-                    const SizedBox(width: 12),
-                    SizedBox(width: 300, child: tags),
-                    const SizedBox(width: 12),
-                    SizedBox(
-                      width: 170,
-                      child: Text(
-                        stepText,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.bodySmall,
+                      if (tags.children.isNotEmpty) ...[
+                        const SizedBox(height: 4),
+                        tags,
+                      ],
+                      if (stepText.isNotEmpty) ...[
+                        const SizedBox(height: 4),
+                        Row(
+                          children: [
+                            Icon(Icons.flag_outlined, size: 14, color: muted),
+                            const SizedBox(width: 4),
+                            Expanded(
+                              child: Text(
+                                stepText,
+                                style: theme.textTheme.labelSmall?.copyWith(
+                                  color: muted,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                      if (note != null) ...[const SizedBox(height: 4), note],
+                    ],
+                  )
+                : Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      SizedBox(
+                        width: 210,
+                        child: Text(
+                          s.name,
+                          style: theme.textTheme.titleSmall,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(child: note ?? const SizedBox()),
-                  ],
-                ),
+                      const SizedBox(width: 12),
+                      SizedBox(width: 300, child: tags),
+                      const SizedBox(width: 12),
+                      SizedBox(
+                        width: 170,
+                        child: Text(
+                          stepText,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodySmall,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(child: note ?? const SizedBox()),
+                    ],
+                  ),
+          ),
         ),
       ),
     );
   }
+
+  /// [child] with the box that chooses it, while choosing.
+  Widget _withBox(BuildContext context, Widget child) {
+    final on = selected;
+    if (on == null) return child;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SizedBox(
+          width: 32,
+          height: 24,
+          child: Checkbox(
+            key: ValueKey('student-select-${student.id}'),
+            value: on,
+            visualDensity: VisualDensity.compact,
+            onChanged: (_) => onTap(),
+          ),
+        ),
+        const SizedBox(width: 6),
+        Expanded(child: child),
+      ],
+    );
+  }
+}
+
+/// A name for the filters on now.
+class _ViewNameDialog extends StatefulWidget {
+  const _ViewNameDialog();
+
+  @override
+  State<_ViewNameDialog> createState() => _ViewNameDialogState();
+}
+
+class _ViewNameDialogState extends State<_ViewNameDialog> {
+  final _name = TextEditingController();
+
+  @override
+  void dispose() {
+    _name.dispose();
+    super.dispose();
+  }
+
+  void _save() {
+    final v = _name.text.trim();
+    if (v.isNotEmpty) Navigator.pop(context, v);
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    key: const ValueKey('students-view-dialog'),
+    title: const Text('Save this view'),
+    content: SizedBox(
+      width: 360,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            'The tab, filters, search and sort on now, kept on this device '
+            'under a name. Tap it to see them again.',
+            style: Theme.of(context).textTheme.bodySmall
+                ?.copyWith(color: context.clarity.textMuted),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            key: const ValueKey('students-view-name'),
+            controller: _name,
+            autofocus: true,
+            maxLength: 40,
+            textCapitalization: TextCapitalization.sentences,
+            onChanged: (_) => setState(() {}),
+            onSubmitted: (_) => _save(),
+            decoration: const InputDecoration(
+              labelText: 'Name',
+              hintText: 'Visa stage, no update',
+            ),
+          ),
+        ],
+      ),
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(context),
+        child: const Text('Cancel'),
+      ),
+      FilledButton(
+        key: const ValueKey('students-view-name-save'),
+        onPressed: _name.text.trim().isEmpty ? null : _save,
+        child: const Text('Save'),
+      ),
+    ],
+  );
 }
 
 /// Everything about one student that the signed-in person may see.
@@ -1333,16 +1812,132 @@ class _StudentDialogState extends ConsumerState<_StudentDialog> {
   Map<String, String>? _notes;
   bool _notesFailed = false;
 
-  late final List<StudentColumn> _visible = [
-    for (final col in widget.data.columns)
+  /// The student and the list as they are now: changed here, they're read
+  /// again.
+  late Student _s = widget.student;
+  late StudentsData _data = widget.data;
+
+  /// What's being saved to Airtable: "status", "contact", "note", a step.
+  String? _busy;
+
+  List<StudentColumn> get _visible => [
+    for (final col in _data.columns)
       if (!Student.basic.contains(col.name) &&
-          (widget.student.full || widget.data.shared.contains(col.name)))
+          (_s.full || _data.shared.contains(col.name)))
         col,
   ];
 
-  bool get _hasNotes => _visible.any(
-    (col) => col.isNotes && widget.student.text(col.name).isNotEmpty,
-  );
+  bool get _hasNotes =>
+      _visible.any((col) => col.isNotes && _s.text(col.name).isNotEmpty);
+
+  /// Writes a change to Airtable, then reads the list again so the page
+  /// and this window show it. Returns whether it worked.
+  Future<bool> _save(
+    String what,
+    String done,
+    Future<String?> Function(StudentsService) write,
+  ) async {
+    setState(() => _busy = what);
+    final service = ref.read(studentsProvider);
+    try {
+      final notes = await write(service);
+      final data = await service.read(
+        since: ref.read(studentsCacheProvider),
+        withFinished: _data.withFinished,
+      );
+      if (!mounted) return true;
+      ref.read(studentsCacheProvider.notifier).put(data);
+      setState(() {
+        _data = data;
+        _s = data.students.firstWhere((x) => x.id == _s.id, orElse: () => _s);
+        if (notes != null) {
+          _notes = {...?_notes, Student.notesColumn: notes};
+        }
+        _busy = null;
+      });
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+        SnackBar(content: Text(done), duration: const Duration(seconds: 3)),
+      );
+      return true;
+    } catch (e) {
+      if (!mounted) return false;
+      setState(() => _busy = null);
+      // Not awaited: the field and buttons are ready again behind it.
+      unawaited(
+        showAppDialog<void>(
+          context: context,
+          builder: (context) => AlertDialog(
+            key: const ValueKey('student-save-error'),
+            title: const Text('Not saved to Airtable'),
+            content: Text(describeStudentsError(e)),
+            actions: [
+              FilledButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('OK'),
+              ),
+            ],
+          ),
+        ),
+      );
+      return false;
+    }
+  }
+
+  Future<void> _editStatus() async {
+    final col = _data.columnByName[Student.statusColumn];
+    if (col == null) return;
+    final v = await pickStudentChoice(
+      context,
+      title: 'Status for ${_s.name}',
+      column: col,
+      current: _s.status,
+      hint: 'Search statuses',
+    );
+    if (v == null || v == _s.status || !mounted) return;
+    await _save(
+      'status',
+      'Status changed to $v in Airtable',
+      (svc) => svc.update(_s.id, status: v),
+    );
+  }
+
+  Future<void> _editContact() async {
+    final col = _data.columnByName[Student.contactColumn];
+    if (col == null) return;
+    final v = await pickStudentChoice(
+      context,
+      title: 'Contact person for ${_s.name}',
+      column: col,
+      current: _s.poc,
+      hint: 'Search people',
+    );
+    if (v == null || v == _s.poc || !mounted) return;
+    await _save(
+      'contact',
+      'Contact person changed to $v in Airtable',
+      (svc) => svc.update(_s.id, contact: v),
+    );
+  }
+
+  Future<void> _editStep(StudentColumn step) async {
+    final pick = await pickStepDay(
+      context,
+      step: step.name,
+      current: _s.date(step.name),
+    );
+    if (pick == null || !mounted) return;
+    final day = switch (pick) {
+      StepDay(:final day) => day,
+      StepCleared() => null,
+    };
+    await _save(
+      step.name,
+      day == null
+          ? '${step.name} cleared in Airtable'
+          : '${step.name} set to ${DateFormat('d MMM y').format(day)}',
+      (svc) => svc.update(_s.id, steps: {step.name: day}),
+    );
+  }
 
   @override
   void initState() {
@@ -1364,10 +1959,19 @@ class _StudentDialogState extends ConsumerState<_StudentDialog> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final c = context.clarity;
-    final s = widget.student;
-    final data = widget.data;
+    final s = _s;
+    final data = _data;
     final muted = theme.textTheme.bodySmall?.copyWith(color: c.textMuted);
     final phone = MediaQuery.sizeOf(context).width < 600;
+    // Their contact person and whoever sees every student change them;
+    // the admin and managers also change who looks after them.
+    final canEdit = s.full;
+    final writer = (ref.watch(currentUserProvider)?.fullName ?? '')
+        .trim()
+        .split(' ')
+        .first;
+    final hasNotesColumn =
+        data.columnByName[Student.notesColumn]?.isNotes ?? false;
     final checks = [
       for (final col in _visible)
         if (col.isCheck) col,
@@ -1508,13 +2112,27 @@ class _StudentDialogState extends ConsumerState<_StudentDialog> {
               field(
                 'Status',
                 left(
-                  s.status.isEmpty
-                      ? const Text('—')
-                      : TagChip(
-                          s.status,
-                          colour(Student.statusColumn, s.status),
-                          wrap: true,
-                        ),
+                  EditableTag(
+                    key: const ValueKey('student-status-edit'),
+                    tooltip: 'Change the status in Airtable',
+                    busy: _busy == 'status',
+                    onEdit:
+                        canEdit &&
+                            (data
+                                    .columnByName[Student.statusColumn]
+                                    ?.choices
+                                    .isNotEmpty ??
+                                false)
+                        ? _editStatus
+                        : null,
+                    child: s.status.isEmpty
+                        ? const Text('—')
+                        : TagChip(
+                            s.status,
+                            colour(Student.statusColumn, s.status),
+                            wrap: true,
+                          ),
+                  ),
                 ),
               ),
               field(
@@ -1532,25 +2150,39 @@ class _StudentDialogState extends ConsumerState<_StudentDialog> {
               field(
                 'Contact person',
                 left(
-                  s.unassigned
-                      ? const Text('No contact person yet')
-                      : s.finished
-                      ? const Text('No further tracking needed')
-                      : Wrap(
-                          spacing: 8,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          children: [
-                            TagChip(
-                              s.contactName,
-                              colour(Student.contactColumn, s.poc),
-                            ),
-                            if (s.visa)
-                              const StatusPill(
-                                'Visa stage',
-                                tone: PillTone.accent,
+                  EditableTag(
+                    key: const ValueKey('student-contact-edit'),
+                    tooltip: 'Change who looks after them, in Airtable',
+                    busy: _busy == 'contact',
+                    onEdit:
+                        data.manages &&
+                            (data
+                                    .columnByName[Student.contactColumn]
+                                    ?.choices
+                                    .isNotEmpty ??
+                                false)
+                        ? _editContact
+                        : null,
+                    child: s.unassigned
+                        ? const Text('No contact person yet')
+                        : s.finished
+                        ? const Text('No further tracking needed')
+                        : Wrap(
+                            spacing: 8,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              TagChip(
+                                s.contactName,
+                                colour(Student.contactColumn, s.poc),
                               ),
-                          ],
-                        ),
+                              if (s.visa)
+                                const StatusPill(
+                                  'Visa stage',
+                                  tone: PillTone.accent,
+                                ),
+                            ],
+                          ),
+                  ),
                 ),
               ),
               if (!s.full) ...[
@@ -1584,42 +2216,12 @@ class _StudentDialogState extends ConsumerState<_StudentDialog> {
               ],
               if (dates.isNotEmpty) ...[
                 heading('Progress', '$reached of ${dates.length} steps'),
-                for (final col in dates)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 3),
-                    child: Row(
-                      children: [
-                        Icon(
-                          s.date(col.name) == null
-                              ? Icons.radio_button_unchecked
-                              : Icons.check_circle,
-                          size: 16,
-                          color: s.date(col.name) == null
-                              ? c.textMuted
-                              : c.positiveFg,
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Text(
-                            col.name,
-                            style: s.date(col.name) == null
-                                ? theme.textTheme.bodyMedium?.copyWith(
-                                    color: c.textMuted,
-                                  )
-                                : theme.textTheme.bodyMedium,
-                          ),
-                        ),
-                        Text(
-                          s.date(col.name) == null
-                              ? '—'
-                              : DateFormat('d MMM y').format(s.date(col.name)!),
-                          style: s.date(col.name) == null
-                              ? muted
-                              : theme.textTheme.bodyMedium,
-                        ),
-                      ],
-                    ),
-                  ),
+                StudentTimeline(
+                  student: s,
+                  steps: dates,
+                  busyStep: _busy,
+                  onEdit: canEdit ? _editStep : null,
+                ),
               ],
               if (checks.isNotEmpty) ...[
                 heading(
@@ -1686,6 +2288,7 @@ class _StudentDialogState extends ConsumerState<_StudentDialog> {
               // The same person in Applications (by name).
               StudentApplicationsSection(
                 studentName: s.name,
+                student: s,
                 onOpen: (a) => showApplicationDetails(context, ref, a),
               ),
               if (seesMoney) ...[
@@ -1755,8 +2358,33 @@ class _StudentDialogState extends ConsumerState<_StudentDialog> {
                     ),
                   ),
               ],
+              // Notes: a dated line added here goes to the top of them.
+              if (canEdit &&
+                  hasNotesColumn &&
+                  !notes.any((col) => col.name == Student.notesColumn)) ...[
+                heading(Student.notesColumn),
+                StudentNoteComposer(
+                  writer: writer,
+                  onAdd: (note) => _save(
+                    'note',
+                    'Note added in Airtable',
+                    (svc) => svc.update(s.id, note: note),
+                  ),
+                ),
+              ],
               for (final col in notes) ...[
                 heading(col.name),
+                if (canEdit && col.name == Student.notesColumn) ...[
+                  StudentNoteComposer(
+                    writer: writer,
+                    onAdd: (note) => _save(
+                      'note',
+                      'Note added in Airtable',
+                      (svc) => svc.update(s.id, note: note),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                ],
                 Container(
                   width: double.infinity,
                   padding: const EdgeInsets.all(12),

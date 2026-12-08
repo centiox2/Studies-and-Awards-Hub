@@ -8,6 +8,7 @@ import '../../widgets/chart_tip.dart';
 import '../../widgets/panels.dart';
 import '../../widgets/updates_dialog.dart';
 import '../../widgets/mentions.dart';
+import 'steps_chart.dart';
 
 /// The Student tracker at a glance, for whoever follows up: who needs a
 /// call (no note for a month), the latest updates (dated notes and steps,
@@ -636,139 +637,12 @@ class StudentsQuickView extends StatelessWidget {
       ),
     );
 
-    // Steps reached each month, the last six, one colour per step.
-    final months = [
-      for (var i = 5; i >= 0; i--) DateTime(today.year, today.month - i),
-    ];
-    final dateColumns = [
-      for (final col in data.columns)
-        if (col.isDate) col.name,
-    ];
-    // One pass over the students' dates, not one per month and column.
-    final perMonth = [
-      for (final _ in months) {for (final name in dateColumns) name: 0},
-    ];
-    for (final s in students) {
-      for (final name in dateColumns) {
-        final k = s.day(name);
-        if (k == null) continue;
-        final i =
-            (k ~/ 10000 - months.first.year) * 12 +
-            k ~/ 100 % 100 -
-            months.first.month;
-        if (i < 0 || i >= months.length) continue;
-        perMonth[i][name] = perMonth[i][name]! + 1;
-      }
-    }
-    final usedColumns = [
-      for (final name in dateColumns)
-        if (perMonth.any((m) => m[name]! > 0)) name,
-    ];
-    int monthTotal(int i) =>
-        usedColumns.fold(0, (n, name) => n + perMonth[i][name]!);
-    final topMonth = [for (var i = 0; i < months.length; i++) monthTotal(i)]
-        .fold(1, (a, b) => b > a ? b : a);
-    final stepsChart = AppPanel(
-      key: const ValueKey('students-quick-months'),
-      title: 'Steps by month',
-      subtitle: 'Dates in the tracker, the last 6 months',
-      child: _Inset(
-        child: usedColumns.isEmpty
-            ? empty('No dates in the last 6 months.')
-            : Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const SizedBox(height: 8),
-                  SizedBox(
-                    height: 120 + MediaQuery.textScalerOf(context).scale(48),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: [
-                        for (var i = 0; i < months.length; i++)
-                          Expanded(
-                            child: ChartTip(
-                              message: [
-                                '${DateFormat('MMMM y').format(months[i])}: '
-                                    '${monthTotal(i)}',
-                                for (final name in usedColumns)
-                                  if (perMonth[i][name]! > 0)
-                                    '$name: ${perMonth[i][name]}',
-                              ].join('\n'),
-                              child: Column(
-                                key: ValueKey('students-quick-month-$i'),
-                                mainAxisAlignment: MainAxisAlignment.end,
-                                children: [
-                                  Text(
-                                    '${monthTotal(i)}',
-                                    style: Dt.tab(theme.textTheme.labelMedium!),
-                                  ),
-                                  const SizedBox(height: 3),
-                                  Container(
-                                    height: 100 * monthTotal(i) / topMonth + 2,
-                                    margin: const EdgeInsets.symmetric(
-                                      horizontal: 8,
-                                    ),
-                                    clipBehavior: Clip.antiAlias,
-                                    decoration: BoxDecoration(
-                                      color: c.track,
-                                      borderRadius: const BorderRadius.vertical(
-                                        top: Radius.circular(3),
-                                      ),
-                                    ),
-                                    child: Column(
-                                      children: [
-                                        for (final name in usedColumns.reversed)
-                                          if (perMonth[i][name]! > 0)
-                                            Expanded(
-                                              flex: perMonth[i][name]!,
-                                              child: ColoredBox(
-                                                color: AirtableTags.assigneeBar(
-                                                  name,
-                                                ),
-                                                child: const SizedBox.expand(),
-                                              ),
-                                            ),
-                                      ],
-                                    ),
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    DateFormat('MMM').format(months[i]),
-                                    style: label,
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  Wrap(
-                    spacing: 14,
-                    runSpacing: 4,
-                    children: [
-                      for (final name in usedColumns)
-                        Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Container(
-                              width: 9,
-                              height: 9,
-                              decoration: BoxDecoration(
-                                color: AirtableTags.assigneeBar(name),
-                                borderRadius: BorderRadius.circular(2),
-                              ),
-                            ),
-                            const SizedBox(width: 5),
-                            Text(name, style: label),
-                          ],
-                        ),
-                    ],
-                  ),
-                ],
-              ),
-      ),
+    // Steps reached by month or quarter, by step or by contact person.
+    final stepsChart = StudentStepsChart(
+      data: data,
+      students: students,
+      today: today,
+      showContacts: showContacts,
     );
 
     // Follow-up activity: students whose newest note falls in each of the
