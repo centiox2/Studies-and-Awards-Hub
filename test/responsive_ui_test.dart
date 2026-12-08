@@ -102,6 +102,8 @@ void main() {
   for (final (mode, size, scale) in [
     ('desktop', const Size(1440, 1000), 1.0),
     ('tablet', const Size(820, 1180), 1.0),
+    // A tablet with a bigger text size (as some Android tablets come).
+    ('tablet-large-text', const Size(820, 1180), 1.3),
     ('phone', const Size(390, 844), 1.0),
     ('small', const Size(360, 740), 1.0),
     ('large-text', const Size(390, 844), 1.3),

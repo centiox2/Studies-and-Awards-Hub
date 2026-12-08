@@ -219,6 +219,13 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
         final pad = clarityHPad(context);
         _pageHeight = viewport.maxHeight;
         final items = _content(context, data, phone);
+        // Every item the page's full width (up to the content width): a
+        // student row stacked on a tablet is otherwise only as wide as its
+        // text, and the rows' edges no longer line up.
+        final width = math.min(
+          Dt.contentMaxWidth,
+          math.max(0.0, viewport.maxWidth - pad * 2),
+        );
         return RefreshIndicator(
           onRefresh: _load,
           child: ListView.builder(
@@ -226,10 +233,7 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
             padding: EdgeInsets.fromLTRB(pad, 16, pad, 28),
             itemCount: items.length,
             itemBuilder: (context, i) => Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: Dt.contentMaxWidth),
-                child: items[i],
-              ),
+              child: SizedBox(width: width, child: items[i]),
             ),
           ),
         );
