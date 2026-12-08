@@ -74,6 +74,7 @@ class Student {
     required this.full,
     this.fields = const {},
     this.raw = const {},
+    this.noteDay,
   });
 
   static const nameColumn = 'Student Name';
@@ -110,6 +111,11 @@ class Student {
   /// The other columns this person may see. Notes hold only their latest
   /// entry here; [StudentsService.notes] has the whole notes.
   final Map<String, Object?> fields;
+
+  /// The newest date written at the start of any line of their notes, as
+  /// the online database read the whole notes (the list has only the
+  /// first line). Null when it hasn't said, or there's none.
+  final DateTime? noteDay;
 
   /// Name, status, department and contact exactly as Airtable has them
   /// (spaces and all), keyed by [nameColumn] etc.: for the data check.
@@ -168,10 +174,21 @@ class Student {
     latestNote,
   ].join(' ').toLowerCase();
 
-  /// The date of the newest notes entry: updates are written in the notes
-  /// with their date ("25/11/2026 Yego - visa lodged"). Day/month/year at
-  /// or near its start (after a name, say), or 2026-11-25.
-  late final DateTime? noteDate = _noteDate?.$1;
+  /// The date of the newest note: updates are written in the notes with
+  /// their date ("25/11/2026 Yego - visa lodged"), day/month/year at or
+  /// near a line's start (after a name, say), or 2026-11-25. Every line is
+  /// checked online ([noteDay]), so an undated first line doesn't hide a
+  /// dated one under it; the first line's own date counts too.
+  late final DateTime? noteDate = () {
+    final first = _noteDate?.$1, all = noteDay;
+    if (first == null) return all;
+    if (all == null) return first;
+    return all.isAfter(first) ? all : first;
+  }();
+
+  /// The first line has no date, though there are notes.
+  bool get latestNoteUndated =>
+      latestNote.trim().isNotEmpty && _noteDate == null;
 
   /// What the newest entry says, without its date.
   late final String noteText = () {
@@ -218,6 +235,10 @@ class Student {
     visa: j['v'] == 1 || j['v'] == true,
     full: j['f'] == 1 || j['f'] == true,
     fields: (j['x'] as Map? ?? const {}).cast<String, Object?>(),
+    noteDay: switch (j['nd']) {
+      final String d => DateTime.tryParse(d),
+      _ => null,
+    },
     raw: {
       nameColumn: '${j['n'] ?? ''}',
       statusColumn: '${j['s'] ?? ''}',
@@ -545,6 +566,70 @@ class StudentsService {
     ],
   });
 
+  /// Changes [id] in Airtable: [note] is added at the top of their notes
+  /// with today's date and the signed-in person's first name; [status] and
+  /// [contact] are options of those columns; [steps] are date columns'
+  /// days (null clears one). Returns their notes as Airtable has them now.
+  Future<String?> update(
+    String id, {
+    String? note,
+    String? status,
+    String? contact,
+    Map<String, DateTime?>? steps,
+  }) async {
+    final j = await _call('students_update', {
+      'p_id': id,
+      'p_note': ?note,
+      'p_status': ?status,
+      'p_contact': ?contact,
+      if (steps != null && steps.isNotEmpty)
+        'p_steps': {
+          for (final e in steps.entries)
+            e.key: e.value == null ? null : _isoDay(e.value!),
+        },
+    });
+    return (j as Map?)?['notes'] as String?;
+  }
+
+  /// A new contact person for several students at once (the admin and
+  /// managers; up to 100). Returns how many changed.
+  Future<int> reassign(Iterable<String> ids, String contact) async {
+    final j = await _call('students_reassign', {
+      'p_ids': ids.toList(),
+      'p_contact': contact,
+    });
+    return ((j as Map?)?['changed'] as num?)?.toInt() ?? 0;
+  }
+
+  /// Applications linked to a student by hand: application key -> the
+  /// student's id, or null for "not the student with the same name".
+  Future<Map<String, String?>> links() async =>
+      _linksOf(await _call('student_links'));
+
+  /// Links [appKey] to [studentId]; with null, marks the same-name student
+  /// as not theirs; with [clear], goes back to matching by name.
+  Future<Map<String, String?>> setLink(
+    String appKey,
+    String? studentId, {
+    bool clear = false,
+  }) async => _linksOf(
+    await _call('student_link_set', {
+      'p_app': appKey,
+      'p_rec': studentId,
+      'p_clear': clear,
+    }),
+  );
+
+  static Map<String, String?> _linksOf(Object? j) => {
+    for (final e in (j as Map? ?? const {}).entries)
+      '${e.key}': e.value as String?,
+  };
+
+  static String _isoDay(DateTime d) =>
+      '${d.year.toString().padLeft(4, '0')}-'
+      '${d.month.toString().padLeft(2, '0')}-'
+      '${d.day.toString().padLeft(2, '0')}';
+
   /// Reads from Airtable now. Returns how it went, in words.
   Future<String> syncNow({bool full = false}) async {
     final r = ((await _call('students_sync_now', {'p_full': full})) as Map)
@@ -575,6 +660,22 @@ String describeStudentsError(Object e) {
     'airtable_not_found' =>
       'The STUDENT TRACKER table wasn’t found in Airtable.',
     'airtable_limit' => 'Airtable is busy. Try again in a minute.',
+    'airtable_write_denied' =>
+      'Airtable didn’t allow the change: the app’s Airtable token can read '
+          'but not write. An admin can add the data.records:write scope to '
+          'it in Airtable (Developer hub → Personal access tokens).',
+    'airtable_bad_value' =>
+      'Airtable didn’t accept that value. Refresh and try again.',
+    'airtable_budget' =>
+      'This month’s Airtable calls are nearly used up. Try again next month '
+          'or change it in Airtable.',
+    'not_allowed' =>
+      'Only their contact person, managers and anyone who sees every '
+          'student can change this student.',
+    'bad_status' || 'bad_contact' =>
+      'That option isn’t in Airtable any more. Refresh and try again.',
+    'note_too_long' => 'Keep a note under 1,000 characters.',
+    'too_many' => 'Choose up to 100 students at a time.',
     _ when e is CloudException => describeAccountError(e),
     _ => 'Couldn’t reach Airtable ($code).',
   };
@@ -583,6 +684,69 @@ String describeStudentsError(Object e) {
 final studentsProvider = Provider<StudentsService>(
   (ref) => StudentsService(ref.read(cloudSyncProvider.notifier).callAsUser),
 );
+
+/// Applications linked to a student by hand (application key -> student
+/// id, or null for "not the same-name student"), read once while the app
+/// is open; null until read.
+final studentLinksProvider =
+    NotifierProvider<StudentLinksNotifier, Map<String, String?>?>(
+      StudentLinksNotifier.new,
+    );
+
+class StudentLinksNotifier extends Notifier<Map<String, String?>?> {
+  bool _loading = false;
+
+  @override
+  Map<String, String?>? build() {
+    ref.watch(currentUserProvider.select((u) => u?.id));
+    return null;
+  }
+
+  /// Reads them when not read yet (quietly: matching by name still works
+  /// without them).
+  Future<void> ensure() async {
+    if (state != null || _loading) return;
+    _loading = true;
+    try {
+      state = await ref.read(studentsProvider).links();
+    } catch (_) {
+      // Left unread; names still match.
+    } finally {
+      _loading = false;
+    }
+  }
+
+  Future<void> set(
+    String appKey,
+    String? studentId, {
+    bool clear = false,
+  }) async {
+    state = await ref
+        .read(studentsProvider)
+        .setLink(appKey, studentId, clear: clear);
+  }
+}
+
+/// What Student tracker is asked to show when it opens: My students with
+/// no note in 30 days, and perhaps one of them.
+class StudentsFocus {
+  const StudentsFocus({this.followUps = false, this.studentId});
+  final bool followUps;
+  final String? studentId;
+}
+
+final studentsFocusProvider =
+    NotifierProvider<StudentsFocusNotifier, StudentsFocus?>(
+      StudentsFocusNotifier.new,
+    );
+
+class StudentsFocusNotifier extends Notifier<StudentsFocus?> {
+  @override
+  StudentsFocus? build() => null;
+
+  void request(StudentsFocus f) => state = f;
+  void done() => state = null;
+}
 
 /// The last students read, kept while the app is open so the page opens
 /// straight away (then asks whether anything changed). Only in memory, and

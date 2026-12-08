@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../design/app_theme.dart';
 import '../../services/daily_reports_service.dart';
+import '../../services/students_service.dart'
+    show StudentsFocus, studentsFocusProvider;
 import '../../state/app_state.dart';
 import 'report_editor.dart';
 import 'report_ui.dart';
@@ -204,6 +206,15 @@ class _NotificationsState extends ConsumerState<_Notifications> {
     final id = n.reportId;
     final appActions = ref.read(appActionsProvider);
     final navigator = Navigator.of(context);
+    // Students to follow up: My students, only those, or the one.
+    if (n.kind == NotificationKind.followUp) {
+      navigator.pop();
+      ref
+          .read(studentsFocusProvider.notifier)
+          .request(StudentsFocus(followUps: true, studentId: n.studentId));
+      appActions.selectTab(AppTab.students);
+      return;
+    }
     // The 4 pm reminder: straight to the add box, ready to type.
     if (n.kind == NotificationKind.reminder || id == null) {
       navigator.pop();

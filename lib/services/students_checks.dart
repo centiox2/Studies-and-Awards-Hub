@@ -64,7 +64,17 @@ enum StudentIssueKind {
   duplicate('Listed twice'),
 
   /// A contact person no account goes by.
-  noAccount('Contact person with no account');
+  noAccount('Contact person with no account'),
+
+  /// A later step dated before an earlier one (a typo in a date).
+  stepOrder('Steps out of order'),
+
+  /// Granted, but the step before it has no date.
+  missingStep('A step with no date'),
+
+  /// The newest note (the first line) has no date, so the app can't tell
+  /// when they were last followed up.
+  undatedNote('Newest note has no date');
 
   const StudentIssueKind(this.label);
   final String label;
@@ -140,7 +150,10 @@ bool looksAlike(String a, String b) {
 /// contact ("Whitney" and "Witney"), students listed twice, and contact
 /// people no account goes by (the online database matched no account to
 /// them, by name or by hand in Who sees what).
-List<StudentIssue> studentDataIssues(List<Student> students) {
+List<StudentIssue> studentDataIssues(
+  List<Student> students, {
+  List<StudentColumn> trackerColumns = const [],
+}) {
   final issues = <StudentIssue>[];
   const columns = [
     Student.nameColumn,
@@ -244,6 +257,74 @@ List<StudentIssue> studentDataIssues(List<Student> students) {
         Student.contactColumn,
         '${_shown(name)} isn’t matched to an account',
         list,
+      ),
+    );
+  }
+
+  // Dates: steps that should come one after the other, when the tracker
+  // has them (and their dates can be seen).
+  final names = {for (final c in trackerColumns) c.name};
+  const order = [
+    ('Application date', 'Offer letter received'),
+    ('Offer letter received', 'COE date'),
+    ('COE date', 'Visa lodge date'),
+  ];
+  for (final (first, then) in order) {
+    if (!names.contains(first) || !names.contains(then)) continue;
+    final list = [
+      for (final s in students)
+        if (s.full &&
+            s.date(first) != null &&
+            s.date(then) != null &&
+            s.date(then)!.isBefore(s.date(first)!))
+          s,
+    ];
+    if (list.isNotEmpty) {
+      issues.add(
+        StudentIssue(
+          StudentIssueKind.stepOrder,
+          then,
+          '${_shown(then)} is before ${_shown(first)}',
+          list,
+        ),
+      );
+    }
+  }
+  if (names.contains('Visa lodge date')) {
+    final list = [
+      for (final s in students)
+        if (s.full &&
+            s.stage == StudentStage.granted &&
+            !s.finished &&
+            s.date('Visa lodge date') == null)
+          s,
+    ];
+    if (list.isNotEmpty) {
+      issues.add(
+        StudentIssue(
+          StudentIssueKind.missingStep,
+          'Visa lodge date',
+          'Visa granted with no ${_shown('Visa lodge date')}',
+          list,
+        ),
+      );
+    }
+  }
+  // Notes: follow-ups are counted from the dates written in them.
+  final undated = [
+    for (final s in students)
+      if ((s.full || s.fields.containsKey(Student.notesColumn)) &&
+          !s.finished &&
+          s.latestNoteUndated)
+        s,
+  ];
+  if (undated.isNotEmpty) {
+    issues.add(
+      StudentIssue(
+        StudentIssueKind.undatedNote,
+        Student.notesColumn,
+        'The first line of their notes has no date',
+        undated,
       ),
     );
   }

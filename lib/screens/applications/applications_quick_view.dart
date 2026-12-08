@@ -1,3 +1,4 @@
+import 'conversion_panel.dart';
 import '../../widgets/motion.dart';
 
 import 'package:flutter/material.dart';
@@ -862,6 +863,7 @@ class ApplicationsQuickView extends ConsumerWidget {
             BoardCard('week', weekPanel, column: 1),
             BoardCard('month', monthPanel, column: 1),
             BoardCard('who', whoPanel, column: 1),
+            BoardCard('conversion', ConversionPanel(apps: apps), column: 1),
             BoardCard('coe', coePanel, column: 2),
             BoardCard('offer-chart', offerChart, column: 2),
             BoardCard(

@@ -145,6 +145,11 @@ const notificationKinds = <(String, String, String)>[
     'Yours, or one you gave (5 pm when it has no time)',
   ),
   ('reminder', 'Daily report reminder', 'When a manager reminds you'),
+  (
+    'follow_up',
+    'Students to follow up',
+    'Each morning, yours with no dated note in Airtable for 30 days',
+  ),
 ];
 
 class NotifyPrefsService {

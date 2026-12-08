@@ -255,8 +255,8 @@ void main() {
     // One of hers: everything, and the whole notes once opened.
     await tester.tap(find.byKey(const ValueKey('student-r1')));
     await tester.pumpAndSettle();
-    expect(calls.last.$1, 'students_notes');
-    expect(calls.last.$2, {'p_id': 'r1'});
+    // (Its links to applications are read too.)
+    expect(calls.lastWhere((c) => c.$1 == 'students_notes').$2, {'p_id': 'r1'});
     expect(find.textContaining('paid the agency fee'), findsOneWidget);
     expect(find.byKey(const ValueKey('check-Whatsapp')), findsOneWidget);
     expect(find.text('1 of 2 done'), findsOneWidget);
