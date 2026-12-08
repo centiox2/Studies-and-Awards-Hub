@@ -1,4 +1,6 @@
 import '../../widgets/motion.dart';
+import '../../widgets/mentions.dart';
+import 'checklist.dart';
 
 import 'dart:async';
 
@@ -40,6 +42,7 @@ Color statusColor(ReportStatus s, ThemeData theme) => switch (s) {
   ReportStatus.inProgress => Dt.existingBlue(theme.brightness),
   ReportStatus.toDo => theme.colorScheme.onSurfaceVariant,
   ReportStatus.blocked => theme.colorScheme.error,
+  ReportStatus.waiting => waitingTag(theme).fg,
 };
 
 Color reviewColor(ReviewState r, ThemeData theme) => switch (r) {
@@ -459,13 +462,16 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
   late final _title = TextEditingController(
     text: _from?.description ?? widget.title,
   );
-  late final _details = TextEditingController(
+  late final _details = MentionController(
     text: _full?.details ?? widget.details,
   );
   late final _refs = TaskRefs.parse(_from?.reference ?? '');
   late final _refApplication = TextEditingController(text: _refs.application);
   late final _refTracker = TextEditingController(text: _refs.tracker);
   late final _blocker = TextEditingController(text: _full?.blocker);
+
+  /// Its checklist (sent with it; a task already sent keeps its own).
+  late List<CheckItem> _checklist = _full?.checklist ?? const [];
   final _refApplicationFocus = FocusNode();
   final _refTrackerFocus = FocusNode();
 
@@ -520,6 +526,7 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
     _people.join(','),
     _mode,
     _outputs.values.join(','),
+    for (final i in _checklist) '${i.done}${i.text}',
   ].join('\u0000');
 
   @override
@@ -621,6 +628,7 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
     description: _title.text,
     details: _details.text,
     reference: _reference,
+    checklist: _submitting ? const [] : _checklist,
     outputs: {
       for (final e in (_e?.outputs ?? const <String, int>{}).entries)
         if (!_outputs.containsKey(e.key)) e.key: e.value,
@@ -628,7 +636,7 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
         if (e.value > 0) e.key: e.value,
     },
     status: _savedStatus,
-    blocker: _savedStatus == ReportStatus.blocked ? _blocker.text : '',
+    blocker: _savedStatus.needsReason ? _blocker.text : '',
     urgency: _urgency,
     dueDate: _submitting ? null : _due,
     dueMinute: _submitting || _due == null ? null : _dueMinute,
@@ -641,9 +649,10 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
       error = 'Choose who the task is for.';
     } else if (_title.text.trim().isEmpty) {
       error = 'Give the task a title.';
-    } else if (_savedStatus == ReportStatus.blocked &&
-        _blocker.text.trim().isEmpty) {
-      error = 'Say what is blocking it, so someone can help.';
+    } else if (_savedStatus.needsReason && _blocker.text.trim().isEmpty) {
+      error = _savedStatus == ReportStatus.waiting
+          ? 'Say who or what it’s waiting on.'
+          : 'Say what is blocking it, so someone can help.';
     }
     setState(() => _error = error);
     if (error != null || _busy) return;
@@ -749,7 +758,8 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
     final dept = _dept;
     final showOutputs = dept != null && dept.outputs.isNotEmpty && !_assign;
     final showDue = !_submitting;
-    final blocked = !_isNew && !_assign && _status == ReportStatus.blocked;
+    final blocked = !_isNew && !_assign && _status.needsReason;
+    final waiting = _status == ReportStatus.waiting;
     final title = _assign
         ? 'Assign a task'
         : !_isNew
@@ -810,25 +820,40 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
               ),
             ),
             const SizedBox(height: 12),
-            TextField(
-              key: const ValueKey('report-details'),
+            MentionAutocomplete(
               controller: _details,
-              enabled: !_busy,
-              minLines: 2,
-              maxLines: 6,
-              maxLength: 4000,
-              textCapitalization: TextCapitalization.sentences,
-              decoration: InputDecoration(
-                labelText: 'Details (optional)',
-                alignLabelWithHint: true,
-                counterText: '',
-                hintText: _submitting
-                    ? 'What was done, for the reviewer'
-                    : _assign
-                    ? 'Instructions, what “done” looks like'
-                    : 'Anything to remember about it',
+              people: widget.meta.mentionable,
+              keyPrefix: 'report-mention',
+              child: TextField(
+                key: const ValueKey('report-details'),
+                controller: _details,
+                enabled: !_busy,
+                minLines: 2,
+                maxLines: 6,
+                maxLength: 4000,
+                textCapitalization: TextCapitalization.sentences,
+                decoration: InputDecoration(
+                  labelText: 'Details (optional)',
+                  alignLabelWithHint: true,
+                  counterText: '',
+                  hintText: _submitting
+                      ? 'What was done, for the reviewer'
+                      : _assign
+                      ? 'Instructions, what “done” looks like'
+                      : 'Anything to remember about it',
+                ),
               ),
             ),
+            if (!_submitting) ...[
+              const SizedBox(height: 14),
+              ChecklistEditor(
+                key: const ValueKey('report-checklist'),
+                items: _checklist,
+                enabled: !_busy,
+                compactHeader: true,
+                onChanged: (items) => setState(() => _checklist = items),
+              ),
+            ],
             if (!_assign) ...[
               _label(theme, 'Status'),
               Wrap(
@@ -878,9 +903,13 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
                 maxLines: 3,
                 maxLength: 1000,
                 textCapitalization: TextCapitalization.sentences,
-                decoration: const InputDecoration(
-                  labelText: 'Why is it blocked? (required)',
-                  hintText: 'The problem, and the help you need',
+                decoration: InputDecoration(
+                  labelText: waiting
+                      ? 'Waiting on who or what? (required)'
+                      : 'Why is it blocked? (required)',
+                  hintText: waiting
+                      ? 'A person, a reply, a document… No due-time alert meanwhile.'
+                      : 'The problem, and the help you need',
                   counterText: '',
                 ),
               ),
@@ -1396,7 +1425,7 @@ class _SubmitDialog extends ConsumerStatefulWidget {
 
 class _SubmitDialogState extends ConsumerState<_SubmitDialog> {
   late final _title = TextEditingController(text: widget.task.description);
-  late final _details = TextEditingController(text: widget.task.details);
+  late final _details = MentionController(text: widget.task.details);
 
   /// Your own task's title can be changed here; an assigned one's can't.
   late final bool _titleEditable = !widget.task.isAssigned;

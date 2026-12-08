@@ -202,6 +202,50 @@ class DailyReportsService {
     return saved;
   }
 
+  /// Saves task [id]'s checklist (ticks, new lines, order) on its own.
+  Future<ActivityReport> setChecklist(int id, List<CheckItem> items) async {
+    final saved = ActivityReport.fromJson(
+      _map(
+        await _call('report_checklist', {
+          'p_report': id,
+          'p_items': [for (final i in items) i.toJson()],
+        }),
+      ),
+    );
+    onChanged?.call();
+    return saved;
+  }
+
+  /// Snoozes task [id] off its owner's board until [until] (null: back
+  /// now).
+  Future<ActivityReport> snooze(int id, DateTime? until) async {
+    final saved = ActivityReport.fromJson(
+      _map(
+        await _call('report_snooze', {
+          'p_report': id,
+          'p_until': until == null ? null : dateKey(until),
+        }),
+      ),
+    );
+    onChanged?.call();
+    return saved;
+  }
+
+  /// This person's own order of their cards, top to bottom.
+  Future<void> reorder(List<int> ids) async {
+    await _call('report_reorder', {'p_ids': ids});
+    onChanged?.call();
+  }
+
+  /// The week from [from] for each person this one may see.
+  Future<List<WeekSummaryRow>> weekSummary(DateTime from) async {
+    final rows = await _call('report_week_summary', {'p_from': dateKey(from)});
+    return [
+      for (final r in (rows as List?) ?? const [])
+        WeekSummaryRow.fromJson((r as Map).cast<String, Object?>()),
+    ];
+  }
+
   /// The files attached to task [reportId].
   Future<List<ReportFile>> files(int reportId) async => [
     for (final f
@@ -547,6 +591,9 @@ String describeReportError(Object e) {
   return switch (e.code) {
     'description_required' => 'Give the task a title.',
     'blocker_required' => 'Say what is blocking it, so someone can help.',
+    'waiting_required' => 'Say who or what it’s waiting on.',
+    'bad_snooze' => 'Pick a day after today, within a year.',
+    'too_many' => 'Too many tasks to reorder at once.',
     'comment_required' =>
       'Say why you’re returning it, so they know what to fix.',
     'already_submitted' =>
@@ -936,7 +983,9 @@ class ReportChoicesNotifier extends Notifier<ReportChoices> {
 
 /// Asks the Daily reports page to put the cursor somewhere: the quick line
 /// (the N key, the 4 pm reminder) or the search (the / key).
-enum ReportFocus { quickLine, search }
+/// What Daily reports is asked to show: a new task (N), its search (/),
+/// the team board, Reporting, or a task to give someone (Ctrl+K).
+enum ReportFocus { quickLine, search, team, reporting, assign }
 
 final reportFocusProvider = NotifierProvider<ReportFocusNotifier, ReportFocus?>(
   ReportFocusNotifier.new,

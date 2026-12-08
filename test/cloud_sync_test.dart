@@ -643,6 +643,25 @@ class FakeCloud implements CloudApi {
 
   /// A due time as the server keeps it ("09:30:00"): what was sent, or
   /// [before]'s when none was.
+  /// report_checklist and report_save's checklist, made safe as online.
+  List<Object?> _cleanChecklist(Object? items) => [
+    for (final (n, i) in ((items as List?) ?? const []).indexed)
+      if (n < 50 && i is Map && '${i['text'] ?? ''}'.trim().isNotEmpty)
+        {
+          'id': '${i['id'] ?? 'x$n'}',
+          'text': '${i['text']}'.trim(),
+          'done': i['done'] == true,
+        },
+  ];
+
+  /// How often report_checklist was called; each report_reorder's ids.
+  int checklistCalls = 0;
+  final reorders = <List<int>>[];
+
+  /// What report_week_summary answers, and the week it was asked for.
+  List<Map<String, Object?>> weekSummary = [];
+  String? weekSummaryFrom;
+
   String? _dueTime(Map<String, Object?> r, Map<String, Object?>? before) {
     if (!r.containsKey('due_time')) return before?['due_time'] as String?;
     final s = r['due_time'] as String?;
@@ -1048,8 +1067,17 @@ class FakeCloud implements CloudApi {
           throw CloudException('unknown_report');
         }
         var status = r['status'] as String? ?? 'to_do';
-        if (!['to_do', 'in_progress', 'blocked', 'done'].contains(status)) {
+        if (![
+          'to_do',
+          'in_progress',
+          'blocked',
+          'waiting',
+          'done',
+        ].contains(status)) {
           throw CloudException('bad_status');
+        }
+        if (status == 'waiting' && '${r['blocker'] ?? ''}'.trim().isEmpty) {
+          throw CloudException('waiting_required');
         }
         final urgency = r['urgency'] as String? ?? 'normal';
         if (!['low', 'normal', 'high', 'urgent'].contains(urgency)) {
@@ -1177,7 +1205,12 @@ class FakeCloud implements CloudApi {
               if (keys.contains(e.key) && (e.value as int) > 0) e.key: e.value,
           },
           'status': status,
-          'blocker': status == 'blocked' ? '${r['blocker']}'.trim() : '',
+          'blocker': status == 'blocked' || status == 'waiting'
+              ? '${r['blocker']}'.trim()
+              : '',
+          'checklist': r.containsKey('checklist')
+              ? _cleanChecklist(r['checklist'])
+              : before?['checklist'] ?? <Object?>[],
           'urgency': urgency,
           'due_date': r['due_date'],
           'due_time': r['due_date'] == null ? null : _dueTime(r, before),
@@ -1440,6 +1473,32 @@ class FakeCloud implements CloudApi {
           r['opened_at'] = _now();
         }
         return null;
+      case 'report_checklist':
+        final r = reports[p['p_report'] as int];
+        if (r == null) throw CloudException('unknown_report');
+        if (r['review'] == 'submitted' || r['review'] == 'approved') {
+          throw CloudException('already_submitted');
+        }
+        r['checklist'] = _cleanChecklist(p['p_items']);
+        checklistCalls++;
+        return _reportJson(r);
+      case 'report_snooze':
+        final r = reports[p['p_report'] as int];
+        if (r == null || r['user_id'] != uid) {
+          throw CloudException('not_allowed');
+        }
+        r['snoozed_until'] = p['p_until'];
+        return _reportJson(r);
+      case 'report_reorder':
+        reorders.add([for (final v in p['p_ids'] as List) v as int]);
+        for (final (i, v) in (p['p_ids'] as List).indexed) {
+          final r = reports[v as int];
+          if (r != null && r['user_id'] == uid) r['board_rank'] = i + 1;
+        }
+        return null;
+      case 'report_week_summary':
+        weekSummaryFrom = p['p_from'] as String?;
+        return weekSummary;
       case 'report_pin':
         final r = reports[p['p_report'] as int];
         if (r == null) throw CloudException('not_allowed');
@@ -6797,6 +6856,472 @@ void main() {
     container.dispose();
   });
 
+  testWidgets('checklist: add, tick, change and remove items; the card '
+      'shows how many are done', (tester) async {
+    final sam = cloud.addUser(
+      'sam',
+      'sam-pass-1',
+      name: 'Sam',
+      departmentId: 2,
+    );
+    seedReport(90, sam.id, 2, status: 'to_do', description: 'Visa pack');
+    final container = await pumpAccounts(
+      tester,
+      boss,
+      size: const Size(1600, 1400),
+    );
+    await signIn(tester, 'sam', 'sam-pass-1');
+    await settle(tester);
+    container.read(navTabProvider.notifier).set(AppTab.dailyReports);
+    await settle(tester);
+    expect(find.byKey(const ValueKey('board-checklist-90')), findsNothing);
+
+    await tester.tap(find.byKey(const ValueKey('board-card-90')));
+    await settle(tester);
+    final add = find.byKey(const ValueKey('checklist-add'));
+    await tester.ensureVisible(add);
+    await tester.enterText(add, 'Passport copy');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await settle(tester);
+    await tester.enterText(add, 'Bank statement');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await settle(tester);
+    var items = cloud.reports[90]!['checklist']! as List;
+    expect(
+      [for (final i in items) (i as Map)['text']],
+      ['Passport copy', 'Bank statement'],
+    );
+    expect(find.text('0 of 2'), findsOneWidget);
+
+    // Ticked: saved at once, counted.
+    final first = (items.first as Map)['id'];
+    await tester.tap(find.byKey(ValueKey('checklist-tick-$first')));
+    await settle(tester);
+    items = cloud.reports[90]!['checklist']! as List;
+    expect((items.first as Map)['done'], isTrue);
+    expect(find.text('1 of 2'), findsOneWidget);
+
+    // Changed: tap the text, type, Enter.
+    final second = (items.last as Map)['id'];
+    await tester.tap(find.byKey(ValueKey('checklist-text-$second')));
+    await settle(tester);
+    await tester.enterText(
+      find.byKey(ValueKey('checklist-edit-$second')),
+      'Bank statement (3 months)',
+    );
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await settle(tester);
+    items = cloud.reports[90]!['checklist']! as List;
+    expect((items.last as Map)['text'], 'Bank statement (3 months)');
+
+    await tester.tap(find.byKey(const ValueKey('detail-close')));
+    await settle(tester);
+    await tester.tap(find.byKey(const ValueKey('reports-refresh')));
+    await settle(tester);
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('board-checklist-90')),
+        matching: find.text('1/2'),
+      ),
+      findsOneWidget,
+    );
+
+    // Removed.
+    await tester.tap(find.byKey(const ValueKey('board-card-90')));
+    await settle(tester);
+    await tester.tap(find.byKey(ValueKey('checklist-remove-$first')));
+    await settle(tester);
+    expect(cloud.reports[90]!['checklist'], hasLength(1));
+    expect(tester.takeException(), isNull);
+    container.dispose();
+  });
+
+  testWidgets('a new task can carry a checklist from the start', (
+    tester,
+  ) async {
+    cloud.addUser('sam', 'sam-pass-1', name: 'Sam', departmentId: 2);
+    final container = await pumpAccounts(
+      tester,
+      boss,
+      size: const Size(1600, 1400),
+    );
+    await signIn(tester, 'sam', 'sam-pass-1');
+    await settle(tester);
+    container.read(navTabProvider.notifier).set(AppTab.dailyReports);
+    await settle(tester);
+    await tester.tap(find.byKey(const ValueKey('add-activity')));
+    await settle(tester);
+    await tester.enterText(
+      find.byKey(const ValueKey('report-description')),
+      'Prepare the intake',
+    );
+    final add = find.descendant(
+      of: find.byKey(const ValueKey('report-checklist')),
+      matching: find.byKey(const ValueKey('checklist-add')),
+    );
+    await tester.ensureVisible(add);
+    await tester.enterText(add, 'Book the room');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await settle(tester);
+    await tester.tap(find.byKey(const ValueKey('report-save')));
+    await settle(tester);
+    final saved = cloud.reports.values.firstWhere(
+      (r) => r['description'] == 'Prepare the intake',
+    );
+    expect(
+      [for (final i in saved['checklist']! as List) (i as Map)['text']],
+      ['Book the room'],
+    );
+    container.dispose();
+  });
+
+  testWidgets('waiting on someone: asks who, shows on the card in violet, '
+      'and Resume takes it back to doing', (tester) async {
+    final sam = cloud.addUser(
+      'sam',
+      'sam-pass-1',
+      name: 'Sam',
+      departmentId: 2,
+    );
+    seedReport(91, sam.id, 2, status: 'to_do', description: 'Get the COE');
+    final container = await pumpAccounts(
+      tester,
+      boss,
+      size: const Size(1600, 1400),
+    );
+    await signIn(tester, 'sam', 'sam-pass-1');
+    await settle(tester);
+    container.read(navTabProvider.notifier).set(AppTab.dailyReports);
+    await settle(tester);
+    await tester.tap(find.byKey(const ValueKey('board-menu-91')));
+    await settle(tester);
+    await tester.tap(find.byKey(const ValueKey('board-status-91-waiting')));
+    await settle(tester);
+    expect(find.text('Waiting on who?'), findsOneWidget);
+    // Nothing said: asked again.
+    await tester.tap(find.byKey(const ValueKey('block-save')));
+    await settle(tester);
+    expect(find.text('Say who or what it’s waiting on.'), findsOneWidget);
+    await tester.enterText(
+      find.byKey(const ValueKey('block-reason')),
+      'the university',
+    );
+    await tester.tap(find.byKey(const ValueKey('block-save')));
+    await settle(tester);
+    expect(cloud.reports[91]!['status'], 'waiting');
+    expect(cloud.reports[91]!['blocker'], 'the university');
+    expect(find.byKey(const ValueKey('board-waiting-91')), findsOneWidget);
+    expect(find.text('Waiting on the university'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('board-menu-91')));
+    await settle(tester);
+    await tester.tap(find.byKey(const ValueKey('board-status-91-in_progress')));
+    await settle(tester);
+    expect(cloud.reports[91]!['status'], 'in_progress');
+    expect(find.byKey(const ValueKey('board-waiting-91')), findsNothing);
+    container.dispose();
+  });
+
+  testWidgets('snooze: off the board until the day, folded under To do, '
+      'and Wake brings it back', (tester) async {
+    final sam = cloud.addUser(
+      'sam',
+      'sam-pass-1',
+      name: 'Sam',
+      departmentId: 2,
+    );
+    seedReport(92, sam.id, 2, status: 'to_do', description: 'Call the bank');
+    final container = await pumpAccounts(
+      tester,
+      boss,
+      size: const Size(1600, 1400),
+    );
+    await signIn(tester, 'sam', 'sam-pass-1');
+    await settle(tester);
+    container.read(navTabProvider.notifier).set(AppTab.dailyReports);
+    await settle(tester);
+    await tester.tap(find.byKey(const ValueKey('board-menu-92')));
+    await settle(tester);
+    await tester.tap(find.byKey(const ValueKey('board-snooze-92')));
+    await settle(tester);
+    await tester.tap(find.byKey(const ValueKey('board-snooze-92-Tomorrow')));
+    await settle(tester);
+    // The day after the online database's today (Mon 9 Nov here).
+    expect(cloud.reports[92]!['snoozed_until'], '2026-11-10');
+    await tester.tap(find.byKey(const ValueKey('reports-refresh')));
+    await settle(tester);
+    expect(find.byKey(const ValueKey('board-card-92')), findsNothing);
+    expect(find.text('SNOOZED · 1'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('board-snoozed-section')));
+    await settle(tester);
+    expect(find.byKey(const ValueKey('board-snoozed-92')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('board-unsnooze-92')));
+    await settle(tester);
+    expect(cloud.reports[92]!['snoozed_until'], isNull);
+    await tester.tap(find.byKey(const ValueKey('reports-refresh')));
+    await settle(tester);
+    expect(find.byKey(const ValueKey('board-card-92')), findsOneWidget);
+    container.dispose();
+  });
+
+  testWidgets('drag a card above another in To do: your order is saved and '
+      'kept', (tester) async {
+    final sam = cloud.addUser(
+      'sam',
+      'sam-pass-1',
+      name: 'Sam',
+      departmentId: 2,
+    );
+    seedReport(93, sam.id, 2, status: 'to_do', description: 'First one');
+    seedReport(94, sam.id, 2, status: 'to_do', description: 'Second one');
+    seedReport(95, sam.id, 2, status: 'to_do', description: 'Third one');
+    final container = await pumpAccounts(
+      tester,
+      boss,
+      size: const Size(1600, 1400),
+    );
+    await signIn(tester, 'sam', 'sam-pass-1');
+    await settle(tester);
+    container.read(navTabProvider.notifier).set(AppTab.dailyReports);
+    await settle(tester);
+    double top(int id) =>
+        tester.getTopLeft(find.byKey(ValueKey('board-card-$id'))).dy;
+    final order = [93, 94, 95]..sort((a, b) => top(a).compareTo(top(b)));
+    final last = order.last;
+    final firstId = order.first;
+
+    // Long-pressed (touch) or dragged (mouse), then dropped on the top card.
+    final from = tester.getCenter(find.byKey(ValueKey('board-card-$last')));
+    final to = tester.getTopLeft(find.byKey(ValueKey('board-card-$firstId')));
+    final gesture = await tester.startGesture(from);
+    await tester.pump(const Duration(milliseconds: 700));
+    await gesture.moveTo(to + const Offset(40, 4));
+    await tester.pump(const Duration(milliseconds: 100));
+    await gesture.moveTo(to + const Offset(40, 2));
+    await tester.pump(const Duration(milliseconds: 100));
+    await gesture.up();
+    await settle(tester);
+    expect(cloud.reorders, isNotEmpty);
+    expect(cloud.reorders.last.first, last);
+    expect(top(last), lessThan(top(firstId)));
+
+    // Kept after a reload.
+    await tester.tap(find.byKey(const ValueKey('reports-refresh')));
+    await settle(tester);
+    expect(top(last), lessThan(top(firstId)));
+    container.dispose();
+  });
+
+  testWidgets('select several cards: pin them together, then delete them '
+      'together after asking', (tester) async {
+    final sam = cloud.addUser(
+      'sam',
+      'sam-pass-1',
+      name: 'Sam',
+      departmentId: 2,
+    );
+    seedReport(96, sam.id, 2, status: 'to_do', description: 'Alpha');
+    seedReport(97, sam.id, 2, status: 'to_do', description: 'Beta');
+    seedReport(98, sam.id, 2, status: 'to_do', description: 'Gamma');
+    final container = await pumpAccounts(
+      tester,
+      boss,
+      size: const Size(1600, 1400),
+    );
+    await signIn(tester, 'sam', 'sam-pass-1');
+    await settle(tester);
+    container.read(navTabProvider.notifier).set(AppTab.dailyReports);
+    await settle(tester);
+    await tester.tap(find.byKey(const ValueKey('board-select-mode')));
+    await settle(tester);
+    expect(find.byKey(const ValueKey('bulk-bar')), findsOneWidget);
+    // Tapping a card chooses it instead of opening it.
+    await tester.tap(find.byKey(const ValueKey('board-card-96')));
+    await settle(tester);
+    await tester.tap(find.byKey(const ValueKey('board-card-97')));
+    await settle(tester);
+    expect(find.byKey(const ValueKey('detail-close')), findsNothing);
+    expect(find.text('2 chosen'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('bulk-pin')));
+    await settle(tester);
+    expect(cloud.reports[96]!['pinned_by'], [sam.id]);
+    expect(cloud.reports[97]!['pinned_by'], [sam.id]);
+    expect(cloud.reports[98]!['pinned_by'] ?? const [], isEmpty);
+    // Done: back to the usual bar.
+    expect(find.byKey(const ValueKey('bulk-bar')), findsNothing);
+
+    await tester.tap(find.byKey(const ValueKey('board-select-mode')));
+    await settle(tester);
+    await tester.tap(find.byKey(const ValueKey('board-card-96')));
+    await tester.tap(find.byKey(const ValueKey('board-card-98')));
+    await settle(tester);
+    await tester.tap(find.byKey(const ValueKey('bulk-delete')));
+    await settle(tester);
+    await tester.tap(find.byKey(const ValueKey('bulk-delete-confirm')));
+    await settle(tester);
+    expect(cloud.reports.containsKey(96), isFalse);
+    expect(cloud.reports.containsKey(98), isFalse);
+    expect(cloud.reports.containsKey(97), isTrue);
+    container.dispose();
+  });
+
+  testWidgets('@mentions: a list of people while typing (Enter picks), and '
+      'highlighted once written', (tester) async {
+    cloud.addUser('mary', 'mary-pass-1', name: 'Mary Wanjiru', departmentId: 2);
+    final sam = cloud.addUser(
+      'sam',
+      'sam-pass-1',
+      name: 'Sam',
+      departmentId: 2,
+    );
+    seedReport(99, sam.id, 2, status: 'to_do', description: 'Intake call');
+    final container = await pumpAccounts(
+      tester,
+      boss,
+      size: const Size(1600, 1400),
+    );
+    await signIn(tester, 'sam', 'sam-pass-1');
+    await settle(tester);
+    container.read(navTabProvider.notifier).set(AppTab.dailyReports);
+    await settle(tester);
+    await tester.tap(find.byKey(const ValueKey('board-card-99')));
+    await settle(tester);
+    final field = find.byKey(const ValueKey('comment-field'));
+    await tester.ensureVisible(field);
+    await tester.tap(field);
+    await tester.enterText(field, 'Thanks @ma');
+    await settle(tester);
+    expect(find.byKey(const ValueKey('mention-list')), findsOneWidget);
+    expect(find.byKey(const ValueKey('mention-mary')), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await settle(tester);
+    expect(tester.widget<TextField>(field).controller!.text, 'Thanks @mary ');
+    expect(find.byKey(const ValueKey('mention-list')), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('comment-send')));
+    await settle(tester);
+    // In the timeline, @mary stands out.
+    final highlighted = find.byWidgetPredicate((w) {
+      final InlineSpan? span = switch (w) {
+        RichText() => w.text,
+        SelectableText() => w.textSpan,
+        _ => null,
+      };
+      if (span == null) return false;
+      var found = false;
+      span.visitChildren((s) {
+        if (s.toPlainText() == '@mary' && s.style?.backgroundColor != null) {
+          found = true;
+        }
+        return !found;
+      });
+      return found;
+    });
+    expect(highlighted, findsWidgets);
+    container.dispose();
+  });
+
+  testWidgets('week summary: per person, with totals, the share sent on '
+      'time, and late tasks under a name', (tester) async {
+    cloud.addUser(
+      'ruth',
+      'ruth-pass-1',
+      name: 'Ruth',
+      reportAccess: ReportAccess.manager,
+    );
+    cloud.weekSummary = [
+      {
+        'user_id': 31,
+        'name': 'Alice',
+        'department_name': 'Visas',
+        'given': 3,
+        'added': 1,
+        'sent': 4,
+        'on_time': 3,
+        'approved': 2,
+        'returned': 1,
+        'open': 2,
+        'waiting': 1,
+        'blocked': 0,
+        'late': 1,
+        'late_titles': [
+          {'id': 501, 'title': 'Chase the COE', 'due_date': '2026-12-01'},
+        ],
+      },
+      {
+        'user_id': 32,
+        'name': 'Bob',
+        'given': 0,
+        'added': 0,
+        'sent': 0,
+        'on_time': 0,
+        'approved': 0,
+        'returned': 0,
+        'open': 0,
+        'waiting': 0,
+        'blocked': 0,
+        'late': 0,
+        'late_titles': [],
+      },
+    ];
+    final container = await pumpAccounts(
+      tester,
+      boss,
+      size: const Size(1600, 1400),
+    );
+    await signIn(tester, 'ruth', 'ruth-pass-1');
+    await settle(tester);
+    container.read(navTabProvider.notifier).set(AppTab.dailyReports);
+    await settle(tester);
+    container.read(reportFocusProvider.notifier).request(ReportFocus.reporting);
+    await settle(tester);
+    expect(find.byKey(const ValueKey('week-summary')), findsOneWidget);
+    // Asked for this week, from Monday (the online database's today is
+    // Mon 9 Nov here).
+    expect(cloud.weekSummaryFrom, '2026-11-09');
+    expect(find.text('75% sent by its due time'), findsOneWidget);
+    expect(find.byKey(const ValueKey('week-row-31')), findsOneWidget);
+    // Nothing this week: hidden until asked.
+    expect(find.byKey(const ValueKey('week-row-32')), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('week-summary-quiet')));
+    await settle(tester);
+    expect(find.byKey(const ValueKey('week-row-32')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('week-row-31')));
+    await settle(tester);
+    expect(find.text('Chase the COE'), findsOneWidget);
+    // The week before; there's no week after this one.
+    await tester.tap(find.byKey(const ValueKey('week-summary-prev')));
+    await settle(tester);
+    expect(cloud.weekSummaryFrom, '2026-11-02');
+    expect(tester.takeException(), isNull);
+    container.dispose();
+  });
+
+  testWidgets('Ctrl+K: commands first; "> new" finds New task, and Enter '
+      'opens it on Daily reports', (tester) async {
+    cloud.addUser('sam', 'sam-pass-1', name: 'Sam', departmentId: 2);
+    final container = await pumpAccounts(
+      tester,
+      boss,
+      size: const Size(1600, 1400),
+    );
+    await signIn(tester, 'sam', 'sam-pass-1');
+    await settle(tester);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyK);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await settle(tester);
+    expect(find.text('COMMANDS'), findsOneWidget);
+    await tester.enterText(find.byType(TextField).last, '> new task');
+    await settle(tester);
+    expect(find.text('Add a task to your board'), findsOneWidget);
+    expect(find.text('PAGES'), findsNothing);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await settle(tester);
+    expect(container.read(navTabProvider), AppTab.dailyReports);
+    expect(find.byKey(const ValueKey('report-description')), findsOneWidget);
+    container.dispose();
+  });
+
   testWidgets('both boards: To do, In review, Approved; open work, started '
       'or blocked, is under To do', (tester) async {
     final ellis = cloud
@@ -7147,6 +7672,213 @@ void main() {
       for (final u in TaskUrgency.values) u.color(Brightness.light),
     }, hasLength(TaskUrgency.values.length));
   });
+
+  // UI_REVIEW_CAPTURE=1: pictures of the 3.4.0 task features, in each size
+  // reviewed (tool/shots/review, not kept in git).
+  for (final (mode, size, scale) in [
+    ('desktop', const Size(1600, 1000), 1.0),
+    ('tablet-large-text', const Size(820, 1180), 1.3),
+    ('phone', const Size(390, 844), 1.0),
+    ('hi-res', const Size(3000, 2000), 1.0),
+  ]) {
+    Future<void> shot(WidgetTester tester, String name) => expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('../tool/shots/review/$mode-tasks340-$name.png'),
+    );
+    Future<ProviderContainer> open(WidgetTester tester, String user) async {
+      final container = await pumpAccounts(tester, boss, size: size);
+      tester.view.devicePixelRatio = mode == 'hi-res' ? 2 : 1;
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await tester.pump();
+      await signIn(tester, user, '$user-pass-1');
+      await settle(tester);
+      container.read(navTabProvider.notifier).set(AppTab.dailyReports);
+      await settle(tester);
+      return container;
+    }
+
+    testWidgets(
+      'pictures: board, choosing, a task, a new task, commands at $mode',
+      skip: Platform.environment['UI_REVIEW_CAPTURE'] != '1',
+      (tester) async {
+        final sam = cloud.addUser(
+          'sam',
+          'sam-pass-1',
+          name: 'Sam',
+          departmentId: 2,
+        );
+        seedReport(
+          120,
+          sam.id,
+          2,
+          status: 'to_do',
+          due: '2026-11-11',
+          description: 'Prepare the January intake pack',
+        )['checklist'] = [
+          {'id': 'a', 'text': 'Offer letters', 'done': true},
+          {'id': 'b', 'text': 'Visa checklist', 'done': true},
+          {'id': 'c', 'text': 'Airport pickup list', 'done': false},
+        ];
+        cloud.reports[120]!['details'] =
+            'Ask @mary for the passport copies before Friday.';
+        seedReport(
+          121,
+          sam.id,
+          2,
+          status: 'waiting',
+          description: 'Lodge the student visa for Wanjiru',
+        )['blocker'] = 'the embassy to open bookings';
+        seedReport(
+          122,
+          sam.id,
+          2,
+          status: 'in_progress',
+          urgency: 'urgent',
+          description: 'Call the university about the late COE',
+        );
+        seedReport(
+          123,
+          sam.id,
+          2,
+          status: 'to_do',
+          description: 'Renew the agency licence',
+        )['snoozed_until'] = '2026-11-16';
+        seedReport(
+          124,
+          sam.id,
+          2,
+          status: 'to_do',
+          description: 'Book the hall for parents evening',
+        );
+        final container = await open(tester, 'sam');
+        await shot(tester, 'board');
+        await tester.tap(find.byKey(const ValueKey('board-select-mode')));
+        await settle(tester);
+        await tester.tap(find.byKey(const ValueKey('board-card-120')));
+        await settle(tester);
+        await tester.tap(find.byKey(const ValueKey('board-card-124')));
+        await settle(tester);
+        await shot(tester, 'bulk');
+        await tester.tap(find.byKey(const ValueKey('bulk-done')));
+        await settle(tester);
+        await tester.tap(find.byKey(const ValueKey('board-card-120')));
+        await settle(tester);
+        await shot(tester, 'detail');
+        // The new-task window and Ctrl K are pictured where there's a
+        // keyboard.
+        if (mode == 'phone') {
+          await tester.pump(const Duration(seconds: 8));
+          await settle(tester);
+          container.dispose();
+          return;
+        }
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await settle(tester);
+        await tester.tap(find.byKey(const ValueKey('add-activity')));
+        await settle(tester);
+        await tester.enterText(
+          find.byKey(const ValueKey('report-description')),
+          'Plan the welcome day',
+        );
+        final add = find.descendant(
+          of: find.byKey(const ValueKey('report-checklist')),
+          matching: find.byKey(const ValueKey('checklist-add')),
+        );
+        await tester.ensureVisible(add);
+        await tester.enterText(add, 'Book the hall\nOrder lunch\nPrint tags');
+        await tester.testTextInput.receiveAction(TextInputAction.done);
+        await settle(tester);
+        await shot(tester, 'editor');
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await settle(tester);
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+        await tester.sendKeyEvent(LogicalKeyboardKey.keyK);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+        await settle(tester);
+        await shot(tester, 'palette');
+        await tester.pump(const Duration(seconds: 8));
+        await settle(tester);
+        container.dispose();
+      },
+    );
+
+    testWidgets(
+      'pictures: week summary at $mode',
+      skip: Platform.environment['UI_REVIEW_CAPTURE'] != '1',
+      (tester) async {
+        cloud.addUser(
+          'ruth',
+          'ruth-pass-1',
+          name: 'Ruth',
+          reportAccess: ReportAccess.manager,
+        );
+        Map<String, Object?> row(
+          int id,
+          String name,
+          List<int> n, [
+          List<Map<String, Object?>> late = const [],
+        ]) => {
+          'user_id': id,
+          'name': name,
+          'department_name': 'Visas',
+          'given': n[0],
+          'added': n[1],
+          'sent': n[2],
+          'on_time': n[3],
+          'approved': n[4],
+          'returned': n[5],
+          'open': n[6],
+          'waiting': n[7],
+          'blocked': n[8],
+          'late': late.length,
+          'late_titles': late,
+        };
+        cloud.weekSummary = [
+          row(
+            31,
+            'Alice Wanjiru',
+            [6, 2, 7, 6, 5, 1, 3, 1, 0],
+            [
+              {'id': 501, 'title': 'Chase the COE', 'due_date': '2026-11-06'},
+            ],
+          ),
+          row(32, 'Brian Otieno', [4, 0, 4, 4, 4, 0, 1, 0, 0]),
+          row(
+            33,
+            'Cynthia Kip',
+            [5, 1, 3, 2, 2, 1, 4, 0, 1],
+            [
+              {
+                'id': 502,
+                'title': 'Send the bank letters',
+                'due_date': '2026-11-04',
+              },
+              {
+                'id': 503,
+                'title': 'Renew the licence',
+                'due_date': '2026-11-05',
+              },
+            ],
+          ),
+          row(34, 'David Mwangi', [0, 0, 0, 0, 0, 0, 0, 0, 0]),
+        ];
+        final container = await open(tester, 'ruth');
+        container
+            .read(reportFocusProvider.notifier)
+            .request(ReportFocus.reporting);
+        await settle(tester);
+        await tester.ensureVisible(find.byKey(const ValueKey('week-row-33')));
+        await settle(tester);
+        await tester.tap(find.byKey(const ValueKey('week-row-33')));
+        await settle(tester);
+        await shot(tester, 'week');
+        await tester.pump(const Duration(seconds: 8));
+        await settle(tester);
+        container.dispose();
+      },
+    );
+  }
 }
 
 List<String> reportChangesFor(FakeCloud cloud, int id) => [

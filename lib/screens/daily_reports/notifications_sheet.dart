@@ -7,6 +7,7 @@ import '../../state/app_state.dart';
 import 'report_editor.dart';
 import 'report_ui.dart';
 import 'task_detail.dart';
+import '../../widgets/mentions.dart';
 
 /// The bell: the number of unread notifications. Opens the list.
 ///
@@ -345,7 +346,7 @@ class _NotificationsState extends ConsumerState<_Notifications> {
                       ),
                     ),
                     if (n.detail.isNotEmpty)
-                      Text(
+                      MentionText(
                         n.detail,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,

@@ -6,10 +6,12 @@ import 'package:intl/intl.dart';
 import '../../design/app_theme.dart';
 import '../../services/daily_reports_service.dart';
 import '../../state/app_state.dart';
+import 'checklist.dart';
 import 'report_editor.dart';
 import 'report_ui.dart';
 import 'task_files.dart';
 import '../../widgets/app_select.dart';
+import '../../widgets/mentions.dart';
 
 /// From this width the task opens as a panel on the right; narrower, it
 /// fills the screen with a back arrow.
@@ -101,7 +103,7 @@ class _TaskDetail extends ConsumerStatefulWidget {
 class _TaskDetailState extends ConsumerState<_TaskDetail> {
   late ActivityReport _task = widget.task;
   late final _title = TextEditingController(text: _task.description);
-  late final _details = TextEditingController(text: _task.details);
+  late final _details = MentionController(text: _task.details);
   late final _refApplication = TextEditingController(
     text: TaskRefs.parse(_task.reference).application,
   );
@@ -121,84 +123,20 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
   late TaskRepeat? _repeat = _task.repeat;
   late int? _owner = _task.userId;
   late Map<String, int> _counts = {..._task.outputs};
-  final _comment = TextEditingController();
+  final _comment = MentionController();
   final _returnNote = TextEditingController();
 
   List<ReportComment>? _comments;
   List<ReportChange>? _history;
   bool _busy = false;
   bool _changed = false;
-  bool _blocking = false;
+  ReportStatus? _blocking;
   bool _confirmDelete = false;
   bool _returning = false;
   String? _error;
   String? _returnError;
 
   ReportsMeta get meta => widget.meta;
-
-  /// The text up to the cursor (all of it when there's no cursor).
-  static String _upToCursor(TextEditingController c) {
-    final s = c.selection;
-    if (!s.isValid || !s.isCollapsed || s.baseOffset > c.text.length) {
-      return c.text;
-    }
-    return c.text.substring(0, s.baseOffset);
-  }
-
-  /// "@jo" being typed just before the cursor: who it could be.
-  List<MentionPerson> _matchesIn(TextEditingController c) {
-    final m = RegExp(r'(?:^|\s)@([A-Za-z0-9._-]*)$').firstMatch(_upToCursor(c));
-    if (m == null) return const [];
-    final q = m.group(1)!.toLowerCase();
-    return [
-      for (final p in meta.mentionable)
-        if (p.username.startsWith(q) ||
-            p.fullName.toLowerCase().split(' ').any((w) => w.startsWith(q)))
-          p,
-    ].take(5).toList();
-  }
-
-  /// Puts "@username " in place of what's typed after the @.
-  static void _mentionIn(TextEditingController c, MentionPerson p) {
-    final head = _upToCursor(c);
-    final tail = c.text.substring(head.length);
-    final done = head.replaceFirst(
-      RegExp(r'@[A-Za-z0-9._-]*$'),
-      '@${p.username} ',
-    );
-    c.value = TextEditingValue(
-      text: done + tail,
-      selection: TextSelection.collapsed(offset: done.length),
-    );
-  }
-
-  List<MentionPerson> get _mentionMatches => _matchesIn(_comment);
-  void _mention(MentionPerson p) => _mentionIn(_comment, p);
-
-  /// "@someone" in the details tells them too, once saved.
-  List<MentionPerson> get _detailMatches => _matchesIn(_details);
-
-  /// "@someone" choices under a field.
-  Widget _mentionChips(
-    String keyPrefix,
-    List<MentionPerson> people,
-    void Function(MentionPerson) pick,
-  ) => Padding(
-    padding: const EdgeInsets.only(top: 6),
-    child: Wrap(
-      spacing: 6,
-      runSpacing: 6,
-      children: [
-        for (final p in people)
-          ActionChip(
-            key: ValueKey('$keyPrefix-${p.username}'),
-            avatar: const Icon(Icons.alternate_email, size: 14),
-            label: Text(p.fullName),
-            onPressed: () => setState(() => pick(p)),
-          ),
-      ],
-    ),
-  );
 
   DateTime get _today => meta.today;
   Department? get _dept => meta.department(_task.departmentId);
@@ -375,6 +313,34 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
     userId: _owner,
   );
 
+  int _checklistSeq = 0;
+
+  /// Shows [items] at once and saves them; put back if that fails.
+  Future<void> _saveChecklist(List<CheckItem> items) async {
+    final before = _task.checklist;
+    final seq = ++_checklistSeq;
+    setState(() {
+      _task = _task.copyWith(checklist: items);
+      _error = null;
+    });
+    try {
+      final saved = await ref
+          .read(dailyReportsProvider)
+          .setChecklist(_task.id!, items);
+      if (!mounted || seq != _checklistSeq) return;
+      setState(() {
+        _task = _task.copyWith(checklist: saved.checklist);
+        _changed = true;
+      });
+    } catch (e) {
+      if (!mounted || seq != _checklistSeq) return;
+      setState(() {
+        _task = _task.copyWith(checklist: before);
+        _error = describeReportError(e);
+      });
+    }
+  }
+
   void _took(ActivityReport saved) {
     setState(() {
       _task = saved;
@@ -435,14 +401,14 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
   void _discard() => _took(_task);
 
   Future<void> _setStatus(ReportStatus s) async {
-    if (s == ReportStatus.blocked) {
+    if (s.needsReason) {
       setState(() {
-        _blocking = true;
-        _blocker.text = _task.blocker;
+        _blocking = s;
+        _blocker.text = _task.status == s ? _task.blocker : '';
       });
       return;
     }
-    setState(() => _blocking = false);
+    setState(() => _blocking = null);
     final outbox = ref.read(reportOutboxProvider.notifier);
     if (await _run(() async => (await outbox.save(_task.withStatus(s))).task)) {
       _snack('Set to ${s.label}');
@@ -450,19 +416,23 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
   }
 
   Future<void> _saveBlocked() async {
+    final s = _blocking ?? ReportStatus.blocked;
     final why = _blocker.text.trim();
     if (why.isEmpty) {
-      setState(() => _error = 'Say what is blocking it, so someone can help.');
+      setState(
+        () => _error = s == ReportStatus.waiting
+            ? 'Say who or what it’s waiting on.'
+            : 'Say what is blocking it, so someone can help.',
+      );
       return;
     }
     final outbox = ref.read(reportOutboxProvider.notifier);
     if (await _run(
-      () async => (await outbox.save(
-        _task.copyWith(status: ReportStatus.blocked, blocker: why),
-      )).task,
+      () async =>
+          (await outbox.save(_task.copyWith(status: s, blocker: why))).task,
     )) {
-      setState(() => _blocking = false);
-      _snack('Set to Blocked');
+      setState(() => _blocking = null);
+      _snack('Set to ${s.label}');
     }
   }
 
@@ -863,14 +833,12 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
                 FilterPill(
                   key: ValueKey('detail-status-${s.code}'),
                   label: s.label,
-                  selected: _blocking
-                      ? s == ReportStatus.blocked
-                      : t.status == s,
+                  selected: _blocking != null ? s == _blocking : t.status == s,
                   onTap: _busy ? () {} : () => _setStatus(s),
                 ),
             ],
           ),
-          if (_blocking) ...[
+          if (_blocking != null) ...[
             const SizedBox(height: 10),
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -884,10 +852,12 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
                     maxLength: 1000,
                     textCapitalization: TextCapitalization.sentences,
                     onSubmitted: (_) => _saveBlocked(),
-                    decoration: const InputDecoration(
+                    decoration: InputDecoration(
                       isDense: true,
                       counterText: '',
-                      hintText: 'Why is it blocked? (required)',
+                      hintText: _blocking == ReportStatus.waiting
+                          ? 'Waiting on who or what? (required)'
+                          : 'Why is it blocked? (required)',
                     ),
                   ),
                 ),
@@ -899,20 +869,20 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
                 ),
               ],
             ),
-          ] else if (t.status == ReportStatus.blocked &&
-              t.blocker.isNotEmpty) ...[
+          ] else if (reasonLine(t).isNotEmpty) ...[
             const SizedBox(height: 8),
             Text(
-              'Blocked: ${t.blocker}',
-              style: muted?.copyWith(color: negativeTag(theme).fg),
+              reasonLine(t),
+              key: const ValueKey('detail-reason'),
+              style: muted?.copyWith(color: reasonColor(t, theme)),
             ),
           ],
-        ] else if (t.status == ReportStatus.blocked &&
-            t.blocker.isNotEmpty) ...[
+        ] else if (reasonLine(t).isNotEmpty) ...[
           const SizedBox(height: 10),
           Text(
-            'Blocked: ${t.blocker}',
-            style: muted?.copyWith(color: negativeTag(theme).fg),
+            reasonLine(t),
+            key: const ValueKey('detail-reason'),
+            style: muted?.copyWith(color: reasonColor(t, theme)),
           ),
         ],
         if (facts.isNotEmpty) ...[
@@ -1080,30 +1050,30 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
             ),
           ],
           const SizedBox(height: 14),
-          TextField(
-            key: const ValueKey('detail-details'),
+          MentionAutocomplete(
             controller: _details,
-            enabled: !_busy,
-            minLines: 3,
-            maxLines: 8,
-            maxLength: 4000,
-            textCapitalization: TextCapitalization.sentences,
-            onChanged: (_) => setState(() {}),
-            decoration: InputDecoration(
-              labelText: 'Details',
-              alignLabelWithHint: true,
-              counterText: '',
-              hintText: meta.mentionable.isEmpty
-                  ? 'What was done, what’s left, anything to know'
-                  : 'What was done, what’s left (type @ to tell someone)',
+            people: meta.mentionable,
+            keyPrefix: 'detail-mention',
+            child: TextField(
+              key: const ValueKey('detail-details'),
+              controller: _details,
+              enabled: !_busy,
+              minLines: 3,
+              maxLines: 8,
+              maxLength: 4000,
+              textCapitalization: TextCapitalization.sentences,
+              onChanged: (_) => setState(() {}),
+              decoration: InputDecoration(
+                labelText: 'Details',
+                alignLabelWithHint: true,
+                counterText: '',
+                hintText: meta.mentionable.isEmpty
+                    ? 'What was done, what’s left, anything to know'
+                    : 'What was done, what’s left (type @ to tell someone)',
+              ),
             ),
           ),
-          if (_detailMatches.isNotEmpty)
-            _mentionChips(
-              'detail-mention',
-              _detailMatches,
-              (p) => _mentionIn(_details, p),
-            ),
+
           // Room for the next field's floating label.
           const SizedBox(height: 16),
           TextField(
@@ -1134,8 +1104,10 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
         ] else ...[
           if (t.details.trim().isNotEmpty) ...[
             _label(theme, 'Details'),
-            SelectableText(
+            selectableMentions(
+              context,
               t.details,
+              key: const ValueKey('detail-details-text'),
               style: theme.textTheme.bodyMedium?.copyWith(height: 1.45),
             ),
           ],
@@ -1210,6 +1182,18 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
             ),
           ),
         ],
+        if (_task.isSaved &&
+            !_task.pending &&
+            (_canEdit || _task.checklist.isNotEmpty)) ...[
+          const SizedBox(height: 18),
+          ChecklistEditor(
+            key: ValueKey('detail-checklist-${_task.id}'),
+            items: _task.checklist,
+            enabled: _canEdit,
+            disabledNote: _sent ? 'Locked while it waits for review.' : null,
+            onChanged: _saveChecklist,
+          ),
+        ],
         if (_task.isSaved && !_task.pending)
           TaskFiles(
             task: _task,
@@ -1229,22 +1213,26 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Expanded(
-                  child: TextField(
-                    key: const ValueKey('comment-field'),
+                  child: MentionAutocomplete(
                     controller: _comment,
-                    enabled: !_busy,
-                    minLines: 1,
-                    maxLines: 4,
-                    maxLength: 1000,
-                    textCapitalization: TextCapitalization.sentences,
-                    onSubmitted: (_) => _sendComment(),
-                    onChanged: (_) => setState(() {}),
-                    decoration: InputDecoration(
-                      isDense: true,
-                      counterText: '',
-                      hintText: meta.mentionable.isEmpty
-                          ? 'Add a comment'
-                          : 'Add a comment (type @ to tell someone)',
+                    people: meta.mentionable,
+                    child: TextField(
+                      key: const ValueKey('comment-field'),
+                      controller: _comment,
+                      enabled: !_busy,
+                      minLines: 1,
+                      maxLines: 4,
+                      maxLength: 1000,
+                      textCapitalization: TextCapitalization.sentences,
+                      onSubmitted: (_) => _sendComment(),
+                      onChanged: (_) => setState(() {}),
+                      decoration: InputDecoration(
+                        isDense: true,
+                        counterText: '',
+                        hintText: meta.mentionable.isEmpty
+                            ? 'Add a comment'
+                            : 'Add a comment (type @ to tell someone)',
+                      ),
                     ),
                   ),
                 ),
@@ -1259,8 +1247,6 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
                 ),
               ],
             ),
-            if (_mentionMatches.isNotEmpty)
-              _mentionChips('mention', _mentionMatches, _mention),
           ],
         ],
       ],
@@ -1484,7 +1470,8 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
                       border: Border.all(color: c.borderSubtle),
                       borderRadius: BorderRadius.circular(Dt.rSm),
                     ),
-                    child: SelectableText(
+                    child: selectableMentions(
+                      context,
                       e.body,
                       style: theme.textTheme.bodyMedium?.copyWith(
                         fontSize: 14,

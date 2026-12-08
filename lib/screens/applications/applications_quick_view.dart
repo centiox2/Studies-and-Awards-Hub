@@ -16,6 +16,7 @@ import 'application_parts.dart';
 import '../../widgets/chart_tip.dart';
 import 'applications_screen.dart'
     show ApplicationUpdateRow, showApplicationDetails;
+import '../../widgets/mentions.dart';
 
 /// Applications at a glance, for the boss: what happened today (milestones,
 /// notes the team dated today, changes in today's uploads), the week day by
@@ -941,7 +942,7 @@ class _EventRow extends StatelessWidget {
                     ],
                   ),
                   const SizedBox(height: 2),
-                  Text(
+                  MentionText(
                     event.text,
                     maxLines: event.note ? 3 : 1,
                     overflow: TextOverflow.ellipsis,

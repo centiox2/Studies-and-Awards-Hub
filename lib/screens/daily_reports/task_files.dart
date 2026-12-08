@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:desktop_drop/desktop_drop.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -9,8 +10,10 @@ import '../../design/app_theme.dart';
 import '../../services/cloud/cloud_api.dart';
 import '../../services/daily_reports_service.dart';
 import '../../services/file_delivery.dart';
+import '../../services/photo_text.dart' show photoDropSupported;
 import '../../state/app_state.dart';
 import '../../widgets/motion.dart';
+import 'file_preview.dart';
 
 /// A task's files: each with its size, who added it and when; Open hands
 /// it to the app the computer uses for that kind of file (a phone or the
@@ -48,6 +51,9 @@ class _TaskFilesState extends ConsumerState<TaskFiles> {
 
   /// Files being sent or fetched right now.
   final _busy = <String>{};
+
+  /// Files are being dragged over the list (Windows).
+  bool _dragging = false;
 
   static final _when = DateFormat('d MMM, HH:mm');
 
@@ -90,15 +96,69 @@ class _TaskFilesState extends ConsumerState<TaskFiles> {
       dialogTitle: 'Attach files',
     );
     if (picked == null || !mounted) return;
-    for (final f in picked.files) {
-      final bytes = f.bytes;
-      if (bytes == null) continue;
+    await _addAll([
+      for (final f in picked.files)
+        if (f.bytes != null) (f.name, f.bytes!),
+    ]);
+  }
+
+  /// Dropped from the computer (Windows): each attached, one by one.
+  Future<void> _dropped(DropDoneDetails details) async {
+    setState(() => _dragging = false);
+    final files = <(String, Uint8List)>[];
+    for (final f in details.files) {
+      try {
+        files.add((f.name, await f.readAsBytes()));
+      } catch (_) {
+        // A folder, or a file that can't be read: skipped.
+      }
+    }
+    if (files.isEmpty) {
+      setState(() => _error = 'Only files can be dropped here, not folders.');
+      return;
+    }
+    await _addAll(files);
+  }
+
+  Future<void> _addAll(List<(String, Uint8List)> files) async {
+    for (final (name, bytes) in files) {
+      if (!mounted) return;
       if (bytes.length > ReportFile.maxBytes) {
-        setState(() => _error = '${f.name} is over 10 MB, too big to attach.');
+        setState(() => _error = '$name is over 10 MB, too big to attach.');
         continue;
       }
-      await _add(f.name, bytes);
+      await _add(name, bytes);
     }
+  }
+
+  /// Photos, PDFs and text open in a window here; anything else in the
+  /// computer's own app.
+  Future<void> _view(ReportFile f) async {
+    if (previewKindOf(f.name) == PreviewKind.none) return _open(f);
+    final service = _service;
+    await showFilePreview(
+      context,
+      file: f,
+      load: () => service.fileBytes(f.id),
+      onOpen: (bytes) => _hand(f, bytes),
+      onSave: (bytes) => _saveCopy(f, bytes),
+    );
+  }
+
+  Future<void> _saveCopy(ReportFile f, Uint8List bytes) async {
+    final dot = f.name.lastIndexOf('.');
+    await saveFileBytes(
+      dialogTitle: 'Save ${f.name}',
+      defaultName: f.name,
+      extensions: [if (dot > 0) f.name.substring(dot + 1)],
+      bytes: bytes,
+    );
+  }
+
+  /// To the computer's app for it (or saved, where that can't be done).
+  Future<void> _hand(ReportFile f, Uint8List bytes) async {
+    final opened = await launchFileBytes(name: f.name, bytes: bytes);
+    if (!opened) await _saveCopy(f, bytes);
   }
 
   Future<void> _add(String name, Uint8List bytes) async {
@@ -129,16 +189,7 @@ class _TaskFilesState extends ConsumerState<TaskFiles> {
     });
     try {
       final bytes = await _service.fileBytes(f.id);
-      final opened = await launchFileBytes(name: f.name, bytes: bytes);
-      if (!opened) {
-        final dot = f.name.lastIndexOf('.');
-        await saveFileBytes(
-          dialogTitle: 'Save ${f.name}',
-          defaultName: f.name,
-          extensions: [if (dot > 0) f.name.substring(dot + 1)],
-          bytes: bytes,
-        );
-      }
+      await _hand(f, bytes);
     } catch (e) {
       if (mounted) {
         setState(
@@ -203,6 +254,32 @@ class _TaskFilesState extends ConsumerState<TaskFiles> {
 
   @override
   Widget build(BuildContext context) {
+    final list = _list(context);
+    final files = _files;
+    // Windows: files dropped on the list are attached.
+    if (!photoDropSupported || _unavailable || _offline || files == null) {
+      return list;
+    }
+    final c = Clarity.of(Theme.of(context));
+    return DropTarget(
+      onDragEntered: (_) => setState(() => _dragging = true),
+      onDragExited: (_) => setState(() => _dragging = false),
+      onDragDone: _dropped,
+      child: AnimatedContainer(
+        key: const ValueKey('files-drop'),
+        duration: const Duration(milliseconds: 120),
+        padding: EdgeInsets.all(_dragging ? 6 : 0),
+        decoration: BoxDecoration(
+          color: _dragging ? c.accentSoft : null,
+          border: _dragging ? Border.all(color: c.accent, width: 1.5) : null,
+          borderRadius: BorderRadius.circular(Dt.rMd),
+        ),
+        child: list,
+      ),
+    );
+  }
+
+  Widget _list(BuildContext context) {
     final theme = Theme.of(context);
     final c = Clarity.of(theme);
     final muted = theme.textTheme.bodySmall?.copyWith(color: c.textMuted);
@@ -258,7 +335,13 @@ class _TaskFilesState extends ConsumerState<TaskFiles> {
             style: muted,
           )
         else if (files.isEmpty)
-          Text('No files. Attach a document, a photo or a sheet.', style: muted)
+          Text(
+            photoDropSupported
+                ? 'No files. Attach a document, a photo or a sheet, or drop '
+                      'them here.'
+                : 'No files. Attach a document, a photo or a sheet.',
+            style: muted,
+          )
         else
           Container(
             decoration: BoxDecoration(
@@ -292,7 +375,7 @@ class _TaskFilesState extends ConsumerState<TaskFiles> {
     final by = f.userId == widget.meta.myId ? 'You' : f.userName;
     return InkWell(
       key: ValueKey('file-${f.id}'),
-      onTap: opening ? null : () => _open(f),
+      onTap: opening ? null : () => _view(f),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(12, 8, 4, 8),
         child: Row(
@@ -325,6 +408,13 @@ class _TaskFilesState extends ConsumerState<TaskFiles> {
                 ],
               ),
             ),
+            if (!opening && previewKindOf(f.name) != PreviewKind.none)
+              IconButton(
+                key: ValueKey('file-preview-${f.id}'),
+                tooltip: 'Preview',
+                onPressed: () => _view(f),
+                icon: const Icon(Icons.visibility_outlined, size: 18),
+              ),
             if (opening)
               const Padding(
                 padding: EdgeInsets.all(12),
@@ -336,7 +426,7 @@ class _TaskFilesState extends ConsumerState<TaskFiles> {
             else
               IconButton(
                 key: ValueKey('file-open-${f.id}'),
-                tooltip: 'Open',
+                tooltip: 'Open in app',
                 onPressed: () => _open(f),
                 icon: const Icon(Icons.open_in_new, size: 18),
               ),

@@ -13,14 +13,15 @@ Future<void> showShortcutsDialog(BuildContext context) => showAppDialog<void>(
 const _shortcuts = <(String, String)>[
   (
     'Ctrl K',
-    'Search: clients, students, tasks, staff, weeks, payments and pages',
+    'Search and commands: clients, students, tasks, staff, weeks, payments, '
+        'pages; type > for commands only',
   ),
   ('Ctrl 1 – 7', 'Open the pages in the menu, top to bottom'),
   ('/', 'Quick search · Daily reports: search tasks'),
   (
     'N',
     'Revenue: new payment · Weekly tracker, History: new week · Daily '
-        'reports: Today’s list',
+        'reports: new task',
   ),
   ('Ctrl N', 'New week'),
   ('Ctrl Z', 'Undo the last number you changed'),
@@ -32,7 +33,8 @@ const _shortcuts = <(String, String)>[
     'Weekly tracker: move to the next field · Daily reports: put it on '
         'Today’s list',
   ),
-  ('Esc', 'Close a dialog · Daily reports: leave Today’s list'),
+  ('Esc', 'Close a dialog · Daily reports: stop choosing cards'),
+  ('@', 'In a comment or details: pick someone to tell (↑ ↓, Enter)'),
   ('Ctrl Enter', 'Daily reports: submit Today’s list · Save a task'),
   ('↑ ↓, Space', 'Daily reports: move between tasks, tick one'),
   ('↑ ↓, Space, E', 'To-do: move, tick, open an item'),

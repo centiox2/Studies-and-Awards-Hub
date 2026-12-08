@@ -17,11 +17,13 @@ import '../../state/app_visibility.dart';
 import '../../widgets/clarity.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/kept_pages.dart';
+import 'bulk_bar.dart';
 import 'report_editor.dart';
 import 'report_ui.dart';
 import 'side_panel.dart';
 import 'task_board.dart';
 import 'task_detail.dart';
+import 'week_summary.dart';
 import 'wrap_up.dart';
 import '../../widgets/app_select.dart';
 
@@ -141,6 +143,22 @@ class _DailyReportsScreenState extends ConsumerState<DailyReportsScreen> {
         if (!mounted) return;
         _searchFocus.requestFocus();
         ref.read(reportFocusProvider.notifier).done();
+      });
+    } else if (f == ReportFocus.team || f == ReportFocus.reporting) {
+      final meta = ref.read(reportStartProvider)?.meta;
+      if (meta != null && meta.seesOthers) {
+        _tab = f == ReportFocus.team ? _Tab.team : _Tab.reporting;
+      }
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) ref.read(reportFocusProvider.notifier).done();
+      });
+    } else if (f == ReportFocus.assign) {
+      WidgetsBinding.instance.addPostFrameCallback((_) async {
+        if (!mounted) return;
+        ref.read(reportFocusProvider.notifier).done();
+        final meta = ref.read(reportStartProvider)?.meta;
+        if (meta == null || !meta.canAssign) return;
+        await showReportEditor(context, meta: meta, assign: true);
       });
     }
   }
@@ -515,8 +533,7 @@ Widget _taskRow(
       else
         sentText(t, today),
       _assignedText(t, meta),
-      if (t.status == ReportStatus.blocked && t.blocker.isNotEmpty)
-        'Blocked: ${t.blocker}',
+      if (reasonLine(t).isNotEmpty) reasonLine(t),
       countsText(t, meta.department(t.departmentId)),
     ],
     metaColor: t.isOverdue(today) ? negativeTag(theme).fg : null,
@@ -618,6 +635,12 @@ class _MyBoard extends ConsumerStatefulWidget {
 class _MyBoardState extends ConsumerState<_MyBoard> {
   ReportsMeta get meta => widget.start.meta;
 
+  /// Choosing cards: the ids chosen (null: not choosing).
+  Set<int>? _chosen;
+
+  /// A change to every chosen card is being saved.
+  bool _bulkBusy = false;
+
   @override
   void initState() {
     super.initState();
@@ -659,13 +682,10 @@ class _MyBoardState extends ConsumerState<_MyBoard> {
   }
 
   Future<void> _setStatus(ActivityReport t, ReportStatus s) async {
-    if (s == ReportStatus.blocked) {
-      final why = await _askWhyBlocked(context, t);
+    if (s.needsReason) {
+      final why = await _askWhyBlocked(context, t, s);
       if (why == null || !mounted) return;
-      await TaskActions(
-        context,
-        ref,
-      ).setStatus(t.copyWith(blocker: why), ReportStatus.blocked);
+      await TaskActions(context, ref).setStatus(t.copyWith(blocker: why), s);
       return;
     }
     await TaskActions(context, ref).setStatus(t, s);
@@ -687,7 +707,9 @@ class _MyBoardState extends ConsumerState<_MyBoard> {
     final today = meta.today;
     final tasks = widget.start.tasks;
     List<ActivityReport> inColumn(BoardColumn col) {
-      final here = tasks.where((t) => boardColumnOf(t) == col);
+      final here = tasks.where(
+        (t) => boardColumnOf(t) == col && !t.isSnoozedOn(today),
+      );
       return [
         ..._byUrgency(here.where((t) => t.review == ReviewState.returned)),
         ..._openOrder(
@@ -728,6 +750,209 @@ class _MyBoardState extends ConsumerState<_MyBoard> {
 
   Future<void> _pin(ActivityReport t, bool on) => _pinTask(context, ref, t, on);
 
+  /// Your open tasks snoozed for now.
+  List<ActivityReport> get _snoozed => [
+    for (final t in widget.start.tasks)
+      if (boardColumnOf(t) == BoardColumn.toDo && t.isSnoozedOn(meta.today)) t,
+  ]..sort((a, b) => a.snoozedUntil!.compareTo(b.snoozedUntil!));
+
+  Future<void> _snooze(ActivityReport t, DateTime? until) async {
+    final service = ref.read(dailyReportsProvider);
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await service.snooze(t.id!, until);
+      if (!mounted) return;
+      reportSnack(
+        messenger,
+        until == null
+            ? 'Back on your board'
+            : 'Snoozed until ${snoozeDayText(until, meta.today)}',
+        onUndo: () async {
+          try {
+            await service.snooze(t.id!, until == null ? t.snoozedUntil : null);
+          } catch (e) {
+            reportSnack(messenger, describeReportError(e));
+          }
+        },
+      );
+    } catch (e) {
+      if (mounted) _snack(context, describeReportError(e));
+    }
+  }
+
+  Future<void> _reorder(BoardColumn col, List<ActivityReport> order) async {
+    try {
+      await ref.read(dailyReportsProvider).reorder([
+        for (final t in order)
+          if (t.isSaved) t.id!,
+      ]);
+    } catch (e) {
+      if (mounted) _snack(context, describeReportError(e));
+    }
+  }
+
+  void _toggle(ActivityReport t) {
+    final id = t.id;
+    if (id == null || t.pending) return;
+    setState(() {
+      final chosen = _chosen ??= {};
+      chosen.contains(id) ? chosen.remove(id) : chosen.add(id);
+    });
+  }
+
+  /// The chosen tasks, as they are now.
+  List<ActivityReport> get _chosenTasks => [
+    for (final t in widget.start.tasks)
+      if (_chosen?.contains(t.id) ?? false) t,
+  ];
+
+  /// Runs [each] on every chosen task, then says how it went.
+  Future<void> _bulk(
+    String done,
+    Future<void> Function(ActivityReport t) each, {
+    Iterable<ActivityReport>? only,
+  }) async {
+    final tasks = (only ?? _chosenTasks).toList();
+    if (tasks.isEmpty) return;
+    setState(() => _bulkBusy = true);
+    var n = 0;
+    Object? failed;
+    for (final t in tasks) {
+      try {
+        await each(t);
+        n++;
+      } catch (e) {
+        failed = e;
+      }
+    }
+    if (!mounted) return;
+    setState(() {
+      _bulkBusy = false;
+      _chosen = null;
+    });
+    _snack(
+      context,
+      failed == null
+          ? '$done $n task${n == 1 ? '' : 's'}'
+          : '$done $n of ${tasks.length}. ${describeReportError(failed)}',
+    );
+  }
+
+  List<BulkAction> _bulkActions() {
+    final chosen = _chosenTasks;
+    final service = ref.read(dailyReportsProvider);
+    final outbox = ref.read(reportOutboxProvider.notifier);
+    final open = [
+      for (final t in chosen)
+        if (boardColumnOf(t) == BoardColumn.toDo) t,
+    ];
+    final sendable = [
+      for (final t in open)
+        if (!t.status.needsReason) t,
+    ];
+    final deletable = [
+      for (final t in chosen)
+        if (canDeleteTask(meta, t, admin: ref.read(isAdminProvider))) t,
+    ];
+    final allPinned =
+        chosen.isNotEmpty && chosen.every((t) => t.isPinnedBy(meta.myId));
+    return [
+      BulkAction(
+        id: 'send',
+        icon: Icons.send_outlined,
+        label: 'Send for review',
+        hint: 'Only open work that isn’t blocked or waiting can be sent.',
+        onPressed: sendable.isEmpty
+            ? null
+            : () async {
+                final all = await showWrapUp(
+                  context,
+                  meta: meta,
+                  tasks: sendable,
+                );
+                if (all != null && mounted) setState(() => _chosen = null);
+              },
+      ),
+      BulkAction(
+        id: 'status',
+        icon: Icons.timelapse,
+        label: 'Status',
+        menu: open.isEmpty
+            ? const []
+            : [
+                for (final s in const [
+                  ReportStatus.toDo,
+                  ReportStatus.inProgress,
+                ])
+                  (
+                    s.label,
+                    () => _bulk(
+                      'Set to ${s.label}:',
+                      (t) => outbox.save(t.withStatus(s)),
+                      only: open,
+                    ),
+                  ),
+              ],
+      ),
+      BulkAction(
+        id: 'pin',
+        icon: allPinned ? Icons.push_pin_outlined : Icons.push_pin,
+        label: allPinned ? 'Unpin' : 'Pin',
+        onPressed: chosen.isEmpty
+            ? null
+            : () => _bulk(
+                allPinned ? 'Unpinned' : 'Pinned',
+                (t) => service.pin(t.id!, on: !allPinned),
+              ),
+      ),
+      BulkAction(
+        id: 'snooze',
+        icon: Icons.snooze,
+        label: 'Snooze',
+        menu: open.isEmpty
+            ? const []
+            : [
+                for (final (label, day) in snoozeChoices(meta.today))
+                  (
+                    label,
+                    () => _bulk(
+                      'Snoozed',
+                      (t) => service.snooze(t.id!, day),
+                      only: open,
+                    ),
+                  ),
+              ],
+      ),
+      BulkAction(
+        id: 'delete',
+        icon: Icons.delete_outline,
+        label: 'Delete',
+        danger: true,
+        hint: 'None of these can be deleted by you.',
+        onPressed: deletable.isEmpty
+            ? null
+            : () async {
+                if (!await _confirmBulkDelete(context, deletable.length)) {
+                  return;
+                }
+                await _bulk(
+                  'Deleted',
+                  (t) => service.delete(t.id!),
+                  only: deletable,
+                );
+              },
+      ),
+    ];
+  }
+
+  void _chooseAll() => setState(
+    () => _chosen = {
+      for (final col in _columns().values)
+        for (final t in col)
+          if (t.isSaved && !t.pending) t.id!,
+    },
+  );
+
   Future<void> _delete(ActivityReport t) => _deleteTask(context, ref, t);
 
   Future<void> _wrapUp(List<ActivityReport> open) async {
@@ -757,7 +982,7 @@ class _MyBoardState extends ConsumerState<_MyBoard> {
     final columns = _columns();
     final wrappable = [
       for (final t in columns[BoardColumn.toDo]!)
-        if (!t.pending && t.status != ReportStatus.blocked) t,
+        if (!t.pending && !t.status.needsReason) t,
     ];
     // A slim bar over the board: a word on who's expected to report, then
     // Wrap up my day and New task at the far end.
@@ -766,6 +991,15 @@ class _MyBoardState extends ConsumerState<_MyBoard> {
       spacing: 8,
       runSpacing: 8,
       children: [
+        Tooltip(
+          message: 'Choose several tasks',
+          child: OutlinedButton.icon(
+            key: const ValueKey('board-select-mode'),
+            onPressed: () => setState(() => _chosen = {}),
+            icon: const Icon(Icons.checklist_rtl, size: 18),
+            label: const Text('Select'),
+          ),
+        ),
         if (wrappable.isNotEmpty)
           OutlinedButton.icon(
             key: const ValueKey('wrap-up'),
@@ -813,16 +1047,33 @@ class _MyBoardState extends ConsumerState<_MyBoard> {
             ),
     );
 
+    final chosen = _chosen;
     return Column(
       key: const ValueKey('my-today'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        bar,
+        AnimatedSwitcher(
+          duration: const Duration(milliseconds: 160),
+          child: chosen == null
+              ? bar
+              : BulkBar(
+                  count: chosen.length,
+                  busy: _bulkBusy,
+                  actions: _bulkActions(),
+                  onAll: _chooseAll,
+                  onDone: () => setState(() => _chosen = null),
+                ),
+        ),
         const SizedBox(height: 16),
         TaskBoard(
           key: const ValueKey('task-board'),
           columns: columns,
           meta: meta,
+          snoozed: _snoozed,
+          onSnooze: _snooze,
+          onReorder: _reorder,
+          selected: chosen,
+          onSelect: _toggle,
           onOpen: (t) => _openTask(context, ref, meta, t),
           onMove: _move,
           onAdd: () => _more(''),
@@ -838,6 +1089,33 @@ class _MyBoardState extends ConsumerState<_MyBoard> {
     );
   }
 }
+
+/// Asks before deleting [n] tasks at once.
+Future<bool> _confirmBulkDelete(BuildContext context, int n) async =>
+    await showAppDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('Delete $n task${n == 1 ? '' : 's'}?'),
+        content: const Text(
+          'They’re deleted for everyone. This can’t be undone.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            key: const ValueKey('bulk-delete-confirm'),
+            style: FilledButton.styleFrom(
+              backgroundColor: Clarity.of(Theme.of(context)).negativeFg,
+            ),
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    ) ==
+    true;
 
 /// Pins [t] to the top of this person's board, or unpins it.
 Future<void> _pinTask(
@@ -902,24 +1180,32 @@ Widget _urgencyChoice(TaskUrgency u) => Row(
   ],
 );
 
-/// Asks why [t] is blocked; null when cancelled.
-Future<String?> _askWhyBlocked(BuildContext context, ActivityReport t) =>
-    showAppDialog<String>(
-      context: context,
-      builder: (_) => _BlockedDialog(task: t),
-    );
+/// Asks why [t] is blocked, or who it's waiting on ([s]); null when
+/// cancelled.
+Future<String?> _askWhyBlocked(
+  BuildContext context,
+  ActivityReport t, [
+  ReportStatus s = ReportStatus.blocked,
+]) => showAppDialog<String>(
+  context: context,
+  builder: (_) => _BlockedDialog(task: t, status: s),
+);
 
 class _BlockedDialog extends StatefulWidget {
-  const _BlockedDialog({required this.task});
+  const _BlockedDialog({required this.task, required this.status});
   final ActivityReport task;
+  final ReportStatus status;
 
   @override
   State<_BlockedDialog> createState() => _BlockedDialogState();
 }
 
 class _BlockedDialogState extends State<_BlockedDialog> {
-  late final _why = TextEditingController(text: widget.task.blocker);
+  late final _why = TextEditingController(
+    text: widget.task.status == widget.status ? widget.task.blocker : '',
+  );
   String? _error;
+  bool get _waiting => widget.status == ReportStatus.waiting;
 
   @override
   void dispose() {
@@ -930,7 +1216,11 @@ class _BlockedDialogState extends State<_BlockedDialog> {
   void _save() {
     final why = _why.text.trim();
     if (why.isEmpty) {
-      setState(() => _error = 'Say what is blocking it, so someone can help.');
+      setState(
+        () => _error = _waiting
+            ? 'Say who or what it’s waiting on.'
+            : 'Say what is blocking it, so someone can help.',
+      );
       return;
     }
     Navigator.pop(context, why);
@@ -940,7 +1230,7 @@ class _BlockedDialogState extends State<_BlockedDialog> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return AlertDialog(
-      title: const Text('Why is it blocked?'),
+      title: Text(_waiting ? 'Waiting on who?' : 'Why is it blocked?'),
       content: SizedBox(
         width: 420,
         child: Column(
@@ -964,14 +1254,18 @@ class _BlockedDialogState extends State<_BlockedDialog> {
               textCapitalization: TextCapitalization.sentences,
               onSubmitted: (_) => _save(),
               decoration: InputDecoration(
-                hintText: 'The problem, and the help you need',
+                hintText: _waiting
+                    ? 'A person, a reply, a document…'
+                    : 'The problem, and the help you need',
                 counterText: '',
                 errorText: _error,
               ),
             ),
             const SizedBox(height: 6),
             Text(
-              'Your manager sees this.',
+              _waiting
+                  ? 'No due-time alert while it waits. Your manager sees this.'
+                  : 'Your manager sees this.',
               style: theme.textTheme.bodySmall?.copyWith(
                 color: Dt.textMuted(theme),
               ),
@@ -1107,6 +1401,167 @@ class _TeamBoardState extends ConsumerState<_TeamBoard> {
   /// What's on the board, and the work this person may review.
   Map<BoardColumn, List<ActivityReport>>? _columns;
   Set<int> _reviewable = {};
+
+  /// Choosing cards: the ids chosen (null: not choosing).
+  Set<int>? _chosen;
+  bool _bulkBusy = false;
+
+  List<ActivityReport> get _chosenTasks => [
+    for (final col in (_columns ?? const {}).values)
+      for (final t in col)
+        if (_chosen?.contains(t.id) ?? false) t,
+  ];
+
+  void _toggle(ActivityReport t) {
+    final id = t.id;
+    if (id == null || t.pending) return;
+    setState(() {
+      final chosen = _chosen ??= {};
+      chosen.contains(id) ? chosen.remove(id) : chosen.add(id);
+    });
+  }
+
+  /// Runs [each] on [tasks], then says how it went and reloads.
+  Future<void> _bulk(
+    String done,
+    List<ActivityReport> tasks,
+    Future<void> Function(ActivityReport t) each,
+  ) async {
+    if (tasks.isEmpty) return;
+    setState(() => _bulkBusy = true);
+    var n = 0;
+    Object? failed;
+    for (final t in tasks) {
+      try {
+        await each(t);
+        n++;
+      } catch (e) {
+        failed = e;
+      }
+    }
+    if (!mounted) return;
+    setState(() {
+      _bulkBusy = false;
+      _chosen = null;
+    });
+    _snack(
+      context,
+      failed == null
+          ? '$done $n task${n == 1 ? '' : 's'}'
+          : '$done $n of ${tasks.length}. ${describeReportError(failed)}',
+    );
+    _load();
+  }
+
+  /// Opens task #[id] (from the week summary).
+  Future<void> _openById(int id) async {
+    try {
+      final found = await ref
+          .read(dailyReportsProvider)
+          .list(ReportFilter(search: '#$id', limit: 1));
+      if (!mounted) return;
+      final t = found.where((t) => t.id == id).firstOrNull;
+      if (t == null) {
+        _snack(context, 'That task no longer exists.');
+        return;
+      }
+      await _openTask(context, ref, meta, t);
+    } catch (e) {
+      if (mounted) _snack(context, describeReportError(e));
+    }
+  }
+
+  List<BulkAction> _bulkActions() {
+    final chosen = _chosenTasks;
+    final service = ref.read(dailyReportsProvider);
+    final outbox = ref.read(reportOutboxProvider.notifier);
+    final admin = ref.read(isAdminProvider);
+    final reviewable = [
+      for (final t in chosen)
+        if (t.isSubmitted && !t.pending && _canReview(t)) t,
+    ];
+    // Moved to someone else: open work its giver, a head over it or an
+    // admin may change (the online database checks each).
+    final movable = [
+      for (final t in chosen)
+        if (boardColumnOf(t, team: true) == BoardColumn.toDo &&
+            (t.assignedBy == meta.myId || admin || _canReview(t)))
+          t,
+    ];
+    final deletable = [
+      for (final t in chosen)
+        if (canDeleteTask(meta, t, admin: admin)) t,
+    ];
+    final allPinned =
+        chosen.isNotEmpty && chosen.every((t) => t.isPinnedBy(meta.myId));
+    return [
+      BulkAction(
+        id: 'approve',
+        icon: Icons.check,
+        label: 'Approve',
+        hint: 'None of these is waiting for your review.',
+        onPressed: reviewable.isEmpty
+            ? null
+            : () async {
+                await _approveAll(reviewable);
+                if (mounted) setState(() => _chosen = null);
+              },
+      ),
+      BulkAction(
+        id: 'reassign',
+        icon: Icons.person_add_alt,
+        label: 'Reassign',
+        hint: 'Only open work you gave, oversee or (as an admin) any.',
+        onPressed: movable.isEmpty
+            ? null
+            : () async {
+                final to = await pickPerson(
+                  context,
+                  meta: meta,
+                  title:
+                      'Give ${movable.length} task${movable.length == 1 ? '' : 's'} to…',
+                  people: [
+                    for (final p in meta.people)
+                      if (p.active) p,
+                  ]..sort((a, b) => a.fullName.compareTo(b.fullName)),
+                );
+                if (to == null || !mounted) return;
+                await _bulk('Gave ${to.fullName}', [
+                  for (final t in movable)
+                    if (t.userId != to.id) t,
+                ], (t) => outbox.save(t.copyWith(userId: to.id)));
+              },
+      ),
+      BulkAction(
+        id: 'pin',
+        icon: allPinned ? Icons.push_pin_outlined : Icons.push_pin,
+        label: allPinned ? 'Unpin' : 'Pin',
+        onPressed: chosen.isEmpty
+            ? null
+            : () => _bulk(
+                allPinned ? 'Unpinned' : 'Pinned',
+                chosen,
+                (t) => service.pin(t.id!, on: !allPinned),
+              ),
+      ),
+      BulkAction(
+        id: 'delete',
+        icon: Icons.delete_outline,
+        label: 'Delete',
+        danger: true,
+        hint: 'None of these can be deleted by you.',
+        onPressed: deletable.isEmpty
+            ? null
+            : () async {
+                if (!await _confirmBulkDelete(context, deletable.length)) {
+                  return;
+                }
+                await _bulk('Deleted', deletable, (t) => service.delete(t.id!));
+              },
+      ),
+    ];
+  }
+
   Object? _error;
   bool _loading = false;
   final Set<int> _busy = {};
@@ -1850,6 +2305,8 @@ class _TeamBoardState extends ConsumerState<_TeamBoard> {
             Text(describeReportError(_error!), style: muted),
             const SizedBox(height: 8),
           ],
+          WeekSummaryPanel(meta: meta, onOpenTask: _openById),
+          const SizedBox(height: 20),
           _reporting(theme, c, muted),
         ],
       );
@@ -1907,7 +2364,35 @@ class _TeamBoardState extends ConsumerState<_TeamBoard> {
           const SizedBox(height: 8),
           Text(describeReportError(_error!), style: muted),
         ],
-        const SizedBox(height: 16),
+        const SizedBox(height: 12),
+        if (columns != null)
+          AnimatedSwitcher(
+            duration: const Duration(milliseconds: 160),
+            child: _chosen == null
+                ? Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton.icon(
+                      key: const ValueKey('team-select-mode'),
+                      onPressed: () => setState(() => _chosen = {}),
+                      icon: const Icon(Icons.checklist_rtl, size: 18),
+                      label: const Text('Select'),
+                    ),
+                  )
+                : BulkBar(
+                    count: _chosen!.length,
+                    busy: _bulkBusy,
+                    actions: _bulkActions(),
+                    onAll: () => setState(
+                      () => _chosen = {
+                        for (final col in columns.values)
+                          for (final t in col)
+                            if (t.isSaved && !t.pending) t.id!,
+                      },
+                    ),
+                    onDone: () => setState(() => _chosen = null),
+                  ),
+          ),
+        const SizedBox(height: 8),
         if (columns == null)
           _error == null
               ? const Skeleton(cards: 2, lines: 3)
@@ -1919,6 +2404,8 @@ class _TeamBoardState extends ConsumerState<_TeamBoard> {
             team: true,
             columns: columns,
             meta: meta,
+            selected: _chosen,
+            onSelect: _toggle,
             busy: _busy,
             onOpen: (t) => _openTask(context, ref, meta, t),
             onMove: _move,

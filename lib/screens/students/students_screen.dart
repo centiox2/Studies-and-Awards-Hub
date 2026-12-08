@@ -25,6 +25,7 @@ import '../applications/applications_screen.dart' show showApplicationDetails;
 import 'students_table.dart';
 import 'students_tools.dart';
 import '../../widgets/app_select.dart';
+import '../../widgets/mentions.dart';
 
 /// Student tracker: the students in Airtable's STUDENT TRACKER, laid out
 /// like Applications: My students / All students, four counts that filter
@@ -1206,7 +1207,7 @@ class _StudentRow extends StatelessWidget {
     final stepText = step == null ? '' : '${step!.$1} ${_shortDate(step!.$2)}';
     final note = s.latestNote.isEmpty
         ? null
-        : Text(
+        : MentionText(
             s.latestNote,
             maxLines: narrow ? 2 : 1,
             overflow: TextOverflow.ellipsis,
@@ -1766,7 +1767,8 @@ class _StudentDialogState extends ConsumerState<_StudentDialog> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      SelectableText(
+                      selectableMentions(
+                        context,
                         _notes?[col.name] ?? s.text(col.name),
                         key: ValueKey('student-notes-${col.name}'),
                         style: theme.textTheme.bodyMedium?.copyWith(

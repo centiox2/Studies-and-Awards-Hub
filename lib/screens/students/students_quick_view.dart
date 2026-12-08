@@ -7,6 +7,7 @@ import '../../services/students_service.dart';
 import '../../widgets/chart_tip.dart';
 import '../../widgets/panels.dart';
 import '../../widgets/updates_dialog.dart';
+import '../../widgets/mentions.dart';
 
 /// The Student tracker at a glance, for whoever follows up: who needs a
 /// call (no note for a month), the latest updates (dated notes and steps,
@@ -247,7 +248,7 @@ class StudentsQuickView extends StatelessWidget {
                       ],
                     ),
                     const SizedBox(height: 2),
-                    Text(
+                    MentionText(
                       step ? '${u.step} reached' : u.text,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
