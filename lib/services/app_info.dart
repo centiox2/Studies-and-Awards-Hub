@@ -7,7 +7,7 @@ import 'package:flutter/foundation.dart'
 /// pubspec.yaml (a test checks), so Settings, the "What's new" window and
 /// the installers all say the same.
 abstract final class AppInfo {
-  static const version = '3.3.1';
+  static const version = '3.3.2';
 
   /// Show "What's new" after an update (the real app only; tests leave it
   /// off so it never covers the screen under test).
@@ -39,6 +39,11 @@ abstract final class AppInfo {
 
   /// Newest first.
   static const releases = <Release>[
+    Release('3.3.2', 'December 2026', [
+      'Student tracker: on tablets the list lines up again, each student a full-width row.',
+      'Reports: in Clients by staff, a share of 10% or more stays on one line.',
+      'Choose your bottom bar is clearer: a preview of the bar, the pages in it with move and remove buttons, and the rest under More with Add.',
+    ]),
     Release('3.3.1', 'December 2026', [
       'Student tracker: Quick view opens straight away instead of freezing for a few seconds first.',
     ]),
