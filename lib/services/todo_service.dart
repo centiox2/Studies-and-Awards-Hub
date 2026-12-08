@@ -58,8 +58,14 @@ class TodoListNotifier extends Notifier<List<TodoItem>> {
 
   @override
   List<TodoItem> build() {
-    _owner = ref.watch(currentUserProvider)?.id;
-    _online = _owner != null && ref.watch(accountsEnabledProvider);
+    final user = ref.watch(currentUserProvider);
+    _owner = user?.id;
+    // Without the To-do page the online database refuses the list (and
+    // would every two minutes): it stays on this device.
+    _online =
+        user != null &&
+        user.mayOpen('todo') &&
+        ref.watch(accountsEnabledProvider);
     _sync = _online ? TodoSync.saved : TodoSync.device;
     _loaded = false;
     _teamName = null;
