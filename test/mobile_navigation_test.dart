@@ -339,7 +339,21 @@ void main() {
       // The phone menu first, then Appearance.
       await tapKey('settings-cat-appearance');
       await tapKey('customize-navigation');
+      // A preview of the bar; a full bar can't take another page.
+      expect(find.byKey(const ValueKey('nav-preview')), findsOneWidget);
+      expect(find.textContaining('4 of 4'), findsOneWidget);
+      expect(find.textContaining('The bar is full'), findsOneWidget);
+      ButtonStyleButton add() => tester.widget<ButtonStyleButton>(
+        find.byKey(const ValueKey('nav-add-todo')),
+      );
+      expect(add().onPressed, isNull);
       await tapKey('nav-remove-reports');
+      expect(find.textContaining('3 of 4'), findsOneWidget);
+      expect(
+        find.textContaining('Add a page to put it in the bar'),
+        findsOneWidget,
+      );
+      expect(add().onPressed, isNotNull);
       await tapKey('nav-add-todo');
       await tapKey('nav-up-todo');
       await tapKey('nav-save');

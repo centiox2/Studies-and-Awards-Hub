@@ -1338,7 +1338,7 @@ class _ShareBar extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         SizedBox(
-          width: 100,
+          width: 90,
           height: 6,
           child: ClipRRect(
             borderRadius: BorderRadius.circular(3),
@@ -1354,12 +1354,20 @@ class _ShareBar extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 8),
+        // Wide enough for "100%"; one line always (a big text size shrinks
+        // it rather than dropping the % to a second line).
         SizedBox(
-          width: 34,
-          child: Text(
-            share == 0 ? '–' : '${(share * 100).round()}%',
-            textAlign: TextAlign.right,
-            style: _num(theme, color: Dt.textMuted(theme)),
+          width: 44,
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerRight,
+            child: Text(
+              share == 0 ? '–' : '${(share * 100).round()}%',
+              maxLines: 1,
+              softWrap: false,
+              textAlign: TextAlign.right,
+              style: _num(theme, color: Dt.textMuted(theme)),
+            ),
           ),
         ),
       ],
