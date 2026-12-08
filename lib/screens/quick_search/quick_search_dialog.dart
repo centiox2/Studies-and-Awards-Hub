@@ -15,7 +15,9 @@ import '../../state/app_state.dart';
 import '../../state/mobile_navigation.dart';
 import '../../widgets/week_label.dart';
 import '../history/history_screen.dart' show weekMatchesQuery;
+import '../todo/quick_todo.dart' show showQuickTodo;
 import '../weekly_tracker/new_week_dialog.dart';
+import 'shortcuts_dialog.dart' show showShortcutsDialog;
 
 import 'package:intl/intl.dart';
 
@@ -40,12 +42,16 @@ class _Result {
     required this.title,
     required this.run,
     this.subtitle,
+    this.shortcut,
   });
 
   final String group;
   final IconData icon;
   final String title;
   final String? subtitle;
+
+  /// Its key, shown at the end of the row ("N", "Ctrl K").
+  final String? shortcut;
 
   /// Runs after the dialog has closed, with the shell's context.
   final void Function(BuildContext context, WidgetRef ref) run;
@@ -120,9 +126,16 @@ class _QuickSearchDialogState extends ConsumerState<_QuickSearchDialog> {
   }
 
   List<_Result> _results(String rawQuery) {
+    // "> …": commands only.
+    final commandsOnly = rawQuery.trimLeft().startsWith('>');
+    if (commandsOnly) {
+      return _commands(rawQuery.trimLeft().substring(1).trim().toLowerCase());
+    }
     final query = rawQuery.trim().toLowerCase();
     final search = TextSearch(rawQuery);
     final results = <_Result>[];
+    // With nothing typed, the commands come first.
+    if (query.isEmpty) results.addAll(_commands(''));
 
     final role = ref.watch(sessionProvider);
     final user = ref.watch(currentUserProvider);
@@ -235,6 +248,7 @@ class _QuickSearchDialogState extends ConsumerState<_QuickSearchDialog> {
       }
     }
 
+    if (query.isNotEmpty) results.addAll(_commands(query));
     for (final tab in AppTab.values) {
       if (!may(tab)) continue;
       if (query.isEmpty || search.matches(tab.label)) {
@@ -327,6 +341,121 @@ class _QuickSearchDialogState extends ConsumerState<_QuickSearchDialog> {
     final shell = ref.read(shellContextProvider);
     Navigator.of(context).pop();
     if (shell != null && shell.mounted) result.run(shell, ref);
+  }
+
+  /// What can be done from here, by name: those matching [query] (all of
+  /// them when it's empty).
+  List<_Result> _commands(String query) {
+    final user = ref.watch(currentUserProvider);
+    final accounts = ref.watch(accountsEnabledProvider);
+    final allowed = ref.watch(availableAppTabsProvider);
+    bool may(AppTab tab) =>
+        (!accounts || user != null) && allowed.contains(tab);
+    final meta = ref.read(reportStartProvider)?.meta;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    void toReports(WidgetRef ref, ReportFocus f) {
+      ref.read(appActionsProvider).selectTab(AppTab.dailyReports);
+      ref.read(reportFocusProvider.notifier).request(f);
+    }
+
+    final all = <(_Result, String)>[
+      if (may(AppTab.dailyReports)) ...[
+        (
+          _Result(
+            group: 'Commands',
+            icon: Icons.add_task,
+            title: 'New task',
+            subtitle: 'Add a task to your board',
+            shortcut: 'N',
+            run: (_, ref) => toReports(ref, ReportFocus.quickLine),
+          ),
+          'new task add create daily report',
+        ),
+        if (meta?.canAssign ?? false)
+          (
+            _Result(
+              group: 'Commands',
+              icon: Icons.person_add_alt,
+              title: 'Assign a task…',
+              subtitle: 'Give a task to someone',
+              run: (_, ref) => toReports(ref, ReportFocus.assign),
+            ),
+            'assign give task someone delegate',
+          ),
+        (
+          _Result(
+            group: 'Commands',
+            icon: Icons.view_kanban_outlined,
+            title: 'My board',
+            run: (_, ref) =>
+                ref.read(appActionsProvider).selectTab(AppTab.dailyReports),
+          ),
+          'my board tasks daily reports',
+        ),
+        if (meta?.seesOthers ?? false) ...[
+          (
+            _Result(
+              group: 'Commands',
+              icon: Icons.groups_outlined,
+              title: 'Team board',
+              subtitle: 'Your team’s work, and what waits for your review',
+              run: (_, ref) => toReports(ref, ReportFocus.team),
+            ),
+            'team board review approve',
+          ),
+          (
+            _Result(
+              group: 'Commands',
+              icon: Icons.insights_outlined,
+              title: 'Week summary',
+              subtitle: 'Given, sent, approved, returned and late, per person',
+              run: (_, ref) => toReports(ref, ReportFocus.reporting),
+            ),
+            'week summary weekly reporting manager late',
+          ),
+        ],
+      ],
+      if (may(AppTab.todo))
+        (
+          _Result(
+            group: 'Commands',
+            icon: Icons.checklist,
+            title: 'Add a to-do',
+            shortcut: 'T',
+            run: (context, _) => showQuickTodo(context),
+          ),
+          'add to-do todo reminder',
+        ),
+      (
+        _Result(
+          group: 'Commands',
+          icon: dark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
+          title: dark ? 'Switch to light theme' : 'Switch to dark theme',
+          run: (_, ref) => ref
+              .read(themeModeProvider.notifier)
+              .set(dark ? ThemeMode.light : ThemeMode.dark),
+        ),
+        'theme dark light mode appearance',
+      ),
+      (
+        _Result(
+          group: 'Commands',
+          icon: Icons.keyboard_outlined,
+          title: 'Keyboard shortcuts',
+          shortcut: '?',
+          run: (context, _) => showShortcutsDialog(context),
+        ),
+        'keyboard shortcuts keys help',
+      ),
+    ];
+    final words = query.split(RegExp(r'\s+')).where((w) => w.isNotEmpty);
+    return [
+      for (final (r, text) in all)
+        if (words.every(
+          (w) => text.contains(w) || r.title.toLowerCase().contains(w),
+        ))
+          r,
+    ];
   }
 
   KeyEventResult _onKey(List<_Result> results, KeyEvent event) {
@@ -423,7 +552,8 @@ class _QuickSearchDialogState extends ConsumerState<_QuickSearchDialog> {
                   },
                   decoration: const InputDecoration(
                     hintText:
-                        'Search clients, students, tasks, staff, payments…',
+                        'Search clients, students, tasks, staff, payments… '
+                        '(> for commands)',
                     prefixIcon: Icon(Icons.search, size: 18),
                     isDense: true,
                   ),
@@ -458,7 +588,7 @@ class _QuickSearchDialogState extends ConsumerState<_QuickSearchDialog> {
                   vertical: 8,
                 ),
                 child: Text(
-                  '↑↓ to move · Enter to open · Esc to close',
+                  '↑↓ to move · Enter to open · > commands · Esc to close',
                   style: theme.textTheme.labelSmall?.copyWith(
                     fontSize: 10,
                     color: scheme.onSurfaceVariant,
@@ -529,7 +659,26 @@ class _ResultRow extends StatelessWidget {
                     ],
                   ),
                 ),
-                if (highlighted)
+                if (result.shortcut != null)
+                  Container(
+                    margin: const EdgeInsets.only(left: 8),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 1,
+                    ),
+                    decoration: BoxDecoration(
+                      border: Border.all(color: scheme.outlineVariant),
+                      borderRadius: BorderRadius.circular(Dt.rTag),
+                    ),
+                    child: Text(
+                      result.shortcut!,
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        fontSize: 11,
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                  )
+                else if (highlighted)
                   Icon(
                     Icons.keyboard_return,
                     size: 14,

@@ -23,6 +23,7 @@ import 'applications_quick_view.dart';
 import 'applications_table.dart';
 import '../../services/search_text.dart';
 import '../../widgets/app_select.dart';
+import '../../widgets/mentions.dart';
 
 /// Applications: the Airtable "Applications Tracker", uploaded as its CSV
 /// export. Shows where every application stands, grouped by status as in
@@ -1240,7 +1241,7 @@ class ApplicationRow extends StatelessWidget {
     final tags = ApplicationTags(app, status: showStatus);
     final note = app.todo.isEmpty
         ? null
-        : Text(
+        : MentionText(
             app.todo.replaceAll(RegExp(r'\s+'), ' '),
             maxLines: phone ? 3 : 1,
             overflow: TextOverflow.ellipsis,

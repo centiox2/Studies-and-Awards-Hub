@@ -22,10 +22,33 @@ TagColors doingTag(ThemeData theme) => theme.brightness == Brightness.dark
     ? (bg: const Color(0xFF1B2A4A), fg: const Color(0xFFA9C3FF))
     : (bg: const Color(0xFFE6ECF7), fg: const Color(0xFF0B2E6B));
 
+/// Waiting on someone: a calm violet, apart from Blocked's red.
+TagColors waitingTag(ThemeData theme) => theme.brightness == Brightness.dark
+    ? (bg: const Color(0xFF2A2342), fg: const Color(0xFFC4B5FD))
+    : (bg: const Color(0xFFEFEBFB), fg: const Color(0xFF5B3FC4));
+
+/// "Blocked: no bank statement" or "Waiting on the visa office"; empty
+/// when neither (or no reason was given).
+String reasonLine(ActivityReport t) {
+  if (t.blocker.trim().isEmpty) return '';
+  return switch (t.status) {
+    ReportStatus.blocked => 'Blocked: ${t.blocker.trim()}',
+    ReportStatus.waiting => 'Waiting on ${t.blocker.trim()}',
+    _ => '',
+  };
+}
+
+/// The colour of [reasonLine].
+Color reasonColor(ActivityReport t, ThemeData theme) =>
+    t.status == ReportStatus.waiting
+    ? waitingTag(theme).fg
+    : negativeTag(theme).fg;
+
 TagColors statusTag(ReportStatus s, ThemeData theme) {
   final c = Clarity.of(theme);
   return switch (s) {
     ReportStatus.blocked => negativeTag(theme),
+    ReportStatus.waiting => waitingTag(theme),
     ReportStatus.inProgress => doingTag(theme),
     ReportStatus.toDo => (bg: c.neutralBg, fg: c.neutralFg),
     ReportStatus.done => (bg: c.positiveBg, fg: c.positiveFg),
@@ -675,3 +698,30 @@ class _CountStepperState extends State<CountStepper> {
     ),
   );
 }
+
+/// Quick snooze choices from [today]: tomorrow, next Monday (unless that's
+/// tomorrow) and a week from now.
+List<(String, DateTime)> snoozeChoices(DateTime today) {
+  DateTime plus(int n) => DateTime(today.year, today.month, today.day + n);
+  final toMonday = (DateTime.monday - today.weekday + 7) % 7;
+  return [
+    ('Tomorrow', plus(1)),
+    if (toMonday > 1) ('Next Monday', plus(toMonday)),
+    ('In a week', plus(7)),
+  ];
+}
+
+/// "Mon 14 Dec" (with the year when it isn't this one).
+String snoozeDayText(DateTime day, DateTime? today) => DateFormat(
+  day.year == (today ?? DateTime.now()).year ? 'EEE d MMM' : 'EEE d MMM y',
+).format(day);
+
+/// A day to snooze until: after [today], within a year; null if cancelled.
+Future<DateTime?> pickSnoozeDay(BuildContext context, DateTime today) =>
+    showDatePicker(
+      context: context,
+      helpText: 'Snooze until',
+      initialDate: DateTime(today.year, today.month, today.day + 1),
+      firstDate: DateTime(today.year, today.month, today.day + 1),
+      lastDate: DateTime(today.year + 1, today.month, today.day),
+    );

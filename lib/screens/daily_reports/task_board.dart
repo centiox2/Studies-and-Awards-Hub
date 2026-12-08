@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../../design/app_theme.dart';
 import '../../state/app_state.dart';
 import 'report_ui.dart';
+import '../../widgets/mentions.dart';
 
 /// The columns of both boards, left to right: To do, In review (Needs
 /// review on the team board) and Approved. Everything still on someone's
@@ -112,7 +113,28 @@ class TaskBoard extends StatefulWidget {
     this.busy = const {},
     this.headerActions = const {},
     this.fillBelow = 48,
+    this.onSnooze,
+    this.snoozed = const [],
+    this.onReorder,
+    this.selected,
+    this.onSelect,
   });
+
+  /// Snoozes a task off this person's board until a day (null: back now).
+  final void Function(ActivityReport task, DateTime? until)? onSnooze;
+
+  /// Your tasks snoozed for now: folded away under To do.
+  final List<ActivityReport> snoozed;
+
+  /// Your own order of a column's cards, top to bottom, after one was
+  /// dragged to a new place in it (your board only).
+  final void Function(BoardColumn column, List<ActivityReport> order)?
+  onReorder;
+
+  /// Choosing several cards at once: the ids chosen (null: not choosing).
+  /// A tap on a card then chooses it, or not.
+  final Set<int>? selected;
+  final ValueChanged<ActivityReport>? onSelect;
 
   /// Room kept under the columns when they reach to the bottom of the
   /// page: the page's own padding.
@@ -187,6 +209,20 @@ class _TaskBoardState extends State<TaskBoard> {
   /// Columns showing every card, not only the first few.
   final _all = <BoardColumn>{};
 
+  /// Just reordered here: ids top to bottom, until the saved order comes
+  /// back (so the card stays where it was dropped meanwhile).
+  final _order = <BoardColumn, List<int>>{};
+
+  /// The snoozed tasks are showing.
+  bool _showSnoozed = false;
+
+  @override
+  void didUpdateWidget(TaskBoard old) {
+    super.didUpdateWidget(old);
+    // The saved order arrived: it is the one to show.
+    if (!identical(old.columns, widget.columns)) _order.clear();
+  }
+
   /// Side by side, the columns reach down to the bottom of the page (as
   /// lanes), however few cards they hold: this tall at least.
   double _fill = 0;
@@ -255,6 +291,24 @@ class _TaskBoardState extends State<TaskBoard> {
       headerAction: w.headerActions[col],
       onAdd: col == BoardColumn.toDo ? w.onAdd : null,
       addLabel: w.addLabel,
+      onSnooze: w.onSnooze,
+      snoozed: col == BoardColumn.toDo && !w.team ? w.snoozed : const [],
+      showSnoozed: _showSnoozed,
+      onToggleSnoozed: () => setState(() => _showSnoozed = !_showSnoozed),
+      manual: _order[col],
+      onReorder: w.onReorder == null || w.team || w.selected != null
+          ? null
+          : (order) {
+              setState(
+                () => _order[col] = [
+                  for (final t in order)
+                    if (t.id != null) t.id!,
+                ],
+              );
+              w.onReorder!(col, order);
+            },
+      selected: w.selected,
+      onSelect: w.onSelect,
     );
   }
 
@@ -350,6 +404,14 @@ class _Column extends StatelessWidget {
     this.onDelete,
     this.headerAction,
     this.onAdd,
+    this.onSnooze,
+    this.snoozed = const [],
+    this.showSnoozed = false,
+    this.onToggleSnoozed,
+    this.manual,
+    this.onReorder,
+    this.selected,
+    this.onSelect,
   });
 
   final BoardColumn column;
@@ -376,6 +438,16 @@ class _Column extends StatelessWidget {
   final Widget? headerAction;
   final VoidCallback? onAdd;
   final String addLabel;
+  final void Function(ActivityReport task, DateTime? until)? onSnooze;
+  final List<ActivityReport> snoozed;
+  final bool showSnoozed;
+  final VoidCallback? onToggleSnoozed;
+
+  /// Ids in the order just dropped (before it's saved).
+  final List<int>? manual;
+  final ValueChanged<List<ActivityReport>>? onReorder;
+  final Set<int>? selected;
+  final ValueChanged<ActivityReport>? onSelect;
 
   /// Folded to its heading (a phone); tapping the heading opens it.
   final bool folded;
@@ -519,16 +591,76 @@ class _Column extends StatelessWidget {
             if (t.isNewFor(meta.myId)) t,
         ];
 
-  /// The rest: what you pinned first, then in the order given.
+  /// The rest: what you pinned first, then in your own order: any not
+  /// placed yet on top (as given), then those you placed.
   List<ActivityReport> _rest(List<ActivityReport> fresh) {
     final others = [
       for (final t in tasks)
         if (!fresh.contains(t)) t,
     ];
+    final just = manual;
+    final place = just != null
+        ? {for (final (i, id) in just.indexed) id: i}
+        : null;
+    int? rank(ActivityReport t) =>
+        team ? null : (place != null ? place[t.id] : t.boardRank);
+    List<ActivityReport> ordered(Iterable<ActivityReport> group) {
+      final list = group.toList();
+      final loose = [
+        for (final t in list)
+          if (rank(t) == null) t,
+      ];
+      final placed = [
+        for (final t in list)
+          if (rank(t) != null) t,
+      ]..sort((a, b) => rank(a)!.compareTo(rank(b)!));
+      return [...loose, ...placed];
+    }
+
     return [
-      ...others.where((t) => t.isPinnedBy(meta.myId)),
-      ...others.where((t) => !t.isPinnedBy(meta.myId)),
+      ...ordered(others.where((t) => t.isPinnedBy(meta.myId))),
+      ...ordered(others.where((t) => !t.isPinnedBy(meta.myId))),
     ];
+  }
+
+  /// [moved] dropped just above [before] (null: at the end): the new
+  /// order of this column's cards (not the new ones), sent to be saved.
+  void _drop(ActivityReport moved, ActivityReport? before) {
+    final fresh = _fresh;
+    final order = _rest(fresh)..removeWhere((t) => t.id == moved.id);
+    final at = before == null
+        ? order.length
+        : order.indexWhere((t) => t.id == before.id);
+    order.insert(at < 0 ? order.length : at, moved);
+    onReorder!(order);
+  }
+
+  /// Whether [moved] may be dropped among this column's cards (above
+  /// [before]): one of its own, placed in the same group (pinned or not).
+  bool _canDrop(ActivityReport moved, ActivityReport? before) =>
+      onReorder != null &&
+      !moved.pending &&
+      moved.isSaved &&
+      moved.id != before?.id &&
+      tasks.any((t) => t.id == moved.id) &&
+      !_fresh.any((t) => t.id == moved.id) &&
+      (before == null ||
+          before.isPinnedBy(meta.myId) == moved.isPinnedBy(meta.myId));
+
+  /// A card that another can be dropped above: a line shows where.
+  Widget _dropAbove(ActivityReport t, Widget child) {
+    if (onReorder == null || t.isNewFor(meta.myId)) return child;
+    return DragTarget<ActivityReport>(
+      onWillAcceptWithDetails: (d) => _canDrop(d.data, t),
+      onAcceptWithDetails: (d) => _drop(d.data, t),
+      builder: (context, over, _) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _DropLine(on: over.isNotEmpty, key: ValueKey('board-drop-${t.id}')),
+          child,
+        ],
+      ),
+    );
   }
 
   /// A small heading across the column ("NEW · 2", "EARLIER").
@@ -585,12 +717,29 @@ class _Column extends StatelessWidget {
         FadeSlideIn(
           key: ValueKey('enter-${t.id ?? t.hashCode}'),
           index: i,
-          child: Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: _draggable(t, _card(t)),
+          child: _dropAbove(
+            t,
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: _draggable(t, _card(t)),
+            ),
           ),
         ),
       ],
+      // Dropped below the last card: to the end.
+      if (onReorder != null && ordered.length > fresh.length)
+        DragTarget<ActivityReport>(
+          onWillAcceptWithDetails: (d) => _canDrop(d.data, null),
+          onAcceptWithDetails: (d) => _drop(d.data, null),
+          builder: (context, over, _) => SizedBox(
+            key: ValueKey('board-drop-end-${column.name}'),
+            height: over.isNotEmpty ? 14 : 6,
+            child: Align(
+              alignment: Alignment.topCenter,
+              child: _DropLine(on: over.isNotEmpty),
+            ),
+          ),
+        ),
       if (cut)
         Align(
           alignment: Alignment.centerLeft,
@@ -608,6 +757,46 @@ class _Column extends StatelessWidget {
             style: theme.textTheme.bodySmall?.copyWith(color: c.textMuted),
           ),
         ),
+      if (snoozed.isNotEmpty) ...[
+        const SizedBox(height: 4),
+        InkWell(
+          key: const ValueKey('board-snoozed-section'),
+          onTap: onToggleSnoozed,
+          borderRadius: BorderRadius.circular(Dt.rSm),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(6, 6, 2, 6),
+            child: Row(
+              children: [
+                Icon(Icons.snooze, size: 14, color: c.textMuted),
+                const SizedBox(width: 6),
+                Text(
+                  'SNOOZED · ${snoozed.length}',
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    fontSize: 11,
+                    letterSpacing: .4,
+                    fontWeight: FontWeight.w700,
+                    color: c.textMuted,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(child: Divider(height: 1, color: c.borderSubtle)),
+                Icon(
+                  showSnoozed ? Icons.expand_less : Icons.expand_more,
+                  size: 16,
+                  color: c.textMuted,
+                ),
+              ],
+            ),
+          ),
+        ),
+        if (showSnoozed)
+          for (final t in snoozed)
+            _SnoozedRow(
+              task: t,
+              onOpen: () => onOpen(t),
+              onWake: onSnooze == null ? null : () => onSnooze!(t, null),
+            ),
+      ],
       if (onAdd != null)
         Align(
           alignment: Alignment.centerLeft,
@@ -642,7 +831,8 @@ class _Column extends StatelessWidget {
     final left = reviewable && onReturn != null ? () => onReturn!(t) : null;
     if (onFold == null ||
         (right == null && left == null) ||
-        busy.contains(t.id)) {
+        busy.contains(t.id) ||
+        selected != null) {
       return card;
     }
     return Builder(
@@ -695,13 +885,15 @@ class _Column extends StatelessWidget {
   }
 
   Widget _cardOnly(ActivityReport t, bool reviewable) {
+    final choosing = selected != null && onSelect != null;
     return _Card(
       task: t,
       column: column,
       team: team,
       meta: meta,
       busy: busy.contains(t.id),
-      onTap: () => onOpen(t),
+      onTap: choosing ? () => onSelect!(t) : () => onOpen(t),
+      chosen: choosing ? (selected!.contains(t.id)) : null,
       onDone:
           onDone != null &&
               !team &&
@@ -735,6 +927,16 @@ class _Column extends StatelessWidget {
             ? () => onPin!(t, !t.isPinnedBy(meta.myId))
             : null,
         pinned: t.isPinnedBy(meta.myId),
+        today: meta.today,
+        onSnooze:
+            onSnooze != null &&
+                !team &&
+                column.isOpen &&
+                t.isSaved &&
+                !t.pending &&
+                t.userId == meta.myId
+            ? (until) => onSnooze!(t, until)
+            : null,
         onDelete:
             onDelete != null &&
                 t.isSaved &&
@@ -749,8 +951,10 @@ class _Column extends StatelessWidget {
   /// What can move can be picked up. A long press on touch screens, so a
   /// swipe still scrolls the page.
   Widget _draggable(ActivityReport t, Widget card) {
+    if (selected != null) return card;
     final from = boardColumnOf(t, team: team);
-    final movable = moves.any((to) => to != from && canMove(t, to));
+    final movable =
+        moves.any((to) => to != from && canMove(t, to)) || _canDrop(t, null);
     if (!movable) return card;
     // Picked up: the card lifts off the board.
     final feedback = Material(
@@ -823,7 +1027,12 @@ class _Card extends StatelessWidget {
     this.menu,
     this.fresh = false,
     this.pinned = false,
+    this.chosen,
   });
+
+  /// Choosing several cards: whether this one is chosen (null: not
+  /// choosing). A check box takes the tick's place.
+  final bool? chosen;
 
   final ActivityReport task;
   final BoardColumn column;
@@ -868,6 +1077,9 @@ class _Card extends StatelessWidget {
     final dept = meta.department(t.departmentId);
     final counts = countsText(t, dept);
     final blocked = column.isOpen && t.status == ReportStatus.blocked;
+    final waiting = column.isOpen && t.isWaiting;
+    final violet = waitingTag(theme);
+    final checks = t.checklist.length;
     final whose = [
       t.userId == meta.myId ? 'You' : t.userName,
       if (meta.departments.length > 1) t.departmentName,
@@ -879,6 +1091,22 @@ class _Card extends StatelessWidget {
           icon: Icons.block,
           strong: red.fg,
           key: ValueKey('board-blocked-${t.id}'),
+        ),
+      if (waiting)
+        _Label(
+          'Waiting',
+          icon: Icons.pause_circle_outline,
+          strong: violet.fg,
+          key: ValueKey('board-waiting-${t.id}'),
+        ),
+      if (checks > 0)
+        _Label(
+          '${t.checkedCount}/$checks',
+          icon: t.checkedCount == checks
+              ? Icons.check_box_outlined
+              : Icons.checklist,
+          strong: t.checkedCount == checks && !finished ? c.positiveFg : null,
+          key: ValueKey('board-checklist-${t.id}'),
         ),
       if (t.pending)
         _Label(
@@ -922,6 +1150,8 @@ class _Card extends StatelessWidget {
         ? t.lastReviewNote
         : blocked
         ? t.blocker
+        : waiting && t.blocker.trim().isNotEmpty
+        ? 'Waiting on ${t.blocker.trim()}'
         : '';
     // What the reviewer reads before deciding.
     final details = team && column == BoardColumn.review
@@ -1000,10 +1230,19 @@ class _Card extends StatelessWidget {
           )
         : titleText;
     final card = Material(
-      color: returned ? red.bg : c.surface,
+      color: chosen == true
+          ? c.accentSoft
+          : returned
+          ? red.bg
+          : c.surface,
       shape: RoundedRectangleBorder(
         side: BorderSide(
-          color: returned || blocked ? red.fg.withValues(alpha: .5) : c.border,
+          color: chosen == true
+              ? c.accent
+              : returned || blocked
+              ? red.fg.withValues(alpha: .5)
+              : c.border,
+          width: chosen == true ? 1.5 : 1,
         ),
         borderRadius: BorderRadius.circular(Dt.rMd),
       ),
@@ -1020,6 +1259,20 @@ class _Card extends StatelessWidget {
                 // The team board: whose it is on top, then the title.
                 Row(
                   children: [
+                    if (chosen != null) ...[
+                      SizedBox.square(
+                        dimension: 20,
+                        child: Checkbox(
+                          key: ValueKey('board-select-${t.id}'),
+                          value: chosen,
+                          onChanged: (_) => onTap(),
+                          materialTapTargetSize:
+                              MaterialTapTargetSize.shrinkWrap,
+                          visualDensity: VisualDensity.compact,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                    ],
                     _Initials(t.userId == meta.myId ? meta.myName : t.userName),
                     const SizedBox(width: 6),
                     Expanded(
@@ -1048,7 +1301,20 @@ class _Card extends StatelessWidget {
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    if (onDone != null) ...[
+                    if (chosen != null) ...[
+                      SizedBox.square(
+                        dimension: 22,
+                        child: Checkbox(
+                          key: ValueKey('board-select-${t.id}'),
+                          value: chosen,
+                          onChanged: (_) => onTap(),
+                          materialTapTargetSize:
+                              MaterialTapTargetSize.shrinkWrap,
+                          visualDensity: VisualDensity.compact,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                    ] else if (onDone != null) ...[
                       _DoneButton(task: t, onDone: onDone!),
                       const SizedBox(width: 8),
                     ],
@@ -1064,7 +1330,7 @@ class _Card extends StatelessWidget {
                 ),
               if (details.isNotEmpty) ...[
                 const SizedBox(height: 4),
-                Text(
+                MentionText(
                   details,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
@@ -1081,7 +1347,9 @@ class _Card extends StatelessWidget {
                       : note,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.bodySmall?.copyWith(color: red.fg),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: waiting && !returned ? violet.fg : red.fg,
+                  ),
                 ),
               ],
               if (labels.isNotEmpty) ...[
@@ -1301,7 +1569,13 @@ class _CardMenu extends StatelessWidget {
     this.onPin,
     this.pinned = false,
     this.onDelete,
+    this.onSnooze,
+    this.today,
   });
+
+  /// Snoozes it until a day (its owner, on their board).
+  final ValueChanged<DateTime>? onSnooze;
+  final DateTime? today;
 
   final ActivityReport task;
   final VoidCallback onOpen;
@@ -1333,11 +1607,49 @@ class _CardMenu extends StatelessWidget {
           onPressed: onOpen,
           child: const Text('Open'),
         ),
-        if (onStatus != null)
+        if (onStatus != null) ...[
           if (t.status == ReportStatus.blocked)
             _statusItem(ReportStatus.inProgress, Icons.play_arrow, 'Unblock')
           else
             _statusItem(ReportStatus.blocked, Icons.block, 'Blocked…'),
+          if (t.status == ReportStatus.waiting)
+            _statusItem(ReportStatus.inProgress, Icons.play_arrow, 'Resume')
+          else
+            _statusItem(
+              ReportStatus.waiting,
+              Icons.pause_circle_outline,
+              'Waiting on someone…',
+            ),
+        ],
+        if (onSnooze != null && today != null)
+          SubmenuButton(
+            key: ValueKey('board-snooze-${t.id}'),
+            leadingIcon: const Icon(Icons.snooze, size: 18),
+            menuChildren: [
+              for (final (label, day) in snoozeChoices(today!))
+                MenuItemButton(
+                  key: ValueKey('board-snooze-${t.id}-$label'),
+                  onPressed: () => onSnooze!(day),
+                  trailingIcon: Text(
+                    snoozeDayText(day, today!),
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: Clarity.of(Theme.of(context)).textMuted,
+                    ),
+                  ),
+                  child: Text(label),
+                ),
+              MenuItemButton(
+                key: ValueKey('board-snooze-${t.id}-pick'),
+                onPressed: () async {
+                  final day = await pickSnoozeDay(context, today!);
+                  if (day != null) onSnooze!(day);
+                },
+                child: const Text('Pick a day…'),
+              ),
+            ],
+            child: const Text('Snooze'),
+          ),
         if (onSend != null)
           MenuItemButton(
             key: ValueKey('board-send-${t.id}'),
@@ -1448,3 +1760,79 @@ class _UrgencyWord extends StatelessWidget {
 /// [child], with a tooltip when there is something to say.
 Widget _maybeTip(String? message, Widget child) =>
     message == null ? child : Tooltip(message: message, child: child);
+
+/// Where a dragged card will land: a line across the column.
+class _DropLine extends StatelessWidget {
+  const _DropLine({required this.on, super.key});
+  final bool on;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = Clarity.of(Theme.of(context));
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 100),
+      height: on ? 3 : 0,
+      margin: EdgeInsets.only(bottom: on ? 6 : 0),
+      decoration: BoxDecoration(
+        color: c.accent,
+        borderRadius: BorderRadius.circular(2),
+      ),
+    );
+  }
+}
+
+/// A snoozed task under To do: its title, when it's back, and Wake.
+class _SnoozedRow extends StatelessWidget {
+  const _SnoozedRow({required this.task, required this.onOpen, this.onWake});
+
+  final ActivityReport task;
+  final VoidCallback onOpen;
+  final VoidCallback? onWake;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final c = Clarity.of(theme);
+    final until = task.snoozedUntil;
+    return InkWell(
+      key: ValueKey('board-snoozed-${task.id}'),
+      onTap: onOpen,
+      borderRadius: BorderRadius.circular(Dt.rSm),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(6, 4, 0, 4),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                task.description,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: c.textSecondary,
+                ),
+              ),
+            ),
+            if (until != null) ...[
+              const SizedBox(width: 8),
+              Text(
+                snoozeDayText(until, null),
+                style: theme.textTheme.labelSmall?.copyWith(color: c.textMuted),
+              ),
+            ],
+            if (onWake != null)
+              TextButton(
+                key: ValueKey('board-unsnooze-${task.id}'),
+                onPressed: onWake,
+                style: TextButton.styleFrom(
+                  visualDensity: VisualDensity.compact,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                ),
+                child: const Text('Wake'),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}

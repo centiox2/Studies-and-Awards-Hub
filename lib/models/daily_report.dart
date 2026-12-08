@@ -16,6 +16,10 @@ enum ReportStatus {
   toDo('to_do', 'To do', Icons.radio_button_unchecked),
   inProgress('in_progress', 'Doing', Icons.timelapse),
   blocked('blocked', 'Blocked', Icons.block),
+
+  /// Waiting on someone else (who or what is in the blocker): no due-time
+  /// alert meanwhile.
+  waiting('waiting', 'Waiting', Icons.pause_circle_outline),
   done('done', 'Done', Icons.check_circle);
 
   const ReportStatus(this.code, this.label, this.icon);
@@ -26,7 +30,10 @@ enum ReportStatus {
   bool get isOpen => this != done;
 
   /// The statuses a person picks while working (Done goes through Submit).
-  static const working = [toDo, inProgress, blocked];
+  static const working = [toDo, inProgress, waiting, blocked];
+
+  /// Needs a reason: what's blocking it, or who it's waiting on.
+  bool get needsReason => this == blocked || this == waiting;
 
   static ReportStatus fromCode(String? code) =>
       values.firstWhere((s) => s.code == code, orElse: () => toDo);
@@ -64,6 +71,45 @@ class MentionPerson {
     'full_name': fullName,
     'username': username,
   };
+}
+
+/// One line of a task's checklist.
+class CheckItem {
+  const CheckItem({required this.id, required this.text, this.done = false});
+
+  final String id;
+  final String text;
+  final bool done;
+
+  /// The most a task's checklist holds.
+  static const max = 50;
+
+  /// A new item's id: unique enough within one task.
+  static String newId() =>
+      DateTime.now().microsecondsSinceEpoch.toRadixString(36) +
+      (_seq++ % 1296).toRadixString(36);
+  static int _seq = 0;
+
+  factory CheckItem.fromJson(Map<String, Object?> json) => CheckItem(
+    id: '${json['id'] ?? ''}',
+    text: json['text'] as String? ?? '',
+    done: json['done'] as bool? ?? false,
+  );
+
+  Map<String, Object?> toJson() => {'id': id, 'text': text, 'done': done};
+
+  CheckItem copyWith({String? text, bool? done}) =>
+      CheckItem(id: id, text: text ?? this.text, done: done ?? this.done);
+
+  @override
+  bool operator ==(Object other) =>
+      other is CheckItem &&
+      other.id == id &&
+      other.text == text &&
+      other.done == done;
+
+  @override
+  int get hashCode => Object.hash(id, text, done);
 }
 
 /// How urgent a task is: the colour on its card.
@@ -256,6 +302,9 @@ class ActivityReport {
     this.openedAt,
     this.pinnedBy = const [],
     this.fileCount = 0,
+    this.checklist = const [],
+    this.snoozedUntil,
+    this.boardRank,
   });
 
   final int? id;
@@ -323,6 +372,26 @@ class ActivityReport {
 
   /// How many files are attached to it.
   final int fileCount;
+
+  /// Its checklist, in order.
+  final List<CheckItem> checklist;
+
+  /// Off its owner's board until this day (Kenya time); null: not snoozed.
+  final DateTime? snoozedUntil;
+
+  /// Where its owner put it on their board (1 at the top); null: not
+  /// placed, after the placed ones.
+  final int? boardRank;
+
+  /// Checklist items ticked.
+  int get checkedCount => checklist.where((i) => i.done).length;
+
+  /// Snoozed past [today]: kept off its owner's board.
+  bool isSnoozedOn(DateTime today) =>
+      snoozedUntil != null && snoozedUntil!.isAfter(today);
+
+  /// Waiting on someone else: who or what.
+  bool get isWaiting => status == ReportStatus.waiting;
 
   /// 5 pm: when a task with a date and no time is due.
   static const defaultDueMinute = 17 * 60;
@@ -413,6 +482,12 @@ class ActivityReport {
         (v as num).toInt(),
     ],
     fileCount: (json['file_count'] as num?)?.toInt() ?? 0,
+    checklist: [
+      for (final i in (json['checklist'] as List?) ?? const [])
+        if (i is Map) CheckItem.fromJson(i.cast<String, Object?>()),
+    ],
+    snoozedUntil: _day(json['snoozed_until']),
+    boardRank: (json['board_rank'] as num?)?.toInt(),
   );
 
   /// "09:30" or "09:30:00" to minutes after midnight; null if empty or
@@ -465,6 +540,10 @@ class ActivityReport {
     'opened_at': openedAt?.toUtc().toIso8601String(),
     if (pinnedBy.isNotEmpty) 'pinned_by': pinnedBy,
     if (fileCount > 0) 'file_count': fileCount,
+    if (checklist.isNotEmpty)
+      'checklist': [for (final i in checklist) i.toJson()],
+    if (snoozedUntil != null) 'snoozed_until': dateKey(snoozedUntil!),
+    'board_rank': ?boardRank,
   };
 
   ActivityReport copyWith({
@@ -488,6 +567,9 @@ class ActivityReport {
     Object? dueMinute = _unset,
     DateTime? openedAt,
     List<int>? pinnedBy,
+    List<CheckItem>? checklist,
+    Object? snoozedUntil = _unset,
+    Object? boardRank = _unset,
   }) => ActivityReport(
     id: id ?? this.id,
     userId: userId ?? this.userId,
@@ -523,6 +605,13 @@ class ActivityReport {
     openedAt: openedAt ?? this.openedAt,
     pinnedBy: pinnedBy ?? this.pinnedBy,
     fileCount: fileCount,
+    checklist: checklist ?? this.checklist,
+    snoozedUntil: identical(snoozedUntil, _unset)
+        ? this.snoozedUntil
+        : snoozedUntil as DateTime?,
+    boardRank: identical(boardRank, _unset)
+        ? this.boardRank
+        : boardRank as int?,
   );
 
   /// The same task with another status (one-tap status changes).
@@ -552,6 +641,7 @@ class ActivityReport {
         ? null
         : dueTimeKey(dueMinute!),
     'repeat': repeat?.code,
+    'checklist': [for (final i in checklist) i.toJson()],
     if (submit) 'submit': true,
     if (submit && note.trim().isNotEmpty) 'note': note.trim(),
     if (submit && doneOn != null) 'done_on': dateKey(doneOn),
@@ -1230,4 +1320,79 @@ class TaskRefs {
     if (application.trim().isNotEmpty) '$_app ${application.trim()}',
     if (tracker.trim().isNotEmpty) '$_tracker ${tracker.trim()}',
   ].join(_sep);
+}
+
+/// One person's week (report_week_summary): what was given, sent,
+/// approved and returned that week; what's open, waiting, blocked and
+/// late now.
+class WeekSummaryRow {
+  const WeekSummaryRow({
+    required this.userId,
+    required this.name,
+    this.departmentName = '',
+    this.given = 0,
+    this.added = 0,
+    this.sent = 0,
+    this.onTime = 0,
+    this.approved = 0,
+    this.returned = 0,
+    this.open = 0,
+    this.waiting = 0,
+    this.blocked = 0,
+    this.late = 0,
+    this.lateTasks = const [],
+  });
+
+  final int userId;
+  final String name;
+  final String departmentName;
+  final int given;
+  final int added;
+  final int sent;
+
+  /// Of [sent], how many by their due time (or with no due date).
+  final int onTime;
+  final int approved;
+  final int returned;
+  final int open;
+  final int waiting;
+  final int blocked;
+  final int late;
+
+  /// The first few late tasks: id, title and due date.
+  final List<(int, String, DateTime?)> lateTasks;
+
+  /// Sent by the due time, of all sent: null when nothing was sent.
+  double? get onTimeRate => sent == 0 ? null : onTime / sent;
+
+  /// Nothing happened and nothing is open.
+  bool get isQuiet => given + added + sent + approved + returned + open == 0;
+
+  factory WeekSummaryRow.fromJson(Map<String, Object?> j) {
+    int n(String k) => (j[k] as num?)?.toInt() ?? 0;
+    return WeekSummaryRow(
+      userId: n('user_id'),
+      name: j['name'] as String? ?? '',
+      departmentName: j['department_name'] as String? ?? '',
+      given: n('given'),
+      added: n('added'),
+      sent: n('sent'),
+      onTime: n('on_time'),
+      approved: n('approved'),
+      returned: n('returned'),
+      open: n('open'),
+      waiting: n('waiting'),
+      blocked: n('blocked'),
+      late: n('late'),
+      lateTasks: [
+        for (final t in (j['late_titles'] as List?) ?? const [])
+          if (t is Map)
+            (
+              (t['id'] as num).toInt(),
+              t['title'] as String? ?? '',
+              _day(t['due_date']),
+            ),
+      ],
+    );
+  }
 }
