@@ -7,7 +7,7 @@ import 'package:flutter/foundation.dart'
 /// pubspec.yaml (a test checks), so Settings, the "What's new" window and
 /// the installers all say the same.
 abstract final class AppInfo {
-  static const version = '3.3.0';
+  static const version = '3.3.1';
 
   /// Show "What's new" after an update (the real app only; tests leave it
   /// off so it never covers the screen under test).
@@ -39,6 +39,9 @@ abstract final class AppInfo {
 
   /// Newest first.
   static const releases = <Release>[
+    Release('3.3.1', 'December 2026', [
+      'Student tracker: Quick view opens straight away instead of freezing for a few seconds first.',
+    ]),
     Release('3.3.0', 'December 2026', [
       'Daily reports: work sent for review is locked for everyone, including whoever gave it, heads and admins. They can approve, return or comment; its owner takes it back to change it.',
       'Due times: give a task a time as well as a date (5 pm if you don’t). If it isn’t sent for review by then, its owner and whoever gave it get one notification, on phones too. This replaces the “due today” and 4 pm reminders.',
