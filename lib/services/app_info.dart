@@ -7,7 +7,7 @@ import 'package:flutter/foundation.dart'
 /// pubspec.yaml (a test checks), so Settings, the "What's new" window and
 /// the installers all say the same.
 abstract final class AppInfo {
-  static const version = '3.10.0';
+  static const version = '3.10.1';
 
   /// Show "What's new" after an update (the real app only; tests leave it
   /// off so it never covers the screen under test).
@@ -39,6 +39,10 @@ abstract final class AppInfo {
 
   /// Newest first.
   static const releases = <Release>[
+    Release('3.10.1', 'December 2026', [
+      'Smoother: changing pages no longer fades the whole page in, and the weekly tracker’s faded future days draw much faster, so opening and scrolling the tracker stutters about half as much.',
+      'The helpers and students lists open right against their field instead of floating over the task’s Status. The Assign menu matches the other name lists.',
+    ]),
     Release('3.10.0', 'December 2026', [
       'My day on your Android home screen: your overdue tasks and today’s, then the next ones. Tap one to open it, or add a task or to-do straight from there.',
       'Changes made without internet wait on your device: comments, checklist ticks, snoozes, pins and student updates are sent once you’re back online. Anything the server refuses is shown so you can retry or discard it.',
