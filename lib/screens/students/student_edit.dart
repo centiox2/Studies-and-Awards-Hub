@@ -6,6 +6,7 @@ import '../../design/airtable_tags.dart';
 import '../../design/app_theme.dart';
 import '../../services/students_service.dart';
 import '../../widgets/motion.dart';
+import '../../services/spell_check.dart';
 
 /// Changing a student from the app: what's written goes straight to the
 /// Airtable tracker (the online database does the writing).
@@ -571,6 +572,8 @@ class _StudentNoteComposerState extends State<StudentNoteComposer> {
               maxLines: 4,
               maxLength: 1000,
               textCapitalization: TextCapitalization.sentences,
+              spellCheckConfiguration: AppSpellCheck.configuration,
+              contextMenuBuilder: spellCheckMenu,
               onChanged: (_) => setState(() {}),
               decoration: InputDecoration(
                 isDense: true,

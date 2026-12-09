@@ -33,6 +33,7 @@ import 'students_table.dart';
 import 'students_tools.dart';
 import '../../widgets/app_select.dart';
 import '../../widgets/mentions.dart';
+import '../../services/spell_check.dart';
 
 /// Student tracker: the students in Airtable's STUDENT TRACKER, laid out
 /// like Applications: My students / All students, four counts that filter
@@ -1771,6 +1772,8 @@ class _ViewNameDialogState extends State<_ViewNameDialog> {
             autofocus: true,
             maxLength: 40,
             textCapitalization: TextCapitalization.sentences,
+            spellCheckConfiguration: AppSpellCheck.configuration,
+            contextMenuBuilder: spellCheckMenu,
             onChanged: (_) => setState(() {}),
             onSubmitted: (_) => _save(),
             decoration: const InputDecoration(

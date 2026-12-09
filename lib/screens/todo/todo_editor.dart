@@ -16,6 +16,7 @@ import '../../state/app_state.dart' show uiPrefProvider;
 import '../settings/notifications_section.dart' show todoRemindersOn;
 import 'todo_client.dart';
 import 'todo_send.dart';
+import '../../services/spell_check.dart';
 
 /// "Today", "Tomorrow", "Wed 18 Nov".
 String todoDayLabel(DateTime d) {
@@ -488,6 +489,8 @@ class TodoEditorState extends ConsumerState<TodoEditor> {
           key: const ValueKey('todo-step-input'),
           controller: _step,
           textCapitalization: TextCapitalization.sentences,
+          spellCheckConfiguration: AppSpellCheck.configuration,
+          contextMenuBuilder: spellCheckMenu,
           onSubmitted: (_) => _addStep(),
           decoration: InputDecoration(
             isDense: true,
@@ -552,6 +555,8 @@ class TodoEditorState extends ConsumerState<TodoEditor> {
         autofocus: !_inPane,
         maxLength: 300,
         textCapitalization: TextCapitalization.sentences,
+        spellCheckConfiguration: AppSpellCheck.configuration,
+        contextMenuBuilder: spellCheckMenu,
         decoration: InputDecoration(
           labelText: 'To-do',
           counterText: '',
@@ -567,6 +572,8 @@ class TodoEditorState extends ConsumerState<TodoEditor> {
         maxLines: 6,
         maxLength: 2000,
         textCapitalization: TextCapitalization.sentences,
+        spellCheckConfiguration: AppSpellCheck.configuration,
+        contextMenuBuilder: spellCheckMenu,
         decoration: const InputDecoration(
           labelText: 'Notes',
           counterText: '',

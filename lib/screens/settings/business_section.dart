@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../design/app_theme.dart';
 import '../../state/app_state.dart';
 import '../../widgets/panels.dart';
+import '../../services/spell_check.dart';
 
 /// Settings › Business: the daily target, the revenue currency and what
 /// payments can be for, edited together and saved with one button.
@@ -218,6 +219,9 @@ class _BusinessSectionState extends ConsumerState<BusinessSection> {
                             controller: _newPurpose,
                             focusNode: _newPurposeFocus,
                             textCapitalization: TextCapitalization.sentences,
+                            spellCheckConfiguration:
+                                AppSpellCheck.configuration,
+                            contextMenuBuilder: spellCheckMenu,
                             onChanged: (_) =>
                                 setState(() => _purposeError = null),
                             onSubmitted: (_) => _addPurpose(),
