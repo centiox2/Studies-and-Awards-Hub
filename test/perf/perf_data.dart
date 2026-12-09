@@ -63,7 +63,7 @@ void seedBigOffice(AppDatabase db) {
       'Student $i,RTO ${i % 40},${countries[i % 5]},${date(doc)},'
       '${date(app)},$offer,,${statuses[i % 5]},Staff ${i % 6},'
       '"Call back about the documents",'
-      '"${date(today.subtract(Duration(days: i % 30)))} - spoke to the '
+      '"${_plain(today.subtract(Duration(days: i % 30)))} - spoke to the '
       'student",,,,,',
     );
   }
@@ -77,6 +77,11 @@ void seedBigOffice(AppDatabase db) {
     );
   }
 }
+
+/// A day as written inside a note: 03/11/2026.
+String _plain(DateTime d) =>
+    '${d.day.toString().padLeft(2, '0')}/'
+    '${d.month.toString().padLeft(2, '0')}/${d.year}';
 
 /// Daily reports with 150 more tasks on your board.
 ReportsStart bigReportsStart() {
