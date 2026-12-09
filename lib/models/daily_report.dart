@@ -305,6 +305,10 @@ class ActivityReport {
     this.checklist = const [],
     this.snoozedUntil,
     this.boardRank,
+    this.reviewerId,
+    this.reviewerName = '',
+    this.reviewerChosen = false,
+    this.reviewSeenAt,
   });
 
   final int? id;
@@ -382,6 +386,19 @@ class ActivityReport {
   /// Where its owner put it on their board (1 at the top); null: not
   /// placed, after the placed ones.
   final int? boardRank;
+
+  /// Who approves or returns it: whoever gave it, else the head of the
+  /// doer's department; null: nobody (it's marked done straight away).
+  final int? reviewerId;
+  final String reviewerName;
+
+  /// The reviewer was picked here (or set to nobody), so it's sent with
+  /// the save; otherwise the online database keeps or chooses it.
+  final bool reviewerChosen;
+
+  /// When the reviewer opened it after it was sent; from then it can't be
+  /// taken back.
+  final DateTime? reviewSeenAt;
 
   /// Checklist items ticked.
   int get checkedCount => checklist.where((i) => i.done).length;
@@ -488,6 +505,9 @@ class ActivityReport {
     ],
     snoozedUntil: _day(json['snoozed_until']),
     boardRank: (json['board_rank'] as num?)?.toInt(),
+    reviewerId: (json['reviewer_id'] as num?)?.toInt(),
+    reviewerName: json['reviewer_name'] as String? ?? '',
+    reviewSeenAt: _date(json['review_seen_at'])?.toLocal(),
   );
 
   /// "09:30" or "09:30:00" to minutes after midnight; null if empty or
@@ -544,6 +564,9 @@ class ActivityReport {
       'checklist': [for (final i in checklist) i.toJson()],
     if (snoozedUntil != null) 'snoozed_until': dateKey(snoozedUntil!),
     'board_rank': ?boardRank,
+    'reviewer_id': ?reviewerId,
+    if (reviewerName.isNotEmpty) 'reviewer_name': reviewerName,
+    'review_seen_at': ?reviewSeenAt?.toUtc().toIso8601String(),
   };
 
   ActivityReport copyWith({
@@ -570,6 +593,8 @@ class ActivityReport {
     List<CheckItem>? checklist,
     Object? snoozedUntil = _unset,
     Object? boardRank = _unset,
+    Object? reviewerId = _unset,
+    String? reviewerName,
   }) => ActivityReport(
     id: id ?? this.id,
     userId: userId ?? this.userId,
@@ -612,6 +637,12 @@ class ActivityReport {
     boardRank: identical(boardRank, _unset)
         ? this.boardRank
         : boardRank as int?,
+    reviewerId: identical(reviewerId, _unset)
+        ? this.reviewerId
+        : reviewerId as int?,
+    reviewerName: reviewerName ?? this.reviewerName,
+    reviewerChosen: reviewerChosen || !identical(reviewerId, _unset),
+    reviewSeenAt: reviewSeenAt,
   );
 
   /// The same task with another status (one-tap status changes).
@@ -636,6 +667,7 @@ class ActivityReport {
     'status': status.code,
     'blocker': blocker.trim(),
     'urgency': urgency.code,
+    if (reviewerChosen) 'reviewer_id': reviewerId,
     'due_date': dueDate == null ? null : dateKey(dueDate!),
     'due_time': dueDate == null || dueMinute == null
         ? null
@@ -781,7 +813,12 @@ class ReportsMeta {
     required this.people,
     this.canAssign = false,
     this.mentionable = const [],
+    this.heads = const {},
+    this.deadlineMinute = defaultDeadline,
   });
+
+  /// 17:30: when a day's report is due, unless the server says otherwise.
+  static const defaultDeadline = 17 * 60 + 30;
 
   /// Today in Kenya, per the online database.
   final DateTime today;
@@ -797,6 +834,30 @@ class ReportsMeta {
 
   /// Everyone else who can be @mentioned in comments.
   final List<MentionPerson> mentionable;
+
+  /// Each department's head (the first, when there are several).
+  final Map<int, int> heads;
+
+  /// When today's report is due, in minutes after midnight (Kenya time).
+  final int deadlineMinute;
+
+  /// Who a task gets as its reviewer when nobody picks one: whoever gave
+  /// it, else the head of [owner]'s department; null: nobody.
+  int? defaultReviewer({required int? owner, int? assignedBy}) {
+    if (assignedBy != null && assignedBy != owner) return assignedBy;
+    final dept = owner == myId ? myDepartmentId : person(owner)?.departmentId;
+    final head = dept == null ? null : heads[dept];
+    return head == owner ? null : head;
+  }
+
+  /// A name for [id]: from the people list, the mention list or "you".
+  String nameOf(int? id) {
+    if (id == null) return '';
+    if (id == myId) return myName;
+    return person(id)?.fullName ??
+        mentionable.where((p) => p.id == id).firstOrNull?.fullName ??
+        '';
+  }
 
   Department? department(int? id) =>
       departments.where((d) => d.id == id).firstOrNull;
@@ -833,6 +894,14 @@ class ReportsMeta {
         for (final p in (json['mentionable'] as List? ?? const []))
           MentionPerson.fromJson((p as Map).cast<String, Object?>()),
       ],
+      heads: {
+        for (final h in (json['heads'] as List? ?? const []).reversed)
+          if (h is Map && h['department_id'] is num && h['id'] is num)
+            (h['department_id'] as num).toInt(): (h['id'] as num).toInt(),
+      },
+      deadlineMinute:
+          ActivityReport.parseDueTime(json['deadline'] as String?) ??
+          defaultDeadline,
     );
   }
 
@@ -848,6 +917,10 @@ class ReportsMeta {
     'departments': [for (final d in departments) d.toJson()],
     'people': [for (final p in people) p.toJson()],
     'mentionable': [for (final p in mentionable) p.toJson()],
+    'heads': [
+      for (final e in heads.entries) {'id': e.value, 'department_id': e.key},
+    ],
+    'deadline': ActivityReport.dueTimeKey(deadlineMinute),
   };
 }
 

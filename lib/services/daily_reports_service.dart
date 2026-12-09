@@ -334,6 +334,45 @@ class DailyReportsService {
     return (n as num?)?.toInt() ?? 0;
   }
 
+  /// Asks whoever gave the task for more time, until [until]: a line in
+  /// its conversation and a notification. Returns the whole timeline.
+  Future<List<ReportComment>> askForTime(
+    int reportId,
+    DateTime until, {
+    String note = '',
+  }) async {
+    final all = _comments(
+      await _call('report_ask_time', {
+        'p_report': reportId,
+        'p_until': dateKey(until),
+        'p_note': note.trim(),
+      }),
+    );
+    onChanged?.call();
+    return all;
+  }
+
+  /// Asks the person doing a task how it's going (once a day per task);
+  /// false when they were asked today already.
+  Future<bool> nudge(int reportId) async =>
+      await _call('report_nudge', {'p_report': reportId}) == true;
+
+  /// Who reported each working day from [from] to [to] (two months at
+  /// most), and how many were approved and returned.
+  Future<ReportDays> days(
+    DateTime from,
+    DateTime to, {
+    int? departmentId,
+  }) async => ReportDays.fromJson(
+    _map(
+      await _call('report_days', {
+        'p_from': dateKey(from),
+        'p_to': dateKey(to),
+        'p_department': departmentId,
+      }),
+    ),
+  );
+
   /// The badge counts; also makes the day's due / overdue reminders.
   Future<ReportBadge> badge() async =>
       ReportBadge.fromJson(_map(await _call('report_badge')));
@@ -604,12 +643,26 @@ String describeReportError(Object e) {
     'bad_file' || 'file_name_required' => 'That file couldn’t be read.',
     'not_submitted' => 'It isn’t waiting for review any more.',
     'set_by_assigner' =>
-      'Its title, urgency, due date and repeat were set by whoever gave it '
-          'to you. Ask them in a comment to change them.',
+      'What the task is, when it’s due and who reviews it were set by '
+          'whoever gave it to you. Ask them in a comment, or ask for more '
+          'time.',
+    'status_by_doer' =>
+      'The person doing it sets its status. Nudge them or add a comment.',
+    'needs_review' =>
+      'This task has a reviewer, so send it for review instead of marking '
+          'it done.',
+    'steps_by_assigner' =>
+      'You can tick steps and add your own; whoever gave you the task '
+          'changes or removes theirs.',
+    'ticks_by_doer' => 'The person doing the task ticks its steps.',
+    'already_seen' =>
+      'The reviewer has opened it, so it can’t be taken back now. Add a '
+          'comment instead.',
+    'bad_reviewer' => 'Pick someone else to review it.',
+    'bad_date' => 'Pick a day from today on.',
     'not_allowed' =>
-      'You can’t do that for this task. Only the person it belongs to, '
-          'whoever assigned it, their department head, a manager or an '
-          'admin can.',
+      'You can’t do that for this task. Whoever gave it changes it, the '
+          'person doing it works on it, and its reviewer approves it.',
     'unknown_user' => 'That person’s account no longer exists.',
     'unknown_report' => 'That task no longer exists.',
     'bad_status' || 'bad_urgency' || 'bad_decision' =>
