@@ -155,6 +155,11 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
   TaskRights get _rights => TaskRights.of(_task, meta);
   bool get _mine => _task.userId == meta.myId;
 
+  /// Why its fields can't be changed now.
+  String get _lockedWhy => _task.review == ReviewState.approved
+      ? 'Final once approved'
+      : 'Locked while it’s with the reviewer';
+
   String _first(String name) {
     final n = name.trim();
     if (n.isEmpty) return 'Someone';
@@ -538,10 +543,12 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
   Future<void> _askForTime() async {
     final result = await showDialog<(DateTime, String)>(
       context: context,
-      builder: (_) => _AskTimeDialog(
-        today: _today,
-        due: _task.dueDate,
-        assigner: _assigner,
+      builder: (_) => ReportTheme(
+        child: _AskTimeDialog(
+          today: _today,
+          due: _task.dueDate,
+          assigner: _assigner,
+        ),
       ),
     );
     if (result == null || !mounted) return;
@@ -660,7 +667,12 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
     }
     switch (t.review) {
       case ReviewState.approved:
-        final by = t.reviewedBy == meta.myId ? 'you' : _first(t.reviewedByName);
+        // Not known (an older record): management approved it.
+        final by = t.reviewedBy == meta.myId
+            ? 'you'
+            : t.reviewedByName.trim().isEmpty
+            ? 'management'
+            : _first(t.reviewedByName);
         return 'Approved by $by'
             '${t.reviewedAt == null ? '' : ' ${_when(t.reviewedAt!)}'}. '
             'It’s final; only $by can reopen it.';
@@ -956,14 +968,13 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
                   const SizedBox(width: 12),
                   Icon(saving.$3, size: 14, color: saving.$2),
                   const SizedBox(width: 4),
-                  Flexible(
-                    child: Text(
-                      saving.$1,
-                      key: const ValueKey('detail-saved'),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: small?.copyWith(color: saving.$2),
-                    ),
+                  // A word or two, so it keeps its size and the role pill
+                  // gets the rest of the room (it was cut to "Your ow…").
+                  Text(
+                    saving.$1,
+                    key: const ValueKey('detail-saved'),
+                    maxLines: 1,
+                    style: small?.copyWith(color: saving.$2),
                   ),
                 ],
               ],
@@ -1231,9 +1242,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
             canTick: r.tickSteps,
             canAdd: r.addSteps,
             canChange: r.removeSteps,
-            disabledNote: r.locked
-                ? 'Locked while it’s with the reviewer.'
-                : null,
+            disabledNote: r.locked ? '$_lockedWhy.' : null,
             onChanged: _saveChecklist,
           ),
         ],
@@ -1723,7 +1732,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
     final setBy = r.role == TaskRole.doer
         ? 'Set by $_assigner'
         : r.locked
-        ? 'Locked while it’s with the reviewer'
+        ? _lockedWhy
         : '';
     final fields = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -2347,10 +2356,12 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
   Future<void> _giveAway() async {
     final to = await showDialog<MentionPerson>(
       context: context,
-      builder: (_) => _GiveDialog(
-        people: _givable,
-        doer: _mine ? 'you' : _first(_task.userName),
-        title: _task.description,
+      builder: (_) => ReportTheme(
+        child: _GiveDialog(
+          people: _givable,
+          doer: _mine ? 'you' : _first(_task.userName),
+          title: _task.description,
+        ),
       ),
     );
     if (to == null || !mounted) return;

@@ -128,9 +128,10 @@ class TaskRights {
   bool get sendForReview =>
       _works && !locked && _live && task.status != ReportStatus.done;
 
-  /// Who helps: set by whoever owns, gave or does it, once it's saved.
+  /// Who helps: set by whoever owns, gave or does it, once it's saved
+  /// (not while it's with the reviewer or once approved).
   bool get manageHelpers =>
-      (_owns || role == TaskRole.doer) && _live && task.isSaved;
+      (_owns || role == TaskRole.doer) && !locked && _live && task.isSaved;
 
   /// A helper stops helping.
   bool get leaveHelping => role == TaskRole.helper && _live;

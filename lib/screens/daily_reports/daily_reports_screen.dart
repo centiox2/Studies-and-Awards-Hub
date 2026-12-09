@@ -652,24 +652,26 @@ Future<void> _openTask(
   }
   final discard = await showAppDialog<bool>(
     context: context,
-    builder: (context) => AlertDialog(
-      title: const Text('Not sent'),
-      content: Text(
-        '“${t.description}” couldn’t be saved online: $why\n\n'
-        'It stays on this device and is tried again with the others. '
-        'Discard it if it isn’t needed any more.',
+    builder: (context) => ReportTheme(
+      child: AlertDialog(
+        title: const Text('Not sent'),
+        content: Text(
+          '“${t.description}” couldn’t be saved online: $why\n\n'
+          'It stays on this device and is tried again with the others. '
+          'Discard it if it isn’t needed any more.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Keep'),
+          ),
+          FilledButton(
+            key: const ValueKey('discard-queued'),
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Discard'),
+          ),
+        ],
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context, false),
-          child: const Text('Keep'),
-        ),
-        FilledButton(
-          key: const ValueKey('discard-queued'),
-          onPressed: () => Navigator.pop(context, true),
-          child: const Text('Discard'),
-        ),
-      ],
     ),
   );
   if (discard == true && t.id != null) outbox.cancel(t.id!);
@@ -1353,25 +1355,27 @@ class _MyBoardState extends ConsumerState<_MyBoard> {
 Future<bool> _confirmBulkDelete(BuildContext context, int n) async =>
     await showAppDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: Text('Delete $n task${n == 1 ? '' : 's'}?'),
-        content: const Text(
-          'They’re deleted for everyone. This can’t be undone.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Cancel'),
+      builder: (context) => ReportTheme(
+        child: AlertDialog(
+          title: Text('Delete $n task${n == 1 ? '' : 's'}?'),
+          content: const Text(
+            'They’re deleted for everyone. This can’t be undone.',
           ),
-          FilledButton(
-            key: const ValueKey('bulk-delete-confirm'),
-            style: FilledButton.styleFrom(
-              backgroundColor: Clarity.of(Theme.of(context)).negativeFg,
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: const Text('Cancel'),
             ),
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Delete'),
-          ),
-        ],
+            FilledButton(
+              key: const ValueKey('bulk-delete-confirm'),
+              style: FilledButton.styleFrom(
+                backgroundColor: Clarity.of(Theme.of(context)).negativeFg,
+              ),
+              onPressed: () => Navigator.of(context).pop(true),
+              child: const Text('Delete'),
+            ),
+          ],
+        ),
       ),
     ) ==
     true;
@@ -1405,23 +1409,25 @@ Future<void> _deleteTask(
 ) async {
   final sure = await showAppDialog<bool>(
     context: context,
-    builder: (context) => AlertDialog(
-      title: const Text('Delete this task?'),
-      content: Text('“${t.description}” is deleted for everyone.'),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(false),
-          child: const Text('Cancel'),
-        ),
-        FilledButton(
-          key: const ValueKey('board-delete-confirm'),
-          style: FilledButton.styleFrom(
-            backgroundColor: Clarity.of(Theme.of(context)).negativeFg,
+    builder: (context) => ReportTheme(
+      child: AlertDialog(
+        title: const Text('Delete this task?'),
+        content: Text('“${t.description}” is deleted for everyone.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancel'),
           ),
-          onPressed: () => Navigator.of(context).pop(true),
-          child: const Text('Delete'),
-        ),
-      ],
+          FilledButton(
+            key: const ValueKey('board-delete-confirm'),
+            style: FilledButton.styleFrom(
+              backgroundColor: Clarity.of(Theme.of(context)).negativeFg,
+            ),
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
     ),
   );
   if (sure != true || !context.mounted) return;
@@ -1453,7 +1459,9 @@ Future<String?> _askWhyBlocked(
   ReportStatus s = ReportStatus.blocked,
 ]) => showAppDialog<String>(
   context: context,
-  builder: (_) => _BlockedDialog(task: t, status: s),
+  builder: (_) => ReportTheme(
+    child: _BlockedDialog(task: t, status: s),
+  ),
 );
 
 class _BlockedDialog extends StatefulWidget {
@@ -2049,7 +2057,7 @@ class _TeamBoardState extends ConsumerState<_TeamBoard> {
   Future<void> _return(ActivityReport t) async {
     final note = await showAppDialog<String>(
       context: context,
-      builder: (_) => _ReturnDialog(task: t),
+      builder: (_) => ReportTheme(child: _ReturnDialog(task: t)),
     );
     if (note == null || !mounted) return;
     if (await _review(t, comment: note) && mounted) {
@@ -2061,25 +2069,27 @@ class _TeamBoardState extends ConsumerState<_TeamBoard> {
   Future<void> _approveAll(List<ActivityReport> tasks) async {
     final yes = await showAppDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: Text(
-          'Approve ${tasks.length} task${tasks.length == 1 ? '' : 's'}?',
-        ),
-        content: const Text(
-          'Everything waiting for your review on this board is approved, '
-          'and each person is told.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
+      builder: (context) => ReportTheme(
+        child: AlertDialog(
+          title: Text(
+            'Approve ${tasks.length} task${tasks.length == 1 ? '' : 's'}?',
           ),
-          FilledButton(
-            key: const ValueKey('approve-all-confirm'),
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Approve all'),
+          content: const Text(
+            'Everything waiting for your review on this board is approved, '
+            'and each person is told.',
           ),
-        ],
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              key: const ValueKey('approve-all-confirm'),
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Approve all'),
+            ),
+          ],
+        ),
       ),
     );
     if (yes != true || !mounted) return;

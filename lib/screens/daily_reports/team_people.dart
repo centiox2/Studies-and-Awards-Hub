@@ -560,7 +560,9 @@ class _Grid extends StatelessWidget {
     final table = Table(
       columnWidths: {
         0: const FixedColumnWidth(240),
-        for (var i = 1; i <= week.length; i++) i: const FlexColumnWidth(),
+        // Today holds "Not yet" and the Remind button: a little wider.
+        for (var i = 1; i <= week.length; i++)
+          i: FlexColumnWidth(week[i - 1] == today ? 1.45 : 1),
         week.length + 1: const FixedColumnWidth(120),
       },
       defaultVerticalAlignment: TableCellVerticalAlignment.middle,

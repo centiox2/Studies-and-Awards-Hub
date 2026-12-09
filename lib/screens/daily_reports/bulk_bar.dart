@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+
+import 'report_style.dart';
+
 import 'package:flutter/services.dart';
 
 import '../../design/app_theme.dart';
@@ -121,10 +124,9 @@ class BulkBar extends StatelessWidget {
               ),
             ],
           ),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              Container(
+          child: LayoutBuilder(
+            builder: (context, box) {
+              final chosen = Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                 decoration: BoxDecoration(
                   color: c.accentSoft,
@@ -138,43 +140,68 @@ class BulkBar extends StatelessWidget {
                     color: c.text,
                   ),
                 ),
-              ),
-              if (busy) ...[
-                const SizedBox(width: 10),
-                const SizedBox.square(
-                  dimension: 14,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                ),
-              ],
-              const SizedBox(width: 6),
-              Expanded(
-                child: Wrap(
-                  spacing: 2,
-                  runSpacing: 2,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [for (final a in actions) button(a)],
-                ),
-              ),
-              if (onAll != null)
-                TextButton(
-                  key: const ValueKey('bulk-all'),
-                  onPressed: busy ? null : onAll,
-                  style: TextButton.styleFrom(
-                    foregroundColor: c.textSecondary,
-                    visualDensity: VisualDensity.compact,
+              );
+              final spinner = [
+                if (busy) ...[
+                  const SizedBox(width: 10),
+                  const SizedBox.square(
+                    dimension: 14,
+                    child: CircularProgressIndicator(strokeWidth: 2),
                   ),
-                  child: const Text('All'),
+                ],
+              ];
+              final tools = Wrap(
+                spacing: 2,
+                runSpacing: 2,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [for (final a in actions) button(a)],
+              );
+              final ends = [
+                if (onAll != null)
+                  TextButton(
+                    key: const ValueKey('bulk-all'),
+                    onPressed: busy ? null : onAll,
+                    style: TextButton.styleFrom(
+                      foregroundColor: c.textSecondary,
+                      visualDensity: VisualDensity.compact,
+                    ),
+                    child: const Text('All'),
+                  ),
+                Tooltip(
+                  message: 'Done (Esc)',
+                  child: IconButton(
+                    key: const ValueKey('bulk-done'),
+                    onPressed: onDone,
+                    visualDensity: VisualDensity.compact,
+                    icon: const Icon(Icons.close, size: 18),
+                  ),
                 ),
-              Tooltip(
-                message: 'Done (Esc)',
-                child: IconButton(
-                  key: const ValueKey('bulk-done'),
-                  onPressed: onDone,
-                  visualDensity: VisualDensity.compact,
-                  icon: const Icon(Icons.close, size: 18),
-                ),
-              ),
-            ],
+              ];
+              // On a phone the count, All and close make the top line and
+              // the actions wrap underneath, left-aligned.
+              if (box.maxWidth < 480) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Row(
+                      children: [chosen, ...spinner, const Spacer(), ...ends],
+                    ),
+                    tools,
+                  ],
+                );
+              }
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  chosen,
+                  ...spinner,
+                  const SizedBox(width: 6),
+                  Expanded(child: tools),
+                  ...ends,
+                ],
+              );
+            },
           ),
         ),
       ),
@@ -190,7 +217,9 @@ Future<ReportPerson?> pickPerson(
   required String title,
 }) => showAppDialog<ReportPerson>(
   context: context,
-  builder: (_) => _PersonDialog(meta: meta, people: people, title: title),
+  builder: (_) => ReportTheme(
+    child: _PersonDialog(meta: meta, people: people, title: title),
+  ),
 );
 
 class _PersonDialog extends StatefulWidget {

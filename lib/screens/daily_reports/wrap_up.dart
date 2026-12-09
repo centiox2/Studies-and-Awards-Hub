@@ -1,6 +1,9 @@
 import '../../widgets/motion.dart';
 
 import 'package:flutter/material.dart';
+
+import 'report_style.dart';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -18,7 +21,9 @@ Future<List<SaveOutcome>?> showWrapUp(
   required List<ActivityReport> tasks,
 }) => showAppDialog<List<SaveOutcome>>(
   context: context,
-  builder: (_) => _WrapUp(meta: meta, tasks: tasks),
+  builder: (_) => ReportTheme(
+    child: _WrapUp(meta: meta, tasks: tasks),
+  ),
 );
 
 class _WrapUp extends ConsumerStatefulWidget {
@@ -150,28 +155,39 @@ class _WrapUpState extends ConsumerState<_WrapUp> {
                 if (_ticked.contains(t.id) && _outputsFor(t).isNotEmpty)
                   Padding(
                     padding: const EdgeInsets.only(left: 48, bottom: 8),
-                    child: Wrap(
-                      spacing: 12,
-                      runSpacing: 6,
+                    // Each count on its own line: its whole name, then the
+                    // number (names like "Applications submitted" don't
+                    // fit inside a small box).
+                    child: Column(
                       children: [
                         for (final o in _outputsFor(t))
-                          SizedBox(
-                            width: 150,
-                            child: TextField(
-                              key: ValueKey('wrap-${t.id}-${o.key}'),
-                              enabled: !_busy,
-                              keyboardType: TextInputType.number,
-                              inputFormatters: [
-                                FilteringTextInputFormatter.digitsOnly,
-                                LengthLimitingTextInputFormatter(5),
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 6),
+                            child: Row(
+                              children: [
+                                Expanded(child: Text(o.label, style: muted)),
+                                const SizedBox(width: 12),
+                                SizedBox(
+                                  width: 84,
+                                  child: TextField(
+                                    key: ValueKey('wrap-${t.id}-${o.key}'),
+                                    enabled: !_busy,
+                                    keyboardType: TextInputType.number,
+                                    inputFormatters: [
+                                      FilteringTextInputFormatter.digitsOnly,
+                                      LengthLimitingTextInputFormatter(5),
+                                    ],
+                                    textAlign: TextAlign.center,
+                                    decoration: InputDecoration(
+                                      isDense: true,
+                                      hintText: '${t.outputs[o.key] ?? 0}',
+                                    ),
+                                    onChanged: (v) =>
+                                        (_counts[t.id!] ??= {})[o.key] =
+                                            int.tryParse(v) ?? 0,
+                                  ),
+                                ),
                               ],
-                              decoration: InputDecoration(
-                                isDense: true,
-                                labelText: o.label,
-                                hintText: '${t.outputs[o.key] ?? 0}',
-                              ),
-                              onChanged: (v) => (_counts[t.id!] ??= {})[o.key] =
-                                  int.tryParse(v) ?? 0,
                             ),
                           ),
                       ],
