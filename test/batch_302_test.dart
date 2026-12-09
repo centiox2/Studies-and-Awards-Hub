@@ -105,7 +105,10 @@ void main() {
       Size size = const Size(1440, 1000),
     }) async {
       var lists = 0;
-      SharedPreferences.setMockInitialValues({});
+      // Team opens on its tasks.
+      SharedPreferences.setMockInitialValues({
+        TeamLayoutNotifier.key: TeamLayout.tasks.name,
+      });
       final db = openInMemoryDatabase();
       addTearDown(db.close);
       seedSampleData(db);
@@ -138,13 +141,13 @@ void main() {
     ) async {
       final lists = await pumpTeam(tester);
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('tab-Team board')));
+      await tester.tap(find.byKey(const ValueKey('tab-Team')));
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('team-board')), findsOneWidget);
       final first = lists();
-      await tester.tap(find.byKey(const ValueKey('tab-My board')));
+      await tester.tap(find.byKey(const ValueKey('tab-My week')));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('tab-Team board')));
+      await tester.tap(find.byKey(const ValueKey('tab-Team')));
       // The first frame: the board as it was, not a loading placeholder.
       await tester.pump();
       expect(find.byKey(const ValueKey('team-board')), findsOneWidget);
@@ -159,7 +162,7 @@ void main() {
     ) async {
       await pumpTeam(tester);
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('tab-Reporting')));
+      await tester.tap(find.byKey(const ValueKey('tab-Insights')));
       await tester.pumpAndSettle();
       final who = find.text('Who has reported');
       final totals = find.text('Department totals');
@@ -179,7 +182,8 @@ void main() {
       );
       // A card: whose it is in its top line, no "#21" line, no "To do"
       // chip in the To do column.
-      await tester.tap(find.byKey(const ValueKey('tab-Team board')));
+      await tester.ensureVisible(find.byKey(const ValueKey('tab-Team')));
+      await tester.tap(find.byKey(const ValueKey('tab-Team')));
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('board-whose-21')), findsOneWidget);
       expect(find.text('#21'), findsNothing);

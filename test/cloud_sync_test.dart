@@ -18,7 +18,7 @@ import 'package:client_tracker/services/push_setup.dart';
 import 'package:client_tracker/services/ai_summary_service.dart';
 import 'package:client_tracker/services/todo_service.dart';
 import 'package:client_tracker/screens/daily_reports/report_ui.dart'
-    show FilterPill, dueTimeText;
+    show dueTimeText;
 import 'package:client_tracker/database/database.dart';
 import 'package:client_tracker/repositories/auth_repository.dart';
 import 'package:client_tracker/repositories/client_count_repository.dart';
@@ -623,8 +623,29 @@ class FakeCloud implements CloudApi {
     'created_at': _now(),
   });
 
+  /// Who reviews a task, as the server works it out: whoever gave it,
+  /// else the head of the department.
+  int? _reviewerFor(int owner, int? assigned) {
+    if (assigned != null && assigned != owner) return assigned;
+    final dept = users[owner]?.departmentId;
+    if (dept == null) return null;
+    for (final u in users.values) {
+      if (u.active &&
+          u.id != owner &&
+          u.departmentId == dept &&
+          u.reportAccess == ReportAccess.head) {
+        return u.id;
+      }
+    }
+    return null;
+  }
+
   Map<String, Object?> _reportJson(Map<String, Object?> r) => {
     ...r,
+    'reviewer_id': _reviewerFor(r['user_id']! as int, r['assigned_by'] as int?),
+    'reviewer_name':
+        users[_reviewerFor(r['user_id']! as int, r['assigned_by'] as int?)]
+            ?.fullName,
     'user_name': users[r['user_id']]!.fullName,
     'assigned_by_name': users[r['assigned_by']]?.fullName,
     'reviewed_by_name': users[r['reviewed_by']]?.fullName,
@@ -819,6 +840,13 @@ class FakeCloud implements CloudApi {
                   'department_id': u.departmentId,
                   'active': u.active,
                 },
+          ],
+          'heads': [
+            for (final u in users.values)
+              if (u.active &&
+                  u.departmentId != null &&
+                  u.reportAccess == ReportAccess.head)
+                {'id': u.id, 'department_id': u.departmentId},
           ],
           'mentionable': [
             for (final u in users.values)
@@ -1165,8 +1193,22 @@ class FakeCloud implements CloudApi {
         var reportDate = before?['report_date'];
         var submittedAt = before?['submitted_at'];
         final now = _now();
+        if (submit && owner != uid) throw CloudException('not_allowed');
+        // As the server: nobody to review it (no one gave it, no head in
+        // the department), so it isn't sent: it's simply done, for today.
+        final alone = _reviewerFor(owner, assigned) == null;
+        if (submit && alone) {
+          submit = false;
+          status = 'done';
+        }
+        if (status == 'done' &&
+            alone &&
+            !submit &&
+            (before == null || before['status'] != 'done')) {
+          reportDate = t;
+          submittedAt = now;
+        }
         if (submit) {
-          if (owner != uid) throw CloudException('not_allowed');
           reviewState = 'submitted';
           // Saved offline and sent later: the day it was done (a week
           // back at most).
@@ -1183,6 +1225,12 @@ class FakeCloud implements CloudApi {
           submittedAt = now;
         } else if (status != 'done' && reviewState == 'approved') {
           reviewState = 'none';
+        } else if (status != 'done' &&
+            before?['status'] == 'done' &&
+            reviewState == 'none') {
+          // Done alone, then reopened: not in a report any more.
+          reportDate = null;
+          submittedAt = null;
         }
         final keys = [
           if (dept != null)
@@ -1719,7 +1767,11 @@ void main() {
   late FakeCloud cloud;
 
   setUp(() {
-    SharedPreferences.setMockInitialValues({});
+    // These go by the board; the week has tests of its own.
+    SharedPreferences.setMockInitialValues({
+      MyWeekLayoutNotifier.key: MyWeekLayout.board.name,
+      TeamLayoutNotifier.key: TeamLayout.tasks.name,
+    });
     AuthRepository.iterationsForTests = 10;
     admin = openWorkspaceTestDatabase();
     boss = openWorkspaceTestDatabase();
@@ -2921,9 +2973,25 @@ void main() {
     'updated_at': '2026-11-09T07:00:00Z',
   };
 
-  /// Whether the pill with [key] is the chosen one.
-  bool picked(WidgetTester tester, String key) =>
-      tester.widget<FilterPill>(find.byKey(ValueKey(key))).selected;
+  /// Picks [item] from the menu under the chip [chip] in New task.
+  Future<void> choose(WidgetTester tester, String chip, String item) async {
+    await tester.tap(find.byKey(ValueKey(chip)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(ValueKey(item)).last);
+    await tester.pumpAndSettle();
+  }
+
+  /// Whether the chip [chip] in New task reads [text].
+  bool chipSays(String chip, String text) => find
+      .descendant(of: find.byKey(ValueKey(chip)), matching: find.text(text))
+      .evaluate()
+      .isNotEmpty;
+
+  /// Lets the task panel save what was typed (it saves once typing stops).
+  Future<void> autosaved(WidgetTester tester) async {
+    await tester.pump(const Duration(seconds: 1));
+    await settle(tester);
+  }
 
   /// A task's title (rich text, with its urgency after it).
   Finder taskTitle(String text) =>
@@ -2974,6 +3042,13 @@ void main() {
     tester,
   ) async {
     cloud.addUser('amina', 'amina-pass-1', name: 'Amina', departmentId: 2);
+    cloud.addUser(
+      'hana',
+      'hana-pass-1',
+      name: 'Hana',
+      departmentId: 2,
+      reportAccess: ReportAccess.head,
+    );
     final container = await pumpAccounts(
       tester,
       boss,
@@ -2990,7 +3065,7 @@ void main() {
       findsOneWidget,
     );
     // Employees: their own board only.
-    expect(reportsTab('My board'), findsOneWidget);
+    expect(reportsTab('My week'), findsOneWidget);
     expect(reportsTab('Team'), findsNothing);
     expect(reportsTab('Sent for review'), findsNothing);
     expect(reportsTab('To review'), findsNothing);
@@ -2998,24 +3073,24 @@ void main() {
     // Work already done, from the full form: sent for review, dated today.
     await tester.tap(find.byKey(const ValueKey('add-activity')));
     await tester.pumpAndSettle();
-    expect(find.widgetWithText(AlertDialog, 'Add a task'), findsOneWidget);
-    expect(picked(tester, 'task-mode-todo'), isTrue);
-    await tester.tap(find.byKey(const ValueKey('task-mode-done')));
-    await tester.pump();
+    expect(find.widgetWithText(AlertDialog, 'New task'), findsOneWidget);
+    expect(chipSays('new-status', 'To do'), isTrue);
+    await choose(tester, 'new-status', 'task-mode-done');
+    // Dated today and sent to the head of the department.
     expect(
       find.descendant(
-        of: find.byType(AlertDialog),
+        of: find.byKey(const ValueKey('report-done-note')),
         matching: find.textContaining('Mon 9 Nov'),
       ),
       findsOneWidget,
     );
+    expect(find.textContaining('sent to Hana to review'), findsOneWidget);
     await tester.enterText(
       find.byKey(const ValueKey('report-description')),
       'Lodged visa applications',
     );
     await enterCount(tester, 'output-visa_lodgements', '3');
-    await tester.tap(find.byKey(const ValueKey('urgency-high')));
-    await tester.pump();
+    await choose(tester, 'new-urgency', 'urgency-high');
     expect(find.text('Send for review'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('report-save')));
     await settle(tester);
@@ -3034,23 +3109,30 @@ void main() {
     // Plan tasks: To do to start with, then Save and add another.
     await tester.tap(find.byKey(const ValueKey('add-activity')));
     await tester.pumpAndSettle();
-    expect(picked(tester, 'task-mode-todo'), isTrue);
+    expect(chipSays('new-status', 'To do'), isTrue);
     await tester.enterText(
       find.byKey(const ValueKey('report-description')),
       'Call the embassy',
     );
     // The urgency used last is remembered.
-    expect(picked(tester, 'urgency-high'), isTrue);
-    await tester.tap(find.byKey(const ValueKey('urgency-normal')));
-    await tester.tap(find.byKey(const ValueKey('due-Tomorrow')));
+    expect(chipSays('new-urgency', 'High'), isTrue);
+    await choose(tester, 'new-urgency', 'urgency-normal');
+    // Tomorrow's tile; the button says where it goes.
+    await tester.tap(find.byKey(const ValueKey('due-2026-11-10')));
     await tester.pump();
+    expect(find.text('Add to tomorrow'), findsOneWidget);
+    // Create another: it stays open for the next one.
     await tester.tap(find.byKey(const ValueKey('report-save-another')));
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('report-save')));
     await settle(tester);
     expect(find.byKey(const ValueKey('added-list')), findsOneWidget);
     await tester.enterText(
       find.byKey(const ValueKey('report-description')),
       'Chase medical results',
     );
+    await tester.tap(find.byKey(const ValueKey('report-save-another')));
+    await tester.pump();
     await tester.tap(find.byKey(const ValueKey('report-save')));
     await settle(tester);
     final call = cloud.reports.values.firstWhere(
@@ -3197,8 +3279,8 @@ void main() {
       find.byKey(const ValueKey('report-description')),
       'Audit January files',
     );
-    await tester.tap(find.byKey(const ValueKey('urgency-urgent')));
-    await tester.tap(find.byKey(const ValueKey('due-Tomorrow')));
+    await choose(tester, 'new-urgency', 'urgency-urgent');
+    await tester.tap(find.byKey(const ValueKey('due-2026-11-10')));
     await tester.pump();
     expect(find.text('Assign to 2'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('report-save')));
@@ -3292,9 +3374,9 @@ void main() {
     container = await pumpAccounts(tester, boss, size: const Size(1600, 2600));
     await signIn(tester, 'grace', 'grace-pass-1');
     await settle(tester);
-    expect(reportsTab('Team board (1)'), findsOneWidget);
+    expect(reportsTab('Team (1)'), findsOneWidget);
     expect(reportsTab('To review'), findsNothing);
-    await openReportsTab(tester, 'Team board');
+    await openReportsTab(tester, 'Team');
     expect(
       inColumn('review', taskTitle('Audit January files')),
       findsOneWidget,
@@ -3370,7 +3452,7 @@ void main() {
     container = await pumpAccounts(tester, boss, size: const Size(1600, 2600));
     await signIn(tester, 'grace', 'grace-pass-1');
     await settle(tester);
-    await openReportsTab(tester, 'Team board');
+    await openReportsTab(tester, 'Team');
     // The title opens it (the buttons below it act at once).
     await tester.tap(
       find.descendant(
@@ -3538,7 +3620,7 @@ void main() {
     );
     // The figures are on a page of their own.
     expect(find.text('Who has reported'), findsNothing);
-    await openReportsTab(tester, 'Reporting');
+    await openReportsTab(tester, 'Insights');
     expect(find.text('Who has reported'), findsOneWidget);
     expect(find.byKey(const ValueKey('team-board')), findsNothing);
     expect(find.textContaining('Applications submitted: 4'), findsWidgets);
@@ -3561,7 +3643,7 @@ void main() {
       ),
       findsOneWidget,
     );
-    await openReportsTab(tester, 'Reporting');
+    await openReportsTab(tester, 'Insights');
     expect(stat('stat-overdue', '0'), findsOneWidget);
     container.dispose();
 
@@ -3573,7 +3655,7 @@ void main() {
     await openReportsTab(tester, 'Team');
     expect(taskTitle('Submitted applications'), findsNothing);
     expect(taskTitle('Waiting on clinic'), findsWidgets);
-    await openReportsTab(tester, 'Reporting');
+    await openReportsTab(tester, 'Insights');
     expect(find.text('Visa Processing & Documentation'), findsWidgets);
     expect(find.text('Admissions & Applications'), findsNothing);
     container.dispose();
@@ -3821,6 +3903,14 @@ void main() {
     final aminaId = cloud
         .addUser('amina', 'amina-pass-1', name: 'Amina', departmentId: 2)
         .id;
+    // Someone to review it: the head of the department.
+    cloud.addUser(
+      'hana',
+      'hana-pass-1',
+      name: 'Hana',
+      departmentId: 2,
+      reportAccess: ReportAccess.head,
+    );
     var container = await pumpAccounts(
       tester,
       boss,
@@ -4675,7 +4765,7 @@ void main() {
     );
     await signIn(tester, 'grace', 'grace-pass-1');
     await settle(tester);
-    await openReportsTab(tester, 'Team board');
+    await openReportsTab(tester, 'Team');
     expect(taskTitle('Lodged six visas'), findsNothing);
 
     // Zawadi submits on her own device; Grace touches nothing.
@@ -4684,7 +4774,7 @@ void main() {
     await settle(tester);
     expect(inColumn('review', taskTitle('Lodged six visas')), findsOneWidget);
     expect(find.byKey(const ValueKey('approve-40')), findsOneWidget);
-    expect(reportsTab('Team board (1)'), findsOneWidget);
+    expect(reportsTab('Team (1)'), findsOneWidget);
     container.dispose();
   });
 
@@ -4696,6 +4786,14 @@ void main() {
     r['status'] = 'in_progress';
     r['report_date'] = null;
     r['details'] = 'Six lodged';
+    // Someone to review it: the head of the department.
+    cloud.addUser(
+      'hana',
+      'hana-pass-1',
+      name: 'Hana',
+      departmentId: 2,
+      reportAccess: ReportAccess.head,
+    );
     final container = await pumpAccounts(
       tester,
       boss,
@@ -4991,7 +5089,7 @@ void main() {
     container = await pumpAccounts(tester, boss, size: const Size(1600, 1400));
     await signIn(tester, 'grace', 'grace-pass-1');
     await settle(tester);
-    await openReportsTab(tester, 'My board');
+    await openReportsTab(tester, 'My week');
     expect(
       inPanel('panel-to-review', find.text('1 task waiting for your review')),
       findsOneWidget,
@@ -5001,7 +5099,7 @@ void main() {
     expect(inColumn('review', taskTitle('Lodged visas')), findsOneWidget);
     // The Team board takes the full width: no panel beside it.
     expect(find.byKey(const ValueKey('side-panel')), findsNothing);
-    await openReportsTab(tester, 'My board');
+    await openReportsTab(tester, 'My week');
 
     // Narrower: no room, so no panel.
     tester.view.physicalSize = const Size(1100, 1400);
@@ -5044,6 +5142,14 @@ void main() {
     returned['review'] = 'returned';
     returned['status'] = 'in_progress';
     returned['report_date'] = null;
+    // Someone to review it: the head of the department.
+    cloud.addUser(
+      'hana',
+      'hana-pass-1',
+      name: 'Hana',
+      departmentId: 2,
+      reportAccess: ReportAccess.head,
+    );
     final container = await pumpAccounts(
       tester,
       boss,
@@ -5218,7 +5324,7 @@ void main() {
     );
     await signIn(tester, 'grace', 'grace-pass-1');
     await settle(tester);
-    await openReportsTab(tester, 'Team board');
+    await openReportsTab(tester, 'Team');
     Finder card(int id) => find.byKey(ValueKey('board-card-$id'));
     // The same three columns as My board (blocked work in To do); each
     // card says whose it is.
@@ -5321,8 +5427,8 @@ void main() {
     expect(card(60), findsOneWidget);
     expect(card(61), findsNothing);
     // Kept while going to My board and back; cleared in one tap.
-    await openReportsTab(tester, 'My board');
-    await openReportsTab(tester, 'Team board');
+    await openReportsTab(tester, 'My week');
+    await openReportsTab(tester, 'Team');
     expect(card(61), findsNothing);
     await tester.tap(find.byKey(const ValueKey('filters-clear')));
     await settle(tester);
@@ -5448,8 +5554,12 @@ void main() {
     expect(find.byKey(const ValueKey('detail-done')), findsNothing);
     await tester.tap(find.byKey(const ValueKey('add-activity')));
     await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('new-status')));
+    await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('task-mode-done')), findsOneWidget);
     expect(find.byKey(const ValueKey('task-mode-todo')), findsOneWidget);
+    await tester.tapAt(const Offset(4, 4));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
     container.dispose();
@@ -5464,7 +5574,7 @@ void main() {
     final needs = tester.getRect(find.byKey(const ValueKey('board-review')));
     final open = tester.getRect(find.byKey(const ValueKey('board-toDo')));
     expect(needs.top, lessThan(open.top));
-    await openReportsTab(tester, 'Reporting');
+    await openReportsTab(tester, 'Insights');
     expect(find.byKey(const ValueKey('stat-total')), findsOneWidget);
     await tester.drag(
       find.byType(SingleChildScrollView).first,
@@ -5490,8 +5600,7 @@ void main() {
     Future<void> openDone() async {
       await tester.tap(find.byKey(const ValueKey('add-activity')));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('task-mode-done')));
-      await tester.pump();
+      await choose(tester, 'new-status', 'task-mode-done');
     }
 
     await openDone();
@@ -5638,35 +5747,20 @@ void main() {
     await settle(tester);
     // Changed in the task itself. A due date far in the past still opens
     // the picker.
-    await tester.tap(find.byKey(const ValueKey('detail-due')));
+    await tester.tap(find.byKey(const ValueKey('detail-due-other')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Cancel').last);
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('detail-save')), findsNothing);
     await tester.enterText(
       find.byKey(const ValueKey('detail-title')),
       'Old style report, fixed',
     );
-    await tester.pump();
-    // Edited: saving keeps it as it is, still on the list; marking it
-    // done comes second.
+    // Saved once typing stops, kept as it is, still on the list.
+    await autosaved(tester);
     expect(
-      find.descendant(
-        of: find.byKey(const ValueKey('detail-keep')),
-        matching: find.text('Save, keep as Doing'),
-      ),
-      findsOneWidget,
+      tester.widget<Text>(find.byKey(const ValueKey('detail-saved'))).data,
+      'Saved',
     );
-    expect(
-      find.descendant(
-        of: find.byKey(const ValueKey('detail-done')),
-        matching: find.text('Save and mark done'),
-      ),
-      findsOneWidget,
-    );
-    expect(find.byKey(const ValueKey('detail-save')), findsNothing);
-    await tester.tap(find.byKey(const ValueKey('detail-keep')));
-    await settle(tester);
     expect(cloud.reports[10]!['description'], 'Old style report, fixed');
     expect(cloud.reports[10]!['status'], 'in_progress');
     expect(cloud.reports[10]!['review'], 'none');
@@ -5852,6 +5946,14 @@ void main() {
     tester,
   ) async {
     cloud.addUser('amina', 'amina-pass-1', name: 'Amina', departmentId: 2);
+    // Someone to review it: the head of the department.
+    cloud.addUser(
+      'hana',
+      'hana-pass-1',
+      name: 'Hana',
+      departmentId: 2,
+      reportAccess: ReportAccess.head,
+    );
     final container = await pumpAccounts(
       tester,
       boss,
@@ -5865,8 +5967,7 @@ void main() {
     // Ctrl+Enter saves.
     await tester.tap(find.byKey(const ValueKey('add-activity')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('task-mode-done')));
-    await tester.pump();
+    await choose(tester, 'new-status', 'task-mode-done');
     await tester.enterText(
       find.byKey(const ValueKey('report-description')),
       'Weekly visa audit',
@@ -5895,7 +5996,7 @@ void main() {
     await settle(tester);
     expect(cloud.reports, hasLength(2));
     expect(cloud.reports.values.last['review'], 'submitted');
-    await tester.tap(find.text('Close').last);
+    await tester.tap(find.byKey(const ValueKey('detail-close')));
     await settle(tester);
 
     // Cancel after typing doesn't ask: Undo brings the draft back.
@@ -5922,6 +6023,14 @@ void main() {
   testWidgets('daily reports: new task, tick, delete, wrap up, offline, '
       'keys, notifications', (tester) async {
     cloud.addUser('amina', 'amina-pass-1', name: 'Amina', departmentId: 2);
+    // Someone to review it: the head of the department.
+    cloud.addUser(
+      'hana',
+      'hana-pass-1',
+      name: 'Hana',
+      departmentId: 2,
+      reportAccess: ReportAccess.head,
+    );
     final container = await pumpAccounts(
       tester,
       boss,
@@ -6052,7 +6161,7 @@ void main() {
     // Keys: N opens a new task, / searches.
     await tester.sendKeyEvent(LogicalKeyboardKey.keyN);
     await tester.pumpAndSettle();
-    expect(find.widgetWithText(AlertDialog, 'Add a task'), findsOneWidget);
+    expect(find.widgetWithText(AlertDialog, 'New task'), findsOneWidget);
     await tester.enterText(
       find.byKey(const ValueKey('report-description')),
       'Ring the bank',
@@ -6119,7 +6228,7 @@ void main() {
     await settle(tester);
     await tester.tap(find.byKey(const ValueKey('notification-91')));
     await settle(tester);
-    expect(find.widgetWithText(AlertDialog, 'Add a task'), findsOneWidget);
+    expect(find.widgetWithText(AlertDialog, 'New task'), findsOneWidget);
     container.dispose();
   });
 
@@ -6171,14 +6280,12 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('submit-5')));
     await settle(tester);
     expect(find.byType(AlertDialog), findsNothing);
-    expect(cloud.reports[5]!['review'], 'submitted');
+    // Ken has no department, so nobody reviews it: it's simply done,
+    // dated today, and off the list.
+    expect(cloud.reports[5]!['status'], 'done');
+    expect(cloud.reports[5]!['review'], 'none');
     expect(cloud.reports[5]!['report_date'], '2026-11-09');
-    // Off the list, into In review.
     expect(find.byKey(const ValueKey('submit-5')), findsNothing);
-    expect(
-      inColumn('review', find.byKey(const ValueKey('board-card-5'))),
-      findsOneWidget,
-    );
     // Undo: back on the list as Doing.
     await tester.tap(find.byKey(const ValueKey('report-undo')));
     await settle(tester);
@@ -6228,7 +6335,7 @@ void main() {
     await openReportsTab(tester, 'Team');
     // Amani is off: not counted, not reminded, and says so.
     expect(find.textContaining('have reported today · 1 off'), findsOneWidget);
-    await openReportsTab(tester, 'Reporting');
+    await openReportsTab(tester, 'Insights');
     final who = find.byKey(const ValueKey('who-reported'));
     await tester.ensureVisible(who);
     await tester.pumpAndSettle();
@@ -6299,13 +6406,17 @@ void main() {
     expect(find.text('#90'), findsNothing);
     await tester.tap(find.byKey(const ValueKey('board-card-90')));
     await settle(tester);
-    expect(find.byKey(const ValueKey('detail-set-by')), findsOneWidget);
-    expect(find.textContaining('Set by Ruth'), findsOneWidget);
-    for (final key in ['detail-title', 'detail-urgency', 'detail-due']) {
+    // Title, urgency and due date read as text, marked as Ruth's; more
+    // time is asked for.
+    expect(find.byKey(const ValueKey('detail-title-text')), findsOneWidget);
+    expect(find.byKey(const ValueKey('detail-due-locked')), findsOneWidget);
+    expect(find.textContaining('Set by Ruth'), findsWidgets);
+    expect(find.byKey(const ValueKey('detail-ask-time')), findsOneWidget);
+    for (final key in ['detail-title', 'detail-urgency', 'detail-due-other']) {
       expect(find.byKey(ValueKey(key)), findsNothing);
     }
-    // What they can change is still there.
-    expect(find.byKey(const ValueKey('detail-details')), findsOneWidget);
+    // What they can change is still there: the status.
+    expect(find.byKey(const ValueKey('detail-status-locked')), findsNothing);
 
     // Online refuses it too.
     final task = ActivityReport.fromJson(cloud._reportJson(cloud.reports[90]!));
@@ -6365,7 +6476,8 @@ void main() {
     for (final key in ['detail-title', 'detail-details', 'delete-report']) {
       expect(find.byKey(ValueKey(key)), findsNothing);
     }
-    expect(find.byKey(const ValueKey('detail-locked')), findsOneWidget);
+    expect(find.byKey(const ValueKey('detail-status-locked')), findsOneWidget);
+    expect(find.textContaining('You can take it back'), findsOneWidget);
     expect(find.byKey(const ValueKey('withdraw-report')), findsOneWidget);
     final service = container.read(dailyReportsProvider);
     final sent = ActivityReport.fromJson(cloud._reportJson(cloud.reports[95]!));
@@ -6432,11 +6544,12 @@ void main() {
     for (final key in ['detail-title', 'detail-details', 'delete-report']) {
       expect(find.byKey(ValueKey(key)), findsNothing);
     }
-    expect(find.byKey(const ValueKey('detail-locked')), findsOneWidget);
+    expect(find.byKey(const ValueKey('detail-status-locked')), findsOneWidget);
     expect(
-      find.textContaining('Approve it, return it, or add a comment'),
+      find.textContaining('Approve it, or return it with a note'),
       findsOneWidget,
     );
+    expect(find.byKey(const ValueKey('approve-report')), findsOneWidget);
     // A comment still goes on it; the + adds it once there's text.
     final send = find.byKey(const ValueKey('comment-send'));
     expect(tester.widget<IconButton>(send).onPressed, isNull);
@@ -6514,10 +6627,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.widget<TextField>(details).controller!.text, 'Ask @mary ');
     await tester.enterText(details, 'Ask @mary about the March ones');
-    await tester.pumpAndSettle();
-    await tester.ensureVisible(find.byKey(const ValueKey('detail-save')));
-    await tester.tap(find.byKey(const ValueKey('detail-save')));
-    await settle(tester);
+    await autosaved(tester);
     bool toldMary(Map<String, Object?> n) =>
         n['user_id'] == mary.id && n['kind'] == 'mention';
     expect(cloud.notifications.where(toldMary), hasLength(1));
@@ -6533,26 +6643,20 @@ void main() {
     container.dispose();
   });
 
-  testWidgets('a head changes and gives work in their department to '
-      'someone else; both are told', (tester) async {
-    final hana = cloud
-        .addUser(
-          'hana',
-          'hana-pass-1',
-          name: 'Hana',
-          departmentId: 2,
-          reportAccess: ReportAccess.head,
-        )
-        .id;
+  testWidgets('a head sees work in their department but only whoever '
+      'gave it changes it', (tester) async {
+    cloud.addUser(
+      'hana',
+      'hana-pass-1',
+      name: 'Hana',
+      departmentId: 2,
+      reportAccess: ReportAccess.head,
+    );
     final ellis = cloud
         .addUser('ellis', 'ellis-pass-1', name: 'Ellis', departmentId: 2)
         .id;
-    final devon = cloud
-        .addUser('devon', 'devon-pass-1', name: 'Devon', departmentId: 2)
-        .id;
-    final other = cloud
-        .addUser('olu', 'olu-pass-1', name: 'Olu', departmentId: 1)
-        .id;
+    cloud.addUser('devon', 'devon-pass-1', name: 'Devon', departmentId: 2);
+    cloud.addUser('olu', 'olu-pass-1', name: 'Olu', departmentId: 1);
     seedReport(91, ellis, 2, status: 'to_do', description: 'File the visas');
     seedReport(97, ellis, 2, status: 'to_do', description: 'Scan passports');
     final container = await pumpAccounts(
@@ -6565,33 +6669,14 @@ void main() {
     await openReportsTab(tester, 'Team');
     await tester.tap(find.byKey(const ValueKey('board-card-91')));
     await settle(tester);
-    expect(find.byKey(const ValueKey('detail-due')), findsOneWidget);
-    expect(find.byKey(const ValueKey('detail-owner')), findsOneWidget);
-    expect(find.byKey(const ValueKey('detail-set-by')), findsNothing);
-
-    final service = container.read(dailyReportsProvider);
-    final task = ActivityReport.fromJson(cloud._reportJson(cloud.reports[91]!));
-    await service.save(
-      task.copyWith(userId: devon, dueDate: DateTime(2026, 12, 12)),
-    );
-    final r = cloud.reports[91]!;
-    expect(r['user_id'], devon);
-    expect(r['assigned_by'], hana);
-    expect(r['due_date'], '2026-12-12');
-    expect(
-      cloud.notifications.map((n) => (n['user_id'], n['kind'])),
-      containsAll([(devon, 'assigned'), (ellis, 'reassigned')]),
-    );
-    // Work she oversees (but didn't give): not to someone in another
-    // department.
-    await expectLater(
-      service.save(
-        ActivityReport.fromJson(cloud._reportJson(cloud.reports[97]!))
-            .copyWith(userId: other),
-      ),
-      throwsA(isA<CloudException>()),
-    );
-    expect(cloud.reports[97]!['user_id'], ellis);
+    // Ellis's own task: Hana reads it, comments on it, and changes nothing.
+    expect(find.byKey(const ValueKey('detail-title-text')), findsOneWidget);
+    expect(find.byKey(const ValueKey('detail-due-locked')), findsOneWidget);
+    expect(find.byKey(const ValueKey('detail-status-locked')), findsOneWidget);
+    expect(find.byKey(const ValueKey('detail-owner')), findsNothing);
+    expect(find.byKey(const ValueKey('detail-saved')), findsNothing);
+    expect(find.byKey(const ValueKey('comment-field')), findsOneWidget);
+    expect(find.byKey(const ValueKey('delete-report')), findsNothing);
     container.dispose();
   });
 
@@ -6667,20 +6752,21 @@ void main() {
     expect(
       find.descendant(
         of: find.byKey(const ValueKey('detail-due-time')),
-        matching: find.text('3:30 pm'),
+        matching: find.text('By 3:30 pm'),
       ),
       findsOneWidget,
     );
-    // Back to 5 pm.
+    // Back to 5 pm, saved at once.
     await tester.tap(find.byKey(const ValueKey('detail-due-time-clear')));
-    await tester.pump();
+    await settle(tester);
     expect(
       find.descendant(
         of: find.byKey(const ValueKey('detail-due-time')),
-        matching: find.text('5 pm'),
+        matching: find.text('By 5 pm'),
       ),
       findsOneWidget,
     );
+    expect(cloud.reports[84]!['due_time'], isNull);
     // No date: no time either.
     final dated = ActivityReport.fromJson(
       cloud._reportJson(cloud.reports[84]!),
@@ -6962,6 +7048,9 @@ void main() {
       find.byKey(const ValueKey('report-description')),
       'Prepare the intake',
     );
+    // The checklist is one tap away, under the chips.
+    await tester.tap(find.byKey(const ValueKey('report-more')));
+    await tester.pump();
     final add = find.descendant(
       of: find.byKey(const ValueKey('report-checklist')),
       matching: find.byKey(const ValueKey('checklist-add')),
@@ -7407,6 +7496,14 @@ void main() {
       due: '2026-11-02',
       description: 'Weekly returns',
     )['repeat'] = 'weekly';
+    // Someone to review it: the head of the department.
+    cloud.addUser(
+      'hana',
+      'hana-pass-1',
+      name: 'Hana',
+      departmentId: 2,
+      reportAccess: ReportAccess.head,
+    );
     final container = await pumpAccounts(
       tester,
       boss,
@@ -7451,9 +7548,6 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('detail-repeat')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Every month').last);
-    await tester.pumpAndSettle();
-    await tester.ensureVisible(find.byKey(const ValueKey('detail-keep')));
-    await tester.tap(find.byKey(const ValueKey('detail-keep')));
     await settle(tester);
     expect(cloud.reports[61]!['repeat'], 'monthly');
     container.dispose();
@@ -7478,7 +7572,7 @@ void main() {
     );
     await signIn(tester, 'grace', 'grace-pass-1');
     await settle(tester);
-    await openReportsTab(tester, 'Reporting');
+    await openReportsTab(tester, 'Insights');
     final button = find.byKey(const ValueKey('weekly-pdf-1'));
     await tester.ensureVisible(button);
     expect(

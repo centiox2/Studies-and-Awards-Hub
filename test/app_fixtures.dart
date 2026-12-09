@@ -143,6 +143,7 @@ Future<Object?> sampleReportCalls(
   Map<String, Object?>? p,
 ]) async {
   if (name == 'report_list') return sampleTeamTasks();
+  if (name == 'report_days') return sampleReportDays(p);
   if (name == 'report_summary') {
     final today = DateUtils.dateOnly(DateTime.now())
         .toIso8601String()
@@ -412,3 +413,80 @@ const sampleStudentNotes = {
       '20/11/2026 Admin - offer letter conditions explained to the student.\n'
       '04/09/2026 Admin - offer letter received.',
 };
+
+/// Who reported each working day from p_from to p_to, made up the same
+/// way every time: most on time, a few late, the odd day missed or off;
+/// today, about a third still to send.
+Map<String, Object?> sampleReportDays(Map<String, Object?>? p) {
+  final today = DateUtils.dateOnly(DateTime.now());
+  final from = DateTime.parse('${p?['p_from']}');
+  final to = DateTime.parse('${p?['p_to']}');
+  const people = [
+    (10, 'Grace Otieno', 1, 'Applications'),
+    (11, 'Joy Achieng', 1, 'Applications'),
+    (12, 'Brian Kamau', 1, 'Applications'),
+    (13, 'Rhab Mwangi', 2, 'Admissions'),
+    (14, 'Cynthia Njeri', 2, 'Admissions'),
+    (15, 'Evelyn Wambui', 2, 'Admissions'),
+    (16, 'Peter Ochieng', 3, 'Visas'),
+    (17, 'Mary Wanjiku', 3, 'Visas'),
+    (18, 'Samuel Kiptoo', 3, 'Visas'),
+  ];
+  String key(DateTime d) => d.toIso8601String().substring(0, 10);
+  return {
+    'today': key(today),
+    'deadline': '17:30',
+    'approved': 42,
+    'returned': 3,
+    'people': [
+      for (final (id, name, dept, deptName) in people)
+        {
+          'id': id,
+          'name': name,
+          'department_id': dept,
+          'department_name': deptName,
+          'days': [
+            for (
+              var d = from;
+              !d.isAfter(to) && !d.isAfter(today);
+              d = DateTime(d.year, d.month, d.day + 1)
+            )
+              if (d.weekday <= DateTime.friday)
+                () {
+                  final n = (id * 7 + d.day * 3) % 17;
+                  String at(int h, int m) => DateTime(
+                    d.year,
+                    d.month,
+                    d.day,
+                    h,
+                    m,
+                  ).toUtc().toIso8601String();
+                  if (d == today) {
+                    return n % 3 == 0
+                        ? {'day': key(d), 'state': 'not_yet'}
+                        : {
+                            'day': key(d),
+                            'state': 'sent',
+                            'at': at(9 + n % 7, 5 * (n % 12)),
+                          };
+                  }
+                  if (n == 0) return {'day': key(d), 'state': 'missed'};
+                  if (n == 1) return {'day': key(d), 'state': 'off'};
+                  if (n == 2 || n == 3) {
+                    return {
+                      'day': key(d),
+                      'state': 'late',
+                      'at': at(18, 5 + 10 * (n - 2)),
+                    };
+                  }
+                  return {
+                    'day': key(d),
+                    'state': 'sent',
+                    'at': at(15 + n % 3, 5 * (n % 12)),
+                  };
+                }(),
+          ],
+        },
+    ],
+  };
+}
