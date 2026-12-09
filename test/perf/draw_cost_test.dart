@@ -1,4 +1,5 @@
 import 'package:client_tracker/design/app_theme.dart';
+import 'package:client_tracker/widgets/clarity.dart';
 import 'package:client_tracker/widgets/kept_pages.dart';
 import 'package:client_tracker/widgets/numeric_field.dart';
 import 'package:flutter/gestures.dart';
@@ -226,6 +227,49 @@ void main() {
       await tester.pumpAndSettle();
       expect(asked, 1);
       expect(nodes[30].hasFocus, isFalse);
+    });
+  });
+
+  group('split bars are one shape, not clipped boxes', () {
+    const a = Color(0xFF00AA00), b = Color(0xFF0000AA);
+    test('parts in order, sized by count, hard edges', () {
+      final g = splitFill(
+        [(3, a), (1, b)],
+        begin: Alignment.centerLeft,
+        end: Alignment.centerRight,
+      ) as LinearGradient;
+      expect(g.colors, [a, a, b, b]);
+      expect(g.stops, [0, 0.75, 0.75, 1]);
+    });
+
+    test('an empty part is left out; nothing at all draws nothing', () {
+      final one = splitFill(
+        [(0, a), (5, b)],
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+      ) as LinearGradient;
+      expect(one.colors, [b, b]);
+      final none = splitFill(
+        [(0, a)],
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+      ) as LinearGradient;
+      expect(none.colors.every((c) => c.a == 0), isTrue);
+    });
+
+    testWidgets('meters draw without a clip', (tester) async {
+      await tester.pumpWidget(
+        app(
+          const Column(
+            children: [
+              Meter(label: 'Done', value: 3, max: 10),
+              SplitMeter(label: 'Ann', newCount: 2, existingCount: 3, max: 9),
+            ],
+          ),
+        ),
+      );
+      expect(find.byType(ClipRRect), findsNothing);
+      expect(find.text('Ann'), findsOneWidget);
     });
   });
 }

@@ -3,7 +3,7 @@
 //
 //   flutter test tool/screenshots_test.dart --update-goldens
 //
-// Writes tool/shots/<screen>-<light|dark|phone>.png (git-ignored).
+// Writes tool/shots/<screen>-<light|dark|phone|hires>.png (git-ignored).
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -78,28 +78,32 @@ void main() {
     await _loadFonts();
   });
 
-  final screens = <String, String>{
-    'overview': 'Overview',
-    'tracker': 'Weekly tracker',
-    'revenue': 'Revenue',
-    'applications': 'Applications',
-    'history': 'History',
-    'staff': 'Staff',
-    'reports': 'Reports',
-    'settings': 'Settings',
+  final screens = <String, AppTab>{
+    'overview': AppTab.home,
+    'tracker': AppTab.week,
+    'revenue': AppTab.revenue,
+    'applications': AppTab.applications,
+    'history': AppTab.history,
+    'staff': AppTab.staff,
+    'reports': AppTab.reports,
+    'settings': AppTab.settings,
   };
 
-  for (final mode in ['light', 'dark', 'phone']) {
-    for (final MapEntry(key: name, value: label) in screens.entries) {
+  for (final mode in ['light', 'dark', 'phone', 'hires']) {
+    for (final MapEntry(key: name, value: tab) in screens.entries) {
       testWidgets('$name $mode', (tester) async {
         final db = openInMemoryDatabase();
         addTearDown(db.close);
         _seed(db);
         final phone = mode == 'phone';
+        // hires: a 3000×2000 screen at 200% scaling.
+        final hires = mode == 'hires';
         tester.view.physicalSize = phone
             ? const Size(390 * 2, 844 * 2)
+            : hires
+            ? const Size(3000, 2000)
             : const Size(1440, 1000);
-        tester.view.devicePixelRatio = phone ? 2 : 1;
+        tester.view.devicePixelRatio = phone || hires ? 2 : 1;
         tester.platformDispatcher.platformBrightnessTestValue = mode == 'dark'
             ? Brightness.dark
             : Brightness.light;
@@ -115,18 +119,10 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        if (name != 'overview') {
-          final target = find.text(label);
-          if (phone && name == 'tracker') {
-            await tester.tap(find.text('Tracker').last);
-            await tester.pumpAndSettle();
-          } else if (target.evaluate().isEmpty && phone) {
-            await tester.tap(find.byTooltip('More pages'));
-            await tester.pumpAndSettle();
-          }
-          await tester.tap(find.text(label).last);
-          await tester.pumpAndSettle();
-        }
+        ProviderScope.containerOf(tester.element(find.byType(ClientTrackerApp)))
+            .read(navTabProvider.notifier)
+            .set(tab);
+        await tester.pumpAndSettle();
         await expectLater(
           find.byType(MaterialApp),
           matchesGoldenFile('shots/$name-$mode.png'),

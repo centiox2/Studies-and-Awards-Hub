@@ -6,6 +6,7 @@ import 'package:client_tracker/database/app_database_io.dart';
 import 'package:client_tracker/services/daily_reports_service.dart';
 import 'package:client_tracker/state/app_state.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/widgets.dart' show DebugCreator;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -37,9 +38,28 @@ Map<String, int> _count(RenderObject root) {
     if (o is RenderClipRRect && o.clipBehavior == Clip.antiAliasWithSaveLayer) {
       add('ClipSaveLayer');
     }
-    if (o is RenderPhysicalModel || o is RenderPhysicalShape) add('Physical');
+    if (o is RenderPhysicalModel && o.elevation > 0) add('ElevShadow');
+    if (o is RenderPhysicalShape && o.elevation > 0) add('ElevShadow');
+    if (o is RenderDecoratedBox) {
+      final d = o.decoration;
+      if (d is BoxDecoration) {
+        for (final b in d.boxShadow ?? const <BoxShadow>[]) {
+          if (b.blurRadius > 0) add('BoxShadow');
+        }
+      }
+    }
     if (o is RenderClipRRect || o is RenderClipRect || o is RenderClipPath) {
       add('Clip');
+      final creator = o.debugCreator;
+      if (creator is DebugCreator) {
+        final chain = <String>[];
+        creator.element.visitAncestorElements((e) {
+          final n = e.widget.runtimeType.toString();
+          if (!n.startsWith('_') && chain.length < 4) chain.add(n);
+          return chain.length < 4;
+        });
+        add('clip<${o.runtimeType} ${chain.join("<")}>');
+      }
     }
     if (o is RenderParagraph) add('paragraphs');
     if (o is RenderEditable) add('editables');

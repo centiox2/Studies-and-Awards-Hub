@@ -766,22 +766,21 @@ class _DayBars extends StatelessWidget {
                         alignment: Alignment.bottomCenter,
                         child: d.newClients + d.existing == 0 || max == 0
                             ? Container(height: 2, color: c.track)
-                            : ClipRRect(
-                                borderRadius: const BorderRadius.vertical(
-                                  top: Radius.circular(2),
-                                ),
-                                child: Column(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Container(
-                                      height: h * d.existing / max,
-                                      color: c.seriesExisting,
-                                    ),
-                                    Container(
-                                      height: h * d.newClients / max,
-                                      color: c.seriesNew,
-                                    ),
-                                  ],
+                            // Existing on top of new, one rounded shape.
+                            : Container(
+                                height: h * (d.existing + d.newClients) / max,
+                                decoration: BoxDecoration(
+                                  borderRadius: const BorderRadius.vertical(
+                                    top: Radius.circular(2),
+                                  ),
+                                  gradient: splitFill(
+                                    [
+                                      (d.existing, c.seriesExisting),
+                                      (d.newClients, c.seriesNew),
+                                    ],
+                                    begin: Alignment.topCenter,
+                                    end: Alignment.bottomCenter,
+                                  ),
                                 ),
                               ),
                       ),
