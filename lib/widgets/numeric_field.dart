@@ -319,6 +319,11 @@ class _NumericFieldState extends State<NumericField> {
       ),
     );
 
+    // Dimmed (a future day): its colours faded directly. An Opacity layer
+    // per field made a grid of them slow to draw.
+    final dim = _guarded && widget.dimGuarded;
+    Color faded(Color c) => dim ? c.withValues(alpha: c.a * 0.45) : c;
+
     if (!_live) {
       // Drawn like the editor at rest; pointing at it or clicking it makes
       // it the real editor at once (the click then places the cursor).
@@ -332,7 +337,7 @@ class _NumericFieldState extends State<NumericField> {
             height: widget.height,
             child: DecoratedBox(
               decoration: BoxDecoration(
-                color: rest,
+                color: faded(rest),
                 borderRadius: BorderRadius.circular(Dt.rSm),
               ),
               child: Center(
@@ -340,17 +345,15 @@ class _NumericFieldState extends State<NumericField> {
                   empty ? widget.placeholder : _controller.text,
                   maxLines: 1,
                   style: empty
-                      ? digits(Dt.textFaint(theme), FontWeight.w400)
-                      : digits(valueColor, FontWeight.w600),
+                      ? digits(faded(Dt.textFaint(theme)), FontWeight.w400)
+                      : digits(faded(valueColor), FontWeight.w600),
                 ),
               ),
             ),
           ),
         ),
       );
-      return _guarded && widget.dimGuarded
-          ? Opacity(opacity: 0.45, child: drawn)
-          : drawn;
+      return drawn;
     }
 
     final field = Focus(
@@ -387,7 +390,7 @@ class _NumericFieldState extends State<NumericField> {
                   expands: true,
                   maxLines: null,
                   cursorWidth: 1,
-                  style: digits(valueColor, FontWeight.w600),
+                  style: digits(faded(valueColor), FontWeight.w600),
                   inputFormatters: [
                     FilteringTextInputFormatter.digitsOnly,
                     LengthLimitingTextInputFormatter(6),
@@ -395,9 +398,14 @@ class _NumericFieldState extends State<NumericField> {
                   decoration: InputDecoration(
                     isDense: true,
                     filled: true,
-                    fillColor: _focused ? scheme.surfaceContainerLowest : rest,
+                    fillColor: _focused
+                        ? scheme.surfaceContainerLowest
+                        : faded(rest),
                     hoverColor: scheme.onSurface.withValues(alpha: 0.05),
-                    hintStyle: digits(Dt.textFaint(theme), FontWeight.w400),
+                    hintStyle: digits(
+                      faded(Dt.textFaint(theme)),
+                      FontWeight.w400,
+                    ),
                     hintText: widget.placeholder,
                     contentPadding: EdgeInsets.zero,
                     enabledBorder: OutlineInputBorder(
@@ -455,9 +463,7 @@ class _NumericFieldState extends State<NumericField> {
         ),
       ),
     );
-    return _guarded && widget.dimGuarded
-        ? Opacity(opacity: 0.45, child: field)
-        : field;
+    return field;
   }
 
   static final _digits = {
