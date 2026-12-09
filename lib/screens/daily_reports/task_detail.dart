@@ -943,6 +943,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
                   const SizedBox(width: 10),
                 ],
                 Flexible(
+                  flex: 3,
                   child: Container(
                     key: const ValueKey('detail-role'),
                     padding: const EdgeInsets.symmetric(
@@ -968,13 +969,16 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
                   const SizedBox(width: 12),
                   Icon(saving.$3, size: 14, color: saving.$2),
                   const SizedBox(width: 4),
-                  // A word or two, so it keeps its size and the role pill
-                  // gets the rest of the room (it was cut to "Your ow…").
-                  Text(
-                    saving.$1,
-                    key: const ValueKey('detail-saved'),
-                    maxLines: 1,
-                    style: small?.copyWith(color: saving.$2),
+                  // A word or two: a quarter of the room, so the role pill
+                  // before it isn't cut to "Your ow…" on a phone.
+                  Flexible(
+                    child: Text(
+                      saving.$1,
+                      key: const ValueKey('detail-saved'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: small?.copyWith(color: saving.$2),
+                    ),
                   ),
                 ],
               ],
