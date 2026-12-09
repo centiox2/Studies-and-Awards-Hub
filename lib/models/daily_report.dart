@@ -976,7 +976,10 @@ enum NotificationKind {
   mention('mention', Icons.alternate_email),
 
   /// Students with no dated note in 30 days (Student tracker).
-  followUp('follow_up', Icons.person_search_outlined);
+  followUp('follow_up', Icons.person_search_outlined),
+
+  /// The morning summary: what waits today, in one line.
+  digest('digest', Icons.wb_sunny_outlined);
 
   const NotificationKind(this.code, this.icon);
   final String code;
@@ -1045,6 +1048,7 @@ class ReportNotification {
             ? '$who mentioned you in a task'
             : '$who mentioned you in a comment',
       NotificationKind.followUp => 'Students to follow up',
+      NotificationKind.digest => 'Your morning summary',
     };
   }
 
@@ -1070,11 +1074,13 @@ class ReportNotification {
         kind == NotificationKind.blocked ||
         kind == NotificationKind.approved ||
         kind == NotificationKind.overdue ||
-        kind == NotificationKind.reminder) {
+        kind == NotificationKind.reminder ||
+        kind == NotificationKind.digest) {
       if (body.isEmpty) return task;
       return task.isEmpty ||
               kind == NotificationKind.reminder ||
-              kind == NotificationKind.overdue
+              kind == NotificationKind.overdue ||
+              kind == NotificationKind.digest
           ? body
           : '“$task”: $body';
     }

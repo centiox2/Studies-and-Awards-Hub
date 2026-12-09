@@ -7,7 +7,7 @@ import 'package:flutter/foundation.dart'
 /// pubspec.yaml (a test checks), so Settings, the "What's new" window and
 /// the installers all say the same.
 abstract final class AppInfo {
-  static const version = '3.7.1';
+  static const version = '3.8.0';
 
   /// Show "What's new" after an update (the real app only; tests leave it
   /// off so it never covers the screen under test).
@@ -39,6 +39,12 @@ abstract final class AppInfo {
 
   /// Newest first.
   static const releases = <Release>[
+    Release('3.8.0', 'December 2026', [
+      'A fuller notification centre: All, Unread, Mentions, Tasks and Students, grouped into Today, Yesterday and Earlier. Mark one read with its dot, or all at once.',
+      'Settings › Notifications: for each kind, whether it goes under the bell and whether it pops up on your phone or computer.',
+      'Quiet hours: pick a time each day (and weekends if you like) when nothing pops up; it waits under the bell.',
+      'Morning summary: on working days at the time you choose, one line with what’s due, overdue, waiting for your review and unread.',
+    ]),
     Release('3.7.1', 'December 2026', [
       'Daily reports now look like the new designs: a dark main button, yellow New task (press N), coloured tags and a small icon on every task for where it stands.',
       'My week: big day numbers, today outlined with its report time, Not scheduled in a dashed column and an empty weekend folded to a slim strip at the end.',

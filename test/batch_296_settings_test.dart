@@ -129,7 +129,7 @@ void main() {
     var off = <String>['reminder'];
     final service = NotifyPrefsService((name, [params]) async {
       calls[name] = params;
-      if (name == 'user_notify_prefs_set') {
+      if (name == 'user_notify_settings_set') {
         off = [for (final k in params!['p_off'] as List) '$k'];
       }
       return {'off': off};
@@ -145,7 +145,7 @@ void main() {
         ]),
       ],
     );
-    SwitchListTile tile(String kind) =>
+    Switch tile(String kind) =>
         tester.widget(find.byKey(ValueKey('notify-$kind')));
     expect(tile('reminder').value, isFalse);
     expect(tile('comment').value, isTrue);
@@ -153,7 +153,7 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('notify-comment')));
     await tester.pumpAndSettle();
-    expect((calls['user_notify_prefs_set']!['p_off'] as List).toSet(), {
+    expect((calls['user_notify_settings_set']!['p_off'] as List).toSet(), {
       'reminder',
       'comment',
     });

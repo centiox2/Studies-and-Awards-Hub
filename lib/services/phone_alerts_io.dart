@@ -132,7 +132,8 @@ void phoneBackgroundCheck() {
         account: () => const FlutterSecureStorage().read(
           key: SessionSecrets.storageKey('account'),
         ),
-        fetch: _fetchNotifications,
+        fetch: (token) => _rpc('report_notifications', token),
+        fetchSettings: (token) => _rpc('user_notify_prefs', token),
         show: showOnPhone,
       );
     } catch (_) {
@@ -142,10 +143,10 @@ void phoneBackgroundCheck() {
   });
 }
 
-Future<Object?> _fetchNotifications(String token) async {
+Future<Object?> _rpc(String name, String token) async {
   final reply = await http
       .post(
-        Uri.parse('${CloudConfig.url}/rest/v1/rpc/report_notifications'),
+        Uri.parse('${CloudConfig.url}/rest/v1/rpc/$name'),
         headers: {
           'apikey': CloudConfig.publishableKey,
           'Content-Type': 'application/json',

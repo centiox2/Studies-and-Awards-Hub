@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../design/app_theme.dart';
+import '../daily_reports/week_view.dart' show clockText;
 import '../../services/account_services.dart';
 import '../../services/desktop_alerts.dart';
 import '../../services/desktop_shell.dart';
@@ -27,7 +28,7 @@ class NotificationsSection extends ConsumerStatefulWidget {
 }
 
 class _NotificationsSectionState extends ConsumerState<NotificationsSection> {
-  Set<String>? _off;
+  NotifySettings? _s;
   bool _failed = false;
   bool _saving = false;
 
@@ -42,27 +43,26 @@ class _NotificationsSectionState extends ConsumerState<NotificationsSection> {
   Future<void> _load() async {
     setState(() => _failed = false);
     try {
-      final off = await ref.read(notifyPrefsProvider).off();
-      if (mounted) setState(() => _off = off);
+      final s = await ref.read(notifyPrefsProvider).settings();
+      if (mounted) setState(() => _s = s);
     } catch (_) {
       if (mounted) setState(() => _failed = true);
     }
   }
 
-  Future<void> _set(String kind, bool on) async {
-    final before = _off!;
-    final next = {...before};
-    on ? next.remove(kind) : next.add(kind);
+  /// Shows [next] at once and saves it; back as it was if that fails.
+  Future<void> _save(NotifySettings next) async {
+    final before = _s!;
     setState(() {
-      _off = next;
+      _s = next;
       _saving = true;
     });
     try {
-      final saved = await ref.read(notifyPrefsProvider).setOff(next);
-      if (mounted) setState(() => _off = saved);
+      final saved = await ref.read(notifyPrefsProvider).save(next);
+      if (mounted) setState(() => _s = saved);
     } catch (_) {
       if (!mounted) return;
-      setState(() => _off = before);
+      setState(() => _s = before);
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text(
@@ -73,6 +73,219 @@ class _NotificationsSectionState extends ConsumerState<NotificationsSection> {
     } finally {
       if (mounted) setState(() => _saving = false);
     }
+  }
+
+  void _bell(String kind, bool on) {
+    final off = {..._s!.off};
+    on ? off.remove(kind) : off.add(kind);
+    _save(_s!.copyWith(off: off));
+  }
+
+  void _popUp(String kind, bool on) {
+    final pushOff = {..._s!.pushOff};
+    on ? pushOff.remove(kind) : pushOff.add(kind);
+    _save(_s!.copyWith(pushOff: pushOff));
+  }
+
+  Future<int?> _pickTime(int minute, String help) async {
+    final picked = await showTimePicker(
+      context: context,
+      helpText: help,
+      initialTime: TimeOfDay(hour: minute ~/ 60, minute: minute % 60),
+    );
+    return picked == null ? null : picked.hour * 60 + picked.minute;
+  }
+
+  Widget _reports(ThemeData theme, TextStyle? muted) {
+    final s = _s!;
+    final c = Clarity.of(theme);
+    final head = theme.textTheme.labelMedium?.copyWith(
+      color: c.textMuted,
+      fontWeight: FontWeight.w600,
+      letterSpacing: .2,
+    );
+    final quiet = s.hasQuietHours;
+    final digestOn = s.digestMinute != null && s.underBell('digest');
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          'Daily reports, kept for your account on every device. Under the '
+          'bell: listed when you open it. Pop-up: also shown on your phone '
+          'or computer straight away.',
+          style: muted,
+        ),
+        const SizedBox(height: 14),
+        Container(
+          decoration: BoxDecoration(
+            border: Border.all(color: c.borderSubtle),
+            borderRadius: BorderRadius.circular(Dt.rLg),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: Column(
+            children: [
+              Container(
+                color: c.chrome,
+                padding: const EdgeInsets.fromLTRB(14, 10, 6, 10),
+                child: Row(
+                  children: [
+                    Expanded(child: Text('Notification', style: head)),
+                    _Cell(child: Text('Bell', style: head)),
+                    _Cell(child: Text('Pop-up', style: head)),
+                  ],
+                ),
+              ),
+              for (final (kind, label, hint) in notificationKinds)
+                if (kind != 'digest')
+                  _KindRow(
+                    key: ValueKey('notify-row-$kind'),
+                    kind: kind,
+                    label: label,
+                    hint: hint,
+                    bell: s.underBell(kind),
+                    popUp: popUpKinds.contains(kind) ? s.popsUp(kind) : null,
+                    onBell: _saving ? null : (v) => _bell(kind, v),
+                    onPopUp: _saving || !s.underBell(kind)
+                        ? null
+                        : (v) => _popUp(kind, v),
+                  ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 20),
+        _Heading(
+          icon: Icons.bedtime_outlined,
+          title: 'Quiet hours',
+          detail:
+              'No pop-ups then; they wait under the bell. Office time '
+              '(East Africa).',
+        ),
+        _SwitchRow(
+          switchKey: const ValueKey('notify-quiet'),
+          title: 'Every day',
+          value: quiet,
+          onChanged: _saving
+              ? null
+              : (v) => _save(
+                  s.copyWith(
+                    quietFrom: () => v ? 22 * 60 : null,
+                    quietTo: () => v ? 7 * 60 : null,
+                  ),
+                ),
+          trailing: quiet
+              ? Wrap(
+                  spacing: 8,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    _TimeButton(
+                      key: const ValueKey('notify-quiet-from'),
+                      minute: s.quietFrom!,
+                      onPressed: _saving
+                          ? null
+                          : () async {
+                              final m = await _pickTime(
+                                s.quietFrom!,
+                                'Quiet from',
+                              );
+                              if (m != null && mounted) {
+                                _save(_s!.copyWith(quietFrom: () => m));
+                              }
+                            },
+                    ),
+                    Text('to', style: muted),
+                    _TimeButton(
+                      key: const ValueKey('notify-quiet-to'),
+                      minute: s.quietTo!,
+                      onPressed: _saving
+                          ? null
+                          : () async {
+                              final m = await _pickTime(
+                                s.quietTo!,
+                                'Quiet until',
+                              );
+                              if (m != null && mounted) {
+                                _save(_s!.copyWith(quietTo: () => m));
+                              }
+                            },
+                    ),
+                  ],
+                )
+              : null,
+        ),
+        _SwitchRow(
+          switchKey: const ValueKey('notify-quiet-weekends'),
+          title: 'All weekend',
+          subtitle: 'Saturday and Sunday',
+          value: s.quietWeekends,
+          onChanged: _saving
+              ? null
+              : (v) => _save(s.copyWith(quietWeekends: v)),
+        ),
+        if (s.quietNow) ...[
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              const SizedBox(width: 28),
+              Icon(Icons.nightlight_round, size: 14, color: c.textMuted),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  'Quiet hours now: pop-ups are paused.',
+                  style: muted,
+                ),
+              ),
+            ],
+          ),
+        ],
+        const SizedBox(height: 20),
+        _Heading(
+          icon: Icons.wb_sunny_outlined,
+          title: 'Morning summary',
+          detail:
+              'One line on working days: what’s due today, overdue, '
+              'waiting for your review and unread. Nothing when nothing '
+              'waits.',
+        ),
+        _SwitchRow(
+          switchKey: const ValueKey('notify-digest'),
+          title: 'Send me a summary',
+          value: digestOn,
+          onChanged: _saving
+              ? null
+              : (v) => _save(
+                  s.copyWith(
+                    digestMinute: () => v ? (s.digestMinute ?? 8 * 60) : null,
+                    off: {...s.off}..remove('digest'),
+                  ),
+                ),
+          trailing: digestOn
+              ? _TimeButton(
+                  key: const ValueKey('notify-digest-time'),
+                  minute: s.digestMinute!,
+                  onPressed: _saving
+                      ? null
+                      : () async {
+                          final m = await _pickTime(
+                            s.digestMinute!,
+                            'Summary at',
+                          );
+                          if (m != null && mounted) {
+                            _save(_s!.copyWith(digestMinute: () => m));
+                          }
+                        },
+                )
+              : null,
+        ),
+        if (digestOn)
+          _SwitchRow(
+            switchKey: const ValueKey('notify-push-digest'),
+            title: 'Pop up too',
+            subtitle: 'Otherwise it waits under the bell',
+            value: s.popsUp('digest'),
+            onChanged: _saving ? null : (v) => _popUp('digest', v),
+          ),
+      ],
+    );
   }
 
   @override
@@ -101,30 +314,10 @@ class _NotificationsSectionState extends ConsumerState<NotificationsSection> {
           TextButton(onPressed: _load, child: const Text('Try again')),
         ],
       );
-    } else if (_off == null) {
+    } else if (_s == null) {
       body = const LinearProgressIndicator(minHeight: 2);
     } else {
-      body = Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            'Daily reports: what appears under the bell. Kept for your '
-            'account, on every device.',
-            style: muted,
-          ),
-          const SizedBox(height: 4),
-          for (final (kind, label, hint) in notificationKinds)
-            SwitchListTile(
-              key: ValueKey('notify-$kind'),
-              dense: true,
-              contentPadding: EdgeInsets.zero,
-              title: Text(label),
-              subtitle: hint.isEmpty ? null : Text(hint, style: muted),
-              value: !_off!.contains(kind),
-              onChanged: _saving ? null : (v) => _set(kind, v),
-            ),
-        ],
-      );
+      body = _reports(theme, muted);
     }
 
     return AppPanel(
@@ -179,11 +372,11 @@ class _NotificationsSectionState extends ConsumerState<NotificationsSection> {
                   ),
                   subtitle: Text(
                     PhoneAlerts.enabled
-                        ? 'Tasks given to you or returned, @mentions, to-dos '
+                        ? 'The Daily reports pop-ups chosen above, to-dos '
                               'whose time has come and your overdue offer '
                               'letters, also with the app closed while you '
                               'stay signed in. On this phone.'
-                        : 'Tasks given to you or returned, @mentions, to-dos '
+                        : 'The Daily reports pop-ups chosen above, to-dos '
                               'whose time has come and your overdue offer '
                               'letters, even while S&A Hub is minimised or in '
                               'the tray. On this computer.',
@@ -253,4 +446,246 @@ class _NotificationsSectionState extends ConsumerState<NotificationsSection> {
       ),
     );
   }
+}
+
+class _Cell extends StatelessWidget {
+  const _Cell({required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) =>
+      SizedBox(width: 64, child: Center(child: child));
+}
+
+/// One kind in the table: what, and its Bell and Pop-up switches (a dash
+/// where it can't pop up).
+class _KindRow extends StatelessWidget {
+  const _KindRow({
+    required this.kind,
+    required this.label,
+    required this.hint,
+    required this.bell,
+    required this.popUp,
+    required this.onBell,
+    required this.onPopUp,
+    super.key,
+  });
+
+  final String kind;
+  final String label;
+  final String hint;
+  final bool bell;
+
+  /// Null: this kind only waits under the bell.
+  final bool? popUp;
+  final ValueChanged<bool>? onBell;
+  final ValueChanged<bool>? onPopUp;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final c = Clarity.of(theme);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        border: Border(top: BorderSide(color: c.borderSubtle)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 8, 6, 8),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(label, style: theme.textTheme.bodyMedium),
+                  if (hint.isNotEmpty)
+                    Text(
+                      hint,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: c.textMuted,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            _Cell(
+              child: Semantics(
+                label: '$label: under the bell',
+                child: Transform.scale(
+                  scale: .8,
+                  child: Switch(
+                    key: ValueKey('notify-$kind'),
+                    value: bell,
+                    onChanged: onBell,
+                  ),
+                ),
+              ),
+            ),
+            _Cell(
+              child: popUp == null
+                  ? Tooltip(
+                      message: 'Only under the bell',
+                      child: Text(
+                        '—',
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: Dt.textFaint(theme),
+                        ),
+                      ),
+                    )
+                  : Semantics(
+                      label: '$label: pop-up',
+                      child: Transform.scale(
+                        scale: .8,
+                        child: Switch(
+                          key: ValueKey('notify-push-$kind'),
+                          value: popUp! && bell,
+                          onChanged: onPopUp,
+                        ),
+                      ),
+                    ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Heading extends StatelessWidget {
+  const _Heading({
+    required this.icon,
+    required this.title,
+    required this.detail,
+  });
+
+  final IconData icon;
+  final String title;
+  final String detail;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final c = Clarity.of(theme);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(top: 1),
+            child: Icon(icon, size: 18, color: c.textSecondary),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  detail,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: c.textMuted,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A switch with its words, and something beside it once on (the times).
+class _SwitchRow extends StatelessWidget {
+  const _SwitchRow({
+    required this.title,
+    required this.value,
+    required this.onChanged,
+    this.subtitle,
+    this.trailing,
+    this.switchKey,
+  });
+
+  final Key? switchKey;
+  final String title;
+  final String? subtitle;
+  final bool value;
+  final ValueChanged<bool>? onChanged;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final c = Clarity.of(theme);
+    return Padding(
+      padding: const EdgeInsets.only(left: 28, top: 4),
+      child: Wrap(
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 12,
+        runSpacing: 4,
+        children: [
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Transform.scale(
+                scale: .8,
+                child: Switch(
+                  key: switchKey,
+                  value: value,
+                  onChanged: onChanged,
+                ),
+              ),
+              const SizedBox(width: 4),
+              Flexible(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title, style: theme.textTheme.bodyMedium),
+                    if (subtitle != null)
+                      Text(
+                        subtitle!,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: c.textMuted,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          ?trailing,
+        ],
+      ),
+    );
+  }
+}
+
+/// "22:00", to tap and change.
+class _TimeButton extends StatelessWidget {
+  const _TimeButton({required this.minute, required this.onPressed, super.key});
+
+  final int minute;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) => OutlinedButton.icon(
+    style: OutlinedButton.styleFrom(
+      minimumSize: const Size(0, 36),
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(Dt.rSm),
+      ),
+    ),
+    onPressed: onPressed,
+    icon: const Icon(Icons.schedule, size: 16),
+    label: Text(clockText(minute)),
+  );
 }

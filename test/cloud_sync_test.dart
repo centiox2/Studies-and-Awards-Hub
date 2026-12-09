@@ -3319,7 +3319,7 @@ void main() {
       ),
       findsOneWidget,
     );
-    expect(find.text('NEW'), findsOneWidget);
+    expect(find.byTooltip('Mark read'), findsOneWidget);
     // Read only once she says so.
     expect(
       cloud.notifications.any((n) => n['user_id'] == 1 && n['read'] != true),
@@ -3327,7 +3327,7 @@ void main() {
     );
     await tester.tap(find.byKey(const ValueKey('notifications-read-all')));
     await settle(tester);
-    expect(find.text('NEW'), findsNothing);
+    expect(find.byTooltip('Mark read'), findsNothing);
     expect(
       cloud.notifications.every((n) => n['user_id'] != 1 || n['read'] == true),
       isTrue,

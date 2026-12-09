@@ -1,9 +1,11 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../repositories/application_repository.dart';
 import '../screens/settings/notifications_section.dart';
+import 'account_services.dart';
 import '../state/app_state.dart';
 import '../state/mobile_navigation.dart';
 import 'daily_reports_service.dart';
@@ -37,7 +39,7 @@ const desktopAlertsPref = 'notify.desktop';
 bool desktopAlertsOn(UiPrefs prefs) => prefs.get(desktopAlertsPref) != 'off';
 
 /// Which Daily reports notifications also show on the desktop or phone.
-const desktopKinds = alertKinds;
+final desktopKinds = alertKinds;
 
 /// Windows notifications for what shouldn't wait until someone looks: a
 /// task given to you or returned, an @mention, and (once a day) your offer
@@ -129,13 +131,39 @@ class DesktopAlerts extends Notifier<int> {
                 if (n.createdAt.isAfter(_visibleSince)) n,
             ]
           : items;
-      for (final alert in alertsToShow(unseen, last)) {
+      for (final alert in alertsToShow(
+        unseen,
+        last,
+        settings: await _settings(user),
+      )) {
         await _show(show, alert.id, alert.title, alert.body);
       }
     } catch (_) {
       // Offline: asked again when the badge next changes.
     } finally {
       _checking = false;
+    }
+  }
+
+  /// The person's notification settings: fresh from online, else as last
+  /// seen on this device (null when never seen: everything pops up).
+  Future<NotifySettings?> _settings(int user) async {
+    final prefs = ref.read(uiPrefProvider);
+    final key = 'notify.settings.$user';
+    try {
+      final s = await ref.read(notifyPrefsProvider).settings();
+      prefs.set(key, jsonEncode(s.toJson()));
+      return s;
+    } catch (_) {
+      final kept = prefs.get(key);
+      if (kept == null) return null;
+      try {
+        return NotifySettings.fromJson(
+          (jsonDecode(kept) as Map).cast<String, Object?>(),
+        );
+      } catch (_) {
+        return null;
+      }
     }
   }
 

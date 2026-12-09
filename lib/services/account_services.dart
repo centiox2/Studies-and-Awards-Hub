@@ -1,8 +1,11 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../models/notify_settings.dart';
 import '../state/cloud_sync.dart';
 import 'cloud/cloud_api.dart';
+
+export '../models/notify_settings.dart';
 
 typedef _Call = Future<Object?> Function(
   String name, [
@@ -129,7 +132,7 @@ final accountSignInsProvider = Provider<AccountSignInsService>(
 // ------------------------------------------------------- notifications ---
 
 /// The Daily reports notifications a person can switch off, in the order
-/// Settings lists them.
+/// Settings lists them: (kind, what, when).
 const notificationKinds = <(String, String, String)>[
   ('assigned', 'A task is given to you', 'Or a task of yours is updated'),
   ('reassigned', 'Your task is given to someone else', ''),
@@ -150,6 +153,11 @@ const notificationKinds = <(String, String, String)>[
     'Students to follow up',
     'Each morning, yours with no dated note in Airtable for 30 days',
   ),
+  (
+    'digest',
+    'Morning summary',
+    'What’s due, overdue, to review and unread, at the time you choose',
+  ),
 ];
 
 class NotifyPrefsService {
@@ -157,23 +165,30 @@ class NotifyPrefsService {
   final _Call _call;
 
   /// The kinds switched off.
-  Future<Set<String>> off() async => {
-    for (final k
-        in (_map(await _call('user_notify_prefs'))['off'] as List? ?? const []))
-      '$k',
-  };
+  Future<Set<String>> off() async => (await settings()).off;
 
-  Future<Set<String>> setOff(Set<String> kinds) async => {
-    for (final k
-        in (_map(
-                  await _call('user_notify_prefs_set', {
-                    'p_off': kinds.toList(),
-                  }),
-                )['off']
-                as List? ??
-            const []))
-      '$k',
-  };
+  Future<Set<String>> setOff(Set<String> kinds) async =>
+      NotifySettings.fromJson(
+        _map(await _call('user_notify_prefs_set', {'p_off': kinds.toList()})),
+      ).off;
+
+  Future<NotifySettings> settings() async =>
+      NotifySettings.fromJson(_map(await _call('user_notify_prefs')));
+
+  /// Saves everything; returns what the server kept.
+  Future<NotifySettings> save(NotifySettings s) async =>
+      NotifySettings.fromJson(
+        _map(
+          await _call('user_notify_settings_set', {
+            'p_off': s.off.toList(),
+            'p_push_off': s.pushOff.toList(),
+            'p_quiet_from': s.quietFrom,
+            'p_quiet_to': s.quietTo,
+            'p_quiet_weekends': s.quietWeekends,
+            'p_digest_minute': s.digestMinute,
+          }),
+        ),
+      );
 }
 
 final notifyPrefsProvider = Provider<NotifyPrefsService>(
