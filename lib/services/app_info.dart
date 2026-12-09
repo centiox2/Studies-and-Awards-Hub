@@ -7,7 +7,7 @@ import 'package:flutter/foundation.dart'
 /// pubspec.yaml (a test checks), so Settings, the "What's new" window and
 /// the installers all say the same.
 abstract final class AppInfo {
-  static const version = '3.8.0';
+  static const version = '3.9.0';
 
   /// Show "What's new" after an update (the real app only; tests leave it
   /// off so it never covers the screen under test).
@@ -39,6 +39,20 @@ abstract final class AppInfo {
 
   /// Newest first.
   static const releases = <Release>[
+    Release('3.9.0', 'December 2026', [
+      'Every task is reviewed: by its reviewer, or by management (any director or admin) when nobody is set. You can’t make yourself the reviewer.',
+      'Assign a task, for everyone: beside New task on My week, and the main button on Team. The For me button is gone.',
+      'Helpers: ask others to help on a task. They see it on their week, tick its steps, join the conversation, and can stop helping.',
+      'Several students per task, with suggestions from Student tracker and Applications as you type, in New task and in the task panel.',
+      'The task panel: its link and close buttons sit at the right edge, and giving a task to someone else is its own confirmed step.',
+      'Changing a due date, snoozing and adding helpers show in the task’s conversation.',
+      'Spelling: misspelled words get a red underline in task, comment, note and to-do fields; right-click one for corrections.',
+      'Clearer @mentions in light and dark mode; the list of names opens upwards near the bottom of the screen.',
+      'Cards show their description; a card no longer stays grey after its ⋯ menu closes. My week opens on the board.',
+      'Insights shows what it had straight away and refreshes quietly; All departments can be chosen again.',
+      'sahub:// links to tasks, students, applications and pages; Copy link on each. Recently viewed in search.',
+      'Tablets: records open beside the list in landscape, with bigger buttons. Hold a bottom-bar button for that page’s quick actions.',
+    ]),
     Release('3.8.0', 'December 2026', [
       'A fuller notification centre: All, Unread, Mentions, Tasks and Students, grouped into Today, Yesterday and Earlier. Mark one read with its dot, or all at once.',
       'Settings › Notifications: for each kind, whether it goes under the bell and whether it pops up on your phone or computer.',
