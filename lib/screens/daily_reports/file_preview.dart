@@ -128,61 +128,95 @@ class _PreviewState extends State<_Preview> {
             children: [
               Padding(
                 padding: const EdgeInsets.fromLTRB(18, 10, 8, 10),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            widget.file.name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.titleSmall?.copyWith(
-                              fontWeight: FontWeight.w700,
-                            ),
+                child: LayoutBuilder(
+                  builder: (context, box) {
+                    final info = Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          widget.file.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w700,
                           ),
-                          Text(
-                            [
-                              widget.file.sizeText,
-                              if (widget.file.userName.isNotEmpty)
-                                widget.file.userName,
-                              if (_kind == PreviewKind.pdf && _pages.isNotEmpty)
-                                '${_pages.length} page${_pages.length == 1 ? '' : 's'}'
-                                    '${_pdfDone ? '' : '…'}',
-                            ].join(' · '),
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: c.textMuted,
-                            ),
+                        ),
+                        Text(
+                          [
+                            widget.file.sizeText,
+                            if (widget.file.userName.isNotEmpty)
+                              widget.file.userName,
+                            if (_kind == PreviewKind.pdf && _pages.isNotEmpty)
+                              '${_pages.length} page${_pages.length == 1 ? '' : 's'}'
+                                  '${_pdfDone ? '' : '…'}',
+                          ].join(' · '),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: c.textMuted,
                           ),
-                        ],
-                      ),
-                    ),
-                    TextButton.icon(
+                        ),
+                      ],
+                    );
+                    final save = TextButton.icon(
                       key: const ValueKey('file-preview-save'),
                       onPressed: bytes == null
                           ? null
                           : () => widget.onSave(bytes),
                       icon: const Icon(Icons.download_outlined, size: 18),
                       label: const Text('Save a copy'),
-                    ),
-                    const SizedBox(width: 4),
-                    FilledButton.tonalIcon(
+                    );
+                    final open = FilledButton.tonalIcon(
                       key: const ValueKey('file-preview-open'),
                       onPressed: bytes == null
                           ? null
                           : () => widget.onOpen(bytes),
                       icon: const Icon(Icons.open_in_new, size: 18),
                       label: const Text('Open in app'),
-                    ),
-                    const SizedBox(width: 4),
-                    IconButton(
+                    );
+                    final close = IconButton(
                       key: const ValueKey('file-preview-close'),
                       tooltip: 'Close (Esc)',
                       onPressed: () => Navigator.of(context).pop(),
                       icon: const Icon(Icons.close),
-                    ),
-                  ],
+                    );
+                    // On a phone the name gets its own line and the two
+                    // buttons sit under it, so nothing is squeezed.
+                    if (box.maxWidth < 520) {
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Row(
+                            children: [
+                              Expanded(child: info),
+                              close,
+                            ],
+                          ),
+                          const SizedBox(height: 6),
+                          Padding(
+                            padding: const EdgeInsets.only(right: 10),
+                            child: Row(
+                              children: [
+                                Expanded(child: save),
+                                const SizedBox(width: 8),
+                                Expanded(child: open),
+                              ],
+                            ),
+                          ),
+                        ],
+                      );
+                    }
+                    return Row(
+                      children: [
+                        Expanded(child: info),
+                        save,
+                        const SizedBox(width: 4),
+                        open,
+                        const SizedBox(width: 4),
+                        close,
+                      ],
+                    );
+                  },
                 ),
               ),
               Divider(height: 1, color: c.borderSubtle),

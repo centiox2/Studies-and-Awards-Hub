@@ -3,6 +3,9 @@ import 'dart:typed_data';
 import 'package:desktop_drop/desktop_drop.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+
+import 'report_style.dart';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
@@ -95,11 +98,26 @@ class _TaskFilesState extends ConsumerState<TaskFiles> {
   }
 
   Future<void> _attach() async {
-    final picked = await FilePicker.platform.pickFiles(
-      allowMultiple: true,
-      withData: true,
-      dialogTitle: 'Attach files',
-    );
+    final FilePickerResult? picked;
+    try {
+      picked = await FilePicker.platform.pickFiles(
+        allowMultiple: true,
+        withData: true,
+        dialogTitle: 'Attach files',
+      );
+    } catch (_) {
+      // The file chooser itself failed on this device: not the
+      // connection, so not said as one.
+      if (mounted) {
+        setState(
+          () => _error = photoDropSupported
+              ? 'The file chooser didn’t open. Try again, or drag the '
+                    'file onto this task.'
+              : 'The file chooser didn’t open. Try again.',
+        );
+      }
+      return;
+    }
     if (picked == null || !mounted) return;
     await _addAll([
       for (final f in picked.files)
@@ -211,20 +229,22 @@ class _TaskFilesState extends ConsumerState<TaskFiles> {
   Future<void> _remove(ReportFile f) async {
     final sure = await showAppDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Remove this file?'),
-        content: Text('“${f.name}” is removed from the task for everyone.'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            key: const ValueKey('file-remove-confirm'),
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Remove'),
-          ),
-        ],
+      builder: (context) => ReportTheme(
+        child: AlertDialog(
+          title: const Text('Remove this file?'),
+          content: Text('“${f.name}” is removed from the task for everyone.'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              key: const ValueKey('file-remove-confirm'),
+              onPressed: () => Navigator.of(context).pop(true),
+              child: const Text('Remove'),
+            ),
+          ],
+        ),
       ),
     );
     if (sure != true || !mounted) return;

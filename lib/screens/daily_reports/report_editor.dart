@@ -380,18 +380,20 @@ Future<ActivityReport?> showReportEditor(
 }) => showAppDialog<ActivityReport>(
   context: context,
   barrierDismissible: false,
-  builder: (_) => _ReportEditor(
-    host: context,
-    meta: meta,
-    existing: existing,
-    template: template,
-    assign: assign,
-    assignTo: assignTo,
-    mode: mode,
-    draft: draft,
-    title: title,
-    details: details,
-    due: due,
+  builder: (_) => ReportTheme(
+    child: _ReportEditor(
+      host: context,
+      meta: meta,
+      existing: existing,
+      template: template,
+      assign: assign,
+      assignTo: assignTo,
+      mode: mode,
+      draft: draft,
+      title: title,
+      details: details,
+      due: due,
+    ),
   ),
 );
 
@@ -1901,7 +1903,9 @@ Future<SaveOutcome?> showSubmitDialog(
 }) => showAppDialog<SaveOutcome>(
   context: context,
   barrierDismissible: false,
-  builder: (_) => _SubmitDialog(meta: meta, task: task),
+  builder: (_) => ReportTheme(
+    child: _SubmitDialog(meta: meta, task: task),
+  ),
 );
 
 class _SubmitDialog extends ConsumerStatefulWidget {
@@ -2138,7 +2142,9 @@ Future<ActivityReport?> reviewTask(
   required bool approve,
 }) => showAppDialog<ActivityReport>(
   context: context,
-  builder: (_) => _ReviewDialog(task: task, approve: approve),
+  builder: (_) => ReportTheme(
+    child: _ReviewDialog(task: task, approve: approve),
+  ),
 );
 
 class _ReviewDialog extends ConsumerStatefulWidget {

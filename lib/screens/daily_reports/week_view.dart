@@ -807,60 +807,89 @@ class WeekCard extends StatelessWidget {
         child: InkWell(
           key: ValueKey('week-card-${t.id ?? t.description}'),
           onTap: () => onOpen(t),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(12, 11, 12, 11),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
+          // A narrow day (the sidebar open, a smaller window): the
+          // urgency mark moves under the title, so a long word isn't
+          // broken in two.
+          child: LayoutBuilder(
+            builder: (context, box) {
+              final narrow = box.maxWidth < 150;
+              return Padding(
+                padding: EdgeInsets.fromLTRB(
+                  narrow ? 10 : 12,
+                  11,
+                  narrow ? 8 : 12,
+                  11,
+                ),
+                child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Padding(
-                      padding: const EdgeInsets.only(top: 3),
-                      child: Tooltip(
-                        message: state.label,
-                        child: StateIcon(state.mark, size: 13),
-                      ),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.only(top: 3),
+                          child: Tooltip(
+                            message: state.label,
+                            child: StateIcon(state.mark, size: 13),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            t.description,
+                            maxLines: 3,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              fontWeight: FontWeight.w500,
+                              height: 1.3,
+                              color: done ? c.textMuted : c.text,
+                            ),
+                          ),
+                        ),
+                        if (urgent && !narrow) ...[
+                          const SizedBox(width: 6),
+                          UrgencyIcon(t.urgency, size: 15),
+                        ],
+                      ],
                     ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        t.description,
-                        maxLines: 3,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          fontWeight: FontWeight.w500,
-                          height: 1.3,
-                          color: done ? c.textMuted : c.text,
+                    if (urgent && narrow)
+                      Padding(
+                        padding: const EdgeInsets.only(left: 21, top: 4),
+                        child: Row(
+                          children: [
+                            UrgencyIcon(t.urgency, size: 13),
+                            const SizedBox(width: 4),
+                            Text(
+                              t.urgency.label,
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: c.textMuted,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-                    ),
-                    if (urgent) ...[
-                      const SizedBox(width: 6),
-                      UrgencyIcon(t.urgency, size: 15),
+                    if (details.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(left: 21, top: 4),
+                        child: Text(
+                          details.replaceAll(RegExp(r'\s+'), ' '),
+                          key: ValueKey('week-card-details-${t.id}'),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: c.textMuted,
+                            height: 1.35,
+                          ),
+                        ),
+                      ),
+                    if (tags.isNotEmpty) ...[
+                      const SizedBox(height: 8),
+                      Wrap(spacing: 6, runSpacing: 6, children: tags),
                     ],
                   ],
                 ),
-                if (details.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(left: 21, top: 4),
-                    child: Text(
-                      details.replaceAll(RegExp(r'\s+'), ' '),
-                      key: ValueKey('week-card-details-${t.id}'),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: c.textMuted,
-                        height: 1.35,
-                      ),
-                    ),
-                  ),
-                if (tags.isNotEmpty) ...[
-                  const SizedBox(height: 8),
-                  Wrap(spacing: 6, runSpacing: 6, children: tags),
-                ],
-              ],
-            ),
+              );
+            },
           ),
         ),
       ),

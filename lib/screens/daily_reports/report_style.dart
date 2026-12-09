@@ -451,3 +451,34 @@ class SoftSegments<T> extends StatelessWidget {
     );
   }
 }
+
+/// Daily reports' own look for its dialogs: the ink main button, ink
+/// ticks and ink focus lines (the app's navy accent elsewhere).
+class ReportTheme extends StatelessWidget {
+  const ReportTheme({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final c = Clarity.of(theme);
+    return Theme(
+      data: theme.copyWith(
+        colorScheme: theme.colorScheme.copyWith(
+          primary: c.text,
+          onPrimary: c.surface,
+        ),
+        filledButtonTheme: FilledButtonThemeData(style: inkButton(theme)),
+        textButtonTheme: TextButtonThemeData(
+          style: TextButton.styleFrom(foregroundColor: c.text),
+        ),
+        textSelectionTheme: theme.textSelectionTheme.copyWith(
+          cursorColor: c.text,
+          selectionHandleColor: c.text,
+        ),
+      ),
+      child: child,
+    );
+  }
+}
