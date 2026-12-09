@@ -23,6 +23,7 @@ void main() {
     WidgetTester tester, {
     Size size = const Size(1440, 1000),
     Map<String, Object> prefs = const {},
+    bool week = true,
   }) async {
     final calls = <(String, Map<String, Object?>?)>[];
     SharedPreferences.setMockInitialValues(prefs);
@@ -41,6 +42,8 @@ void main() {
           navTabProvider.overrideWith(() => InitialTab(AppTab.dailyReports)),
           accountsEnabledProvider.overrideWithValue(true),
           reportViewProvider.overrideWithValue(sampleReportsStart()),
+          // These are about the week (My week opens on the board).
+          if (week) myWeekLayoutProvider.overrideWith(_WeekFirst.new),
           dailyReportsProvider.overrideWithValue(
             DailyReportsService((name, [p]) async {
               calls.add((name, p));
@@ -170,16 +173,13 @@ void main() {
     expect(find.text('Not scheduled'), findsWidgets);
   });
 
-  testWidgets('My week or Board: the choice is kept on this device', (
-    tester,
-  ) async {
-    await pump(tester);
-    await tester.tap(find.text('Board'));
-    await tester.pumpAndSettle();
+  testWidgets('My week opens on the board; Week is a tap away', (tester) async {
+    await pump(tester, week: false);
     expect(find.byKey(const ValueKey('task-board')), findsOneWidget);
     expect(find.byKey(const ValueKey('week-view')), findsNothing);
-    final prefs = await SharedPreferences.getInstance();
-    expect(prefs.getString(MyWeekLayoutNotifier.key), 'board');
+    await tester.tap(find.text('Week'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('week-view')), findsOneWidget);
   });
 
   testWidgets('New task: each day says how busy it is; Add to that day', (
@@ -326,4 +326,9 @@ void main() {
       DateTime(2026, 12, 8),
     );
   });
+}
+
+class _WeekFirst extends MyWeekLayoutNotifier {
+  @override
+  MyWeekLayout build() => MyWeekLayout.week;
 }

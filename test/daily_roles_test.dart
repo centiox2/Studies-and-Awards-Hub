@@ -49,7 +49,7 @@ void main() {
     expect(a.reassign && a.changeReviewer, isTrue);
     expect(a.setStatus || a.tickSteps, isFalse);
     expect(a.addSteps && a.removeSteps && a.attachFiles, isTrue);
-    expect(a.sendForReview || a.markDone, isFalse);
+    expect(a.sendForReview, isFalse);
     expect(a.nudge, isTrue);
     expect(a.cancel, isTrue);
     expect(a.delete, isFalse);
@@ -61,7 +61,6 @@ void main() {
     expect(d.removeSteps, isFalse);
     expect(d.askForTime, isTrue);
     expect(d.sendForReview, isTrue);
-    expect(d.markDone, isFalse);
     expect(d.delete || d.cancel, isFalse);
   });
 
@@ -79,13 +78,13 @@ void main() {
     expect(sent.editsAnything, isFalse);
   });
 
-  test('own tasks: done straight away without a reviewer, sent with one', () {
+  test('own tasks: always sent for review (to management without a '
+      'reviewer)', () {
     final alone = as(own(), doer);
-    expect(alone.markDone, isTrue);
-    expect(alone.sendForReview, isFalse);
+    expect(alone.sendForReview, isTrue);
+    expect(alone.hasReviewer, isFalse);
     expect(alone.delete, isTrue);
     final checked = as(own(reviewerId: reviewer), doer);
-    expect(checked.markDone, isFalse);
     expect(checked.sendForReview, isTrue);
     expect(checked.review, isFalse);
   });

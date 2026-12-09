@@ -216,6 +216,21 @@ class DailyReportsService {
     return saved;
   }
 
+  /// Who helps on task [id]: the whole list ([users]). A helper sends the
+  /// list without themselves to stop helping.
+  Future<ActivityReport> setHelpers(int id, List<int> users) async {
+    final saved = ActivityReport.fromJson(
+      _map(
+        await _call('report_collaborators_set', {
+          'p_report': id,
+          'p_users': users,
+        }),
+      ),
+    );
+    onChanged?.call();
+    return saved;
+  }
+
   /// Snoozes task [id] off its owner's board until [until] (null: back
   /// now).
   Future<ActivityReport> snooze(int id, DateTime? until) async {
@@ -1032,8 +1047,16 @@ class ReportChoicesNotifier extends Notifier<ReportChoices> {
   }
 }
 
-/// How My week is shown on this device: the week by day, or the board by
-/// status.
+/// Insights' last answers and choices, kept while the app is open (and
+/// forgotten when someone else signs in), so the page shows them at once
+/// and refreshes quietly instead of loading from nothing each visit.
+final reportMemoProvider = Provider<Map<String, Object?>>((ref) {
+  ref.watch(currentUserProvider.select((u) => u?.id));
+  return {};
+});
+
+/// How My week is shown: the board by status (where it opens), or the
+/// week by day.
 enum MyWeekLayout { week, board }
 
 final myWeekLayoutProvider =
@@ -1042,33 +1065,11 @@ final myWeekLayoutProvider =
     );
 
 class MyWeekLayoutNotifier extends Notifier<MyWeekLayout> {
-  static const key = 'daily_reports_layout';
-  bool _chosen = false;
-
   @override
-  MyWeekLayout build() {
-    unawaited(_load());
-    return MyWeekLayout.week;
-  }
+  MyWeekLayout build() => MyWeekLayout.board;
 
-  Future<void> _load() async {
-    try {
-      final v = (await SharedPreferences.getInstance()).getString(key);
-      if (!_chosen && v == MyWeekLayout.board.name) state = MyWeekLayout.board;
-    } catch (e, s) {
-      AppDiagnosticLog.noteHandled('My week layout not read', e, s);
-    }
-  }
-
-  Future<void> set(MyWeekLayout v) async {
-    _chosen = true;
-    state = v;
-    try {
-      await (await SharedPreferences.getInstance()).setString(key, v.name);
-    } catch (e, s) {
-      AppDiagnosticLog.noteHandled('My week layout not kept', e, s);
-    }
-  }
+  /// Kept while the app is open; it opens on the board again next time.
+  void set(MyWeekLayout v) => state = v;
 }
 
 /// What Team shows on this device: who has reported, or the tasks.

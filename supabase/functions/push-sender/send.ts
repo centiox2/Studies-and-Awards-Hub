@@ -26,9 +26,13 @@ export function wording(n: Waiting): { title: string; body: string } {
       return {
         title: body.startsWith("Updated: ")
           ? `${who} updated a task for you`
+          : body.startsWith("Helping: ")
+          ? `${who} asked you to help on a task`
           : `${who} assigned you a task`,
-        body: task || body.replace(/^Updated: /, ""),
+        body: task || body.replace(/^(Updated|Helping): /, ""),
       };
+    case "submitted":
+      return { title: `${who} sent a task for your review`, body: task || body };
     case "returned":
       return {
         title: `${who} returned your task`,

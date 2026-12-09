@@ -15,6 +15,9 @@ enum TaskRole {
   /// They approve or return it.
   reviewer,
 
+  /// They were asked to help: they tick its steps and comment.
+  helper,
+
   /// They can see it (a head or a manager) and comment.
   viewer;
 
@@ -26,31 +29,33 @@ enum TaskRole {
     if (t.assignedBy == me) return assigner;
     if (t.userId == me) return doer;
     if (t.reviewerId == me) return reviewer;
+    if (t.isHelper(me)) return helper;
     return viewer;
   }
 }
 
 /// Who may do what on a task, one rule each, as agreed:
 ///
-/// | Can they…               | Assigner        | Reviewer | Doer          | Own task          |
-/// |-------------------------|-----------------|----------|---------------|-------------------|
-/// | Edit title and details  | yes             | no       | comments only | yes               |
-/// | Change the due date     | yes             | no       | asks for time | yes               |
-/// | Change urgency          | yes             | no       | no            | yes               |
-/// | Set status              | sees it         | sees it  | yes           | yes               |
-/// | Tick checklist steps    | no              | no       | yes           | yes               |
-/// | Add or remove steps     | yes             | no       | add, not remove | yes             |
-/// | Attach files            | yes             | no       | yes           | yes               |
-/// | Comment and @mention    | yes             | yes      | yes           | yes               |
-/// | Reassign                | yes             | no       | no            | yes (then they assigned it) |
-/// | Change the reviewer     | yes             | no       | no            | yes               |
-/// | Send for review         | no              | no       | yes           | if it has a reviewer |
-/// | Approve or return       | if they review  | yes      | no            | no                |
-/// | Mark done without review| no              | no       | no            | if no reviewer    |
-/// | Delete                  | cancel (history kept) | no | no           | yes               |
+/// | Can they…               | Assigner        | Reviewer | Doer          | Own task          | Helper |
+/// |-------------------------|-----------------|----------|---------------|-------------------|--------|
+/// | Edit title and details  | yes             | no       | comments only | yes               | no     |
+/// | Change the due date     | yes             | no       | asks for time | yes               | no     |
+/// | Change urgency          | yes             | no       | no            | yes               | no     |
+/// | Set status              | sees it         | sees it  | yes           | yes               | no     |
+/// | Tick checklist steps    | no              | no       | yes           | yes               | yes    |
+/// | Add or remove steps     | yes             | no       | add, not remove | yes             | add    |
+/// | Attach files            | yes             | no       | yes           | yes               | no     |
+/// | Comment and @mention    | yes             | yes      | yes           | yes               | yes    |
+/// | Give it to someone else | yes             | no       | no            | yes               | no     |
+/// | Ask people to help      | yes             | no       | yes           | yes               | leave  |
+/// | Change the reviewer     | yes             | no       | no            | yes (not to themselves) | no |
+/// | Send for review         | no              | no       | yes           | yes               | no     |
+/// | Approve or return       | if they review  | yes      | no            | no                | no     |
+/// | Delete                  | cancel (history kept) | no | no           | yes               | no     |
 ///
-/// Sent for review or approved, nothing changes but comments; the sender
-/// takes it back until the reviewer opens it.
+/// Every task is reviewed: by its reviewer, else by management (anyone who
+/// sees every task). Sent for review or approved, nothing changes but
+/// comments; the sender takes it back until the reviewer opens it.
 class TaskRights {
   TaskRights(
     this.task, {
@@ -101,9 +106,12 @@ class TaskRights {
       (role == TaskRole.assigner || (role == TaskRole.own && canAssign));
 
   bool get setStatus => _works && !locked && _live && task.status.isOpen;
-  bool get tickSteps => _works && !locked && _live;
+  bool get tickSteps => (_works || role == TaskRole.helper) && !locked && _live;
   bool get addSteps =>
-      (_owns || role == TaskRole.doer) && !locked && _live && task.isSaved;
+      (_owns || role == TaskRole.doer || role == TaskRole.helper) &&
+      !locked &&
+      _live &&
+      task.isSaved;
   bool get removeSteps => _owns && !locked && _live && task.isSaved;
   bool get attachFiles =>
       (_owns || role == TaskRole.doer) && !locked && task.isSaved && _live;
@@ -113,21 +121,19 @@ class TaskRights {
   bool get askForTime =>
       role == TaskRole.doer && !locked && _live && task.isSaved;
 
+  /// A person reviews it; otherwise management does.
   bool get hasReviewer => task.reviewerId != null;
 
+  /// Everything finished is sent for review.
   bool get sendForReview =>
-      _works &&
-      hasReviewer &&
-      !locked &&
-      _live &&
-      task.status != ReportStatus.done;
+      _works && !locked && _live && task.status != ReportStatus.done;
 
-  bool get markDone =>
-      role == TaskRole.own &&
-      !hasReviewer &&
-      !locked &&
-      _live &&
-      task.status != ReportStatus.done;
+  /// Who helps: set by whoever owns, gave or does it, once it's saved.
+  bool get manageHelpers =>
+      (_owns || role == TaskRole.doer) && _live && task.isSaved;
+
+  /// A helper stops helping.
+  bool get leaveHelping => role == TaskRole.helper && _live;
 
   bool get review =>
       task.review == ReviewState.submitted &&

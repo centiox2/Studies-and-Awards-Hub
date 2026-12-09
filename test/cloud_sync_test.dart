@@ -1769,7 +1769,6 @@ void main() {
   setUp(() {
     // These go by the board; the week has tests of its own.
     SharedPreferences.setMockInitialValues({
-      MyWeekLayoutNotifier.key: MyWeekLayout.board.name,
       TeamLayoutNotifier.key: TeamLayout.tasks.name,
     });
     AuthRepository.iterationsForTests = 10;

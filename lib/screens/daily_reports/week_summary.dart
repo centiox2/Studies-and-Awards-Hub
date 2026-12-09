@@ -28,7 +28,10 @@ class WeekSummaryPanel extends ConsumerStatefulWidget {
 }
 
 class _WeekSummaryPanelState extends ConsumerState<WeekSummaryPanel> {
-  late DateTime _from = mondayOf(widget.meta.today);
+  late final Map<String, Object?> _memo = ref.read(reportMemoProvider);
+  late DateTime _from =
+      _memo['week-summary-from'] as DateTime? ?? mondayOf(widget.meta.today);
+  String get _key => 'week-summary:${dateKey(_from)}';
   List<WeekSummaryRow>? _rows;
   Object? _error;
   int _seq = 0;
@@ -50,12 +53,16 @@ class _WeekSummaryPanelState extends ConsumerState<WeekSummaryPanel> {
 
   Future<void> _load() async {
     final seq = ++_seq;
+    final key = _key;
+    _memo['week-summary-from'] = _from;
     setState(() {
-      _rows = null;
+      // What was shown last time, while it's asked again.
+      _rows = _memo[key] as List<WeekSummaryRow>?;
       _error = null;
     });
     try {
       final rows = await ref.read(dailyReportsProvider).weekSummary(_from);
+      _memo[key] = rows;
       if (mounted && seq == _seq) setState(() => _rows = rows);
     } catch (e) {
       if (mounted && seq == _seq) setState(() => _error = e);

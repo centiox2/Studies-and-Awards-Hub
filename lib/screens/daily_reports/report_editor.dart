@@ -1,6 +1,8 @@
 import '../../widgets/motion.dart';
 import '../../widgets/mentions.dart';
 import 'checklist.dart';
+import 'people_field.dart';
+import 'student_refs_field.dart';
 
 import 'dart:async';
 
@@ -11,11 +13,10 @@ import 'package:intl/intl.dart';
 
 import '../../design/app_theme.dart';
 import '../../services/daily_reports_service.dart';
-import '../../services/students_service.dart';
-import '../../state/mobile_navigation.dart';
 import '../../state/app_state.dart';
 import 'report_style.dart';
 import 'report_ui.dart';
+import '../../services/spell_check.dart';
 
 final _dayFormat = DateFormat('EEE d MMM');
 final _dayYearFormat = DateFormat('EEE d MMM y');
@@ -103,7 +104,7 @@ String savedMessage(ActivityReport saved) => saved.pending
     : saved.isSubmitted
     ? 'Sent for review'
     : saved.status == ReportStatus.done
-    ? 'Done. Nobody reviews it, so it’s finished.'
+    ? 'Done'
     : 'Added to your list';
 
 /// The task actions that offer Undo afterwards instead of asking first.
@@ -458,7 +459,7 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
   // What it starts from: a draft brought back, the task, or a copy.
   late final ActivityReport? _from = _draft?.task ?? _e ?? widget.template;
   late final ActivityReport? _full = _draft?.task ?? _e;
-  late bool _assign = (_draft?.assign ?? widget.assign) && _e == null;
+  late final bool _assign = (_draft?.assign ?? widget.assign) && _e == null;
   late final ReportChoices _choices = ref.read(reportChoicesProvider);
   // A copy of finished work ("Do again") is finished work too.
   late TaskMode _mode =
@@ -473,21 +474,20 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
   late final _details = MentionController(
     text: _full?.details ?? widget.details,
   );
-  late final _refs = TaskRefs.parse(_from?.reference ?? '');
-  late final _refApplication = TextEditingController(text: _refs.application);
-  late final _refTracker = TextEditingController(text: _refs.tracker);
+
+  /// The students it's about.
+  late TaskRefs _refs = TaskRefs.parse(_from?.reference ?? '');
+
+  /// Asked to help (a new task; later they're set on the task itself).
+  late List<MentionPerson> _helpers = [...?_draft?.task.helpers];
+  late bool _helpersOpen = _helpers.isNotEmpty;
   late final _blocker = TextEditingController(text: _full?.blocker);
 
   /// Its checklist (sent with it; a task already sent keeps its own).
   late List<CheckItem> _checklist = _full?.checklist ?? const [];
-  final _refApplicationFocus = FocusNode();
-  final _refTrackerFocus = FocusNode();
 
-  /// Both references, as saved.
-  String get _reference => TaskRefs(
-    application: _refApplication.text,
-    tracker: _refTracker.text,
-  ).text;
+  /// The students, as saved.
+  String get _reference => _refs.text;
   late final Set<int> _people = {...?_draft?.people, ?widget.assignTo};
   late ReportStatus _status = _full?.status.isOpen == true
       ? _full!.status
@@ -504,8 +504,7 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
   bool _moreOpen = false;
 
   /// The student and application fields shown.
-  late bool _studentOpen =
-      _refs.application.isNotEmpty || _refs.tracker.isNotEmpty;
+  late bool _studentOpen = !_refs.isEmpty;
 
   /// Stays open after adding, for the next one.
   bool _another = false;
@@ -545,6 +544,7 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
     _dueMinute,
     _repeat,
     _people.join(','),
+    _helpers.map((h) => h.id).join(','),
     _mode,
     _outputs.values.join(','),
     for (final i in _checklist) '${i.done}${i.text}',
@@ -560,11 +560,7 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
   void dispose() {
     _title.dispose();
     _details.dispose();
-    _refApplication.dispose();
-    _refTracker.dispose();
     _blocker.dispose();
-    _refApplicationFocus.dispose();
-    _refTrackerFocus.dispose();
     super.dispose();
   }
 
@@ -647,6 +643,12 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
     dueDate: _submitting ? null : _due,
     dueMinute: _submitting || _due == null ? null : _dueMinute,
     repeat: _submitting ? null : _repeat,
+    helpers: _isNew
+        ? [
+            for (final h in _helpers)
+              if (h.id != (forUser ?? widget.meta.myId)) h,
+          ]
+        : _e?.helpers ?? const [],
   );
 
   Future<void> _save({bool? another}) async {
@@ -709,8 +711,7 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
           _busy = false;
           _title.clear();
           _details.clear();
-          _refApplication.clear();
-          _refTracker.clear();
+          _refs = const TaskRefs();
           _blocker.clear();
           for (final k in _outputs.keys) {
             _outputs[k] = 0;
@@ -788,7 +789,7 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
     return counts;
   }();
 
-  /// Who reviews a new task of your own (null: nobody, it's just done).
+  /// Who reviews a new task of your own (null: management).
   late final int? _reviewer = widget.meta.defaultReviewer(
     owner: widget.meta.myId,
   );
@@ -804,6 +805,18 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
     focusedBorder: InputBorder.none,
     disabledBorder: InputBorder.none,
     contentPadding: const EdgeInsets.symmetric(vertical: 4),
+  );
+
+  /// A small heading over a field.
+  Widget _sectionLabelTight(ThemeData theme, String text) => Padding(
+    padding: const EdgeInsets.only(bottom: 8),
+    child: Text(
+      text,
+      style: theme.textTheme.titleSmall?.copyWith(
+        fontSize: 13.5,
+        fontWeight: FontWeight.w700,
+      ),
+    ),
   );
 
   Widget _sectionLabel(ThemeData theme, String text) => Padding(
@@ -1075,11 +1088,9 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
 
   Widget _chips(ThemeData theme, Clarity c) {
     final meta = widget.meta;
-    final student = _refTracker.text.trim().isNotEmpty
-        ? _refTracker.text.trim()
-        : _refApplication.text.trim();
+    final student = _refs.short;
     final doneLabel = _reviewer == null
-        ? 'Done, dated today'
+        ? 'Done, send for review'
         : 'Done, send to ${meta.nameOf(_reviewer)} for review';
     return Wrap(
       spacing: 8,
@@ -1150,32 +1161,6 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
           ],
           onSelected: (u) => setState(() => _urgency = u),
         ),
-        if (_isNew && (meta.canAssign || _assign))
-          _chip<bool>(
-            theme,
-            c,
-            key: 'new-for',
-            tooltip: 'Who it’s for',
-            label: !_assign
-                ? 'For me'
-                : _people.isEmpty
-                ? 'For someone else'
-                : _people.length == 1
-                ? 'For ${meta.nameOf(_people.single)}'
-                : 'For ${_people.length} people',
-            set: _assign,
-            icon: _assign
-                ? Icon(Icons.person_outline, size: 16, color: c.textSecondary)
-                : Initial(meta.nameOf(meta.myId), size: 24, dark: false),
-            items: () => [
-              _menuItem('for-me', false, 'Me', selected: !_assign),
-              _menuItem('for-other', true, 'Someone else', selected: _assign),
-            ],
-            onSelected: (other) => setState(() {
-              _assign = other;
-              if (!other) _people.clear();
-            }),
-          ),
         _chip<void>(
           theme,
           c,
@@ -1186,6 +1171,25 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
           icon: Icon(Icons.school_outlined, size: 17, color: c.textSecondary),
           onTap: () => setState(() => _studentOpen = !_studentOpen),
         ),
+        if (_isNew)
+          _chip<void>(
+            theme,
+            c,
+            key: 'new-helpers',
+            tooltip: 'People asked to help on it',
+            label: _helpers.isEmpty
+                ? 'Helpers'
+                : _helpers.length == 1
+                ? 'With ${_helpers.single.fullName.split(' ').first}'
+                : 'With ${_helpers.length} people',
+            set: _helpers.isNotEmpty,
+            icon: Icon(
+              Icons.group_add_outlined,
+              size: 17,
+              color: c.textSecondary,
+            ),
+            onTap: () => setState(() => _helpersOpen = !_helpersOpen),
+          ),
       ],
     );
   }
@@ -1207,7 +1211,7 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
         : !_isNew
         ? 'Save'
         : _submitting
-        ? (_reviewer == null ? 'Mark done' : 'Send for review')
+        ? 'Send for review'
         : _due == null
         ? 'Add task'
         : 'Add to ${_dayName(_due!)}';
@@ -1292,6 +1296,8 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
               enabled: !_busy,
               maxLength: 300,
               textCapitalization: TextCapitalization.sentences,
+              spellCheckConfiguration: AppSpellCheck.configuration,
+              contextMenuBuilder: spellCheckMenu,
               textInputAction: TextInputAction.next,
               style: theme.textTheme.headlineSmall?.copyWith(
                 fontWeight: FontWeight.w800,
@@ -1310,6 +1316,8 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
                 ),
               ),
             ),
+            // A line under the title: where the details go.
+            Divider(height: 14, thickness: 1, color: c.border),
             MentionAutocomplete(
               controller: _details,
               people: widget.meta.mentionable,
@@ -1322,6 +1330,8 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
                 maxLines: 6,
                 maxLength: 4000,
                 textCapitalization: TextCapitalization.sentences,
+                spellCheckConfiguration: AppSpellCheck.configuration,
+                contextMenuBuilder: spellCheckMenu,
                 style: theme.textTheme.bodyLarge,
                 decoration: _bare(
                   _submitting
@@ -1341,11 +1351,9 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
                   borderRadius: BorderRadius.circular(Dt.rSm),
                 ),
                 child: Text(
-                  _reviewer == null
-                      ? 'Dated today (${taskDay(_today, today: _today)}). '
-                            'Nobody reviews it, so it’s finished.'
-                      : 'Dated today (${taskDay(_today, today: _today)}) and '
-                            'sent to ${widget.meta.nameOf(_reviewer)} to review.',
+                  'Dated today (${taskDay(_today, today: _today)}) and '
+                  'sent to ${_reviewer == null ? 'management' : widget.meta.nameOf(_reviewer)} '
+                  'to review.',
                   style: theme.textTheme.bodySmall,
                 ),
               )
@@ -1392,6 +1400,8 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
                 maxLines: 3,
                 maxLength: 1000,
                 textCapitalization: TextCapitalization.sentences,
+                spellCheckConfiguration: AppSpellCheck.configuration,
+                contextMenuBuilder: spellCheckMenu,
                 decoration: InputDecoration(
                   labelText: waiting
                       ? 'Waiting on who or what? (required)'
@@ -1404,25 +1414,35 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
               ),
             ],
             if (_studentOpen) ...[
-              const SizedBox(height: 12),
-              // Which student and which application it's about, each with
-              // suggestions from its page.
-              _referenceField(
-                key: 'report-reference-tracker',
-                label: 'Student (Student tracker)',
-                controller: _refTracker,
-                focus: _refTrackerFocus,
-                names: _trackerStudents,
-                icon: AppTab.students.icon,
+              const SizedBox(height: 14),
+              _sectionLabelTight(theme, 'Students'),
+              StudentRefsField(
+                key: const ValueKey('report-students'),
+                refs: _refs,
+                enabled: !_busy,
+                keyPrefix: 'report-student',
+                onChanged: (r) => setState(() => _refs = r),
               ),
-              const SizedBox(height: 8),
-              _referenceField(
-                key: 'report-reference',
-                label: 'Application',
-                controller: _refApplication,
-                focus: _refApplicationFocus,
-                names: _students,
-                icon: AppTab.applications.icon,
+            ],
+            if (_helpersOpen && _isNew) ...[
+              const SizedBox(height: 14),
+              _sectionLabelTight(theme, 'Helpers'),
+              PeopleField(
+                key: const ValueKey('report-helpers'),
+                people: widget.meta.everyone(except: {widget.meta.myId}),
+                chosen: _helpers,
+                enabled: !_busy,
+                keyPrefix: 'report-helper',
+                hint: 'Ask someone to help',
+                onChanged: (h) => setState(() => _helpers = h),
+              ),
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Text(
+                  'They see it on their week, tick its steps and join the '
+                  'conversation, and get a notification.',
+                  style: muted,
+                ),
               ),
             ],
             if (!showMore && extras.isNotEmpty)
@@ -1648,102 +1668,6 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
 
   static String _capitalised(String s) =>
       s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
-
-  /// Student names from Applications, for whoever may open it.
-  late final List<String> _students = () {
-    final user = ref.read(currentUserProvider);
-    if (!(user?.mayOpen(AppTab.applications.name) ?? true)) {
-      return const <String>[];
-    }
-    try {
-      final names = <String>{
-        for (final a in ref.read(applicationRepositoryProvider).all())
-          if (a.student.trim().isNotEmpty) a.student.trim(),
-      };
-      return names.toList()..sort();
-    } catch (_) {
-      return const <String>[];
-    }
-  }();
-
-  /// Student names in Student tracker (as last read), for whoever may
-  /// open it.
-  late final List<String> _trackerStudents = () {
-    if (!ref.read(availableAppTabsProvider).contains(AppTab.students)) {
-      return const <String>[];
-    }
-    final data = ref.read(studentsCacheProvider);
-    if (data == null) {
-      // Not read yet on this device: read it for next time.
-      ref
-          .read(studentsProvider)
-          .read()
-          .then((d) {
-            if (mounted) ref.read(studentsCacheProvider.notifier).put(d);
-          })
-          .catchError((_) {});
-      return const <String>[];
-    }
-    return <String>{
-      for (final s in data.students)
-        if (s.name.trim().isNotEmpty) s.name.trim(),
-    }.toList()..sort();
-  }();
-
-  Widget _referenceField({
-    required String key,
-    required String label,
-    required TextEditingController controller,
-    required FocusNode focus,
-    required List<String> names,
-    required IconData icon,
-  }) => RawAutocomplete<String>(
-    textEditingController: controller,
-    focusNode: focus,
-    optionsBuilder: (value) {
-      final q = value.text.trim().toLowerCase();
-      if (q.length < 2 || names.isEmpty) return const [];
-      return names
-          .where((n) => n.toLowerCase().contains(q) && n.toLowerCase() != q)
-          .take(6);
-    },
-    fieldViewBuilder: (context, controller, focus, onSubmit) => TextField(
-      key: ValueKey(key),
-      controller: controller,
-      focusNode: focus,
-      enabled: !_busy,
-      maxLength: 90,
-      decoration: InputDecoration(
-        labelText: label,
-        prefixIcon: Icon(icon, size: 18),
-        counterText: '',
-      ),
-    ),
-    optionsViewBuilder: (context, onSelected, options) => Align(
-      alignment: Alignment.topLeft,
-      child: Material(
-        elevation: 4,
-        borderRadius: BorderRadius.circular(Dt.rSm),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxHeight: 240, maxWidth: 420),
-          child: ListView(
-            padding: EdgeInsets.zero,
-            shrinkWrap: true,
-            children: [
-              for (final o in options)
-                ListTile(
-                  key: ValueKey('reference-option-$o'),
-                  dense: true,
-                  leading: Icon(icon, size: 18),
-                  title: Text(o),
-                  onTap: () => onSelected(o),
-                ),
-            ],
-          ),
-        ),
-      ),
-    ),
-  );
 
   /// Everyone they can give work to, by department then name.
   List<ReportPerson> get _assignable {
@@ -2101,6 +2025,8 @@ class _SubmitDialogState extends ConsumerState<_SubmitDialog> {
                 enabled: !_busy,
                 maxLength: 300,
                 textCapitalization: TextCapitalization.sentences,
+                spellCheckConfiguration: AppSpellCheck.configuration,
+                contextMenuBuilder: spellCheckMenu,
                 decoration: const InputDecoration(
                   labelText: 'Task',
                   counterText: '',
@@ -2121,6 +2047,8 @@ class _SubmitDialogState extends ConsumerState<_SubmitDialog> {
               maxLines: 8,
               maxLength: 4000,
               textCapitalization: TextCapitalization.sentences,
+              spellCheckConfiguration: AppSpellCheck.configuration,
+              contextMenuBuilder: spellCheckMenu,
               decoration: const InputDecoration(
                 labelText: 'What you did',
                 hintText: 'The work done, results, anything left over',
@@ -2152,6 +2080,8 @@ class _SubmitDialogState extends ConsumerState<_SubmitDialog> {
               enabled: !_busy,
               maxLength: 1000,
               textCapitalization: TextCapitalization.sentences,
+              spellCheckConfiguration: AppSpellCheck.configuration,
+              contextMenuBuilder: spellCheckMenu,
               decoration: InputDecoration(
                 labelText: _returned
                     ? 'What you changed (optional)'
@@ -2299,6 +2229,8 @@ class _ReviewDialogState extends ConsumerState<_ReviewDialog> {
               maxLines: 5,
               maxLength: 1000,
               textCapitalization: TextCapitalization.sentences,
+              spellCheckConfiguration: AppSpellCheck.configuration,
+              contextMenuBuilder: spellCheckMenu,
               decoration: InputDecoration(
                 labelText: approve ? 'Comment (optional)' : 'What needs fixing',
               ),

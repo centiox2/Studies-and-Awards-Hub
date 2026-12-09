@@ -30,6 +30,7 @@ import 'task_detail.dart';
 import 'week_summary.dart';
 import 'wrap_up.dart';
 import '../../widgets/app_select.dart';
+import '../../services/spell_check.dart';
 
 /// Daily reports, as tasks on boards.
 ///
@@ -283,6 +284,36 @@ class _DailyReportsScreenState extends ConsumerState<DailyReportsScreen> {
           });
         }
 
+        Future<void> assignTask() async {
+          final saved = await showReportEditor(
+            context,
+            meta: meta,
+            assign: true,
+          );
+          if (saved == null || !context.mounted) return;
+          _snack(
+            context,
+            'Assigned to ${saved.userName}. They’ve been notified.',
+          );
+        }
+
+        // Assign a task, for everyone: beside New task on My week, and the
+        // main button on Team (where work is given out).
+        final assignButton = tab == _Tab.team
+            ? FilledButton.icon(
+                key: const ValueKey('assign-task-top'),
+                style: amberButton(theme),
+                onPressed: assignTask,
+                icon: const Icon(Icons.person_add_alt_1_outlined, size: 18),
+                label: const Text('Assign a task'),
+              )
+            : OutlinedButton.icon(
+                key: const ValueKey('assign-task-top'),
+                onPressed: assignTask,
+                icon: const Icon(Icons.person_add_alt_1_outlined, size: 18),
+                label: const Text('Assign a task'),
+              );
+
         final tools = Wrap(
           crossAxisAlignment: WrapCrossAlignment.center,
           spacing: 6,
@@ -314,7 +345,8 @@ class _DailyReportsScreenState extends ConsumerState<DailyReportsScreen> {
                     ref.read(reportStartProvider.notifier).refresh(),
                 icon: const Icon(Icons.refresh, size: 20),
               ),
-            if (!phone)
+            if (!phone && meta.canAssign) assignButton,
+            if (!phone && tab != _Tab.team)
               Tooltip(
                 message: 'New task (N)',
                 child: FilledButton(
@@ -1183,6 +1215,14 @@ class _MyBoardState extends ConsumerState<_MyBoard> {
             icon: const Icon(Icons.add, size: 18),
             label: const Text('New task'),
           ),
+        if (widget.phone && meta.canAssign)
+          OutlinedButton.icon(
+            key: const ValueKey('assign-task-mine'),
+            onPressed: () =>
+                showReportEditor(context, meta: meta, assign: true),
+            icon: const Icon(Icons.person_add_alt_1_outlined, size: 18),
+            label: const Text('Assign a task'),
+          ),
         if (!byWeek)
           Tooltip(
             message: 'Choose several tasks',
@@ -1468,6 +1508,8 @@ class _BlockedDialogState extends State<_BlockedDialog> {
               minLines: 1,
               maxLines: 3,
               textCapitalization: TextCapitalization.sentences,
+              spellCheckConfiguration: AppSpellCheck.configuration,
+              contextMenuBuilder: spellCheckMenu,
               onSubmitted: (_) => _save(),
               decoration: InputDecoration(
                 hintText: _waiting
@@ -2447,7 +2489,7 @@ class _TeamBoardState extends ConsumerState<_TeamBoard> {
           child: CircularProgressIndicator(strokeWidth: 2),
         ),
     ];
-    final assign = meta.canAssign
+    final assign = meta.canAssign && widget.phone
         ? OutlinedButton.icon(
             key: const ValueKey('assign-task'),
             onPressed: _assign,
@@ -2500,18 +2542,6 @@ class _TeamBoardState extends ConsumerState<_TeamBoard> {
         if (_canReview(t) && !t.pending) t,
     ];
 
-    final today = _summary?.compliance;
-    final rows = today ?? const <ComplianceRow>[];
-    final expected = [
-      for (final r in rows)
-        if (!r.offToday) r,
-    ];
-    final notYet = [
-      for (final r in expected)
-        if (!r.submittedToday) r,
-    ];
-    final off = rows.length - expected.length;
-    final remindable = _remindable(rows);
     if (widget.reporting) {
       return Column(
         key: const ValueKey('team-reporting-page'),
@@ -2532,50 +2562,6 @@ class _TeamBoardState extends ConsumerState<_TeamBoard> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         KeyedSubtree(key: _top, child: _toolbar(theme, c)),
-        // Who has reported today, at a glance, with the reminder.
-        if (today != null && today.isNotEmpty) ...[
-          const SizedBox(height: 10),
-          Wrap(
-            key: const ValueKey('reported-today'),
-            spacing: 4,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              Icon(
-                notYet.isEmpty ? Icons.check_circle : Icons.schedule,
-                size: 16,
-                color: notYet.isEmpty ? c.positiveFg : c.warningFg,
-              ),
-              const SizedBox(width: 2),
-              Text(
-                [
-                  notYet.isEmpty
-                      ? 'Everyone has reported today'
-                      : '${expected.length - notYet.length} of '
-                            '${expected.length} have reported today',
-                  if (off > 0) '$off off',
-                ].join(' · '),
-                style: theme.textTheme.bodySmall?.copyWith(
-                  fontSize: 13,
-                  color: c.textSecondary,
-                ),
-              ),
-              if (remindable.isNotEmpty)
-                _remindButton(remindable, key: const ValueKey('remind-top'))
-              else if (notYet.isNotEmpty && notYet.any((r) => r.remindedToday))
-                Padding(
-                  padding: const EdgeInsets.only(left: 8),
-                  child: Text(
-                    'Reminded',
-                    key: const ValueKey('reminded-top'),
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      fontSize: 13,
-                      color: c.textMuted,
-                    ),
-                  ),
-                ),
-            ],
-          ),
-        ],
         if (_error != null) ...[
           const SizedBox(height: 8),
           Text(describeReportError(_error!), style: muted),
@@ -3020,6 +3006,8 @@ class _ReturnDialogState extends State<_ReturnDialog> {
               maxLines: 4,
               maxLength: 1000,
               textCapitalization: TextCapitalization.sentences,
+              spellCheckConfiguration: AppSpellCheck.configuration,
+              contextMenuBuilder: spellCheckMenu,
               onChanged: (_) {
                 if (_error != null) setState(() => _error = null);
               },

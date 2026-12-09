@@ -33,6 +33,14 @@ Deno.test("worded as in the app", () => {
     wording(note("assigned", { body: "Updated: due Friday" })).title,
     "Grace updated a task for you",
   );
+  assertEquals(
+    wording(note("assigned", { body: "Helping: Visa file", task: null })),
+    { title: "Grace asked you to help on a task", body: "Visa file" },
+  );
+  assertEquals(
+    wording(note("submitted")).title,
+    "Grace sent a task for your review",
+  );
   assertEquals(wording(note("returned", { body: "Add the receipt" })), {
     title: "Grace returned your task",
     body: "“Visa file”: Add the receipt",
