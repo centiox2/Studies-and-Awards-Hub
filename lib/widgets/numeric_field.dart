@@ -98,11 +98,12 @@ enum PlusOne {
   always,
 }
 
-/// Turns drawn cells into real editors a few per frame, so a page with dozens
-/// of cells (the weekly tracker) appears at once instead of building every
-/// editor before its first frame. The whole grid is live within a few
-/// frames; a cell that's pointed at or focused first goes live straight
-/// away.
+/// Which cells are real editors. A text editor is heavy to draw (several
+/// compositing layers each), so a big grid (the weekly tracker: 140 cells)
+/// draws its cells and makes one a real editor only when it's pointed at,
+/// pressed or given focus. The first dozen built in a frame (a lone field,
+/// a dialog's few) are editors at once; cells with an always-visible "+1"
+/// (touch screens) become editors a few per frame.
 abstract final class _EditorQueue {
   static const _perFrame = 12;
   static final _waiting = <_NumericFieldState>[];
@@ -204,15 +205,30 @@ class _NumericFieldState extends State<NumericField> {
     _focus.addListener(_onFocusChanged);
     if (widget.autofocus || _EditorQueue.claim()) {
       _live = true;
-    } else {
+    } else if (widget.plusOne == PlusOne.always) {
       _EditorQueue.add(this);
     }
   }
 
-  void _goLive() {
-    if (_live || !mounted) return;
-    _EditorQueue.remove(this);
-    setState(() => _live = true);
+  /// Makes the drawn cell a real editor. With [focus] the editor gets the
+  /// keyboard: swapping the drawn cell for the editor moves the focus node
+  /// from one to the other, which drops its focus, so it's asked for again
+  /// once the editor is built.
+  void _goLive({bool focus = false}) {
+    if (!mounted) return;
+    if (!_live) {
+      _EditorQueue.remove(this);
+      setState(() => _live = true);
+    }
+    if (!focus) return;
+    SchedulerBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _focus.requestFocus();
+      _controller.selection = TextSelection(
+        baseOffset: 0,
+        extentOffset: _controller.text.length,
+      );
+    });
   }
 
   @override
@@ -244,6 +260,11 @@ class _NumericFieldState extends State<NumericField> {
     // Focus can move as the field leaves the screen (a week switched, a
     // row scrolled away): nothing to redraw then.
     if (!mounted) return;
+    // A drawn cell reached by Tab or Enter: make it the editor.
+    if (!_live && _focus.hasFocus) {
+      _goLive(focus: true);
+      return;
+    }
     setState(() => _focused = _focus.hasFocus);
     if (_focus.hasFocus) {
       // Select all so the first keystroke replaces the current value.
@@ -325,13 +346,22 @@ class _NumericFieldState extends State<NumericField> {
     Color faded(Color c) => dim ? c.withValues(alpha: c.a * 0.45) : c;
 
     if (!_live) {
-      // Drawn like the editor at rest; pointing at it or clicking it makes
-      // it the real editor at once (the click then places the cursor).
+      // Drawn like the editor at rest. Pointing at it makes it the real
+      // editor (so a mouse click lands in an editor); a touch on it opens
+      // it ready to type, or asks first on a guarded day. Its focus node is
+      // in the tree, so Tab and Enter reach it in order.
       final empty = _controller.text.isEmpty;
       final drawn = MouseRegion(
         onEnter: (_) => _goLive(),
         child: Listener(
-          onPointerDown: (_) => _goLive(),
+          onPointerDown: (_) {
+            if (_guarded) {
+              _goLive();
+              _requestEdit();
+            } else {
+              _goLive(focus: true);
+            }
+          },
           child: SizedBox(
             width: widget.width.isFinite ? widget.width : null,
             height: widget.height,
@@ -353,7 +383,16 @@ class _NumericFieldState extends State<NumericField> {
           ),
         ),
       );
-      return drawn;
+      return Focus(
+        focusNode: _focus,
+        onKeyEvent: _handleKey,
+        child: Semantics(
+          textField: true,
+          readOnly: _guarded,
+          value: _controller.text,
+          child: drawn,
+        ),
+      );
     }
 
     final field = Focus(

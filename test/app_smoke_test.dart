@@ -1,3 +1,4 @@
+import 'package:client_tracker/widgets/numeric_field.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -138,12 +139,23 @@ void main() {
               'Ellis',
             ]).first['display_order']!
             as int;
-    final allFields = find.byType(TextField);
+    final allFields = find.byType(NumericField);
     expect(tester.widgetList(allFields).length, greaterThan(10));
 
-    // The grid's fields are the first on the page (the sidebar search is
-    // a button, not a field).
-    await tester.enterText(allFields.at(joyIndex * 10), '7');
+    // Cells are drawn until used: tapping one opens it ready to type.
+    final cell = allFields.at(joyIndex * 10);
+    await tester.tap(cell);
+    await tester.pumpAndSettle();
+    final editor = find.descendant(
+      of: cell,
+      matching: find.byType(EditableText),
+    );
+    expect(
+      tester.widget<EditableText>(editor).focusNode.hasFocus,
+      isTrue,
+      reason: 'a tapped cell has the cursor',
+    );
+    await tester.enterText(editor, '7');
     await tester.pumpAndSettle();
 
     // The week's total at the foot of the board must now read 7.
