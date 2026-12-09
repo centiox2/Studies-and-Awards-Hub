@@ -299,7 +299,7 @@ class _TaskFilesState extends ConsumerState<TaskFiles> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          padding: const EdgeInsets.only(top: 18, bottom: 6),
+          padding: const EdgeInsets.only(top: 24, bottom: 8),
           child: Row(
             children: [
               Expanded(
@@ -308,7 +308,7 @@ class _TaskFilesState extends ConsumerState<TaskFiles> {
                       ? 'Files'
                       : 'Files · ${files.length}',
                   style: theme.textTheme.titleSmall?.copyWith(
-                    fontSize: 14,
+                    fontSize: 15,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
@@ -317,8 +317,15 @@ class _TaskFilesState extends ConsumerState<TaskFiles> {
                   !_unavailable &&
                   !_offline &&
                   files != null)
-                TextButton.icon(
+                OutlinedButton.icon(
                   key: const ValueKey('file-attach'),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: Clarity.of(theme).text,
+                    side: BorderSide(color: Clarity.of(theme).border),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(Dt.rMd),
+                    ),
+                  ),
                   onPressed: adding ? null : _attach,
                   icon: adding
                       ? const SizedBox.square(

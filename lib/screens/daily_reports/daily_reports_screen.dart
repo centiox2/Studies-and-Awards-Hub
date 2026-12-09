@@ -19,6 +19,7 @@ import '../../widgets/empty_state.dart';
 import '../../widgets/kept_pages.dart';
 import 'bulk_bar.dart';
 import 'report_editor.dart';
+import 'report_style.dart';
 import 'report_ui.dart';
 import 'insights.dart';
 import 'team_people.dart';
@@ -224,11 +225,9 @@ class _DailyReportsScreenState extends ConsumerState<DailyReportsScreen> {
         final phone = viewport.maxWidth < 600;
         final waiting = badge?.toReview ?? 0;
         // Team, with how much is waiting for this person.
-        const team = 'Team';
         final tabs = <(_Tab, String)>[
           (_Tab.mine, 'My week'),
-          if (meta.reviews || meta.seesOthers)
-            (_Tab.team, waiting == 0 ? team : '$team ($waiting)'),
+          if (meta.reviews || meta.seesOthers) (_Tab.team, 'Team'),
           // How reporting went, the figures and the exports.
           if (meta.seesOthers) (_Tab.reporting, 'Insights'),
         ];
@@ -269,9 +268,37 @@ class _DailyReportsScreenState extends ConsumerState<DailyReportsScreen> {
             ),
           ),
         );
-        final tools = Row(
-          mainAxisSize: MainAxisSize.min,
+        final theme = Theme.of(context);
+        final layout = ref.watch(myWeekLayoutProvider);
+        final openCount = start.tasks.length;
+        void newTask() {
+          setState(() {
+            _tab = _Tab.mine;
+            _query = '';
+            _search.clear();
+            _searchOpen = false;
+          });
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) _newTask.value++;
+          });
+        }
+
+        final tools = Wrap(
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 6,
+          runSpacing: 6,
           children: [
+            if (tab == _Tab.mine && !phone && _query.isEmpty)
+              SoftSegments<MyWeekLayout>(
+                key: const ValueKey('layout-switch'),
+                options: const [
+                  (MyWeekLayout.week, 'Week', ValueKey('layout-week')),
+                  (MyWeekLayout.board, 'Board', ValueKey('layout-board')),
+                ],
+                selected: layout,
+                onChanged: (v) =>
+                    ref.read(myWeekLayoutProvider.notifier).set(v),
+              ),
             if (!showSearch)
               IconButton(
                 key: const ValueKey('search-open'),
@@ -286,6 +313,25 @@ class _DailyReportsScreenState extends ConsumerState<DailyReportsScreen> {
                 onPressed: () =>
                     ref.read(reportStartProvider.notifier).refresh(),
                 icon: const Icon(Icons.refresh, size: 20),
+              ),
+            if (!phone)
+              Tooltip(
+                message: 'New task (N)',
+                child: FilledButton(
+                  key: const ValueKey('add-activity'),
+                  style: amberButton(theme),
+                  onPressed: newTask,
+                  child: const Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.add, size: 18),
+                      SizedBox(width: 6),
+                      Text('New task'),
+                      SizedBox(width: 8),
+                      KeyHint('N'),
+                    ],
+                  ),
+                ),
               ),
           ],
         );
@@ -305,6 +351,11 @@ class _DailyReportsScreenState extends ConsumerState<DailyReportsScreen> {
                     wrapTabs: phone,
                     tabs: tabs,
                     selected: tab,
+                    badges: {
+                      if (openCount > 0) _Tab.mine: ('$openCount', false),
+                      if (waiting > 0 && tabs.any((t) => t.$1 == _Tab.team))
+                        _Tab.team: ('$waiting to review', true),
+                    },
                     trailing: tools,
                     segmentedWithTrailing: true,
                     onChanged: (v) {
@@ -397,28 +448,14 @@ class _TeamPage extends ConsumerWidget {
       children: [
         Align(
           alignment: Alignment.centerLeft,
-          child: SegmentedButton<TeamLayout>(
+          child: SoftSegments<TeamLayout>(
             key: const ValueKey('team-switch'),
-            showSelectedIcon: false,
-            style: SegmentedButton.styleFrom(
-              visualDensity: VisualDensity.compact,
-            ),
-            segments: [
-              const ButtonSegment(
-                value: TeamLayout.people,
-                icon: Icon(Icons.groups_outlined, size: 18),
-                label: Text('People'),
-              ),
-              ButtonSegment(
-                value: TeamLayout.tasks,
-                icon: const Icon(Icons.view_kanban_outlined, size: 18),
-                label: Text(
-                  toReview == 0 ? 'Tasks' : 'Tasks · $toReview to review',
-                ),
-              ),
+            options: const [
+              (TeamLayout.people, 'People', ValueKey('team-people-tab')),
+              (TeamLayout.tasks, 'Tasks', ValueKey('team-tasks-tab')),
             ],
-            selected: {layout},
-            onSelectionChanged: (v) => show(v.single),
+            selected: layout,
+            onChanged: show,
           ),
         ),
         const SizedBox(height: 16),
@@ -1128,28 +1165,24 @@ class _MyBoardState extends ConsumerState<_MyBoard> {
       spacing: 8,
       runSpacing: 8,
       children: [
-        SegmentedButton<MyWeekLayout>(
-          key: const ValueKey('layout-switch'),
-          showSelectedIcon: false,
-          style: SegmentedButton.styleFrom(
-            visualDensity: VisualDensity.compact,
+        if (widget.phone)
+          SoftSegments<MyWeekLayout>(
+            key: const ValueKey('layout-switch'),
+            options: const [
+              (MyWeekLayout.week, 'Week', ValueKey('layout-week')),
+              (MyWeekLayout.board, 'Board', ValueKey('layout-board')),
+            ],
+            selected: layout,
+            onChanged: (v) => ref.read(myWeekLayoutProvider.notifier).set(v),
           ),
-          segments: const [
-            ButtonSegment(
-              value: MyWeekLayout.week,
-              icon: Icon(Icons.calendar_view_week_outlined, size: 18),
-              label: Text('Week'),
-            ),
-            ButtonSegment(
-              value: MyWeekLayout.board,
-              icon: Icon(Icons.view_kanban_outlined, size: 18),
-              label: Text('Board'),
-            ),
-          ],
-          selected: {layout},
-          onSelectionChanged: (v) =>
-              ref.read(myWeekLayoutProvider.notifier).set(v.single),
-        ),
+        if (widget.phone)
+          FilledButton.icon(
+            key: const ValueKey('add-activity'),
+            style: amberButton(theme),
+            onPressed: () => _more(''),
+            icon: const Icon(Icons.add, size: 18),
+            label: const Text('New task'),
+          ),
         if (!byWeek)
           Tooltip(
             message: 'Choose several tasks',
@@ -1167,15 +1200,6 @@ class _MyBoardState extends ConsumerState<_MyBoard> {
             icon: const Icon(Icons.done_all, size: 18),
             label: Text(widget.phone ? 'Wrap up' : 'Wrap up my day'),
           ),
-        Tooltip(
-          message: 'New task (N)',
-          child: FilledButton.icon(
-            key: const ValueKey('add-activity'),
-            onPressed: () => _more(''),
-            icon: const Icon(Icons.add, size: 18),
-            label: const Text('New task'),
-          ),
-        ),
       ],
     );
     final note = meta.myDepartmentId == null
@@ -1208,23 +1232,33 @@ class _MyBoardState extends ConsumerState<_MyBoard> {
     );
 
     final chosen = _chosen;
+    final report = meta.myDepartmentId == null
+        ? null
+        : TodayReportBar(
+            meta: meta,
+            tasks: widget.start.tasks,
+            sent: widget.start.submissions,
+            onSend: wrappable.isEmpty ? null : () => _wrapUp(wrappable),
+          );
     return Column(
       key: const ValueKey('my-today'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        AnimatedSwitcher(
-          duration: const Duration(milliseconds: 160),
-          child: chosen == null
-              ? bar
-              : BulkBar(
-                  count: chosen.length,
-                  busy: _bulkBusy,
-                  actions: _bulkActions(),
-                  onAll: _chooseAll,
-                  onDone: () => setState(() => _chosen = null),
-                ),
-        ),
-        const SizedBox(height: 16),
+        if (chosen != null || !byWeek || widget.phone || note != null)
+          AnimatedSwitcher(
+            duration: const Duration(milliseconds: 160),
+            child: chosen == null
+                ? bar
+                : BulkBar(
+                    count: chosen.length,
+                    busy: _bulkBusy,
+                    actions: _bulkActions(),
+                    onAll: _chooseAll,
+                    onDone: () => setState(() => _chosen = null),
+                  ),
+          ),
+        if (chosen != null || !byWeek || widget.phone || note != null)
+          const SizedBox(height: 16),
         if (byWeek) ...[
           if (widget.phone)
             PhoneWeek(
@@ -1232,8 +1266,9 @@ class _MyBoardState extends ConsumerState<_MyBoard> {
               tasks: widget.start.tasks,
               sent: widget.start.submissions,
               onOpen: (t) => _openTask(context, ref, meta, t),
+              report: report,
             )
-          else
+          else ...[
             WeekView(
               meta: meta,
               tasks: widget.start.tasks,
@@ -1243,14 +1278,7 @@ class _MyBoardState extends ConsumerState<_MyBoard> {
               onMove: _reschedule,
               canMove: _canReschedule,
             ),
-          if (meta.myDepartmentId != null) ...[
-            const SizedBox(height: 16),
-            TodayReportBar(
-              meta: meta,
-              tasks: widget.start.tasks,
-              sent: widget.start.submissions,
-              onSend: wrappable.isEmpty ? null : () => _wrapUp(wrappable),
-            ),
+            if (report != null) ...[const SizedBox(height: 16), report],
           ],
         ] else
           TaskBoard(

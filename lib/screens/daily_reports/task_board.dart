@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../../design/app_theme.dart';
 import '../../state/app_state.dart';
+import 'report_style.dart';
 import 'report_ui.dart';
 import '../../widgets/mentions.dart';
 
@@ -472,8 +473,8 @@ class _Column extends StatelessWidget {
     final theme = Theme.of(context);
     final c = Clarity.of(theme);
     final title = theme.textTheme.titleSmall?.copyWith(
-      fontSize: 14,
-      fontWeight: FontWeight.w600,
+      fontSize: 15,
+      fontWeight: FontWeight.w700,
     );
     return DragTarget<ActivityReport>(
       onWillAcceptWithDetails: (d) =>
@@ -485,11 +486,21 @@ class _Column extends StatelessWidget {
         return AnimatedContainer(
           key: ValueKey('board-${column.name}'),
           duration: const Duration(milliseconds: 120),
-          padding: const EdgeInsets.fromLTRB(8, 10, 8, 8),
+          padding: const EdgeInsets.fromLTRB(10, 12, 10, 10),
           decoration: BoxDecoration(
-            color: hovering ? c.accentSoft : c.chrome,
-            border: Border.all(color: hovering ? c.accent : c.borderSubtle),
-            borderRadius: BorderRadius.circular(Dt.rMd),
+            color: hovering
+                ? c.accentSoft
+                : team && column == BoardColumn.review
+                ? toneColors(Tone.purple, theme).bg.withValues(alpha: 0.55)
+                : c.chrome,
+            border: Border.all(
+              color: hovering
+                  ? c.accent
+                  : team && column == BoardColumn.review
+                  ? StateColors.review(theme).withValues(alpha: 0.3)
+                  : c.borderSubtle,
+            ),
+            borderRadius: BorderRadius.circular(Dt.rLg),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -509,12 +520,12 @@ class _Column extends StatelessWidget {
                       height: 32,
                       child: Row(
                         children: [
-                          Icon(
-                            column.icon,
-                            size: 16,
-                            color: column.color(theme),
-                          ),
-                          const SizedBox(width: 8),
+                          StateIcon(switch (column) {
+                            BoardColumn.toDo => StateMark.toDo,
+                            BoardColumn.review => StateMark.review,
+                            BoardColumn.approved => StateMark.approved,
+                          }, size: 14),
+                          const SizedBox(width: 10),
                           // The name and count take the room; a button sits
                           // at the far end.
                           Expanded(
@@ -992,23 +1003,9 @@ class _Count extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final c = Clarity.of(theme);
-    final fg = color ?? c.neutralFg;
-    return Container(
-      constraints: const BoxConstraints(minWidth: 22),
-      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
-      decoration: BoxDecoration(
-        color: color == null ? c.neutralBg : fg.withValues(alpha: .14),
-        borderRadius: BorderRadius.circular(Dt.rPill),
-      ),
-      child: Text(
-        '$n',
-        textAlign: TextAlign.center,
-        style: theme.textTheme.labelSmall?.copyWith(
-          color: fg,
-          fontSize: 12,
-          fontWeight: FontWeight.w700,
-        ),
-      ),
+    return Text(
+      '$n',
+      style: theme.textTheme.bodyMedium?.copyWith(color: c.textMuted),
     );
   }
 }
@@ -1202,10 +1199,10 @@ class _Card extends StatelessWidget {
       t.description,
       maxLines: 3,
       overflow: TextOverflow.ellipsis,
-      style: theme.textTheme.bodyMedium?.copyWith(
-        fontSize: 14,
+      style: theme.textTheme.bodyLarge?.copyWith(
+        fontSize: 15,
         height: 1.35,
-        fontWeight: FontWeight.w600,
+        fontWeight: FontWeight.w500,
         color: finished ? c.textSecondary : null,
       ),
     );
@@ -1239,19 +1236,19 @@ class _Card extends StatelessWidget {
         side: BorderSide(
           color: chosen == true
               ? c.accent
-              : returned || blocked
+              : returned || blocked || t.isOverdue(today)
               ? red.fg.withValues(alpha: .5)
-              : c.border,
+              : c.borderSubtle,
           width: chosen == true ? 1.5 : 1,
         ),
-        borderRadius: BorderRadius.circular(Dt.rMd),
+        borderRadius: BorderRadius.circular(Dt.rLg),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         key: ValueKey('board-card-${t.id}'),
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+          padding: const EdgeInsets.fromLTRB(16, 14, 14, 14),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -1273,8 +1270,11 @@ class _Card extends StatelessWidget {
                       ),
                       const SizedBox(width: 8),
                     ],
-                    _Initials(t.userId == meta.myId ? meta.myName : t.userName),
-                    const SizedBox(width: 6),
+                    Initial(
+                      t.userId == meta.myId ? meta.myName : t.userName,
+                      size: 24,
+                    ),
+                    const SizedBox(width: 8),
                     Expanded(
                       child: KeyedSubtree(
                         key: ValueKey('board-whose-${t.id}'),
@@ -1282,10 +1282,8 @@ class _Card extends StatelessWidget {
                           whose,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            fontSize: 12,
-                            color: c.textSecondary,
-                            fontWeight: FontWeight.w500,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: c.textMuted,
                           ),
                         ),
                       ),
@@ -1293,7 +1291,7 @@ class _Card extends StatelessWidget {
                     ...trailing,
                   ],
                 ),
-                const SizedBox(height: 6),
+                const SizedBox(height: 10),
                 title,
               ] else
                 // Your board: the tick, the title and what's beside it on
@@ -1353,18 +1351,20 @@ class _Card extends StatelessWidget {
                 ),
               ],
               if (labels.isNotEmpty) ...[
-                const SizedBox(height: 8),
+                const SizedBox(height: 10),
                 Wrap(spacing: 6, runSpacing: 6, children: labels),
               ],
               if (decide) ...[
-                const SizedBox(height: 10),
+                const SizedBox(height: 12),
+                Divider(height: 1, color: c.borderSubtle),
+                const SizedBox(height: 12),
                 Row(
                   children: [
                     if (onReturn != null)
                       Expanded(
                         child: OutlinedButton(
                           key: ValueKey('return-${t.id}'),
-                          style: dangerOutline(theme).merge(_small),
+                          style: quietOutline(theme).merge(_small),
                           onPressed: busy ? null : onReturn,
                           child: const Text('Return'),
                         ),
@@ -1373,11 +1373,12 @@ class _Card extends StatelessWidget {
                       const SizedBox(width: 8),
                     if (onApprove != null)
                       Expanded(
-                        child: FilledButton(
+                        child: FilledButton.icon(
                           key: ValueKey('approve-${t.id}'),
-                          style: _small,
+                          style: approveButton(theme).merge(_small),
                           onPressed: busy ? null : onApprove,
-                          child: const Text('Approve'),
+                          icon: const Icon(Icons.check_rounded, size: 17),
+                          label: const Text('Approve'),
                         ),
                       ),
                   ],
@@ -1388,25 +1389,11 @@ class _Card extends StatelessWidget {
         ),
       ),
     );
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(Dt.rMd),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(
-              alpha: theme.brightness == Brightness.dark ? .28 : .05,
-            ),
-            blurRadius: 3,
-            offset: const Offset(0, 1),
-          ),
-        ],
-      ),
-      child: card,
-    );
+    return card;
   }
 
   static final _small = ButtonStyle(
-    minimumSize: const WidgetStatePropertyAll(Size(0, 34)),
+    minimumSize: const WidgetStatePropertyAll(Size(0, 38)),
     padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 10)),
     visualDensity: VisualDensity.compact,
     tapTargetSize: MaterialTapTargetSize.shrinkWrap,
@@ -1462,41 +1449,8 @@ class _DoneButtonState extends State<_DoneButton> {
   }
 }
 
-/// A person's initials in a small circle, so a column of cards reads by
-/// who at a glance.
-class _Initials extends StatelessWidget {
-  const _Initials(this.name);
-  final String name;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final c = Clarity.of(theme);
-    final parts = name.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty);
-    final initials = parts.isEmpty
-        ? '?'
-        : parts.length == 1
-        ? parts.first.characters.first.toUpperCase()
-        : (parts.first.characters.first + parts.last.characters.first)
-              .toUpperCase();
-    return Container(
-      width: 18,
-      height: 18,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(color: c.neutralBg, shape: BoxShape.circle),
-      child: Text(
-        initials,
-        style: theme.textTheme.labelSmall?.copyWith(
-          fontSize: 9,
-          fontWeight: FontWeight.w700,
-          color: c.neutralFg,
-        ),
-      ),
-    );
-  }
-}
-
-/// A small bordered label on a card: an icon or a coloured dot, and a word.
+/// A tinted tag on a card: a word, and an icon only where it is the word
+/// (comments, files).
 class _Label extends StatelessWidget {
   const _Label(this.text, {super.key, this.icon, this.dot, this.strong});
 
@@ -1504,33 +1458,36 @@ class _Label extends StatelessWidget {
   final IconData? icon;
   final Color? dot;
 
-  /// Text (and icon) in this colour, for what needs attention.
+  /// Text in this colour on a tint of it, for what needs attention.
   final Color? strong;
+
+  static final _iconOnly = {
+    Icons.chat_bubble_outline,
+    Icons.attach_file,
+    Icons.tag,
+    Icons.repeat,
+  };
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final c = Clarity.of(theme);
-    final fg = strong ?? c.textSecondary;
+    final neutral = toneColors(Tone.neutral, theme);
+    final fg = strong ?? dot ?? neutral.fg;
+    final bg = strong == null && dot == null
+        ? neutral.bg
+        : fg.withValues(alpha: theme.brightness == Brightness.dark ? .2 : .1);
+    final showIcon = icon != null && _iconOnly.contains(icon);
     return Container(
-      constraints: const BoxConstraints(maxWidth: 200),
-      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+      constraints: const BoxConstraints(maxWidth: 220),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
-        color: c.surface,
-        border: Border.all(color: strong ?? c.border),
-        borderRadius: BorderRadius.circular(Dt.rTag),
+        color: bg,
+        borderRadius: BorderRadius.circular(Dt.rSm),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (dot != null)
-            Container(
-              width: 7,
-              height: 7,
-              margin: const EdgeInsets.only(right: 5),
-              decoration: BoxDecoration(color: dot, shape: BoxShape.circle),
-            )
-          else if (icon != null)
+          if (showIcon)
             Padding(
               padding: const EdgeInsets.only(right: 4),
               child: Icon(icon, size: 13, color: fg),
@@ -1541,9 +1498,9 @@ class _Label extends StatelessWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: theme.textTheme.bodySmall?.copyWith(
-                fontSize: 12,
+                fontSize: 12.5,
                 color: fg,
-                fontWeight: strong == null ? null : FontWeight.w600,
+                fontWeight: FontWeight.w500,
               ),
             ),
           ),

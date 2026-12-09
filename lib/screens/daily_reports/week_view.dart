@@ -3,11 +3,14 @@ import 'package:intl/intl.dart';
 
 import '../../design/app_theme.dart';
 import '../../state/app_state.dart';
+import 'report_style.dart';
 import 'report_ui.dart';
 
 final _dayNum = DateFormat('EEE d');
+final _weekday = DateFormat('EEE');
 final _weekOf = DateFormat('d MMM');
 final _clock = DateFormat('HH:mm');
+final _month = DateFormat('MMMM');
 
 DateTime _add(DateTime d, int n) => DateTime(d.year, d.month, d.day + n);
 
@@ -40,6 +43,15 @@ enum WeekState {
       _ => toDo,
     };
   }
+
+  StateMark get mark => switch (this) {
+    toDo => StateMark.toDo,
+    doing => StateMark.doing,
+    waiting => StateMark.waiting,
+    blocked => StateMark.blocked,
+    review => StateMark.review,
+    approved => StateMark.approved,
+  };
 
   Color color(Clarity c) => switch (this) {
     toDo => c.textMuted,
@@ -158,6 +170,7 @@ class _WeekViewState extends State<WeekView> {
         _DayColumn(
           key: ValueKey('week-col-${dateKey(d)}'),
           title: _dayNum.format(d),
+          day: d,
           today: d == _today,
           past: d.isBefore(_today),
           subtitle: d == _today && widget.meta.myDepartmentId != null
@@ -175,40 +188,50 @@ class _WeekViewState extends State<WeekView> {
     ];
 
     final small = theme.textTheme.bodySmall?.copyWith(fontSize: 12.5);
+    final sunday0 = _add(monday, 6);
+    final range = monday.month == sunday0.month
+        ? '${monday.day} – ${sunday0.day} ${_month.format(monday)}'
+        : '${_weekOf.format(monday)} – ${_weekOf.format(sunday0)}';
+    final nav = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        OutlinedButton(
+          key: const ValueKey('week-today'),
+          style: quietOutline(theme),
+          onPressed: thisWeek ? null : () => setState(() => _week = 0),
+          child: const Text('Today'),
+        ),
+        const SizedBox(width: 6),
+        IconButton(
+          key: const ValueKey('week-prev'),
+          tooltip: 'Week before',
+          visualDensity: VisualDensity.compact,
+          onPressed: () => setState(() => _week--),
+          icon: const Icon(Icons.chevron_left, size: 20),
+        ),
+        Text(
+          range,
+          key: const ValueKey('week-title'),
+          style: theme.textTheme.titleSmall?.copyWith(
+            fontWeight: FontWeight.w700,
+            fontSize: 15,
+          ),
+        ),
+        IconButton(
+          key: const ValueKey('week-next'),
+          tooltip: 'Week after',
+          visualDensity: VisualDensity.compact,
+          onPressed: () => setState(() => _week++),
+          icon: const Icon(Icons.chevron_right, size: 20),
+        ),
+      ],
+    );
     final header = Wrap(
       spacing: 8,
       runSpacing: 8,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
-        IconButton.outlined(
-          key: const ValueKey('week-prev'),
-          tooltip: 'Week before',
-          visualDensity: VisualDensity.compact,
-          onPressed: () => setState(() => _week--),
-          icon: const Icon(Icons.chevron_left, size: 18),
-        ),
-        IconButton.outlined(
-          key: const ValueKey('week-next'),
-          tooltip: 'Week after',
-          visualDensity: VisualDensity.compact,
-          onPressed: () => setState(() => _week++),
-          icon: const Icon(Icons.chevron_right, size: 18),
-        ),
-        Text(
-          thisWeek
-              ? 'This week · ${_weekOf.format(monday)}–${_weekOf.format(_add(monday, 4))}'
-              : 'Week of ${_weekOf.format(monday)}',
-          key: const ValueKey('week-title'),
-          style: theme.textTheme.titleSmall?.copyWith(
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        if (!thisWeek)
-          TextButton(
-            key: const ValueKey('week-today'),
-            onPressed: () => setState(() => _week = 0),
-            child: const Text('Back to this week'),
-          ),
+        nav,
         const SizedBox(width: 8),
         FilterPill(
           key: const ValueKey('week-show-approved'),
@@ -227,23 +250,21 @@ class _WeekViewState extends State<WeekView> {
     final legend = Wrap(
       spacing: 14,
       runSpacing: 6,
+      crossAxisAlignment: WrapCrossAlignment.center,
       children: [
         for (final s in WeekState.values)
           Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Container(
-                width: 8,
-                height: 8,
-                decoration: BoxDecoration(
-                  color: s.color(c),
-                  shape: BoxShape.circle,
-                ),
-              ),
+              StateIcon(s.mark, size: 12),
               const SizedBox(width: 6),
               Text(s.label, style: small?.copyWith(color: c.textSecondary)),
             ],
           ),
+        Text(
+          'Drag a card to another day to change when it’s due.',
+          style: small?.copyWith(color: c.textMuted),
+        ),
       ],
     );
 
@@ -251,18 +272,29 @@ class _WeekViewState extends State<WeekView> {
       key: const ValueKey('week-view'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        header,
-        const SizedBox(height: 14),
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 16,
+          runSpacing: 10,
+          children: [header, legend],
+        ),
+        const SizedBox(height: 16),
         LayoutBuilder(
           builder: (context, box) {
             const minColumn = 170.0;
-            final fits = box.maxWidth >= minColumn * columns.length;
+            const slim = 44.0;
+            final fits = box.maxWidth >= minColumn * columns.length + slim;
             // Cards can be dragged (a LayoutBuilder each), so the columns
             // can't be measured to match: they share a tall minimum.
             Widget col(Widget w) => ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 340),
+              constraints: const BoxConstraints(minHeight: 420),
               child: w,
             );
+            final weekendLabel =
+                '${DateFormat('EEE d').format(saturday)} – ${DateFormat('EEE d').format(sunday)}';
+            // Nothing planned at the weekend: a slim column at the end.
+            final slimWeekend = fits && weekend.isEmpty;
             final row = Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -272,39 +304,58 @@ class _WeekViewState extends State<WeekView> {
                       ? Expanded(child: col(columns[i]))
                       : SizedBox(width: minColumn, child: col(columns[i])),
                 ],
+                if (slimWeekend) ...[
+                  const SizedBox(width: 10),
+                  Container(
+                    key: const ValueKey('week-weekend'),
+                    width: slim,
+                    constraints: const BoxConstraints(minHeight: 420),
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    alignment: Alignment.topCenter,
+                    decoration: BoxDecoration(
+                      color: c.chrome,
+                      borderRadius: BorderRadius.circular(Dt.rLg),
+                      border: Border.all(color: c.borderSubtle),
+                    ),
+                    child: RotatedBox(
+                      quarterTurns: 3,
+                      child: Text(
+                        '$weekendLabel · nothing planned',
+                        maxLines: 1,
+                        style: small?.copyWith(color: c.textMuted),
+                      ),
+                    ),
+                  ),
+                ],
               ],
             );
-            return fits
+            final grid = fits
                 ? row
                 : SingleChildScrollView(
                     scrollDirection: Axis.horizontal,
                     child: row,
                   );
+            if (slimWeekend) return grid;
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                grid,
+                const SizedBox(height: 10),
+                _WeekendStrip(
+                  open: _weekend,
+                  tasks: weekend,
+                  meta: widget.meta,
+                  label: weekendLabel,
+                  onToggle: () => setState(() => _weekend = !_weekend),
+                  onOpen: widget.onOpen,
+                  canMove: widget.canMove,
+                  onDrop: saturday.isBefore(_today)
+                      ? null
+                      : (t) => widget.onMove(t, saturday),
+                ),
+              ],
+            );
           },
-        ),
-        const SizedBox(height: 10),
-        _WeekendStrip(
-          open: _weekend,
-          tasks: weekend,
-          meta: widget.meta,
-          label:
-              '${DateFormat('EEE d').format(saturday)} – ${DateFormat('EEE d').format(sunday)}',
-          onToggle: () => setState(() => _weekend = !_weekend),
-          onOpen: widget.onOpen,
-          canMove: widget.canMove,
-          onDrop: saturday.isBefore(_today)
-              ? null
-              : (t) => widget.onMove(t, saturday),
-        ),
-        const SizedBox(height: 12),
-        Row(
-          children: [
-            Expanded(child: legend),
-            Text(
-              'Drag a card to another day to change when it’s due.',
-              style: small?.copyWith(color: c.textMuted),
-            ),
-          ],
         ),
       ],
     );
@@ -340,8 +391,11 @@ class _DayColumn extends StatelessWidget {
     this.today = false,
     this.past = false,
     this.muted = false,
+    this.day,
   });
 
+  /// The day this column is for (null: Not scheduled).
+  final DateTime? day;
   final String title;
   final String? subtitle;
   final int count;
@@ -366,121 +420,165 @@ class _DayColumn extends StatelessWidget {
       onAcceptWithDetails: (d) => onDrop?.call(d.data),
       builder: (context, candidates, _) {
         final hovering = candidates.isNotEmpty;
-        return AnimatedContainer(
-          duration: const Duration(milliseconds: 120),
-          padding: const EdgeInsets.fromLTRB(10, 10, 10, 8),
-          decoration: BoxDecoration(
-            color: hovering
-                ? c.selectedBg
-                : muted
-                ? c.chrome
-                : c.surface,
-            borderRadius: BorderRadius.circular(Dt.rMd),
-            border: Border.all(
-              color: today ? c.accent : c.borderSubtle,
-              width: today ? 2 : 1,
-            ),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
+        final heading = day == null
+            ? Text(
+                title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+              )
+            : Row(
+                crossAxisAlignment: CrossAxisAlignment.baseline,
+                textBaseline: TextBaseline.alphabetic,
                 children: [
-                  // The title (and Today's tag) take the room; the count
-                  // sits at the end.
-                  Expanded(
-                    child: Row(
-                      children: [
-                        Flexible(
-                          child: Text(
-                            title,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.titleSmall?.copyWith(
-                              fontWeight: FontWeight.w700,
-                              color: past ? c.textMuted : c.text,
-                            ),
-                          ),
-                        ),
-                        if (today) ...[
-                          const SizedBox(width: 6),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 6,
-                              vertical: 2,
-                            ),
-                            decoration: BoxDecoration(
-                              color: c.accent,
-                              borderRadius: BorderRadius.circular(4),
-                            ),
-                            child: Text(
-                              'TODAY',
-                              style: microLabel(theme, color: c.onAccent),
-                            ),
-                          ),
-                        ],
-                      ],
+                  Text(
+                    '${day!.day}',
+                    style: theme.textTheme.headlineSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      fontSize: 22,
+                      color: past ? c.textMuted : c.text,
                     ),
                   ),
-                  if (count > 0)
-                    Text(
-                      '$count',
-                      style: theme.textTheme.labelMedium?.copyWith(
+                  const SizedBox(width: 6),
+                  Flexible(
+                    child: Text(
+                      _weekday.format(day!),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodyMedium?.copyWith(
                         color: c.textMuted,
                       ),
                     ),
+                  ),
                 ],
-              ),
-              if (subtitle != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: 2),
-                  child: Text(
-                    subtitle!,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      fontSize: 12,
+              );
+        final body = Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Expanded(child: heading),
+                if (today)
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 2,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Dt.brandGold,
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                    child: Text(
+                      'TODAY',
+                      style: microLabel(theme, color: const Color(0xFF1B1B1D)),
+                    ),
+                  )
+                else if (count > 0)
+                  Text(
+                    '$count',
+                    style: theme.textTheme.labelMedium?.copyWith(
                       color: c.textMuted,
                     ),
                   ),
-                ),
-              const SizedBox(height: 10),
-              if (overdue.isNotEmpty) ...[
-                Text('OVERDUE', style: microLabel(theme, color: c.negativeFg)),
-                const SizedBox(height: 6),
-                for (final t in overdue)
-                  WeekCard(
-                    task: t,
-                    meta: meta,
-                    onOpen: onOpen,
-                    draggable: canMove(t),
-                    overdue: true,
-                  ),
-                if (tasks.isNotEmpty) const SizedBox(height: 6),
               ],
-              for (final t in tasks)
+            ),
+            if (subtitle != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: today
+                      ? ToneTag(subtitle!, tone: Tone.amber)
+                      : Text(
+                          subtitle!,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            fontSize: 12,
+                            color: c.textMuted,
+                          ),
+                        ),
+                ),
+              ),
+            const SizedBox(height: 10),
+            if (overdue.isNotEmpty) ...[
+              for (final t in overdue)
                 WeekCard(
                   task: t,
                   meta: meta,
                   onOpen: onOpen,
                   draggable: canMove(t),
-                ),
-              if (onAdd != null)
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: TextButton.icon(
-                    key: ValueKey('week-add-${_dayOfTitle ?? 'none'}'),
-                    style: TextButton.styleFrom(
-                      foregroundColor: c.textMuted,
-                      visualDensity: VisualDensity.compact,
-                      padding: const EdgeInsets.symmetric(horizontal: 4),
-                    ),
-                    onPressed: onAdd,
-                    icon: const Icon(Icons.add, size: 16),
-                    label: const Text('Add'),
-                  ),
+                  overdue: true,
                 ),
             ],
-          ),
+            if (hovering && day != null)
+              Container(
+                margin: const EdgeInsets.only(bottom: 8),
+                child: DashedBorder(
+                  color: StateColors.doing(theme),
+                  radius: Dt.rMd,
+                  width: 1.5,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                    alignment: Alignment.center,
+                    child: Text(
+                      'Drop to move to ${_dayNum.format(day!)}',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: StateColors.doing(theme),
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            for (final t in tasks)
+              WeekCard(
+                task: t,
+                meta: meta,
+                onOpen: onOpen,
+                draggable: canMove(t),
+              ),
+            if (onAdd != null)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  key: ValueKey('week-add-${_dayOfTitle ?? 'none'}'),
+                  style: TextButton.styleFrom(
+                    foregroundColor: c.textMuted,
+                    visualDensity: VisualDensity.compact,
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                  ),
+                  onPressed: onAdd,
+                  icon: const Icon(Icons.add, size: 15),
+                  label: const Text('Add task'),
+                ),
+              ),
+          ],
         );
+        final box = AnimatedContainer(
+          duration: const Duration(milliseconds: 120),
+          padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
+          decoration: BoxDecoration(
+            color: muted
+                ? (hovering ? c.selectedBg : Colors.transparent)
+                : today
+                ? c.surface
+                : hovering
+                ? c.selectedBg
+                : c.chrome,
+            borderRadius: BorderRadius.circular(Dt.rLg),
+            border: muted
+                ? null
+                : Border.all(
+                    color: today ? c.text : c.borderSubtle,
+                    width: today ? 2 : 1,
+                  ),
+          ),
+          child: body,
+        );
+        return muted
+            ? DashedBorder(color: c.border, radius: Dt.rLg, child: box)
+            : box;
       },
     );
   }
@@ -636,96 +734,108 @@ class WeekCard extends StatelessWidget {
     final c = Clarity.of(theme);
     final t = task;
     final state = WeekState.of(t);
-    final small = theme.textTheme.bodySmall?.copyWith(
-      fontSize: 11.5,
-      color: c.textMuted,
-    );
     final student = TaskRefs.parse(t.reference).tracker.trim();
-    final bits = <Widget>[
-      if (t.urgency == TaskUrgency.urgent || t.urgency == TaskUrgency.high)
-        UrgencyIcon(t.urgency, labelled: false, size: 14),
+    final reason = t.blocker.trim();
+    final who = t.reviewerName.trim().isNotEmpty
+        ? t.reviewerName
+        : t.assignedByName;
+    final tags = <Widget>[
       if (overdue && t.dueDate != null)
-        Text(
-          'Was due ${DateFormat('EEE d').format(t.dueDate!)}',
-          style: small?.copyWith(color: c.negativeFg),
-        )
-      else if (t.isOpen && t.dueMinute != null)
-        Text('By ${dueTimeText(t.dueMinute!)}', style: small),
+        ToneTag(
+          'Overdue · was ${DateFormat('EEE d').format(t.dueDate!)}',
+          tone: Tone.red,
+        ),
+      if (state == WeekState.waiting)
+        ToneTag(
+          reason.isEmpty ? 'Waiting' : 'Waiting on $reason',
+          tone: Tone.blue,
+        ),
+      if (state == WeekState.blocked)
+        ToneTag(
+          reason.isEmpty ? 'Blocked' : 'Blocked: $reason',
+          tone: Tone.red,
+        ),
+      if (state == WeekState.review)
+        ToneTag(
+          who.trim().isEmpty ? 'In review' : 'With ${_first(who)}',
+          tone: Tone.purple,
+        ),
+      if (state == WeekState.approved)
+        const ToneTag('Approved', tone: Tone.green),
+      if (t.isOpen && t.dueMinute != null)
+        ToneTag('By ${dueTimeText(t.dueMinute!)}'),
       if (t.checklist.isNotEmpty)
-        Text('${t.checkedCount}/${t.checklist.length}', style: small),
-      if (student.isNotEmpty)
-        ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 140),
-          child: Text(
-            student,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: small,
-          ),
+        ToneTag('${t.checkedCount}/${t.checklist.length} steps'),
+      if (student.isNotEmpty) ToneTag(student),
+      if (t.repeat != null)
+        ToneTag(
+          t.repeat == TaskRepeat.weekly ? 'Repeats weekly' : 'Repeats monthly',
         ),
       if (t.isAssigned && t.assignedBy != meta.myId)
-        Text('from ${_first(t.assignedByName)}', style: small),
+        ToneTag('From ${_first(t.assignedByName)}'),
     ];
+    final urgent =
+        t.urgency == TaskUrgency.urgent || t.urgency == TaskUrgency.high;
+    final done = state == WeekState.approved;
     return Padding(
-      padding: const EdgeInsets.only(bottom: 6),
+      padding: const EdgeInsets.only(bottom: 8),
       child: Material(
-        color: c.surfaceRaised,
-        elevation: lifted ? 6 : 0,
+        color: c.surface,
+        elevation: lifted ? 8 : 0,
+        shadowColor: Colors.black26,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(Dt.rSm),
-          side: BorderSide(color: c.borderSubtle),
+          borderRadius: BorderRadius.circular(Dt.rMd + 2),
+          side: BorderSide(
+            color: overdue
+                ? StateColors.blocked(theme).withValues(alpha: 0.6)
+                : lifted
+                ? StateColors.doing(theme)
+                : c.borderSubtle,
+            width: lifted ? 1.5 : 1,
+          ),
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           key: ValueKey('week-card-${t.id ?? t.description}'),
           onTap: () => onOpen(t),
-          child: IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 11, 12, 11),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Container(width: 3, color: state.color(c)),
-                Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(9, 8, 9, 8),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          t.description,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            fontWeight: FontWeight.w500,
-                            height: 1.25,
-                            decoration: state == WeekState.approved
-                                ? TextDecoration.lineThrough
-                                : null,
-                            color: state == WeekState.approved
-                                ? c.textMuted
-                                : c.text,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Wrap(
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          children: [
-                            Text(
-                              state.label,
-                              style: small?.copyWith(
-                                color: state.color(c),
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                            for (final b in bits) ...[
-                              Text(' · ', style: small),
-                              b,
-                            ],
-                          ],
-                        ),
-                      ],
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.only(top: 3),
+                      child: Tooltip(
+                        message: state.label,
+                        child: StateIcon(state.mark, size: 13),
+                      ),
                     ),
-                  ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        t.description,
+                        maxLines: 3,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          fontWeight: FontWeight.w500,
+                          height: 1.3,
+                          color: done ? c.textMuted : c.text,
+                        ),
+                      ),
+                    ),
+                    if (urgent) ...[
+                      const SizedBox(width: 6),
+                      UrgencyIcon(t.urgency, size: 15),
+                    ],
+                  ],
                 ),
+                if (tags.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Wrap(spacing: 6, runSpacing: 6, children: tags),
+                ],
               ],
             ),
           ),
@@ -784,33 +894,26 @@ class TodayReportBar extends StatelessWidget {
         : late
         ? 'late'
         : 'not sent yet';
-    Widget chip(String text, Color dot) => Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-      decoration: BoxDecoration(
-        color: c.surface,
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: c.borderSubtle),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            width: 7,
-            height: 7,
-            decoration: BoxDecoration(color: dot, shape: BoxShape.circle),
+    Widget chip(String text, Tone tone) {
+      final colors = toneColors(tone, theme);
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
+        decoration: BoxDecoration(
+          color: colors.bg,
+          borderRadius: BorderRadius.circular(999),
+        ),
+        child: Text(
+          text,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: theme.textTheme.labelLarge?.copyWith(
+            color: colors.fg,
+            fontWeight: FontWeight.w600,
           ),
-          const SizedBox(width: 6),
-          Flexible(
-            child: Text(
-              text,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.labelMedium,
-            ),
-          ),
-        ],
-      ),
-    );
+        ),
+      );
+    }
+
     final info = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
@@ -839,13 +942,14 @@ class TodayReportBar extends StatelessWidget {
       spacing: 8,
       runSpacing: 6,
       children: [
-        chip('${doneToday.length} done', WeekState.review.color(c)),
-        chip('$doing in progress', WeekState.doing.color(c)),
-        if (stuck > 0) chip('$stuck blocked', WeekState.blocked.color(c)),
+        chip('${doneToday.length} done', Tone.green),
+        chip('$doing in progress', Tone.blue),
+        if (stuck > 0) chip('$stuck blocked', Tone.red),
       ],
     );
     final send = FilledButton(
       key: const ValueKey('today-report-send'),
+      style: inkButton(theme, big: true),
       onPressed: onSend,
       child: const Row(
         mainAxisSize: MainAxisSize.min,
@@ -864,10 +968,10 @@ class TodayReportBar extends StatelessWidget {
     );
     return Container(
       key: const ValueKey('today-report'),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
       decoration: BoxDecoration(
-        color: c.chrome,
-        borderRadius: BorderRadius.circular(Dt.rMd),
+        color: c.surface,
+        borderRadius: BorderRadius.circular(Dt.rLg),
         border: Border.all(color: c.borderSubtle),
       ),
       child: LayoutBuilder(
@@ -896,8 +1000,8 @@ class TodayReportBar extends StatelessWidget {
   }
 }
 
-/// My week on a phone: a strip of days with dots, then the chosen day's
-/// tasks (and, today, what's overdue and not scheduled).
+/// My week on a phone: a strip of the week's days, today's report, then
+/// the chosen day's tasks (and, today, what's overdue and not scheduled).
 class PhoneWeek extends StatefulWidget {
   const PhoneWeek({
     super.key,
@@ -905,6 +1009,7 @@ class PhoneWeek extends StatefulWidget {
     required this.tasks,
     required this.sent,
     required this.onOpen,
+    this.report,
   });
 
   final ReportsMeta meta;
@@ -912,14 +1017,15 @@ class PhoneWeek extends StatefulWidget {
   final List<ActivityReport> sent;
   final void Function(ActivityReport) onOpen;
 
+  /// Today's report, under the strip.
+  final Widget? report;
+
   @override
   State<PhoneWeek> createState() => _PhoneWeekState();
 }
 
 class _PhoneWeekState extends State<PhoneWeek> {
-  late DateTime _day = widget.meta.today.weekday >= DateTime.saturday
-      ? _add(mondayOf(widget.meta.today), 7)
-      : widget.meta.today;
+  late DateTime _day = widget.meta.today;
 
   @override
   Widget build(BuildContext context) {
@@ -927,7 +1033,7 @@ class _PhoneWeekState extends State<PhoneWeek> {
     final c = Clarity.of(theme);
     final today = widget.meta.today;
     final monday = mondayOf(_day);
-    final days = [for (var i = 0; i < 5; i++) _add(monday, i)];
+    final days = [for (var i = 0; i < 7; i++) _add(monday, i)];
     final all = [
       ...widget.tasks,
       ...widget.sent.where((t) => t.review != ReviewState.approved),
@@ -949,77 +1055,177 @@ class _PhoneWeekState extends State<PhoneWeek> {
               if (t.dueDate == null) t,
           ]
         : const <ActivityReport>[];
-    Widget section(String label, List<ActivityReport> list, {Color? color}) =>
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: const EdgeInsets.only(top: 14, bottom: 8),
-              child: Text(
-                label,
-                style: microLabel(theme, color: color ?? c.textMuted),
-              ),
+    Widget section(
+      String label,
+      List<ActivityReport> list, {
+      bool late = false,
+    }) => Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(top: 18, bottom: 6),
+          child: Text(
+            label,
+            style: theme.textTheme.titleSmall?.copyWith(
+              fontWeight: FontWeight.w600,
+              color: late ? StateColors.blocked(theme) : c.textSecondary,
             ),
-            for (final t in list)
-              WeekCard(
-                task: t,
-                meta: widget.meta,
-                onOpen: widget.onOpen,
-                overdue: color != null,
-              ),
-          ],
-        );
+          ),
+        ),
+        Divider(height: 1, color: c.borderSubtle),
+        for (final t in list)
+          _PhoneRow(
+            task: t,
+            meta: widget.meta,
+            overdue: late,
+            onOpen: widget.onOpen,
+          ),
+      ],
+    );
     final dayTasks = on(_day);
+    final n = dayTasks.length;
     return Column(
       key: const ValueKey('phone-week'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Row(
-          children: [
-            IconButton(
-              key: const ValueKey('phone-week-prev'),
-              tooltip: 'Week before',
-              visualDensity: VisualDensity.compact,
-              onPressed: () => setState(() => _day = _add(monday, -7)),
-              icon: const Icon(Icons.chevron_left, size: 20),
-            ),
-            for (final d in days)
-              Expanded(
-                child: _StripDay(
-                  day: d,
-                  selected: d == _day,
-                  today: d == today,
-                  dot: on(d).isNotEmpty,
-                  onTap: () => setState(() => _day = d),
+        GestureDetector(
+          behavior: HitTestBehavior.translucent,
+          // Swipe for the week before or after.
+          onHorizontalDragEnd: (d) {
+            final v = d.primaryVelocity ?? 0;
+            if (v.abs() < 200) return;
+            setState(() => _day = _add(_day, v < 0 ? 7 : -7));
+          },
+          child: Row(
+            children: [
+              for (final d in days)
+                Expanded(
+                  child: _StripDay(
+                    day: d,
+                    selected: d == _day,
+                    today: d == today,
+                    dots: on(d).length.clamp(0, 3),
+                    onTap: () => setState(() => _day = d),
+                  ),
                 ),
-              ),
-            IconButton(
-              key: const ValueKey('phone-week-next'),
-              tooltip: 'Week after',
-              visualDensity: VisualDensity.compact,
-              onPressed: () => setState(() => _day = _add(monday, 7)),
-              icon: const Icon(Icons.chevron_right, size: 20),
-            ),
-          ],
+            ],
+          ),
         ),
-        if (overdue.isNotEmpty)
-          section('OVERDUE', overdue, color: c.negativeFg),
+        if (widget.report != null) ...[
+          const SizedBox(height: 16),
+          widget.report!,
+        ],
         section(
-          isToday
-              ? 'TODAY'
-              : DateFormat('EEEE d MMMM').format(_day).toUpperCase(),
+          '${DateFormat('EEEE d').format(_day)} · '
+          '${n == 0 ? 'nothing due' : '$n task${n == 1 ? '' : 's'}'}',
           dayTasks,
         ),
-        if (dayTasks.isEmpty)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 8),
-            child: Text(
-              'Nothing due this day.',
-              style: theme.textTheme.bodySmall?.copyWith(color: c.textMuted),
-            ),
-          ),
-        if (loose.isNotEmpty) section('NOT SCHEDULED', loose),
+        if (overdue.isNotEmpty)
+          section('Overdue · ${overdue.length}', overdue, late: true),
+        if (loose.isNotEmpty) section('Not scheduled · ${loose.length}', loose),
       ],
+    );
+  }
+}
+
+/// A task as a row in the phone's list.
+class _PhoneRow extends StatelessWidget {
+  const _PhoneRow({
+    required this.task,
+    required this.meta,
+    required this.onOpen,
+    this.overdue = false,
+  });
+
+  final ActivityReport task;
+  final ReportsMeta meta;
+  final void Function(ActivityReport) onOpen;
+  final bool overdue;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final c = Clarity.of(theme);
+    final t = task;
+    final state = WeekState.of(t);
+    final student = TaskRefs.parse(t.reference).tracker.trim();
+    final reason = t.blocker.trim();
+    final who = t.reviewerName.trim().isNotEmpty
+        ? t.reviewerName.trim().split(' ').first
+        : '';
+    final (String? line, Color? color) = overdue && t.dueDate != null
+        ? (
+            'Was due ${DateFormat('EEE d MMM').format(t.dueDate!)}',
+            StateColors.blocked(theme),
+          )
+        : state == WeekState.review
+        ? (
+            who.isEmpty ? 'In review' : 'With $who for review',
+            StateColors.review(theme),
+          )
+        : state == WeekState.blocked
+        ? (
+            reason.isEmpty ? 'Blocked' : 'Blocked: $reason',
+            StateColors.blocked(theme),
+          )
+        : state == WeekState.waiting
+        ? (
+            reason.isEmpty ? 'Waiting' : 'Waiting on $reason',
+            StateColors.doing(theme),
+          )
+        : t.checklist.isNotEmpty
+        ? ('${t.checkedCount} of ${t.checklist.length} steps', null)
+        : student.isNotEmpty
+        ? (student, null)
+        : (null, null);
+    return InkWell(
+      key: ValueKey('week-card-${t.id ?? t.description}'),
+      onTap: () => onOpen(t),
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        decoration: BoxDecoration(
+          border: Border(bottom: BorderSide(color: c.borderSubtle)),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.only(top: 3),
+              child: StateIcon(state.mark, size: 15),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    t.description,
+                    style: theme.textTheme.bodyLarge?.copyWith(
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                  if (line != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 2),
+                      child: Text(
+                        line,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: color ?? c.textMuted,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            if (t.urgency == TaskUrgency.urgent ||
+                t.urgency == TaskUrgency.high)
+              Padding(
+                padding: const EdgeInsets.only(left: 8, top: 2),
+                child: UrgencyIcon(t.urgency, size: 16),
+              ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -1029,45 +1235,49 @@ class _StripDay extends StatelessWidget {
     required this.day,
     required this.selected,
     required this.today,
-    required this.dot,
+    required this.dots,
     required this.onTap,
   });
 
   final DateTime day;
   final bool selected;
   final bool today;
-  final bool dot;
+  final int dots;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final c = Clarity.of(theme);
-    final fg = selected ? c.onAccent : c.text;
+    final fg = selected ? c.surface : c.text;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 2),
       child: Material(
-        color: selected ? c.accent : Colors.transparent,
+        color: selected ? c.text : Colors.transparent,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(Dt.rMd),
+          borderRadius: BorderRadius.circular(Dt.rLg),
           side: BorderSide(
-            color: today && !selected ? c.borderStrong : Colors.transparent,
+            color: today && !selected ? Dt.brandGold : Colors.transparent,
+            width: 1.5,
           ),
         ),
         child: InkWell(
           key: ValueKey('phone-day-${dateKey(day)}'),
-          borderRadius: BorderRadius.circular(Dt.rMd),
+          borderRadius: BorderRadius.circular(Dt.rLg),
           onTap: onTap,
           child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 8),
+            padding: const EdgeInsets.symmetric(vertical: 9),
             child: Column(
               children: [
                 Text(
                   DateFormat('EEE').format(day),
-                  style: theme.textTheme.labelSmall?.copyWith(
+                  maxLines: 1,
+                  overflow: TextOverflow.clip,
+                  style: theme.textTheme.labelMedium?.copyWith(
                     color: selected ? fg : c.textMuted,
                   ),
                 ),
+                const SizedBox(height: 2),
                 Text(
                   '${day.day}',
                   style: theme.textTheme.titleMedium?.copyWith(
@@ -1075,15 +1285,23 @@ class _StripDay extends StatelessWidget {
                     color: fg,
                   ),
                 ),
-                const SizedBox(height: 3),
-                Container(
-                  width: 5,
+                const SizedBox(height: 4),
+                SizedBox(
                   height: 5,
-                  decoration: BoxDecoration(
-                    color: dot
-                        ? (selected ? c.onAccent : c.seriesNew)
-                        : Colors.transparent,
-                    shape: BoxShape.circle,
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      for (var i = 0; i < dots; i++)
+                        Container(
+                          width: 4,
+                          height: 4,
+                          margin: const EdgeInsets.symmetric(horizontal: 1),
+                          decoration: BoxDecoration(
+                            color: selected ? c.surface : c.textMuted,
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                    ],
                   ),
                 ),
               ],

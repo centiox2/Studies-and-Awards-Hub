@@ -5,7 +5,8 @@ import 'package:intl/intl.dart';
 import '../../design/app_theme.dart';
 import '../../services/daily_reports_service.dart';
 import '../../state/app_state.dart';
-import 'week_view.dart' show mondayOf;
+import 'report_style.dart';
+import 'week_view.dart' show clockText, mondayOf;
 
 DateTime _add(DateTime d, int n) => DateTime(d.year, d.month, d.day + n);
 
@@ -104,19 +105,15 @@ class _ReportInsightsState extends ConsumerState<ReportInsights> {
       runSpacing: 8,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
-        SegmentedButton<InsightPeriod>(
+        SoftSegments<InsightPeriod>(
           key: const ValueKey('insights-period'),
-          showSelectedIcon: false,
-          style: SegmentedButton.styleFrom(
-            visualDensity: VisualDensity.compact,
-          ),
-          segments: const [
-            ButtonSegment(value: InsightPeriod.week, label: Text('Week')),
-            ButtonSegment(value: InsightPeriod.month, label: Text('Month')),
+          options: const [
+            (InsightPeriod.week, 'Week', null),
+            (InsightPeriod.month, 'Month', null),
           ],
-          selected: {_period},
-          onSelectionChanged: (v) => _go(() {
-            _period = v.single;
+          selected: _period,
+          onChanged: (v) => _go(() {
+            _period = v;
             _shift = 0;
           }),
         ),
@@ -187,16 +184,39 @@ class _ReportInsightsState extends ConsumerState<ReportInsights> {
     }
 
     final share = days.onTimeShare;
+    final span = _period == InsightPeriod.month ? 'month' : 'week';
+    final current = _shift == 0;
     final kpis = [
-      ('insights-sent', 'Reports sent', '${days.sent}'),
+      (
+        'insights-sent',
+        'Reports sent',
+        '${days.sent}',
+        'Daily reports this $span${current ? ' so far' : ''}',
+      ),
       (
         'insights-on-time',
         'On time',
         share == null ? '–' : '${(share * 100).round()}%',
+        'Sent before ${clockText(days.deadlineMinute)}',
       ),
-      ('insights-approved', 'Approved', '${days.approved}'),
-      ('insights-returned', 'Returned', '${days.returned}'),
-      ('insights-missed', 'Missed days', '${days.missed}'),
+      (
+        'insights-approved',
+        'Approved',
+        '${days.approved}',
+        'Accepted by a reviewer',
+      ),
+      (
+        'insights-returned',
+        'Returned',
+        '${days.returned}',
+        'Sent back with a note',
+      ),
+      (
+        'insights-missed',
+        'Missed days',
+        '${days.missed}',
+        'A working day with no report',
+      ),
     ];
 
     return Column(
@@ -217,10 +237,15 @@ class _ReportInsightsState extends ConsumerState<ReportInsights> {
               spacing: 12,
               runSpacing: 12,
               children: [
-                for (final (key, label, value) in kpis)
+                for (final (key, label, value, note) in kpis)
                   SizedBox(
                     width: w,
-                    child: _Kpi(key: ValueKey(key), label: label, value: value),
+                    child: _Kpi(
+                      key: ValueKey(key),
+                      label: label,
+                      value: value,
+                      note: note,
+                    ),
                   ),
               ],
             );
@@ -231,7 +256,8 @@ class _ReportInsightsState extends ConsumerState<ReportInsights> {
           builder: (context, box) {
             final calendar = _Panel(
               title: 'Who reported each day',
-              hint:
+              trailing: const _Legend(),
+              footer:
                   'Click a day to see who reported, who was late and who '
                   'missed it.',
               child: _Calendar(
@@ -291,32 +317,50 @@ class _ReportInsightsState extends ConsumerState<ReportInsights> {
 }
 
 class _Kpi extends StatelessWidget {
-  const _Kpi({super.key, required this.label, required this.value});
+  const _Kpi({
+    super.key,
+    required this.label,
+    required this.value,
+    required this.note,
+  });
 
   final String label;
   final String value;
+  final String note;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final c = Clarity.of(theme);
     return Container(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 18),
       decoration: BoxDecoration(
         color: c.surface,
-        borderRadius: BorderRadius.circular(Dt.rMd),
+        borderRadius: BorderRadius.circular(Dt.rLg),
         border: Border.all(color: c.borderSubtle),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(label.toUpperCase(), style: microLabel(theme)),
-          const SizedBox(height: 6),
+          Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.bodyMedium?.copyWith(color: c.textSecondary),
+          ),
+          const SizedBox(height: 4),
           Text(
             value,
-            style: theme.textTheme.headlineSmall?.copyWith(
-              fontWeight: FontWeight.w700,
+            style: theme.textTheme.headlineMedium?.copyWith(
+              fontWeight: FontWeight.w800,
+              fontSize: 32,
+              letterSpacing: -0.5,
             ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            note,
+            style: theme.textTheme.bodySmall?.copyWith(color: c.textMuted),
           ),
         ],
       ),
@@ -324,11 +368,77 @@ class _Kpi extends StatelessWidget {
   }
 }
 
+/// Fewer ▢▢▢▢ All: what the calendar's shades mean.
+class _Legend extends StatelessWidget {
+  const _Legend();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final c = Clarity.of(theme);
+    final small = theme.textTheme.bodySmall?.copyWith(color: c.textMuted);
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text('Fewer', style: small),
+        const SizedBox(width: 6),
+        for (final r in const [0.2, 0.6, 0.85, 1.0]) ...[
+          Container(
+            width: 14,
+            height: 14,
+            decoration: BoxDecoration(
+              color: _shade(theme, r).$1,
+              borderRadius: BorderRadius.circular(3),
+            ),
+          ),
+          const SizedBox(width: 3),
+        ],
+        const SizedBox(width: 3),
+        Text('All', style: small),
+      ],
+    );
+  }
+}
+
+/// A day's background and text colour for the share who reported.
+(Color, Color) _shade(ThemeData theme, double ratio) {
+  final dark = theme.brightness == Brightness.dark;
+  final c = Clarity.of(theme);
+  if (ratio >= 1) {
+    return (
+      dark ? const Color(0xFF16803D) : const Color(0xFF16A34A),
+      Colors.white,
+    );
+  }
+  if (ratio >= 0.85) {
+    return (
+      dark ? const Color(0xFF1F6B3A) : const Color(0xFF86EFAC),
+      dark ? Colors.white : const Color(0xFF14532D),
+    );
+  }
+  if (ratio >= 0.6) {
+    return (
+      dark ? const Color(0xFF173D27) : const Color(0xFFDCFCE7),
+      dark ? const Color(0xFF86EFAC) : const Color(0xFF166534),
+    );
+  }
+  return (
+    dark ? const Color(0xFF3A1B1E) : const Color(0xFFFDE8E8),
+    dark ? const Color(0xFFFFB4B4) : c.text,
+  );
+}
+
 class _Panel extends StatelessWidget {
-  const _Panel({required this.title, required this.child, this.hint});
+  const _Panel({
+    required this.title,
+    required this.child,
+    this.trailing,
+    this.footer,
+  });
 
   final String title;
-  final String? hint;
+  final Widget? trailing;
+  final String? footer;
   final Widget child;
 
   @override
@@ -336,31 +446,40 @@ class _Panel extends StatelessWidget {
     final theme = Theme.of(context);
     final c = Clarity.of(theme);
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
       decoration: BoxDecoration(
         color: c.surface,
-        borderRadius: BorderRadius.circular(Dt.rMd),
+        borderRadius: BorderRadius.circular(Dt.rLg),
         border: Border.all(color: c.borderSubtle),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            title,
-            style: theme.textTheme.titleSmall?.copyWith(
-              fontWeight: FontWeight.w700,
-            ),
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 12,
+            runSpacing: 6,
+            children: [
+              Text(
+                title,
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              ?trailing,
+            ],
           ),
-          if (hint != null)
+          const SizedBox(height: 14),
+          child,
+          if (footer != null)
             Padding(
-              padding: const EdgeInsets.only(top: 2),
+              padding: const EdgeInsets.only(top: 12),
               child: Text(
-                hint!,
+                footer!,
                 style: theme.textTheme.bodySmall?.copyWith(color: c.textMuted),
               ),
             ),
-          const SizedBox(height: 12),
-          child,
         ],
       ),
     );
@@ -394,52 +513,51 @@ class _Calendar extends StatelessWidget {
       weeks.add([for (var i = 0; i < 5; i++) _add(m, i)]);
     }
     Widget cell(DateTime d) {
-      if (d.isBefore(from) || d.isAfter(to)) return const SizedBox(height: 58);
+      final outside = d.isBefore(from) || d.isAfter(to);
       final future = d.isAfter(today);
       final n = days.countOn(d);
-      final ratio = n.expected == 0 ? null : n.reported / n.expected;
-      final bg = future || ratio == null
-          ? c.chrome
-          : Color.lerp(c.surface, c.positiveFg, 0.12 + 0.5 * ratio)!;
-      final strong = ratio != null && ratio > 0.6 && !future;
-      final fg = strong ? Colors.white : c.text;
+      final isToday = d == today;
+      final ratio = n.expected == 0 || outside ? null : n.reported / n.expected;
+      final (shadeBg, shadeFg) = ratio == null || future || isToday
+          ? (c.chrome, c.text)
+          : _shade(theme, ratio);
+      final bg = isToday ? c.surface : shadeBg;
+      final fg = outside || future ? c.textMuted : shadeFg;
       final selected = picked == d;
       return Padding(
-        padding: const EdgeInsets.all(3),
+        padding: const EdgeInsets.all(4),
         child: Material(
-          color: bg,
+          color: outside ? c.chrome.withValues(alpha: 0.5) : bg,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(Dt.rSm),
+            borderRadius: BorderRadius.circular(Dt.rMd),
             side: BorderSide(
-              color: selected
-                  ? c.accent
-                  : d == today
-                  ? c.borderStrong
-                  : Colors.transparent,
-              width: selected ? 2 : 1,
+              color: selected || isToday ? c.text : Colors.transparent,
+              width: 2,
             ),
           ),
           child: InkWell(
-            key: ValueKey('insights-day-${dateKey(d)}'),
-            borderRadius: BorderRadius.circular(Dt.rSm),
-            onTap: future || n.expected == 0 ? null : () => onPick(d),
+            key: outside ? null : ValueKey('insights-day-${dateKey(d)}'),
+            borderRadius: BorderRadius.circular(Dt.rMd),
+            onTap: outside || future || n.expected == 0
+                ? null
+                : () => onPick(d),
             child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 52),
+              constraints: const BoxConstraints(minHeight: 78),
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                padding: const EdgeInsets.fromLTRB(12, 10, 10, 10),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
                       '${d.day}',
-                      style: theme.textTheme.labelMedium?.copyWith(
+                      style: theme.textTheme.titleSmall?.copyWith(
                         fontWeight: FontWeight.w700,
-                        color: future ? c.textMuted : fg,
+                        color: fg,
                       ),
                     ),
-                    const SizedBox(height: 4),
-                    if (!future && n.expected > 0)
+                    const SizedBox(height: 18),
+                    if (!outside && !future && n.expected > 0)
                       Text(
                         d == today
                             ? '${n.reported} of ${n.expected} so far'
@@ -447,10 +565,8 @@ class _Calendar extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: theme.textTheme.bodySmall?.copyWith(
-                          fontSize: 11.5,
-                          color: strong
-                              ? Colors.white.withValues(alpha: 0.9)
-                              : c.textSecondary,
+                          fontSize: 12.5,
+                          color: fg,
                         ),
                       ),
                   ],
@@ -471,8 +587,13 @@ class _Calendar extends StatelessWidget {
             for (final w in const ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'])
               Expanded(
                 child: Padding(
-                  padding: const EdgeInsets.only(left: 6, bottom: 4),
-                  child: Text(w, style: microLabel(theme)),
+                  padding: const EdgeInsets.only(left: 6, bottom: 6),
+                  child: Text(
+                    w,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: c.textSecondary,
+                    ),
+                  ),
                 ),
               ),
           ],
@@ -623,20 +744,25 @@ class _DepartmentBars extends StatelessWidget {
                     ),
                     Text(
                       '${(100 * e.value.onTime / e.value.expected).round()}%',
-                      style: theme.textTheme.labelLarge?.copyWith(
-                        fontWeight: FontWeight.w700,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: c.textSecondary,
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 4),
+                const SizedBox(height: 6),
                 ClipRRect(
                   borderRadius: BorderRadius.circular(4),
                   child: LinearProgressIndicator(
                     value: e.value.onTime / e.value.expected,
-                    minHeight: 8,
+                    minHeight: 6,
                     backgroundColor: c.track,
-                    color: c.positiveFg,
+                    // Green from 90%, grey from 80%, orange below.
+                    color: switch (e.value.onTime / e.value.expected) {
+                      >= 0.9 => StateColors.approved(theme),
+                      >= 0.8 => c.textMuted,
+                      _ => const Color(0xFFEA580C),
+                    },
                   ),
                 ),
                 const SizedBox(height: 2),

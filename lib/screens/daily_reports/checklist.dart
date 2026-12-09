@@ -130,10 +130,8 @@ class _ChecklistEditorState extends State<ChecklistEditor> {
     final add = widget.canAdd ?? widget.enabled;
     final change = widget.canChange ?? widget.enabled;
     final heading = theme.textTheme.titleSmall?.copyWith(
-      fontSize: widget.compactHeader ? 12 : 14,
+      fontSize: widget.compactHeader ? 15 : 14,
       fontWeight: FontWeight.w700,
-      letterSpacing: widget.compactHeader ? .4 : null,
-      color: widget.compactHeader ? c.textMuted : null,
     );
     return Column(
       key: const ValueKey('checklist'),
@@ -141,18 +139,14 @@ class _ChecklistEditorState extends State<ChecklistEditor> {
       children: [
         Row(
           children: [
-            Text(
-              widget.compactHeader ? 'CHECKLIST' : 'Checklist',
-              style: heading,
-            ),
+            Text('Checklist', style: heading),
             if (total > 0) ...[
               const SizedBox(width: 8),
               Text(
                 '$done of $total',
                 key: const ValueKey('checklist-count'),
-                style: theme.textTheme.bodySmall?.copyWith(
+                style: theme.textTheme.bodyMedium?.copyWith(
                   color: done == total ? c.positiveFg : c.textMuted,
-                  fontWeight: FontWeight.w600,
                 ),
               ),
             ],
@@ -301,6 +295,10 @@ class _ChecklistEditorState extends State<ChecklistEditor> {
                 key: ValueKey('checklist-tick-${item.id}'),
                 value: item.done,
                 onChanged: tick ? (_) => _toggle(item) : null,
+                // Ticked: a green box, grey when it can't be changed.
+                activeColor: theme.brightness == Brightness.dark
+                    ? const Color(0xFF22A355)
+                    : const Color(0xFF15803D),
                 visualDensity: VisualDensity.compact,
                 materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
               ),
