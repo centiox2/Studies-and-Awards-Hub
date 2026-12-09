@@ -87,6 +87,17 @@ Deno.test("students to follow up", () => {
   );
 });
 
+Deno.test("the morning summary", () => {
+  assertEquals(
+    wording(note("digest", {
+      body: "2 due today · 1 overdue · 3 unread",
+      task: null,
+      actor_name: null,
+    })),
+    { title: "Your morning summary", body: "2 due today · 1 overdue · 3 unread" },
+  );
+});
+
 Deno.test("one message per phone, tagged and in the app's channel", () => {
   const out = messages([note("assigned")]);
   assertEquals(out.map((m) => m.token), ["phone-a", "phone-b"]);

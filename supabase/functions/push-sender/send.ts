@@ -52,6 +52,9 @@ export function wording(n: Waiting): { title: string; body: string } {
       };
     case "reminder":
       return { title: "Daily report reminder", body };
+    case "digest":
+      // "2 due today · 1 overdue · 3 unread"
+      return { title: "Your morning summary", body };
     case "follow_up":
       // "Wanjiru Kamau, Brian Otieno and 3 more have had no dated note…"
       return { title: "Students to follow up", body };
