@@ -7,7 +7,7 @@ import 'package:flutter/foundation.dart'
 /// pubspec.yaml (a test checks), so Settings, the "What's new" window and
 /// the installers all say the same.
 abstract final class AppInfo {
-  static const version = '3.9.0';
+  static const version = '3.10.0';
 
   /// Show "What's new" after an update (the real app only; tests leave it
   /// off so it never covers the screen under test).
@@ -39,6 +39,14 @@ abstract final class AppInfo {
 
   /// Newest first.
   static const releases = <Release>[
+    Release('3.10.0', 'December 2026', [
+      'My day on your Android home screen: your overdue tasks and today’s, then the next ones. Tap one to open it, or add a task or to-do straight from there.',
+      'Changes made without internet wait on your device: comments, checklist ticks, snoozes, pins and student updates are sent once you’re back online. Anything the server refuses is shown so you can retry or discard it.',
+      'Daily reports dialogs match the page’s look, and Wrap up shows each count’s full name.',
+      'An approved task says who approved it (or management), and its locked details say why. Helpers can’t be changed once a task is sent.',
+      'On a phone: a file’s name reads across its preview, the task’s label isn’t cut short, and Select puts its actions in a tidy row.',
+      'Narrow week columns keep words whole, and Team has room for Remind on today’s column.',
+    ]),
     Release('3.9.0', 'December 2026', [
       'Every task is reviewed: by its reviewer, or by management (any director or admin) when nobody is set. You can’t make yourself the reviewer.',
       'Assign a task, for everyone: beside New task on My week, and the main button on Team. The For me button is gone.',
