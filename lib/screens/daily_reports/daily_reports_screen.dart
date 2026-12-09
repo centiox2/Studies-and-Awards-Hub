@@ -20,6 +20,9 @@ import '../../widgets/kept_pages.dart';
 import 'bulk_bar.dart';
 import 'report_editor.dart';
 import 'report_ui.dart';
+import 'insights.dart';
+import 'team_people.dart';
+import 'week_view.dart';
 import 'side_panel.dart';
 import 'task_board.dart';
 import 'task_detail.dart';
@@ -52,6 +55,9 @@ const double _panelFrom = 1200;
 
 class _DailyReportsScreenState extends ConsumerState<DailyReportsScreen> {
   _Tab? _tab;
+
+  /// The page's scroll: back to the top on another tab.
+  final _scroll = ScrollController();
   final _search = TextEditingController();
   final _searchFocus = FocusNode(debugLabel: 'task search');
 
@@ -117,6 +123,7 @@ class _DailyReportsScreenState extends ConsumerState<DailyReportsScreen> {
   @override
   void dispose() {
     _live?.cancel();
+    _scroll.dispose();
     _search.dispose();
     _searchFocus.dispose();
     _newTask.dispose();
@@ -216,15 +223,14 @@ class _DailyReportsScreenState extends ConsumerState<DailyReportsScreen> {
       builder: (context, viewport) {
         final phone = viewport.maxWidth < 600;
         final waiting = badge?.toReview ?? 0;
-        // The team board, with how much is waiting for this person.
-        final team = phone ? 'Team' : 'Team board';
+        // Team, with how much is waiting for this person.
+        const team = 'Team';
         final tabs = <(_Tab, String)>[
-          (_Tab.mine, phone ? 'Mine' : 'My board'),
+          (_Tab.mine, 'My week'),
           if (meta.reviews || meta.seesOthers)
             (_Tab.team, waiting == 0 ? team : '$team ($waiting)'),
-          // Who has reported, the figures and the exports: a page of
-          // their own, so the board is only the board.
-          if (meta.seesOthers) (_Tab.reporting, 'Reporting'),
+          // How reporting went, the figures and the exports.
+          if (meta.seesOthers) (_Tab.reporting, 'Insights'),
         ];
         var tab = _tab ?? _firstTab(meta);
         if (!tabs.any((t) => t.$1 == tab)) tab = _Tab.mine;
@@ -235,7 +241,12 @@ class _DailyReportsScreenState extends ConsumerState<DailyReportsScreen> {
         );
         // Beside your own board when there's room; the team board needs
         // the width for its four columns.
-        final withPanel = !phone && frame >= _panelFrom && tab == _Tab.mine;
+        // The week needs the whole width for its days.
+        final withPanel =
+            !phone &&
+            frame >= _panelFrom &&
+            tab == _Tab.mine &&
+            ref.watch(myWeekLayoutProvider) == MyWeekLayout.board;
         final showSearch = _searchOpen || _query.isNotEmpty;
         final searchField = TextField(
           key: const ValueKey('task-search'),
@@ -281,6 +292,7 @@ class _DailyReportsScreenState extends ConsumerState<DailyReportsScreen> {
         return RefreshIndicator(
           onRefresh: () => ref.read(reportStartProvider.notifier).refresh(),
           child: SingleChildScrollView(
+            controller: _scroll,
             physics: const AlwaysScrollableScrollPhysics(),
             padding: EdgeInsets.fromLTRB(pad, 4, pad, 48),
             // Full width under the page title, as on the app's other pages.
@@ -295,7 +307,10 @@ class _DailyReportsScreenState extends ConsumerState<DailyReportsScreen> {
                     selected: tab,
                     trailing: tools,
                     segmentedWithTrailing: true,
-                    onChanged: (v) => setState(() => _tab = v),
+                    onChanged: (v) {
+                      setState(() => _tab = v);
+                      if (_scroll.hasClients) _scroll.jumpTo(0);
+                    },
                   ),
                   if (showSearch) ...[const SizedBox(height: 12), searchField],
                   const SizedBox(height: 20),
@@ -324,14 +339,30 @@ class _DailyReportsScreenState extends ConsumerState<DailyReportsScreen> {
                               phone: phone,
                               newTask: _newTask,
                             ),
-                            // One page for both, so the filters, the figures
-                            // and the period carry over between them.
-                            _Tab.team || _Tab.reporting => _TeamBoard(
+                            _Tab.team => _TeamPage(
                               meta: meta,
                               phone: phone,
-                              reporting: tab == _Tab.reporting,
-                              onShowBoard: () =>
-                                  setState(() => _tab = _Tab.team),
+                              toReview: waiting,
+                            ),
+                            _Tab.reporting => Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                ReportInsights(meta: meta),
+                                const SizedBox(height: 28),
+                                Text(
+                                  'Figures and exports',
+                                  style: Theme.of(context).textTheme.titleMedium
+                                      ?.copyWith(fontWeight: FontWeight.w700),
+                                ),
+                                const SizedBox(height: 12),
+                                _TeamBoard(
+                                  meta: meta,
+                                  phone: phone,
+                                  reporting: true,
+                                  onShowBoard: () =>
+                                      setState(() => _tab = _Tab.team),
+                                ),
+                              ],
                             ),
                           },
                   ),
@@ -341,6 +372,70 @@ class _DailyReportsScreenState extends ConsumerState<DailyReportsScreen> {
           ),
         );
       },
+    );
+  }
+}
+
+/// Team: who has reported (People) or the team's tasks (Tasks).
+class _TeamPage extends ConsumerWidget {
+  const _TeamPage({
+    required this.meta,
+    required this.phone,
+    required this.toReview,
+  });
+
+  final ReportsMeta meta;
+  final bool phone;
+  final int toReview;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final layout = ref.watch(teamLayoutProvider);
+    void show(TeamLayout v) => ref.read(teamLayoutProvider.notifier).set(v);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Align(
+          alignment: Alignment.centerLeft,
+          child: SegmentedButton<TeamLayout>(
+            key: const ValueKey('team-switch'),
+            showSelectedIcon: false,
+            style: SegmentedButton.styleFrom(
+              visualDensity: VisualDensity.compact,
+            ),
+            segments: [
+              const ButtonSegment(
+                value: TeamLayout.people,
+                icon: Icon(Icons.groups_outlined, size: 18),
+                label: Text('People'),
+              ),
+              ButtonSegment(
+                value: TeamLayout.tasks,
+                icon: const Icon(Icons.view_kanban_outlined, size: 18),
+                label: Text(
+                  toReview == 0 ? 'Tasks' : 'Tasks · $toReview to review',
+                ),
+              ),
+            ],
+            selected: {layout},
+            onSelectionChanged: (v) => show(v.single),
+          ),
+        ),
+        const SizedBox(height: 16),
+        switch (layout) {
+          TeamLayout.people => TeamPeople(
+            meta: meta,
+            toReview: toReview,
+            onReview: () => show(TeamLayout.tasks),
+          ),
+          TeamLayout.tasks => _TeamBoard(
+            meta: meta,
+            phone: phone,
+            reporting: false,
+            onShowBoard: () {},
+          ),
+        },
+      ],
     );
   }
 }
@@ -666,12 +761,13 @@ class _MyBoardState extends ConsumerState<_MyBoard> {
     if (mounted) _more('');
   }
 
-  Future<void> _more(String typed) async {
+  Future<void> _more(String typed, {DateTime? due}) async {
     final actions = TaskActions(context, ref);
     final saved = await showReportEditor(
       context,
       meta: meta,
       title: typed.isEmpty ? null : typed,
+      due: due,
     );
     if (saved != null && mounted) {
       final o = (task: saved, queued: saved.pending);
@@ -737,6 +833,44 @@ class _MyBoardState extends ConsumerState<_MyBoard> {
           if (s.review == ReviewState.approved && recent(s)) s,
       ],
     };
+  }
+
+  /// Whether [t] can be dragged to another day.
+  bool _canReschedule(ActivityReport t) =>
+      t.isOpen && t.isSaved && !t.pending && TaskRights.of(t, meta).changeDue;
+
+  /// Dropped on another day of the week: due that day (or not scheduled).
+  Future<void> _reschedule(ActivityReport t, DateTime? day) async {
+    if (!_canReschedule(t)) {
+      _snack(
+        context,
+        t.isAssigned
+            ? 'Only ${t.assignedByName} can change when it’s due. Open it to '
+                  'ask for more time.'
+            : 'This task can’t be moved now.',
+      );
+      return;
+    }
+    try {
+      await ref
+          .read(reportOutboxProvider.notifier)
+          .save(
+            t.copyWith(
+              dueDate: day,
+              dueMinute: day == null ? null : t.dueMinute,
+            ),
+          );
+      if (mounted) {
+        _snack(
+          context,
+          day == null
+              ? 'Not scheduled'
+              : 'Due ${DateFormat('EEE d MMM').format(day)}',
+        );
+      }
+    } catch (e) {
+      if (mounted) _snack(context, describeReportError(e));
+    }
   }
 
   Future<void> _takeBack(ActivityReport t) async {
@@ -986,21 +1120,47 @@ class _MyBoardState extends ConsumerState<_MyBoard> {
     ];
     // A slim bar over the board: a word on who's expected to report, then
     // Wrap up my day and New task at the far end.
+    final layout = ref.watch(myWeekLayoutProvider);
+    final byWeek = layout == MyWeekLayout.week;
     final buttons = Wrap(
       alignment: WrapAlignment.end,
+      crossAxisAlignment: WrapCrossAlignment.center,
       spacing: 8,
       runSpacing: 8,
       children: [
-        Tooltip(
-          message: 'Choose several tasks',
-          child: OutlinedButton.icon(
-            key: const ValueKey('board-select-mode'),
-            onPressed: () => setState(() => _chosen = {}),
-            icon: const Icon(Icons.checklist_rtl, size: 18),
-            label: const Text('Select'),
+        SegmentedButton<MyWeekLayout>(
+          key: const ValueKey('layout-switch'),
+          showSelectedIcon: false,
+          style: SegmentedButton.styleFrom(
+            visualDensity: VisualDensity.compact,
           ),
+          segments: const [
+            ButtonSegment(
+              value: MyWeekLayout.week,
+              icon: Icon(Icons.calendar_view_week_outlined, size: 18),
+              label: Text('Week'),
+            ),
+            ButtonSegment(
+              value: MyWeekLayout.board,
+              icon: Icon(Icons.view_kanban_outlined, size: 18),
+              label: Text('Board'),
+            ),
+          ],
+          selected: {layout},
+          onSelectionChanged: (v) =>
+              ref.read(myWeekLayoutProvider.notifier).set(v.single),
         ),
-        if (wrappable.isNotEmpty)
+        if (!byWeek)
+          Tooltip(
+            message: 'Choose several tasks',
+            child: OutlinedButton.icon(
+              key: const ValueKey('board-select-mode'),
+              onPressed: () => setState(() => _chosen = {}),
+              icon: const Icon(Icons.checklist_rtl, size: 18),
+              label: const Text('Select'),
+            ),
+          ),
+        if (wrappable.isNotEmpty && !byWeek)
           OutlinedButton.icon(
             key: const ValueKey('wrap-up'),
             onPressed: () => _wrapUp(wrappable),
@@ -1065,26 +1225,54 @@ class _MyBoardState extends ConsumerState<_MyBoard> {
                 ),
         ),
         const SizedBox(height: 16),
-        TaskBoard(
-          key: const ValueKey('task-board'),
-          columns: columns,
-          meta: meta,
-          snoozed: _snoozed,
-          onSnooze: _snooze,
-          onReorder: _reorder,
-          selected: chosen,
-          onSelect: _toggle,
-          onOpen: (t) => _openTask(context, ref, meta, t),
-          onMove: _move,
-          onAdd: () => _more(''),
-          onTakeBack: _takeBack,
-          onStatus: _setStatus,
-          onDone: _done,
-          onPin: _pin,
-          canDelete: (t) =>
-              canDeleteTask(meta, t, admin: ref.read(isAdminProvider)),
-          onDelete: _delete,
-        ),
+        if (byWeek) ...[
+          if (widget.phone)
+            PhoneWeek(
+              meta: meta,
+              tasks: widget.start.tasks,
+              sent: widget.start.submissions,
+              onOpen: (t) => _openTask(context, ref, meta, t),
+            )
+          else
+            WeekView(
+              meta: meta,
+              tasks: widget.start.tasks,
+              sent: widget.start.submissions,
+              onOpen: (t) => _openTask(context, ref, meta, t),
+              onAdd: (day) => _more('', due: day),
+              onMove: _reschedule,
+              canMove: _canReschedule,
+            ),
+          if (meta.myDepartmentId != null) ...[
+            const SizedBox(height: 16),
+            TodayReportBar(
+              meta: meta,
+              tasks: widget.start.tasks,
+              sent: widget.start.submissions,
+              onSend: wrappable.isEmpty ? null : () => _wrapUp(wrappable),
+            ),
+          ],
+        ] else
+          TaskBoard(
+            key: const ValueKey('task-board'),
+            columns: columns,
+            meta: meta,
+            snoozed: _snoozed,
+            onSnooze: _snooze,
+            onReorder: _reorder,
+            selected: chosen,
+            onSelect: _toggle,
+            onOpen: (t) => _openTask(context, ref, meta, t),
+            onMove: _move,
+            onAdd: () => _more(''),
+            onTakeBack: _takeBack,
+            onStatus: _setStatus,
+            onDone: _done,
+            onPin: _pin,
+            canDelete: (t) =>
+                canDeleteTask(meta, t, admin: ref.read(isAdminProvider)),
+            onDelete: _delete,
+          ),
       ],
     );
   }

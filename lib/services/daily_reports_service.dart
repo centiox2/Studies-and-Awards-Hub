@@ -1032,6 +1032,82 @@ class ReportChoicesNotifier extends Notifier<ReportChoices> {
   }
 }
 
+/// How My week is shown on this device: the week by day, or the board by
+/// status.
+enum MyWeekLayout { week, board }
+
+final myWeekLayoutProvider =
+    NotifierProvider<MyWeekLayoutNotifier, MyWeekLayout>(
+      MyWeekLayoutNotifier.new,
+    );
+
+class MyWeekLayoutNotifier extends Notifier<MyWeekLayout> {
+  static const key = 'daily_reports_layout';
+  bool _chosen = false;
+
+  @override
+  MyWeekLayout build() {
+    unawaited(_load());
+    return MyWeekLayout.week;
+  }
+
+  Future<void> _load() async {
+    try {
+      final v = (await SharedPreferences.getInstance()).getString(key);
+      if (!_chosen && v == MyWeekLayout.board.name) state = MyWeekLayout.board;
+    } catch (e, s) {
+      AppDiagnosticLog.noteHandled('My week layout not read', e, s);
+    }
+  }
+
+  Future<void> set(MyWeekLayout v) async {
+    _chosen = true;
+    state = v;
+    try {
+      await (await SharedPreferences.getInstance()).setString(key, v.name);
+    } catch (e, s) {
+      AppDiagnosticLog.noteHandled('My week layout not kept', e, s);
+    }
+  }
+}
+
+/// What Team shows on this device: who has reported, or the tasks.
+enum TeamLayout { people, tasks }
+
+final teamLayoutProvider = NotifierProvider<TeamLayoutNotifier, TeamLayout>(
+  TeamLayoutNotifier.new,
+);
+
+class TeamLayoutNotifier extends Notifier<TeamLayout> {
+  static const key = 'daily_reports_team_layout';
+  bool _chosen = false;
+
+  @override
+  TeamLayout build() {
+    unawaited(_load());
+    return TeamLayout.people;
+  }
+
+  Future<void> _load() async {
+    try {
+      final v = (await SharedPreferences.getInstance()).getString(key);
+      if (!_chosen && v == TeamLayout.tasks.name) state = TeamLayout.tasks;
+    } catch (e, s) {
+      AppDiagnosticLog.noteHandled('Team layout not read', e, s);
+    }
+  }
+
+  Future<void> set(TeamLayout v) async {
+    _chosen = true;
+    state = v;
+    try {
+      await (await SharedPreferences.getInstance()).setString(key, v.name);
+    } catch (e, s) {
+      AppDiagnosticLog.noteHandled('Team layout not kept', e, s);
+    }
+  }
+}
+
 // ----------------------------------------------------------- Requests ---
 
 /// Asks the Daily reports page to put the cursor somewhere: the quick line

@@ -386,22 +386,24 @@ class _QuickSearchDialogState extends ConsumerState<_QuickSearchDialog> {
           _Result(
             group: 'Commands',
             icon: Icons.view_kanban_outlined,
-            title: 'My board',
+            title: 'My week',
             run: (_, ref) =>
                 ref.read(appActionsProvider).selectTab(AppTab.dailyReports),
           ),
-          'my board tasks daily reports',
+          'my week board tasks daily reports',
         ),
         if (meta?.seesOthers ?? false) ...[
           (
             _Result(
               group: 'Commands',
               icon: Icons.groups_outlined,
-              title: 'Team board',
-              subtitle: 'Your team’s work, and what waits for your review',
+              title: 'Team',
+              subtitle:
+                  'Who has reported, your team’s work, and what waits '
+                  'for your review',
               run: (_, ref) => toReports(ref, ReportFocus.team),
             ),
-            'team board review approve',
+            'team board people review approve',
           ),
           (
             _Result(

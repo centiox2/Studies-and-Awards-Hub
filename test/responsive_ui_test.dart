@@ -77,8 +77,10 @@ void main() {
     (AppTab.aiSummary, 'ai-detailed-report', []),
     (AppTab.settings, 'settings-help', ['Help']),
     (AppTab.dailyReports, 'daily-board', []),
-    (AppTab.dailyReports, 'daily-team-board', ['Team board']),
-    (AppTab.dailyReports, 'daily-reporting', ['Reporting']),
+    (AppTab.dailyReports, 'daily-board-view', ['Board']),
+    (AppTab.dailyReports, 'daily-team-board', ['Team']),
+    (AppTab.dailyReports, 'daily-team-tasks', ['Team', 'Tasks']),
+    (AppTab.dailyReports, 'daily-reporting', ['Insights']),
     (AppTab.dailyReports, 'task-form-dialog', ['New task']),
     (
       AppTab.dailyReports,
@@ -240,7 +242,6 @@ void main() {
         for (var label in steps) {
           if (name == 'students-table' && size.width < 600) break;
           if (label == 'All' && size.width >= 600) label = 'All transactions';
-          if (label == 'Team board' && size.width < 600) label = 'Team';
           final target = label == 'menu'
               ? (find.byKey(const ValueKey('sidebar-expand')).evaluate().isEmpty
                     ? find.text('More')
