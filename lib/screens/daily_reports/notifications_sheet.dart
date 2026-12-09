@@ -6,7 +6,9 @@ import '../../services/daily_reports_service.dart';
 import '../../services/students_service.dart'
     show StudentsFocus, studentsFocusProvider;
 import '../../state/app_state.dart';
+import '../../state/mobile_navigation.dart';
 import 'report_editor.dart';
+import 'report_style.dart';
 import 'report_ui.dart';
 import 'task_detail.dart';
 import '../../widgets/mentions.dart';
@@ -121,8 +123,8 @@ Future<void> showReportNotifications(BuildContext context, WidgetRef ref) {
           padding: const EdgeInsets.fromLTRB(16, 64, 24, 16),
           child: ConstrainedBox(
             constraints: BoxConstraints(
-              maxWidth: 400,
-              maxHeight: (size.height - 120).clamp(240, 560),
+              maxWidth: 440,
+              maxHeight: (size.height - 120).clamp(280, 640),
             ),
             child: const _Notifications(sheet: false),
           ),
@@ -149,6 +151,44 @@ Future<ActivityReport?> notificationTask(
   return found.where((t) => t.id == id).firstOrNull;
 }
 
+/// Which notifications the centre shows.
+enum NotificationFilter { all, unread, mentions, tasks, students }
+
+bool notificationShown(ReportNotification n, NotificationFilter f) =>
+    switch (f) {
+      NotificationFilter.all => true,
+      NotificationFilter.unread => !n.read,
+      NotificationFilter.mentions => n.kind == NotificationKind.mention,
+      NotificationFilter.tasks => n.reportId != null,
+      NotificationFilter.students => n.kind == NotificationKind.followUp,
+    };
+
+/// "Today", "Yesterday" or "Earlier", by the day it came (on this device).
+String notificationGroup(DateTime at, DateTime now) {
+  final day = DateTime(at.year, at.month, at.day);
+  final today = DateTime(now.year, now.month, now.day);
+  final days = today.difference(day).inDays;
+  return days <= 0
+      ? 'Today'
+      : days == 1
+      ? 'Yesterday'
+      : 'Earlier';
+}
+
+/// A kind's colour in the list.
+Tone notificationTone(NotificationKind k) => switch (k) {
+  NotificationKind.returned ||
+  NotificationKind.blocked ||
+  NotificationKind.overdue => Tone.red,
+  NotificationKind.approved => Tone.green,
+  NotificationKind.submitted => Tone.purple,
+  NotificationKind.mention || NotificationKind.comment => Tone.blue,
+  NotificationKind.dueToday ||
+  NotificationKind.reminder ||
+  NotificationKind.digest => Tone.amber,
+  _ => Tone.neutral,
+};
+
 class _Notifications extends ConsumerStatefulWidget {
   const _Notifications({required this.sheet});
   final bool sheet;
@@ -160,6 +200,7 @@ class _Notifications extends ConsumerStatefulWidget {
 class _NotificationsState extends ConsumerState<_Notifications> {
   List<ReportNotification>? _items;
   Object? _error;
+  var _filter = NotificationFilter.all;
 
   @override
   void initState() {
@@ -246,6 +287,12 @@ class _NotificationsState extends ConsumerState<_Notifications> {
     }
   }
 
+  void _settings() {
+    final appActions = ref.read(appActionsProvider);
+    Navigator.of(context).pop();
+    appActions.selectTab(AppTab.settings);
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -253,6 +300,41 @@ class _NotificationsState extends ConsumerState<_Notifications> {
     final muted = theme.textTheme.bodySmall?.copyWith(color: c.textMuted);
     final items = _items;
     final unread = items?.where((n) => !n.read).length ?? 0;
+    final students = ref
+        .watch(availableAppTabsProvider)
+        .contains(AppTab.students);
+    final shown = [
+      for (final n in items ?? const <ReportNotification>[])
+        if (notificationShown(n, _filter)) n,
+    ];
+    final now = DateTime.now();
+    final rows = <Widget>[];
+    String? group;
+    for (final n in shown) {
+      final g = notificationGroup(n.createdAt, now);
+      if (g != group) {
+        group = g;
+        rows.add(
+          Padding(
+            padding: EdgeInsets.fromLTRB(4, rows.isEmpty ? 2 : 14, 4, 6),
+            child: Text(
+              g.toUpperCase(),
+              style: theme.textTheme.labelSmall?.copyWith(
+                color: c.textMuted,
+                fontWeight: FontWeight.w700,
+                letterSpacing: .8,
+              ),
+            ),
+          ),
+        );
+      }
+      rows.add(
+        Padding(
+          padding: const EdgeInsets.only(bottom: 6),
+          child: _item(theme, c, n),
+        ),
+      );
+    }
     final list = items == null
         ? Center(
             child: Padding(
@@ -262,23 +344,39 @@ class _NotificationsState extends ConsumerState<_Notifications> {
                   : Text(describeReportError(_error!), style: muted),
             ),
           )
-        : items.isEmpty
+        : shown.isEmpty
         ? Padding(
-            padding: const EdgeInsets.all(24),
-            child: Text(
-              'No notifications yet. You’ll hear here when someone assigns '
-              'you a task, reviews your work or comments, and when something '
-              'is due.',
-              textAlign: TextAlign.center,
-              style: muted,
+            padding: const EdgeInsets.fromLTRB(24, 28, 24, 32),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  items.isEmpty
+                      ? Icons.notifications_none
+                      : Icons.done_all_rounded,
+                  size: 28,
+                  color: c.textMuted,
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  items.isEmpty
+                      ? 'No notifications yet. You’ll hear here when someone '
+                            'assigns you a task, reviews your work or '
+                            'comments, and when something is due.'
+                      : _filter == NotificationFilter.unread
+                      ? 'You’re all caught up.'
+                      : 'Nothing here among your latest notifications.',
+                  textAlign: TextAlign.center,
+                  style: muted,
+                ),
+              ],
             ),
           )
-        : ListView.separated(
+        : ListView(
+            key: const ValueKey('notifications-scroll'),
             shrinkWrap: !widget.sheet,
-            padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-            itemCount: items.length,
-            separatorBuilder: (_, _) => const SizedBox(height: 6),
-            itemBuilder: (context, i) => _item(theme, c, items[i]),
+            padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
+            children: rows,
           );
     final body = Column(
       key: const ValueKey('notifications-list'),
@@ -286,24 +384,36 @@ class _NotificationsState extends ConsumerState<_Notifications> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 12, 10),
+          padding: const EdgeInsets.fromLTRB(16, 12, 8, 8),
           child: Row(
             children: [
-              Expanded(
+              Flexible(
                 child: Text(
                   'Notifications',
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    fontSize: 15,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.w700,
                   ),
                 ),
               ),
+              if (unread > 0) ...[
+                const SizedBox(width: 8),
+                ToneTag('$unread new', tone: Tone.red),
+              ],
+              const Spacer(),
               if (unread > 0)
-                OutlinedButton(
+                IconButton(
                   key: const ValueKey('notifications-read-all'),
+                  tooltip: 'Mark all read',
                   onPressed: () => _markRead(),
-                  child: const Text('Mark all read'),
+                  icon: const Icon(Icons.done_all_rounded, size: 19),
                 ),
+              IconButton(
+                key: const ValueKey('notifications-settings'),
+                tooltip: 'Notification settings',
+                onPressed: _settings,
+                icon: const Icon(Icons.tune_rounded, size: 18),
+              ),
               IconButton(
                 key: const ValueKey('notifications-close'),
                 tooltip: 'Close',
@@ -313,38 +423,111 @@ class _NotificationsState extends ConsumerState<_Notifications> {
             ],
           ),
         ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 0, 8, 10),
+          child: Row(
+            children: [
+              Expanded(
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: SoftSegments<NotificationFilter>(
+                    options: [
+                      (
+                        NotificationFilter.all,
+                        'All',
+                        const ValueKey('notifications-filter-all'),
+                      ),
+                      (
+                        NotificationFilter.unread,
+                        unread > 0 ? 'Unread $unread' : 'Unread',
+                        const ValueKey('notifications-filter-unread'),
+                      ),
+                      (
+                        NotificationFilter.mentions,
+                        'Mentions',
+                        const ValueKey('notifications-filter-mentions'),
+                      ),
+                      (
+                        NotificationFilter.tasks,
+                        'Tasks',
+                        const ValueKey('notifications-filter-tasks'),
+                      ),
+                      if (students)
+                        (
+                          NotificationFilter.students,
+                          'Students',
+                          const ValueKey('notifications-filter-students'),
+                        ),
+                    ],
+                    selected: _filter,
+                    onChanged: (f) => setState(() => _filter = f),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        Divider(height: 1, color: c.borderSubtle),
+        const SizedBox(height: 8),
         if (widget.sheet) Expanded(child: list) else Flexible(child: list),
       ],
     );
     if (widget.sheet) return body;
-    return Material(
-      color: c.surface,
-      shape: RoundedRectangleBorder(
-        side: BorderSide(color: c.border),
-        borderRadius: BorderRadius.circular(Dt.rMd),
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(Dt.rLg),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(
+              alpha: theme.brightness == Brightness.dark ? .4 : .1,
+            ),
+            blurRadius: 28,
+            offset: const Offset(0, 10),
+          ),
+        ],
       ),
-      clipBehavior: Clip.antiAlias,
-      child: body,
+      child: Material(
+        color: c.surface,
+        shape: RoundedRectangleBorder(
+          side: BorderSide(color: c.border),
+          borderRadius: BorderRadius.circular(Dt.rLg),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: body,
+      ),
     );
   }
 
   Widget _item(ThemeData theme, Clarity c, ReportNotification n) {
-    final red = negativeTag(theme);
+    final tone = toneColors(notificationTone(n.kind), theme);
+    final accent = c.accent;
     return Material(
-      color: n.read ? c.surface : red.bg,
+      color: n.read ? c.surface : accent.withValues(alpha: .06),
       shape: RoundedRectangleBorder(
-        side: BorderSide(color: c.border),
-        borderRadius: BorderRadius.circular(Dt.rSm),
+        side: BorderSide(
+          color: n.read ? c.borderSubtle : accent.withValues(alpha: .22),
+        ),
+        borderRadius: BorderRadius.circular(Dt.rMd),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         key: ValueKey('notification-${n.id}'),
         onTap: () => _open(n),
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+          padding: const EdgeInsets.fromLTRB(12, 12, 6, 12),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              Container(
+                width: 32,
+                height: 32,
+                decoration: BoxDecoration(
+                  color: tone.bg,
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(n.kind.icon, size: 16, color: tone.fg),
+              ),
+              const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -352,39 +535,52 @@ class _NotificationsState extends ConsumerState<_Notifications> {
                     Text(
                       n.title,
                       style: theme.textTheme.bodyMedium?.copyWith(
-                        fontSize: 13,
-                        fontWeight: n.read ? FontWeight.w500 : FontWeight.w600,
+                        fontWeight: n.read ? FontWeight.w500 : FontWeight.w700,
                       ),
                     ),
-                    if (n.detail.isNotEmpty)
+                    if (n.detail.isNotEmpty) ...[
+                      const SizedBox(height: 2),
                       MentionText(
                         n.detail,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.bodySmall,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: c.textSecondary,
+                        ),
                       ),
-                    const SizedBox(height: 2),
+                    ],
+                    const SizedBox(height: 4),
                     Text(
                       taskStamp(n.createdAt),
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: c.textMuted,
+                        fontSize: 11.5,
                       ),
                     ),
                   ],
                 ),
               ),
               if (!n.read)
-                Padding(
-                  padding: const EdgeInsets.only(left: 8, top: 2),
-                  child: Text(
-                    'NEW',
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      color: red.fg,
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
+                IconButton(
+                  key: ValueKey('notification-read-${n.id}'),
+                  tooltip: 'Mark read',
+                  visualDensity: VisualDensity.compact,
+                  onPressed: () => _markRead([n.id]),
+                  icon: Semantics(
+                    label: 'Unread',
+                    child: Container(
+                      key: ValueKey('unread-${n.id}'),
+                      width: 9,
+                      height: 9,
+                      decoration: BoxDecoration(
+                        color: accent,
+                        shape: BoxShape.circle,
+                      ),
                     ),
                   ),
-                ),
+                )
+              else
+                const SizedBox(width: 8),
             ],
           ),
         ),

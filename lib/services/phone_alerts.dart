@@ -1,32 +1,44 @@
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/daily_report.dart';
+import '../models/notify_settings.dart';
 import 'phone_alerts_stub.dart'
     if (dart.library.io) 'phone_alerts_io.dart'
     as impl;
 import 'todo_service.dart';
 
-/// Which Daily reports notifications pop up on a device: a task given to
-/// you or returned, an @mention, and a reminder to send today's report.
-const alertKinds = {
-  NotificationKind.assigned,
-  NotificationKind.returned,
-  NotificationKind.mention,
-  NotificationKind.reminder,
+/// Which Daily reports notifications pop up on a device (the same as the
+/// server's instant ones): a task given to you or returned, an @mention, a
+/// task past its due time, a reminder, students to follow up and the
+/// morning summary.
+final alertKinds = {
+  for (final k in NotificationKind.values)
+    if (popUpKinds.contains(k.code)) k,
 };
 
 /// The notifications to show from [items], the newest list from online,
 /// given the newest one shown before ([last]; null the first time on a
 /// device, when nothing is shown so old ones don't all pop up at once).
-/// More than three come as one.
+/// More than three come as one. With the person's [settings]: only the
+/// kinds they let pop up, and nothing in their quiet hours (those wait
+/// under the bell).
 List<({int id, String title, String body})> alertsToShow(
   List<ReportNotification> items,
-  int? last,
-) {
+  int? last, {
+  NotifySettings? settings,
+  DateTime? now,
+}) {
   if (last == null) return const [];
+  if (settings != null && settings.quietAt(now ?? DateTime.now())) {
+    return const [];
+  }
   final fresh = [
     for (final n in items)
-      if (n.id > last && !n.read && alertKinds.contains(n.kind)) n,
+      if (n.id > last &&
+          !n.read &&
+          alertKinds.contains(n.kind) &&
+          (settings?.popsUp(n.kind.code) ?? true))
+        n,
   ];
   if (fresh.length > 3) {
     return [
@@ -164,6 +176,8 @@ Future<void> backgroundCheck({
   required Future<String?> Function() account,
   required Future<Object?> Function(String token) fetch,
   required Future<void> Function(int id, String title, String body) show,
+  Future<Object?> Function(String token)? fetchSettings,
+  DateTime? now,
   Future<int?> Function(String username) lastShown = PhoneAlerts.lastShown,
   Future<void> Function(String username, int id) setLastShown =
       PhoneAlerts.setLastShown,
@@ -173,8 +187,18 @@ Future<void> backgroundCheck({
   final split = kept?.indexOf('\n') ?? -1;
   if (kept == null || split <= 0) return;
   final username = kept.substring(0, split);
-  final rows = await fetch(kept.substring(split + 1));
+  final token = kept.substring(split + 1);
+  final rows = await fetch(token);
   if (rows is! List) return;
+  // Which kinds may pop up, and quiet hours (an older online database:
+  // everything as before).
+  NotifySettings? settings;
+  try {
+    final json = await fetchSettings?.call(token);
+    if (json is Map) {
+      settings = NotifySettings.fromJson(json.cast<String, Object?>());
+    }
+  } catch (_) {}
   final items = [
     for (final row in rows)
       if (row is Map) ReportNotification.fromJson(row.cast<String, Object?>()),
@@ -182,7 +206,7 @@ Future<void> backgroundCheck({
   final last = await lastShown(username);
   final newest = newestId(items);
   if (newest > (last ?? 0)) await setLastShown(username, newest);
-  for (final alert in alertsToShow(items, last)) {
+  for (final alert in alertsToShow(items, last, settings: settings, now: now)) {
     await show(alert.id, alert.title, alert.body);
   }
 }
