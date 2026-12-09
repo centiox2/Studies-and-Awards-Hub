@@ -905,10 +905,14 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
             const SizedBox(width: 12),
             Icon(saving.$3, size: 14, color: saving.$2),
             const SizedBox(width: 4),
-            Text(
-              saving.$1,
-              key: const ValueKey('detail-saved'),
-              style: small?.copyWith(color: saving.$2),
+            Flexible(
+              child: Text(
+                saving.$1,
+                key: const ValueKey('detail-saved'),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: small?.copyWith(color: saving.$2),
+              ),
             ),
           ],
           const Spacer(),

@@ -423,11 +423,12 @@ class _Calendar extends StatelessWidget {
             key: ValueKey('insights-day-${dateKey(d)}'),
             borderRadius: BorderRadius.circular(Dt.rSm),
             onTap: future || n.expected == 0 ? null : () => onPick(d),
-            child: SizedBox(
-              height: 52,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 52),
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
                 child: Column(
+                  mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
@@ -437,7 +438,7 @@ class _Calendar extends StatelessWidget {
                         color: future ? c.textMuted : fg,
                       ),
                     ),
-                    const Spacer(),
+                    const SizedBox(height: 4),
                     if (!future && n.expected > 0)
                       Text(
                         d == today
