@@ -7,7 +7,7 @@ import 'package:flutter/foundation.dart'
 /// pubspec.yaml (a test checks), so Settings, the "What's new" window and
 /// the installers all say the same.
 abstract final class AppInfo {
-  static const version = '3.6.0';
+  static const version = '3.7.0';
 
   /// Show "What's new" after an update (the real app only; tests leave it
   /// off so it never covers the screen under test).
@@ -39,6 +39,18 @@ abstract final class AppInfo {
 
   /// Newest first.
   static const releases = <Release>[
+    Release('3.7.0', 'December 2026', [
+      'Daily reports, redesigned: My week, Team and Insights.',
+      'My week shows your week by day: what isn’t scheduled, then Monday to Friday with today outlined. Drag a card to another day to change when it’s due. Switch to Board for the columns by status; the choice is kept on this device.',
+      'Today’s report sits under the week: when it’s due, who it goes to, what’s done, in progress and blocked, and Review and send.',
+      'New task: pick the day from tiles that say how busy each day is, set the status, urgency, who it’s for and the student from chips, and keep the window open with Create another.',
+      'The task opens as a panel that saves as you type. Each person sees what they may do: whoever gave the task sets its title, due date and urgency; whoever does it sets the status and ticks the steps, and can ask for more time; the reviewer approves or returns it.',
+      'Each task has a reviewer: whoever gave it, else the head of the department. With nobody to review it, marking it done finishes it.',
+      'Sent for review, a task is locked; you can take it back until the reviewer opens it. Approved is final, and only the reviewer can reopen it.',
+      'Team › People: who has reported today (remind those who haven’t in one tap), how yesterday went, and each person’s week. Team › Tasks is the team board.',
+      'Insights: the month or week at a glance, with reports sent, on time, approved, returned and missed days, a calendar of who reported each day (click a day for the names) and on time by department. The figures and exports are below it.',
+      'On a phone, My week is a strip of days with the chosen day’s tasks, what’s overdue and what isn’t scheduled.',
+    ]),
     Release('3.6.0', 'December 2026', [
       'Overview: choose which cards show and put them in your order (Customise). The headline numbers at the top can be hidden too.',
       'A new My day card: your tasks due today with their times, what’s overdue, and your to-dos.',
