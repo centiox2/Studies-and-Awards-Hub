@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -7,13 +9,56 @@ import 'package:client_tracker/database/database.dart';
 import 'package:client_tracker/repositories/application_repository.dart';
 import 'package:client_tracker/screens/quick_search/quick_search_dialog.dart'
     show viewedAgo;
+import 'package:client_tracker/screens/settings/navigation_section.dart'
+    show NavigationEditor;
 import 'package:client_tracker/services/app_links.dart';
+import 'package:client_tracker/state/mobile_navigation.dart';
 import 'package:client_tracker/state/app_state.dart';
+import 'package:client_tracker/widgets/detail_pane.dart';
 
 import 'test_helpers.dart';
 
 /// Batch E: sahub:// links, Recently viewed and search.
 void main() {
+  // Review screenshots (UI_REVIEW_CAPTURE=1 … --update-goldens).
+  final capture = Platform.environment['UI_REVIEW_CAPTURE'] == '1';
+  Future<void> shot(String name) async {
+    if (!capture) return;
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('../tool/shots/review/$name.png'),
+    );
+  }
+
+  setUpAll(() async {
+    if (!capture) return;
+    final inter = FontLoader('Inter');
+    for (final weight in [400, 500, 600, 700]) {
+      inter.addFont(rootBundle.load('assets/fonts/Inter-$weight.ttf'));
+    }
+    await inter.load();
+    final root =
+        Platform.environment['FLUTTER_ROOT'] ??
+        File(Platform.resolvedExecutable)
+            .parent
+            .parent
+            .parent
+            .parent
+            .parent
+            .path;
+    await (FontLoader('MaterialIcons')..addFont(
+          Future.value(
+            ByteData.sublistView(
+              File(
+                '$root/bin/cache/artifacts/material_fonts/'
+                'MaterialIcons-Regular.otf',
+              ).readAsBytesSync(),
+            ),
+          ),
+        ))
+        .load();
+  });
+
   group('links', () {
     test('read and written back the same', () {
       for (final url in [
@@ -83,7 +128,8 @@ void main() {
       'Student name,RTO name,Country,Doc submit date,App submitted date,'
       'Offer letter received date,COE issue date,Status,Assignee,To do list\n'
       "Siobhan O'Brien,ECU,Australia,,,,,Statement building,Ellis,\n"
-      'Ben Otieno,AIBT,Australia,,,,,Awaiting offer letter,Devon,\n';
+      'Ben Otieno,AIBT,Australia,,,,,Awaiting offer letter,Devon,\n'
+      'Cara Mwangi,Kaplan,Australia,,,,,Awaiting offer letter,Devon,\n';
 
   Future<ProviderContainer> pumpApp(
     WidgetTester tester, {
@@ -243,5 +289,138 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('quick-search')), findsNothing);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('holding a bottom-bar button: that page’s quick actions, what '
+      'was opened there lately, and changing the bar', (tester) async {
+    ApplicationRepository(db).importCsv(csv);
+    final container = await pumpApp(tester, size: const Size(390, 844));
+    container.read(mobileNavigationProvider.notifier).save(const [
+      AppTab.home,
+      AppTab.applications,
+      AppTab.todo,
+      AppTab.week,
+    ]);
+    await tester.pumpAndSettle();
+    final bar = container.read(mobileBarTabsProvider);
+    expect(bar, contains(AppTab.applications));
+    // Something opened in Applications lately.
+    container
+        .read(recentlyViewedProvider.notifier)
+        .note(const AppLink(LinkKind.client, 'ben otieno'), 'Ben Otieno');
+
+    await tester.longPress(find.text(AppTab.applications.shortLabel).last);
+    await tester.pumpAndSettle();
+    final sheet = find.byKey(const ValueKey('bar-actions'));
+    expect(sheet, findsOneWidget);
+    expect(
+      find.descendant(of: sheet, matching: find.text('Applications')),
+      findsOneWidget,
+    );
+    await tester.tap(
+      find.byKey(const ValueKey('bar-recent-sahub://client/ben%20otieno')),
+    );
+    await tester.pumpAndSettle();
+    expect(sheet, findsNothing);
+    expect(find.text('AIBT'), findsWidgets);
+    await tester.tap(find.text('Close').last);
+    await tester.pumpAndSettle();
+
+    // A quick tap still just opens the page.
+    await tester.tap(find.text(bar.first.shortLabel).last);
+    await tester.pumpAndSettle();
+    expect(container.read(navTabProvider), bar.first);
+    expect(sheet, findsNothing);
+
+    // More: change the bar.
+    await tester.longPress(find.text('More').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Bottom bar'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('bar-action-edit')));
+    await tester.pumpAndSettle();
+    expect(find.byType(NavigationEditor), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  group('tablet', () {
+    setUp(() => TouchScreen.enabled = true);
+    tearDown(() => TouchScreen.enabled = false);
+
+    testWidgets('held sideways, a client opens beside the list, which stays '
+        'in use; everything is big enough for a finger', (tester) async {
+      ApplicationRepository(db).importCsv(csv);
+      final container = await pumpApp(tester, size: const Size(1400, 900));
+      container.read(navTabProvider.notifier).set(AppTab.applications);
+      await tester.pumpAndSettle();
+      await shot('tablet-applications');
+      await tester.tap(find.text('All applications').hitTestable().first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Ben Otieno').first);
+      await tester.pumpAndSettle();
+      final pane = find.byKey(const ValueKey('detail-pane'));
+      expect(pane, findsOneWidget);
+      expect(tester.getTopRight(pane).dx, 1400);
+      expect(container.read(detailPaneWidthProvider), greaterThan(400));
+      expect(
+        find.descendant(of: pane, matching: find.text('AIBT')),
+        findsWidgets,
+      );
+
+      await shot('tablet-pane');
+      // The list is still there to tap: the other client replaces it.
+      await tester.scrollUntilVisible(
+        find.text('Cara Mwangi'),
+        300,
+        scrollable: find
+            .ancestor(
+              of: find.text('By stage'),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
+      await tester.tap(find.text('Cara Mwangi').first);
+      await tester.pumpAndSettle();
+      expect(pane, findsOneWidget);
+      expect(
+        find.descendant(of: pane, matching: find.text('Kaplan')),
+        findsWidgets,
+      );
+      expect(
+        find.descendant(of: pane, matching: find.text('AIBT')),
+        findsNothing,
+      );
+
+      // Buttons are at least 44 points tall.
+      for (final b in tester.widgetList<ButtonStyleButton>(
+        find.descendant(
+          of: pane,
+          matching: find.byWidgetPredicate(
+            (w) => w is FilledButton || w is OutlinedButton || w is TextButton,
+          ),
+        ),
+      )) {
+        final size = tester.getSize(find.byWidget(b));
+        expect(size.height, greaterThanOrEqualTo(44), reason: '$b');
+      }
+
+      await tester.tap(find.descendant(of: pane, matching: find.text('Close')));
+      await tester.pumpAndSettle();
+      expect(pane, findsNothing);
+      expect(container.read(detailPaneWidthProvider), 0);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('upright, or on a phone, it is still a dialog', (tester) async {
+      ApplicationRepository(db).importCsv(csv);
+      final container = await pumpApp(tester, size: const Size(900, 1400));
+      container.read(navTabProvider.notifier).set(AppTab.applications);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('All applications').hitTestable().first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Ben Otieno').first);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('detail-pane')), findsNothing);
+      expect(find.byType(AlertDialog), findsOneWidget);
+    });
   });
 }

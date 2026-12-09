@@ -16,7 +16,7 @@ Future<void> showStaffProfile(BuildContext context, int staffId) {
       subtitle: 'Staff record',
     );
   }
-  return showAppDialog<void>(
+  return showDetails<void>(
     context: context,
     builder: (_) => _StaffProfileDialog(staffId: staffId),
   );

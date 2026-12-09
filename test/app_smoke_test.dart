@@ -325,7 +325,7 @@ void main() {
       'Home',
     ]) {
       if (const {'History', 'Staff', 'Settings'}.contains(screen)) {
-        await tester.tap(find.byTooltip('More pages'));
+        await tester.tap(find.text('More').last);
         await tester.pumpAndSettle();
       }
       await tester.tap(find.text(screen).last);

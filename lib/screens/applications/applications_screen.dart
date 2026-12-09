@@ -13,6 +13,7 @@ import '../../design/app_theme.dart';
 import '../../repositories/application_repository.dart';
 import '../../services/app_links.dart';
 import '../../widgets/copy_link_button.dart';
+import '../../widgets/detail_pane.dart';
 import '../../services/table_export.dart';
 import '../../services/airtable_sync_service.dart';
 import '../../services/file_delivery.dart';
@@ -1566,7 +1567,7 @@ Future<void> showApplicationDetails(
     ].join(' · '),
   );
   final history = ref.read(applicationRepositoryProvider).historyOf(a.key);
-  return showAppDialog<void>(
+  return showDetails<void>(
     context: context,
     builder: (context) {
       final theme = Theme.of(context);

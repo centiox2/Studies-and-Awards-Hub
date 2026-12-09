@@ -1,3 +1,4 @@
+import '../../widgets/detail_pane.dart';
 import '../../widgets/motion.dart';
 
 import 'package:flutter/material.dart';
@@ -35,7 +36,7 @@ Future<bool> showTodoEditor(
   TodoItem item, {
   bool isNew = false,
 }) async =>
-    await showAppDialog<bool>(
+    await showDetails<bool>(
       context: context,
       builder: (_) => TodoEditor(item: item, isNew: isNew),
     ) ??

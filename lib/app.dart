@@ -13,8 +13,10 @@ import 'screens/daily_reports/notifications_sheet.dart';
 import 'services/daily_reports_service.dart';
 import 'screens/dashboard/dashboard_screen.dart';
 import 'screens/history/history_screen.dart';
+import 'screens/bar_actions.dart';
 import 'screens/open_link.dart';
 import 'services/app_links.dart';
+import 'widgets/detail_pane.dart';
 import 'screens/quick_search/quick_search_dialog.dart';
 import 'screens/quick_search/shortcuts_dialog.dart';
 import 'screens/applications/applications_screen.dart';
@@ -75,13 +77,17 @@ class ClientTrackerApp extends ConsumerWidget {
       themeAnimationDuration: Duration.zero,
       // Text size (Settings or the account menu), on top of the computer's.
       builder: (context, child) {
-        if (scale == 1.0) return child!;
+        // Tablets: everything big enough for a finger.
+        final app = isTouchTablet(context)
+            ? Theme(data: touchTargets(Theme.of(context)), child: child!)
+            : child!;
+        if (scale == 1.0) return app;
         final mq = MediaQuery.of(context);
         return MediaQuery(
           data: mq.copyWith(
             textScaler: TextScaler.linear(mq.textScaler.scale(1) * scale),
           ),
-          child: child!,
+          child: app,
         );
       },
       // First sign in (personal accounts) or pick a profile (no online
@@ -775,7 +781,10 @@ class _HomeShellState extends ConsumerState<HomeShell> {
     final width = MediaQuery.sizeOf(context).width;
     final desktop = width >= 1050;
 
-    final content = Focus(
+    // A tablet held sideways: room on the right for the record open beside
+    // the list (widgets/detail_pane.dart).
+    final paneWidth = ref.watch(detailPaneWidthProvider);
+    final focused = Focus(
       focusNode: _focusNode,
       autofocus: true,
       onKeyEvent: (_, event) => _handleKey(event),
@@ -790,6 +799,22 @@ class _HomeShellState extends ConsumerState<HomeShell> {
         keepRunning: const {AppTab.week},
         paused: !ref.watch(appVisibleProvider),
         builder: _withHeader,
+      ),
+    );
+    final mq = MediaQuery.of(context);
+    // Always the same widgets (only their values change), so the pages
+    // keep their state when a pane opens.
+    final content = Padding(
+      padding: EdgeInsets.only(right: paneWidth),
+      // The page lays itself out for the room it has left.
+      child: MediaQuery(
+        data: mq.copyWith(
+          size: Size(
+            (mq.size.width - paneWidth).clamp(0, mq.size.width),
+            mq.size.height,
+          ),
+        ),
+        child: focused,
       ),
     );
 
@@ -822,51 +847,70 @@ class _HomeShellState extends ConsumerState<HomeShell> {
                     top: BorderSide(color: context.clarity.border),
                   ),
                 ),
-                child: NavigationBar(
-                  // A page under "More" lights up the More button.
-                  selectedIndex: barIndex >= 0 ? barIndex : barTabs.length,
-                  onDestinationSelected: (index) {
-                    if (index < barTabs.length) {
-                      ref.read(navTabProvider.notifier).set(barTabs[index]);
-                    } else {
-                      _showMore(
-                        moreTabs,
-                        tab,
-                        reportCount: reportCount,
-                        reportDue: reportDue,
+                // Hold a button: that page's quick actions (and changing
+                // the bar). The bar's own taps work as before.
+                child: LayoutBuilder(
+                  builder: (context, box) => GestureDetector(
+                    key: const ValueKey('bottom-bar-hold'),
+                    onLongPressStart: (d) {
+                      final count = barTabs.length + (useMore ? 1 : 0);
+                      final i = (d.localPosition.dx / (box.maxWidth / count))
+                          .floor()
+                          .clamp(0, count - 1);
+                      showBarActions(
+                        this.context,
+                        ref,
+                        i < barTabs.length ? barTabs[i] : null,
                       );
-                    }
-                  },
-                  destinations: [
-                    for (final item in barTabs)
-                      NavigationDestination(
-                        icon: item == AppTab.todo
-                            ? TodoNewBadge(child: Icon(item.icon))
-                            : _reportBadge(
-                                item == AppTab.dailyReports,
-                                reportCount,
-                                reportDue,
-                                Icon(item.icon),
-                              ),
-                        selectedIcon: Icon(item.icon),
-                        label: item.shortLabel,
-                        tooltip: item.label,
-                      ),
-                    if (useMore)
-                      NavigationDestination(
-                        icon: _reportBadge(
-                          moreTabs.contains(AppTab.dailyReports),
-                          reportCount,
-                          reportDue,
-                          moreTabs.contains(AppTab.todo)
-                              ? const TodoNewBadge(child: Icon(Icons.menu))
-                              : const Icon(Icons.menu),
-                        ),
-                        selectedIcon: const Icon(Icons.menu),
-                        label: 'More',
-                        tooltip: 'More pages',
-                      ),
-                  ],
+                    },
+                    child: NavigationBar(
+                      // A page under "More" lights up the More button.
+                      selectedIndex: barIndex >= 0 ? barIndex : barTabs.length,
+                      onDestinationSelected: (index) {
+                        if (index < barTabs.length) {
+                          ref.read(navTabProvider.notifier).set(barTabs[index]);
+                        } else {
+                          _showMore(
+                            moreTabs,
+                            tab,
+                            reportCount: reportCount,
+                            reportDue: reportDue,
+                          );
+                        }
+                      },
+                      destinations: [
+                        for (final item in barTabs)
+                          NavigationDestination(
+                            icon: item == AppTab.todo
+                                ? TodoNewBadge(child: Icon(item.icon))
+                                : _reportBadge(
+                                    item == AppTab.dailyReports,
+                                    reportCount,
+                                    reportDue,
+                                    Icon(item.icon),
+                                  ),
+                            selectedIcon: Icon(item.icon),
+                            label: item.shortLabel,
+                            // Holding opens quick actions, not a tooltip.
+                            tooltip: '',
+                          ),
+                        if (useMore)
+                          NavigationDestination(
+                            icon: _reportBadge(
+                              moreTabs.contains(AppTab.dailyReports),
+                              reportCount,
+                              reportDue,
+                              moreTabs.contains(AppTab.todo)
+                                  ? const TodoNewBadge(child: Icon(Icons.menu))
+                                  : const Icon(Icons.menu),
+                            ),
+                            selectedIcon: const Icon(Icons.menu),
+                            label: 'More',
+                            tooltip: '',
+                          ),
+                      ],
+                    ),
+                  ),
                 ),
               ),
       );

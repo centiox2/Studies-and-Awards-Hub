@@ -368,7 +368,7 @@ void main() {
         find.descendant(of: bar, matching: find.text('To-do')),
         findsOneWidget,
       );
-      await tester.tap(find.byTooltip('More pages'));
+      await tester.tap(find.text('More').last);
       await tester.pumpAndSettle();
       expect(find.text('Revenue'), findsOneWidget);
       await tester.tap(find.text('Revenue'));
