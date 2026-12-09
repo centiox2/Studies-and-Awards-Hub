@@ -1910,6 +1910,16 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
                   style: small,
                 ),
               ),
+              if (t.dueMinute != null)
+                IconButton(
+                  key: const ValueKey('detail-due-time-clear'),
+                  tooltip: 'Back to 5 pm',
+                  visualDensity: VisualDensity.compact,
+                  onPressed: _busy
+                      ? null
+                      : () => _set((x) => x.copyWith(dueMinute: null)),
+                  icon: const Icon(Icons.close, size: 15),
+                ),
             ],
           ],
         ),
@@ -2160,13 +2170,26 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
         icon: const Icon(Icons.notifications_active_outlined, size: 18),
         label: Text('Nudge $_doer'),
       );
-    } else if (_mine && t.status == ReportStatus.done && t.isSaved) {
-      main = OutlinedButton(
-        key: const ValueKey('repeat-report'),
-        style: OutlinedButton.styleFrom(minimumSize: full),
-        onPressed: _busy ? null : _again,
-        child: const Text('Do it again'),
-      );
+    }
+    // Finished work of your own: a copy to start the next one from; the
+    // main button when there's nothing else to do, else a quieter one.
+    if (_mine && t.status == ReportStatus.done && t.isSaved) {
+      if (main == null) {
+        main = OutlinedButton(
+          key: const ValueKey('repeat-report'),
+          style: OutlinedButton.styleFrom(minimumSize: full),
+          onPressed: _busy ? null : _again,
+          child: const Text('Do it again'),
+        );
+      } else {
+        extra.add(
+          TextButton(
+            key: const ValueKey('repeat-report'),
+            onPressed: _busy ? null : _again,
+            child: const Text('Do it again'),
+          ),
+        );
+      }
     }
     final removable = t.isSaved && (r.delete || r.cancel);
     final removeWord = r.cancel ? 'Cancel task' : 'Delete task';
@@ -2183,13 +2206,14 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
                       : 'Delete this task?',
                   style: theme.textTheme.bodySmall,
                 ),
-                Row(
+                OverflowBar(
+                  alignment: MainAxisAlignment.spaceBetween,
+                  overflowAlignment: OverflowBarAlignment.end,
                   children: [
                     TextButton(
                       onPressed: () => setState(() => _confirmRemove = false),
                       child: const Text('Keep it'),
                     ),
-                    const Spacer(),
                     TextButton(
                       key: const ValueKey('confirm-delete-task'),
                       style: TextButton.styleFrom(
