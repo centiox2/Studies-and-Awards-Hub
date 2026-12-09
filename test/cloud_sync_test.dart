@@ -3256,7 +3256,7 @@ void main() {
 
     // Grace assigns a task to two people at once, urgent, due tomorrow.
     await openReportsTab(tester, 'Team');
-    await tester.tap(find.byKey(const ValueKey('assign-task')));
+    await tester.tap(find.byKey(const ValueKey('assign-task-top')));
     await tester.pumpAndSettle();
     expect(find.widgetWithText(AlertDialog, 'Assign a task'), findsOneWidget);
     // People are chosen from a menu, one at a time. A department head can
@@ -3607,10 +3607,8 @@ void main() {
     );
     await signIn(tester, 'ruth', 'ruth-pass-1');
     await settle(tester);
-    // No department of her own: straight to the team board, with the
-    // count above it.
+    // No department of her own: straight to the team board.
     expect(find.byKey(const ValueKey('team-board')), findsOneWidget);
-    expect(find.text('1 of 3 have reported today'), findsOneWidget);
     // The blocked one, red note.
     expect(taskTitle('Waiting on clinic'), findsOneWidget);
     expect(
@@ -5489,15 +5487,14 @@ void main() {
     expect(find.byKey(const ValueKey('board-card-130')), findsOneWidget);
     container.dispose();
 
-    // A manager: who has reported today, at the top. Zawadi has; only
-    // Ruth herself hasn't, so there's nobody to remind.
+    // A manager: the Team board has no "who has reported" line (that's
+    // in Insights).
     await tester.pumpWidget(const SizedBox());
     container = await pumpAccounts(tester, boss, size: const Size(1600, 2600));
     await signIn(tester, 'ruth', 'ruth-pass-1');
     await settle(tester);
     await openReportsTab(tester, 'Team');
-    expect(find.byKey(const ValueKey('reported-today')), findsOneWidget);
-    expect(find.text('1 of 2 have reported today'), findsOneWidget);
+    expect(find.byKey(const ValueKey('reported-today')), findsNothing);
     expect(find.byKey(const ValueKey('remind-top')), findsNothing);
     expect(tester.takeException(), isNull);
     container.dispose();
@@ -6331,9 +6328,7 @@ void main() {
     );
     await signIn(tester, 'ruth', 'ruth-pass-1');
     await settle(tester);
-    await openReportsTab(tester, 'Team');
     // Amani is off: not counted, not reminded, and says so.
-    expect(find.textContaining('have reported today · 1 off'), findsOneWidget);
     await openReportsTab(tester, 'Insights');
     final who = find.byKey(const ValueKey('who-reported'));
     await tester.ensureVisible(who);
@@ -6364,8 +6359,6 @@ void main() {
       unorderedEquals([ellis, devon, grace]),
     );
     expect(find.byKey(const ValueKey('remind-all')), findsNothing);
-    await openReportsTab(tester, 'Team');
-    expect(find.byKey(const ValueKey('reminded-top')), findsOneWidget);
     expect(tester.takeException(), isNull);
     container.dispose();
   });
@@ -6672,7 +6665,7 @@ void main() {
     expect(find.byKey(const ValueKey('detail-title-text')), findsOneWidget);
     expect(find.byKey(const ValueKey('detail-due-locked')), findsOneWidget);
     expect(find.byKey(const ValueKey('detail-status-locked')), findsOneWidget);
-    expect(find.byKey(const ValueKey('detail-owner')), findsNothing);
+    expect(find.byKey(const ValueKey('detail-give')), findsNothing);
     expect(find.byKey(const ValueKey('detail-saved')), findsNothing);
     expect(find.byKey(const ValueKey('comment-field')), findsOneWidget);
     expect(find.byKey(const ValueKey('delete-report')), findsNothing);
