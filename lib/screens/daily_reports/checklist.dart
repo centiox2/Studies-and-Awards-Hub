@@ -16,6 +16,9 @@ class ChecklistEditor extends StatefulWidget {
     this.enabled = true,
     this.disabledNote,
     this.compactHeader = false,
+    this.canTick,
+    this.canAdd,
+    this.canChange,
   });
 
   final List<CheckItem> items;
@@ -29,6 +32,12 @@ class ChecklistEditor extends StatefulWidget {
 
   /// The editor's own small heading instead of the task view's.
   final bool compactHeader;
+
+  /// Finer than [enabled] (each defaults to it): the person doing a task
+  /// ticks and adds steps; whoever gave it adds, changes and removes them.
+  final bool? canTick;
+  final bool? canAdd;
+  final bool? canChange;
 
   @override
   State<ChecklistEditor> createState() => _ChecklistEditorState();
@@ -117,7 +126,9 @@ class _ChecklistEditorState extends State<ChecklistEditor> {
     final c = Clarity.of(theme);
     final done = _items.where((i) => i.done).length;
     final total = _items.length;
-    final enabled = widget.enabled;
+    final tick = widget.canTick ?? widget.enabled;
+    final add = widget.canAdd ?? widget.enabled;
+    final change = widget.canChange ?? widget.enabled;
     final heading = theme.textTheme.titleSmall?.copyWith(
       fontSize: widget.compactHeader ? 12 : 14,
       fontWeight: FontWeight.w700,
@@ -174,7 +185,7 @@ class _ChecklistEditorState extends State<ChecklistEditor> {
               physics: const NeverScrollableScrollPhysics(),
               buildDefaultDragHandles: false,
               itemCount: _items.length,
-              onReorderItem: enabled ? _move : (_, _) {},
+              onReorderItem: change ? _move : (_, _) {},
               proxyDecorator: (child, _, _) => Material(
                 color: c.surfaceRaised,
                 elevation: 3,
@@ -182,11 +193,11 @@ class _ChecklistEditorState extends State<ChecklistEditor> {
                 child: child,
               ),
               itemBuilder: (context, i) =>
-                  _row(context, theme, c, _items[i], i, enabled),
+                  _row(context, theme, c, _items[i], i, tick, change),
             ),
           ),
         ],
-        if (enabled && total < CheckItem.max)
+        if (add && total < CheckItem.max)
           Padding(
             padding: const EdgeInsets.only(top: 4),
             // Several lines pasted at once each become an item, so the
@@ -210,7 +221,7 @@ class _ChecklistEditorState extends State<ChecklistEditor> {
                   isDense: true,
                   hintText: total == 0
                       ? 'Add a step (Enter adds the next)'
-                      : 'Add an item',
+                      : 'Add a step',
                   prefixIcon: Icon(Icons.add, size: 18, color: c.textMuted),
                   suffixIcon: ValueListenableBuilder(
                     valueListenable: _add,
@@ -227,7 +238,11 @@ class _ChecklistEditorState extends State<ChecklistEditor> {
               ),
             ),
           ),
-        if (!enabled && widget.disabledNote != null && total > 0)
+        if (!tick &&
+            !add &&
+            !change &&
+            widget.disabledNote != null &&
+            total > 0)
           Padding(
             padding: const EdgeInsets.only(top: 6),
             child: Text(
@@ -245,6 +260,7 @@ class _ChecklistEditorState extends State<ChecklistEditor> {
     Clarity c,
     CheckItem item,
     int index,
+    bool tick,
     bool enabled,
   ) {
     final editing = _editing == item.id;
@@ -284,7 +300,7 @@ class _ChecklistEditorState extends State<ChecklistEditor> {
               child: Checkbox(
                 key: ValueKey('checklist-tick-${item.id}'),
                 value: item.done,
-                onChanged: enabled ? (_) => _toggle(item) : null,
+                onChanged: tick ? (_) => _toggle(item) : null,
                 visualDensity: VisualDensity.compact,
                 materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
               ),

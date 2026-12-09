@@ -52,29 +52,23 @@ Color reviewColor(ReviewState r, ThemeData theme) => switch (r) {
   ReviewState.none => theme.colorScheme.onSurfaceVariant,
 };
 
-/// Whether [meta]'s person may approve or return [task] (the server checks
-/// again).
+/// Whether [meta]'s person may approve or return [task]: its reviewer
+/// (the server checks again; see [TaskRights]).
 bool canReviewTask(ReportsMeta meta, ActivityReport task) =>
     task.userId != meta.myId &&
-    (task.assignedBy == meta.myId ||
-        meta.scope == ReportScope.all ||
-        (meta.scope == ReportScope.department &&
-            task.departmentId == meta.myDepartmentId));
+    (task.reviewerId == meta.myId ||
+        (task.reviewerId == null && meta.scope == ReportScope.all));
 
-/// Whether [meta]'s person may delete [task] (the server checks again):
-/// never while it waits for review; whoever gave it or an admin; its
-/// owner when they added it themselves and it hasn't been sent.
+/// Whether [meta]'s person may delete [task] (their own) or cancel it
+/// (they gave it); the server checks again. [admin] is kept for callers.
 bool canDeleteTask(
   ReportsMeta meta,
   ActivityReport task, {
   required bool admin,
-}) =>
-    task.review != ReviewState.submitted &&
-    (task.assignedBy == meta.myId ||
-        admin ||
-        (task.userId == meta.myId &&
-            !task.isAssigned &&
-            task.review != ReviewState.approved));
+}) {
+  final r = TaskRights.of(task, meta);
+  return r.delete || r.cancel;
+}
 
 /// A short message at the bottom of the screen, with Undo when [onUndo]
 /// is set. It goes away by itself.
@@ -106,6 +100,8 @@ String savedMessage(ActivityReport saved) => saved.pending
     ? 'Saved on this device. It’s sent when you’re back online.'
     : saved.isSubmitted
     ? 'Sent for review'
+    : saved.status == ReportStatus.done
+    ? 'Done. Nobody reviews it, so it’s finished.'
     : 'Added to your list';
 
 /// The task actions that offer Undo afterwards instead of asking first.
