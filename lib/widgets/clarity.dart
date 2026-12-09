@@ -990,7 +990,12 @@ class UnderlineTabs<T> extends StatelessWidget {
     this.stackTrailingOnNarrow = false,
     this.wrapTabs = false,
     this.segmentedWithTrailing = false,
+    this.badges = const {},
   });
+
+  /// A count or a short note after a tab's label: (text, strong). Strong
+  /// ones ("2 to review") are tinted; others are a quiet number.
+  final Map<T, (String, bool)> badges;
 
   /// (value, label) for each tab.
   final List<(T, String)> tabs;
@@ -1043,7 +1048,10 @@ class UnderlineTabs<T> extends StatelessWidget {
                       alignment: Alignment.center,
                       padding: const EdgeInsets.symmetric(horizontal: 6),
                       child: Text(
-                        label,
+                        switch (badges[value]) {
+                          (final b, true) => '$label (${b.split(' ').first})',
+                          _ => label,
+                        },
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: theme.textTheme.labelLarge?.copyWith(
@@ -1096,12 +1104,57 @@ class UnderlineTabs<T> extends StatelessWidget {
                   ),
                 ),
               ),
-              child: Text(
-                label,
-                style: theme.textTheme.labelLarge?.copyWith(
-                  fontWeight: FontWeight.w500,
-                  color: value == selected ? c.text : c.textMuted,
-                ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Flexible(
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.labelLarge?.copyWith(
+                        fontWeight: value == selected
+                            ? FontWeight.w600
+                            : FontWeight.w500,
+                        color: value == selected ? c.text : c.textMuted,
+                      ),
+                    ),
+                  ),
+                  if (badges[value] case (final text, final strong)) ...[
+                    const SizedBox(width: 8),
+                    strong
+                        ? Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 7,
+                              vertical: 1,
+                            ),
+                            decoration: BoxDecoration(
+                              color: theme.brightness == Brightness.dark
+                                  ? const Color(0xFF2A2342)
+                                  : const Color(0xFFEFE9FE),
+                              borderRadius: BorderRadius.circular(Dt.rPill),
+                            ),
+                            child: Text(
+                              text,
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                fontWeight: FontWeight.w600,
+                                color: theme.brightness == Brightness.dark
+                                    ? const Color(0xFFC9B8FF)
+                                    : const Color(0xFF6D28D9),
+                              ),
+                            ),
+                          )
+                        : Flexible(
+                            child: Text(
+                              text,
+                              maxLines: 1,
+                              style: theme.textTheme.labelMedium?.copyWith(
+                                color: c.textMuted,
+                              ),
+                            ),
+                          ),
+                  ],
+                ],
               ),
             ),
           ),

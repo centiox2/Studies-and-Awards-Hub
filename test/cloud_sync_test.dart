@@ -3374,7 +3374,7 @@ void main() {
     container = await pumpAccounts(tester, boss, size: const Size(1600, 2600));
     await signIn(tester, 'grace', 'grace-pass-1');
     await settle(tester);
-    expect(reportsTab('Team (1)'), findsOneWidget);
+    expect(reportsTab('1 to review'), findsOneWidget);
     expect(reportsTab('To review'), findsNothing);
     await openReportsTab(tester, 'Team');
     expect(
@@ -4774,7 +4774,7 @@ void main() {
     await settle(tester);
     expect(inColumn('review', taskTitle('Lodged six visas')), findsOneWidget);
     expect(find.byKey(const ValueKey('approve-40')), findsOneWidget);
-    expect(reportsTab('Team (1)'), findsOneWidget);
+    expect(reportsTab('1 to review'), findsOneWidget);
     container.dispose();
   });
 

@@ -6,6 +6,7 @@ import '../../design/app_theme.dart';
 import '../../services/daily_reports_service.dart';
 import '../../state/app_state.dart';
 import 'report_editor.dart' show reportSnack;
+import 'report_style.dart';
 import 'week_view.dart' show clockText, mondayOf;
 
 DateTime _add(DateTime d, int n) => DateTime(d.year, d.month, d.day + n);
@@ -151,11 +152,15 @@ class _TeamPeopleState extends ConsumerState<TeamPeople> {
           icon: const Icon(Icons.chevron_right, size: 18),
         ),
         Text(
-          _week == 0
-              ? 'This week'
-              : 'Week of ${DateFormat('d MMM').format(_monday)}',
+          () {
+            final sunday = _add(_monday, 6);
+            return _monday.month == sunday.month
+                ? '${_monday.day} – ${sunday.day} ${DateFormat('MMMM').format(_monday)}'
+                : '${DateFormat('d MMM').format(_monday)} – ${DateFormat('d MMM').format(sunday)}';
+          }(),
           style: theme.textTheme.titleSmall?.copyWith(
             fontWeight: FontWeight.w700,
+            fontSize: 15,
           ),
         ),
         if (departments.length > 1 && widget.meta.scope == ReportScope.all)
@@ -223,41 +228,41 @@ class _TeamPeopleState extends ConsumerState<TeamPeople> {
         _SummaryCard(
           key: const ValueKey('people-today'),
           label: 'Today so far',
-          big: '${now.reported} of ${now.expected}',
-          caption: 'reported · due ${clockText(days.deadlineMinute)}',
+          corner: 'Reports due ${clockText(days.deadlineMinute)}',
+          big: '${now.reported}',
+          rest: ' of ${now.expected} reported',
+          progress: now.expected == 0 ? null : now.reported / now.expected,
           action: notYet.isEmpty
               ? null
-              : TextButton.icon(
+              : OutlinedButton.icon(
                   key: const ValueKey('people-remind'),
+                  style: quietOutline(theme),
                   onPressed: _reminding ? null : () => _remind(notYet),
-                  icon: const Icon(
-                    Icons.notifications_active_outlined,
-                    size: 16,
-                  ),
+                  icon: const Icon(Icons.notifications_none, size: 17),
                   label: Text('Remind the ${notYet.length} who haven’t'),
                 ),
         ),
       if (_week == 0 && prevCount.expected > 0)
         _SummaryCard(
           key: const ValueKey('people-yesterday'),
-          label: before == _add(today, -1)
-              ? 'Yesterday'
-              : DateFormat('EEEE').format(before),
-          big: '${prevCount.reported} of ${prevCount.expected}',
-          caption: [
-            'reported',
-            if (prevLate > 0) '$prevLate late',
-            if (prevMissed > 0) '$prevMissed missed',
-          ].join(' · '),
+          label: DateFormat('EEEE d MMMM').format(before),
+          big: '${prevCount.reported}',
+          rest: ' of ${prevCount.expected} reported',
+          tags: [
+            if (prevLate > 0) ToneTag('$prevLate late', tone: Tone.amber),
+            if (prevMissed > 0) ToneTag('$prevMissed missed', tone: Tone.red),
+          ],
         ),
       if (widget.toReview > 0)
         _SummaryCard(
           key: const ValueKey('people-review'),
           label: 'Waiting for your review',
+          accent: StateColors.review(theme),
           big: '${widget.toReview}',
-          caption: widget.toReview == 1 ? 'report' : 'reports',
+          rest: widget.toReview == 1 ? ' report' : ' reports',
           action: FilledButton(
             key: const ValueKey('people-review-open'),
+            style: inkButton(theme),
             onPressed: widget.onReview,
             child: Text(
               'Review ${widget.toReview} report${widget.toReview == 1 ? '' : 's'}',
@@ -316,7 +321,13 @@ class _TeamPeopleState extends ConsumerState<TeamPeople> {
             ),
           )
         else
-          _Grid(people: shown, week: week, today: today),
+          _Grid(
+            people: shown,
+            week: week,
+            today: today,
+            myId: widget.meta.myId,
+            onRemind: _reminding ? null : (p) => _remind([p]),
+          ),
         if (people.length > _shown)
           Align(
             alignment: Alignment.centerLeft,
@@ -341,42 +352,98 @@ class _SummaryCard extends StatelessWidget {
     super.key,
     required this.label,
     required this.big,
-    required this.caption,
+    required this.rest,
+    this.corner,
+    this.progress,
+    this.tags = const [],
     this.action,
+    this.accent,
   });
 
   final String label;
   final String big;
-  final String caption;
+  final String rest;
+  final String? corner;
+  final double? progress;
+  final List<Widget> tags;
   final Widget? action;
+
+  /// A coloured edge on the left (Waiting for your review).
+  final Color? accent;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final c = Clarity.of(theme);
+    final muted = theme.textTheme.bodyMedium?.copyWith(color: c.textMuted);
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 18),
       decoration: BoxDecoration(
         color: c.surface,
-        borderRadius: BorderRadius.circular(Dt.rMd),
-        border: Border.all(color: c.borderSubtle),
+        borderRadius: BorderRadius.circular(Dt.rLg),
+        border: Border.all(
+          color: accent?.withValues(alpha: 0.35) ?? c.borderSubtle,
+        ),
       ),
+      foregroundDecoration: accent == null
+          ? null
+          : BoxDecoration(
+              borderRadius: BorderRadius.circular(Dt.rLg),
+              border: Border(left: BorderSide(color: accent!, width: 3)),
+            ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(label.toUpperCase(), style: microLabel(theme)),
+          Row(
+            children: [
+              Expanded(child: Text(label, style: muted)),
+              if (corner != null)
+                Text(
+                  corner!,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: c.textMuted,
+                  ),
+                ),
+            ],
+          ),
           const SizedBox(height: 8),
-          Text(
-            big,
-            style: theme.textTheme.headlineSmall?.copyWith(
-              fontWeight: FontWeight.w700,
+          Text.rich(
+            TextSpan(
+              children: [
+                TextSpan(
+                  text: big,
+                  style: theme.textTheme.headlineSmall?.copyWith(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 28,
+                  ),
+                ),
+                TextSpan(
+                  text: rest,
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    color: c.textSecondary,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ],
             ),
           ),
-          Text(
-            caption,
-            style: theme.textTheme.bodySmall?.copyWith(color: c.textMuted),
-          ),
-          if (action != null) ...[const SizedBox(height: 10), action!],
+          if (progress != null) ...[
+            const SizedBox(height: 12),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(99),
+              child: LinearProgressIndicator(
+                value: progress!.clamp(0.0, 1.0),
+                minHeight: 6,
+                backgroundColor: c.track,
+                color: StateColors.approved(theme),
+              ),
+            ),
+          ],
+          if (tags.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Wrap(spacing: 6, runSpacing: 6, children: tags),
+          ],
+          if (action != null) ...[const SizedBox(height: 14), action!],
         ],
       ),
     );
@@ -385,71 +452,106 @@ class _SummaryCard extends StatelessWidget {
 
 /// Person × Monday–Friday: when each sent their report.
 class _Grid extends StatelessWidget {
-  const _Grid({required this.people, required this.week, required this.today});
+  const _Grid({
+    required this.people,
+    required this.week,
+    required this.today,
+    required this.myId,
+    this.onRemind,
+  });
 
   final List<PersonDays> people;
   final List<DateTime> week;
   final DateTime today;
+  final int myId;
+
+  /// Reminds one person who hasn't reported today (null: busy).
+  final void Function(PersonDays p)? onRemind;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final c = Clarity.of(theme);
-    final head = theme.textTheme.labelMedium?.copyWith(
+    final dark = theme.brightness == Brightness.dark;
+    final todayBg = dark ? const Color(0xFF2A2414) : const Color(0xFFFFF8E8);
+    final head = theme.textTheme.labelLarge?.copyWith(
       color: c.textMuted,
-      fontWeight: FontWeight.w600,
+      fontWeight: FontWeight.w500,
     );
+    final green = StateColors.approved(theme);
+    final red = StateColors.blocked(theme);
+    final amber = toneColors(Tone.amber, theme).fg;
     Widget cell(PersonDays p, DateTime d) {
       final day = p.on(d);
-      final (text, fg, bg, icon) = switch (day?.state) {
+      final isToday = d == today;
+      final body = switch (day?.state) {
         DayState.sent => (
+          Icons.check_rounded,
+          green,
           day!.at == null ? 'Sent' : DateFormat('HH:mm').format(day.at!),
-          c.positiveFg,
-          c.positiveBg,
-          Icons.check,
+          c.text,
         ),
         DayState.late => (
+          Icons.schedule_rounded,
+          amber,
           'Late ${day!.at == null ? '' : DateFormat('HH:mm').format(day.at!)}'
               .trim(),
-          c.warningFg,
-          c.warningBg,
-          null,
+          amber,
         ),
-        DayState.missed => ('Missed', c.negativeFg, c.chrome, null),
-        DayState.off => ('Off', c.textMuted, c.chrome, null),
-        DayState.notYet => (
-          'Not yet',
-          c.textSecondary,
-          c.surface,
-          Icons.notifications_none,
-        ),
-        null => (d.isAfter(today) ? '' : '–', c.textMuted, c.surface, null),
+        DayState.missed => (Icons.close_rounded, red, 'Missed', red),
+        DayState.off => (null, c.textMuted, 'Off', c.textMuted),
+        DayState.notYet => (null, c.textMuted, 'Not yet', c.textMuted),
+        null => (null, c.textMuted, d.isAfter(today) ? '–' : '–', c.textMuted),
       };
+      final (icon, iconColor, text, fg) = body;
+      final remind =
+          isToday &&
+          day?.state == DayState.notYet &&
+          p.id != myId &&
+          onRemind != null;
       return Container(
         key: ValueKey('people-cell-${p.id}-${dateKey(d)}'),
-        height: 34,
-        margin: const EdgeInsets.all(3),
-        padding: const EdgeInsets.symmetric(horizontal: 8),
-        decoration: BoxDecoration(
-          color: bg,
-          borderRadius: BorderRadius.circular(Dt.rSm),
-          border: d == today ? Border.all(color: c.borderStrong) : null,
-        ),
+        height: 58,
+        color: isToday ? todayBg : null,
+        padding: const EdgeInsets.symmetric(horizontal: 14),
         child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
           children: [
             if (icon != null) ...[
-              Icon(icon, size: 14, color: fg),
-              const SizedBox(width: 4),
+              Icon(icon, size: 17, color: iconColor),
+              const SizedBox(width: 6),
             ],
             Flexible(
               child: Text(
                 text,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.labelMedium?.copyWith(color: fg),
+                style: theme.textTheme.bodyMedium?.copyWith(color: fg),
               ),
             ),
+            if (remind) ...[
+              const Spacer(),
+              SizedBox.square(
+                dimension: 32,
+                child: IconButton.outlined(
+                  key: ValueKey('people-nudge-${p.id}'),
+                  tooltip: 'Remind ${p.name.split(' ').first}',
+                  padding: EdgeInsets.zero,
+                  style: IconButton.styleFrom(
+                    backgroundColor: c.surface,
+                    side: BorderSide(color: c.border),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(Dt.rSm),
+                    ),
+                  ),
+                  onPressed: () => onRemind!(p),
+                  icon: Icon(
+                    Icons.notifications_none,
+                    size: 16,
+                    color: c.textSecondary,
+                  ),
+                ),
+              ),
+            ],
           ],
         ),
       );
@@ -457,9 +559,9 @@ class _Grid extends StatelessWidget {
 
     final table = Table(
       columnWidths: {
-        0: const FixedColumnWidth(200),
+        0: const FixedColumnWidth(240),
         for (var i = 1; i <= week.length; i++) i: const FlexColumnWidth(),
-        week.length + 1: const FixedColumnWidth(110),
+        week.length + 1: const FixedColumnWidth(120),
       },
       defaultVerticalAlignment: TableCellVerticalAlignment.middle,
       children: [
@@ -469,22 +571,30 @@ class _Grid extends StatelessWidget {
           ),
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
+              padding: const EdgeInsets.fromLTRB(20, 14, 8, 14),
               child: Text('Person', style: head),
             ),
             for (final d in week)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 10),
+              Container(
+                color: d == today ? todayBg : null,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 14,
+                ),
                 child: Text(
-                  d == today ? 'Today' : DateFormat('EEE d').format(d),
-                  textAlign: TextAlign.center,
+                  d == today
+                      ? '${DateFormat('EEE d').format(d)} · today'
+                      : DateFormat('EEE d').format(d),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: head?.copyWith(
                     color: d == today ? c.text : c.textMuted,
+                    fontWeight: d == today ? FontWeight.w700 : null,
                   ),
                 ),
               ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(8, 10, 12, 10),
+              padding: const EdgeInsets.fromLTRB(8, 14, 20, 14),
               child: Text('This week', textAlign: TextAlign.end, style: head),
             ),
           ],
@@ -497,33 +607,41 @@ class _Grid extends StatelessWidget {
             children: [
               Padding(
                 key: ValueKey('people-row-${p.id}'),
-                padding: const EdgeInsets.fromLTRB(12, 6, 8, 6),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                padding: const EdgeInsets.fromLTRB(20, 8, 8, 8),
+                child: Row(
                   children: [
-                    Text(
-                      p.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        fontWeight: FontWeight.w600,
+                    Initial(p.name, size: 32),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            p.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.bodyLarge?.copyWith(
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          if (p.departmentName.isNotEmpty)
+                            Text(
+                              p.departmentName,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: c.textMuted,
+                              ),
+                            ),
+                        ],
                       ),
                     ),
-                    if (p.departmentName.isNotEmpty)
-                      Text(
-                        p.departmentName,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: c.textMuted,
-                        ),
-                      ),
                   ],
                 ),
               ),
               for (final d in week) cell(p, d),
               Padding(
-                padding: const EdgeInsets.fromLTRB(8, 6, 12, 6),
+                padding: const EdgeInsets.fromLTRB(8, 6, 20, 6),
                 child: Text(
                   () {
                     final inWeek = [for (final d in week) ?p.on(d)];
@@ -534,7 +652,7 @@ class _Grid extends StatelessWidget {
                     return '$sent of $expected days';
                   }(),
                   textAlign: TextAlign.end,
-                  style: theme.textTheme.bodySmall?.copyWith(
+                  style: theme.textTheme.bodyMedium?.copyWith(
                     color: c.textSecondary,
                   ),
                 ),
@@ -546,16 +664,16 @@ class _Grid extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: c.surface,
-        borderRadius: BorderRadius.circular(Dt.rMd),
+        borderRadius: BorderRadius.circular(Dt.rLg),
         border: Border.all(color: c.borderSubtle),
       ),
       clipBehavior: Clip.antiAlias,
       child: LayoutBuilder(
-        builder: (context, box) => box.maxWidth >= 760
+        builder: (context, box) => box.maxWidth >= 860
             ? table
             : SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
-                child: SizedBox(width: 760, child: table),
+                child: SizedBox(width: 860, child: table),
               ),
       ),
     );

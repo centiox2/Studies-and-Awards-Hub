@@ -14,6 +14,7 @@ import '../../services/daily_reports_service.dart';
 import '../../services/students_service.dart';
 import '../../state/mobile_navigation.dart';
 import '../../state/app_state.dart';
+import 'report_style.dart';
 import 'report_ui.dart';
 
 final _dayFormat = DateFormat('EEE d MMM');
@@ -834,7 +835,7 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
           ? '1 task'
           : '$n tasks';
       final fg = selected
-          ? c.onAccent
+          ? c.surface
           : past
           ? c.textMuted
           : c.text;
@@ -843,36 +844,40 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
           padding: const EdgeInsets.symmetric(horizontal: 3),
           child: Material(
             color: selected
-                ? c.accent
+                ? c.text
                 : past
                 ? c.chrome
                 : c.surface,
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(Dt.rMd),
+              borderRadius: BorderRadius.circular(Dt.rLg),
               side: BorderSide(
                 color: selected
-                    ? c.accent
+                    ? c.text
                     : isToday
                     ? c.borderStrong
-                    : c.borderSubtle,
+                    : c.border,
               ),
             ),
             child: InkWell(
               key: ValueKey('due-${dateKey(d)}'),
-              borderRadius: BorderRadius.circular(Dt.rMd),
+              borderRadius: BorderRadius.circular(Dt.rLg),
               onTap: _busy || (past && !selected)
                   ? null
                   : () => setState(() => _due = selected ? null : d),
               child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 10),
+                padding: const EdgeInsets.symmetric(vertical: 12),
                 child: Column(
                   children: [
-                    Text(
-                      isToday && !_assign ? 'Today' : _shortDay.format(d),
-                      maxLines: 1,
-                      style: theme.textTheme.labelLarge?.copyWith(
-                        fontWeight: FontWeight.w700,
-                        color: fg,
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        isToday && !_assign ? 'Today' : _shortDay.format(d),
+                        maxLines: 1,
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          fontWeight: past ? FontWeight.w500 : FontWeight.w700,
+                          fontSize: 15,
+                          color: fg,
+                        ),
                       ),
                     ),
                     const SizedBox(height: 2),
@@ -881,9 +886,9 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.bodySmall?.copyWith(
-                        fontSize: 11.5,
+                        fontSize: 12.5,
                         color: selected
-                            ? c.onAccent.withValues(alpha: 0.8)
+                            ? c.surface.withValues(alpha: 0.85)
                             : n > 2 && !past
                             ? c.warningFg
                             : c.textMuted,
@@ -899,17 +904,18 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
     }
 
     final inWeek = _due != null && days.contains(_due);
-    final small = theme.textTheme.bodySmall?.copyWith(fontSize: 12.5);
-    final dot = Text('·', style: small?.copyWith(color: c.textMuted));
+    final small = theme.textTheme.bodyMedium?.copyWith(color: c.textSecondary);
+    const dot = SizedBox(width: 10);
     ButtonStyle link() => TextButton.styleFrom(
+      foregroundColor: c.textSecondary,
       visualDensity: VisualDensity.compact,
-      padding: const EdgeInsets.symmetric(horizontal: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 8),
     );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Row(children: [for (final d in days) tile(d)]),
-        const SizedBox(height: 6),
+        const SizedBox(height: 10),
         Wrap(
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
@@ -998,12 +1004,12 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
     VoidCallback? onTap,
   }) {
     final face = Container(
-      height: 34,
-      padding: const EdgeInsets.only(left: 10, right: 8),
+      height: 40,
+      padding: const EdgeInsets.only(left: 12, right: 10),
       decoration: BoxDecoration(
-        color: set ? c.selectedBg : c.surface,
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: set ? c.borderStrong : c.borderSubtle),
+        color: c.surface,
+        borderRadius: BorderRadius.circular(Dt.rLg),
+        border: Border.all(color: set ? c.borderStrong : c.border),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -1014,18 +1020,16 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
               label,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.labelLarge?.copyWith(
+              style: theme.textTheme.bodyLarge?.copyWith(
                 color: c.text,
-                fontWeight: set ? FontWeight.w600 : FontWeight.w500,
+                fontWeight: FontWeight.w500,
               ),
             ),
           ),
-          const SizedBox(width: 2),
-          Icon(
-            items == null ? Icons.add : Icons.expand_more,
-            size: 16,
-            color: c.textMuted,
-          ),
+          if (items == null && !set) ...[
+            const SizedBox(width: 4),
+            Icon(Icons.add, size: 16, color: c.textMuted),
+          ],
         ],
       ),
     );
@@ -1034,7 +1038,7 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
         message: tooltip,
         child: InkWell(
           key: ValueKey(key),
-          borderRadius: BorderRadius.circular(999),
+          borderRadius: BorderRadius.circular(Dt.rLg),
           onTap: _busy ? null : onTap,
           child: face,
         ),
@@ -1160,7 +1164,9 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
                 ? 'For ${meta.nameOf(_people.single)}'
                 : 'For ${_people.length} people',
             set: _assign,
-            icon: Icon(Icons.person_outline, size: 16, color: c.textSecondary),
+            icon: _assign
+                ? Icon(Icons.person_outline, size: 16, color: c.textSecondary)
+                : Initial(meta.nameOf(meta.myId), size: 24, dark: false),
             items: () => [
               _menuItem('for-me', false, 'Me', selected: !_assign),
               _menuItem('for-other', true, 'Someone else', selected: _assign),
@@ -1177,7 +1183,7 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
           tooltip: 'Which student or application it’s about',
           label: student.isEmpty ? 'A student' : student,
           set: student.isNotEmpty,
-          icon: Icon(AppTab.students.icon, size: 16, color: c.textSecondary),
+          icon: Icon(Icons.school_outlined, size: 17, color: c.textSecondary),
           onTap: () => setState(() => _studentOpen = !_studentOpen),
         ),
       ],
@@ -1219,24 +1225,26 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
     final outputs = hasOutputs && (showMore || _submitting);
 
     return AlertDialog(
-      titlePadding: const EdgeInsets.fromLTRB(24, 16, 12, 0),
-      contentPadding: const EdgeInsets.fromLTRB(24, 8, 24, 8),
-      actionsPadding: const EdgeInsets.fromLTRB(14, 4, 20, 16),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      titlePadding: EdgeInsets.fromLTRB(phone ? 20 : 32, 22, 18, 0),
+      contentPadding: EdgeInsets.fromLTRB(
+        phone ? 20 : 32,
+        10,
+        phone ? 20 : 32,
+        16,
+      ),
+      actionsPadding: EdgeInsets.zero,
       title: Row(
         children: [
           Text(
-            _assign ? 'Team' : 'My week',
-            style: theme.textTheme.bodyMedium?.copyWith(color: c.textMuted),
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4),
-            child: Icon(Icons.chevron_right, size: 16, color: c.textMuted),
+            '${_assign ? 'Team' : 'My week'} › ',
+            style: theme.textTheme.bodyLarge?.copyWith(color: c.textMuted),
           ),
           Expanded(
             child: Text(
               title,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                fontWeight: FontWeight.w600,
+              style: theme.textTheme.bodyLarge?.copyWith(
+                fontWeight: FontWeight.w500,
               ),
             ),
           ),
@@ -1251,7 +1259,7 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
       ),
       scrollable: true,
       content: SizedBox(
-        width: 560,
+        width: 600,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1285,15 +1293,19 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
               maxLength: 300,
               textCapitalization: TextCapitalization.sentences,
               textInputAction: TextInputAction.next,
-              style: theme.textTheme.titleLarge?.copyWith(
-                fontWeight: FontWeight.w600,
+              style: theme.textTheme.headlineSmall?.copyWith(
+                fontWeight: FontWeight.w800,
+                fontSize: phone ? 22 : 27,
+                letterSpacing: -0.3,
               ),
               decoration: _bare(
                 _submitting
                     ? 'What you did, e.g. Followed up 12 applications'
                     : 'Task title',
-                theme.textTheme.titleLarge?.copyWith(
-                  fontWeight: FontWeight.w600,
+                theme.textTheme.headlineSmall?.copyWith(
+                  fontWeight: FontWeight.w800,
+                  fontSize: phone ? 22 : 27,
+                  letterSpacing: -0.3,
                   color: c.textMuted,
                 ),
               ),
@@ -1310,15 +1322,16 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
                 maxLines: 6,
                 maxLength: 4000,
                 textCapitalization: TextCapitalization.sentences,
+                style: theme.textTheme.bodyLarge,
                 decoration: _bare(
                   _submitting
                       ? 'What was done, for the reviewer. Type @ to tell someone.'
                       : 'Add details. Type @ to tell someone.',
-                  theme.textTheme.bodyMedium?.copyWith(color: c.textMuted),
+                  theme.textTheme.bodyLarge?.copyWith(color: c.textMuted),
                 ),
               ),
             ),
-            Divider(height: 20, color: c.borderSubtle),
+            const SizedBox(height: 14),
             if (_submitting)
               Container(
                 key: const ValueKey('report-done-note'),
@@ -1336,18 +1349,38 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
                   style: theme.textTheme.bodySmall,
                 ),
               )
-            else ...[
-              Text(
-                'When is it due?',
-                style: theme.textTheme.titleSmall?.copyWith(
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w700,
+            else
+              Container(
+                key: const ValueKey('report-due-box'),
+                padding: EdgeInsets.fromLTRB(
+                  phone ? 10 : 18,
+                  14,
+                  phone ? 10 : 18,
+                  10,
+                ),
+                decoration: BoxDecoration(
+                  color: c.bg,
+                  border: Border.all(color: c.border),
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.only(left: 4, bottom: 12),
+                      child: Text(
+                        'When is it due?',
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    _dayTiles(theme, c),
+                  ],
                 ),
               ),
-              const SizedBox(height: 8),
-              _dayTiles(theme, c),
-            ],
-            const SizedBox(height: 14),
+            const SizedBox(height: 16),
             _chips(theme, c),
             if (blocked) ...[
               const SizedBox(height: 12),
@@ -1396,21 +1429,30 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
               Align(
                 alignment: Alignment.centerLeft,
                 child: Padding(
-                  padding: const EdgeInsets.only(top: 6),
-                  child: TextButton.icon(
-                    key: const ValueKey('report-more'),
-                    style: TextButton.styleFrom(
-                      visualDensity: VisualDensity.compact,
-                      padding: const EdgeInsets.symmetric(horizontal: 6),
-                    ),
-                    onPressed: _busy
-                        ? null
-                        : () => setState(() => _moreOpen = true),
-                    icon: const Icon(Icons.add, size: 16),
-                    label: Text(
-                      _capitalised(_listed(extras)),
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        fontSize: 12.5,
+                  padding: const EdgeInsets.only(top: 10),
+                  child: DashedBorder(
+                    color: c.borderStrong,
+                    radius: Dt.rLg,
+                    child: Material(
+                      color: Colors.transparent,
+                      child: InkWell(
+                        key: const ValueKey('report-more'),
+                        borderRadius: BorderRadius.circular(Dt.rLg),
+                        onTap: _busy
+                            ? null
+                            : () => setState(() => _moreOpen = true),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 10,
+                          ),
+                          child: Text(
+                            '+ ${_capitalised(_listed(extras))}',
+                            style: theme.textTheme.bodyLarge?.copyWith(
+                              color: c.textSecondary,
+                            ),
+                          ),
+                        ),
                       ),
                     ),
                   ),
@@ -1489,87 +1531,112 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
       actions: [
         // Create another on the left, the buttons on the right; on a narrow
         // phone the buttons go under it.
-        Wrap(
-          alignment: WrapAlignment.spaceBetween,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          runSpacing: 8,
-          children: [
-            if (_isNew)
-              InkWell(
-                key: const ValueKey('report-save-another'),
-                borderRadius: BorderRadius.circular(Dt.rSm),
-                onTap: _busy
-                    ? null
-                    : () => setState(() => _another = !_another),
-                child: Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      ExcludeFocus(
-                        child: Checkbox(
-                          value: _another,
-                          visualDensity: VisualDensity.compact,
-                          onChanged: _busy
-                              ? null
-                              : (v) => setState(() => _another = v ?? false),
+        Container(
+          width: double.infinity,
+          padding: EdgeInsets.fromLTRB(
+            phone ? 12 : 24,
+            14,
+            phone ? 16 : 32,
+            18,
+          ),
+          decoration: BoxDecoration(
+            border: Border(top: BorderSide(color: c.borderSubtle)),
+          ),
+          child: Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            runSpacing: 8,
+            children: [
+              if (_isNew)
+                InkWell(
+                  key: const ValueKey('report-save-another'),
+                  borderRadius: BorderRadius.circular(Dt.rSm),
+                  onTap: _busy
+                      ? null
+                      : () => setState(() => _another = !_another),
+                  child: Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        ExcludeFocus(
+                          child: Checkbox(
+                            value: _another,
+                            visualDensity: VisualDensity.compact,
+                            onChanged: _busy
+                                ? null
+                                : (v) => setState(() => _another = v ?? false),
+                          ),
                         ),
-                      ),
-                      Flexible(
-                        child: Text(
-                          'Create another',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.bodySmall,
+                        Flexible(
+                          child: Text(
+                            'Create another',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.bodyLarge?.copyWith(
+                              color: c.textSecondary,
+                            ),
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
-              ),
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextButton(
-                  onPressed: _busy ? null : _close,
-                  child: Text(_added.isEmpty ? 'Cancel' : 'Close'),
-                ),
-                const SizedBox(width: 8),
-                Flexible(
-                  child: FilledButton(
-                    key: const ValueKey('report-save'),
-                    onPressed: _busy ? null : _save,
-                    child: _busy
-                        ? const SizedBox.square(
-                            dimension: 16,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Flexible(
-                                child: Text(
-                                  primary,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                              if (!phone) ...[
-                                const SizedBox(width: 8),
-                                Text(
-                                  apple ? '⌘↵' : 'Ctrl ↵',
-                                  style: theme.textTheme.labelSmall?.copyWith(
-                                    color: c.onAccent.withValues(alpha: 0.7),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextButton(
+                    style: TextButton.styleFrom(
+                      foregroundColor: c.textSecondary,
+                      textStyle: theme.textTheme.bodyLarge,
+                    ),
+                    onPressed: _busy ? null : _close,
+                    child: Text(_added.isEmpty ? 'Cancel' : 'Close'),
+                  ),
+                  const SizedBox(width: 12),
+                  Flexible(
+                    child: FilledButton(
+                      key: const ValueKey('report-save'),
+                      style:
+                          (_assign || !_isNew || _submitting
+                                  ? inkButton(theme, big: true)
+                                  : amberButton(theme, big: true))
+                              .copyWith(
+                                textStyle: WidgetStatePropertyAll(
+                                  theme.textTheme.titleSmall?.copyWith(
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 15,
                                   ),
                                 ),
+                              ),
+                      onPressed: _busy ? null : _save,
+                      child: _busy
+                          ? const SizedBox.square(
+                              dimension: 16,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Flexible(
+                                  child: Text(
+                                    primary,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                                if (!phone) ...[
+                                  const SizedBox(width: 10),
+                                  KeyHint(apple ? '⌘↵' : 'Ctrl ↵'),
+                                ],
                               ],
-                            ],
-                          ),
+                            ),
+                    ),
                   ),
-                ),
-              ],
-            ),
-          ],
+                ],
+              ),
+            ],
+          ),
         ),
       ],
     );
