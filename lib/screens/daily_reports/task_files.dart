@@ -26,6 +26,7 @@ class TaskFiles extends ConsumerStatefulWidget {
     required this.meta,
     required this.admin,
     this.onChanged,
+    this.canAttach = true,
   });
 
   final ActivityReport task;
@@ -34,6 +35,10 @@ class TaskFiles extends ConsumerStatefulWidget {
 
   /// A file was added or removed (the task's count changed).
   final VoidCallback? onChanged;
+
+  /// False: files are shown and opened, not added (a reviewer, or someone
+  /// only looking).
+  final bool canAttach;
 
   @override
   ConsumerState<TaskFiles> createState() => _TaskFilesState();
@@ -257,7 +262,11 @@ class _TaskFilesState extends ConsumerState<TaskFiles> {
     final list = _list(context);
     final files = _files;
     // Windows: files dropped on the list are attached.
-    if (!photoDropSupported || _unavailable || _offline || files == null) {
+    if (!widget.canAttach ||
+        !photoDropSupported ||
+        _unavailable ||
+        _offline ||
+        files == null) {
       return list;
     }
     final c = Clarity.of(Theme.of(context));
@@ -304,7 +313,10 @@ class _TaskFilesState extends ConsumerState<TaskFiles> {
                   ),
                 ),
               ),
-              if (!_unavailable && !_offline && files != null)
+              if (widget.canAttach &&
+                  !_unavailable &&
+                  !_offline &&
+                  files != null)
                 TextButton.icon(
                   key: const ValueKey('file-attach'),
                   onPressed: adding ? null : _attach,
@@ -334,6 +346,8 @@ class _TaskFilesState extends ConsumerState<TaskFiles> {
             key: const ValueKey('files-unavailable'),
             style: muted,
           )
+        else if (files.isEmpty && !widget.canAttach)
+          Text('No files.', style: muted)
         else if (files.isEmpty)
           Text(
             photoDropSupported
