@@ -1,0 +1,527 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:math';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../models/daily_report.dart';
+import '../state/app_state.dart' show currentUserProvider;
+import '../state/cloud_sync.dart';
+import 'cloud/cloud_api.dart';
+import 'cloud/connection_error.dart';
+import 'daily_reports_service.dart';
+import 'students_service.dart';
+
+/// Where an edit goes.
+enum EditArea {
+  /// Daily reports: a comment, a checklist, a snooze or a pin.
+  reports,
+
+  /// Student tracker (Airtable): a note, a status, a contact person or a
+  /// step's day.
+  students;
+
+  static EditArea fromCode(String? code) =>
+      code == 'students' ? students : reports;
+}
+
+/// A small change made while offline, kept on this device and sent when
+/// the connection is back. Bigger things (a whole task) have their own
+/// queue ([reportOutboxProvider]); these are the quick ones made on a task
+/// or a student.
+class QueuedEdit {
+  const QueuedEdit({
+    required this.id,
+    required this.area,
+    required this.rpc,
+    required this.params,
+    required this.key,
+    required this.target,
+    required this.label,
+    required this.at,
+    this.error,
+  });
+
+  /// This device's name for it.
+  final String id;
+  final EditArea area;
+
+  /// What is called online, and with what.
+  final String rpc;
+  final Map<String, Object?> params;
+
+  /// Edits with the same key replace each other (a newer checklist for
+  /// the same task); a note or a comment has a key of its own.
+  final String key;
+
+  /// The task's id or the student's record id. Later edits to the same
+  /// one wait behind it, so they arrive in the order they were made.
+  final String target;
+
+  /// What it is, in a few words ("Comment on “Call Ana”").
+  final String label;
+  final DateTime at;
+
+  /// Why the online database refused it (kept until it's tried again or
+  /// discarded; nothing is thrown away unasked).
+  final String? error;
+
+  /// Something to show meanwhile: the comment or the note.
+  String? get text => switch (rpc) {
+    'report_comment_add' => params['p_body'] as String?,
+    'students_update' => params['p_note'] as String?,
+    _ => null,
+  };
+
+  QueuedEdit withError(String? why) => QueuedEdit(
+    id: id,
+    area: area,
+    rpc: rpc,
+    params: params,
+    key: key,
+    target: target,
+    label: label,
+    at: at,
+    error: why,
+  );
+
+  factory QueuedEdit.fromJson(Map<String, Object?> j) => QueuedEdit(
+    id: j['id'] as String,
+    area: EditArea.fromCode(j['area'] as String?),
+    rpc: j['rpc'] as String,
+    params: (j['params'] as Map).cast<String, Object?>(),
+    key: j['key'] as String,
+    target: j['target'] as String,
+    label: j['label'] as String? ?? '',
+    at: DateTime.parse(j['at'] as String),
+    error: j['error'] as String?,
+  );
+
+  Map<String, Object?> toJson() => {
+    'id': id,
+    'area': area.name,
+    'rpc': rpc,
+    'params': params,
+    'key': key,
+    'target': target,
+    'label': label,
+    'at': at.toIso8601String(),
+    'error': ?error,
+  };
+}
+
+String _newId() {
+  final r = Random.secure();
+  return [
+    for (var i = 0; i < 12; i++)
+      r.nextInt(256).toRadixString(16).padLeft(2, '0'),
+  ].join();
+}
+
+/// Counts edits sent from the queue, by area: what shows them reads again.
+final editsSentProvider = NotifierProvider<EditsSentNotifier, int>(
+  EditsSentNotifier.new,
+);
+
+class EditsSentNotifier extends Notifier<int> {
+  /// The areas that had something sent the last time.
+  Set<EditArea> last = const {};
+
+  @override
+  int build() => 0;
+
+  void sent(Set<EditArea> areas) {
+    last = areas;
+    state++;
+  }
+}
+
+/// Quick edits made while offline (per person, on this device), oldest
+/// first. They're sent when the connection comes back, when the app
+/// checks in (about once a minute while something waits), and before the
+/// next edit, so they always arrive in order.
+final editQueueProvider = NotifierProvider<EditQueueNotifier, List<QueuedEdit>>(
+  EditQueueNotifier.new,
+);
+
+class EditQueueNotifier extends Notifier<List<QueuedEdit>> {
+  static String _key(int user) => 'edit_queue_$user';
+
+  /// How often it tries again while something waits.
+  static const every = Duration(seconds: 60);
+
+  int? _user;
+  Future<void>? _loading;
+  Future<void>? _flushing;
+  Timer? _timer;
+
+  @override
+  List<QueuedEdit> build() {
+    final me = ref.watch(currentUserProvider.select((u) => u?.id));
+    _user = me;
+    ref.onDispose(() => _timer?.cancel());
+    // Back online: send what waits.
+    ref.listen(cloudSyncProvider.select((s) => s.phase), (before, now) {
+      if (now == SyncPhase.live && before != SyncPhase.live) {
+        unawaited(flush());
+      }
+    });
+    if (me == null) return const [];
+    _loading = _load(me);
+    return const [];
+  }
+
+  Future<void> _load(int me) async {
+    try {
+      final raw = (await SharedPreferences.getInstance()).getString(_key(me));
+      if (raw == null || _user != me || !ref.mounted) return;
+      final items = [
+        for (final r in jsonDecode(raw) as List)
+          QueuedEdit.fromJson((r as Map).cast<String, Object?>()),
+      ];
+      if (_user == me) _set([...items, ...state], store: false);
+    } catch (_) {
+      // Unreadable: nothing waiting.
+    }
+  }
+
+  void _set(List<QueuedEdit> next, {bool store = true}) {
+    state = next;
+    // Tries again now and then while something waits that can be sent.
+    final waiting = next.any((q) => q.error == null);
+    if (waiting && _timer == null) {
+      _timer = Timer.periodic(every, (_) => unawaited(flush()));
+    } else if (!waiting) {
+      _timer?.cancel();
+      _timer = null;
+    }
+    if (store) {
+      // One write at a time, each of what's there then: the last one
+      // always matches.
+      _storing = _storing.then((_) => _store()).catchError((_) {});
+    }
+  }
+
+  Future<void> _storing = Future.value();
+
+  /// Done once what's waiting is written down on this device.
+  Future<void> get stored => _storing;
+
+  Future<void> _store() async {
+    final me = _user;
+    if (me == null) return;
+    final prefs = await SharedPreferences.getInstance();
+    if (state.isEmpty) {
+      await prefs.remove(_key(me));
+    } else {
+      await prefs.setString(
+        _key(me),
+        jsonEncode([for (final q in state) q.toJson()]),
+      );
+    }
+  }
+
+  Future<Object?> _call(QueuedEdit q) => switch (q.area) {
+    EditArea.reports => ref.read(dailyReportsProvider).call(q.rpc, q.params),
+    EditArea.students => ref.read(studentsProvider).call(q.rpc, q.params),
+  };
+
+  /// Waiting for [area] and [target] (a task's id, a student's id).
+  List<QueuedEdit> waitingFor(EditArea area, String target) => [
+    for (final q in state)
+      if (q.area == area && q.target == target) q,
+  ];
+
+  /// Makes an edit: sent now with [online] if it can be, else kept here
+  /// and sent later (null comes back then). The online database's own
+  /// refusals (not allowed, too long…) are thrown as usual.
+  Future<R?> run<R>({
+    required EditArea area,
+    required String rpc,
+    required Map<String, Object?> params,
+    required String target,
+    required String label,
+    required Future<R> Function() online,
+    String? key,
+  }) async {
+    await _loading;
+    // Older edits go first, so they arrive in the order they were made.
+    if (state.isNotEmpty) await flush();
+    final edit = QueuedEdit(
+      id: _newId(),
+      area: area,
+      rpc: rpc,
+      params: params,
+      key: key ?? '${area.name}:$rpc:${_newId()}',
+      target: target,
+      label: label,
+      at: DateTime.now(),
+    );
+    if (waitingFor(area, target).isNotEmpty) {
+      _add(edit);
+      return null;
+    }
+    try {
+      return await online();
+    } on CloudException {
+      rethrow;
+    } catch (e) {
+      // Only a lost connection waits; any other fault is shown.
+      if (!isConnectionError(e)) rethrow;
+      _add(edit);
+      return null;
+    }
+  }
+
+  void _add(QueuedEdit edit) {
+    // A newer one of the same kind replaces what was waiting.
+    final replaced = state.indexWhere((q) => q.key == edit.key);
+    _set(
+      replaced < 0
+          ? [...state, edit]
+          : [
+              for (final (i, q) in state.indexed)
+                if (i == replaced) edit else q,
+            ],
+    );
+  }
+
+  /// Refusals about the connection or the sign-in, not the edit:
+  /// everything waits and is sent again later.
+  static const _tryLater = {'not_signed_in', 'needs_update', 'airtable_limit'};
+
+  /// Sends what waits (not what was refused), oldest first, stopping when
+  /// the connection isn't there. A refused edit stays with the reason,
+  /// and the later edits for the same task or student wait behind it.
+  Future<void> flush() {
+    final running = _flushing;
+    if (running != null) return running;
+    final next = _flush().whenComplete(() => _flushing = null);
+    _flushing = next;
+    return next;
+  }
+
+  Future<void> _flush() async {
+    await _loading;
+    final sent = <EditArea>{};
+    final blocked = <String>{};
+    for (final q in [...state]) {
+      final where = '${q.area.name}:${q.target}';
+      if (q.error != null || blocked.contains(where)) {
+        blocked.add(where);
+        continue;
+      }
+      if (!state.any((x) => x.id == q.id)) continue; // discarded meanwhile
+      try {
+        await _call(q);
+      } on CloudException catch (e) {
+        if (_tryLater.contains(e.code)) break;
+        final why = switch (q.area) {
+          EditArea.reports => describeReportError(e),
+          EditArea.students => describeStudentsError(e),
+        };
+        blocked.add(where);
+        _set([for (final x in state) x.id == q.id ? x.withError(why) : x]);
+        continue;
+      } catch (_) {
+        break; // offline (or not reachable): try again later
+      }
+      sent.add(q.area);
+      _set([
+        for (final x in state)
+          if (x.id != q.id) x,
+      ]);
+    }
+    if (sent.isEmpty || !ref.mounted) return;
+    if (sent.contains(EditArea.reports)) {
+      ref.read(reportsChangedProvider.notifier).bump();
+    }
+    ref.read(editsSentProvider.notifier).sent(sent);
+  }
+
+  /// Sends a refused edit again (after something was put right).
+  Future<void> retry(String id) async {
+    _set([for (final q in state) q.id == id ? q.withError(null) : q]);
+    await flush();
+  }
+
+  /// Throws away an edit that's waiting (asked for by the person).
+  void discard(String id) => _set([
+    for (final q in state)
+      if (q.id != id) q,
+  ]);
+
+  // ---------------------------------------------------- Daily reports ---
+
+  static String _name(ActivityReport t) {
+    final d = t.description.trim().split('\n').first;
+    return d.length > 40 ? '${d.substring(0, 39)}…' : d;
+  }
+
+  /// A task only on this device can't take these yet.
+  static void _saved(ActivityReport t) {
+    if (!t.isSaved || t.pending) throw CloudException('not_sent_yet');
+  }
+
+  /// Pins [t] (or unpins it) for the signed-in person. Null: waiting.
+  Future<ActivityReport?> pin(ActivityReport t, {required bool on}) {
+    _saved(t);
+    return run(
+      area: EditArea.reports,
+      rpc: 'report_pin',
+      params: {'p_report': t.id, 'p_on': on},
+      target: '${t.id}',
+      key: 'reports:pin:${t.id}',
+      label: '${on ? 'Pin' : 'Unpin'} “${_name(t)}”',
+      online: () => ref.read(dailyReportsProvider).pin(t.id!, on: on),
+    );
+  }
+
+  /// Snoozes [t] until [until] (null: back now). Null: waiting.
+  Future<ActivityReport?> snooze(ActivityReport t, DateTime? until) {
+    _saved(t);
+    return run(
+      area: EditArea.reports,
+      rpc: 'report_snooze',
+      params: {
+        'p_report': t.id,
+        'p_until': until == null ? null : dateKey(until),
+      },
+      target: '${t.id}',
+      key: 'reports:snooze:${t.id}',
+      label: until == null
+          ? 'Back on the board: “${_name(t)}”'
+          : 'Snooze “${_name(t)}”',
+      online: () => ref.read(dailyReportsProvider).snooze(t.id!, until),
+    );
+  }
+
+  /// Saves [t]'s steps as [items]. Null: waiting.
+  Future<ActivityReport?> checklist(ActivityReport t, List<CheckItem> items) {
+    _saved(t);
+    return run(
+      area: EditArea.reports,
+      rpc: 'report_checklist',
+      params: {
+        'p_report': t.id,
+        'p_items': [for (final i in items) i.toJson()],
+      },
+      target: '${t.id}',
+      key: 'reports:checklist:${t.id}',
+      label: 'Steps of “${_name(t)}”',
+      online: () => ref.read(dailyReportsProvider).setChecklist(t.id!, items),
+    );
+  }
+
+  /// Adds a comment to [t]; its whole timeline comes back (null: waiting).
+  Future<List<ReportComment>?> comment(ActivityReport t, String body) {
+    _saved(t);
+    return run(
+      area: EditArea.reports,
+      rpc: 'report_comment_add',
+      params: {'p_report': t.id, 'p_body': body.trim()},
+      target: '${t.id}',
+      label: 'Comment on “${_name(t)}”',
+      online: () => ref.read(dailyReportsProvider).addComment(t.id!, body),
+    );
+  }
+
+  // --------------------------------------------------------- Students ---
+
+  /// Changes a student in Airtable (see [StudentsService.update]); their
+  /// notes come back, or null when it waits to be sent. [what] says what
+  /// it is ("Note", "Status: Enrolled").
+  Future<String?> student(
+    String id, {
+    required String name,
+    required String what,
+    String? note,
+    String? status,
+    String? contact,
+    Map<String, DateTime?>? steps,
+  }) async {
+    String? notes;
+    var online = false;
+    await run(
+      area: EditArea.students,
+      rpc: 'students_update',
+      params: StudentsService.updateParams(
+        id,
+        note: note,
+        status: status,
+        contact: contact,
+        steps: steps,
+      ),
+      target: id,
+      // A note is its own; a newer status (or contact, or step day)
+      // replaces one still waiting.
+      key: note != null
+          ? null
+          : 'students:$id:${status != null
+                ? 'status'
+                : contact != null
+                ? 'contact'
+                : 'steps:${steps?.keys.join(',')}'}',
+      label: '$what · $name',
+      online: () async {
+        notes = await ref
+            .read(studentsProvider)
+            .update(
+              id,
+              note: note,
+              status: status,
+              contact: contact,
+              steps: steps,
+            );
+        online = true;
+      },
+    );
+    if (!online) throw const EditWaiting();
+    return notes;
+  }
+}
+
+/// Thrown by [EditQueueNotifier.student] when the change waits on this
+/// device to be sent.
+class EditWaiting implements Exception {
+  const EditWaiting();
+}
+
+/// [task] as it shows with the edits waiting for it applied: its steps,
+/// its snooze and whether [me] pinned it.
+ActivityReport withQueuedEdits(
+  ActivityReport task,
+  List<QueuedEdit> edits,
+  int? me,
+) {
+  var t = task;
+  for (final q in edits) {
+    if (q.error != null) continue;
+    final p = q.params;
+    switch (q.rpc) {
+      case 'report_checklist':
+        t = t.copyWith(
+          checklist: [
+            for (final i in (p['p_items'] as List? ?? const []))
+              CheckItem.fromJson((i as Map).cast<String, Object?>()),
+          ],
+        );
+      case 'report_snooze':
+        final until = p['p_until'] as String?;
+        t = t.copyWith(
+          snoozedUntil: until == null ? null : DateTime.parse(until),
+        );
+      case 'report_pin' when me != null:
+        final on = p['p_on'] == true;
+        t = t.copyWith(
+          pinnedBy: [
+            for (final u in t.pinnedBy)
+              if (u != me) u,
+            if (on) me,
+          ],
+        );
+    }
+  }
+  return t;
+}

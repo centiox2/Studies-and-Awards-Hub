@@ -8,6 +8,7 @@ import 'package:intl/intl.dart';
 import '../../design/app_theme.dart';
 import '../../services/app_links.dart';
 import '../../services/daily_reports_service.dart';
+import '../../services/edit_queue.dart';
 import '../../state/app_state.dart';
 import 'checklist.dart';
 import 'people_field.dart';
@@ -331,13 +332,20 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
       _task = _task.copyWith(checklist: items);
       _error = null;
     });
+    // Only on this device so far: the steps go with the task when it's
+    // sent.
+    if (_task.pending) {
+      await _save(_task);
+      return;
+    }
     try {
       final saved = await ref
-          .read(dailyReportsProvider)
-          .setChecklist(_task.id!, items);
+          .read(editQueueProvider.notifier)
+          .checklist(_task, items);
       if (!mounted || seq != _checklistSeq) return;
       setState(() {
-        _task = _task.copyWith(checklist: saved.checklist);
+        // Null: kept on this device until the connection is back.
+        if (saved != null) _task = _task.copyWith(checklist: saved.checklist);
         _changed = true;
         _saving = _Saving.saved;
       });
@@ -564,10 +572,13 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
     if (id == null || body.isEmpty || _busy) return;
     setState(() => _busy = true);
     try {
-      final all = await ref.read(dailyReportsProvider).addComment(id, body);
+      final all = await ref
+          .read(editQueueProvider.notifier)
+          .comment(_task, body);
       if (!mounted) return;
       setState(() {
-        _comments = all;
+        // Null: it waits on this device and shows as "Waiting to send".
+        if (all != null) _comments = all;
         _comment.clear();
         _changed = true;
       });
@@ -754,6 +765,15 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
 
   @override
   Widget build(BuildContext context) {
+    // Comments written offline were sent: the conversation as it is now.
+    ref.listen(editsSentProvider, (_, _) {
+      if (ref
+          .read(editsSentProvider.notifier)
+          .last
+          .contains(EditArea.reports)) {
+        _load();
+      }
+    });
     final theme = Theme.of(context);
     final c = Clarity.of(theme);
     final screen = MediaQuery.sizeOf(context).width;
@@ -865,6 +885,11 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
     final saving = switch (_saving) {
       _Saving.saving => ('Saving…', c.textMuted, Icons.sync),
       _Saving.failed => ('Not saved', c.negativeFg, Icons.error_outline),
+      _ when _task.pending || _waiting.isNotEmpty => (
+        'Not sent yet',
+        c.warningFg,
+        Icons.cloud_upload_outlined,
+      ),
       _ when _typing?.isActive ?? false => (
         'Editing…',
         c.textMuted,
@@ -1233,6 +1258,8 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
           const LinearProgressIndicator()
         else ...[
           for (final e in _timeline) _entry(theme, c, e),
+          for (final q in _waiting)
+            if (q.rpc == 'report_comment_add') _queuedComment(theme, c, q),
           if (t.isSaved && composer) ...[
             const SizedBox(height: 12),
             _composer(theme, c),
@@ -1380,6 +1407,108 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
   /// A conversation line: your own comments on the right in a dark
   /// bubble, others' on the left with their name; what happened (created,
   /// sent, approved, returned) as a quiet line in the middle.
+  /// Edits to this task kept on this device until the connection is back.
+  List<QueuedEdit> get _waiting => _task.isSaved && !_task.pending
+      ? [
+          for (final q in ref.watch(editQueueProvider))
+            if (q.area == EditArea.reports && q.target == '${_task.id}') q,
+        ]
+      : const [];
+
+  /// A comment written offline: in its bubble, marked "Waiting to send"
+  /// (or why it was refused, with Try again), with Discard.
+  Widget _queuedComment(ThemeData theme, Clarity c, QueuedEdit q) {
+    final queue = ref.read(editQueueProvider.notifier);
+    final refused = q.error != null;
+    final small = theme.textTheme.bodySmall?.copyWith(
+      color: refused ? c.negativeFg : c.textMuted,
+      fontSize: 12,
+    );
+    Widget link(String key, String label, VoidCallback onTap) => InkWell(
+      key: ValueKey('$key-${q.id}'),
+      borderRadius: BorderRadius.circular(4),
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+        child: Text(
+          label,
+          style: small?.copyWith(color: c.text, fontWeight: FontWeight.w600),
+        ),
+      ),
+    );
+    return Padding(
+      key: ValueKey('timeline-waiting-${q.id}'),
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.end,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Flexible(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Opacity(
+                  opacity: .72,
+                  child: Container(
+                    constraints: const BoxConstraints(maxWidth: 440),
+                    padding: const EdgeInsets.fromLTRB(14, 10, 14, 11),
+                    decoration: BoxDecoration(
+                      color: c.text,
+                      borderRadius: BorderRadius.circular(14),
+                      border: refused
+                          ? Border.all(color: c.negativeFg, width: 1.5)
+                          : null,
+                    ),
+                    child: selectableMentions(
+                      context,
+                      q.text ?? '',
+                      inverse: true,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        height: 1.45,
+                        fontSize: 14.5,
+                        color: c.surface,
+                      ),
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Wrap(
+                    alignment: WrapAlignment.end,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 4,
+                    children: [
+                      Icon(
+                        refused
+                            ? Icons.error_outline
+                            : Icons.cloud_upload_outlined,
+                        size: 13,
+                        color: small?.color,
+                      ),
+                      Text(
+                        refused ? 'Not sent: ${q.error}' : 'Waiting to send',
+                        style: small,
+                      ),
+                      if (refused)
+                        link('waiting-retry', 'Try again', () {
+                          queue.retry(q.id);
+                        }),
+                      link('waiting-discard', 'Discard', () {
+                        queue.discard(q.id);
+                      }),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 10),
+          Initial(meta.nameOf(meta.myId), size: 30, dark: true),
+        ],
+      ),
+    );
+  }
+
   Widget _entry(ThemeData theme, Clarity c, _Entry e) {
     final small = theme.textTheme.bodySmall?.copyWith(
       color: c.textMuted,

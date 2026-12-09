@@ -6,11 +6,13 @@ import 'package:url_launcher/url_launcher.dart';
 import '../design/app_theme.dart';
 import '../services/airtable_sync_service.dart';
 import '../services/auto_backup.dart';
+import '../services/edit_queue.dart';
 import '../services/update_check.dart';
 import '../state/app_state.dart';
 import '../state/cloud_sync.dart';
 import 'clarity.dart';
 import 'motion.dart';
+import 'queued_edits.dart';
 
 /// Something that needs attention, said in one line above the page.
 class Attention {
@@ -65,8 +67,22 @@ final attentionProvider = Provider<List<Attention>>((ref) {
   final admin = ref.watch(isAdminProvider);
   final backups = ref.watch(autoBackupProvider);
   final airtable = admin ? ref.watch(airtableStatusProvider).value : null;
+  final edits = ref.watch(editQueueProvider);
+  final refused = edits.where((q) => q.error != null).length;
+  final waiting = edits.length - refused;
   final when = DateFormat('d MMM, HH:mm');
+  String changes(int n) => n == 1 ? '1 change' : '$n changes';
   return [
+    if (refused > 0)
+      Attention(
+        id: 'edits-refused',
+        icon: Icons.error_outline,
+        tone: PillTone.negative,
+        text:
+            '${changes(refused)} made offline ${refused == 1 ? 'wasn’t' : 'weren’t'} accepted when sent.',
+        action: 'Review',
+        onAction: (context, _) => showQueuedEdits(context),
+      ),
     if (sync.phase == SyncPhase.error)
       Attention(
         id: 'sync-error',
@@ -81,11 +97,21 @@ final attentionProvider = Provider<List<Attention>>((ref) {
         id: 'offline',
         icon: Icons.cloud_off_outlined,
         tone: PillTone.warning,
-        text: sync.pending > 0
-            ? 'You’re offline. ${sync.pending == 1 ? '1 change is' : '${sync.pending} changes are'} saved here and will sync when you’re back online.'
+        text: sync.pending + waiting > 0
+            ? 'You’re offline. ${sync.pending + waiting == 1 ? '1 change is' : '${sync.pending + waiting} changes are'} saved here and will sync when you’re back online.'
             : 'You’re offline. Changes are saved here and will sync when you’re back online.',
         action: 'Try again',
         onAction: (_, ref) => ref.read(cloudSyncProvider.notifier).syncNow(),
+      ),
+    if (waiting > 0 && sync.phase != SyncPhase.offline)
+      Attention(
+        id: 'edits-waiting',
+        icon: Icons.cloud_upload_outlined,
+        tone: PillTone.warning,
+        text:
+            '${changes(waiting)} made offline ${waiting == 1 ? 'is' : 'are'} waiting to be sent.',
+        action: 'Review',
+        onAction: (context, _) => showQueuedEdits(context),
       ),
     if (sync.phase == SyncPhase.live && sync.heldBack > 0)
       Attention(

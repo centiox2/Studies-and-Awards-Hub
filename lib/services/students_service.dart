@@ -515,6 +515,10 @@ class StudentsService {
   final Future<Object?> Function(String name, [Map<String, Object?>? params])
   _call;
 
+  /// Calls [name] online as it is (for edits sent later from the queue).
+  Future<Object?> call(String name, Map<String, Object?> params) =>
+      _call(name, params);
+
   /// The students. With [since] (what was read before), an unchanged
   /// tracker comes back as [since] with only its details refreshed.
   Future<StudentsData> read({
@@ -577,19 +581,37 @@ class StudentsService {
     String? contact,
     Map<String, DateTime?>? steps,
   }) async {
-    final j = await _call('students_update', {
-      'p_id': id,
-      'p_note': ?note,
-      'p_status': ?status,
-      'p_contact': ?contact,
-      if (steps != null && steps.isNotEmpty)
-        'p_steps': {
-          for (final e in steps.entries)
-            e.key: e.value == null ? null : _isoDay(e.value!),
-        },
-    });
+    final j = await _call(
+      'students_update',
+      updateParams(
+        id,
+        note: note,
+        status: status,
+        contact: contact,
+        steps: steps,
+      ),
+    );
     return (j as Map?)?['notes'] as String?;
   }
+
+  /// What [update] sends.
+  static Map<String, Object?> updateParams(
+    String id, {
+    String? note,
+    String? status,
+    String? contact,
+    Map<String, DateTime?>? steps,
+  }) => {
+    'p_id': id,
+    'p_note': ?note,
+    'p_status': ?status,
+    'p_contact': ?contact,
+    if (steps != null && steps.isNotEmpty)
+      'p_steps': {
+        for (final e in steps.entries)
+          e.key: e.value == null ? null : _isoDay(e.value!),
+      },
+  };
 
   /// A new contact person for several students at once (the admin and
   /// managers; up to 100). Returns how many changed.
