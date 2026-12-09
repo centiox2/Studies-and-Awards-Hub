@@ -7,7 +7,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'dart:async';
 
 import '../../design/app_theme.dart';
+import '../../services/app_links.dart';
 import '../../services/daily_reports_service.dart';
+import '../../services/todo_service.dart';
+import '../open_link.dart';
+import '../todo/todo_editor.dart' show showTodoEditor;
 import '../../services/students_service.dart';
 import '../daily_reports/task_detail.dart' show showReportDetails;
 import '../students/students_screen.dart' show showStudentDetails;
@@ -134,8 +138,30 @@ class _QuickSearchDialogState extends ConsumerState<_QuickSearchDialog> {
     final query = rawQuery.trim().toLowerCase();
     final search = TextSearch(rawQuery);
     final results = <_Result>[];
-    // With nothing typed, the commands come first.
-    if (query.isEmpty) results.addAll(_commands(''));
+    // With nothing typed: what you opened lately, then the commands.
+    if (query.isEmpty) {
+      for (final r in ref.watch(recentlyViewedProvider).take(6)) {
+        results.add(
+          _Result(
+            group: 'Recently viewed',
+            icon: switch (r.link.kind) {
+              LinkKind.task => Icons.task_alt,
+              LinkKind.student => Icons.person_search_outlined,
+              LinkKind.client => Icons.school_outlined,
+              LinkKind.staff => Icons.person_outline,
+              _ => Icons.history,
+            },
+            title: r.title,
+            subtitle: [
+              if (r.subtitle.isNotEmpty) r.subtitle,
+              viewedAgo(r.at, DateTime.now()),
+            ].join(' · '),
+            run: (context, ref) => openAppLink(context, ref, r.link),
+          ),
+        );
+      }
+      results.addAll(_commands(''));
+    }
 
     final role = ref.watch(sessionProvider);
     final user = ref.watch(currentUserProvider);
@@ -225,6 +251,31 @@ class _QuickSearchDialogState extends ConsumerState<_QuickSearchDialog> {
                 await showReportDetails(context, meta: meta, report: t);
               }
             },
+          ),
+        );
+      }
+    }
+
+    if (!search.isEmpty && may(AppTab.todo)) {
+      final todos =
+          ref
+              .read(todoListProvider)
+              .where((t) => !t.deleted && search.matchesAny([t.title, t.notes]))
+              .toList()
+            // Still to do first.
+            ..sort((x, y) => (x.done ? 1 : 0) - (y.done ? 1 : 0));
+      for (final t in todos.take(5)) {
+        results.add(
+          _Result(
+            group: 'To-dos',
+            icon: t.done ? Icons.check_circle_outline : Icons.circle_outlined,
+            title: t.title,
+            subtitle: t.done
+                ? 'Done'
+                : t.team
+                ? 'Team list'
+                : 'Your list',
+            run: (context, ref) => showTodoEditor(context, ref, t),
           ),
         );
       }
@@ -512,8 +563,9 @@ class _QuickSearchDialogState extends ConsumerState<_QuickSearchDialog> {
             child: Text(
               group.toUpperCase(),
               style: theme.textTheme.labelSmall?.copyWith(
-                fontSize: 10,
-                letterSpacing: 0.4,
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+                letterSpacing: 0.6,
                 color: scheme.onSurfaceVariant,
               ),
             ),
@@ -531,78 +583,120 @@ class _QuickSearchDialogState extends ConsumerState<_QuickSearchDialog> {
       );
     }
 
+    final phone = MediaQuery.sizeOf(context).width < 600;
+    final body = Focus(
+      onKeyEvent: (_, event) => _onKey(results, event),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: EdgeInsets.fromLTRB(
+              phone ? 4 : Dt.s12,
+              phone ? 8 : Dt.s12,
+              Dt.s12,
+              phone ? 8 : Dt.s12,
+            ),
+            child: Row(
+              children: [
+                if (phone)
+                  IconButton(
+                    key: const ValueKey('quick-search-back'),
+                    tooltip: 'Close',
+                    onPressed: () => Navigator.of(context).pop(),
+                    icon: const Icon(Icons.arrow_back),
+                  ),
+                Expanded(
+                  child: TextField(
+                    key: const ValueKey('quick-search-field'),
+                    controller: _controller,
+                    autofocus: true,
+                    onChanged: (text) {
+                      setState(() => _highlight = 0);
+                      if (_scroll.hasClients) _scroll.jumpTo(0);
+                      _findTasks(text);
+                    },
+                    decoration: InputDecoration(
+                      hintText: phone
+                          ? 'Search everything'
+                          : 'Search clients, students, tasks, to-dos, staff, '
+                                'payments… (> for commands)',
+                      prefixIcon: const Icon(Icons.search, size: 18),
+                      isDense: !phone,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const Divider(height: 1),
+          Flexible(
+            child: results.isEmpty
+                ? Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Text(
+                      'No matches for “${_controller.text.trim()}”',
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                  )
+                : SingleChildScrollView(
+                    controller: _scroll,
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: rows,
+                    ),
+                  ),
+          ),
+          if (!phone) ...[
+            const Divider(height: 1),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              child: Text(
+                '↑↓ to move · Enter to open · > commands · Esc to close',
+                style: theme.textTheme.labelSmall?.copyWith(
+                  fontSize: 11,
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+    if (phone) {
+      // Phones: the whole screen, with room for the keyboard.
+      return Dialog.fullscreen(
+        key: const ValueKey('quick-search'),
+        child: SafeArea(child: body),
+      );
+    }
     return Dialog(
+      key: const ValueKey('quick-search'),
       alignment: const Alignment(0, -0.6),
       insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 520, maxHeight: 460),
-        child: Focus(
-          onKeyEvent: (_, event) => _onKey(results, event),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Padding(
-                padding: const EdgeInsets.all(Dt.s12),
-                child: TextField(
-                  controller: _controller,
-                  autofocus: true,
-                  onChanged: (text) {
-                    setState(() => _highlight = 0);
-                    if (_scroll.hasClients) _scroll.jumpTo(0);
-                    _findTasks(text);
-                  },
-                  decoration: const InputDecoration(
-                    hintText:
-                        'Search clients, students, tasks, staff, payments… '
-                        '(> for commands)',
-                    prefixIcon: Icon(Icons.search, size: 18),
-                    isDense: true,
-                  ),
-                ),
-              ),
-              const Divider(height: 1),
-              Flexible(
-                child: results.isEmpty
-                    ? Padding(
-                        padding: const EdgeInsets.all(24),
-                        child: Text(
-                          'No matches for “${_controller.text.trim()}”',
-                          textAlign: TextAlign.center,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: scheme.onSurfaceVariant,
-                          ),
-                        ),
-                      )
-                    : SingleChildScrollView(
-                        controller: _scroll,
-                        padding: const EdgeInsets.only(bottom: 8),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: rows,
-                        ),
-                      ),
-              ),
-              const Divider(height: 1),
-              Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 8,
-                ),
-                child: Text(
-                  '↑↓ to move · Enter to open · > commands · Esc to close',
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    fontSize: 10,
-                    color: scheme.onSurfaceVariant,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
+        constraints: const BoxConstraints(maxWidth: 560, maxHeight: 520),
+        child: body,
       ),
     );
   }
+}
+
+/// "just now", "5 min ago", "3 h ago", "yesterday", "4 Dec".
+String viewedAgo(DateTime at, DateTime now) {
+  final d = now.difference(at);
+  if (d.inMinutes < 1) return 'just now';
+  if (d.inMinutes < 60) return '${d.inMinutes} min ago';
+  final today = DateTime(now.year, now.month, now.day);
+  if (!at.isBefore(today)) return '${d.inHours} h ago';
+  if (!at.isBefore(today.subtract(const Duration(days: 1)))) {
+    return 'yesterday';
+  }
+  return DateFormat('d MMM').format(at);
 }
 
 class _ResultRow extends StatelessWidget {
@@ -635,26 +729,33 @@ class _ResultRow extends StatelessWidget {
             if (inside) onHover();
           },
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
+            padding: EdgeInsets.symmetric(
+              horizontal: 8,
+              vertical: MediaQuery.sizeOf(context).width < 600 ? 11 : 8,
+            ),
             child: Row(
               children: [
-                Icon(result.icon, size: 16, color: scheme.onSurfaceVariant),
-                const SizedBox(width: 10),
+                Icon(result.icon, size: 18, color: scheme.onSurfaceVariant),
+                const SizedBox(width: 12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
                         result.title,
-                        style: theme.textTheme.labelMedium?.copyWith(
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodyMedium?.copyWith(
                           fontWeight: FontWeight.w500,
                         ),
                       ),
-                      if (result.subtitle != null)
+                      if (result.subtitle != null &&
+                          result.subtitle!.isNotEmpty)
                         Text(
                           result.subtitle!,
-                          style: theme.textTheme.labelSmall?.copyWith(
-                            fontSize: 10,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodySmall?.copyWith(
                             color: scheme.onSurfaceVariant,
                           ),
                         ),

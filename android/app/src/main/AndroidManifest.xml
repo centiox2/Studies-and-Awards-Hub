@@ -30,6 +30,14 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
+            <!-- sahub:// links: a task, student, client or page, from another
+                 app, a chat or the home-screen widget. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="sahub"/>
+            </intent-filter>
             <!-- Share → S&amp;A Hub: payment photos (one or many) and
                  message text (an M-Pesa SMS) go straight to Revenue. -->
             <intent-filter>

@@ -28,8 +28,16 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
       std::find(command_line_arguments.begin(), command_line_arguments.end(),
                 "--background") != command_line_arguments.end();
 
+  // Opened from a sahub:// link (Windows starts it with the link).
+  std::string link;
+  for (const auto& argument : command_line_arguments) {
+    if (argument.rfind("sahub://", 0) == 0 && argument.size() <= 500) {
+      link = argument;
+    }
+  }
+
   // One copy at a time: opening S&A Hub again (it may be in the tray) brings
-  // up the one that's running.
+  // up the one that's running, and hands it the link.
   constexpr wchar_t kTitle[] = L"S&A Hub - Studies and Awards Limited";
   HANDLE single =
       ::CreateMutexW(nullptr, TRUE, L"Local\\StudiesAndAwards.SAHub");
@@ -42,6 +50,16 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
         ::AllowSetForegroundWindow(process);
         ::PostMessageW(running, FlutterWindow::ShowRequestMessage(), 0, 0);
       }
+      if (!link.empty()) {
+        COPYDATASTRUCT data = {};
+        data.dwData = FlutterWindow::kLinkCopyData;
+        data.cbData = static_cast<DWORD>(link.size());
+        data.lpData = link.data();
+        DWORD_PTR ignored = 0;
+        ::SendMessageTimeoutW(running, WM_COPYDATA, 0,
+                              reinterpret_cast<LPARAM>(&data),
+                              SMTO_ABORTIFHUNG, 3000, &ignored);
+      }
       ::CloseHandle(single);
       ::CoUninitialize();
       return EXIT_SUCCESS;
@@ -50,7 +68,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
 
   project.set_dart_entrypoint_arguments(std::move(command_line_arguments));
 
-  FlutterWindow window(project, background);
+  FlutterWindow window(project, background, link);
   Win32Window::Point origin(10, 10);
   Win32Window::Size size(1280, 720);
   if (!window.Create(kTitle, origin, size)) {

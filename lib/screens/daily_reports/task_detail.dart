@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../design/app_theme.dart';
+import '../../services/app_links.dart';
 import '../../services/daily_reports_service.dart';
 import '../../state/app_state.dart';
 import 'checklist.dart';
@@ -32,6 +33,17 @@ Future<bool> showReportDetails(
   required ReportsMeta meta,
   required ActivityReport report,
 }) async {
+  if (report.id case final id?) {
+    noteViewed(
+      ProviderScope.containerOf(context, listen: false),
+      AppLink.task(id),
+      report.description,
+      subtitle: [
+        if (report.userName.isNotEmpty) report.userName,
+        'Task #$id',
+      ].join(' · '),
+    );
+  }
   final phone = MediaQuery.sizeOf(context).width < _panelFrom;
   if (phone) {
     return await Navigator.of(context).push<bool>(
@@ -942,16 +954,35 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
             ),
           ],
           const Spacer(),
-          if (t.isSaved)
-            IconButton(
+          if (t.id case final id?)
+            PopupMenuButton<String>(
               key: const ValueKey('detail-copy-ref'),
-              tooltip: 'Copy the task number (${t.ref})',
-              visualDensity: VisualDensity.compact,
-              onPressed: () {
-                Clipboard.setData(ClipboardData(text: t.ref));
-                _snack('Copied ${t.ref}');
+              tooltip: 'Copy a link or the task number',
+              icon: Icon(Icons.link_rounded, size: 19, color: c.textMuted),
+              onSelected: (what) {
+                if (what == 'link') {
+                  copyAppLink(AppLink.task(id));
+                  _snack(
+                    'Link copied. It opens this task in S&A Hub on a '
+                    'computer or phone.',
+                  );
+                } else {
+                  Clipboard.setData(ClipboardData(text: t.ref));
+                  _snack('Copied ${t.ref}');
+                }
               },
-              icon: Icon(Icons.link, size: 18, color: c.textMuted),
+              itemBuilder: (_) => [
+                const PopupMenuItem(
+                  key: ValueKey('copy-task-link'),
+                  value: 'link',
+                  child: Text('Copy link'),
+                ),
+                PopupMenuItem(
+                  key: const ValueKey('copy-task-ref'),
+                  value: 'ref',
+                  child: Text('Copy task number (${t.ref})'),
+                ),
+              ],
             ),
           if (!widget.page)
             IconButton(

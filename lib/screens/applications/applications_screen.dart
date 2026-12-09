@@ -11,6 +11,8 @@ import 'package:intl/intl.dart';
 import '../../design/airtable_tags.dart';
 import '../../design/app_theme.dart';
 import '../../repositories/application_repository.dart';
+import '../../services/app_links.dart';
+import '../../widgets/copy_link_button.dart';
 import '../../services/table_export.dart';
 import '../../services/airtable_sync_service.dart';
 import '../../services/file_delivery.dart';
@@ -1554,6 +1556,15 @@ Future<void> showApplicationDetails(
   WidgetRef ref,
   Application a,
 ) {
+  noteViewed(
+    ProviderScope.containerOf(context, listen: false),
+    AppLink(LinkKind.client, a.key),
+    a.student,
+    subtitle: [
+      if (a.status.isNotEmpty) a.status,
+      if (a.rto.isNotEmpty) a.rto,
+    ].join(' · '),
+  );
   final history = ref.read(applicationRepositoryProvider).historyOf(a.key);
   return showAppDialog<void>(
     context: context,
@@ -1602,7 +1613,15 @@ Future<void> showApplicationDetails(
         build: (r, b) => applicationToPdf(a, history, regular: r, bold: b),
       );
       return AlertDialog(
-        title: Text(a.student),
+        title: Row(
+          children: [
+            Expanded(child: Text(a.student)),
+            CopyLinkButton(
+              AppLink(LinkKind.client, a.key),
+              what: 'this application',
+            ),
+          ],
+        ),
         insetPadding: phone
             ? const EdgeInsets.symmetric(horizontal: 16, vertical: 24)
             : null,

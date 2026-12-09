@@ -8,6 +8,8 @@ import 'package:intl/intl.dart';
 
 import '../../design/airtable_tags.dart';
 import '../../design/app_theme.dart';
+import '../../services/app_links.dart';
+import '../../widgets/copy_link_button.dart';
 import '../../services/students_service.dart';
 import '../../state/app_state.dart';
 import '../../state/mobile_navigation.dart';
@@ -286,12 +288,16 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       ref.read(studentsFocusProvider.notifier).done();
-      setState(() {
-        _clearFilters();
-        _tab = _Tab.mine;
-        _view = _View.list;
-        _quiet = f.followUps;
-      });
+      // Students to follow up: My students, only those. A link to one
+      // student opens them over the page as it is.
+      if (f.followUps) {
+        setState(() {
+          _clearFilters();
+          _tab = _Tab.mine;
+          _view = _View.list;
+          _quiet = true;
+        });
+      }
       final id = f.studentId;
       if (id == null) return;
       final data = ref.read(studentsCacheProvider);
@@ -1793,10 +1799,18 @@ Future<void> showStudentDetails(
   BuildContext context,
   Student s,
   StudentsData data,
-) => showAppDialog<void>(
-  context: context,
-  builder: (_) => _StudentDialog(student: s, data: data),
-);
+) {
+  noteViewed(
+    ProviderScope.containerOf(context, listen: false),
+    AppLink(LinkKind.student, s.id),
+    s.name,
+    subtitle: s.status.isEmpty ? 'Student tracker' : s.status,
+  );
+  return showAppDialog<void>(
+    context: context,
+    builder: (_) => _StudentDialog(student: s, data: data),
+  );
+}
 
 class _StudentDialog extends ConsumerStatefulWidget {
   const _StudentDialog({required this.student, required this.data});
@@ -2097,7 +2111,12 @@ class _StudentDialogState extends ConsumerState<_StudentDialog> {
         : const <TodoItem>[];
 
     return AlertDialog(
-      title: Text(s.name),
+      title: Row(
+        children: [
+          Expanded(child: Text(s.name)),
+          CopyLinkButton(AppLink(LinkKind.student, s.id), what: 'this student'),
+        ],
+      ),
       insetPadding: phone
           ? const EdgeInsets.symmetric(horizontal: 16, vertical: 24)
           : null,

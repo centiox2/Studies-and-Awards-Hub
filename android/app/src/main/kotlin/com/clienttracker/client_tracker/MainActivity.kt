@@ -26,6 +26,10 @@ import java.util.concurrent.TimeUnit
 class MainActivity : FlutterActivity() {
     private var channel: MethodChannel? = null
 
+    /** sahub:// links: the one the app was opened with, until asked for. */
+    private var links: MethodChannel? = null
+    private var initialLink: String? = null
+
     /** A share that arrived before the app was ready to take it. */
     private var pending: Map<String, Any?>? = null
 
@@ -68,13 +72,43 @@ class MainActivity : FlutterActivity() {
                 file.lastModified() < System.currentTimeMillis() - CACHE_MAX_AGE_MS
             ) file.delete()
         }
+        links = MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            "sahub/links",
+        ).also { ch ->
+            ch.setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "initialLink" -> {
+                        result.success(initialLink)
+                        initialLink = null
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+        }
         readShare(intent, initial = true)
+        readLink(intent, initial = true)
+    }
+
+    /** A sahub:// link (another app, a chat, the home-screen widget). */
+    private fun readLink(intent: Intent?, initial: Boolean) {
+        if (intent?.action != Intent.ACTION_VIEW) return
+        val data = intent.dataString ?: return
+        if (!data.startsWith("sahub://") || data.length > MAX_LINK) return
+        // Handled: not again (e.g. on rotate).
+        intent.action = null
+        if (initial || links == null) {
+            initialLink = data
+        } else {
+            links?.invokeMethod("link", data)
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
         readShare(intent, initial = false)
+        readLink(intent, initial = false)
     }
 
     override fun onDestroy() {
@@ -233,5 +267,8 @@ class MainActivity : FlutterActivity() {
 
         /** Shared text (an M-Pesa SMS is a few hundred characters). */
         const val MAX_TEXT = 20_000
+
+        /** A link is short; anything longer isn't one of ours. */
+        const val MAX_LINK = 500
     }
 }

@@ -9,6 +9,7 @@
 #include <shellapi.h>
 
 #include <memory>
+#include <string>
 
 #include "win32_window.h"
 
@@ -20,12 +21,17 @@ class FlutterWindow : public Win32Window {
  public:
   // Creates a new FlutterWindow hosting a Flutter view running |project|.
   // |start_hidden|: started with Windows, so the window waits in the tray.
-  FlutterWindow(const flutter::DartProject& project, bool start_hidden);
+  // |link|: the sahub:// link it was opened with (empty: none).
+  FlutterWindow(const flutter::DartProject& project, bool start_hidden,
+                std::string link);
   virtual ~FlutterWindow();
 
   // Sent by a second copy of the app (opened from a shortcut) to bring
   // this one up instead.
   static UINT ShowRequestMessage();
+
+  // WM_COPYDATA from a second copy: a sahub:// link to open here.
+  static constexpr ULONG_PTR kLinkCopyData = 0x5341484C;  // "SAHL"
 
  protected:
   // Win32Window:
@@ -36,6 +42,7 @@ class FlutterWindow : public Win32Window {
 
  private:
   void SetUpChannel();
+  void SetUpLinks();
   void SetKeepInTray(bool keep);
   void AddTrayIcon();
   void RemoveTrayIcon();
@@ -51,6 +58,10 @@ class FlutterWindow : public Win32Window {
   std::unique_ptr<flutter::FlutterViewController> flutter_controller_;
 
   std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>> channel_;
+  std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>> links_;
+
+  // The link it was opened with, until the app asks for it.
+  std::string initial_link_;
 
   bool start_hidden_;
   bool keep_in_tray_ = false;

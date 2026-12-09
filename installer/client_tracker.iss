@@ -74,4 +74,9 @@ Filename: "{app}\client_tracker.exe"; Description: "Open S&A Hub"; Flags: nowait
 ; "Start with Windows" (in Settings, Notifications) is written by the app
 ; itself; uninstalling removes it.
 [Registry]
+; sahub:// links (a task, student, client or page) open S&A Hub.
+Root: HKCU; Subkey: "Software\Classes\sahub"; ValueType: string; ValueName: ""; ValueData: "URL:S&A Hub link"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\sahub"; ValueType: string; ValueName: "URL Protocol"; ValueData: ""
+Root: HKCU; Subkey: "Software\Classes\sahub\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\client_tracker.exe,0"
+Root: HKCU; Subkey: "Software\Classes\sahub\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\client_tracker.exe"" ""%1"""
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: none; ValueName: "S&A Hub"; Flags: uninsdeletevalue dontcreatekey

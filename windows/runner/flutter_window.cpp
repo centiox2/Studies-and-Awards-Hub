@@ -59,8 +59,10 @@ std::optional<bool> BoolArgument(const flutter::EncodableValue* arguments,
 }  // namespace
 
 FlutterWindow::FlutterWindow(const flutter::DartProject& project,
-                             bool start_hidden)
-    : project_(project), start_hidden_(start_hidden) {}
+                             bool start_hidden, std::string link)
+    : project_(project),
+      initial_link_(std::move(link)),
+      start_hidden_(start_hidden) {}
 
 FlutterWindow::~FlutterWindow() {}
 
@@ -87,6 +89,7 @@ bool FlutterWindow::OnCreate() {
   }
   RegisterPlugins(flutter_controller_->engine());
   SetUpChannel();
+  SetUpLinks();
   // Started with Windows: the tray icon at once, so the window can always
   // be opened (the app's settings follow once it has started).
   if (start_hidden_) {
@@ -137,6 +140,29 @@ void FlutterWindow::SetUpChannel() {
         } else if (method == "isHidden") {
           result->Success(flutter::EncodableValue(
               GetHandle() != nullptr && !::IsWindowVisible(GetHandle())));
+        } else {
+          result->NotImplemented();
+        }
+      });
+}
+
+// sahub:// links (lib/services/app_links.dart): the one it was opened
+// with, and those a second copy hands over (WM_COPYDATA).
+void FlutterWindow::SetUpLinks() {
+  links_ = std::make_unique<flutter::MethodChannel<flutter::EncodableValue>>(
+      flutter_controller_->engine()->messenger(), "sahub/links",
+      &flutter::StandardMethodCodec::GetInstance());
+  links_->SetMethodCallHandler(
+      [this](const flutter::MethodCall<flutter::EncodableValue>& call,
+             std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>>
+                 result) {
+        if (call.method_name() == "initialLink") {
+          if (initial_link_.empty()) {
+            result->Success();
+          } else {
+            result->Success(flutter::EncodableValue(initial_link_));
+            initial_link_.clear();
+          }
         } else {
           result->NotImplemented();
         }
@@ -237,6 +263,7 @@ void FlutterWindow::OnDestroy() {
   RemoveTrayIcon();
   if (flutter_controller_) {
     channel_ = nullptr;
+    links_ = nullptr;
     flutter_controller_ = nullptr;
   }
 
@@ -263,6 +290,21 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
     return 0;
   }
   switch (message) {
+    case WM_COPYDATA: {
+      const auto* data = reinterpret_cast<const COPYDATASTRUCT*>(lparam);
+      if (data != nullptr && data->dwData == kLinkCopyData &&
+          data->cbData > 0 && data->cbData <= 500 && links_) {
+        const std::string link(static_cast<const char*>(data->lpData),
+                               data->cbData);
+        if (link.rfind("sahub://", 0) == 0) {
+          ShowFromTray();
+          links_->InvokeMethod("link",
+                               std::make_unique<flutter::EncodableValue>(link));
+          return TRUE;
+        }
+      }
+      break;
+    }
     case kTrayMessage:
       switch (LOWORD(lparam)) {
         case WM_LBUTTONUP:

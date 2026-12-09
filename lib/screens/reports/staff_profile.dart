@@ -2,11 +2,25 @@ part of 'reports_screen.dart';
 
 /// One staff member's record: totals, average per day worked, best day,
 /// week by week, which weekdays they're busiest and their latest days.
-Future<void> showStaffProfile(BuildContext context, int staffId) =>
-    showAppDialog<void>(
-      context: context,
-      builder: (_) => _StaffProfileDialog(staffId: staffId),
+Future<void> showStaffProfile(BuildContext context, int staffId) {
+  final container = ProviderScope.containerOf(context, listen: false);
+  final staff = container
+      .read(staffListProvider)
+      .where((s) => s.id == staffId)
+      .firstOrNull;
+  if (staff != null) {
+    noteViewed(
+      container,
+      AppLink(LinkKind.staff, '$staffId'),
+      staff.name,
+      subtitle: 'Staff record',
     );
+  }
+  return showAppDialog<void>(
+    context: context,
+    builder: (_) => _StaffProfileDialog(staffId: staffId),
+  );
+}
 
 class _StaffProfileDialog extends ConsumerWidget {
   const _StaffProfileDialog({required this.staffId});
