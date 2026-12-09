@@ -19,6 +19,8 @@ import 'providers.dart';
 
 export '../models/app_user.dart';
 export '../models/daily_report.dart';
+export '../models/report_days.dart';
+export '../models/task_rights.dart';
 export '../models/user_role.dart';
 export 'providers.dart';
 

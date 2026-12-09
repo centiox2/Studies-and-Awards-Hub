@@ -1,0 +1,168 @@
+import 'daily_report.dart';
+
+/// What someone is to a task. The online database works it out the same
+/// way and checks every change against it.
+enum TaskRole {
+  /// Theirs, and nobody gave it to them.
+  own,
+
+  /// They gave it to someone.
+  assigner,
+
+  /// Someone gave it to them.
+  doer,
+
+  /// They approve or return it.
+  reviewer,
+
+  /// They can see it (a head or a manager) and comment.
+  viewer;
+
+  static TaskRole of(ActivityReport t, int? me) {
+    if (me == null) return viewer;
+    if (t.userId == me && (t.assignedBy == null || t.assignedBy == me)) {
+      return own;
+    }
+    if (t.assignedBy == me) return assigner;
+    if (t.userId == me) return doer;
+    if (t.reviewerId == me) return reviewer;
+    return viewer;
+  }
+}
+
+/// Who may do what on a task, one rule each, as agreed:
+///
+/// | Can they…               | Assigner        | Reviewer | Doer          | Own task          |
+/// |-------------------------|-----------------|----------|---------------|-------------------|
+/// | Edit title and details  | yes             | no       | comments only | yes               |
+/// | Change the due date     | yes             | no       | asks for time | yes               |
+/// | Change urgency          | yes             | no       | no            | yes               |
+/// | Set status              | sees it         | sees it  | yes           | yes               |
+/// | Tick checklist steps    | no              | no       | yes           | yes               |
+/// | Add or remove steps     | yes             | no       | add, not remove | yes             |
+/// | Attach files            | yes             | no       | yes           | yes               |
+/// | Comment and @mention    | yes             | yes      | yes           | yes               |
+/// | Reassign                | yes             | no       | no            | yes (then they assigned it) |
+/// | Change the reviewer     | yes             | no       | no            | yes               |
+/// | Send for review         | no              | no       | yes           | if it has a reviewer |
+/// | Approve or return       | if they review  | yes      | no            | no                |
+/// | Mark done without review| no              | no       | no            | if no reviewer    |
+/// | Delete                  | cancel (history kept) | no | no           | yes               |
+///
+/// Sent for review or approved, nothing changes but comments; the sender
+/// takes it back until the reviewer opens it.
+class TaskRights {
+  TaskRights(
+    this.task, {
+    required this.me,
+    this.canAssign = false,
+    this.seesAll = false,
+  }) : role = TaskRole.of(task, me);
+
+  /// For a [ReportsMeta]'s person.
+  factory TaskRights.of(ActivityReport task, ReportsMeta meta) => TaskRights(
+    task,
+    me: meta.myId,
+    canAssign: meta.canAssign,
+    seesAll: meta.scope == ReportScope.all,
+  );
+
+  final ActivityReport task;
+  final int? me;
+
+  /// May give tasks to others at all (heads, managers, admins).
+  final bool canAssign;
+
+  /// A manager, director or admin: reviews what was sent before tasks had
+  /// a reviewer, or whose reviewer has left.
+  final bool seesAll;
+  final TaskRole role;
+
+  bool get _owns => role == TaskRole.own || role == TaskRole.assigner;
+  bool get _works => role == TaskRole.own || role == TaskRole.doer;
+
+  /// Sent for review or approved: only comments until it's back.
+  bool get locked =>
+      task.review == ReviewState.submitted ||
+      task.review == ReviewState.approved;
+
+  /// Saved on this device only: changes wait until it's sent.
+  bool get _live => !task.pending;
+
+  bool get editContent => _owns && !locked && _live;
+  bool get changeDue => _owns && !locked && _live;
+  bool get changeUrgency => _owns && !locked && _live;
+  bool get changeReviewer => _owns && !locked && _live;
+
+  /// Own tasks only when this person assigns tasks at all.
+  bool get reassign =>
+      !locked &&
+      _live &&
+      (role == TaskRole.assigner || (role == TaskRole.own && canAssign));
+
+  bool get setStatus => _works && !locked && _live && task.status.isOpen;
+  bool get tickSteps => _works && !locked && _live;
+  bool get addSteps =>
+      (_owns || role == TaskRole.doer) && !locked && _live && task.isSaved;
+  bool get removeSteps => _owns && !locked && _live && task.isSaved;
+  bool get attachFiles =>
+      (_owns || role == TaskRole.doer) && !locked && task.isSaved && _live;
+  bool get comment => task.isSaved;
+
+  /// The doer asks the assigner instead of changing the date.
+  bool get askForTime =>
+      role == TaskRole.doer && !locked && _live && task.isSaved;
+
+  bool get hasReviewer => task.reviewerId != null;
+
+  bool get sendForReview =>
+      _works &&
+      hasReviewer &&
+      !locked &&
+      _live &&
+      task.status != ReportStatus.done;
+
+  bool get markDone =>
+      role == TaskRole.own &&
+      !hasReviewer &&
+      !locked &&
+      _live &&
+      task.status != ReportStatus.done;
+
+  bool get review =>
+      task.review == ReviewState.submitted &&
+      task.userId != me &&
+      (task.reviewerId == me || (task.reviewerId == null && seesAll));
+
+  /// The sender takes it back until the reviewer opens it.
+  bool get takeBack =>
+      task.userId == me &&
+      task.review == ReviewState.submitted &&
+      task.reviewSeenAt == null &&
+      task.isSaved;
+
+  /// Approved stays approved; only its reviewer reopens it (returns it).
+  bool get reopen =>
+      task.review == ReviewState.approved && task.reviewedBy == me;
+
+  /// The assigner nudges the person doing it.
+  bool get nudge =>
+      role == TaskRole.assigner &&
+      task.status.isOpen &&
+      !locked &&
+      task.isSaved;
+
+  bool get delete =>
+      role == TaskRole.own &&
+      task.review != ReviewState.submitted &&
+      task.review != ReviewState.approved;
+
+  /// The assigner cancels; the history keeps it.
+  bool get cancel =>
+      role == TaskRole.assigner && task.review != ReviewState.approved;
+
+  /// Anything here this person may change (the "Saved" mark shows only
+  /// then).
+  bool get editsAnything =>
+      editContent || setStatus || tickSteps || addSteps || attachFiles;
+}
