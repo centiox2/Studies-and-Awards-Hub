@@ -19,6 +19,7 @@ import 'report_ui.dart';
 final _dayFormat = DateFormat('EEE d MMM');
 final _dayYearFormat = DateFormat('EEE d MMM y');
 final _timeFormat = DateFormat('HH:mm');
+final _shortDay = DateFormat('EEE d');
 
 /// "Mon 16 Nov" (with the year when it isn't this year).
 String taskDay(DateTime d, {DateTime? today}) {
@@ -151,6 +152,10 @@ class TaskActions {
         // taken back first, then it goes.
         if (o.task.isSubmitted) await _service.withdraw(id);
         await _service.delete(id);
+      } else if (!o.task.isSubmitted && o.task.status == ReportStatus.done) {
+        // Done with nobody to review it: nothing was sent, so it goes back
+        // on the list as Doing.
+        await _service.save(o.task.withStatus(ReportStatus.inProgress));
       } else {
         await _service.withdraw(id);
       }
@@ -369,6 +374,7 @@ Future<ActivityReport?> showReportEditor(
   ReportDraft? draft,
   String? title,
   String? details,
+  DateTime? due,
 }) => showAppDialog<ActivityReport>(
   context: context,
   barrierDismissible: false,
@@ -383,6 +389,7 @@ Future<ActivityReport?> showReportEditor(
     draft: draft,
     title: title,
     details: details,
+    due: due,
   ),
 );
 
@@ -416,6 +423,7 @@ class _ReportEditor extends ConsumerStatefulWidget {
     this.draft,
     this.title,
     this.details,
+    this.due,
   });
 
   /// Where it was opened from (to open it again with Undo).
@@ -436,6 +444,9 @@ class _ReportEditor extends ConsumerStatefulWidget {
   /// What a new task's details start as (a shared article's link).
   final String? details;
 
+  /// The day a new task is due (added from that day's column).
+  final DateTime? due;
+
   @override
   ConsumerState<_ReportEditor> createState() => _ReportEditorState();
 }
@@ -446,7 +457,7 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
   // What it starts from: a draft brought back, the task, or a copy.
   late final ActivityReport? _from = _draft?.task ?? _e ?? widget.template;
   late final ActivityReport? _full = _draft?.task ?? _e;
-  late final bool _assign = (_draft?.assign ?? widget.assign) && _e == null;
+  late bool _assign = (_draft?.assign ?? widget.assign) && _e == null;
   late final ReportChoices _choices = ref.read(reportChoicesProvider);
   // A copy of finished work ("Do again") is finished work too.
   late TaskMode _mode =
@@ -483,7 +494,20 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
   late TaskUrgency _urgency =
       _from?.urgency ??
       (_isNew && !_assign ? _choices.urgency : TaskUrgency.normal);
-  late DateTime? _due = _full?.dueDate;
+  late DateTime? _due = _full?.dueDate ?? (_e == null ? widget.due : null);
+
+  /// Weeks after this one shown in the day tiles.
+  late int _weekOffset = _initialWeek();
+
+  /// Checklist, repeat and counts shown.
+  bool _moreOpen = false;
+
+  /// The student and application fields shown.
+  late bool _studentOpen =
+      _refs.application.isNotEmpty || _refs.tracker.isNotEmpty;
+
+  /// Stays open after adding, for the next one.
+  bool _another = false;
 
   /// The time it's due by on [_due] (null: 5 pm).
   late int? _dueMinute = _full?.dueMinute;
@@ -570,21 +594,6 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
 
   DateTime get _today => widget.meta.today;
 
-  /// One-tap due dates: today, tomorrow, Friday, next Monday.
-  List<(String, DateTime)> get _quickDues {
-    final t = _today;
-    DateTime day(int add) => DateTime(t.year, t.month, t.day + add);
-    final toFriday = (DateTime.friday - t.weekday) % 7;
-    final toMonday = (DateTime.monday - t.weekday + 7) % 7;
-    return [
-      ('Today', t),
-      ('Tomorrow', day(1)),
-      if (toFriday > 1) ('Friday', day(toFriday)),
-      ('Next Monday', day(toMonday == 0 ? 7 : toMonday)),
-      ('In 2 weeks', day(14)),
-    ];
-  }
-
   Future<void> _pickDue() async {
     final initial = _due ?? _today.add(const Duration(days: 1));
     final first = DateTime(_today.year - 1);
@@ -639,7 +648,8 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
     repeat: _submitting ? null : _repeat,
   );
 
-  Future<void> _save({bool another = false}) async {
+  Future<void> _save({bool? another}) async {
+    final again = another ?? (_isNew && _another);
     String? error;
     if (_assign && _people.isEmpty) {
       error = 'Choose who the task is for.';
@@ -692,7 +702,7 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
         last = (await outbox.save(_build(), submit: _submitting)).task;
       }
       if (!mounted) return;
-      if (another && last != null) {
+      if (again && last != null) {
         setState(() {
           _added.add(last!);
           _busy = false;
@@ -704,7 +714,6 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
           for (final k in _outputs.keys) {
             _outputs[k] = 0;
           }
-          _due = null;
         });
         return;
       }
@@ -737,43 +746,512 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
     );
   }
 
-  Widget _label(ThemeData theme, String text) => Padding(
-    padding: const EdgeInsets.only(top: 16, bottom: 8),
+  /// "Fri 11", or "today" / "tomorrow", for the Add button.
+  String _dayName(DateTime d) {
+    if (d == _today) return 'today';
+    if (d == _addDays(_today, 1)) return 'tomorrow';
+    return (d.difference(_today).inDays.abs() > 13 ? _dayFormat : _shortDay)
+        .format(d);
+  }
+
+  static DateTime _addDays(DateTime d, int n) =>
+      DateTime(d.year, d.month, d.day + n);
+
+  DateTime get _thisMonday => _addDays(_today, 1 - _today.weekday);
+
+  DateTime get _monday => _addDays(_thisMonday, 7 * _weekOffset);
+
+  /// At the weekend, the week that counts is next week.
+  int get _firstWeek => _today.weekday >= DateTime.saturday ? 1 : 0;
+
+  /// The week shown: the one it's due in (up to 8 weeks on), else this one.
+  int _initialWeek() {
+    final due = _due;
+    if (due != null && !due.isBefore(_addDays(_thisMonday, 7 * _firstWeek))) {
+      final weeks = due.difference(_thisMonday).inDays ~/ 7;
+      if (weeks <= 8) return weeks;
+    }
+    return _firstWeek;
+  }
+
+  /// Your open tasks due each day (to see which days are full).
+  late final Map<DateTime, int> _dueCounts = () {
+    final me = widget.meta.myId;
+    final counts = <DateTime, int>{};
+    for (final t in ref.read(reportViewProvider)?.tasks ?? const []) {
+      final day = t.dueDate;
+      if (day == null || !t.isOpen || t.id == _e?.id) continue;
+      if (t.userId != null && t.userId != me) continue;
+      counts.update(day, (n) => n + 1, ifAbsent: () => 1);
+    }
+    return counts;
+  }();
+
+  /// Who reviews a new task of your own (null: nobody, it's just done).
+  late final int? _reviewer = widget.meta.defaultReviewer(
+    owner: widget.meta.myId,
+  );
+
+  InputDecoration _bare(String hint, TextStyle? style) => InputDecoration(
+    hintText: hint,
+    hintStyle: style,
+    counterText: '',
+    filled: false,
+    isDense: true,
+    border: InputBorder.none,
+    enabledBorder: InputBorder.none,
+    focusedBorder: InputBorder.none,
+    disabledBorder: InputBorder.none,
+    contentPadding: const EdgeInsets.symmetric(vertical: 4),
+  );
+
+  Widget _sectionLabel(ThemeData theme, String text) => Padding(
+    padding: const EdgeInsets.only(top: 18, bottom: 8),
     child: Text(
       text,
       style: theme.textTheme.titleSmall?.copyWith(
-        fontSize: 14,
+        fontSize: 13.5,
         fontWeight: FontWeight.w700,
       ),
     ),
   );
 
+  /// Mon to Fri of the week shown, each with how busy it is.
+  Widget _dayTiles(ThemeData theme, Clarity c) {
+    final days = [for (var i = 0; i < 5; i++) _addDays(_monday, i)];
+    Widget tile(DateTime d) {
+      final selected = d == _due;
+      final past = d.isBefore(_today);
+      final isToday = d == _today;
+      final n = _assign ? 0 : (_dueCounts[d] ?? 0);
+      final sub = past
+          ? 'Past'
+          : _assign
+          ? (isToday ? 'Today' : '')
+          : n == 0
+          ? 'Free'
+          : n == 1
+          ? '1 task'
+          : '$n tasks';
+      final fg = selected
+          ? c.onAccent
+          : past
+          ? c.textMuted
+          : c.text;
+      return Expanded(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 3),
+          child: Material(
+            color: selected
+                ? c.accent
+                : past
+                ? c.chrome
+                : c.surface,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(Dt.rMd),
+              side: BorderSide(
+                color: selected
+                    ? c.accent
+                    : isToday
+                    ? c.borderStrong
+                    : c.borderSubtle,
+              ),
+            ),
+            child: InkWell(
+              key: ValueKey('due-${dateKey(d)}'),
+              borderRadius: BorderRadius.circular(Dt.rMd),
+              onTap: _busy || (past && !selected)
+                  ? null
+                  : () => setState(() => _due = selected ? null : d),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 10),
+                child: Column(
+                  children: [
+                    Text(
+                      isToday && !_assign ? 'Today' : _shortDay.format(d),
+                      maxLines: 1,
+                      style: theme.textTheme.labelLarge?.copyWith(
+                        fontWeight: FontWeight.w700,
+                        color: fg,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      sub,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        fontSize: 11.5,
+                        color: selected
+                            ? c.onAccent.withValues(alpha: 0.8)
+                            : n > 2 && !past
+                            ? c.warningFg
+                            : c.textMuted,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    final inWeek = _due != null && days.contains(_due);
+    final small = theme.textTheme.bodySmall?.copyWith(fontSize: 12.5);
+    final dot = Text('·', style: small?.copyWith(color: c.textMuted));
+    ButtonStyle link() => TextButton.styleFrom(
+      visualDensity: VisualDensity.compact,
+      padding: const EdgeInsets.symmetric(horizontal: 6),
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(children: [for (final d in days) tile(d)]),
+        const SizedBox(height: 6),
+        Wrap(
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            if (_weekOffset > _firstWeek)
+              TextButton(
+                key: const ValueKey('due-earlier-week'),
+                style: link(),
+                onPressed: _busy ? null : () => setState(() => _weekOffset--),
+                child: Text(
+                  _weekOffset - 1 == _firstWeek ? '‹ This week' : '‹ Earlier',
+                  style: small,
+                ),
+              ),
+            TextButton(
+              key: const ValueKey('due-next-week'),
+              style: link(),
+              onPressed: _busy || _weekOffset >= 8
+                  ? null
+                  : () => setState(() => _weekOffset++),
+              child: Text('Next week ›', style: small),
+            ),
+            dot,
+            TextButton(
+              key: const ValueKey('report-due'),
+              style: link(),
+              onPressed: _busy ? null : _pickDue,
+              child: Text(
+                _due != null && !inWeek
+                    ? '${_dayFormat.format(_due!)} ✓'
+                    : 'Pick a date…',
+                style: small,
+              ),
+            ),
+            dot,
+            TextButton(
+              key: const ValueKey('due-none'),
+              style: link(),
+              onPressed: _busy || _due == null
+                  ? null
+                  : () => setState(() {
+                      _due = null;
+                      _dueMinute = null;
+                    }),
+              child: Text(_due == null ? 'No date ✓' : 'No date', style: small),
+            ),
+            if (_due != null) ...[
+              dot,
+              TextButton.icon(
+                key: const ValueKey('report-due-time'),
+                style: link(),
+                onPressed: _busy ? null : _pickDueTime,
+                icon: const Icon(Icons.schedule, size: 15),
+                label: Text(
+                  'By ${dueTimeText(_dueMinute ?? ActivityReport.defaultDueMinute)}',
+                  style: small,
+                ),
+              ),
+              if (_dueMinute != null)
+                IconButton(
+                  key: const ValueKey('report-due-time-clear'),
+                  tooltip: 'Back to 5 pm',
+                  visualDensity: VisualDensity.compact,
+                  onPressed: _busy
+                      ? null
+                      : () => setState(() => _dueMinute = null),
+                  icon: const Icon(Icons.close, size: 15),
+                ),
+            ],
+          ],
+        ),
+      ],
+    );
+  }
+
+  /// A rounded chip that opens a menu (or, without [items], does [onTap]).
+  Widget _chip<T>(
+    ThemeData theme,
+    Clarity c, {
+    required String key,
+    required String label,
+    required String tooltip,
+    Widget? icon,
+    bool set = false,
+    List<PopupMenuEntry<T>> Function()? items,
+    void Function(T)? onSelected,
+    VoidCallback? onTap,
+  }) {
+    final face = Container(
+      height: 34,
+      padding: const EdgeInsets.only(left: 10, right: 8),
+      decoration: BoxDecoration(
+        color: set ? c.selectedBg : c.surface,
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: set ? c.borderStrong : c.borderSubtle),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (icon != null) ...[icon, const SizedBox(width: 6)],
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.labelLarge?.copyWith(
+                color: c.text,
+                fontWeight: set ? FontWeight.w600 : FontWeight.w500,
+              ),
+            ),
+          ),
+          const SizedBox(width: 2),
+          Icon(
+            items == null ? Icons.add : Icons.expand_more,
+            size: 16,
+            color: c.textMuted,
+          ),
+        ],
+      ),
+    );
+    if (items == null) {
+      return Tooltip(
+        message: tooltip,
+        child: InkWell(
+          key: ValueKey(key),
+          borderRadius: BorderRadius.circular(999),
+          onTap: _busy ? null : onTap,
+          child: face,
+        ),
+      );
+    }
+    return PopupMenuButton<T>(
+      key: ValueKey(key),
+      tooltip: tooltip,
+      enabled: !_busy,
+      position: PopupMenuPosition.under,
+      onSelected: onSelected,
+      itemBuilder: (_) => items(),
+      child: face,
+    );
+  }
+
+  PopupMenuItem<T> _menuItem<T>(
+    String key,
+    T value,
+    String label, {
+    bool selected = false,
+    Widget? leading,
+  }) => PopupMenuItem<T>(
+    key: ValueKey(key),
+    value: value,
+    child: Row(
+      children: [
+        if (leading != null) ...[leading, const SizedBox(width: 10)],
+        Expanded(child: Text(label)),
+        if (selected) const Icon(Icons.check, size: 18),
+      ],
+    ),
+  );
+
+  Widget _chips(ThemeData theme, Clarity c) {
+    final meta = widget.meta;
+    final student = _refTracker.text.trim().isNotEmpty
+        ? _refTracker.text.trim()
+        : _refApplication.text.trim();
+    final doneLabel = _reviewer == null
+        ? 'Done, dated today'
+        : 'Done, send to ${meta.nameOf(_reviewer)} for review';
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        if (_isNew && !_assign)
+          _chip<TaskMode>(
+            theme,
+            c,
+            key: 'new-status',
+            tooltip: 'Status',
+            label: _mode == TaskMode.done ? 'Done' : _mode.label,
+            set: _mode != TaskMode.todo,
+            icon: Icon(
+              _mode == TaskMode.done
+                  ? Icons.check_circle_outline
+                  : Icons.radio_button_unchecked,
+              size: 16,
+              color: c.textSecondary,
+            ),
+            items: () => [
+              for (final m in TaskMode.values)
+                _menuItem(
+                  'task-mode-${m.name}',
+                  m,
+                  m == TaskMode.done ? doneLabel : m.label,
+                  selected: _mode == m,
+                ),
+            ],
+            onSelected: (m) => setState(() => _mode = m),
+          )
+        else if (!_isNew)
+          _chip<ReportStatus>(
+            theme,
+            c,
+            key: 'edit-status',
+            tooltip: 'Status',
+            label: _status.label,
+            set: _status != ReportStatus.toDo,
+            items: () => [
+              for (final s in ReportStatus.working)
+                _menuItem(
+                  'status-${s.code}',
+                  s,
+                  s.label,
+                  selected: _status == s,
+                ),
+            ],
+            onSelected: (s) => setState(() => _status = s),
+          ),
+        _chip<TaskUrgency>(
+          theme,
+          c,
+          key: 'new-urgency',
+          tooltip: 'Urgency',
+          label: _urgency.label,
+          set: _urgency != TaskUrgency.normal,
+          icon: UrgencyIcon(_urgency, labelled: false),
+          items: () => [
+            for (final u in TaskUrgency.values)
+              _menuItem(
+                'urgency-${u.code}',
+                u,
+                u.label,
+                selected: _urgency == u,
+                leading: UrgencyIcon(u, labelled: false),
+              ),
+          ],
+          onSelected: (u) => setState(() => _urgency = u),
+        ),
+        if (_isNew && (meta.canAssign || _assign))
+          _chip<bool>(
+            theme,
+            c,
+            key: 'new-for',
+            tooltip: 'Who it’s for',
+            label: !_assign
+                ? 'For me'
+                : _people.isEmpty
+                ? 'For someone else'
+                : _people.length == 1
+                ? 'For ${meta.nameOf(_people.single)}'
+                : 'For ${_people.length} people',
+            set: _assign,
+            icon: Icon(Icons.person_outline, size: 16, color: c.textSecondary),
+            items: () => [
+              _menuItem('for-me', false, 'Me', selected: !_assign),
+              _menuItem('for-other', true, 'Someone else', selected: _assign),
+            ],
+            onSelected: (other) => setState(() {
+              _assign = other;
+              if (!other) _people.clear();
+            }),
+          ),
+        _chip<void>(
+          theme,
+          c,
+          key: 'new-student',
+          tooltip: 'Which student or application it’s about',
+          label: student.isEmpty ? 'A student' : student,
+          set: student.isNotEmpty,
+          icon: Icon(AppTab.students.icon, size: 16, color: c.textSecondary),
+          onTap: () => setState(() => _studentOpen = !_studentOpen),
+        ),
+      ],
+    );
+  }
+
   Widget _dialog(BuildContext context, ThemeData theme) {
     final c = Clarity.of(theme);
     final muted = theme.textTheme.bodySmall?.copyWith(color: c.textMuted);
     final dept = _dept;
-    final showOutputs = dept != null && dept.outputs.isNotEmpty && !_assign;
-    final showDue = !_submitting;
+    final hasOutputs = dept != null && dept.outputs.isNotEmpty && !_assign;
     final blocked = !_isNew && !_assign && _status.needsReason;
     final waiting = _status == ReportStatus.waiting;
     final title = _assign
         ? 'Assign a task'
         : !_isNew
         ? 'Edit task'
-        : 'Add a task';
+        : 'New task';
     final primary = _assign
         ? (_people.length > 1 ? 'Assign to ${_people.length}' : 'Assign')
         : !_isNew
         ? 'Save'
-        : _mode == TaskMode.done
-        ? 'Send for review'
-        : 'Add task';
+        : _submitting
+        ? (_reviewer == null ? 'Mark done' : 'Send for review')
+        : _due == null
+        ? 'Add task'
+        : 'Add to ${_dayName(_due!)}';
+    final apple = switch (theme.platform) {
+      TargetPlatform.iOS || TargetPlatform.macOS => true,
+      _ => false,
+    };
+    final phone = MediaQuery.sizeOf(context).width < 600;
+    final extras = [
+      if (!_submitting) 'checklist',
+      if (!_submitting) 'repeat',
+      if (hasOutputs && !_submitting) 'counts',
+    ];
+    final showMore = _moreOpen || _checklist.isNotEmpty || _repeat != null;
+    final outputs = hasOutputs && (showMore || _submitting);
 
     return AlertDialog(
-      title: Text(title),
+      titlePadding: const EdgeInsets.fromLTRB(24, 16, 12, 0),
+      contentPadding: const EdgeInsets.fromLTRB(24, 8, 24, 8),
+      actionsPadding: const EdgeInsets.fromLTRB(14, 4, 20, 16),
+      title: Row(
+        children: [
+          Text(
+            _assign ? 'Team' : 'My week',
+            style: theme.textTheme.bodyMedium?.copyWith(color: c.textMuted),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            child: Icon(Icons.chevron_right, size: 16, color: c.textMuted),
+          ),
+          Expanded(
+            child: Text(
+              title,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+          IconButton(
+            key: const ValueKey('report-close'),
+            tooltip: 'Close',
+            visualDensity: VisualDensity.compact,
+            onPressed: _busy ? null : _close,
+            icon: const Icon(Icons.close, size: 20),
+          ),
+        ],
+      ),
       scrollable: true,
       content: SizedBox(
-        width: 520,
+        width: 560,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -807,15 +1285,19 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
               maxLength: 300,
               textCapitalization: TextCapitalization.sentences,
               textInputAction: TextInputAction.next,
-              decoration: InputDecoration(
-                labelText: 'Task title',
-                counterText: '',
-                hintText: _mode == TaskMode.done && !_assign
+              style: theme.textTheme.titleLarge?.copyWith(
+                fontWeight: FontWeight.w600,
+              ),
+              decoration: _bare(
+                _submitting
                     ? 'What you did, e.g. Followed up 12 applications'
-                    : 'What needs doing, e.g. Follow up the pending COEs',
+                    : 'Task title',
+                theme.textTheme.titleLarge?.copyWith(
+                  fontWeight: FontWeight.w600,
+                  color: c.textMuted,
+                ),
               ),
             ),
-            const SizedBox(height: 12),
             MentionAutocomplete(
               controller: _details,
               people: widget.meta.mentionable,
@@ -828,69 +1310,47 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
                 maxLines: 6,
                 maxLength: 4000,
                 textCapitalization: TextCapitalization.sentences,
-                decoration: InputDecoration(
-                  labelText: 'Details (optional)',
-                  alignLabelWithHint: true,
-                  counterText: '',
-                  hintText: _submitting
-                      ? 'What was done, for the reviewer'
-                      : _assign
-                      ? 'Instructions, what “done” looks like'
-                      : 'Anything to remember about it',
+                decoration: _bare(
+                  _submitting
+                      ? 'What was done, for the reviewer. Type @ to tell someone.'
+                      : 'Add details. Type @ to tell someone.',
+                  theme.textTheme.bodyMedium?.copyWith(color: c.textMuted),
                 ),
               ),
             ),
-            if (!_submitting) ...[
-              const SizedBox(height: 14),
-              ChecklistEditor(
-                key: const ValueKey('report-checklist'),
-                items: _checklist,
-                enabled: !_busy,
-                compactHeader: true,
-                onChanged: (items) => setState(() => _checklist = items),
-              ),
-            ],
-            if (!_assign) ...[
-              _label(theme, 'Status'),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: _isNew
-                    ? [
-                        for (final m in TaskMode.values)
-                          FilterPill(
-                            key: ValueKey('task-mode-${m.name}'),
-                            label: m.label,
-                            selected: _mode == m,
-                            onTap: _busy
-                                ? () {}
-                                : () => setState(() => _mode = m),
-                          ),
-                      ]
-                    : [
-                        for (final s in ReportStatus.working)
-                          FilterPill(
-                            key: ValueKey('status-${s.code}'),
-                            label: s.label,
-                            selected: _status == s,
-                            onTap: _busy
-                                ? () {}
-                                : () => setState(() => _status = s),
-                          ),
-                      ],
-              ),
-              if (_submitting)
-                Padding(
-                  padding: const EdgeInsets.only(top: 6),
-                  child: Text(
-                    'Dated today (${taskDay(_today, today: _today)}) and '
-                    'sent to your manager to review.',
-                    style: muted,
-                  ),
+            Divider(height: 20, color: c.borderSubtle),
+            if (_submitting)
+              Container(
+                key: const ValueKey('report-done-note'),
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: c.chrome,
+                  borderRadius: BorderRadius.circular(Dt.rSm),
                 ),
+                child: Text(
+                  _reviewer == null
+                      ? 'Dated today (${taskDay(_today, today: _today)}). '
+                            'Nobody reviews it, so it’s finished.'
+                      : 'Dated today (${taskDay(_today, today: _today)}) and '
+                            'sent to ${widget.meta.nameOf(_reviewer)} to review.',
+                  style: theme.textTheme.bodySmall,
+                ),
+              )
+            else ...[
+              Text(
+                'When is it due?',
+                style: theme.textTheme.titleSmall?.copyWith(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 8),
+              _dayTiles(theme, c),
             ],
+            const SizedBox(height: 14),
+            _chips(theme, c),
             if (blocked) ...[
-              const SizedBox(height: 10),
+              const SizedBox(height: 12),
               TextField(
                 key: const ValueKey('report-blocker'),
                 controller: _blocker,
@@ -910,82 +1370,62 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
                 ),
               ),
             ],
-            _label(theme, 'Urgency'),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final u in TaskUrgency.values)
-                  FilterPill(
-                    key: ValueKey('urgency-${u.code}'),
-                    avatar: UrgencyIcon(u, labelled: false),
-                    label: u.label,
-                    selected: _urgency == u,
-                    onTap: _busy ? () {} : () => setState(() => _urgency = u),
-                  ),
-              ],
-            ),
-            if (showDue) ...[
-              _label(theme, 'Due date'),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  for (final (label, day) in _quickDues)
-                    FilterPill(
-                      key: ValueKey('due-$label'),
-                      label: label,
-                      selected: _due == day,
-                      onTap: _busy
-                          ? () {}
-                          : () =>
-                                setState(() => _due = _due == day ? null : day),
-                    ),
-                  FilterPill(
-                    key: const ValueKey('report-due'),
-                    label: _due == null || _quickDues.any((q) => q.$2 == _due)
-                        ? 'Pick a date…'
-                        : taskDay(_due!, today: _today),
-                    selected:
-                        _due != null && !_quickDues.any((q) => q.$2 == _due),
-                    onTap: _busy ? () {} : _pickDue,
-                  ),
-                  if (_due != null)
-                    FilterPill(
-                      key: const ValueKey('report-due-time'),
-                      avatar: const Icon(Icons.schedule, size: 16),
-                      label:
-                          'By ${dueTimeText(_dueMinute ?? ActivityReport.defaultDueMinute)}',
-                      selected: _dueMinute != null,
-                      onTap: _busy ? () {} : _pickDueTime,
-                    ),
-                  if (_due != null && _dueMinute != null)
-                    IconButton(
-                      key: const ValueKey('report-due-time-clear'),
-                      tooltip: 'Back to 5 pm',
-                      visualDensity: VisualDensity.compact,
-                      onPressed: _busy
-                          ? null
-                          : () => setState(() => _dueMinute = null),
-                      icon: const Icon(Icons.close, size: 16),
-                    ),
-                ],
+            if (_studentOpen) ...[
+              const SizedBox(height: 12),
+              // Which student and which application it's about, each with
+              // suggestions from its page.
+              _referenceField(
+                key: 'report-reference-tracker',
+                label: 'Student (Student tracker)',
+                controller: _refTracker,
+                focus: _refTrackerFocus,
+                names: _trackerStudents,
+                icon: AppTab.students.icon,
               ),
-              Padding(
-                padding: const EdgeInsets.only(top: 6),
-                child: Text(
-                  _due == null
-                      ? 'No due date'
-                      : 'Due ${_dayYearFormat.format(_due!)} by '
-                            '${dueTimeText(_dueMinute ?? ActivityReport.defaultDueMinute)}. '
-                            'If it isn’t sent for review by then, you'
-                            '${_assign || (_e?.isAssigned ?? false) ? ' both' : ''} '
-                            'get a notification.',
-                  style: muted,
+              const SizedBox(height: 8),
+              _referenceField(
+                key: 'report-reference',
+                label: 'Application',
+                controller: _refApplication,
+                focus: _refApplicationFocus,
+                names: _students,
+                icon: AppTab.applications.icon,
+              ),
+            ],
+            if (!showMore && extras.isNotEmpty)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: TextButton.icon(
+                    key: const ValueKey('report-more'),
+                    style: TextButton.styleFrom(
+                      visualDensity: VisualDensity.compact,
+                      padding: const EdgeInsets.symmetric(horizontal: 6),
+                    ),
+                    onPressed: _busy
+                        ? null
+                        : () => setState(() => _moreOpen = true),
+                    icon: const Icon(Icons.add, size: 16),
+                    label: Text(
+                      _capitalised(_listed(extras)),
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        fontSize: 12.5,
+                      ),
+                    ),
+                  ),
                 ),
               ),
-              _label(theme, 'Repeats'),
+            if (showMore && !_submitting) ...[
+              const SizedBox(height: 14),
+              ChecklistEditor(
+                key: const ValueKey('report-checklist'),
+                items: _checklist,
+                enabled: !_busy,
+                compactHeader: true,
+                onChanged: (items) => setState(() => _checklist = items),
+              ),
+              _sectionLabel(theme, 'Repeats'),
               Wrap(
                 spacing: 8,
                 runSpacing: 8,
@@ -1010,8 +1450,8 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
                   ),
                 ),
             ],
-            if (showOutputs) ...[
-              _label(theme, 'Department counts'),
+            if (outputs) ...[
+              _sectionLabel(theme, 'Department counts'),
               for (final o in dept.outputs)
                 CountStepper(
                   key: ValueKey('output-${o.key}'),
@@ -1021,26 +1461,18 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
                   onChanged: (v) => setState(() => _outputs[o.key] = v),
                 ),
             ],
-            const SizedBox(height: 8),
-            // Which application and which student it's about, each with
-            // suggestions from its page.
-            _referenceField(
-              key: 'report-reference',
-              label: 'Application (optional)',
-              controller: _refApplication,
-              focus: _refApplicationFocus,
-              names: _students,
-              icon: AppTab.applications.icon,
-            ),
-            const SizedBox(height: 8),
-            _referenceField(
-              key: 'report-reference-tracker',
-              label: 'Student tracker (optional)',
-              controller: _refTracker,
-              focus: _refTrackerFocus,
-              names: _trackerStudents,
-              icon: AppTab.students.icon,
-            ),
+            if (_due != null && !_submitting)
+              Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: Text(
+                  'Due ${_dayYearFormat.format(_due!)} by '
+                  '${dueTimeText(_dueMinute ?? ActivityReport.defaultDueMinute)}. '
+                  'If it isn’t done by then, you'
+                  '${_assign || (_e?.isAssigned ?? false) ? ' both' : ''} '
+                  'get a notification.',
+                  style: muted,
+                ),
+              ),
             if (_error != null) ...[
               const SizedBox(height: 8),
               Text(
@@ -1055,29 +1487,85 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
         ),
       ),
       actions: [
-        TextButton(
-          onPressed: _busy ? null : _close,
-          child: Text(_added.isEmpty ? 'Cancel' : 'Close'),
-        ),
-        if (_isNew)
-          OutlinedButton(
-            key: const ValueKey('report-save-another'),
-            onPressed: _busy ? null : () => _save(another: true),
-            child: const Text('Save and add another'),
-          ),
-        FilledButton(
-          key: const ValueKey('report-save'),
-          onPressed: _busy ? null : _save,
-          child: _busy
-              ? const SizedBox.square(
-                  dimension: 16,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              : Text(primary),
+        // Create another on the left, the buttons on the right; on a narrow
+        // phone the buttons go under it.
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          runSpacing: 8,
+          children: [
+            if (_isNew)
+              InkWell(
+                key: const ValueKey('report-save-another'),
+                borderRadius: BorderRadius.circular(Dt.rSm),
+                onTap: _busy
+                    ? null
+                    : () => setState(() => _another = !_another),
+                child: Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      ExcludeFocus(
+                        child: Checkbox(
+                          value: _another,
+                          visualDensity: VisualDensity.compact,
+                          onChanged: _busy
+                              ? null
+                              : (v) => setState(() => _another = v ?? false),
+                        ),
+                      ),
+                      Text('Create another', style: theme.textTheme.bodySmall),
+                    ],
+                  ),
+                ),
+              ),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextButton(
+                  onPressed: _busy ? null : _close,
+                  child: Text(_added.isEmpty ? 'Cancel' : 'Close'),
+                ),
+                const SizedBox(width: 8),
+                FilledButton(
+                  key: const ValueKey('report-save'),
+                  onPressed: _busy ? null : _save,
+                  child: _busy
+                      ? const SizedBox.square(
+                          dimension: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(primary),
+                            if (!phone) ...[
+                              const SizedBox(width: 8),
+                              Text(
+                                apple ? '⌘↵' : 'Ctrl ↵',
+                                style: theme.textTheme.labelSmall?.copyWith(
+                                  color: c.onAccent.withValues(alpha: 0.7),
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                ),
+              ],
+            ),
+          ],
         ),
       ],
     );
   }
+
+  static String _listed(List<String> parts) => parts.length < 2
+      ? parts.join()
+      : '${parts.sublist(0, parts.length - 1).join(', ')} and ${parts.last}';
+
+  static String _capitalised(String s) =>
+      s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
 
   /// Student names from Applications, for whoever may open it.
   late final List<String> _students = () {

@@ -158,8 +158,11 @@ class TaskRights {
       task.review != ReviewState.approved;
 
   /// The assigner cancels; the history keeps it.
+  /// Not while it's sent for review: approve or return it first.
   bool get cancel =>
-      role == TaskRole.assigner && task.review != ReviewState.approved;
+      role == TaskRole.assigner &&
+      task.review != ReviewState.submitted &&
+      task.review != ReviewState.approved;
 
   /// Anything here this person may change (the "Saved" mark shows only
   /// then).
