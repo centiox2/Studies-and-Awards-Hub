@@ -1029,3 +1029,51 @@ ThemeData buildAppTheme(Brightness brightness) {
     ),
   );
 }
+
+/// Tablets (touch, not a mouse): every button, menu row and list row tall
+/// enough for a finger (44 points or more, as Apple and Google advise),
+/// with the same look.
+ThemeData touchTargets(ThemeData t) {
+  const tall = WidgetStatePropertyAll(Size(0, 44));
+  ButtonStyle? taller(ButtonStyle? s) =>
+      (s ?? const ButtonStyle()).copyWith(minimumSize: tall);
+  return t.copyWith(
+    visualDensity: VisualDensity.standard,
+    materialTapTargetSize: MaterialTapTargetSize.padded,
+    filledButtonTheme: FilledButtonThemeData(
+      style: taller(t.filledButtonTheme.style),
+    ),
+    elevatedButtonTheme: ElevatedButtonThemeData(
+      style: taller(t.elevatedButtonTheme.style),
+    ),
+    outlinedButtonTheme: OutlinedButtonThemeData(
+      style: taller(t.outlinedButtonTheme.style),
+    ),
+    textButtonTheme: TextButtonThemeData(
+      style: taller(t.textButtonTheme.style),
+    ),
+    iconButtonTheme: IconButtonThemeData(
+      style: (t.iconButtonTheme.style ?? const ButtonStyle()).copyWith(
+        minimumSize: const WidgetStatePropertyAll(Size(44, 44)),
+        iconSize: const WidgetStatePropertyAll(20),
+      ),
+    ),
+    menuButtonTheme: MenuButtonThemeData(
+      style: taller(t.menuButtonTheme.style),
+    ),
+    segmentedButtonTheme: SegmentedButtonThemeData(
+      style: taller(t.segmentedButtonTheme.style),
+      selectedIcon: t.segmentedButtonTheme.selectedIcon,
+    ),
+    listTileTheme: t.listTileTheme.copyWith(minTileHeight: 52),
+    checkboxTheme: t.checkboxTheme.copyWith(
+      materialTapTargetSize: MaterialTapTargetSize.padded,
+    ),
+    switchTheme: t.switchTheme.copyWith(
+      materialTapTargetSize: MaterialTapTargetSize.padded,
+    ),
+    radioTheme: t.radioTheme.copyWith(
+      materialTapTargetSize: MaterialTapTargetSize.padded,
+    ),
+  );
+}

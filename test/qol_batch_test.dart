@@ -344,7 +344,7 @@ void main() {
     ];
     expect(labels(), ['Home', 'Apps', 'Tracker', 'Reports', 'More']);
 
-    await tester.tap(find.byTooltip('More pages'));
+    await tester.tap(find.text('More').last);
     await tester.pumpAndSettle();
     expect(find.text('Daily reports'), findsWidgets);
   });

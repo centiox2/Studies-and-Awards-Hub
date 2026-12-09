@@ -10,6 +10,7 @@ import '../../design/airtable_tags.dart';
 import '../../design/app_theme.dart';
 import '../../services/app_links.dart';
 import '../../widgets/copy_link_button.dart';
+import '../../widgets/detail_pane.dart';
 import '../../services/students_service.dart';
 import '../../state/app_state.dart';
 import '../../state/mobile_navigation.dart';
@@ -1806,7 +1807,7 @@ Future<void> showStudentDetails(
     s.name,
     subtitle: s.status.isEmpty ? 'Student tracker' : s.status,
   );
-  return showAppDialog<void>(
+  return showDetails<void>(
     context: context,
     builder: (_) => _StudentDialog(student: s, data: data),
   );

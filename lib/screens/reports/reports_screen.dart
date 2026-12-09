@@ -22,6 +22,7 @@ import '../../state/mobile_navigation.dart';
 import '../../widgets/card_board.dart';
 import '../../widgets/chart_tip.dart';
 import '../../widgets/clarity.dart';
+import '../../widgets/detail_pane.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/motion.dart';
 import '../../widgets/panels.dart';

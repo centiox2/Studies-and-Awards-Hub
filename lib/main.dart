@@ -29,6 +29,7 @@ import 'services/error_reporter.dart';
 import 'services/session_secrets.dart';
 import 'services/update_check.dart';
 import 'state/providers.dart';
+import 'widgets/detail_pane.dart';
 
 /// From launch: how long the database and the first screen took (noted in
 /// the device log, Settings › Problems).
@@ -62,6 +63,9 @@ Future<void> main() async {
   DesktopShell.enabled = windows;
   // sahub:// links (a task, student, client or page) open the app there.
   AppLinks.enabled = windows || android;
+  // Tablets: bigger buttons, and records open beside the list.
+  TouchScreen.enabled =
+      !kIsWeb && (android || defaultTargetPlatform == TargetPlatform.iOS);
   ReportBadgeNotifier.checkWhileHidden = windows;
   // Recorded with each revenue change, so the history says where it came
   // from.
