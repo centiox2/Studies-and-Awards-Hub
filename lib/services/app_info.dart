@@ -7,7 +7,7 @@ import 'package:flutter/foundation.dart'
 /// pubspec.yaml (a test checks), so Settings, the "What's new" window and
 /// the installers all say the same.
 abstract final class AppInfo {
-  static const version = '3.7.0';
+  static const version = '3.7.1';
 
   /// Show "What's new" after an update (the real app only; tests leave it
   /// off so it never covers the screen under test).
@@ -39,6 +39,14 @@ abstract final class AppInfo {
 
   /// Newest first.
   static const releases = <Release>[
+    Release('3.7.1', 'December 2026', [
+      'Daily reports now look like the new designs: a dark main button, yellow New task (press N), coloured tags and a small icon on every task for where it stands.',
+      'My week: big day numbers, today outlined with its report time, Not scheduled in a dashed column and an empty weekend folded to a slim strip at the end.',
+      'The task panel shows your part in a coloured pill, the details in their own box, the conversation as chat bubbles and the comment box always at the bottom. Locked fields show a lock and who sets them.',
+      'New task: the due day in its own box, bigger chips, and Add to <day> in yellow.',
+      'Team › People: avatars, today’s column highlighted, and a bell beside anyone who hasn’t reported to remind just them.',
+      'Insights: each figure explained under it, days shaded green by how many reported, and departments in green, grey or orange by how many sent on time.',
+    ]),
     Release('3.7.0', 'December 2026', [
       'Daily reports, redesigned: My week, Team and Insights.',
       'My week shows your week by day: what isn’t scheduled, then Monday to Friday with today outlined. Drag a card to another day to change when it’s due. Switch to Board for the columns by status; the choice is kept on this device.',
