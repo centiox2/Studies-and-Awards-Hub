@@ -634,6 +634,38 @@ class StatusChip extends StatelessWidget {
 /// A label and number with a 6px bar under it (width = value ÷ highest).
 /// One person's new (green) and existing (blue) clients as a single bar,
 /// scaled to [max]; a tap opens their record.
+/// A bar split into coloured parts by count ([parts] in order, empty ones
+/// skipped), as one gradient with hard edges: drawn as a single rounded
+/// shape, where a row of boxes would need a clip to round its ends.
+Gradient splitFill(
+  List<(int, Color)> parts, {
+  required AlignmentGeometry begin,
+  required AlignmentGeometry end,
+}) {
+  final shown = [
+    for (final p in parts)
+      if (p.$1 > 0) p,
+  ];
+  final total = shown.fold<int>(0, (t, p) => t + p.$1);
+  final colors = <Color>[];
+  final stops = <double>[];
+  var at = 0;
+  for (final (count, color) in shown) {
+    colors
+      ..add(color)
+      ..add(color);
+    stops
+      ..add(at / total)
+      ..add((at + count) / total);
+    at += count;
+  }
+  if (colors.isEmpty) {
+    colors.addAll(const [Color(0x00000000), Color(0x00000000)]);
+    stops.addAll(const [0, 1]);
+  }
+  return LinearGradient(begin: begin, end: end, colors: colors, stops: stops);
+}
+
 class SplitMeter extends StatelessWidget {
   const SplitMeter({
     super.key,
@@ -703,37 +735,33 @@ class SplitMeter extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 6),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(3),
+          // Rounded shapes, not a clip: a clip per meter adds up on a page.
+          DecoratedBox(
+            decoration: BoxDecoration(
+              color: c.track,
+              borderRadius: BorderRadius.circular(3),
+            ),
             child: SizedBox(
               height: 6,
-              child: Stack(
-                children: [
-                  Positioned.fill(child: ColoredBox(color: c.track)),
-                  FractionallySizedBox(
-                    widthFactor: share,
-                    heightFactor: 1,
-                    child: total == 0
-                        ? const SizedBox.shrink()
-                        : Row(
-                            // Childless boxes take no height unless
-                            // stretched: without this the bar is empty.
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              if (newCount > 0)
-                                Expanded(
-                                  flex: newCount,
-                                  child: ColoredBox(color: c.seriesNew),
-                                ),
-                              if (existingCount > 0)
-                                Expanded(
-                                  flex: existingCount,
-                                  child: ColoredBox(color: c.seriesExisting),
-                                ),
+              child: FractionallySizedBox(
+                alignment: AlignmentDirectional.centerStart,
+                widthFactor: share,
+                heightFactor: 1,
+                child: total == 0
+                    ? null
+                    : DecoratedBox(
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(3),
+                          gradient: splitFill(
+                            [
+                              (newCount, c.seriesNew),
+                              (existingCount, c.seriesExisting),
                             ],
+                            begin: AlignmentDirectional.centerStart,
+                            end: AlignmentDirectional.centerEnd,
                           ),
-                  ),
-                ],
+                        ),
+                      ),
               ),
             ),
           ),
@@ -797,24 +825,23 @@ class Meter extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 6),
-        ClipRRect(
-          borderRadius: BorderRadius.circular(3),
+        DecoratedBox(
+          decoration: BoxDecoration(
+            color: c.track,
+            borderRadius: BorderRadius.circular(3),
+          ),
           child: SizedBox(
             height: 6,
-            child: Stack(
-              children: [
-                Positioned.fill(child: ColoredBox(color: c.track)),
-                FractionallySizedBox(
-                  widthFactor: share,
-                  heightFactor: 1,
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: color ?? c.accent,
-                      borderRadius: BorderRadius.circular(3),
-                    ),
-                  ),
+            child: FractionallySizedBox(
+              alignment: AlignmentDirectional.centerStart,
+              widthFactor: share,
+              heightFactor: 1,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: color ?? c.accent,
+                  borderRadius: BorderRadius.circular(3),
                 ),
-              ],
+              ),
             ),
           ),
         ),
