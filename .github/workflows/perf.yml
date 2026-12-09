@@ -5,6 +5,11 @@ name: S&A Hub – Speed check
 # perf-work branch; the summary is in the run's "perf" artifact.
 on:
   workflow_dispatch:
+    inputs:
+      base:
+        description: Also time this commit's app on the same machine (A/B)
+        required: false
+        default: ''
   push:
     branches: [perf-work]
     paths:
@@ -29,6 +34,7 @@ jobs:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
         with:
           persist-credentials: false
+          fetch-depth: 0
 
       - uses: subosito/flutter-action@fd55f4c5af5b953cc57a2be44cb082c8f6635e8e # v2.21.0
         with:
@@ -40,18 +46,35 @@ jobs:
         run: flutter pub get
 
       - name: Time the app
-        run: >
-          flutter drive --profile -d windows
-          --driver test_driver/perf_driver.dart
-          --target integration_test/perf_test.dart
+        shell: bash
+        env:
+          BASE: ${{ inputs.base }}
+        run: |
+          drive() {
+            flutter drive --profile -d windows               --driver test_driver/perf_driver.dart               --target integration_test/perf_test.dart
+            mkdir -p build/runs && cp build/perf/summary.md "build/runs/$1.md"
+          }
+          head=$(git rev-parse HEAD)
+          if [ -z "$BASE" ]; then
+            drive head
+          else
+            # Same machine, taking turns, so the runner's speed cancels out.
+            for round in 1 2; do
+              git checkout -q "$BASE" -- lib && drive "base$round"
+              git checkout -q "$head" -- lib && drive "head$round"
+            done
+          fi
+          cp -r build/runs build/perf/
 
       - name: Summary
         if: always()
         shell: bash
         run: |
-          if [ -f build/perf/summary.md ]; then
-            cat build/perf/summary.md >> "$GITHUB_STEP_SUMMARY"
-          fi
+          for f in build/runs/*.md; do
+            [ -f "$f" ] || continue
+            echo "### $(basename "$f" .md)" >> "$GITHUB_STEP_SUMMARY"
+            head -40 "$f" >> "$GITHUB_STEP_SUMMARY"
+          done
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
