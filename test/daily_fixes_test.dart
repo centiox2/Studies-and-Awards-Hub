@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:client_tracker/app.dart';
 import 'package:client_tracker/database/app_database_io.dart';
 import 'package:client_tracker/screens/daily_reports/student_refs_field.dart';
@@ -19,6 +21,35 @@ import 'test_helpers.dart';
 /// fields, notes of date changes, mentions, cards and Insights.
 void main() {
   final today = DateUtils.dateOnly(DateTime.now());
+  // Review screenshots (UI_REVIEW_CAPTURE=1 … --update-goldens).
+  final capture = Platform.environment['UI_REVIEW_CAPTURE'] == '1';
+  Future<void> shot(String name) => expectLater(
+    find.byType(MaterialApp),
+    matchesGoldenFile('../tool/shots/review/$name.png'),
+  );
+
+  setUpAll(() async {
+    if (!capture) return;
+    final inter = FontLoader('Inter');
+    for (final weight in [400, 500, 600, 700]) {
+      inter.addFont(rootBundle.load('assets/fonts/Inter-$weight.ttf'));
+    }
+    await inter.load();
+    final root =
+        Platform.environment['FLUTTER_ROOT'] ??
+        File(Platform.resolvedExecutable).parent.parent.parent.parent.path;
+    await (FontLoader('MaterialIcons')..addFont(
+          Future.value(
+            ByteData.sublistView(
+              File(
+                '$root/bin/cache/artifacts/material_fonts/'
+                'MaterialIcons-Regular.otf',
+              ).readAsBytesSync(),
+            ),
+          ),
+        ))
+        .load();
+  });
 
   const people = [
     MentionPerson(2, 'Ellis Ndegwa', 'ellis'),
@@ -79,14 +110,18 @@ void main() {
     WidgetTester tester, {
     Size size = const Size(1440, 1000),
     List<Map<String, Object?>> comments = const [],
+    double ratio = 1,
+    bool dark = false,
   }) async {
     final calls = <(String, Map<String, Object?>?)>[];
-    SharedPreferences.setMockInitialValues({});
+    SharedPreferences.setMockInitialValues({
+      'themeMode': (dark ? ThemeMode.dark : ThemeMode.light).index,
+    });
     final db = openInMemoryDatabase();
     addTearDown(db.close);
     seedSampleData(db);
     tester.view.physicalSize = size;
-    tester.view.devicePixelRatio = 1;
+    tester.view.devicePixelRatio = ratio;
     addTearDown(tester.view.reset);
     var next = 100;
     await tester.pumpWidget(
@@ -496,4 +531,82 @@ void main() {
       expect(spans.single.suggestions, ['Hello']);
     },
   );
+
+  group('screenshots', () {
+    for (final (label, size, ratio) in [
+      ('desktop', const Size(1440, 1000), 1.0),
+      ('hires', const Size(3000, 2000), 2.0),
+      ('tablet', const Size(1024, 768), 1.0),
+      ('phone', const Size(1170, 2532), 3.0),
+    ]) {
+      for (final dark in [false, true]) {
+        final tag = '3.9-$label-${dark ? 'dark' : 'light'}';
+        testWidgets('Daily reports pages: $tag', (tester) async {
+          final at = DateTime.now().toUtc().toIso8601String();
+          await pump(
+            tester,
+            size: size,
+            ratio: ratio,
+            dark: dark,
+            comments: [
+              {
+                'id': 1,
+                'kind': 'comment',
+                'body': 'Can @grace check the Nairobi transcripts too?',
+                'created_at': at,
+                'user_id': 2,
+                'user_name': 'Ellis Ndegwa',
+              },
+              {
+                'id': 2,
+                'kind': 'due_changed',
+                'body': 'Fri 11 Dec, 3:00 pm',
+                'created_at': at,
+                'user_id': 2,
+                'user_name': 'Ellis Ndegwa',
+              },
+            ],
+          );
+          await shot('$tag-board');
+          final phone = label == 'phone';
+          if (!phone) {
+            await tester.tap(find.byKey(const ValueKey('add-activity')));
+          } else {
+            await tester.tap(find.byKey(const ValueKey('add-activity')).first);
+          }
+          await tester.pumpAndSettle();
+          await tester.tap(find.byKey(const ValueKey('new-helpers')));
+          await tester.pumpAndSettle();
+          await tester.tap(find.byKey(const ValueKey('new-student')));
+          await tester.pumpAndSettle();
+          await tester.enterText(
+            find.byKey(const ValueKey('report-student-field')),
+            'Ben Mwangi',
+          );
+          await tester.testTextInput.receiveAction(TextInputAction.done);
+          await tester.pumpAndSettle();
+          await shot('$tag-new-task');
+          await tester.tap(find.byKey(const ValueKey('report-close')));
+          await tester.pumpAndSettle();
+          final card = find.byKey(const ValueKey('board-card-1'));
+          await tester.ensureVisible(card);
+          await tester.pumpAndSettle();
+          await tester.tap(card);
+          await tester.pumpAndSettle();
+          await shot('$tag-task');
+          await tester.tap(find.byKey(const ValueKey('detail-close')));
+          await tester.pumpAndSettle();
+          if (!phone) {
+            await tester.tap(find.text('Team'));
+            await tester.pumpAndSettle();
+            await shot('$tag-team');
+            await tester.tap(find.text('Insights'));
+            await tester.pumpAndSettle();
+            await shot('$tag-insights');
+          }
+          expect(tester.takeException(), isNull);
+        }, skip: !capture);
+      }
+    }
+  });
 }
