@@ -85,7 +85,7 @@ class _KeptPagesState<T extends Object> extends State<KeptPages<T>>
     value: 1,
   );
 
-  /// The page coming in: fades up and rises a few pixels into place.
+  /// The page coming in: rises a few pixels into place.
   late final Animation<double> _enter = CurvedAnimation(
     parent: _fade,
     curve: Curves.easeOutCubic,
@@ -186,7 +186,9 @@ class _KeptPagesState<T extends Object> extends State<KeptPages<T>>
   );
 }
 
-/// Fades [child] in and lifts it 8px into place as [animation] runs.
+/// Lifts [child] 8px into place as [animation] runs. No fade: fading a
+/// whole page drew it off-screen on every frame of every page change,
+/// which was the main cost of switching pages.
 class _Enter extends AnimatedWidget {
   const _Enter({required Animation<double> animation, required this.child})
     : super(listenable: animation);
@@ -196,9 +198,6 @@ class _Enter extends AnimatedWidget {
   @override
   Widget build(BuildContext context) {
     final t = (listenable as Animation<double>).value;
-    return Opacity(
-      opacity: t,
-      child: Transform.translate(offset: Offset(0, 8 * (1 - t)), child: child),
-    );
+    return Transform.translate(offset: Offset(0, 8 * (1 - t)), child: child);
   }
 }
