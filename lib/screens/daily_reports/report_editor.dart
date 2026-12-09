@@ -1844,7 +1844,7 @@ class _PeopleMenuState extends State<_PeopleMenu> {
               decoration: const InputDecoration(
                 isDense: true,
                 prefixIcon: Icon(Icons.search, size: 18),
-                hintText: 'Find a person or department',
+                hintText: 'Name or department',
               ),
               onChanged: (_) => setState(() {}),
             ),
@@ -1868,15 +1868,8 @@ class _PeopleMenuState extends State<_PeopleMenu> {
                         key: ValueKey('assign-${p.id}'),
                         dense: true,
                         visualDensity: VisualDensity.compact,
-                        leading: CircleAvatar(
-                          radius: 13,
-                          child: Text(
-                            p.fullName.isEmpty
-                                ? '?'
-                                : p.fullName.characters.first.toUpperCase(),
-                            style: const TextStyle(fontSize: 12),
-                          ),
-                        ),
+                        // The same grey initial as the other name lists.
+                        leading: Initial(p.fullName, size: 26),
                         title: Text(p.fullName),
                         subtitle: Text(
                           widget.meta.department(p.departmentId)?.name ??
