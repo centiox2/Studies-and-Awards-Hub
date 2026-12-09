@@ -17,6 +17,7 @@ import 'repositories/auth_repository.dart';
 import 'repositories/revenue_repository.dart';
 import 'services/app_diagnostic_log.dart';
 import 'services/app_info.dart';
+import 'services/app_links.dart';
 import 'services/backup_crypto.dart';
 import 'services/backup_service.dart';
 import 'services/database_key_store.dart';
@@ -59,6 +60,8 @@ Future<void> main() async {
   DesktopAlerts.enabled = windows || android;
   PhoneAlerts.enabled = android;
   DesktopShell.enabled = windows;
+  // sahub:// links (a task, student, client or page) open the app there.
+  AppLinks.enabled = windows || android;
   ReportBadgeNotifier.checkWhileHidden = windows;
   // Recorded with each revenue change, so the history says where it came
   // from.

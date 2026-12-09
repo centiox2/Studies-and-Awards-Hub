@@ -13,6 +13,8 @@ import 'screens/daily_reports/notifications_sheet.dart';
 import 'services/daily_reports_service.dart';
 import 'screens/dashboard/dashboard_screen.dart';
 import 'screens/history/history_screen.dart';
+import 'screens/open_link.dart';
+import 'services/app_links.dart';
 import 'screens/quick_search/quick_search_dialog.dart';
 import 'screens/quick_search/shortcuts_dialog.dart';
 import 'screens/applications/applications_screen.dart';
@@ -193,6 +195,10 @@ class _HomeShellState extends ConsumerState<HomeShell> {
       });
       // Share → S&A Hub (phones): payment photos or an M-Pesa SMS.
       listenForShares(_onShared);
+      // sahub:// links (another app, a chat, the home-screen widget).
+      ref.read(appLinksProvider);
+      ref.listenManual(pendingLinkProvider, (_, _) => _openPendingLink());
+      _openPendingLink();
       // Windows and Android notifications (tasks, mentions, overdue
       // offers), and Android's checks with the app closed.
       ref.read(desktopAlertsProvider);
@@ -705,6 +711,17 @@ class _HomeShellState extends ConsumerState<HomeShell> {
     } catch (_) {
       // Offline for a moment: the bell still shows the count.
     }
+  }
+
+  /// A link that came in: opened once the shell is up (over whatever is
+  /// showing).
+  void _openPendingLink() {
+    final link = ref.read(pendingLinkProvider);
+    if (link == null || !mounted) return;
+    ref.read(pendingLinkProvider.notifier).done();
+    // Windows: bring the window up (it may be in the tray).
+    unawaited(DesktopShell.show());
+    openAppLink(context, ref, link);
   }
 
   @override
