@@ -225,79 +225,76 @@ class _StudentRefsFieldState extends ConsumerState<StudentRefsField> {
             ),
             optionsViewBuilder: (context, onSelected, options) {
               final list = options.toList();
-              return Align(
-                alignment: AlignmentDirectional.topStart,
-                child: Material(
-                  key: ValueKey('${widget.keyPrefix}-options'),
-                  color: c.surfaceRaised,
-                  elevation: 6,
-                  shadowColor: Colors.black.withValues(alpha: .25),
-                  shape: RoundedRectangleBorder(
-                    side: BorderSide(color: c.border),
-                    borderRadius: BorderRadius.circular(Dt.rMd),
+              // RawAutocomplete puts this next to the field: under it,
+              // or just above it when there's more room above.
+              return Material(
+                key: ValueKey('${widget.keyPrefix}-options'),
+                color: c.surfaceRaised,
+                elevation: 6,
+                shadowColor: Colors.black.withValues(alpha: .25),
+                shape: RoundedRectangleBorder(
+                  side: BorderSide(color: c.border),
+                  borderRadius: BorderRadius.circular(Dt.rMd),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    maxHeight: 280,
+                    maxWidth: 420,
                   ),
-                  clipBehavior: Clip.antiAlias,
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(
-                      maxHeight: 280,
-                      maxWidth: 420,
-                    ),
-                    child: ListView.builder(
-                      padding: const EdgeInsets.all(4),
-                      shrinkWrap: true,
-                      itemCount: list.length,
-                      itemBuilder: (context, i) {
-                        final o = list[i];
-                        final lit =
-                            AutocompleteHighlightedOption.of(context) == i;
-                        return InkWell(
-                          key: ValueKey('${widget.keyPrefix}-option-${o.name}'),
-                          borderRadius: BorderRadius.circular(Dt.rSm),
-                          onTap: () => onSelected(o),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 8,
-                            ),
-                            decoration: BoxDecoration(
-                              color: lit ? c.selectedBg : null,
-                              borderRadius: BorderRadius.circular(Dt.rSm),
-                            ),
-                            child: Row(
-                              children: [
-                                Icon(
-                                  o.tracker
-                                      ? AppTab.students.icon
-                                      : AppTab.applications.icon,
-                                  size: 17,
-                                  color: c.textSecondary,
-                                ),
-                                const SizedBox(width: 10),
-                                Expanded(
-                                  child: Text(
-                                    o.name,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: theme.textTheme.bodyMedium?.copyWith(
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                Text(
-                                  o.tracker
-                                      ? 'Student tracker'
-                                      : 'Applications',
-                                  style: theme.textTheme.bodySmall?.copyWith(
-                                    color: c.textMuted,
-                                  ),
-                                ),
-                              ],
-                            ),
+                  child: ListView.builder(
+                    padding: const EdgeInsets.all(4),
+                    shrinkWrap: true,
+                    itemCount: list.length,
+                    itemBuilder: (context, i) {
+                      final o = list[i];
+                      final lit =
+                          AutocompleteHighlightedOption.of(context) == i;
+                      return InkWell(
+                        key: ValueKey('${widget.keyPrefix}-option-${o.name}'),
+                        borderRadius: BorderRadius.circular(Dt.rSm),
+                        onTap: () => onSelected(o),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 8,
                           ),
-                        );
-                      },
-                    ),
+                          decoration: BoxDecoration(
+                            color: lit ? c.selectedBg : null,
+                            borderRadius: BorderRadius.circular(Dt.rSm),
+                          ),
+                          child: Row(
+                            children: [
+                              Icon(
+                                o.tracker
+                                    ? AppTab.students.icon
+                                    : AppTab.applications.icon,
+                                size: 17,
+                                color: c.textSecondary,
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Text(
+                                  o.name,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.textTheme.bodyMedium?.copyWith(
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Text(
+                                o.tracker ? 'Student tracker' : 'Applications',
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: c.textMuted,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
                   ),
                 ),
               );
