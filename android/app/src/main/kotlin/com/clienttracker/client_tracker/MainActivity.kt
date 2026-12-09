@@ -86,6 +86,24 @@ class MainActivity : FlutterActivity() {
                 }
             }
         }
+        // The home-screen widget: the app hands over your open tasks.
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            "sahub/widget",
+        ).setMethodCallHandler { call, result ->
+            when (call.method) {
+                "update" -> {
+                    val json = call.arguments as? String
+                    if (json == null || json.length > MAX_WIDGET_JSON) {
+                        result.error("bad_args", "Expected a short JSON string", null)
+                    } else {
+                        TodayWidget.save(applicationContext, json)
+                        result.success(null)
+                    }
+                }
+                else -> result.notImplemented()
+            }
+        }
         readShare(intent, initial = true)
         readLink(intent, initial = true)
     }
@@ -270,5 +288,8 @@ class MainActivity : FlutterActivity() {
 
         /** A link is short; anything longer isn't one of ours. */
         const val MAX_LINK = 500
+
+        /** The widget's tasks (a handful of titles). */
+        const val MAX_WIDGET_JSON = 64 * 1024
     }
 }

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The home-screen widget's colours (light); values-night has the dark ones. -->
+<resources>
+    <color name="widget_bg">#FFFFFFFF</color>
+    <color name="widget_text">#FF18181B</color>
+    <color name="widget_muted">#FF71717A</color>
+    <color name="widget_line">#FFE4E4E7</color>
+    <color name="widget_button_bg">#FF18181B</color>
+    <color name="widget_button_text">#FFFFFFFF</color>
+    <color name="widget_chip_bg">#FFF4F4F5</color>
+    <color name="widget_overdue">#FFDC2626</color>
+    <color name="widget_today">#FFD97706</color>
+    <color name="widget_later">#FFA1A1AA</color>
+</resources>

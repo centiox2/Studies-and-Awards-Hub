@@ -24,6 +24,7 @@ import 'services/database_key_store.dart';
 import 'services/daily_reports_service.dart';
 import 'services/desktop_alerts.dart';
 import 'services/desktop_shell.dart';
+import 'services/home_widget.dart';
 import 'services/phone_alerts.dart';
 import 'services/error_reporter.dart';
 import 'services/session_secrets.dart';
@@ -61,6 +62,7 @@ Future<void> main() async {
   final android = !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
   DesktopAlerts.enabled = windows || android;
   PhoneAlerts.enabled = android;
+  HomeWidget.enabled = android;
   DesktopShell.enabled = windows;
   // sahub:// links (a task, student, client or page) open the app there.
   AppLinks.enabled = windows || android;
