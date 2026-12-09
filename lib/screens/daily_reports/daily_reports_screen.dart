@@ -11,6 +11,7 @@ import 'package:intl/intl.dart';
 import '../../design/app_theme.dart';
 import '../../services/daily_report_export.dart';
 import '../../services/daily_reports_service.dart';
+import '../../services/edit_queue.dart';
 import '../../services/export_actions.dart';
 import '../../state/app_state.dart';
 import '../../state/app_visibility.dart';
@@ -960,19 +961,20 @@ class _MyBoardState extends ConsumerState<_MyBoard> {
   ]..sort((a, b) => a.snoozedUntil!.compareTo(b.snoozedUntil!));
 
   Future<void> _snooze(ActivityReport t, DateTime? until) async {
-    final service = ref.read(dailyReportsProvider);
+    final queue = ref.read(editQueueProvider.notifier);
     final messenger = ScaffoldMessenger.of(context);
     try {
-      await service.snooze(t.id!, until);
+      final sent = await queue.snooze(t, until);
       if (!mounted) return;
+      final what = until == null
+          ? 'Back on your board'
+          : 'Snoozed until ${snoozeDayText(until, meta.today)}';
       reportSnack(
         messenger,
-        until == null
-            ? 'Back on your board'
-            : 'Snoozed until ${snoozeDayText(until, meta.today)}',
+        sent == null ? '$what. $_sendLater' : what,
         onUndo: () async {
           try {
-            await service.snooze(t.id!, until == null ? t.snoozedUntil : null);
+            await queue.snooze(t, until == null ? t.snoozedUntil : null);
           } catch (e) {
             reportSnack(messenger, describeReportError(e));
           }
@@ -1044,6 +1046,7 @@ class _MyBoardState extends ConsumerState<_MyBoard> {
   List<BulkAction> _bulkActions() {
     final chosen = _chosenTasks;
     final service = ref.read(dailyReportsProvider);
+    final queue = ref.read(editQueueProvider.notifier);
     final outbox = ref.read(reportOutboxProvider.notifier);
     final open = [
       for (final t in chosen)
@@ -1105,7 +1108,7 @@ class _MyBoardState extends ConsumerState<_MyBoard> {
             ? null
             : () => _bulk(
                 allPinned ? 'Unpinned' : 'Pinned',
-                (t) => service.pin(t.id!, on: !allPinned),
+                (t) => queue.pin(t, on: !allPinned),
               ),
       ),
       BulkAction(
@@ -1120,7 +1123,7 @@ class _MyBoardState extends ConsumerState<_MyBoard> {
                     label,
                     () => _bulk(
                       'Snoozed',
-                      (t) => service.snooze(t.id!, day),
+                      (t) => queue.snooze(t, day),
                       only: open,
                     ),
                   ),
@@ -1373,6 +1376,9 @@ Future<bool> _confirmBulkDelete(BuildContext context, int n) async =>
     ) ==
     true;
 
+/// Said when an edit waits on this device for the connection.
+const _sendLater = 'It’s sent when you’re back online.';
+
 /// Pins [t] to the top of this person's board, or unpins it.
 Future<void> _pinTask(
   BuildContext context,
@@ -1381,8 +1387,11 @@ Future<void> _pinTask(
   bool on,
 ) async {
   try {
-    await ref.read(dailyReportsProvider).pin(t.id!, on: on);
-    if (context.mounted) _snack(context, on ? 'Pinned to the top' : 'Unpinned');
+    final sent = await ref.read(editQueueProvider.notifier).pin(t, on: on);
+    final what = on ? 'Pinned to the top' : 'Unpinned';
+    if (context.mounted) {
+      _snack(context, sent == null ? '$what. $_sendLater' : what);
+    }
   } catch (e) {
     if (context.mounted) _snack(context, describeReportError(e));
   }
@@ -1732,6 +1741,7 @@ class _TeamBoardState extends ConsumerState<_TeamBoard> {
   List<BulkAction> _bulkActions() {
     final chosen = _chosenTasks;
     final service = ref.read(dailyReportsProvider);
+    final queue = ref.read(editQueueProvider.notifier);
     final outbox = ref.read(reportOutboxProvider.notifier);
     final admin = ref.read(isAdminProvider);
     final reviewable = [
@@ -1799,7 +1809,7 @@ class _TeamBoardState extends ConsumerState<_TeamBoard> {
             : () => _bulk(
                 allPinned ? 'Unpinned' : 'Pinned',
                 chosen,
-                (t) => service.pin(t.id!, on: !allPinned),
+                (t) => queue.pin(t, on: !allPinned),
               ),
       ),
       BulkAction(

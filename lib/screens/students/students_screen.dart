@@ -11,7 +11,9 @@ import '../../design/app_theme.dart';
 import '../../services/app_links.dart';
 import '../../widgets/copy_link_button.dart';
 import '../../widgets/detail_pane.dart';
+import '../../services/edit_queue.dart';
 import '../../services/students_service.dart';
+import '../../widgets/queued_edits.dart';
 import '../../state/app_state.dart';
 import '../../state/mobile_navigation.dart';
 import '../../widgets/clarity.dart';
@@ -317,6 +319,15 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
     super.initState();
     _onFocus(ref.read(studentsFocusProvider));
     ref.listenManual(studentsFocusProvider, (_, f) => _onFocus(f));
+    // Changes made offline reached Airtable: read what's there now.
+    ref.listenManual(editsSentProvider, (_, _) {
+      if (ref
+          .read(editsSentProvider.notifier)
+          .last
+          .contains(EditArea.students)) {
+        _load();
+      }
+    });
     _load();
   }
 
@@ -1853,12 +1864,30 @@ class _StudentDialogState extends ConsumerState<_StudentDialog> {
   Future<bool> _save(
     String what,
     String done,
-    Future<String?> Function(StudentsService) write,
+    Future<String?> Function(EditQueueNotifier) write,
   ) async {
     setState(() => _busy = what);
     final service = ref.read(studentsProvider);
     try {
-      final notes = await write(service);
+      final String? notes;
+      try {
+        notes = await write(ref.read(editQueueProvider.notifier));
+      } on EditWaiting {
+        // Offline: kept on this device and sent when the connection is
+        // back (shown under "Waiting to send" meanwhile).
+        if (!mounted) return true;
+        setState(() => _busy = null);
+        ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Saved on this device. It goes to Airtable when you’re back '
+              'online.',
+            ),
+            duration: Duration(seconds: 4),
+          ),
+        );
+        return true;
+      }
       final data = await service.read(
         since: ref.read(studentsCacheProvider),
         withFinished: _data.withFinished,
@@ -1915,7 +1944,7 @@ class _StudentDialogState extends ConsumerState<_StudentDialog> {
     await _save(
       'status',
       'Status changed to $v in Airtable',
-      (svc) => svc.update(_s.id, status: v),
+      (q) => q.student(_s.id, name: _s.name, what: 'Status: $v', status: v),
     );
   }
 
@@ -1933,7 +1962,12 @@ class _StudentDialogState extends ConsumerState<_StudentDialog> {
     await _save(
       'contact',
       'Contact person changed to $v in Airtable',
-      (svc) => svc.update(_s.id, contact: v),
+      (q) => q.student(
+        _s.id,
+        name: _s.name,
+        what: 'Contact person: $v',
+        contact: v,
+      ),
     );
   }
 
@@ -1953,7 +1987,14 @@ class _StudentDialogState extends ConsumerState<_StudentDialog> {
       day == null
           ? '${step.name} cleared in Airtable'
           : '${step.name} set to ${DateFormat('d MMM y').format(day)}',
-      (svc) => svc.update(_s.id, steps: {step.name: day}),
+      (q) => q.student(
+        _s.id,
+        name: _s.name,
+        what: day == null
+            ? '${step.name} cleared'
+            : '${step.name}: ${DateFormat('d MMM y').format(day)}',
+        steps: {step.name: day},
+      ),
     );
   }
 
@@ -1961,6 +2002,16 @@ class _StudentDialogState extends ConsumerState<_StudentDialog> {
   void initState() {
     super.initState();
     if (_hasNotes) _loadNotes();
+    // Read again (after changes made offline were sent, say): shown here.
+    ref.listenManual(studentsCacheProvider, (_, data) {
+      if (data == null || !mounted || _busy != null) return;
+      final now = data.students.where((x) => x.id == _s.id).firstOrNull;
+      setState(() {
+        _data = data;
+        if (now != null) _s = now;
+      });
+      if (_hasNotes) _loadNotes();
+    });
   }
 
   Future<void> _loadNotes() async {
@@ -2132,6 +2183,8 @@ class _StudentDialogState extends ConsumerState<_StudentDialog> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             mainAxisSize: MainAxisSize.min,
             children: [
+              // Changes made offline, not in Airtable yet.
+              QueuedEditsBox(area: EditArea.students, target: s.id),
               field(
                 'Status',
                 left(
@@ -2391,7 +2444,8 @@ class _StudentDialogState extends ConsumerState<_StudentDialog> {
                   onAdd: (note) => _save(
                     'note',
                     'Note added in Airtable',
-                    (svc) => svc.update(s.id, note: note),
+                    (q) =>
+                        q.student(s.id, name: s.name, what: 'Note', note: note),
                   ),
                 ),
               ],
@@ -2403,7 +2457,12 @@ class _StudentDialogState extends ConsumerState<_StudentDialog> {
                     onAdd: (note) => _save(
                       'note',
                       'Note added in Airtable',
-                      (svc) => svc.update(s.id, note: note),
+                      (q) => q.student(
+                        s.id,
+                        name: s.name,
+                        what: 'Note',
+                        note: note,
+                      ),
                     ),
                   ),
                   const SizedBox(height: 8),

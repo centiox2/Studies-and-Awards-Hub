@@ -12,6 +12,7 @@ import '../state/cloud_sync.dart';
 import 'cloud/cloud_api.dart';
 import 'cloud/connection_error.dart';
 import 'app_diagnostic_log.dart';
+import 'edit_queue.dart';
 
 /// What Daily reports opens with (see [DailyReportsService.start]).
 class ReportsStart {
@@ -69,6 +70,10 @@ class DailyReportsService {
 
   static Map<String, Object?> _map(Object? v) =>
       (v as Map).cast<String, Object?>();
+
+  /// Calls [name] online as it is (for edits sent later from the queue).
+  Future<Object?> call(String name, Map<String, Object?> params) =>
+      _call(name, params);
 
   static List<ActivityReport> _reports(Object? rows) => [
     for (final r in (rows as List? ?? const []))
@@ -546,6 +551,7 @@ class ReportStartNotifier extends Notifier<ReportsStart?> {
     final seq = ++_seq;
     try {
       await ref.read(reportOutboxProvider.notifier).flush();
+      await ref.read(editQueueProvider.notifier).flush();
       final start = await ref.read(dailyReportsProvider).start();
       if (seq != _seq) return;
       _error = null;
@@ -680,6 +686,9 @@ String describeReportError(Object e) {
           'person doing it works on it, and its reviewer approves it.',
     'unknown_user' => 'That person’s account no longer exists.',
     'unknown_report' => 'That task no longer exists.',
+    'not_sent_yet' =>
+      'This task is still waiting to be sent. Try again once you’re back '
+          'online.',
     'bad_status' || 'bad_urgency' || 'bad_decision' =>
       'This version of the app is out of date. Update it and try again.',
     'bad_outputs' => 'Each output needs a name (letters, numbers and spaces).',
@@ -980,10 +989,20 @@ final reportViewProvider = Provider<ReportsStart?>((ref) {
   if (start == null) return null;
   final queued = ref.watch(reportOutboxProvider);
   final hidden = ref.watch(reportHiddenProvider);
-  if (queued.isEmpty && hidden.isEmpty) return start;
+  // Quick edits waiting to be sent (steps, snoozes, pins), by task.
+  final edits = <String, List<QueuedEdit>>{};
+  for (final q in ref.watch(editQueueProvider)) {
+    if (q.area == EditArea.reports) (edits[q.target] ??= []).add(q);
+  }
+  if (queued.isEmpty && hidden.isEmpty && edits.isEmpty) return start;
   final replaced = {for (final q in queued) q.report.id};
   bool keep(ActivityReport t) =>
       !hidden.contains(t.id) && !replaced.contains(t.id);
+  ActivityReport shown(ActivityReport t) {
+    final mine = edits['${t.id}'];
+    return mine == null ? t : withQueuedEdits(t, mine, start.meta.myId);
+  }
+
   final waiting = [
     for (final q in queued)
       if (!hidden.contains(q.report.id)) q.report,
@@ -991,10 +1010,13 @@ final reportViewProvider = Provider<ReportsStart?>((ref) {
   return ReportsStart(
     meta: start.meta,
     badge: start.badge,
-    tasks: [...waiting.where((t) => t.isOpen), ...start.tasks.where(keep)],
+    tasks: [
+      ...waiting.where((t) => t.isOpen),
+      ...start.tasks.where(keep).map(shown),
+    ],
     submissions: [
       ...waiting.where((t) => t.isSubmitted),
-      ...start.submissions.where(keep),
+      ...start.submissions.where(keep).map(shown),
     ],
   );
 });
