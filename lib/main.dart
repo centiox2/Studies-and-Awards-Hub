@@ -30,6 +30,7 @@ import 'services/session_secrets.dart';
 import 'services/update_check.dart';
 import 'state/providers.dart';
 import 'widgets/detail_pane.dart';
+import 'services/spell_check.dart';
 
 /// From launch: how long the database and the first screen took (noted in
 /// the device log, Settings › Problems).
@@ -63,6 +64,7 @@ Future<void> main() async {
   DesktopShell.enabled = windows;
   // sahub:// links (a task, student, client or page) open the app there.
   AppLinks.enabled = windows || android;
+  AppSpellCheck.enabled = windows || android;
   // Tablets: bigger buttons, and records open beside the list.
   TouchScreen.enabled =
       !kIsWeb && (android || defaultTargetPlatform == TargetPlatform.iOS);

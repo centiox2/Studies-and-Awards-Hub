@@ -16,6 +16,7 @@ import '../../state/app_visibility.dart';
 import '../../state/mobile_navigation.dart';
 import 'todo_editor.dart' show todoDayLabel;
 import 'todo_send.dart' show canSendTodos;
+import '../../services/spell_check.dart';
 
 /// Adds a to-do from anywhere (the + in the top bar, the T key, a client's
 /// card). [title] starts the box; [clientKey]/[clientName] link a client.
@@ -152,6 +153,8 @@ class _QuickTodoState extends ConsumerState<_QuickTodo> {
               autofocus: true,
               maxLength: 300,
               textCapitalization: TextCapitalization.sentences,
+              spellCheckConfiguration: AppSpellCheck.configuration,
+              contextMenuBuilder: spellCheckMenu,
               decoration: const InputDecoration(
                 hintText: 'e.g. Call the embassy tomorrow 3pm !',
                 counterText: '',

@@ -90,6 +90,8 @@ bool FlutterWindow::OnCreate() {
   RegisterPlugins(flutter_controller_->engine());
   SetUpChannel();
   SetUpLinks();
+  spell_ = std::make_unique<SpellCheckChannel>(
+      flutter_controller_->engine()->messenger());
   // Started with Windows: the tray icon at once, so the window can always
   // be opened (the app's settings follow once it has started).
   if (start_hidden_) {
@@ -264,6 +266,7 @@ void FlutterWindow::OnDestroy() {
   if (flutter_controller_) {
     channel_ = nullptr;
     links_ = nullptr;
+    spell_ = nullptr;
     flutter_controller_ = nullptr;
   }
 

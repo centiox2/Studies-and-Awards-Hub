@@ -17,6 +17,7 @@ import 'todo_client.dart';
 import 'todo_editor.dart';
 import 'todo_row.dart';
 import 'todo_send.dart';
+import '../../services/spell_check.dart';
 
 export 'todo_send.dart' show canSendTodos;
 
@@ -904,6 +905,8 @@ class _TodoScreenState extends ConsumerState<TodoScreen> {
                 minLines: 1,
                 maxLines: 4,
                 textCapitalization: TextCapitalization.sentences,
+                spellCheckConfiguration: AppSpellCheck.configuration,
+                contextMenuBuilder: spellCheckMenu,
                 decoration: const InputDecoration(
                   isDense: true,
                   hintText: 'Notes for this to-do',
@@ -968,6 +971,8 @@ class _TodoScreenState extends ConsumerState<TodoScreen> {
                   minLines: 1,
                   maxLines: null,
                   textCapitalization: TextCapitalization.sentences,
+                  spellCheckConfiguration: AppSpellCheck.configuration,
+                  contextMenuBuilder: spellCheckMenu,
                   textInputAction: TextInputAction.done,
                   inputFormatters: [
                     LinesFormatter(onEnter: _addInput, onLines: _addLines),

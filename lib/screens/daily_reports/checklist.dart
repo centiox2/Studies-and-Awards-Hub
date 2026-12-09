@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../../design/app_theme.dart';
 import '../../state/app_state.dart';
 import '../../widgets/unmeasured.dart';
+import '../../services/spell_check.dart';
 
 /// A task's checklist: a progress line, each item with its box (tap the
 /// text to change it, drag the handle to move it, × to remove it), and a
@@ -209,6 +210,8 @@ class _ChecklistEditorState extends State<ChecklistEditor> {
                 maxLines: 4,
                 keyboardType: TextInputType.multiline,
                 textCapitalization: TextCapitalization.sentences,
+                spellCheckConfiguration: AppSpellCheck.configuration,
+                contextMenuBuilder: spellCheckMenu,
                 onSubmitted: (_) => _addItem(),
                 textInputAction: TextInputAction.done,
                 decoration: InputDecoration(

@@ -9,6 +9,7 @@ import '../../services/search_text.dart';
 import '../../state/app_state.dart';
 import '../../state/cloud_sync.dart';
 import '../../widgets/panels.dart';
+import '../../services/spell_check.dart';
 
 /// Bumped when departments or who is in them change here or in Users, so
 /// the other section shows it too.
@@ -990,6 +991,8 @@ class _DepartmentDialogState extends ConsumerState<_DepartmentDialog> {
             minLines: 4,
             maxLines: 10,
             textCapitalization: TextCapitalization.sentences,
+            spellCheckConfiguration: AppSpellCheck.configuration,
+            contextMenuBuilder: spellCheckMenu,
             decoration: const InputDecoration(
               labelText: 'Outputs counted (one per line)',
               hintText: 'Applications submitted\nOffers received\nCOEs issued',
