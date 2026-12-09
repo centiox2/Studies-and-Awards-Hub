@@ -1077,6 +1077,7 @@ class _Card extends StatelessWidget {
     final waiting = column.isOpen && t.isWaiting;
     final violet = waitingTag(theme);
     final checks = t.checklist.length;
+    final helping = t.isHelper(meta.myId) && t.userId != meta.myId;
     final whose = [
       t.userId == meta.myId ? 'You' : t.userName,
       if (meta.departments.length > 1) t.departmentName,
@@ -1128,7 +1129,23 @@ class _Card extends StatelessWidget {
               ? c.warningFg
               : null,
         ),
-      if (assigned.isNotEmpty) _Label(assigned, icon: Icons.person_outline),
+      if (assigned.isNotEmpty && !helping)
+        _Label(assigned, icon: Icons.person_outline),
+      if (helping)
+        _Label(
+          'Helping ${t.userName.split(' ').first}',
+          icon: Icons.handshake_outlined,
+          strong: c.positiveFg,
+          key: ValueKey('board-helping-${t.id}'),
+        )
+      else if (t.helpers.isNotEmpty)
+        _Label(
+          t.helpers.length == 1
+              ? t.helpers.single.fullName.split(' ').first
+              : '${t.helpers.length} helping',
+          icon: Icons.group_outlined,
+          key: ValueKey('board-helpers-${t.id}'),
+        ),
       if (column == BoardColumn.review && !t.pending)
         _Label(sentText(t, today), icon: Icons.send_outlined),
       if ((finished || (team && column == BoardColumn.review)) &&
@@ -1150,10 +1167,9 @@ class _Card extends StatelessWidget {
         : waiting && t.blocker.trim().isNotEmpty
         ? 'Waiting on ${t.blocker.trim()}'
         : '';
-    // What the reviewer reads before deciding.
-    final details = team && column == BoardColumn.review
-        ? t.details.trim()
-        : '';
+    // Its description, under the title (the reviewer reads it before
+    // deciding).
+    final details = t.details.trim().replaceAll(RegExp(r'\s+'), ' ');
     final decide = onApprove != null || onReturn != null;
     final showWhose = team && whose.isNotEmpty;
     // Beside the title (or who it's for on the team board): pinned, its
@@ -1330,10 +1346,12 @@ class _Card extends StatelessWidget {
                 const SizedBox(height: 4),
                 MentionText(
                   details,
+                  key: ValueKey('board-details-${t.id}'),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: c.textSecondary,
+                    height: 1.4,
                   ),
                 ),
               ],
@@ -1514,7 +1532,7 @@ class _Label extends StatelessWidget {
 /// blocked (or not), send it for review or take it back, approve or
 /// return it. The same moves as dragging, for the keyboard, screen
 /// readers, and anyone who'd rather click.
-class _CardMenu extends StatelessWidget {
+class _CardMenu extends StatefulWidget {
   const _CardMenu({
     required this.task,
     required this.onOpen,
@@ -1545,6 +1563,34 @@ class _CardMenu extends StatelessWidget {
   final bool pinned;
   final VoidCallback? onDelete;
 
+  @override
+  State<_CardMenu> createState() => _CardMenuState();
+}
+
+class _CardMenuState extends State<_CardMenu> {
+  /// The ⋯ button's: closing the menu hands focus back to it, not to the
+  /// card (which would stay tinted as focused).
+  final _button = FocusNode(debugLabel: 'card menu');
+
+  @override
+  void dispose() {
+    _button.dispose();
+    super.dispose();
+  }
+
+  ActivityReport get task => widget.task;
+  VoidCallback get onOpen => widget.onOpen;
+  ValueChanged<ReportStatus>? get onStatus => widget.onStatus;
+  VoidCallback? get onSend => widget.onSend;
+  VoidCallback? get onTakeBack => widget.onTakeBack;
+  VoidCallback? get onApprove => widget.onApprove;
+  VoidCallback? get onReturn => widget.onReturn;
+  VoidCallback? get onPin => widget.onPin;
+  bool get pinned => widget.pinned;
+  VoidCallback? get onDelete => widget.onDelete;
+  ValueChanged<DateTime>? get onSnooze => widget.onSnooze;
+  DateTime? get today => widget.today;
+
   Widget _statusItem(ReportStatus s, IconData icon, String label) =>
       MenuItemButton(
         key: ValueKey('board-status-${task.id}-${s.code}'),
@@ -1557,6 +1603,10 @@ class _CardMenu extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = task;
     return MenuAnchor(
+      childFocusNode: _button,
+      // A click outside only closes the menu; it doesn't also open or
+      // press what's under it.
+      consumeOutsideTap: true,
       menuChildren: [
         MenuItemButton(
           key: ValueKey('board-open-${t.id}'),
@@ -1670,6 +1720,7 @@ class _CardMenu extends StatelessWidget {
         dimension: 24,
         child: IconButton(
           key: ValueKey('board-menu-${t.id}'),
+          focusNode: _button,
           tooltip: 'More',
           padding: EdgeInsets.zero,
           iconSize: 16,

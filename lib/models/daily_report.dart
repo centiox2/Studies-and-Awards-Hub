@@ -309,6 +309,7 @@ class ActivityReport {
     this.reviewerName = '',
     this.reviewerChosen = false,
     this.reviewSeenAt,
+    this.helpers = const [],
   });
 
   final int? id;
@@ -388,7 +389,7 @@ class ActivityReport {
   final int? boardRank;
 
   /// Who approves or returns it: whoever gave it, else the head of the
-  /// doer's department; null: nobody (it's marked done straight away).
+  /// doer's department; null: management (anyone who sees every task).
   final int? reviewerId;
   final String reviewerName;
 
@@ -399,6 +400,13 @@ class ActivityReport {
   /// When the reviewer opened it after it was sent; from then it can't be
   /// taken back.
   final DateTime? reviewSeenAt;
+
+  /// People asked to help on it: they see it on their week, tick its
+  /// steps and join the conversation.
+  final List<MentionPerson> helpers;
+
+  /// [me] was asked to help on it.
+  bool isHelper(int? me) => me != null && helpers.any((h) => h.id == me);
 
   /// Checklist items ticked.
   int get checkedCount => checklist.where((i) => i.done).length;
@@ -508,6 +516,11 @@ class ActivityReport {
     reviewerId: (json['reviewer_id'] as num?)?.toInt(),
     reviewerName: json['reviewer_name'] as String? ?? '',
     reviewSeenAt: _date(json['review_seen_at'])?.toLocal(),
+    helpers: [
+      for (final h in (json['collaborators'] as List?) ?? const [])
+        if (h is Map && h['id'] is num)
+          MentionPerson.fromJson(h.cast<String, Object?>()),
+    ],
   );
 
   /// "09:30" or "09:30:00" to minutes after midnight; null if empty or
@@ -567,6 +580,8 @@ class ActivityReport {
     'reviewer_id': ?reviewerId,
     if (reviewerName.isNotEmpty) 'reviewer_name': reviewerName,
     'review_seen_at': ?reviewSeenAt?.toUtc().toIso8601String(),
+    if (helpers.isNotEmpty)
+      'collaborators': [for (final h in helpers) h.toJson()],
   };
 
   ActivityReport copyWith({
@@ -595,6 +610,7 @@ class ActivityReport {
     Object? boardRank = _unset,
     Object? reviewerId = _unset,
     String? reviewerName,
+    List<MentionPerson>? helpers,
   }) => ActivityReport(
     id: id ?? this.id,
     userId: userId ?? this.userId,
@@ -643,6 +659,7 @@ class ActivityReport {
     reviewerName: reviewerName ?? this.reviewerName,
     reviewerChosen: reviewerChosen || !identical(reviewerId, _unset),
     reviewSeenAt: reviewSeenAt,
+    helpers: helpers ?? this.helpers,
   );
 
   /// The same task with another status (one-tap status changes).
@@ -677,6 +694,9 @@ class ActivityReport {
     if (submit) 'submit': true,
     if (submit && note.trim().isNotEmpty) 'note': note.trim(),
     if (submit && doneOn != null) 'done_on': dateKey(doneOn),
+    // A new task's helpers are sent with it; later, they're set on their own.
+    if (!isSaved && helpers.isNotEmpty)
+      'collaborators': [for (final h in helpers) h.id],
   };
 }
 
@@ -730,7 +750,17 @@ enum CommentKind {
   comment('comment'),
   submitted('submitted'),
   approved('approved'),
-  returned('returned');
+  returned('returned'),
+
+  /// The due date changed (the body says to what).
+  dueChanged('due_changed'),
+
+  /// Snoozed (the body says until when).
+  snoozed('snoozed'),
+
+  /// People asked to help, or no longer (the body names them).
+  helpersAdded('helpers_added'),
+  helpersRemoved('helpers_removed');
 
   const CommentKind(this.code);
   final String code;
@@ -829,7 +859,7 @@ class ReportsMeta {
   final List<Department> departments;
   final List<ReportPerson> people;
 
-  /// Directors, managers, admins and department heads assign tasks.
+  /// Gives tasks to others (everyone, since 3.9.0).
   final bool canAssign;
 
   /// Everyone else who can be @mentioned in comments.
@@ -842,7 +872,8 @@ class ReportsMeta {
   final int deadlineMinute;
 
   /// Who a task gets as its reviewer when nobody picks one: whoever gave
-  /// it, else the head of [owner]'s department; null: nobody.
+  /// it, else the head of [owner]'s department; null: management (every
+  /// task is reviewed).
   int? defaultReviewer({required int? owner, int? assignedBy}) {
     if (assignedBy != null && assignedBy != owner) return assignedBy;
     final dept = owner == myId ? myDepartmentId : person(owner)?.departmentId;
@@ -869,6 +900,21 @@ class ReportsMeta {
 
   /// Reviews other people's submitted work.
   bool get reviews => scope != ReportScope.own || canAssign;
+
+  /// Everyone active who can be given work or asked to help, except
+  /// [except], by name.
+  List<MentionPerson> everyone({Set<int> except = const {}}) {
+    final seen = <int>{...except};
+    final all = <MentionPerson>[
+      for (final p in people)
+        if (p.active && seen.add(p.id)) MentionPerson(p.id, p.fullName, ''),
+      for (final p in mentionable)
+        if (seen.add(p.id)) p,
+    ];
+    return all..sort(
+      (a, b) => a.fullName.toLowerCase().compareTo(b.fullName.toLowerCase()),
+    );
+  }
 
   ReportPerson? person(int? id) => people.where((p) => p.id == id).firstOrNull;
 
@@ -1030,9 +1076,11 @@ class ReportNotification {
       NotificationKind.assigned =>
         body.startsWith('Updated: ')
             ? '$who updated a task for you'
+            : body.startsWith('Helping: ')
+            ? '$who asked you to help on a task'
             : '$who assigned you a task',
       NotificationKind.reassigned => '$who gave your task to someone else',
-      NotificationKind.submitted => '$who sent a task you assigned for review',
+      NotificationKind.submitted => '$who sent a task for your review',
       NotificationKind.approved => '$who approved your task',
       NotificationKind.returned => '$who returned your task',
       NotificationKind.comment => '$who commented on a task',
@@ -1371,43 +1419,83 @@ class ReportFilter {
   };
 }
 
-/// A task's references: an application and a student in Student tracker.
-/// Kept in the task's one reference text ("Applications: Brian Sample ·
-/// Student tracker: Doreen Kiptoo"), so search, exports and the AI summary
-/// read it as before. Older free text counts as the application one.
+/// The students a task is about: in Applications and in Student tracker,
+/// any number of each. Kept in the task's one reference text
+/// ("Applications: Brian Sample · Student tracker: Doreen Kiptoo · Ben
+/// Mwangi"), so search, exports and the AI summary read it as before.
 class TaskRefs {
-  const TaskRefs({this.application = '', this.tracker = ''});
+  const TaskRefs({this.applications = const [], this.trackers = const []});
 
+  /// Reads "Applications: A · B · Student tracker: C · D": each name
+  /// belongs to the label before it. Older free text counts as an
+  /// application.
   factory TaskRefs.parse(String text) {
-    var application = <String>[];
-    var tracker = '';
+    final applications = <String>[];
+    final trackers = <String>[];
+    var into = applications;
     for (final part in text.split(_sep)) {
-      final t = part.trim();
-      if (t.isEmpty) continue;
+      var t = part.trim();
       if (t.startsWith(_app)) {
-        application.add(t.substring(_app.length).trim());
+        into = applications;
+        t = t.substring(_app.length).trim();
       } else if (t.startsWith(_tracker)) {
-        tracker = t.substring(_tracker.length).trim();
-      } else {
-        application.add(t);
+        into = trackers;
+        t = t.substring(_tracker.length).trim();
       }
+      if (t.isNotEmpty && !into.contains(t)) into.add(t);
     }
-    return TaskRefs(application: application.join(_sep), tracker: tracker);
+    return TaskRefs(applications: applications, trackers: trackers);
   }
 
   static const _app = 'Applications:';
   static const _tracker = 'Student tracker:';
   static const _sep = ' · ';
 
-  final String application;
-  final String tracker;
+  /// Students in Applications.
+  final List<String> applications;
 
-  bool get isEmpty => application.trim().isEmpty && tracker.trim().isEmpty;
+  /// Students in Student tracker.
+  final List<String> trackers;
+
+  bool get isEmpty => applications.isEmpty && trackers.isEmpty;
+
+  /// Every student named, tracker ones first, each once.
+  List<String> get names => {...trackers, ...applications}.toList();
+
+  /// "Ben Mwangi", "Ben Mwangi +2" (for a card).
+  String get short {
+    final all = names;
+    if (all.isEmpty) return '';
+    return all.length == 1 ? all.single : '${all.first} +${all.length - 1}';
+  }
+
+  TaskRefs adding(String name, {required bool tracker}) {
+    final n = name.trim();
+    if (n.isEmpty || (tracker ? trackers : applications).contains(n)) {
+      return this;
+    }
+    return tracker
+        ? TaskRefs(
+            applications: applications,
+            trackers: [...trackers.where((t) => t != n), n],
+          )
+        : TaskRefs(
+            applications: [...applications.where((a) => a != n), n],
+            trackers: trackers,
+          );
+  }
+
+  TaskRefs removing(String name, {required bool tracker}) => TaskRefs(
+    applications: tracker
+        ? applications
+        : [...applications.where((a) => a != name)],
+    trackers: tracker ? [...trackers.where((t) => t != name)] : trackers,
+  );
 
   /// What is saved.
   String get text => [
-    if (application.trim().isNotEmpty) '$_app ${application.trim()}',
-    if (tracker.trim().isNotEmpty) '$_tracker ${tracker.trim()}',
+    if (applications.isNotEmpty) '$_app ${applications.join(_sep)}',
+    if (trackers.isNotEmpty) '$_tracker ${trackers.join(_sep)}',
   ].join(_sep);
 }
 

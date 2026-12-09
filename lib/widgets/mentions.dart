@@ -11,13 +11,19 @@ final mentionPattern = RegExp(
   r'(?<![A-Za-z0-9._-])@([A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9])?)',
 );
 
-/// How an @mention looks: the accent colour on a soft tint.
-TextStyle mentionStyle(ThemeData theme, TextStyle? base) {
-  final c = Clarity.of(theme);
+/// How an @mention looks: blue and bold on a light blue tint, readable in
+/// light and dark mode. [inverse]: on a surface of the opposite shade (your
+/// own comment bubble).
+TextStyle mentionStyle(
+  ThemeData theme,
+  TextStyle? base, {
+  bool inverse = false,
+}) {
+  final dark = (theme.brightness == Brightness.dark) != inverse;
   return (base ?? const TextStyle()).copyWith(
-    color: c.accent,
+    color: dark ? const Color(0xFFA9C3FF) : const Color(0xFF1D4ED8),
     fontWeight: FontWeight.w600,
-    backgroundColor: c.accentSoft,
+    backgroundColor: dark ? const Color(0x384C7DFF) : const Color(0x1F2563EB),
   );
 }
 
@@ -28,6 +34,7 @@ List<InlineSpan> mentionSpans(
   ThemeData theme, {
   TextStyle? style,
   Set<String>? known,
+  bool inverse = false,
 }) {
   final spans = <InlineSpan>[];
   var at = 0;
@@ -38,7 +45,7 @@ List<InlineSpan> mentionSpans(
     spans.add(
       TextSpan(
         text: text.substring(m.start, m.end),
-        style: mentionStyle(theme, style),
+        style: mentionStyle(theme, style, inverse: inverse),
       ),
     );
     at = m.end;
@@ -273,14 +280,28 @@ class _MentionAutocompleteState extends State<MentionAutocomplete> {
     final theme = Theme.of(context);
     final c = Clarity.of(theme);
     final box = this.context.findRenderObject() as RenderBox?;
-    final width = (box?.hasSize ?? false) ? box!.size.width : 320.0;
+    final sized = box?.hasSize ?? false;
+    final width = sized ? box!.size.width : 320.0;
+    // Opens upwards when there isn't room for it below (a comment box at
+    // the bottom of the screen).
+    var up = false;
+    if (sized) {
+      final screen =
+          MediaQuery.sizeOf(context).height -
+          MediaQuery.viewInsetsOf(context).bottom;
+      final top = box!.localToGlobal(Offset.zero).dy;
+      final below = screen - (top + box.size.height);
+      final needed = _matches.length * 40.0 + 16;
+      up = below < needed && top > below;
+    }
     return Positioned(
       width: width.clamp(240.0, 420.0),
       child: CompositedTransformFollower(
         link: _link,
         showWhenUnlinked: false,
-        targetAnchor: Alignment.bottomLeft,
-        offset: const Offset(0, 4),
+        targetAnchor: up ? Alignment.topLeft : Alignment.bottomLeft,
+        followerAnchor: up ? Alignment.bottomLeft : Alignment.topLeft,
+        offset: Offset(0, up ? -4 : 4),
         child: TapRegion(
           groupId: EditableText,
           child: Material(
@@ -370,10 +391,18 @@ Widget selectableMentions(
   String text, {
   Key? key,
   TextStyle? style,
+  bool inverse = false,
 }) => !text.contains('@')
     ? SelectableText(text, key: key, style: style)
     : SelectableText.rich(
-        TextSpan(children: mentionSpans(text, Theme.of(context), style: style)),
+        TextSpan(
+          children: mentionSpans(
+            text,
+            Theme.of(context),
+            style: style,
+            inverse: inverse,
+          ),
+        ),
         key: key,
         style: style,
       );

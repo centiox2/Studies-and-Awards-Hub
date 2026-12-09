@@ -24,9 +24,12 @@ class ReportInsights extends ConsumerStatefulWidget {
 }
 
 class _ReportInsightsState extends ConsumerState<ReportInsights> {
-  InsightPeriod _period = InsightPeriod.month;
-  int _shift = 0;
-  int? _department;
+  /// The choices and figures from the last visit, shown straight away.
+  late final Map<String, Object?> _memo = ref.read(reportMemoProvider);
+  late InsightPeriod _period =
+      _memo['insights-period'] as InsightPeriod? ?? InsightPeriod.month;
+  late int _shift = _memo['insights-shift'] as int? ?? 0;
+  late int? _department = _memo['insights-department'] as int?;
   ReportDays? _days;
   Object? _error;
   bool _loading = true;
@@ -52,11 +55,18 @@ class _ReportInsightsState extends ConsumerState<ReportInsights> {
 
   Future<void> _load() async {
     final ask = ++_asked;
+    final (from, to) = _range;
+    final key = 'insights:${dateKey(from)}:${dateKey(to)}:$_department';
+    _memo
+      ..['insights-period'] = _period
+      ..['insights-shift'] = _shift
+      ..['insights-department'] = _department;
+    final known = _memo[key] as ReportDays?;
     setState(() {
       _loading = true;
       _error = null;
+      if (known != null) _days = known;
     });
-    final (from, to) = _range;
     try {
       final days = await ref
           .read(dailyReportsProvider)
@@ -65,6 +75,7 @@ class _ReportInsightsState extends ConsumerState<ReportInsights> {
             to.isAfter(_today) ? _today : to,
             departmentId: _department,
           );
+      _memo[key] = days;
       if (!mounted || ask != _asked) return;
       setState(() {
         _days = days;
@@ -139,15 +150,27 @@ class _ReportInsightsState extends ConsumerState<ReportInsights> {
           ),
         ),
         if (departments.length > 1 && widget.meta.scope == ReportScope.all)
-          PopupMenuButton<int?>(
+          // "All departments" is -1 here: a menu's null means "closed
+          // without a choice", so it couldn't be picked again.
+          PopupMenuButton<int>(
             key: const ValueKey('insights-department'),
             tooltip: 'Department',
             position: PopupMenuPosition.under,
-            onSelected: (d) => _go(() => _department = d),
+            onSelected: (d) => _go(() => _department = d < 0 ? null : d),
             itemBuilder: (_) => [
-              const PopupMenuItem(value: null, child: Text('All departments')),
+              CheckedPopupMenuItem(
+                key: const ValueKey('insights-department-all'),
+                value: -1,
+                checked: _department == null,
+                child: const Text('All departments'),
+              ),
               for (final d in departments)
-                PopupMenuItem(value: d.id, child: Text(d.name)),
+                CheckedPopupMenuItem(
+                  key: ValueKey('insights-department-${d.id}'),
+                  value: d.id,
+                  checked: _department == d.id,
+                  child: Text(d.name),
+                ),
             ],
             child: Chip(
               avatar: const Icon(Icons.apartment_outlined, size: 16),

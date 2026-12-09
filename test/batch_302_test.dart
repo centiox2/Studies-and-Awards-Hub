@@ -17,25 +17,43 @@ void main() {
   group('task references', () {
     test('an application and a student, saved in one text', () {
       const refs = TaskRefs(
-        application: 'Brian Sample',
-        tracker: 'Doreen Kiptoo',
+        applications: ['Brian Sample'],
+        trackers: ['Doreen Kiptoo'],
       );
       expect(
         refs.text,
         'Applications: Brian Sample · Student tracker: Doreen Kiptoo',
       );
       final back = TaskRefs.parse(refs.text);
-      expect(back.application, 'Brian Sample');
-      expect(back.tracker, 'Doreen Kiptoo');
-      expect(TaskRefs.parse('Student tracker: Ivy').application, '');
+      expect(back.applications, ['Brian Sample']);
+      expect(back.trackers, ['Doreen Kiptoo']);
+      expect(TaskRefs.parse('Student tracker: Ivy').applications, isEmpty);
       expect(const TaskRefs().text, '');
       expect(const TaskRefs().isEmpty, isTrue);
     });
 
     test('an older free-text reference shows as the application one', () {
       final old = TaskRefs.parse('Case 12 · visa file');
-      expect(old.application, 'Case 12 · visa file');
-      expect(old.tracker, '');
+      expect(old.applications, ['Case 12', 'visa file']);
+      expect(old.trackers, isEmpty);
+    });
+
+    test('several students of each kind, each once', () {
+      var refs = const TaskRefs()
+          .adding('Ben Mwangi', tracker: true)
+          .adding('Cara Kaplan', tracker: true)
+          .adding('Ben Mwangi', tracker: true)
+          .adding('Siobhan', tracker: false);
+      expect(
+        refs.text,
+        'Applications: Siobhan · Student tracker: Ben Mwangi · Cara Kaplan',
+      );
+      final back = TaskRefs.parse(refs.text);
+      expect(back.trackers, ['Ben Mwangi', 'Cara Kaplan']);
+      expect(back.applications, ['Siobhan']);
+      expect(back.short, 'Ben Mwangi +2');
+      refs = back.removing('Ben Mwangi', tracker: true);
+      expect(refs.names, ['Cara Kaplan', 'Siobhan']);
     });
   });
 

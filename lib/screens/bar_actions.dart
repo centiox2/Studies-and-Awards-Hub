@@ -43,6 +43,17 @@ List<BarAction> barActions(WidgetRef ref, AppTab? tab) {
         (context, ref) =>
             openAppLink(context, ref, const AppLink(LinkKind.newTask)),
       ),
+      if (meta?.canAssign ?? false)
+        BarAction(
+          'assign-task',
+          Icons.person_add_alt_1_outlined,
+          'Assign a task',
+          detail: 'Give work to someone, or several people',
+          (context, ref) {
+            go(ref, AppTab.dailyReports);
+            ref.read(reportFocusProvider.notifier).request(ReportFocus.assign);
+          },
+        ),
       BarAction('notifications', Icons.notifications_none, 'Notifications', (
         context,
         ref,

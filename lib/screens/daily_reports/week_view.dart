@@ -734,7 +734,7 @@ class WeekCard extends StatelessWidget {
     final c = Clarity.of(theme);
     final t = task;
     final state = WeekState.of(t);
-    final student = TaskRefs.parse(t.reference).tracker.trim();
+    final student = TaskRefs.parse(t.reference).short;
     final reason = t.blocker.trim();
     final who = t.reviewerName.trim().isNotEmpty
         ? t.reviewerName
@@ -771,9 +771,18 @@ class WeekCard extends StatelessWidget {
         ToneTag(
           t.repeat == TaskRepeat.weekly ? 'Repeats weekly' : 'Repeats monthly',
         ),
-      if (t.isAssigned && t.assignedBy != meta.myId)
+      if (t.isAssigned && t.assignedBy != meta.myId && t.userId == meta.myId)
         ToneTag('From ${_first(t.assignedByName)}'),
+      if (t.isHelper(meta.myId) && t.userId != meta.myId)
+        ToneTag('Helping ${_first(t.userName)}', tone: Tone.green),
+      if (t.helpers.isNotEmpty && !t.isHelper(meta.myId))
+        ToneTag(
+          t.helpers.length == 1
+              ? 'With ${_first(t.helpers.single.fullName)}'
+              : 'With ${t.helpers.length} helpers',
+        ),
     ];
+    final details = t.details.trim();
     final urgent =
         t.urgency == TaskUrgency.urgent || t.urgency == TaskUrgency.high;
     final done = state == WeekState.approved;
@@ -832,6 +841,20 @@ class WeekCard extends StatelessWidget {
                     ],
                   ],
                 ),
+                if (details.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(left: 21, top: 4),
+                    child: Text(
+                      details.replaceAll(RegExp(r'\s+'), ' '),
+                      key: ValueKey('week-card-details-${t.id}'),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: c.textMuted,
+                        height: 1.35,
+                      ),
+                    ),
+                  ),
                 if (tags.isNotEmpty) ...[
                   const SizedBox(height: 8),
                   Wrap(spacing: 6, runSpacing: 6, children: tags),
@@ -928,7 +951,7 @@ class TodayReportBar extends StatelessWidget {
         Text(
           [
             'Due ${clockText(meta.deadlineMinute)}',
-            if (reviewer != null) 'goes to ${meta.nameOf(reviewer)}',
+            'goes to ${reviewer == null ? 'management' : meta.nameOf(reviewer)}',
             state,
           ].join(' · '),
           key: const ValueKey('today-report-state'),
@@ -1148,7 +1171,7 @@ class _PhoneRow extends StatelessWidget {
     final c = Clarity.of(theme);
     final t = task;
     final state = WeekState.of(t);
-    final student = TaskRefs.parse(t.reference).tracker.trim();
+    final student = TaskRefs.parse(t.reference).short;
     final reason = t.blocker.trim();
     final who = t.reviewerName.trim().isNotEmpty
         ? t.reviewerName.trim().split(' ').first

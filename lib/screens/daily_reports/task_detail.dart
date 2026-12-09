@@ -10,12 +10,15 @@ import '../../services/app_links.dart';
 import '../../services/daily_reports_service.dart';
 import '../../state/app_state.dart';
 import 'checklist.dart';
+import 'people_field.dart';
 import 'report_editor.dart';
 import 'report_style.dart';
 import 'report_ui.dart';
+import 'student_refs_field.dart';
 import 'task_files.dart';
 import '../../widgets/app_select.dart';
 import '../../widgets/mentions.dart';
+import '../../services/spell_check.dart';
 
 /// From this width the task opens as a panel on the right; narrower, it
 /// fills the screen with a back arrow.
@@ -126,12 +129,6 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
   late ActivityReport _task = widget.task;
   late final _title = TextEditingController(text: _task.description);
   late final _details = MentionController(text: _task.details);
-  late final _refApplication = TextEditingController(
-    text: TaskRefs.parse(_task.reference).application,
-  );
-  late final _refTracker = TextEditingController(
-    text: TaskRefs.parse(_task.reference).tracker,
-  );
   late final _blocker = TextEditingController(text: _task.blocker);
   late Map<String, int> _counts = {..._task.outputs};
   final _comment = MentionController();
@@ -171,7 +168,9 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
               ? meta.nameOf(_task.assignedBy)
               : _task.assignedByName,
         );
-  String get _reviewer => _task.reviewerId == meta.myId
+  String get _reviewer => _task.reviewerId == null
+      ? 'Management'
+      : _task.reviewerId == meta.myId
       ? 'You'
       : _first(
           _task.reviewerName.isEmpty
@@ -179,23 +178,13 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
               : _task.reviewerName,
         );
 
-  /// Who it can go to: active people this person oversees.
-  List<ReportPerson> get _givable => [
-    for (final p in meta.people)
-      if (p.active &&
-          p.departmentId != null &&
-          (_admin ||
-              _task.assignedBy == meta.myId ||
-              meta.scope == ReportScope.all ||
-              (meta.scope == ReportScope.department &&
-                  p.departmentId == meta.myDepartmentId)))
-        p,
-  ];
+  /// Who it can be given to: everyone active but whoever has it now.
+  List<MentionPerson> get _givable => meta.everyone(except: {?_task.userId});
 
   @override
   void initState() {
     super.initState();
-    for (final c in [_title, _details, _refApplication, _refTracker]) {
+    for (final c in [_title, _details]) {
       c.addListener(_typed);
     }
     _load();
@@ -204,15 +193,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
   @override
   void dispose() {
     _typing?.cancel();
-    for (final c in [
-      _title,
-      _details,
-      _refApplication,
-      _refTracker,
-      _blocker,
-      _comment,
-      _returnNote,
-    ]) {
+    for (final c in [_title, _details, _blocker, _comment, _returnNote]) {
       c.dispose();
     }
     super.dispose();
@@ -264,10 +245,10 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
 
   // ------------------------------------------------------------ Editing ---
 
-  String get _reference => TaskRefs(
-    application: _refApplication.text,
-    tracker: _refTracker.text,
-  ).text;
+  /// The students, as shown (saved as soon as they change).
+  late TaskRefs _refs = TaskRefs.parse(_task.reference);
+
+  String get _reference => _refs.text;
 
   Map<String, int> get _outputs => {
     for (final e in _counts.entries)
@@ -381,11 +362,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
         _title.text = saved.description;
       }
       if (_details.text != saved.details) _details.text = saved.details;
-      final refs = TaskRefs.parse(saved.reference);
-      if (_refApplication.text != refs.application) {
-        _refApplication.text = refs.application;
-      }
-      if (_refTracker.text != refs.tracker) _refTracker.text = refs.tracker;
+      _refs = TaskRefs.parse(saved.reference);
       _blocker.text = saved.blocker;
     });
     _load();
@@ -469,7 +446,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
 
   // ------------------------------------------------------------ Actions ---
 
-  /// Sends it for review, or (nobody reviews it) marks it done.
+  /// Sends it for review (to its reviewer, else management).
   Future<void> _finish() async {
     if (_title.text.trim().isEmpty) {
       setState(() => _error = 'Give the task a title.');
@@ -478,7 +455,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
     final actions = TaskActions(context, ref);
     final outbox = ref.read(reportOutboxProvider.notifier);
     SaveOutcome? outcome;
-    final send = _rights.hasReviewer;
+    const send = true;
     final base = _rights.editContent ? _edited() : _task;
     final ok = await _run(() async {
       outcome = await outbox.save(
@@ -488,11 +465,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
       return outcome!.task;
     });
     if (ok && mounted) {
-      if (send) {
-        actions.submitted(outcome!);
-      } else {
-        actions.snack('Done');
-      }
+      actions.submitted(outcome!);
       Navigator.of(context).pop(true);
     }
   }
@@ -648,6 +621,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
       _task.review == ReviewState.submitted
           ? 'Waiting for your review'
           : 'You review it',
+    TaskRole.helper => 'You’re helping $_doer',
     TaskRole.viewer => 'Viewing',
   };
 
@@ -656,6 +630,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
     TaskRole.assigner => Tone.neutral,
     TaskRole.doer => Tone.blue,
     TaskRole.reviewer => Tone.purple,
+    TaskRole.helper => Tone.green,
     TaskRole.viewer => Tone.neutral,
   };
 
@@ -696,22 +671,17 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
       case ReviewState.none:
         break;
     }
-    if (t.status == ReportStatus.done) {
-      return r.hasReviewer ? '$_doer finished it.' : 'Done.';
-    }
+    if (t.status == ReportStatus.done) return '$_doer finished it.';
+    final reviewer = r.hasReviewer ? _reviewer : 'Management';
     switch (r.role) {
       case TaskRole.own:
-        if (!r.hasReviewer) {
-          return meta.myDepartmentId == null
-              ? 'You’re not in a department, so this task doesn’t need '
-                    'review. Add a reviewer if you want someone to check it.'
-              : 'Nobody reviews this task, so you mark it done yourself. '
-                    'Add a reviewer if you want someone to check it.';
-        }
-        return '$due. $_reviewer will review it when you send it.';
+        return '$due. $reviewer will review it when you send it.';
       case TaskRole.doer:
         return '${_assigner[0].toUpperCase()}${_assigner.substring(1)} '
-            'gave you this. $due. $_reviewer will review it when you send it.';
+            'gave you this. $due. $reviewer will review it when you send it.';
+      case TaskRole.helper:
+        return '$_doer asked you to help. $due. Tick the steps you do and '
+            'keep everyone posted here; $_doer sends it for review.';
       case TaskRole.assigner:
       case TaskRole.reviewer:
       case TaskRole.viewer:
@@ -760,11 +730,20 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
           CommentKind.submitted => 'sent it for review',
           CommentKind.approved => 'approved it',
           CommentKind.returned => 'returned it',
+          CommentKind.dueChanged =>
+            c.body == 'no due date'
+                ? 'took the due date off'
+                : 'moved the due date to',
+          CommentKind.snoozed => 'snoozed it until',
+          CommentKind.helpersAdded => 'asked for help from',
+          CommentKind.helpersRemoved => 'no longer has help from',
           CommentKind.comment => '',
         },
         comment: c.kind == CommentKind.comment ? c : null,
         kind: c.kind,
-        body: c.body.trim(),
+        body: c.kind == CommentKind.dueChanged && c.body == 'no due date'
+            ? ''
+            : c.body.trim(),
       ));
     }
     entries.sort((a, b) => a.at.compareTo(b.at));
@@ -908,52 +887,64 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
               onPressed: _close,
               icon: const Icon(Icons.arrow_back),
             ),
-          if (t.isSaved)
-            Text(
-              'TASK-${t.id}',
-              key: const ValueKey('task-id'),
-              style: theme.textTheme.labelMedium?.copyWith(
-                color: c.textSecondary,
-                fontWeight: FontWeight.w700,
-                letterSpacing: .6,
-                fontFeatures: const [FontFeature.tabularFigures()],
-              ),
-            ),
-          const SizedBox(width: 10),
-          Flexible(
-            child: Container(
-              key: const ValueKey('detail-role'),
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-              decoration: BoxDecoration(
-                color: roleColors.bg,
-                borderRadius: BorderRadius.circular(99),
-              ),
-              child: Text(
-                _rolePill,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.labelMedium?.copyWith(
-                  color: roleColors.fg,
-                  fontWeight: FontWeight.w600,
+          // The number, who you are to it and "Saved" take the room; the
+          // link and close buttons stay at the right edge.
+          Expanded(
+            child: Row(
+              children: [
+                if (t.isSaved) ...[
+                  Text(
+                    'TASK-${t.id}',
+                    key: const ValueKey('task-id'),
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      color: c.textSecondary,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: .6,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                ],
+                Flexible(
+                  child: Container(
+                    key: const ValueKey('detail-role'),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: roleColors.bg,
+                      borderRadius: BorderRadius.circular(99),
+                    ),
+                    child: Text(
+                      _rolePill,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        color: roleColors.fg,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
                 ),
-              ),
+                if (r.editsAnything && t.isSaved) ...[
+                  const SizedBox(width: 12),
+                  Icon(saving.$3, size: 14, color: saving.$2),
+                  const SizedBox(width: 4),
+                  Flexible(
+                    child: Text(
+                      saving.$1,
+                      key: const ValueKey('detail-saved'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: small?.copyWith(color: saving.$2),
+                    ),
+                  ),
+                ],
+              ],
             ),
           ),
-          if (r.editsAnything && t.isSaved) ...[
-            const SizedBox(width: 12),
-            Icon(saving.$3, size: 14, color: saving.$2),
-            const SizedBox(width: 4),
-            Flexible(
-              child: Text(
-                saving.$1,
-                key: const ValueKey('detail-saved'),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: small?.copyWith(color: saving.$2),
-              ),
-            ),
-          ],
-          const Spacer(),
+          const SizedBox(width: 8),
           if (t.id case final id?)
             PopupMenuButton<String>(
               key: const ValueKey('detail-copy-ref'),
@@ -1076,6 +1067,8 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
             minLines: 1,
             maxLines: 3,
             textCapitalization: TextCapitalization.sentences,
+            spellCheckConfiguration: AppSpellCheck.configuration,
+            contextMenuBuilder: spellCheckMenu,
             style: theme.textTheme.headlineSmall?.copyWith(
               fontWeight: FontWeight.w800,
               fontSize: 26,
@@ -1178,6 +1171,8 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
                     maxLines: 10,
                     maxLength: 4000,
                     textCapitalization: TextCapitalization.sentences,
+                    spellCheckConfiguration: AppSpellCheck.configuration,
+                    contextMenuBuilder: spellCheckMenu,
                     decoration: InputDecoration(
                       counterText: '',
                       fillColor: c.surface,
@@ -1271,6 +1266,8 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
               maxLines: 5,
               maxLength: 1000,
               textCapitalization: TextCapitalization.sentences,
+              spellCheckConfiguration: AppSpellCheck.configuration,
+              contextMenuBuilder: spellCheckMenu,
               onSubmitted: (_) => _sendComment(),
               onChanged: (_) => setState(() {}),
               decoration: InputDecoration(
@@ -1394,8 +1391,15 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
         CommentKind.approved => c.positiveFg,
         CommentKind.returned => c.negativeFg,
         CommentKind.submitted => c.noticeFg,
+        CommentKind.dueChanged || CommentKind.snoozed => c.textSecondary,
         _ => c.textMuted,
       };
+      // Dates and names follow the words; notes stay quoted under them.
+      final inline =
+          kind == CommentKind.dueChanged ||
+          kind == CommentKind.snoozed ||
+          kind == CommentKind.helpersAdded ||
+          kind == CommentKind.helpersRemoved;
       return Padding(
         key: ValueKey(
           'timeline-${kind?.name ?? 'event'}-${e.at.millisecondsSinceEpoch}',
@@ -1413,13 +1417,22 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
                       color: kind == null ? null : color,
                     ),
                   ),
-                  TextSpan(text: ' ${e.text} · ${_when(e.at)}'),
+                  TextSpan(text: ' ${e.text}'),
+                  if (inline && e.body.isNotEmpty)
+                    TextSpan(
+                      text: ' ${e.body}',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w600,
+                        color: c.textSecondary,
+                      ),
+                    ),
+                  TextSpan(text: ' · ${_when(e.at)}'),
                 ],
               ),
               textAlign: TextAlign.center,
               style: small,
             ),
-            if (e.body.isNotEmpty)
+            if (e.body.isNotEmpty && !inline)
               Padding(
                 padding: const EdgeInsets.only(top: 4),
                 child: Text(
@@ -1446,6 +1459,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
       child: selectableMentions(
         context,
         e.body,
+        inverse: mine,
         style: theme.textTheme.bodyMedium?.copyWith(
           height: 1.45,
           fontSize: 14.5,
@@ -1652,57 +1666,42 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
             setBy,
             lead: UrgencyIcon(t.urgency, labelled: false),
           ),
-        _fieldLabel(
+        _fieldLabel(theme, c, 'Done by'),
+        _locked(
           theme,
           c,
+          _mine
+              ? 'You'
+              : [
+                  t.userName.isEmpty ? 'Someone' : t.userName,
+                  if (t.departmentName.isNotEmpty) t.departmentName,
+                ].join(' · '),
           t.isAssigned
-              ? (_mine ? 'For' : (r.reassign ? 'Assigned to' : 'Done by'))
-              : 'For',
-          locked: !(r.reassign && _givable.isNotEmpty),
-        ),
-        if (r.reassign && _givable.isNotEmpty)
-          AppSelect<int>(
-            key: const ValueKey('detail-owner'),
-            value: _givable.any((p) => p.id == t.userId) ? t.userId : null,
-            isExpanded: true,
-            decoration: const InputDecoration(isDense: true),
-            items: [
-              for (final p in _givable)
-                DropdownMenuItem(
-                  value: p.id,
-                  child: Text(
-                    p.id == meta.myId ? 'Me' : p.fullName,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-            ],
-            onChanged: _busy
-                ? null
-                : (id) {
-                    if (id != null && id != t.userId) {
-                      _set((x) => x.copyWith(userId: id));
-                    }
-                  },
-          )
-        else
-          _locked(
-            theme,
-            c,
-            _mine
-                ? 'You'
-                : [
-                    t.userName.isEmpty ? 'Someone' : t.userName,
-                    if (t.departmentName.isNotEmpty) t.departmentName,
-                  ].join(' · '),
-            t.isAssigned
-                ? 'Given by ${_assigner == 'you' ? 'you' : _assigner}'
-                : '',
-            lead: Initial(
-              _mine ? meta.nameOf(meta.myId) : t.userName,
-              size: 26,
-              dark: _mine,
-            ),
+              ? 'Given by ${_assigner == 'you' ? 'you' : _assigner}'
+              : '',
+          key: const ValueKey('detail-owner'),
+          lead: Initial(
+            _mine ? meta.nameOf(meta.myId) : t.userName,
+            size: 26,
+            dark: _mine,
           ),
+          action: r.reassign && t.isSaved
+              ? Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton.icon(
+                    key: const ValueKey('detail-give'),
+                    style: TextButton.styleFrom(
+                      padding: EdgeInsets.zero,
+                      visualDensity: VisualDensity.compact,
+                    ),
+                    onPressed: _busy ? null : _giveAway,
+                    icon: const Icon(Icons.swap_horiz_rounded, size: 17),
+                    label: const Text('Give it to someone else…'),
+                  ),
+                )
+              : null,
+        ),
+        ..._helpersField(theme, c),
         _fieldLabel(theme, c, 'Reviewer', locked: !r.changeReviewer),
         if (r.changeReviewer)
           _reviewerField(theme, c)
@@ -1711,13 +1710,13 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
             theme,
             c,
             t.reviewerId == null
-                ? 'Nobody'
+                ? 'Management'
                 : (t.reviewerId == meta.myId
                       ? 'You'
                       : (t.reviewerName.isEmpty
                             ? meta.nameOf(t.reviewerId)
                             : t.reviewerName)),
-            setBy,
+            t.reviewerId == null ? 'Any director or admin approves it' : setBy,
             lead: t.reviewerId == null
                 ? null
                 : Initial(
@@ -1730,48 +1729,17 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
                     dark: t.reviewerId == meta.myId,
                   ),
           ),
-        _fieldLabel(theme, c, 'Student', locked: !r.editContent),
-        if (r.editContent)
-          TextField(
-            key: const ValueKey('detail-reference-tracker'),
-            controller: _refTracker,
-            enabled: !_busy,
-            maxLength: 90,
-            decoration: InputDecoration(
-              isDense: true,
-              counterText: '',
-              hintText: 'A student’s name or ID',
-              prefixIcon: Icon(AppTab.students.icon, size: 17),
-            ),
-          )
-        else
-          _locked(
-            theme,
-            c,
-            TaskRefs.parse(t.reference).tracker.isEmpty
-                ? 'None'
-                : TaskRefs.parse(t.reference).tracker,
-            '',
-          ),
-        if (r.editContent ||
-            TaskRefs.parse(t.reference).application.isNotEmpty) ...[
-          _fieldLabel(theme, c, 'Application'),
-          if (r.editContent)
-            TextField(
-              key: const ValueKey('detail-reference'),
-              controller: _refApplication,
-              enabled: !_busy,
-              maxLength: 90,
-              decoration: InputDecoration(
-                isDense: true,
-                counterText: '',
-                hintText: 'Optional',
-                prefixIcon: Icon(AppTab.applications.icon, size: 17),
-              ),
-            )
-          else
-            _locked(theme, c, TaskRefs.parse(t.reference).application, ''),
-        ],
+        _fieldLabel(theme, c, 'Students', locked: !r.editContent),
+        StudentRefsField(
+          key: const ValueKey('detail-students'),
+          refs: _refs,
+          enabled: r.editContent && !_busy,
+          keyPrefix: 'detail-student',
+          onChanged: (refs) {
+            setState(() => _refs = refs);
+            _set((x) => x.copyWith(reference: refs.text));
+          },
+        ),
         ..._countsField(theme, c),
       ],
     );
@@ -1932,6 +1900,8 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
             minLines: 1,
             maxLines: 3,
             textCapitalization: TextCapitalization.sentences,
+            spellCheckConfiguration: AppSpellCheck.configuration,
+            contextMenuBuilder: spellCheckMenu,
             onSubmitted: (_) => _saveBlocked(),
             decoration: InputDecoration(
               isDense: true,
@@ -2146,15 +2116,17 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
     );
   }
 
+  /// Who reviews it: someone other than the person doing it (and never
+  /// yourself, unless you gave it and are its reviewer already), or
+  /// management.
   Widget _reviewerField(ThemeData theme, Clarity c) {
     final t = _task;
-    final own = _rights.role == TaskRole.own;
-    final people = [
-      for (final p in meta.mentionable)
-        if (p.id != t.userId) (p.id, p.fullName),
-      if (t.userId != meta.myId) (meta.myId, 'Me'),
-    ];
     final current = t.reviewerId;
+    final people = [
+      for (final p in meta.everyone(except: {meta.myId, ?t.userId}))
+        (p.id, p.fullName),
+      if (current == meta.myId && t.userId != meta.myId) (meta.myId, 'You'),
+    ];
     final known = current == null || people.any((p) => p.$1 == current);
     return AppSelect<int?>(
       key: const ValueKey('detail-reviewer'),
@@ -2162,16 +2134,12 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
       isExpanded: true,
       decoration: InputDecoration(
         isDense: true,
-        helperText: own && current == null
-            ? 'Mark it done yourself.'
+        helperText: current == null
+            ? 'Any director or admin approves it.'
             : 'They approve it or return it.',
       ),
       items: [
-        if (own || current == null)
-          const DropdownMenuItem<int?>(
-            value: null,
-            child: Text('None, personal task'),
-          ),
+        const DropdownMenuItem<int?>(value: null, child: Text('Management')),
         for (final p in people)
           DropdownMenuItem<int?>(
             value: p.$1,
@@ -2191,6 +2159,76 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
               }
             },
     );
+  }
+
+  /// People helping on it: chosen by whoever owns, gave or does it; a
+  /// helper sees them and can stop helping.
+  List<Widget> _helpersField(ThemeData theme, Clarity c) {
+    final t = _task;
+    final r = _rights;
+    if (!t.isSaved) return const [];
+    if (!r.manageHelpers && t.helpers.isEmpty) return const [];
+    return [
+      _fieldLabel(theme, c, 'Helpers', locked: !r.manageHelpers),
+      PeopleField(
+        key: const ValueKey('detail-helpers'),
+        people: meta.everyone(except: {?t.userId}),
+        chosen: [
+          for (final h in t.helpers)
+            h.id == meta.myId ? MentionPerson(h.id, 'You', h.username) : h,
+        ],
+        enabled: r.manageHelpers && !_busy,
+        keyPrefix: 'detail-helper',
+        hint: 'Ask someone to help',
+        onChanged: (people) => _setHelpers([for (final p in people) p.id]),
+      ),
+      if (r.leaveHelping)
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(
+            key: const ValueKey('detail-leave-helping'),
+            style: TextButton.styleFrom(
+              padding: EdgeInsets.zero,
+              visualDensity: VisualDensity.compact,
+            ),
+            onPressed: _busy
+                ? null
+                : () => _setHelpers([
+                    for (final h in t.helpers)
+                      if (h.id != meta.myId) h.id,
+                  ], leaving: true),
+            icon: const Icon(Icons.logout_rounded, size: 16),
+            label: const Text('Stop helping'),
+          ),
+        ),
+    ];
+  }
+
+  Future<void> _setHelpers(List<int> ids, {bool leaving = false}) async {
+    final service = ref.read(dailyReportsProvider);
+    if (await _run(() => service.setHelpers(_task.id!, ids))) {
+      if (leaving && mounted) {
+        _snack('You’re no longer helping on it');
+        Navigator.of(context).pop(true);
+      }
+    }
+  }
+
+  /// Gives the task to someone else, once that's confirmed.
+  Future<void> _giveAway() async {
+    final to = await showDialog<MentionPerson>(
+      context: context,
+      builder: (_) => _GiveDialog(
+        people: _givable,
+        doer: _mine ? 'you' : _first(_task.userName),
+        title: _task.description,
+      ),
+    );
+    if (to == null || !mounted) return;
+    await _set((x) => x.copyWith(userId: to.id));
+    if (mounted && _saving == _Saving.saved) {
+      _snack('Given to ${to.fullName}. They get a notification.');
+    }
   }
 
   List<Widget> _countsField(ThemeData theme, Clarity c) {
@@ -2267,6 +2305,8 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
             maxLines: 5,
             maxLength: 1000,
             textCapitalization: TextCapitalization.sentences,
+            spellCheckConfiguration: AppSpellCheck.configuration,
+            contextMenuBuilder: spellCheckMenu,
             onChanged: (_) {
               if (_returnError != null) setState(() => _returnError = null);
             },
@@ -2334,7 +2374,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
         icon: const Icon(Icons.undo_rounded, size: 18),
         label: const Text('Take back'),
       );
-    } else if (r.sendForReview || r.markDone) {
+    } else if (r.sendForReview) {
       main = FilledButton.icon(
         key: const ValueKey('detail-done'),
         style: inkButton(
@@ -2342,15 +2382,10 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
           big: true,
         ).copyWith(minimumSize: WidgetStatePropertyAll(full)),
         onPressed: _busy ? null : _finish,
-        icon: Icon(
-          r.sendForReview ? Icons.send_rounded : Icons.check_rounded,
-          size: 18,
-        ),
+        icon: const Icon(Icons.send_rounded, size: 18),
         label: Text(
-          r.markDone
-              ? 'Mark done'
-              : returned
-              ? 'Send again to $_reviewer'
+          returned
+              ? 'Send again to ${_reviewer == 'Management' ? 'management' : _reviewer}'
               : 'Send for review',
         ),
       );
@@ -2534,6 +2569,8 @@ class _AskTimeDialogState extends State<_AskTimeDialog> {
               minLines: 2,
               maxLines: 4,
               textCapitalization: TextCapitalization.sentences,
+              spellCheckConfiguration: AppSpellCheck.configuration,
+              contextMenuBuilder: spellCheckMenu,
               decoration: const InputDecoration(
                 counterText: '',
                 hintText: 'Why? (optional)',
@@ -2552,6 +2589,148 @@ class _AskTimeDialogState extends State<_AskTimeDialog> {
           onPressed: () =>
               Navigator.of(context).pop((_until, _note.text.trim())),
           child: const Text('Ask'),
+        ),
+      ],
+    );
+  }
+}
+
+/// Who to give a task to: a searchable list, then what happens, before
+/// anything changes.
+class _GiveDialog extends StatefulWidget {
+  const _GiveDialog({
+    required this.people,
+    required this.doer,
+    required this.title,
+  });
+
+  final List<MentionPerson> people;
+
+  /// "you" or the first name of whoever has it now.
+  final String doer;
+  final String title;
+
+  @override
+  State<_GiveDialog> createState() => _GiveDialogState();
+}
+
+class _GiveDialogState extends State<_GiveDialog> {
+  final _search = TextEditingController();
+  MentionPerson? _to;
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final c = Clarity.of(theme);
+    final q = _search.text.trim().toLowerCase();
+    final shown = [
+      for (final p in widget.people)
+        if (q.isEmpty || p.fullName.toLowerCase().contains(q)) p,
+    ];
+    final to = _to;
+    return AlertDialog(
+      key: const ValueKey('give-dialog'),
+      title: const Text('Give it to someone else'),
+      content: SizedBox(
+        width: 420,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              '“${widget.title}”',
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              key: const ValueKey('give-search'),
+              controller: _search,
+              autofocus: true,
+              onChanged: (_) => setState(() {}),
+              decoration: const InputDecoration(
+                isDense: true,
+                hintText: 'Search people',
+                prefixIcon: Icon(Icons.search, size: 18),
+              ),
+            ),
+            const SizedBox(height: 8),
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxHeight: 260),
+              child: shown.isEmpty
+                  ? Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Text(
+                        'Nobody by that name',
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: c.textMuted,
+                        ),
+                      ),
+                    )
+                  : ListView(
+                      shrinkWrap: true,
+                      children: [
+                        for (final p in shown)
+                          ListTile(
+                            key: ValueKey('give-${p.id}'),
+                            dense: true,
+                            selected: p.id == to?.id,
+                            selectedTileColor: c.selectedBg,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(Dt.rSm),
+                            ),
+                            leading: Initial(p.fullName, size: 26, dark: false),
+                            title: Text(p.fullName),
+                            trailing: p.id == to?.id
+                                ? const Icon(Icons.check_rounded, size: 18)
+                                : null,
+                            onTap: () => setState(() => _to = p),
+                          ),
+                      ],
+                    ),
+            ),
+            if (to != null) ...[
+              const SizedBox(height: 10),
+              Container(
+                key: const ValueKey('give-note'),
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: c.chrome,
+                  borderRadius: BorderRadius.circular(Dt.rSm),
+                ),
+                child: Text(
+                  '${to.fullName} gets it on their list and a notification. '
+                  '${widget.doer == 'you' ? 'It comes off your list' : 'It comes off ${widget.doer}’s list'}, '
+                  'and its conversation and history stay with it.',
+                  style: theme.textTheme.bodySmall,
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          key: const ValueKey('give-confirm'),
+          style: inkButton(theme),
+          onPressed: to == null ? null : () => Navigator.of(context).pop(to),
+          child: Text(
+            to == null ? 'Give' : 'Give to ${to.fullName.split(' ').first}',
+          ),
         ),
       ],
     );
