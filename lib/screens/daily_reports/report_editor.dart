@@ -1515,7 +1515,14 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
                               : (v) => setState(() => _another = v ?? false),
                         ),
                       ),
-                      Text('Create another', style: theme.textTheme.bodySmall),
+                      Flexible(
+                        child: Text(
+                          'Create another',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodySmall,
+                        ),
+                      ),
                     ],
                   ),
                 ),
@@ -1528,29 +1535,37 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
                   child: Text(_added.isEmpty ? 'Cancel' : 'Close'),
                 ),
                 const SizedBox(width: 8),
-                FilledButton(
-                  key: const ValueKey('report-save'),
-                  onPressed: _busy ? null : _save,
-                  child: _busy
-                      ? const SizedBox.square(
-                          dimension: 16,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(primary),
-                            if (!phone) ...[
-                              const SizedBox(width: 8),
-                              Text(
-                                apple ? '⌘↵' : 'Ctrl ↵',
-                                style: theme.textTheme.labelSmall?.copyWith(
-                                  color: c.onAccent.withValues(alpha: 0.7),
+                Flexible(
+                  child: FilledButton(
+                    key: const ValueKey('report-save'),
+                    onPressed: _busy ? null : _save,
+                    child: _busy
+                        ? const SizedBox.square(
+                            dimension: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Flexible(
+                                child: Text(
+                                  primary,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
                                 ),
                               ),
+                              if (!phone) ...[
+                                const SizedBox(width: 8),
+                                Text(
+                                  apple ? '⌘↵' : 'Ctrl ↵',
+                                  style: theme.textTheme.labelSmall?.copyWith(
+                                    color: c.onAccent.withValues(alpha: 0.7),
+                                  ),
+                                ),
+                              ],
                             ],
-                          ],
-                        ),
+                          ),
+                  ),
                 ),
               ],
             ),

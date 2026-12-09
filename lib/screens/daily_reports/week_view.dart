@@ -386,35 +386,42 @@ class _DayColumn extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  Flexible(
-                    child: Text(
-                      title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w700,
-                        color: past ? c.textMuted : c.text,
-                      ),
+                  // The title (and Today's tag) take the room; the count
+                  // sits at the end.
+                  Expanded(
+                    child: Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.titleSmall?.copyWith(
+                              fontWeight: FontWeight.w700,
+                              color: past ? c.textMuted : c.text,
+                            ),
+                          ),
+                        ),
+                        if (today) ...[
+                          const SizedBox(width: 6),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: c.accent,
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                            child: Text(
+                              'TODAY',
+                              style: microLabel(theme, color: c.onAccent),
+                            ),
+                          ),
+                        ],
+                      ],
                     ),
                   ),
-                  if (today) ...[
-                    const SizedBox(width: 6),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 6,
-                        vertical: 2,
-                      ),
-                      decoration: BoxDecoration(
-                        color: c.accent,
-                        borderRadius: BorderRadius.circular(4),
-                      ),
-                      child: Text(
-                        'TODAY',
-                        style: microLabel(theme, color: c.onAccent),
-                      ),
-                    ),
-                  ],
-                  const Spacer(),
                   if (count > 0)
                     Text(
                       '$count',
@@ -843,7 +850,13 @@ class TodayReportBar extends StatelessWidget {
       child: const Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text('Review and send'),
+          Flexible(
+            child: Text(
+              'Review and send',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
           SizedBox(width: 6),
           Icon(Icons.arrow_forward, size: 16),
         ],
