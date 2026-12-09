@@ -1,0 +1,61 @@
+name: S&A Hub – Speed check
+
+# Times the real Windows app (profile build) with a big office's worth of
+# pretend data — no online data, no secrets. Run by hand, or on the
+# perf-work branch; the summary is in the run's "perf" artifact.
+on:
+  workflow_dispatch:
+  push:
+    branches: [perf-work]
+    paths:
+      - lib/**
+      - integration_test/**
+      - test_driver/**
+      - test/perf/**
+      - .github/workflows/perf.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  time-windows:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+
+      - uses: subosito/flutter-action@fd55f4c5af5b953cc57a2be44cb082c8f6635e8e # v2.21.0
+        with:
+          channel: stable
+          flutter-version: 3.47.9
+          cache: true
+
+      - name: Get packages
+        run: flutter pub get
+
+      - name: Time the app
+        run: >
+          flutter drive --profile -d windows
+          --driver test_driver/perf_driver.dart
+          --target integration_test/perf_test.dart
+
+      - name: Summary
+        if: always()
+        shell: bash
+        run: |
+          if [ -f build/perf/summary.md ]; then
+            cat build/perf/summary.md >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: perf
+          path: build/perf/
+          if-no-files-found: ignore
