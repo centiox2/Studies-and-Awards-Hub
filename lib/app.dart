@@ -10,6 +10,7 @@ import 'screens/students/students_screen.dart';
 import 'screens/ai_summary/ai_summary_screen.dart';
 import 'screens/daily_reports/daily_reports_screen.dart';
 import 'screens/daily_reports/notifications_sheet.dart';
+import 'services/home_widget.dart';
 import 'services/daily_reports_service.dart';
 import 'screens/dashboard/dashboard_screen.dart';
 import 'screens/history/history_screen.dart';
@@ -209,6 +210,9 @@ class _HomeShellState extends ConsumerState<HomeShell> {
       // offers), and Android's checks with the app closed.
       ref.read(desktopAlertsProvider);
       ref.read(phoneAlertsProvider);
+      // Android's My day home-screen widget (kept listened to, so it
+      // follows every change).
+      ref.listenManual(homeWidgetProvider, (_, _) {});
       _checkKeptSignIn();
     });
   }

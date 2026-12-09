@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_today_name">My day</string>
+    <string name="widget_today_description">Your tasks due today and overdue, with New task and New to-do.</string>
+    <string name="widget_new_task">+  New task</string>
+    <string name="widget_new_todo">+  To-do</string>
+</resources>
