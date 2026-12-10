@@ -59,6 +59,43 @@ void main() {
     },
   );
 
+  test('a type mismatch keeps its types, where it happened and its '
+      'frames, nothing typed', () {
+    Object? caught;
+    StackTrace? trace;
+    try {
+      final Object? x = null;
+      // ignore: unused_local_variable
+      final y = x as String;
+    } catch (e, s) {
+      caught = e;
+      trace = s;
+    }
+    final d = AppDiagnosticLog.describeError(
+      caught!,
+      StackTrace.fromString(
+        '#0      _TaskDetailState._build (package:client_tracker/screens/'
+        'daily_reports/task_detail.dart)\n'
+        '#1      Element.rebuild (package:flutter/src/widgets/framework.dart)\n'
+        '${trace ?? ''}',
+      ),
+      where: 'building TaskDetail(dirty, state: _TaskDetailState#1)',
+    );
+    expect(d.message, startsWith('_TypeError: Null is not String'));
+    expect(d.message, endsWith(' · while building TaskDetail'));
+    expect(
+      d.stack.split('\n').first,
+      '_TaskDetailState._build · package:client_tracker/screens/'
+      'daily_reports/task_detail.dart',
+    );
+    expect(d.stack, isNot(contains('framework.dart')));
+    // Other errors still keep only their type.
+    expect(
+      AppDiagnosticLog.describeError(StateError('private words'), null).message,
+      'StateError',
+    );
+  });
+
   testWidgets('Settings Diagnostics updates live and copies an export', (
     tester,
   ) async {
