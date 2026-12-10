@@ -36,6 +36,7 @@ import 'students_tools.dart';
 import '../../widgets/app_select.dart';
 import '../../widgets/mentions.dart';
 import '../../services/spell_check.dart';
+import '../open_link.dart';
 
 /// Student tracker: the students in Airtable's STUDENT TRACKER, laid out
 /// like Applications: My students / All students, four counts that filter
@@ -874,7 +875,11 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
           child: TextField(
             key: const ValueKey('students-search'),
             controller: _search,
-            onChanged: (_) => setState(() {}),
+            onChanged: (_) {
+              // A link pasted in (a student's, a task's…): it opens.
+              if (openTypedLink(context, ref, _search)) return;
+              setState(() {});
+            },
             decoration: InputDecoration(
               prefixIcon: const Icon(Icons.search, size: 18),
               hintText: 'Name, status, department, note…',

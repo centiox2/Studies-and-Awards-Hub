@@ -12,6 +12,21 @@ import 'daily_reports/task_detail.dart' show showReportDetails;
 import 'reports/reports_screen.dart' show showStaffProfile;
 import 'todo/quick_todo.dart' show showQuickTodo;
 
+/// A whole S&A Hub link typed or pasted into a search box (a task's,
+/// a student's…): opens what it points to and empties the box. False when
+/// the text isn't one.
+bool openTypedLink(
+  BuildContext context,
+  WidgetRef ref,
+  TextEditingController box,
+) {
+  final link = AppLink.parse(box.text);
+  if (link == null) return false;
+  box.clear();
+  openAppLink(context, ref, link);
+  return true;
+}
+
 /// Opens [link] from the shell's [context]: the page, or the task,
 /// student, client or staff record over it. Says so when it can't be
 /// opened (not allowed, deleted, offline). Returns whether it opened.
