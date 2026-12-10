@@ -26,7 +26,7 @@ String? sentLabel(TodoItem t) {
     'submitted' => 'Awaiting review',
     'approved' => 'Approved',
     'returned' => 'Returned',
-    _ => t.reportStatus == null ? 'In Daily reports' : 'On your Daily list',
+    _ => t.reportStatus == null ? 'In Tasks and reports' : 'On your task list',
   };
 }
 
@@ -131,7 +131,7 @@ class _SendDialogState extends ConsumerState<_SendDialog> {
         const SingleActivator(LogicalKeyboardKey.enter, control: true): _go,
       },
       child: AlertDialog(
-        title: const Text('Send to Daily reports'),
+        title: const Text('Send to Tasks and reports'),
         scrollable: true,
         content: SizedBox(
           width: 520,

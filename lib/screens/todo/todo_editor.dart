@@ -634,7 +634,7 @@ class TodoEditorState extends ConsumerState<TodoEditor> {
       section('Steps', steps),
       if (outputs.isNotEmpty)
         section(
-          'Counts (sent with it to Daily reports)',
+          'Counts (sent with it to Tasks and reports)',
           Wrap(
             spacing: 10,
             runSpacing: 8,
@@ -950,7 +950,7 @@ class _TodoSettings extends ConsumerWidget {
             Text('End-of-day reminder', style: theme.textTheme.titleSmall),
             const SizedBox(height: 4),
             Text(
-              'Offers to send what you finished to Daily reports.',
+              'Offers to send what you finished to Tasks and reports.',
               style: muted,
             ),
             const SizedBox(height: 8),

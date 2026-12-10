@@ -1069,7 +1069,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           (a, b) => a + b,
         );
         message = back == 0
-            ? 'Data restored. Daily reports and departments online were '
+            ? 'Data restored. Tasks, reports and departments online were '
                   'already complete.'
             : 'Data restored, and $back missing online records (daily '
                   'reports, comments, departments) put back.';

@@ -17,7 +17,7 @@ const tour30 = <TourPage>[
   ),
   (
     icon: Icons.description_outlined,
-    title: 'Daily reports and To-do',
+    title: 'Tasks, reports and To-do',
     text:
         'Tasks can repeat every week or month, @mentions tell people, and a '
         'person’s week prints as a PDF. On a phone, swipe a card to approve '

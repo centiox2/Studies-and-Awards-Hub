@@ -45,7 +45,7 @@ List<({int id, String title, String body})> alertsToShow(
     return [
       (
         id: fresh.first.id,
-        title: '${fresh.length} new in Daily reports',
+        title: '${fresh.length} new in Tasks and reports',
         body: fresh.map((n) => n.title).take(3).join(' · '),
       ),
     ];
