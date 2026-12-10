@@ -8,6 +8,7 @@ import '../state/app_state.dart';
 import '../state/cloud_sync.dart';
 import 'todo_model.dart';
 import 'app_diagnostic_log.dart';
+import 'daily_reports_service.dart';
 
 export 'todo_model.dart';
 
@@ -48,6 +49,13 @@ class TodoListNotifier extends Notifier<List<TodoItem>> {
   TodoSync _sync = TodoSync.device;
   String? _teamName;
   int? _teamId;
+
+  /// Sent items whose task is being changed to match a tick right now
+  /// (their task's state isn't followed until that's done).
+  final _ticking = <String>{};
+
+  /// A tick is coming from the task (so it isn't sent back to it).
+  bool _fromTasks = false;
 
   /// Changes not saved online yet, by key (deleted ones included).
   final _dirty = <String, TodoItem>{};
@@ -268,6 +276,7 @@ class TodoListNotifier extends Notifier<List<TodoItem>> {
       _setSync(_dirty.isEmpty ? TodoSync.saved : TodoSync.pending);
       ref.notifyListeners();
       unawaited(_store());
+      _followTasks();
       _tidy();
       if (_dirty.isNotEmpty) _schedulePush();
     } catch (_) {
@@ -386,6 +395,86 @@ class TodoListNotifier extends Notifier<List<TodoItem>> {
     if (changed.isNotEmpty) _change(items, changed);
   }
 
+  /// Items sent as tasks follow them: ticked once the task is done (sent
+  /// for review or approved), unticked when it's returned to do again.
+  void _followTasks() {
+    final tick = <String>[];
+    final untick = <String>[];
+    for (final t in state) {
+      final id = t.sentId;
+      if (t.team || id == null || id <= 0 || _ticking.contains(t.key)) {
+        continue;
+      }
+      final finished =
+          t.reportReview == 'submitted' ||
+          t.reportReview == 'approved' ||
+          t.reportStatus == 'done';
+      if (finished && !t.done) {
+        tick.add(t.key);
+      } else if (t.done &&
+          t.reportReview == 'returned' &&
+          t.reportStatus != null &&
+          t.reportStatus != 'done') {
+        untick.add(t.key);
+      }
+    }
+    if (tick.isEmpty && untick.isEmpty) return;
+    _fromTasks = true;
+    try {
+      if (tick.isNotEmpty) setDone(tick, true);
+      if (untick.isNotEmpty) setDone(untick, false);
+    } finally {
+      _fromTasks = false;
+    }
+  }
+
+  /// A tick on an item sent as a task, made on its task too: ticked, the
+  /// task is sent for review; unticked while it waits for review, it's
+  /// taken back (while that's still allowed).
+  Future<void> _tickTasks(List<TodoItem> items, bool done) async {
+    final service = ref.read(dailyReportsProvider);
+    final me = _owner;
+    final notice = ref.read(todoNoticeProvider.notifier);
+    final keys = {for (final t in items) t.key};
+    _ticking.addAll(keys);
+    for (final t in items) {
+      final id = t.sentId!;
+      try {
+        final task = (await service.list(
+          ReportFilter(search: '#$id', limit: 1),
+        )).where((x) => x.id == id).firstOrNull;
+        if (task == null || task.userId != me || task.pending) continue;
+        final waiting = task.review == ReviewState.submitted;
+        final finished =
+            waiting ||
+            task.review == ReviewState.approved ||
+            task.status == ReportStatus.done;
+        if (done && !finished) {
+          await service.submit(task);
+          notice.say('“${t.title}” was sent for review in Tasks and reports.');
+        } else if (!done && waiting) {
+          await service.withdraw(id);
+          notice.say('“${t.title}” was taken back. It’s in Doing again.');
+        }
+      } catch (e, s) {
+        AppDiagnosticLog.noteHandled('To-do tick not made on its task', e, s);
+        notice.say(describeReportError(e));
+      }
+    }
+    // Their tasks are followed again only after a sync that started after
+    // the change: one already running carries the tasks as they were, and
+    // would put the tick back.
+    try {
+      final running = _syncing;
+      if (running != null) await running;
+      await refresh();
+    } catch (_) {
+      // Followed at the next sync.
+    } finally {
+      _ticking.removeAll(keys);
+    }
+  }
+
   /// Ticks or unticks; a repeating item makes its next one when ticked.
   void toggle(String key) {
     final t = byKey(key);
@@ -438,6 +527,14 @@ class TodoListNotifier extends Notifier<List<TodoItem>> {
     }
     if (changed.isEmpty) return;
     _change([...items, ...spawn], [...changed, ...spawn]);
+    // Sent as tasks: the tick goes to the task too.
+    if (!_fromTasks && _online) {
+      final sent = [
+        for (final t in changed)
+          if (!t.team && (t.sentId ?? 0) > 0) t,
+      ];
+      if (sent.isNotEmpty) unawaited(_tickTasks(sent, done));
+    }
   }
 
   void rename(String key, String title) {
@@ -594,6 +691,19 @@ class TodoPrefsNotifier extends Notifier<TodoPrefs> {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_key(_owner), jsonEncode(p.toJson()));
   }
+}
+
+/// Something the To-do page says once (a tick that went to a task).
+final todoNoticeProvider = NotifierProvider<TodoNotice, String?>(
+  TodoNotice.new,
+);
+
+class TodoNotice extends Notifier<String?> {
+  @override
+  String? build() => null;
+
+  void say(String text) => state = text;
+  void clear() => state = null;
 }
 
 /// Asks the To-do page to open "Send to Daily reports" (from the end of

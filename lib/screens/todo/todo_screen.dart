@@ -256,7 +256,7 @@ class _TodoScreenState extends ConsumerState<TodoScreen> {
     messenger.showSnackBar(
       SnackBar(
         content: Text(
-          'Sent $sent to Daily reports. They stay on this list too, '
+          'Sent $sent to Tasks and reports. They stay on this list too, '
           'marked as sent.',
         ),
         persist: false,
@@ -406,6 +406,15 @@ class _TodoScreenState extends ConsumerState<TodoScreen> {
     final muted = theme.textTheme.bodySmall?.copyWith(color: c.textMuted);
     final all = ref.watch(todoListProvider);
     ref.watch(todoPrefsProvider);
+    // A tick that went to its task (sent for review, taken back) or why it
+    // couldn't.
+    ref.listen(todoNoticeProvider, (_, text) {
+      if (text == null) return;
+      ref.read(todoNoticeProvider.notifier).clear();
+      ScaffoldMessenger.maybeOf(context)
+        ?..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(text)));
+    });
     final list = ref.read(todoListProvider.notifier);
     final sync = list.sync;
     final teamName = list.teamName;
@@ -653,7 +662,11 @@ class _TodoScreenState extends ConsumerState<TodoScreen> {
             switch (sync) {
               TodoSync.device =>
                 'Kept on this device. Sign in to have it on all your devices.',
-              TodoSync.saved => 'The same on all your devices.',
+              TodoSync.saved =>
+                canSend
+                    ? 'Only you see your to-dos (the same on all your '
+                          'devices) until you send them to Tasks and reports.'
+                    : 'The same on all your devices.',
               TodoSync.pending => 'Saving…',
               TodoSync.offline =>
                 'Offline: changes are kept here and saved when you’re back '
@@ -1146,7 +1159,7 @@ class _TodoScreenState extends ConsumerState<TodoScreen> {
                       key: const ValueKey('todo-send'),
                       onPressed: () => _send(unsent),
                       icon: const Icon(Icons.outbox_outlined, size: 16),
-                      label: const Text('Send to Daily reports'),
+                      label: const Text('Send to Tasks and reports'),
                     )
                   : null;
               // Narrow: the bar gets the whole width, the button goes below.
@@ -1527,7 +1540,7 @@ class _History extends StatelessWidget {
                       [
                         DateFormat('HH:mm').format(t.doneAt!),
                         if (t.team) 'Team list · ${t.doneBy}',
-                        if (t.sent) 'Sent to Daily reports',
+                        if (t.sent) 'Sent to Tasks and reports',
                       ].join(' · '),
                       style: muted,
                     ),
