@@ -214,10 +214,11 @@ abstract final class AppDiagnosticLog {
 
   static ({String message, String stack}) describeError(
     Object error,
-    StackTrace? stack,
-  ) {
+    StackTrace? stack, {
+    String? where,
+  }) {
     // Avoid pulling raw messages into the log, even on failed API and DB calls.
-    final message =
+    var message =
         error is FlutterError &&
             error.diagnostics.firstOrNull?.toDescription().startsWith(
                   'A RenderFlex overflowed',
@@ -225,11 +226,46 @@ abstract final class AppDiagnosticLog {
                 true
         ? 'Layout overflow'
         : _identifier(error.runtimeType.toString());
-    final frames = RegExp(
-      r'(?:package:client_tracker/[a-zA-Z0-9_./]+\.dart|main\.dart\.js):\d+(?::\d+)?',
-    ).allMatches(stack?.toString() ?? '').map((frame) => frame[0]!).take(16);
+    // A type mismatch names only types, never anything typed in: kept, so
+    // the next one can be traced.
+    if (error is TypeError) {
+      final text = error.toString();
+      final cast = _typeMismatch.firstMatch(text);
+      if (cast != null) {
+        message += ': ${cast[1]} is not ${cast[2]}';
+      } else if (text.contains('Null check operator')) {
+        message += ': null check';
+      }
+    }
+    // What was being done ("building TaskDetail"): the first two words.
+    final doing = _doing.firstMatch(where ?? '');
+    if (doing != null) message += ' · while ${doing[1]} ${doing[2]}';
+    final frames = <String>[];
+    for (final line in (stack?.toString() ?? '').split('\n')) {
+      final at = _frameAt.firstMatch(line);
+      if (at == null) continue;
+      final name = _frameName.firstMatch(line)?[1];
+      frames.add(name == null ? at[0]! : '$name · ${at[0]}');
+      if (frames.length == 16) break;
+    }
     return (message: message, stack: frames.join('\n'));
   }
+
+  static final _typeMismatch = RegExp(
+    r"type '([A-Za-z0-9_<>?, ]{1,80})' is not a subtype of type "
+    r"'([A-Za-z0-9_<>?, ]{1,80})'",
+  );
+  static final _doing = RegExp(
+    r'^\s*(?:while\s+)?([a-z]{2,20})\s+([A-Za-z0-9_<>]{1,60})',
+  );
+
+  /// Where in the app's own code (release builds may leave out the line).
+  static final _frameAt = RegExp(
+    r'(?:package:client_tracker/[a-zA-Z0-9_./]+\.dart|main\.dart\.js)(?::\d+(?::\d+)?)?',
+  );
+
+  /// The function a frame is in ("_TaskDetailState.build").
+  static final _frameName = RegExp(r'^#\d+\s+([A-Za-z0-9_.<>$]{1,80})\s');
 
   static void recordError(
     DiagnosticEvent event,

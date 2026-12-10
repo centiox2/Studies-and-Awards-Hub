@@ -26,6 +26,7 @@ abstract final class ErrorReporter {
         details.exception,
         details.stack,
         source: DiagnosticEvent.flutterError,
+        where: details.context?.toDescription(),
       );
     };
     final platformPrevious = PlatformDispatcher.instance.onError;
@@ -39,8 +40,9 @@ abstract final class ErrorReporter {
     Object error,
     StackTrace? stack, {
     DiagnosticEvent source = DiagnosticEvent.unhandledError,
+    String? where,
   }) {
-    final detail = AppDiagnosticLog.describeError(error, stack);
+    final detail = AppDiagnosticLog.describeError(error, stack, where: where);
     AppDiagnosticLog.recordError(source, detail);
     final key = '${detail.message}|${detail.stack}';
     if (_sent.contains(key) || _sent.length >= _maxPerSession) return;
