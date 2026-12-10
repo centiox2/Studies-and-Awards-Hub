@@ -265,7 +265,7 @@ class TodoRow extends StatelessWidget {
                       (TodoAction.edit, 'Open'),
                       (TodoAction.today, 'Move to today'),
                       (TodoAction.later, 'Move to later'),
-                      (TodoAction.send, 'Send to Daily reports'),
+                      (TodoAction.send, 'Send to Tasks and reports'),
                       (TodoAction.give, 'Give to a colleague'),
                       (TodoAction.select, 'Select'),
                       (TodoAction.delete, 'Delete'),

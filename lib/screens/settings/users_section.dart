@@ -1355,7 +1355,7 @@ const overviewCardChoices = [('department', 'Department')];
 /// in menu order.
 List<(String, String)> pagesForRole(UserRole role) => [
   ('home', 'Overview'),
-  ('dailyReports', 'Daily reports'),
+  ('dailyReports', 'Tasks and reports'),
   ('todo', 'To-do'),
   if (role.canEdit) ('week', 'Weekly tracker'),
   if (role.seesRevenue) ('revenue', 'Revenue'),

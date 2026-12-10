@@ -54,7 +54,7 @@ const pageHowTos = <AppTab, List<String>>{
     'Admins and managers can ask a question about the totals; answers never name anyone.',
   ],
   AppTab.news: [
-    'Study and visa news by country. Save an article, or add it to your to-do or a Daily reports task.',
+    'Study and visa news by country. Save an article, or add it to your to-do or a task.',
   ],
   AppTab.settings: [
     'Your account, notifications, text size and theme, the bottom bar on phones, backups and help.',

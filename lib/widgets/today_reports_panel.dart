@@ -66,7 +66,7 @@ class TodayReportsPanel extends ConsumerWidget {
               )
             : s == null
             ? Text(
-                'Daily reports show here when you’re online.',
+                'Tasks and reports show here when you’re online.',
                 style: theme.textTheme.bodyMedium?.copyWith(color: c.textMuted),
               )
             : Column(

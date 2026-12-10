@@ -193,7 +193,7 @@ class SessionNotifier extends Notifier<UserRole?> {
 /// Navigation sections, shared by sidebar (desktop) and bottom bar (mobile).
 enum AppTab {
   home('Overview', Icons.grid_view_outlined, 'Home'),
-  dailyReports('Daily reports', Icons.description_outlined, 'Daily'),
+  dailyReports('Tasks and reports', Icons.description_outlined, 'Tasks'),
   todo('To-do', Icons.checklist),
   week('Weekly tracker', Icons.calendar_today_outlined, 'Tracker'),
   revenue('Revenue', Icons.payments_outlined),

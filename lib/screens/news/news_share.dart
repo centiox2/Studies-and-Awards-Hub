@@ -58,7 +58,7 @@ class NewsShareButton extends ConsumerWidget {
               dense: true,
               contentPadding: EdgeInsets.zero,
               leading: Icon(Icons.assignment_outlined, size: 18),
-              title: Text('A Daily reports task'),
+              title: Text('A task in Tasks and reports'),
             ),
           ),
       ],
@@ -89,7 +89,7 @@ class NewsShareButton extends ConsumerWidget {
     if (meta == null) {
       messenger.showSnackBar(
         const SnackBar(
-          content: Text('Couldn’t open Daily reports. Check the internet.'),
+          content: Text('Couldn’t open Tasks and reports. Check the internet.'),
         ),
       );
       return;
@@ -108,8 +108,8 @@ class NewsShareButton extends ConsumerWidget {
       SnackBar(
         content: Text(
           saved.isSubmitted
-              ? 'Added to your Daily reports as done'
-              : 'Added to your Daily reports tasks',
+              ? 'Added to Tasks and reports as done'
+              : 'Added to your tasks',
         ),
         persist: false,
         action: SnackBarAction(

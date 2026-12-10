@@ -574,7 +574,7 @@ class DepartmentPanel extends ConsumerWidget {
       compactHeader: true,
       trailingWidget: OverviewViewAll(
         key: const ValueKey('overview-open-department'),
-        tooltip: 'Open Daily reports',
+        tooltip: 'Open Tasks and reports',
         onPressed: () => go(AppTab.dailyReports),
       ),
       child: Padding(
