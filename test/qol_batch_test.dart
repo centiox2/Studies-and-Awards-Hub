@@ -346,7 +346,7 @@ void main() {
 
     await tester.tap(find.text('More').last);
     await tester.pumpAndSettle();
-    expect(find.text('Daily reports'), findsWidgets);
+    expect(find.text('Tasks and reports'), findsWidgets);
   });
 
   testWidgets('on a Windows PC a card moves only after press and hold', (

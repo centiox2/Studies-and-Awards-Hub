@@ -59,7 +59,7 @@ void main() {
       ]);
       final shown = alertsToShow(items, 1);
       expect(shown, hasLength(1));
-      expect(shown.single.title, '5 new in Daily reports');
+      expect(shown.single.title, '5 new in Tasks and reports');
     });
   });
 

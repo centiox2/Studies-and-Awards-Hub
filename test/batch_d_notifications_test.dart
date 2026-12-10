@@ -481,6 +481,14 @@ void main() {
       );
       await tester.pumpAndSettle();
       for (final id in [6, 4, 3, 1]) {
+        // The panel's footer leaves less room: the oldest is scrolled to.
+        await tester.scrollUntilVisible(
+          find.byKey(ValueKey('notification-$id')),
+          80,
+          scrollable: find
+              .descendant(of: centre, matching: find.byType(Scrollable))
+              .first,
+        );
         expect(find.byKey(ValueKey('notification-$id')), findsOne);
       }
       expect(find.byKey(const ValueKey('notification-2')), findsNothing);
@@ -518,10 +526,15 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('notifications-read-all')));
       await tester.pumpAndSettle();
       expect(marked.last, isNull);
-      expect(find.text('You’re all caught up.'), findsOne);
+      expect(find.text('You’re all caught up'), findsOne);
+      // Nothing left to read: the button stays, but does nothing.
       expect(
-        find.byKey(const ValueKey('notifications-read-all')),
-        findsNothing,
+        tester
+            .widget<TextButton>(
+              find.byKey(const ValueKey('notifications-read-all')),
+            )
+            .onPressed,
+        isNull,
       );
       expect(tester.takeException(), isNull);
     });

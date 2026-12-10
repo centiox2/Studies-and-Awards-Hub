@@ -4240,7 +4240,12 @@ void main() {
     expect(find.text('0 of 3 done today'), findsOneWidget);
     // Saved with the account, not only here.
     expect(cloud.todos[aminaId]!.values, hasLength(3));
-    expect(find.text('The same on all your devices.'), findsOneWidget);
+    expect(
+      find.textContaining(
+        RegExp('same on all your devices', caseSensitive: false),
+      ),
+      findsOneWidget,
+    );
 
     final ids = container.read(todoListProvider).map((t) => t.id).toList();
     await tester.tap(find.byKey(ValueKey('todo-tick-${ids[0]}')));
@@ -4936,7 +4941,7 @@ void main() {
     await settle(tester);
     expect(find.byKey(const ValueKey('todo-reminder')), findsOneWidget);
     expect(
-      find.text('You finished 1 thing today. Send it to Daily reports?'),
+      find.text('You finished 1 thing today. Send it to Tasks and reports?'),
       findsOneWidget,
     );
     await tester.tap(find.text('Review'));
@@ -6056,6 +6061,9 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Cancel').last);
     await tester.pumpAndSettle();
+    // The title is changed after pressing its pencil.
+    await tester.tap(find.byKey(const ValueKey('detail-title-edit')));
+    await tester.pump();
     await tester.enterText(
       find.byKey(const ValueKey('detail-title')),
       'Old style report, fixed',
