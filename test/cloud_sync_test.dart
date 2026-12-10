@@ -1285,7 +1285,9 @@ class FakeCloud implements CloudApi {
                       0
               ? doneOn
               : t;
-          submittedAt = now;
+          // As the server: the real time it was sent (taking it back is
+          // allowed for two hours from then).
+          submittedAt = DateTime.now().toUtc().toIso8601String();
         } else if (status != 'done' && reviewState == 'approved') {
           reviewState = 'none';
         } else if (status != 'done' &&
@@ -4914,7 +4916,7 @@ void main() {
     await settle(tester);
     expect(container.read(navTabProvider), AppTab.todo);
     expect(find.byKey(const ValueKey('todo-sent-1')), findsOneWidget);
-    expect(find.text('#77 · On your Daily list'), findsOneWidget);
+    expect(find.text('#77 · On your task list'), findsOneWidget);
 
     // Finished in Daily reports: ticked here too.
     cloud.reports[77]!['status'] = 'done';
@@ -6761,6 +6763,11 @@ void main() {
         )
         .id;
     seedReport(95, ada, 2, description: 'Renew the licence');
+    // Sent half an hour ago: still within the two hours to take it back.
+    cloud.reports[95]!['submitted_at'] = DateTime.now()
+        .toUtc()
+        .subtract(const Duration(minutes: 30))
+        .toIso8601String();
     seedReport(
       96,
       ada,
@@ -6786,7 +6793,7 @@ void main() {
       expect(find.byKey(ValueKey(key)), findsNothing);
     }
     expect(find.byKey(const ValueKey('detail-status-locked')), findsOneWidget);
-    expect(find.textContaining('You can take it back'), findsOneWidget);
+    expect(find.byKey(const ValueKey('take-back-countdown')), findsOneWidget);
     expect(find.byKey(const ValueKey('withdraw-report')), findsOneWidget);
     final service = container.read(dailyReportsProvider);
     final sent = ActivityReport.fromJson(cloud._reportJson(cloud.reports[95]!));
