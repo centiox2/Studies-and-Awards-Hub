@@ -389,16 +389,32 @@ abstract final class AppDiagnosticLog {
         message += ': null check';
       }
     }
-    // What was being done ("building TaskDetail"): the first two words.
+    // What was being done ("building TaskDetail", "dispatching
+    // notifications for FocusManager"): names of code, never data.
     final doing = _doing.firstMatch(where ?? '');
-    if (doing != null) message += ' · while ${doing[1]} ${doing[2]}';
+    if (doing != null) {
+      message += ' · while ${doing[1]} ${doing[2]}';
+      if (doing[3] != null) message += ' for ${doing[3]}';
+    }
+    final lines = (stack?.toString() ?? '').split('\n');
     final frames = <String>[];
-    for (final line in (stack?.toString() ?? '').split('\n')) {
+    for (final line in lines) {
       final at = _frameAt.firstMatch(line);
       if (at == null) continue;
       final name = _frameName.firstMatch(line)?[1];
       frames.add(name == null ? at[0]! : '$name · ${at[0]}');
       if (frames.length == 16) break;
+    }
+    // Nothing from the app's own code (it went wrong inside Flutter or a
+    // package): the first few frames there, so it can still be traced.
+    if (frames.isEmpty) {
+      for (final line in lines) {
+        final at = _packageFrameAt.firstMatch(line);
+        if (at == null) continue;
+        final name = _frameName.firstMatch(line)?[1];
+        frames.add(name == null ? at[0]! : '$name · ${at[0]}');
+        if (frames.length == 4) break;
+      }
     }
     return (message: message, stack: frames.join('\n'));
   }
@@ -408,7 +424,13 @@ abstract final class AppDiagnosticLog {
     r"'([A-Za-z0-9_<>?, ]{1,80})'",
   );
   static final _doing = RegExp(
-    r'^\s*(?:while\s+)?([a-z]{2,20})\s+([A-Za-z0-9_<>]{1,60})',
+    r'^\s*(?:while\s+)?([a-z]{2,20})\s+([A-Za-z0-9_<>]{1,60})'
+    r'(?:\s+for\s+([A-Z][A-Za-z0-9_<>]{1,60}))?',
+  );
+
+  /// A frame in Flutter or a package (dart: core frames are left out).
+  static final _packageFrameAt = RegExp(
+    r'package:[a-z0-9_]+/[a-zA-Z0-9_./]+\.dart(?::\d+(?::\d+)?)?',
   );
 
   /// Where in the app's own code (release builds may leave out the line).

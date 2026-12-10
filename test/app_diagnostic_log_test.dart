@@ -97,6 +97,31 @@ void main() {
     );
   });
 
+  test('an error inside Flutter names what it was notifying and where', () {
+    final d = AppDiagnosticLog.describeError(
+      StateError('private words'),
+      StackTrace.fromString(
+        '#0      _Thing.listen (dart:async/stream.dart:12:3)\n'
+        '#1      ChangeNotifier.notifyListeners (package:flutter/src/'
+        'foundation/change_notifier.dart:437:24)\n'
+        '#2      FocusManager._apply (package:flutter/src/widgets/'
+        'focus_manager.dart:1900:7)\n',
+      ),
+      where: 'while dispatching notifications for FocusManager',
+    );
+    expect(
+      d.message,
+      'StateError · while dispatching notifications for FocusManager',
+    );
+    expect(
+      d.stack.split('\n').first,
+      'ChangeNotifier.notifyListeners · package:flutter/src/foundation/'
+      'change_notifier.dart:437:24',
+    );
+    expect(d.stack, isNot(contains('dart:async')));
+    expect('${d.message}${d.stack}', isNot(contains('private words')));
+  });
+
   testWidgets('Settings Diagnostics updates live and copies an export', (
     tester,
   ) async {
