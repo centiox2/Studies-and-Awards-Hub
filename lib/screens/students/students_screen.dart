@@ -645,15 +645,18 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
         ),
         const SizedBox(height: 12),
       ],
-      KpiGrid(
-        orderKey: 'students',
-        // Very large text on a phone: one count to a row, readable.
-        columns: !phone
-            ? tiles.length
-            : MediaQuery.textScalerOf(context).scale(14) > 21
-            ? 1
-            : 2,
-        children: tiles,
+      LayoutBuilder(
+        builder: (context, box) => KpiGrid(
+          orderKey: 'students',
+          // Very large text on a phone: one count to a row, readable. Not
+          // room for all in a row (a tablet held upright): two even rows.
+          columns: phone
+              ? (MediaQuery.textScalerOf(context).scale(14) > 21 ? 1 : 2)
+              : box.maxWidth >= tiles.length * 160
+              ? tiles.length
+              : (tiles.length / 2).ceil(),
+          children: tiles,
+        ),
       ),
       const SizedBox(height: 12),
       _filtersPanel(context, data, tab, scope, byStatus, shown, phone),
