@@ -7,7 +7,7 @@ import 'package:flutter/foundation.dart'
 /// pubspec.yaml (a test checks), so Settings, the "What's new" window and
 /// the installers all say the same.
 abstract final class AppInfo {
-  static const version = '3.13.0';
+  static const version = '3.14.0';
 
   /// Show "What's new" after an update (the real app only; tests leave it
   /// off so it never covers the screen under test).
@@ -39,6 +39,20 @@ abstract final class AppInfo {
 
   /// Newest first.
   static const releases = <Release>[
+    Release('3.14.0', 'December 2026', [
+      'Daily reports is now called Tasks and reports.',
+      'A task can have several reviewers; any of them can approve it or return it. Their names open under the box, so the ones chosen stay in view.',
+      'After sending a task you have two hours to take it back (a countdown shows how long is left). After that, Ask to take it back tells the reviewers.',
+      'The task title has a pencil to edit it, and Confirm changes only works when something changed.',
+      'Tag people with @ in checklist steps; they’re told unless they’re already on the task.',
+      'Staff who see only their own work now see just the tasks they gave someone or review on the Team tab.',
+      'A day counts as missed only when a task was due and wasn’t sent.',
+      'Pasting a task link into a search box opens the task.',
+      'New task: ✕ closes Students and Helpers, arrows move the week, and Assign searches right in the Choose a person box.',
+      'A tidier notifications panel, Any urgency works again, and the ⋯ button no longer stays highlighted.',
+      'A task’s conversation and files show at once; the sidebar opens and closes without the page jumping; Applications’ Quick view opens and switches much faster.',
+      'To-dos sent as tasks tick and untick with their task.',
+    ]),
     Release('3.13.0', 'December 2026', [
       'A more detailed diagnostic log: it notes which buttons were pressed and which dialogs, menus and pages opened (by name only, never what’s on screen or typed), slow or failed requests, and stretches where the app stuttered.',
       'Routine background checks are summed up every few minutes instead of filling the log.',
