@@ -3,6 +3,7 @@ import '../../widgets/mentions.dart';
 import 'checklist.dart';
 import 'people_field.dart';
 import 'student_refs_field.dart';
+import 'task_countries.dart';
 
 import 'dart:async';
 
@@ -483,6 +484,9 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
   /// Asked to help (a new task; later they're set on the task itself).
   late List<MentionPerson> _helpers = [...?_draft?.task.helpers];
   late bool _helpersOpen = _helpers.isNotEmpty;
+
+  /// The countries it's about, shown as flags.
+  late List<String> _countries = [...?_from?.countries];
   late final _blocker = TextEditingController(text: _full?.blocker);
 
   /// Its checklist (sent with it; a task already sent keeps its own).
@@ -547,6 +551,7 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
     _repeat,
     _people.join(','),
     _helpers.map((h) => h.id).join(','),
+    _countries.join(','),
     _mode,
     _outputs.values.join(','),
     for (final i in _checklist) '${i.done}${i.text}',
@@ -639,6 +644,7 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
       for (final e in _outputs.entries)
         if (e.value > 0) e.key: e.value,
     },
+    countries: _countries,
     status: _savedStatus,
     blocker: _savedStatus.needsReason ? _blocker.text : '',
     urgency: _urgency,
@@ -1017,6 +1023,7 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
     List<PopupMenuEntry<T>> Function()? items,
     void Function(T)? onSelected,
     VoidCallback? onTap,
+    bool plus = true,
   }) {
     final face = Container(
       height: 40,
@@ -1029,19 +1036,21 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (icon != null) ...[icon, const SizedBox(width: 6)],
-          Flexible(
-            child: Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.bodyLarge?.copyWith(
-                color: c.text,
-                fontWeight: FontWeight.w500,
+          ?icon,
+          if (icon != null && label.isNotEmpty) const SizedBox(width: 6),
+          if (label.isNotEmpty)
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.bodyLarge?.copyWith(
+                  color: c.text,
+                  fontWeight: FontWeight.w500,
+                ),
               ),
             ),
-          ),
-          if (items == null && !set) ...[
+          if (items == null && !set && plus) ...[
             const SizedBox(width: 4),
             Icon(Icons.add, size: 16, color: c.textMuted),
           ],
@@ -1192,6 +1201,38 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
             ),
             onTap: () => setState(() => _helpersOpen = !_helpersOpen),
           ),
+        CountryMenu(
+          chosen: _countries,
+          keyPrefix: 'report-country',
+          onChanged: (v) => setState(() => _countries = v),
+          builder: (context, menu) => _chip<void>(
+            theme,
+            c,
+            key: 'new-countries',
+            tooltip: _countries.isEmpty
+                ? 'Countries it’s about'
+                : countryNames(_countries),
+            // Chosen: just their flags (named when pointed at), so it
+            // stays beside Helpers.
+            label: switch (_countries.length) {
+              0 => 'Countries',
+              1 => countryNames(_countries),
+              <= 3 => '',
+              final n => '+${n - 3}',
+            },
+            set: _countries.isNotEmpty,
+            icon: _countries.isEmpty
+                ? Icon(Icons.flag_outlined, size: 17, color: c.textSecondary)
+                : TaskFlags(
+                    _countries.take(3).toList(),
+                    height: 12,
+                    named: false,
+                  ),
+            // A menu (its flag says so), so no "+": it sits beside Helpers.
+            plus: false,
+            onTap: () => menu.isOpen ? menu.close() : menu.open(),
+          ),
+        ),
       ],
     );
   }

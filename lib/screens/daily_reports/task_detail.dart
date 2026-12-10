@@ -16,6 +16,7 @@ import 'report_editor.dart';
 import 'report_style.dart';
 import 'report_ui.dart';
 import 'student_refs_field.dart';
+import 'task_countries.dart';
 import 'task_files.dart';
 import '../../widgets/app_select.dart';
 import '../../widgets/mentions.dart';
@@ -1844,6 +1845,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
               : null,
         ),
         ..._helpersField(theme, c),
+        ..._countriesField(theme, c, setBy),
         _fieldLabel(theme, c, 'Reviewer', locked: !r.changeReviewer),
         if (r.changeReviewer)
           _reviewerField(theme, c)
@@ -2342,6 +2344,36 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
             icon: const Icon(Icons.logout_rounded, size: 16),
             label: const Text('Stop helping'),
           ),
+        ),
+    ];
+  }
+
+  /// The countries it's about (their flags show on its card): changed by
+  /// whoever can change what it is.
+  List<Widget> _countriesField(ThemeData theme, Clarity c, String setBy) {
+    final t = _task;
+    final edit = _rights.editContent;
+    if (!edit && t.countries.isEmpty) return const [];
+    return [
+      _fieldLabel(theme, c, 'Countries', locked: !edit),
+      if (edit)
+        CountryPicker(
+          key: const ValueKey('detail-countries'),
+          chosen: t.countries,
+          keyPrefix: 'detail-country',
+          columns: true,
+          onChanged: _busy
+              ? null
+              : (ids) => _set((x) => x.copyWith(countries: ids)),
+        )
+      else
+        _locked(
+          theme,
+          c,
+          countryNames(t.countries),
+          setBy,
+          key: const ValueKey('detail-countries-locked'),
+          lead: TaskFlags(t.countries, height: 14),
         ),
     ];
   }
