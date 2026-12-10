@@ -16,8 +16,10 @@ on:
         default: all
   push:
 
+# A sweep started by hand isn't cancelled by a later push (most pushes
+# don't sweep at all).
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: true
 
 permissions:
