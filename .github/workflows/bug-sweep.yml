@@ -4,8 +4,16 @@ name: S&A Hub – Bug sweep
 # several machines at once: phone and desktop size, with sample data and
 # with nothing (the online service failing). Each part uploads what it
 # found. Runs on request, or on a push whose message has [sweep] in it.
+# The roles sweep (Settings › Users › Roles, test/sweep/roles_sweep_test.dart)
+# runs on request or with [roles-sweep]; it keeps a screenshot of each press.
 on:
   workflow_dispatch:
+    inputs:
+      suite:
+        description: Which sweep
+        type: choice
+        options: [all, pages, roles]
+        default: all
   push:
 
 concurrency:
@@ -17,7 +25,7 @@ permissions:
 
 jobs:
   sweep:
-    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[sweep]')
+    if: (github.event_name == 'workflow_dispatch' && inputs.suite != 'roles') || contains(github.event.head_commit.message, '[sweep]')
     name: ${{ matrix.mode }} · ${{ matrix.part }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -65,4 +73,57 @@ jobs:
         with:
           name: sweep-${{ matrix.mode }}-${{ matrix.part }}
           path: tool/sweep/
+          retention-days: 14
+
+  roles:
+    if: (github.event_name == 'workflow_dispatch' && inputs.suite != 'pages') || contains(github.event.head_commit.message, '[roles-sweep]')
+    name: roles · ${{ matrix.part }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - part: list
+            names: 'roles-(list|delete)\]'
+          - part: editor
+            names: 'roles-(editor|new)\]'
+          - part: user
+            names: 'roles-user-(edit|has-role)\]'
+          - part: menu
+            names: 'roles-user-menu\]'
+          - part: phone
+            names: 'roles-phone-'
+          - part: dark
+            names: 'roles-dark-'
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+
+      - uses: subosito/flutter-action@fd55f4c5af5b953cc57a2be44cb082c8f6635e8e # v2.21.0
+        with:
+          channel: stable
+          flutter-version: 3.47.9
+          cache: true
+
+      - name: Get packages
+        run: flutter pub get
+
+      - name: Sweep
+        env:
+          UI_SWEEP: '1'
+          NAMES: ${{ matrix.names }}
+        run: flutter test test/sweep/roles_sweep_test.dart --update-goldens --name "$NAMES"
+
+      - name: Findings
+        if: always()
+        run: |
+          grep -E '!!|OPENING: .|pressable' tool/shots/sweep/*.txt >> "$GITHUB_STEP_SUMMARY" || echo 'No report.' >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: roles-sweep-${{ matrix.part }}
+          path: tool/shots/sweep/
           retention-days: 14
