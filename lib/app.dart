@@ -945,6 +945,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
         child: Consumer(
           builder: (context, ref, column) => _SettledWidth(
             moving: ref.watch(_sidebarMovingProvider),
+            collapsed: ref.watch(sidebarCollapsedProvider),
             child: column!,
           ),
           child: Column(
@@ -1967,13 +1968,19 @@ void _moveSidebar(WidgetRef ref, {required bool collapsed}) {
   );
 }
 
-/// [child] at the width it last had while [moving]: the box around it can
-/// change size frame by frame without laying the page out again (wider
-/// content is cut off at the edge; narrower leaves the page's background).
-/// Once [moving] ends it takes the room it has, once.
+/// [child] laid out once at the width it will have when the sidebar has
+/// finished moving, while the box around it changes size frame by frame:
+/// closing, the page is already at its wider width and is uncovered as the
+/// edge moves; opening, it's at its narrower width from the start. So
+/// nothing is laid out again on each frame, and nothing jumps at the end.
 class _SettledWidth extends StatefulWidget {
-  const _SettledWidth({required this.moving, required this.child});
+  const _SettledWidth({
+    required this.moving,
+    required this.collapsed,
+    required this.child,
+  });
   final bool moving;
+  final bool collapsed;
   final Widget child;
 
   @override
@@ -1983,10 +1990,24 @@ class _SettledWidth extends StatefulWidget {
 class _SettledWidthState extends State<_SettledWidth> {
   double? _width;
 
+  /// Whether the sidebar was closed when [_width] was last measured.
+  bool? _measuredCollapsed;
+
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, box) {
-      if (!widget.moving || _width == null) _width = box.maxWidth;
+      if (!widget.moving || _width == null) {
+        _width = box.maxWidth;
+        _measuredCollapsed = widget.collapsed;
+      } else if (_measuredCollapsed != widget.collapsed) {
+        // The move has just begun: the room the page will have at its end.
+        const change = _AppSidebar.fullWidth - _AppSidebar.stripWidth;
+        _width = (_width! + (widget.collapsed ? change : -change)).clamp(
+          0.0,
+          double.infinity,
+        );
+        _measuredCollapsed = widget.collapsed;
+      }
       return ClipRect(
         child: OverflowBox(
           alignment: Alignment.topLeft,
