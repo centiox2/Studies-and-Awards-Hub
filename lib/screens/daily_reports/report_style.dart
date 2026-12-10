@@ -396,6 +396,7 @@ class SoftSegments<T> extends StatelessWidget {
     required this.options,
     required this.selected,
     required this.onChanged,
+    this.expand = false,
   });
 
   /// (value, label, key) for each option.
@@ -403,10 +404,71 @@ class SoftSegments<T> extends StatelessWidget {
   final T selected;
   final ValueChanged<T> onChanged;
 
+  /// Share the whole width between the options.
+  final bool expand;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final c = Clarity.of(theme);
+    Widget option(T value, String label, Key? key) {
+      final on = value == selected;
+      // The chosen one moves at once: no press ripple or highlight is left
+      // fading on the one before.
+      return Semantics(
+        selected: on,
+        button: true,
+        child: AnimatedContainer(
+          key: key,
+          duration: const Duration(milliseconds: 120),
+          curve: Curves.easeOut,
+          decoration: BoxDecoration(
+            color: on ? c.surface : c.surface.withValues(alpha: 0),
+            borderRadius: BorderRadius.circular(Dt.rSm),
+            boxShadow: on
+                ? [
+                    BoxShadow(
+                      color: Colors.black.withValues(
+                        alpha: theme.brightness == Brightness.dark ? .3 : .08,
+                      ),
+                      blurRadius: 3,
+                      offset: const Offset(0, 1),
+                    ),
+                  ]
+                : const [],
+          ),
+          child: Material(
+            type: MaterialType.transparency,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(Dt.rSm),
+              splashFactory: NoSplash.splashFactory,
+              highlightColor: Colors.transparent,
+              hoverColor: on
+                  ? Colors.transparent
+                  : c.text.withValues(alpha: .05),
+              onTap: () => onChanged(value),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 6,
+                ),
+                child: Text(
+                  label,
+                  textAlign: TextAlign.center,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.labelLarge?.copyWith(
+                    fontWeight: on ? FontWeight.w600 : FontWeight.w500,
+                    color: on ? c.text : c.textMuted,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
     return Container(
       padding: const EdgeInsets.all(3),
       decoration: BoxDecoration(
@@ -414,38 +476,13 @@ class SoftSegments<T> extends StatelessWidget {
         borderRadius: BorderRadius.circular(Dt.rMd),
       ),
       child: Row(
-        mainAxisSize: MainAxisSize.min,
+        mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
         children: [
           for (final (value, label, key) in options)
-            Semantics(
-              selected: value == selected,
-              button: true,
-              child: Material(
-                key: key,
-                color: value == selected ? c.surface : Colors.transparent,
-                elevation: value == selected ? 0.5 : 0,
-                borderRadius: BorderRadius.circular(Dt.rSm),
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(Dt.rSm),
-                  onTap: () => onChanged(value),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 6,
-                    ),
-                    child: Text(
-                      label,
-                      style: theme.textTheme.labelLarge?.copyWith(
-                        fontWeight: value == selected
-                            ? FontWeight.w600
-                            : FontWeight.w500,
-                        color: value == selected ? c.text : c.textMuted,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
+            if (expand)
+              Expanded(child: option(value, label, key))
+            else
+              option(value, label, key),
         ],
       ),
     );

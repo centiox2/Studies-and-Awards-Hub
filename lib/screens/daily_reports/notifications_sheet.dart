@@ -346,28 +346,54 @@ class _NotificationsState extends ConsumerState<_Notifications> {
           )
         : shown.isEmpty
         ? Padding(
-            padding: const EdgeInsets.fromLTRB(24, 28, 24, 32),
+            key: const ValueKey('notifications-empty'),
+            padding: const EdgeInsets.fromLTRB(32, 32, 32, 36),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(
-                  items.isEmpty
-                      ? Icons.notifications_none
-                      : Icons.done_all_rounded,
-                  size: 28,
-                  color: c.textMuted,
+                Container(
+                  width: 52,
+                  height: 52,
+                  decoration: BoxDecoration(
+                    color: c.chrome,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: c.borderSubtle),
+                  ),
+                  child: Icon(
+                    items.isEmpty
+                        ? Icons.notifications_none_rounded
+                        : Icons.done_all_rounded,
+                    size: 24,
+                    color: c.textSecondary,
+                  ),
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: 14),
                 Text(
                   items.isEmpty
-                      ? 'No notifications yet. You’ll hear here when someone '
-                            'assigns you a task, reviews your work or '
-                            'comments, and when something is due.'
+                      ? 'No notifications yet'
                       : _filter == NotificationFilter.unread
-                      ? 'You’re all caught up.'
-                      : 'Nothing here among your latest notifications.',
+                      ? 'You’re all caught up'
+                      : 'Nothing here',
                   textAlign: TextAlign.center,
-                  style: muted,
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 320),
+                  child: Text(
+                    items.isEmpty
+                        ? 'You’ll hear here when someone assigns you a task, '
+                              'reviews your work or comments, and when '
+                              'something is due.'
+                        : _filter == NotificationFilter.unread
+                        ? 'Everything here has been read.'
+                        : 'None of your latest notifications are of this '
+                              'kind.',
+                    textAlign: TextAlign.center,
+                    style: muted?.copyWith(height: 1.45),
+                  ),
                 ),
               ],
             ),
@@ -384,9 +410,23 @@ class _NotificationsState extends ConsumerState<_Notifications> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 8, 8),
+          padding: const EdgeInsets.fromLTRB(16, 12, 8, 10),
           child: Row(
             children: [
+              Container(
+                width: 30,
+                height: 30,
+                decoration: BoxDecoration(
+                  color: c.chrome,
+                  borderRadius: BorderRadius.circular(Dt.rSm),
+                ),
+                child: Icon(
+                  Icons.notifications_none_rounded,
+                  size: 17,
+                  color: c.textSecondary,
+                ),
+              ),
+              const SizedBox(width: 10),
               Flexible(
                 child: Text(
                   'Notifications',
@@ -401,19 +441,6 @@ class _NotificationsState extends ConsumerState<_Notifications> {
                 ToneTag('$unread new', tone: Tone.red),
               ],
               const Spacer(),
-              if (unread > 0)
-                IconButton(
-                  key: const ValueKey('notifications-read-all'),
-                  tooltip: 'Mark all read',
-                  onPressed: () => _markRead(),
-                  icon: const Icon(Icons.done_all_rounded, size: 19),
-                ),
-              IconButton(
-                key: const ValueKey('notifications-settings'),
-                tooltip: 'Notification settings',
-                onPressed: _settings,
-                icon: const Icon(Icons.tune_rounded, size: 18),
-              ),
               IconButton(
                 key: const ValueKey('notifications-close'),
                 tooltip: 'Close',
@@ -424,7 +451,7 @@ class _NotificationsState extends ConsumerState<_Notifications> {
           ),
         ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(12, 0, 8, 10),
+          padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
           child: Row(
             children: [
               Expanded(
@@ -470,6 +497,45 @@ class _NotificationsState extends ConsumerState<_Notifications> {
         Divider(height: 1, color: c.borderSubtle),
         const SizedBox(height: 8),
         if (widget.sheet) Expanded(child: list) else Flexible(child: list),
+        // What's always there at the bottom: the settings, and reading
+        // everything at once.
+        Divider(height: 1, color: c.borderSubtle),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(8, 6, 8, 6),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Flexible(
+                child: TextButton.icon(
+                  key: const ValueKey('notifications-settings'),
+                  style: TextButton.styleFrom(
+                    foregroundColor: c.textSecondary,
+                  ),
+                  onPressed: _settings,
+                  icon: const Icon(Icons.tune_rounded, size: 16),
+                  label: const Text(
+                    'Notification settings',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Flexible(
+                child: TextButton(
+                  key: const ValueKey('notifications-read-all'),
+                  style: TextButton.styleFrom(foregroundColor: c.text),
+                  onPressed: unread > 0 ? () => _markRead() : null,
+                  child: const Text(
+                    'Mark all as read',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
       ],
     );
     if (widget.sheet) return body;
