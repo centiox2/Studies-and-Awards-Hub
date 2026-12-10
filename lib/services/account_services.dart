@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import '../models/notify_settings.dart';
 import '../state/cloud_sync.dart';
 import 'cloud/cloud_api.dart';
+import 'error_reporter.dart';
 
 export '../models/notify_settings.dart';
 
@@ -335,9 +336,18 @@ class ErrorReport {
     required this.version,
     required this.platform,
     required this.who,
+    this.context = '',
+    this.source = '',
   });
 
   final String message;
+
+  /// What led to it: session, page, window, system, then the last things
+  /// done in the app.
+  final String context;
+
+  /// How it was caught: a crash, or a fault someone was shown ('handled').
+  final String source;
   final String stack;
   final int count;
   final DateTime? lastSeen;
@@ -353,6 +363,8 @@ class ErrorReport {
     version: (j['app_version'] as String?) ?? '',
     platform: (j['platform'] as String?) ?? '',
     who: (j['who'] as String?) ?? '',
+    context: (j['context'] as String?) ?? '',
+    source: (j['source'] as String?) ?? '',
   );
 }
 
@@ -374,6 +386,7 @@ final errorsServiceProvider = Provider<ErrorsService>(
 
 /// A short message for these online calls.
 String describeAccountError(Object e) {
+  ErrorReporter.shown('accounts', e);
   if (e is CloudException) {
     return switch (e.code) {
       'not_allowed' => 'Only an admin can see this.',

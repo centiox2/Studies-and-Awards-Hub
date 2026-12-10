@@ -4,6 +4,7 @@ import '../screens/settings/users_section.dart' show describeAccountError;
 import '../state/app_state.dart' show currentUserProvider;
 import '../state/cloud_sync.dart';
 import 'cloud/cloud_api.dart';
+import 'error_reporter.dart';
 
 /// A column of the Airtable STUDENT TRACKER.
 class StudentColumn {
@@ -672,6 +673,7 @@ class StudentsService {
 
 /// A short, plain message for something that didn't work.
 String describeStudentsError(Object e) {
+  ErrorReporter.shown('students', e);
   final code = e is CloudException ? e.code : '$e';
   return switch (code) {
     'no_access' =>

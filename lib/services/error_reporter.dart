@@ -1,6 +1,9 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart' show WidgetsBinding;
+
+import 'cloud/cloud_api.dart' show CloudException;
 
 import 'app_diagnostic_log.dart';
 import 'app_info.dart';
@@ -13,6 +16,7 @@ abstract final class ErrorReporter {
   static Future<void> Function(Map<String, Object?> report)? send;
 
   static final _sent = <String>{};
+  static final _shown = Expando<bool>('shown');
   static const _maxPerSession = 20;
 
   /// Hooks Flutter's and the platform's error handlers (keeping the
@@ -56,10 +60,70 @@ abstract final class ErrorReporter {
           'stack': detail.stack,
           'version': AppInfo.version,
           'platform': AppInfo.platform,
+          'source': source.name,
+          'context': context(),
         }),
       ).catchError((Object _) {}),
     );
   }
+
+  /// Where it happened and what led to it: the session, page, window and
+  /// system, then the last things done (keys and counts, nothing typed).
+  static String context() {
+    String screen = '';
+    try {
+      final view = WidgetsBinding.instance.platformDispatcher.implicitView;
+      if (view != null) {
+        final size = view.physicalSize / view.devicePixelRatio;
+        screen =
+            '${size.width.round()}×${size.height.round()} '
+            '@${view.devicePixelRatio.toStringAsFixed(2)}x';
+      }
+    } catch (_) {}
+    return [
+      'session ${AppDiagnosticLog.session} · page '
+          '${AppDiagnosticLog.page.isEmpty ? '?' : AppDiagnosticLog.page}'
+          '${screen.isEmpty ? '' : ' · window $screen'}',
+      if (osVersion.isNotEmpty) 'system $osVersion',
+      '',
+      ...AppDiagnosticLog.trail(),
+    ].join('\n');
+  }
+
+  /// The operating system and its version (set at start-up on devices).
+  static String osVersion = '';
+
+  /// An error someone was shown at [where] (a failed save, say). Every one
+  /// goes in the log on this device; one that's a fault in the app rather
+  /// than the connection or a refusal from the server is also reported
+  /// like a crash.
+  static void shown(String where, Object error, [StackTrace? stack]) {
+    try {
+      if (_shown[error] == true) return;
+      _shown[error] = true;
+    } catch (_) {}
+    AppDiagnosticLog.noteShown(where, error);
+    if (isAppFault(error)) {
+      record(
+        error,
+        stack ?? StackTrace.current,
+        source: DiagnosticEvent.handled,
+      );
+    }
+  }
+
+  /// A mistake in the app itself (a wrong type, a missing value…), as
+  /// opposed to no connection or the server saying no.
+  static bool isAppFault(Object error) =>
+      error is! CloudException &&
+      (error is TypeError ||
+          error is StateError ||
+          error is ArgumentError ||
+          error is RangeError ||
+          error is NoSuchMethodError ||
+          error is UnsupportedError ||
+          error is AssertionError ||
+          error is FormatException);
 
   @visibleForTesting
   static void reset() => _sent.clear();

@@ -20,6 +20,7 @@ import 'roles_dialog.dart';
 import 'user_sign_ins.dart';
 import '../../services/search_text.dart';
 import '../../widgets/app_select.dart';
+import '../../services/error_reporter.dart';
 
 /// Settings › Users (admins only): everyone's account. The admin adds
 /// people with a temporary password, gives out roles, resets forgotten
@@ -1441,6 +1442,7 @@ String generateTemporaryPassword() {
 
 /// A short, plain message for an account action that didn't work.
 String describeAccountError(Object e) {
+  ErrorReporter.shown('users', e);
   if (e is! CloudException) {
     return 'Couldn’t reach the online database. Check the connection and '
         'try again.';

@@ -13,6 +13,7 @@ import 'cloud/cloud_api.dart';
 import 'cloud/connection_error.dart';
 import 'app_diagnostic_log.dart';
 import 'edit_queue.dart';
+import 'error_reporter.dart';
 
 /// What Daily reports opens with (see [DailyReportsService.start]).
 class ReportsStart {
@@ -644,6 +645,7 @@ class ReportNotificationsLoader {
 
 /// A short, plain message for a report action that didn't work.
 String describeReportError(Object e) {
+  ErrorReporter.shown('daily_reports', e);
   if (e is! CloudException) {
     return 'Couldn’t reach the online database. Daily reports need an '
         'internet connection — check it and try again.';
