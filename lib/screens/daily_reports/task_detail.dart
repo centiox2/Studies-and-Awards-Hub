@@ -1019,6 +1019,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
       _ => ('Saved', StateColors.approved(theme), Icons.check_rounded),
     };
     final roleColors = toneColors(_roleTone, theme);
+    final narrow = MediaQuery.sizeOf(context).width < 480;
     return Container(
       padding: EdgeInsets.fromLTRB(widget.page ? 4 : 24, 12, 14, 12),
       decoration: BoxDecoration(
@@ -1076,19 +1077,27 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
                 ),
                 if (r.editsAnything && t.isSaved) ...[
                   const SizedBox(width: 12),
-                  Icon(saving.$3, size: 14, color: saving.$2),
-                  const SizedBox(width: 4),
-                  // A word or two: a quarter of the room, so the role pill
-                  // before it isn't cut to "Your ow…" on a phone.
-                  Flexible(
-                    child: Text(
-                      saving.$1,
+                  // On a phone just the mark (named when pressed), so the
+                  // role pill before it isn't cut to "Your ow…".
+                  if (narrow)
+                    Tooltip(
                       key: const ValueKey('detail-saved'),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: small?.copyWith(color: saving.$2),
+                      message: saving.$1,
+                      child: Icon(saving.$3, size: 15, color: saving.$2),
+                    )
+                  else ...[
+                    Icon(saving.$3, size: 14, color: saving.$2),
+                    const SizedBox(width: 4),
+                    Flexible(
+                      child: Text(
+                        saving.$1,
+                        key: const ValueKey('detail-saved'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: small?.copyWith(color: saving.$2),
+                      ),
                     ),
-                  ),
+                  ],
                 ],
               ],
             ),
@@ -1098,6 +1107,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
             PopupMenuButton<String>(
               key: const ValueKey('detail-copy-ref'),
               tooltip: 'Copy a link or the task number',
+              style: IconButton.styleFrom(visualDensity: VisualDensity.compact),
               icon: Icon(Icons.link_rounded, size: 19, color: c.textMuted),
               onSelected: (what) {
                 if (what == 'link') {
@@ -1128,6 +1138,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
             IconButton(
               key: const ValueKey('delete-report'),
               tooltip: _removeWord,
+              visualDensity: VisualDensity.compact,
               onPressed: _busy ? null : _askRemove,
               icon: Icon(
                 Icons.delete_outline_rounded,
