@@ -1034,14 +1034,18 @@ class UiPrefs {
         'ON CONFLICT(k) DO UPDATE SET v = excluded.v;',
         ['ui.$name', value],
       );
-    } catch (_) {}
+    } catch (e, s) {
+      AppDiagnosticLog.noteHandled('ui_setting_save', e, s);
+    }
   }
 
   /// Forgets one setting.
   void remove(String name) {
     try {
       _db.raw.execute('DELETE FROM sync_state WHERE k = ?;', ['ui.$name']);
-    } catch (_) {}
+    } catch (e, s) {
+      AppDiagnosticLog.noteHandled('ui_setting_remove', e, s);
+    }
   }
 
   /// Forgets every setting whose name starts with [prefix].
@@ -1050,7 +1054,9 @@ class UiPrefs {
       _db.raw.execute('DELETE FROM sync_state WHERE k LIKE ?;', [
         'ui.$prefix%',
       ]);
-    } catch (_) {}
+    } catch (e, s) {
+      AppDiagnosticLog.noteHandled('ui_setting_clear', e, s);
+    }
   }
 
   /// The enum value saved under [name], or [fallback].

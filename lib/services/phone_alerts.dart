@@ -6,6 +6,7 @@ import 'phone_alerts_stub.dart'
     if (dart.library.io) 'phone_alerts_io.dart'
     as impl;
 import 'todo_service.dart';
+import 'app_diagnostic_log.dart';
 
 /// Which Daily reports notifications pop up on a device (the same as the
 /// server's instant ones): a task given to you or returned, an @mention, a
@@ -198,7 +199,9 @@ Future<void> backgroundCheck({
     if (json is Map) {
       settings = NotifySettings.fromJson(json.cast<String, Object?>());
     }
-  } catch (_) {}
+  } catch (e, s) {
+    AppDiagnosticLog.noteHandled('phone_alert_settings', e, s);
+  }
   final items = [
     for (final row in rows)
       if (row is Map) ReportNotification.fromJson(row.cast<String, Object?>()),

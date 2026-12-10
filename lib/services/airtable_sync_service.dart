@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../state/app_state.dart';
 import '../state/cloud_sync.dart';
 import 'cloud/cloud_api.dart';
+import 'error_reporter.dart';
 
 /// How the online database's Airtable sync is doing (it reads the
 /// Applications Tracker itself: what changed every 5 minutes in working
@@ -207,6 +208,7 @@ final FutureProvider<AirtableStatus?> airtableStatusProvider = FutureProvider((
 
 /// A short, plain message for an Airtable sync problem.
 String describeAirtableError(Object e) {
+  ErrorReporter.shown('airtable', e);
   final code = e is CloudException ? e.code : (e is String ? e : null);
   if (code == null) {
     return 'Couldn’t reach the online database. Check the internet '

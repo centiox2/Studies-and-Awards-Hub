@@ -5,6 +5,7 @@ import 'package:path/path.dart' as p;
 import 'package:sqlite3/sqlite3.dart';
 
 import 'database.dart';
+import '../services/app_diagnostic_log.dart';
 
 /// Where this device keeps its database: per-user application data
 /// (`%LOCALAPPDATA%` on Windows, the app's private support folder
@@ -346,7 +347,9 @@ void _deleteQuietly(String path) {
   try {
     final f = File(path);
     if (f.existsSync()) f.deleteSync();
-  } catch (_) {}
+  } catch (e, s) {
+    AppDiagnosticLog.noteHandled('delete_temp_file', e, s);
+  }
 }
 
 /// In-memory database for tests. Only callable on the VM (dart:io).

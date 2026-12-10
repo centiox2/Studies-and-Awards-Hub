@@ -10,6 +10,7 @@ import '../state/app_state.dart';
 import '../state/cloud_sync.dart';
 import 'backup_service.dart';
 import 'file_delivery.dart';
+import 'app_diagnostic_log.dart';
 
 /// Saves [bytes] as [fileName] (save dialog on desktop, download on the
 /// web) and reports the outcome in a snackbar. True when it was saved.
@@ -100,7 +101,9 @@ Map<String, Object?>? onlinePartOf(String json) {
     if (doc is Map && doc['online'] is Map) {
       return Map<String, Object?>.from(doc['online'] as Map);
     }
-  } catch (_) {}
+  } catch (e, s) {
+    AppDiagnosticLog.noteHandled('backup_online_part', e, s);
+  }
   return null;
 }
 
