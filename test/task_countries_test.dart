@@ -263,6 +263,8 @@ void main() {
     final calls = await pump(tester);
     await openTask(tester, 1);
     expect(find.byKey(const ValueKey('confirm-changes')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('detail-title-edit')));
+    await tester.pump();
     await tester.enterText(
       find.byKey(const ValueKey('detail-title')),
       'Follow up the transcripts',
@@ -282,6 +284,8 @@ void main() {
   ) async {
     await pump(tester);
     await openTask(tester, 1);
+    await tester.tap(find.byKey(const ValueKey('detail-title-edit')));
+    await tester.pump();
     await tester.enterText(find.byKey(const ValueKey('detail-title')), ' ');
     await tester.pump();
     await tester.tap(find.byKey(const ValueKey('confirm-changes')));

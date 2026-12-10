@@ -346,17 +346,21 @@ void main() {
   ) async {
     await pump(tester);
     await openTask(tester, 1);
-    final picker = find.byKey(const ValueKey('detail-reviewer'));
+    final picker = find.byKey(const ValueKey('detail-reviewer-field'));
     await tester.ensureVisible(picker);
     await tester.tap(picker);
     await tester.pumpAndSettle();
-    expect(find.text('Management'), findsWidgets);
-    expect(find.text('None, personal task'), findsNothing);
-    expect(find.text('Me'), findsNothing);
+    // Nobody chosen: management. Neither the person doing it nor you are
+    // offered.
+    expect(
+      find.text('Nobody chosen: any director or admin approves it.'),
+      findsOneWidget,
+    );
+    expect(find.byKey(const ValueKey('detail-reviewer-options')), findsOne);
     expect(find.text('Amina Wanjiku'), findsNothing);
     expect(find.text('Ellis Ndegwa'), findsOneWidget);
     // Nothing reviews it by default: sent to management.
-    await tester.tapAt(Offset.zero);
+    FocusManager.instance.primaryFocus?.unfocus();
     await tester.pumpAndSettle();
     expect(find.textContaining('Management will review it'), findsOneWidget);
     expect(find.byKey(const ValueKey('detail-done')), findsOneWidget);
