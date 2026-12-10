@@ -14,7 +14,8 @@ import 'app_fixtures.dart';
 import 'test_helpers.dart';
 
 /// Countries on Daily reports tasks: picked when adding one or in its
-/// panel, sent with it, shown as flags on its card.
+/// panel, sent with it, shown as flags on its card. Also the panel's
+/// Confirm changes button, and Delete beside the link button.
 void main() {
   final today = DateUtils.dateOnly(DateTime.now());
   // Review screenshots (UI_REVIEW_CAPTURE=1 … --update-goldens).
@@ -258,6 +259,92 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('Confirm changes saves what’s typed and closes', (tester) async {
+    final calls = await pump(tester);
+    await openTask(tester, 1);
+    expect(find.byKey(const ValueKey('confirm-changes')), findsOneWidget);
+    await tester.enterText(
+      find.byKey(const ValueKey('detail-title')),
+      'Follow up the transcripts',
+    );
+    await tester.pump();
+    // Straight away: no wait for the pause in typing.
+    await tester.tap(find.byKey(const ValueKey('confirm-changes')));
+    await tester.pumpAndSettle();
+    expect(lastSave(calls)['description'], 'Follow up the transcripts');
+    expect(find.byKey(const ValueKey('task-detail')), findsNothing);
+    expect(find.text('Changes saved'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Confirm changes with no title stays open and says why', (
+    tester,
+  ) async {
+    await pump(tester);
+    await openTask(tester, 1);
+    await tester.enterText(find.byKey(const ValueKey('detail-title')), ' ');
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('confirm-changes')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('task-detail')), findsOneWidget);
+    expect(find.text('Give the task a title.'), findsOneWidget);
+  });
+
+  testWidgets('Delete sits beside the link button and asks first', (
+    tester,
+  ) async {
+    await pump(tester);
+    await openTask(tester, 1);
+    final delete = find.byKey(const ValueKey('delete-report'));
+    final link = find.byKey(const ValueKey('detail-copy-ref'));
+    expect(delete, findsOneWidget);
+    expect(
+      (tester.getCenter(delete).dy - tester.getCenter(link).dy).abs(),
+      lessThan(2),
+    );
+    await tester.tap(delete);
+    await tester.pumpAndSettle();
+    expect(find.text('Delete this task?'), findsOneWidget);
+    await shot('task-delete-ask');
+    await tester.tap(find.byKey(const ValueKey('keep-task')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('task-detail')), findsOneWidget);
+    await tester.tap(delete);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('confirm-delete-task')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('task-detail')), findsNothing);
+    // Deleted, with Undo offered (the board here is fixed sample data).
+    expect(find.byKey(const ValueKey('report-undo')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('The conversation is fetched again after a change, and '
+      'while it’s open', (tester) async {
+    final calls = await pump(tester);
+    int fetched() => calls.where((c) => c.$1 == 'report_history').length;
+    await openTask(tester, 1);
+    final first = fetched();
+    expect(first, greaterThan(0));
+    // A change from the side: the conversation follows shortly after.
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('detail-country-canada')),
+    );
+    await tester.tap(find.byKey(const ValueKey('detail-country-canada')));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 1));
+    expect(fetched(), first + 1);
+    // Someone else's change: picked up while it stays open.
+    await tester.pump(const Duration(seconds: 16));
+    expect(fetched(), first + 2);
+  });
+
+  testWidgets('A task you only help on: no delete, no confirm', (tester) async {
+    await pump(tester);
+    await openTask(tester, 7);
+    expect(find.byKey(const ValueKey('delete-report')), findsNothing);
+  });
+
   testWidgets('Screens: phone and dark', (tester) async {
     await pump(tester, size: const Size(1170, 2532), ratio: 3);
     await shot('countries-phone-board');
@@ -276,6 +363,12 @@ void main() {
     await shot('countries-dark-board');
     await openTask(tester, 1);
     await shot('countries-dark-detail');
+    await tester.drag(
+      find.byKey(const ValueKey('detail-countries')),
+      const Offset(0, -600),
+    );
+    await tester.pumpAndSettle();
+    await shot('task-confirm-dark');
     await tester.binding.setSurfaceSize(null);
     tester.view.physicalSize = const Size(3000, 2000);
     tester.view.devicePixelRatio = 2;
