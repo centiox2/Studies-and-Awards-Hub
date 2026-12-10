@@ -957,7 +957,23 @@ class ApplicationActivity {
     DateTime today, {
     ApplicationChange? change,
   }) {
+    // Worked out once per application, day and last change (Quick view
+    // asks for every application in progress each time it's built).
     final t = _d(today);
+    final kept = _kept[a];
+    if (kept != null && kept.$1 == t && kept.$2 == change?.at) return kept.$3;
+    final found = _of(a, t, change);
+    _kept[a] = (t, change?.at, found);
+    return found;
+  }
+
+  static final _kept = Expando<(DateTime, DateTime?, ApplicationActivity?)>();
+
+  static ApplicationActivity? _of(
+    Application a,
+    DateTime t,
+    ApplicationChange? change,
+  ) {
     // The newest so far; its words are only put together for the winner
     // (this runs for every application on each Applications visit).
     DateTime? best;
