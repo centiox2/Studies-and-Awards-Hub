@@ -68,6 +68,9 @@ class _TaskFilesState extends ConsumerState<TaskFiles> {
   @override
   void initState() {
     super.initState();
+    // The ones from last time at once; newer ones replace them.
+    final id = widget.task.id;
+    if (id != null) _files = ref.read(dailyReportsProvider).cachedFiles(id);
     _load();
   }
 
@@ -80,7 +83,7 @@ class _TaskFilesState extends ConsumerState<TaskFiles> {
     } on CloudException catch (e) {
       if (!mounted) return;
       setState(() {
-        _files = const [];
+        _files ??= const [];
         if (e.code == 'needs_update') {
           _unavailable = true;
         } else {
@@ -90,7 +93,7 @@ class _TaskFilesState extends ConsumerState<TaskFiles> {
     } catch (_) {
       if (mounted) {
         setState(() {
-          _files = const [];
+          _files ??= const [];
           _offline = true;
         });
       }

@@ -214,7 +214,7 @@ class _ReportInsightsState extends ConsumerState<ReportInsights> {
         'insights-sent',
         'Reports sent',
         '${days.sent}',
-        'Daily reports this $span${current ? ' so far' : ''}',
+        'Reports this $span${current ? ' so far' : ''}',
       ),
       (
         'insights-on-time',
@@ -238,7 +238,7 @@ class _ReportInsightsState extends ConsumerState<ReportInsights> {
         'insights-missed',
         'Missed days',
         '${days.missed}',
-        'A working day with no report',
+        'A task was due and wasn’t sent that day',
       ),
     ];
 
@@ -655,6 +655,7 @@ class _DayDetail extends StatelessWidget {
       DayState.late,
       DayState.sent,
       DayState.off,
+      DayState.none,
     ];
     return _Panel(
       title: DateFormat('EEEE d MMMM').format(day),
@@ -728,7 +729,7 @@ class _DepartmentBars extends StatelessWidget {
       final was = byDept[name] ?? (onTime: 0, expected: 0);
       final onTime = p.days.where((d) => d.state == DayState.sent).length;
       final expected = p.days
-          .where((d) => d.state != DayState.off && d.state != DayState.notYet)
+          .where((d) => d.state.expected && d.state != DayState.notYet)
           .length;
       byDept[name] = (
         onTime: was.onTime + onTime,

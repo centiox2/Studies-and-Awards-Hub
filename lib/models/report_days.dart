@@ -15,13 +15,20 @@ enum DayState {
   off('off', 'Day off'),
 
   /// Today, nothing sent yet.
-  notYet('not_yet', 'Not yet');
+  notYet('not_yet', 'Not yet'),
+
+  /// Nothing was due that day and nothing was sent: nothing to miss.
+  none('none', 'No task');
 
   const DayState(this.code, this.label);
   final String code;
   final String label;
 
   bool get reported => this == sent || this == late;
+
+  /// A day a report was expected: not a day off, and something was due
+  /// (or sent).
+  bool get expected => this != off && this != none;
 
   static DayState of(String? code) =>
       values.where((v) => v.code == code).firstOrNull ?? missed;
@@ -54,8 +61,9 @@ class PersonDays {
   TeamReportDay? on(DateTime day) =>
       days.where((d) => d.day == day).firstOrNull;
 
-  /// Working days they could report on (not off), up to [today].
-  int get expected => days.where((d) => d.state != DayState.off).length;
+  /// Working days a report was expected (not off, something due), up to
+  /// [today].
+  int get expected => days.where((d) => d.state.expected).length;
   int get reported => days.where((d) => d.state.reported).length;
 }
 
@@ -116,7 +124,7 @@ class ReportDays {
 
   /// "16 of 17": who reported on [day] out of those expected.
   ({int reported, int expected}) countOn(DateTime day) {
-    final s = statesOn(day).where((x) => x != DayState.off).toList();
+    final s = statesOn(day).where((x) => x.expected).toList();
     return (reported: s.where((x) => x.reported).length, expected: s.length);
   }
 
