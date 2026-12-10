@@ -68,6 +68,18 @@ void main() {
     }
   }
 
+  /// The app now on screen (one at a time).
+  ProviderContainer? live;
+
+  /// Takes the app off the screen and stops its timers.
+  Future<void> closeApp(WidgetTester tester) async {
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump();
+    live?.dispose();
+    live = null;
+    await tester.pump(const Duration(minutes: 11));
+  }
+
   /// The app signed in as the admin, on Settings › People: Joy has the
   /// Operations manager role, Collins has none.
   Future<FakeCloud> pumpApp(
@@ -94,7 +106,7 @@ void main() {
         accountsEnabledProvider.overrideWithValue(true),
       ],
     );
-    addTearDown(container.dispose);
+    live = container;
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
@@ -241,8 +253,10 @@ void main() {
     );
     final setupErrors = [...errors];
     errors.clear();
+    await closeApp(tester);
 
-    final count = labels.length < max ? labels.length : max;
+    final limit = int.tryParse(Platform.environment['SWEEP_MAX'] ?? '') ?? max;
+    final count = labels.length < limit ? labels.length : limit;
     for (var i = 0; i < count; i++) {
       final r = _Result(labels[i]);
       results.add(r);
@@ -281,8 +295,7 @@ void main() {
         );
       } catch (_) {}
       // Close whatever opened (dialogs, menus, panels), for the next.
-      await tester.pumpWidget(const SizedBox());
-      await tester.pump();
+      await closeApp(tester);
     }
 
     final report = StringBuffer()
