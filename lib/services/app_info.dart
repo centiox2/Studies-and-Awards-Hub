@@ -7,7 +7,7 @@ import 'package:flutter/foundation.dart'
 /// pubspec.yaml (a test checks), so Settings, the "What's new" window and
 /// the installers all say the same.
 abstract final class AppInfo {
-  static const version = '3.12.0';
+  static const version = '3.12.1';
 
   /// Show "What's new" after an update (the real app only; tests leave it
   /// off so it never covers the screen under test).
@@ -39,6 +39,13 @@ abstract final class AppInfo {
 
   /// Newest first.
   static const releases = <Release>[
+    Release('3.12.1', 'December 2026', [
+      'Task panel: Confirm changes saves what you’ve typed and closes the panel. Delete moved up beside the copy-link button and asks first.',
+      'The conversation on a task now shows changes as they’re made (and other people’s within seconds), without waiting for someone to comment.',
+      'In the task panel, Students sits under Due and Repeats moved down where Students was.',
+      'Edit user: the first field’s label is no longer cut off, and the page note says “level” to match the role editor.',
+      'Crash reports say more about what went wrong (types and where, never what was typed), so problems can be fixed faster.',
+    ]),
     Release('3.12.0', 'December 2026', [
       'Daily reports: tasks can say which countries they’re about (Australia, Germany, New Zealand, the UK, Canada or Ireland). Pick them from the Countries menu beside Helpers when adding a task, or in the task’s panel.',
       'Each task’s flags show on its card on the board; point at them for the names.',
