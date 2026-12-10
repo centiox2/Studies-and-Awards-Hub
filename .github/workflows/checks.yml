@@ -97,7 +97,7 @@ jobs:
       # contact the live database or Gemini.
       - name: SQL tests
         run: |
-          for test in ai_summary_sql_test manual_ai_summary_sql_test security_audit_sql_test news_sql_test; do
+          for test in ai_summary_sql_test manual_ai_summary_sql_test security_audit_sql_test news_sql_test account_roles_sql_test; do
             echo "::group::$test"
             deno run --node-modules-dir=none --no-lock -A "tool/$test.mjs"
             echo "::endgroup::"
