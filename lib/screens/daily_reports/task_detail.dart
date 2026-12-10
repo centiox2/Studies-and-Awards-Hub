@@ -9,6 +9,7 @@ import '../../design/app_theme.dart';
 import '../../services/app_links.dart';
 import '../../services/daily_reports_service.dart';
 import '../../services/edit_queue.dart';
+import '../../state/app_visibility.dart';
 import '../../state/app_state.dart';
 import 'checklist.dart';
 import 'people_field.dart';
@@ -141,13 +142,19 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
   bool _busy = false;
   bool _changed = false;
   ReportStatus? _blocking;
-  bool _confirmRemove = false;
   bool _returning = false;
   bool _editingDetails = false;
   String? _error;
   String? _returnError;
   _Saving _saving = _Saving.idle;
   Timer? _typing;
+
+  /// The conversation (comments and the changes made) is fetched again
+  /// shortly after each save, and every [feedEvery] while it's open, so
+  /// changes show without waiting for someone to comment.
+  Timer? _feedSoon;
+  Timer? _feedLive;
+  static const feedEvery = Duration(seconds: 15);
 
   ReportsMeta get meta => widget.meta;
   DateTime get _today => meta.today;
@@ -195,11 +202,16 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
       c.addListener(_typed);
     }
     _load();
+    _feedLive = Timer.periodic(feedEvery, (_) {
+      if (mounted && ref.read(appVisibleProvider)) _refreshFeed();
+    });
   }
 
   @override
   void dispose() {
     _typing?.cancel();
+    _feedSoon?.cancel();
+    _feedLive?.cancel();
     for (final c in [_title, _details, _blocker, _comment, _returnNote]) {
       c.dispose();
     }
@@ -238,6 +250,33 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
         .catchError((_) {
           if (mounted) setState(() => _history = const []);
         });
+  }
+
+  /// Fetches the comments and changes again; on failure the ones shown
+  /// stay.
+  Future<void> _refreshFeed() async {
+    final id = _task.id;
+    if (id == null || !_task.isSaved || _task.pending) return;
+    final service = ref.read(dailyReportsProvider);
+    try {
+      final (comments, history) = await (
+        service.comments(id),
+        service.history(id),
+      ).wait;
+      if (!mounted || _task.id != id) return;
+      setState(() {
+        _comments = comments;
+        _history = history;
+      });
+    } catch (_) {
+      // Offline or a hiccup: try again next time.
+    }
+  }
+
+  /// Fetches the conversation again once a burst of saves is over.
+  void _feedAfterSave() {
+    _feedSoon?.cancel();
+    _feedSoon = Timer(const Duration(milliseconds: 600), _refreshFeed);
   }
 
   void _snack(String text) => reportSnack(ScaffoldMessenger.of(context), text);
@@ -309,6 +348,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
         _changed = true;
         _saving = _Saving.saved;
       });
+      _feedAfterSave();
       if (!quiet && outcome.task.pending) _snack(savedMessage(outcome.task));
       return true;
     } catch (e) {
@@ -355,6 +395,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
         _changed = true;
         _saving = _Saving.saved;
       });
+      _feedAfterSave();
     } catch (e) {
       if (!mounted || seq != _checklistSeq) return;
       setState(() {
@@ -572,6 +613,73 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
     final actions = TaskActions(context, ref);
     Navigator.of(context).pop(true);
     actions.delete(_task);
+  }
+
+  /// It can be deleted (or, given by you, cancelled) from here.
+  bool get _removable =>
+      _task.isSaved && (_rights.delete || _rights.cancel) && !_returning;
+
+  String get _removeWord => _rights.cancel ? 'Cancel task' : 'Delete task';
+
+  /// Asks first, then deletes (or cancels) it.
+  Future<void> _askRemove() async {
+    final c = Clarity.of(Theme.of(context));
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (context) => ReportTheme(
+        child: AlertDialog(
+          key: const ValueKey('delete-task-dialog'),
+          title: Text(
+            _rights.cancel ? 'Cancel this task?' : 'Delete this task?',
+          ),
+          content: SizedBox(
+            width: 360,
+            child: Text(
+              _rights.cancel
+                  ? '$_doer is told, and its history is kept.'
+                  : '“${_task.description}” goes from everyone’s board. '
+                        'You can undo it straight after.',
+            ),
+          ),
+          actions: [
+            TextButton(
+              key: const ValueKey('keep-task'),
+              onPressed: () => Navigator.of(context).pop(false),
+              child: const Text('Keep it'),
+            ),
+            TextButton(
+              key: const ValueKey('confirm-delete-task'),
+              style: TextButton.styleFrom(foregroundColor: c.negativeFg),
+              onPressed: () => Navigator.of(context).pop(true),
+              child: Text(_removeWord),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (yes == true && mounted) _remove();
+  }
+
+  /// Saves what's still being typed, then closes; stays open (saying why)
+  /// if it can't be saved.
+  Future<void> _confirmChanges() async {
+    _typing?.cancel();
+    if (_rights.editContent && _typedChanges) {
+      if (_title.text.trim().isEmpty) {
+        setState(() => _error = 'Give the task a title.');
+        return;
+      }
+      if (!await _save(_edited(), quiet: true)) return;
+    } else if (_saving == _Saving.failed) {
+      return;
+    }
+    if (!mounted) return;
+    _snack(
+      _task.pending || _waiting.isNotEmpty
+          ? savedMessage(_task)
+          : 'Changes saved',
+    );
+    Navigator.of(context).pop(_changed);
   }
 
   Future<void> _sendComment() async {
@@ -1015,6 +1123,17 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
                   child: Text('Copy task number (${t.ref})'),
                 ),
               ],
+            ),
+          if (_removable)
+            IconButton(
+              key: const ValueKey('delete-report'),
+              tooltip: _removeWord,
+              onPressed: _busy ? null : _askRemove,
+              icon: Icon(
+                Icons.delete_outline_rounded,
+                size: 19,
+                color: c.negativeFg,
+              ),
             ),
           if (!widget.page)
             IconButton(
@@ -1770,6 +1889,17 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
                   )
                 : null,
           ),
+        _fieldLabel(theme, c, 'Students', locked: !r.editContent),
+        StudentRefsField(
+          key: const ValueKey('detail-students'),
+          refs: _refs,
+          enabled: r.editContent && !_busy,
+          keyPrefix: 'detail-student',
+          onChanged: (refs) {
+            setState(() => _refs = refs);
+            _set((x) => x.copyWith(reference: refs.text));
+          },
+        ),
         _fieldLabel(theme, c, 'Urgency', locked: !r.changeUrgency),
         if (r.changeUrgency)
           AppSelect<TaskUrgency>(
@@ -1873,17 +2003,33 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
                     dark: t.reviewerId == meta.myId,
                   ),
           ),
-        _fieldLabel(theme, c, 'Students', locked: !r.editContent),
-        StudentRefsField(
-          key: const ValueKey('detail-students'),
-          refs: _refs,
-          enabled: r.editContent && !_busy,
-          keyPrefix: 'detail-student',
-          onChanged: (refs) {
-            setState(() => _refs = refs);
-            _set((x) => x.copyWith(reference: refs.text));
-          },
-        ),
+        if (r.changeDue) ...[
+          _fieldLabel(theme, c, 'Repeats'),
+          AppSelect<TaskRepeat?>(
+            key: const ValueKey('detail-repeat'),
+            value: _task.repeat,
+            isExpanded: true,
+            decoration: const InputDecoration(isDense: true),
+            items: [
+              const DropdownMenuItem<TaskRepeat?>(
+                value: null,
+                child: Text('Doesn’t repeat'),
+              ),
+              for (final rep in TaskRepeat.values)
+                DropdownMenuItem<TaskRepeat?>(
+                  value: rep,
+                  child: Text(rep.label),
+                ),
+            ],
+            onChanged: _busy
+                ? null
+                : (rep) {
+                    if (rep != _task.repeat) {
+                      _set((x) => x.copyWith(repeat: rep));
+                    }
+                  },
+          ),
+        ],
         ..._countsField(theme, c),
       ],
     );
@@ -2236,26 +2382,6 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
             'Overdue since ${_day.format(t.dueDate!)}',
             style: theme.textTheme.bodySmall?.copyWith(color: c.negativeFg),
           ),
-        const SizedBox(height: 6),
-        AppSelect<TaskRepeat?>(
-          key: const ValueKey('detail-repeat'),
-          value: t.repeat,
-          isExpanded: true,
-          decoration: const InputDecoration(isDense: true),
-          items: [
-            const DropdownMenuItem<TaskRepeat?>(
-              value: null,
-              child: Text('Doesn’t repeat'),
-            ),
-            for (final rep in TaskRepeat.values)
-              DropdownMenuItem<TaskRepeat?>(value: rep, child: Text(rep.label)),
-          ],
-          onChanged: _busy
-              ? null
-              : (rep) {
-                  if (rep != t.repeat) _set((x) => x.copyWith(repeat: rep));
-                },
-        ),
       ],
     );
   }
@@ -2604,55 +2730,17 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
         );
       }
     }
-    final removable = t.isSaved && (r.delete || r.cancel);
-    final removeWord = r.cancel ? 'Cancel task' : 'Delete task';
+    // Changes save as they're made; this says so and closes.
     Widget? remove;
-    if (removable && !_returning) {
-      remove = _confirmRemove
-          ? Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  r.cancel
-                      ? 'Cancel this task? $_doer is told, and its history '
-                            'is kept.'
-                      : 'Delete this task?',
-                  style: theme.textTheme.bodySmall,
-                ),
-                OverflowBar(
-                  alignment: MainAxisAlignment.spaceBetween,
-                  overflowAlignment: OverflowBarAlignment.end,
-                  children: [
-                    TextButton(
-                      onPressed: () => setState(() => _confirmRemove = false),
-                      child: const Text('Keep it'),
-                    ),
-                    TextButton(
-                      key: const ValueKey('confirm-delete-task'),
-                      style: TextButton.styleFrom(
-                        foregroundColor: c.negativeFg,
-                      ),
-                      onPressed: _remove,
-                      child: Text(removeWord),
-                    ),
-                  ],
-                ),
-              ],
-            )
-          : Align(
-              alignment: Alignment.center,
-              child: TextButton(
-                key: const ValueKey('delete-report'),
-                style: TextButton.styleFrom(
-                  foregroundColor: c.negativeFg,
-                  padding: const EdgeInsets.symmetric(horizontal: 4),
-                ),
-                onPressed: _busy
-                    ? null
-                    : () => setState(() => _confirmRemove = true),
-                child: Text(removeWord),
-              ),
-            );
+    if (r.editsAnything && t.isSaved && !_returning) {
+      remove = OutlinedButton.icon(
+        key: const ValueKey('confirm-changes'),
+        style: quietOutline(theme)
+            .copyWith(minimumSize: WidgetStatePropertyAll(full)),
+        onPressed: _busy || _saving == _Saving.saving ? null : _confirmChanges,
+        icon: const Icon(Icons.check_rounded, size: 18),
+        label: const Text('Confirm changes'),
+      );
     }
     if (main == null && extra.isEmpty && remove == null) return null;
     return Column(

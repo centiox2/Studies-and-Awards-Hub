@@ -312,15 +312,19 @@ void main() {
     );
   });
 
-  testWidgets('Task panel: the link and close buttons at the right edge; '
+  testWidgets('Task panel: the link, delete and close buttons at the right '
+      'edge; '
       'giving it away is a separate, confirmed step', (tester) async {
     final calls = await pump(tester);
     await openTask(tester, 1);
     final panel = tester.getRect(find.byKey(const ValueKey('task-detail')));
     final close = tester.getRect(find.byKey(const ValueKey('detail-close')));
     final link = tester.getRect(find.byKey(const ValueKey('detail-copy-ref')));
+    final delete = tester.getRect(find.byKey(const ValueKey('delete-report')));
     expect(panel.right - close.right, lessThan(30));
-    expect(close.left - link.right, lessThan(16));
+    // Link, delete, close: side by side.
+    expect(delete.left - link.right, lessThan(16));
+    expect(close.left - delete.right, lessThan(16));
     // "Done by" can't be changed by accident.
     expect(find.byKey(const ValueKey('detail-owner')), findsOneWidget);
     await tester.ensureVisible(find.byKey(const ValueKey('detail-give')));
