@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../config/cloud_config.dart';
+import '../models/account_role.dart';
 import '../repositories/auth_repository.dart' show PreparedHash;
 import '../services/app_diagnostic_log.dart';
 import '../services/app_info.dart';
@@ -810,6 +811,55 @@ class CloudSyncController extends Notifier<CloudSyncState> {
         await callAsUser('admin_set_user_cards', {
           'p_user_id': userId,
           'p_cards': cards.toList(),
+        }) as Map,
+      ),
+    );
+    ref.read(currentUserProvider.notifier).update(saved);
+    return saved;
+  }
+
+  /// Admin: the named roles (Settings › Users › Roles), by name.
+  Future<List<AccountRole>> listRoles() async => [
+    for (final r in (await callAsUser('admin_list_roles') as List? ?? const []))
+      AccountRole.fromJson(Map<String, Object?>.from(r as Map)),
+  ];
+
+  /// Admin: adds a role (no [id]) or changes one, and with it everyone who
+  /// has it (anyone whose access level changes is signed out).
+  Future<AccountRole> saveRole({
+    int? id,
+    required String name,
+    required UserRole base,
+    required ReportAccess reportAccess,
+    required Set<String>? pages,
+    required Set<String> cards,
+  }) async => AccountRole.fromJson(
+    Map<String, Object?>.from(
+      await callAsUser('admin_save_role', {
+        'p_role': {
+          'id': ?id,
+          'name': name.trim(),
+          'base_role': base.serverName,
+          'report_access': reportAccess.code,
+          'pages': pages?.toList(),
+          'cards': cards.toList(),
+        },
+      }) as Map,
+    ),
+  );
+
+  /// Admin: deletes a role; its people keep the settings it gave them.
+  Future<void> deleteRole(int id) =>
+      callAsUser('admin_delete_role', {'p_role_id': id});
+
+  /// Admin: gives account [userId] role [roleId] with its settings, or
+  /// takes the role away (null) leaving the settings as they are.
+  Future<AppUser> setUserRole(int userId, int? roleId) async {
+    final saved = AppUser.fromJson(
+      Map<String, Object?>.from(
+        await callAsUser('admin_set_user_role', {
+          'p_user_id': userId,
+          'p_role_id': roleId,
         }) as Map,
       ),
     );
