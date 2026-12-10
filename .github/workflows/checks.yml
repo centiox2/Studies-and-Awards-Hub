@@ -42,6 +42,9 @@ jobs:
       - name: Analyze
         run: flutter analyze
 
+      - name: Code map is up to date
+        run: dart run tool/codemap.dart --check
+
   # The tests, split over four machines at once.
   tests:
     name: Flutter tests ${{ matrix.shard }}/4
