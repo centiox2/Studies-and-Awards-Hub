@@ -7,7 +7,7 @@ import 'package:flutter/foundation.dart'
 /// pubspec.yaml (a test checks), so Settings, the "What's new" window and
 /// the installers all say the same.
 abstract final class AppInfo {
-  static const version = '3.10.1';
+  static const version = '3.11.0';
 
   /// Show "What's new" after an update (the real app only; tests leave it
   /// off so it never covers the screen under test).
@@ -39,6 +39,11 @@ abstract final class AppInfo {
 
   /// Newest first.
   static const releases = <Release>[
+    Release('3.11.0', 'December 2026', [
+      'Roles: give someone a named role in one go. A role sets their access level, report access, pages and Overview cards. Three to start: Operations manager, Department head and Data entry.',
+      'Make your own roles, change them or delete them from Settings › Users › Roles. Changing a role changes everyone who has it; deleting one leaves its people’s settings as they are.',
+      'The Users list shows each person’s role by name.',
+    ]),
     Release('3.10.1', 'December 2026', [
       'Smoother: changing pages no longer fades the whole page in, and the weekly tracker’s faded future days draw much faster, so opening and scrolling the tracker stutters about half as much.',
       'The helpers and students lists open right against their field instead of floating over the task’s Status. The Assign menu matches the other name lists.',
