@@ -676,11 +676,48 @@ class _Grid extends StatelessWidget {
       child: LayoutBuilder(
         builder: (context, box) => box.maxWidth >= 860
             ? table
-            : SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: SizedBox(width: 860, child: table),
+            // Too narrow for the week (a tablet held upright): it scrolls
+            // sideways at a width where every time reads whole, scaled with
+            // the text size, rather than squeezing each to "15:…".
+            : _Sideways(
+                child: SizedBox(
+                  width: MediaQuery.textScalerOf(context).scale(1000),
+                  child: table,
+                ),
               ),
       ),
     );
   }
+}
+
+/// Scrolls sideways, with the bar showing so it's plain there's more.
+class _Sideways extends StatefulWidget {
+  const _Sideways({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_Sideways> createState() => _SidewaysState();
+}
+
+class _SidewaysState extends State<_Sideways> {
+  final _controller = ScrollController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Scrollbar(
+    controller: _controller,
+    thumbVisibility: true,
+    child: SingleChildScrollView(
+      controller: _controller,
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.only(bottom: 10),
+      child: widget.child,
+    ),
+  );
 }

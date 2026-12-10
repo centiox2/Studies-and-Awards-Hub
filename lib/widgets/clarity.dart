@@ -1,4 +1,7 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../design/app_theme.dart';
@@ -1190,24 +1193,141 @@ class UnderlineTabs<T> extends StatelessWidget {
               ],
             );
           }
-          return Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Expanded(
-                child: Align(alignment: Alignment.centerLeft, child: row),
-              ),
-              if (trailing != null) ...[
-                const SizedBox(width: 12),
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: trailing,
-                ),
-              ],
-            ],
-          );
+          if (trailing == null) {
+            return Align(alignment: Alignment.centerLeft, child: row);
+          }
+          return _TabsWithTools(tabs: row, tools: trailing!);
         },
       ),
     );
+  }
+}
+
+enum _TabsSlot { tabs, tools }
+
+/// The tabs with their tools on the right, bottoms lined up. When both
+/// don't fit on one line (a tablet held upright), the tools go on a line of
+/// their own above, so every tab stays whole and against the rule.
+class _TabsWithTools
+    extends SlottedMultiChildRenderObjectWidget<_TabsSlot, RenderBox> {
+  const _TabsWithTools({required this.tabs, required this.tools});
+
+  final Widget tabs;
+  final Widget tools;
+
+  @override
+  Iterable<_TabsSlot> get slots => _TabsSlot.values;
+
+  @override
+  Widget childForSlot(_TabsSlot slot) => switch (slot) {
+    _TabsSlot.tabs => tabs,
+    _TabsSlot.tools => tools,
+  };
+
+  @override
+  _RenderTabsWithTools createRenderObject(BuildContext context) =>
+      _RenderTabsWithTools();
+}
+
+class _RenderTabsWithTools extends RenderBox
+    with SlottedContainerRenderObjectMixin<_TabsSlot, RenderBox> {
+  static const _gap = 12.0;
+  static const _below = 8.0;
+
+  RenderBox get _tabs => childForSlot(_TabsSlot.tabs)!;
+  RenderBox get _tools => childForSlot(_TabsSlot.tools)!;
+
+  Size _arrange(
+    BoxConstraints constraints,
+    ChildLayouter layout, {
+    void Function(Offset tabs, Offset tools)? place,
+  }) {
+    final width = constraints.maxWidth;
+    final tools = layout(_tools, BoxConstraints(maxWidth: width));
+    // The tabs' own width, laid out with all the room they want (a tab can
+    // hold a LayoutBuilder, which can't report intrinsic sizes).
+    final natural = layout(_tabs, const BoxConstraints()).width;
+    final fits = natural + _gap + tools.width <= width;
+    if (fits) {
+      final tabs = layout(
+        _tabs,
+        BoxConstraints(maxWidth: width - _gap - tools.width),
+      );
+      final height = math.max(tabs.height, tools.height + _below);
+      place?.call(
+        Offset(0, height - tabs.height),
+        Offset(width - tools.width, height - _below - tools.height),
+      );
+      return constraints.constrain(Size(width, height));
+    }
+    final tabs = layout(_tabs, BoxConstraints(maxWidth: width));
+    final top = tools.height + _below;
+    place?.call(Offset(0, top), Offset(width - tools.width, 0));
+    return constraints.constrain(Size(width, top + tabs.height));
+  }
+
+  @override
+  void performLayout() {
+    size = _arrange(
+      constraints,
+      ChildLayoutHelper.layoutChild,
+      place: (tabs, tools) {
+        (_tabs.parentData! as BoxParentData).offset = tabs;
+        (_tools.parentData! as BoxParentData).offset = tools;
+      },
+    );
+  }
+
+  @override
+  Size computeDryLayout(BoxConstraints constraints) =>
+      _arrange(constraints, ChildLayoutHelper.dryLayoutChild);
+
+  @override
+  double computeMinIntrinsicWidth(double height) => math.max(
+    _tabs.getMinIntrinsicWidth(height),
+    _tools.getMinIntrinsicWidth(height),
+  );
+
+  @override
+  double computeMaxIntrinsicWidth(double height) =>
+      _tabs.getMaxIntrinsicWidth(height) +
+      _gap +
+      _tools.getMaxIntrinsicWidth(height);
+
+  @override
+  double computeMinIntrinsicHeight(double width) =>
+      _tabs.getMinIntrinsicHeight(width) +
+      _below +
+      _tools.getMinIntrinsicHeight(width);
+
+  @override
+  double computeMaxIntrinsicHeight(double width) =>
+      _tabs.getMaxIntrinsicHeight(width) +
+      _below +
+      _tools.getMaxIntrinsicHeight(width);
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    for (final child in [_tabs, _tools]) {
+      context.paintChild(
+        child,
+        offset + (child.parentData! as BoxParentData).offset,
+      );
+    }
+  }
+
+  @override
+  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) {
+    for (final child in [_tools, _tabs]) {
+      final at = (child.parentData! as BoxParentData).offset;
+      final hit = result.addWithPaintOffset(
+        offset: at,
+        position: position,
+        hitTest: (result, local) => child.hitTest(result, position: local),
+      );
+      if (hit) return true;
+    }
+    return false;
   }
 }
 

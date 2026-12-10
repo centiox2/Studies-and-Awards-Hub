@@ -329,8 +329,40 @@ class _WeekViewState extends State<WeekView> {
                 ],
               ],
             );
+            // Too narrow for one line of days (a tablet held upright): the
+            // days go on rows of as many as fit, so none is cut off.
+            final perRow = ((box.maxWidth + 10) / (minColumn + 10)).floor();
+            Widget rows() => Column(
+              key: const ValueKey('week-rows'),
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (var r = 0; r < columns.length; r += perRow) ...[
+                  if (r > 0) const SizedBox(height: 10),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      for (var i = r; i < r + perRow; i++) ...[
+                        if (i > r) const SizedBox(width: 10),
+                        Expanded(
+                          child: i < columns.length
+                              ? ConstrainedBox(
+                                  constraints: const BoxConstraints(
+                                    minHeight: 260,
+                                  ),
+                                  child: columns[i],
+                                )
+                              : const SizedBox.shrink(),
+                        ),
+                      ],
+                    ],
+                  ),
+                ],
+              ],
+            );
             final grid = fits
                 ? row
+                : perRow >= 2
+                ? rows()
                 : SingleChildScrollView(
                     scrollDirection: Axis.horizontal,
                     child: row,

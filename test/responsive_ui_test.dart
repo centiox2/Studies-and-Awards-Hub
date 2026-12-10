@@ -78,6 +78,7 @@ void main() {
     (AppTab.settings, 'settings-help', ['Help']),
     (AppTab.dailyReports, 'daily-board', []),
     (AppTab.dailyReports, 'daily-board-view', ['Board']),
+    (AppTab.dailyReports, 'daily-week-view', ['Board', 'Week']),
     (AppTab.dailyReports, 'daily-team-board', ['Team']),
     (AppTab.dailyReports, 'daily-team-tasks', ['Team', 'Tasks']),
     (AppTab.dailyReports, 'daily-reporting', ['Insights']),
@@ -106,6 +107,9 @@ void main() {
     ('tablet', const Size(820, 1180), 1.0),
     // A tablet with a bigger text size (as some Android tablets come).
     ('tablet-large-text', const Size(820, 1180), 1.3),
+    // An Android tablet held upright (Galaxy Tab S10 FE: 1440 px across at
+    // 2× is 720), with Samsung's slightly bigger text, in the dark.
+    ('tablet-portrait-dark', const Size(720, 1152), 1.15),
     ('phone', const Size(390, 844), 1.0),
     ('small', const Size(360, 740), 1.0),
     ('large-text', const Size(390, 844), 1.3),
