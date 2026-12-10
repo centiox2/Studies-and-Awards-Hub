@@ -535,7 +535,15 @@ class _AboutSectionState extends ConsumerState<AboutSection> {
       if (e.who.isNotEmpty) e.who,
     ].join(' · '),
     if (e.stack.trim().isNotEmpty) e.stack.trimRight(),
+    if (e.context.trim().isNotEmpty) ...['', 'What led to it:', e.context],
   ].join('\n');
+
+  /// Crash, or a fault someone was shown as a message.
+  static String _kind(ErrorReport e) => switch (e.source) {
+    'handled' => 'Shown as a message',
+    '' => '',
+    _ => 'Crash',
+  };
 
   Future<void> _copy(String text, String what) async {
     await Clipboard.setData(ClipboardData(text: text));
@@ -723,6 +731,7 @@ class _AboutSectionState extends ConsumerState<AboutSection> {
                                       Text(
                                         [
                                           _when(e.lastSeen),
+                                          if (_kind(e).isNotEmpty) _kind(e),
                                           if (e.version.isNotEmpty)
                                             'v${e.version}',
                                           if (e.platform.isNotEmpty) e.platform,
@@ -755,14 +764,17 @@ class _AboutSectionState extends ConsumerState<AboutSection> {
                           duration: Motion.of(context, Motion.fast),
                           curve: Motion.curve,
                           alignment: Alignment.topCenter,
-                          child: _open != i || e.stack.trim().isEmpty
+                          child:
+                              _open != i ||
+                                  (e.stack.trim().isEmpty &&
+                                      e.context.trim().isEmpty)
                               ? const SizedBox(width: double.infinity)
                               : Container(
                                   key: ValueKey('problem-details-$i'),
                                   margin: const EdgeInsets.only(bottom: 10),
                                   padding: const EdgeInsets.all(12),
                                   constraints: const BoxConstraints(
-                                    maxHeight: 260,
+                                    maxHeight: 360,
                                   ),
                                   decoration: BoxDecoration(
                                     color: theme
@@ -775,7 +787,15 @@ class _AboutSectionState extends ConsumerState<AboutSection> {
                                   ),
                                   child: SingleChildScrollView(
                                     child: SelectableText(
-                                      e.stack.trimRight(),
+                                      [
+                                        if (e.stack.trim().isNotEmpty)
+                                          e.stack.trimRight(),
+                                        if (e.context.trim().isNotEmpty) ...[
+                                          if (e.stack.trim().isNotEmpty) '',
+                                          'What led to it:',
+                                          e.context.trimRight(),
+                                        ],
+                                      ].join('\n'),
                                       style: theme.textTheme.bodySmall
                                           ?.copyWith(
                                             fontFamily: 'monospace',

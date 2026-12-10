@@ -13,22 +13,35 @@ import '../../widgets/app_select.dart';
 
 enum _LogFilter {
   all('All events'),
+  problems('Problems & warnings'),
+  actions('Taps & screens'),
   app('App'),
   storage('Storage'),
   cloud('Cloud'),
-  errors('Errors');
+  errors('Errors only');
 
   const _LogFilter(this.label);
   final String label;
 
   bool includes(DiagnosticEntry entry) => switch (this) {
     all => true,
+    problems => entry.event.problem,
+    actions => const {
+      DiagnosticEvent.tapped,
+      DiagnosticEvent.routeOpened,
+      DiagnosticEvent.routeClosed,
+      DiagnosticEvent.pageOpened,
+      DiagnosticEvent.settingsOpened,
+    }.contains(entry.event),
     app => entry.event.area == DiagnosticArea.app,
     storage => entry.event.area == DiagnosticArea.storage,
     cloud => entry.event.area == DiagnosticArea.cloud,
     errors => entry.event.error,
   };
 }
+
+/// How a log line is coloured.
+enum _Tone { plain, warning, error }
 
 class _ServerEvent {
   const _ServerEvent(this.text, this.error);
@@ -104,6 +117,9 @@ class _DiagnosticsSectionState extends ConsumerState<DiagnosticsSection> {
   _LogFilter _filter = _LogFilter.all;
   bool _server = false;
 
+  /// Words to look for in the device log (an event, a key, a request).
+  String _search = '';
+
   Future<void> _copy(String text) async {
     String message;
     try {
@@ -155,9 +171,18 @@ class _DiagnosticsSectionState extends ConsumerState<DiagnosticsSection> {
               ValueListenableBuilder(
                 valueListenable: AppDiagnosticLog.revision,
                 builder: (context, _, child) {
+                  final words = _search.trim().toLowerCase();
                   final entries = AppDiagnosticLog.recent
                       .where(_filter.includes)
+                      .where(
+                        (e) =>
+                            words.isEmpty ||
+                            e.asText.toLowerCase().contains(words),
+                      )
                       .toList();
+                  final problems = AppDiagnosticLog.recent
+                      .where((e) => e.event.problem)
+                      .length;
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     spacing: 12,
@@ -187,6 +212,18 @@ class _DiagnosticsSectionState extends ConsumerState<DiagnosticsSection> {
                                   setState(() => _filter = filter!),
                             ),
                           ),
+                          SizedBox(
+                            width: MediaQuery.textScalerOf(context).scale(220),
+                            child: TextField(
+                              key: const ValueKey('diagnostic-search'),
+                              decoration: const InputDecoration(
+                                isDense: true,
+                                prefixIcon: Icon(Icons.search, size: 18),
+                                hintText: 'Search the log',
+                              ),
+                              onChanged: (v) => setState(() => _search = v),
+                            ),
+                          ),
                           _copyButton(
                             entries.isEmpty
                                 ? null
@@ -195,9 +232,26 @@ class _DiagnosticsSectionState extends ConsumerState<DiagnosticsSection> {
                           ),
                         ],
                       ),
+                      Text(
+                        key: const ValueKey('diagnostic-summary'),
+                        [
+                          '${entries.length} shown',
+                          '$problems problem${problems == 1 ? '' : 's'} '
+                              'or warning${problems == 1 ? '' : 's'} kept',
+                          'session ${AppDiagnosticLog.session}',
+                        ].join(' · '),
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
                       _eventList([
                         for (final entry in entries)
-                          (entry.asText, entry.event.error),
+                          (
+                            entry.asText,
+                            entry.event.error
+                                ? _Tone.error
+                                : entry.event.warning
+                                ? _Tone.warning
+                                : _Tone.plain,
+                          ),
                       ], empty: 'No matching events have been recorded.'),
                     ],
                   );
@@ -249,7 +303,8 @@ class _DiagnosticsSectionState extends ConsumerState<DiagnosticsSection> {
           ),
         if (entries.isNotEmpty || (!state.isLoading && error == null))
           _eventList([
-            for (final entry in entries) (entry.text, entry.error),
+            for (final entry in entries)
+              (entry.text, entry.error ? _Tone.error : _Tone.plain),
           ], empty: 'No recent server jobs.'),
       ],
     );
@@ -262,7 +317,7 @@ class _DiagnosticsSectionState extends ConsumerState<DiagnosticsSection> {
     label: const Text('Copy log'),
   );
 
-  Widget _eventList(List<(String, bool)> rows, {required String empty}) {
+  Widget _eventList(List<(String, _Tone)> rows, {required String empty}) {
     if (rows.isEmpty) return Text(empty);
     final palette = context.clarity;
     final style = Theme.of(context).textTheme.bodySmall;
@@ -273,11 +328,15 @@ class _DiagnosticsSectionState extends ConsumerState<DiagnosticsSection> {
         itemCount: rows.length,
         separatorBuilder: (_, _) => const Divider(),
         itemBuilder: (context, index) {
-          final (text, error) = rows[index];
+          final (text, tone) = rows[index];
           return SelectableText(
             text,
             style: style?.copyWith(
-              color: error ? palette.negativeFg : palette.text,
+              color: switch (tone) {
+                _Tone.error => palette.negativeFg,
+                _Tone.warning => palette.warningFg,
+                _Tone.plain => palette.text,
+              },
             ),
           );
         },
