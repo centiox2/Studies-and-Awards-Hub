@@ -16,6 +16,8 @@ import 'design/app_theme.dart';
 import 'repositories/auth_repository.dart';
 import 'repositories/revenue_repository.dart';
 import 'services/app_diagnostic_log.dart';
+import 'services/diagnostic_trail.dart';
+import 'services/os_version.dart';
 import 'services/app_info.dart';
 import 'services/app_links.dart';
 import 'services/backup_crypto.dart';
@@ -46,8 +48,14 @@ Future<void> main() async {
   // an update.
   await AppDiagnosticLog.initialize();
   ErrorReporter.install();
+  // Taps, dialogs and stutter, so a problem comes with what led to it.
+  DiagnosticTrail.install();
+  ErrorReporter.osVersion = osVersion();
   WidgetsBinding.instance.addObserver(_DiagnosticLifecycle());
-  AppDiagnosticLog.record(DiagnosticEvent.startup, AppInfo.platform);
+  AppDiagnosticLog.record(
+    DiagnosticEvent.startup,
+    '${AppInfo.platform}.session_${AppDiagnosticLog.session}',
+  );
   AppDiagnosticLog.record(
     DiagnosticEvent.syncChanged,
     CloudConfig.active ? 'configured' : 'offline_build',
@@ -168,6 +176,7 @@ class _DiagnosticLifecycle extends WidgetsBindingObserver {
     if (state == AppLifecycleState.paused ||
         state == AppLifecycleState.hidden ||
         state == AppLifecycleState.detached) {
+      AppDiagnosticLog.flushRoutine();
       AppDiagnosticLog.flush();
     }
   }

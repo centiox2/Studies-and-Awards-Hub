@@ -50,7 +50,8 @@ void main() {
         contains('ms · needs_update · server code PGRST202'),
       );
       expect(AppDiagnosticLog.recent[1].asText, contains('request #1'));
-      expect(AppDiagnosticLog.recent[2].asText, contains('request #1'));
+      // One line per request (no separate "started" line).
+      expect(AppDiagnosticLog.recent[2].asText, isNot(contains('request #1')));
       await AppDiagnosticLog.flush();
       final prefs = await SharedPreferences.getInstance();
       final stored = prefs.getString('app_diagnostics_v1')!;

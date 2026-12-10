@@ -10,6 +10,7 @@ import 'screens/students/students_screen.dart';
 import 'screens/ai_summary/ai_summary_screen.dart';
 import 'screens/daily_reports/daily_reports_screen.dart';
 import 'screens/daily_reports/notifications_sheet.dart';
+import 'services/diagnostic_trail.dart';
 import 'services/home_widget.dart';
 import 'services/daily_reports_service.dart';
 import 'screens/dashboard/dashboard_screen.dart';
@@ -76,6 +77,8 @@ class ClientTrackerApp extends ConsumerWidget {
       // whole app with in-between colours on every frame, which made the
       // switch feel slow.
       themeAnimationDuration: Duration.zero,
+      // Dialogs, menus and pages opening and closing, in the diagnostic log.
+      navigatorObservers: [DiagnosticRouteObserver()],
       // Text size (Settings or the account menu), on top of the computer's.
       builder: (context, child) {
         // Tablets: everything big enough for a finger.
