@@ -7,7 +7,7 @@ import 'package:flutter/foundation.dart'
 /// pubspec.yaml (a test checks), so Settings, the "What's new" window and
 /// the installers all say the same.
 abstract final class AppInfo {
-  static const version = '3.12.1';
+  static const version = '3.13.0';
 
   /// Show "What's new" after an update (the real app only; tests leave it
   /// off so it never covers the screen under test).
@@ -39,6 +39,13 @@ abstract final class AppInfo {
 
   /// Newest first.
   static const releases = <Release>[
+    Release('3.13.0', 'December 2026', [
+      'A more detailed diagnostic log: it notes which buttons were pressed and which dialogs, menus and pages opened (by name only, never what’s on screen or typed), slow or failed requests, and stretches where the app stuttered.',
+      'Routine background checks are summed up every few minutes instead of filling the log.',
+      'Errors you’re shown are noted too, and unexpected ones are reported automatically so they can be fixed.',
+      'Settings › Problems shows whether something was a crash or an error message, plus what led to it: the page, window, system and the last steps taken.',
+      'Settings › Diagnostics has new filters (problems & warnings, taps & screens), a search box and a summary line.',
+    ]),
     Release('3.12.1', 'December 2026', [
       'Task panel: Confirm changes saves what you’ve typed and closes the panel. Delete moved up beside the copy-link button and asks first.',
       'The conversation on a task now shows changes as they’re made (and other people’s within seconds), without waiting for someone to comment.',
