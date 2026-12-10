@@ -1104,7 +1104,7 @@ class _UserDialogState extends ConsumerState<_UserDialog> {
         const SizedBox(height: 4),
         Text(
           _effectivePages == null
-              ? 'Every page the ${_role.label} role allows.'
+              ? 'Every page the ${_role.label} level allows.'
               : 'Only the pages ticked. The role still decides what can be '
                     'changed.',
           style: muted,
@@ -1133,6 +1133,8 @@ class _UserDialogState extends ConsumerState<_UserDialog> {
       content: SizedBox(
         width: 420,
         child: SingleChildScrollView(
+          // Room for the first field's floating label.
+          padding: const EdgeInsets.only(top: 8),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
