@@ -268,12 +268,59 @@ class DailyReportsService {
   }
 
   /// The files attached to task [reportId].
-  Future<List<ReportFile>> files(int reportId) async => [
-    for (final f
-        in (await _call('report_files', {'p_report': reportId}) as List? ??
-            const []))
-      ReportFile.fromJson(_map(f)),
-  ];
+  Future<List<ReportFile>> files(int reportId) async =>
+      _files[reportId] = _keep(reportId, [
+        for (final f
+            in (await _call('report_files', {'p_report': reportId}) as List? ??
+                const []))
+          ReportFile.fromJson(_map(f)),
+      ]);
+
+  // What a task's panel shows below its fields (its conversation, changes
+  // and files), kept from the last time they were fetched, so a panel
+  // opens with them at once and checks for newer ones in the background.
+  final _feed = <int, List<ReportComment>>{};
+  final _changes = <int, List<ReportChange>>{};
+  final _files = <int, List<ReportFile>>{};
+  final _recent = <int>[];
+  final _prefetching = <int>{};
+
+  /// The most tasks whose conversation, changes and files are kept.
+  static const keptFeeds = 60;
+
+  T _keep<T>(int id, T value) {
+    _recent
+      ..remove(id)
+      ..add(id);
+    while (_recent.length > keptFeeds) {
+      final old = _recent.removeAt(0);
+      _feed.remove(old);
+      _changes.remove(old);
+      _files.remove(old);
+    }
+    return value;
+  }
+
+  List<ReportComment>? cachedComments(int id) => _feed[id];
+  List<ReportChange>? cachedHistory(int id) => _changes[id];
+  List<ReportFile>? cachedFiles(int id) => _files[id];
+
+  /// Fetches a task's conversation, changes and files ahead of it being
+  /// opened (pointing at its card), unless they're kept already.
+  void prefetch(int id) {
+    if (_feed.containsKey(id) || !_prefetching.add(id)) return;
+    Future.wait<Object>([comments(id), history(id), files(id)])
+        .then<void>((_) {}, onError: (Object _) {})
+        .whenComplete(() => _prefetching.remove(id));
+  }
+
+  /// Forgets everything kept (signing out).
+  void clearKept() {
+    _feed.clear();
+    _changes.clear();
+    _files.clear();
+    _recent.clear();
+  }
 
   /// Attaches [bytes] as [name] to task [reportId].
   Future<ReportFile> addFile(
@@ -314,14 +361,17 @@ class DailyReportsService {
 
   Future<List<ReportChange>> history(int id) async {
     final rows = await _call('report_history', {'p_report': id});
-    return [
+    return _changes[id] = _keep(id, [
       for (final r in (rows as List? ?? const []))
         ReportChange.fromJson(_map(r)),
-    ];
+    ]);
   }
 
   Future<List<ReportComment>> comments(int reportId) async =>
-      _comments(await _call('report_comments', {'p_report': reportId}));
+      _feed[reportId] = _keep(
+        reportId,
+        _comments(await _call('report_comments', {'p_report': reportId})),
+      );
 
   /// Adds a comment; returns the task's whole timeline.
   Future<List<ReportComment>> addComment(int reportId, String body) async {
@@ -366,6 +416,22 @@ class DailyReportsService {
       await _call('report_ask_time', {
         'p_report': reportId,
         'p_until': dateKey(until),
+        'p_note': note.trim(),
+      }),
+    );
+    onChanged?.call();
+    return all;
+  }
+
+  /// Too late to take a task back: asks its reviewers to send it back (a
+  /// line in its conversation and a notification). Returns the timeline.
+  Future<List<ReportComment>> askTakeBack(
+    int reportId, {
+    String note = '',
+  }) async {
+    final all = _comments(
+      await _call('report_ask_take_back', {
+        'p_report': reportId,
         'p_note': note.trim(),
       }),
     );
@@ -455,12 +521,15 @@ class DailyReportsService {
       _call('admin_order_departments', {'p_ids': ids});
 }
 
-final dailyReportsProvider = Provider<DailyReportsService>(
-  (ref) => DailyReportsService(
+final dailyReportsProvider = Provider<DailyReportsService>((ref) {
+  final service = DailyReportsService(
     ref.read(cloudSyncProvider.notifier).callAsUser,
     onChanged: () => ref.read(reportsChangedProvider.notifier).bump(),
-  ),
-);
+  );
+  // Signing out or in: nothing kept from the last person's tasks.
+  ref.listen(sessionProvider, (_, _) => service.clearKept());
+  return service;
+});
 
 /// Goes up when tasks change, so the badge and lists check again.
 final reportsChangedProvider = NotifierProvider<ReportsChangedNotifier, int>(
@@ -647,7 +716,7 @@ class ReportNotificationsLoader {
 String describeReportError(Object e) {
   ErrorReporter.shown('daily_reports', e);
   if (e is! CloudException) {
-    return 'Couldn’t reach the online database. Daily reports need an '
+    return 'Couldn’t reach the online database. Tasks and reports need an '
         'internet connection — check it and try again.';
   }
   return switch (e.code) {
@@ -678,6 +747,9 @@ String describeReportError(Object e) {
       'You can tick steps and add your own; whoever gave you the task '
           'changes or removes theirs.',
     'ticks_by_doer' => 'The person doing the task ticks its steps.',
+    'take_back_expired' =>
+      'It was sent more than two hours ago, so it can’t be taken back. Ask '
+          'the reviewer to send it back instead.',
     'already_seen' =>
       'The reviewer has opened it, so it can’t be taken back now. Add a '
           'comment instead.',

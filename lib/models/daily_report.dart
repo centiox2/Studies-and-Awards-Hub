@@ -328,6 +328,7 @@ class ActivityReport {
     this.reviewerId,
     this.reviewerName = '',
     this.reviewerChosen = false,
+    this.moreReviewers = const [],
     this.reviewSeenAt,
     this.helpers = const [],
     this.countries = const [],
@@ -417,6 +418,20 @@ class ActivityReport {
   /// The reviewer was picked here (or set to nobody), so it's sent with
   /// the save; otherwise the online database keeps or chooses it.
   final bool reviewerChosen;
+
+  /// More reviewers after the first ([reviewerId]); any of them can
+  /// approve or return it.
+  final List<MentionPerson> moreReviewers;
+
+  /// Every reviewer's id, the first one first.
+  List<int> get reviewerIds => [
+    ?reviewerId,
+    for (final r in moreReviewers)
+      if (r.id != reviewerId) r.id,
+  ];
+
+  /// [me] is one of its reviewers.
+  bool isReviewer(int? me) => me != null && reviewerIds.contains(me);
 
   /// When the reviewer opened it after it was sent; from then it can't be
   /// taken back.
@@ -540,6 +555,7 @@ class ActivityReport {
     boardRank: (json['board_rank'] as num?)?.toInt(),
     reviewerId: (json['reviewer_id'] as num?)?.toInt(),
     reviewerName: json['reviewer_name'] as String? ?? '',
+    moreReviewers: _moreReviewers(json),
     reviewSeenAt: _date(json['review_seen_at'])?.toLocal(),
     helpers: [
       for (final h in (json['collaborators'] as List?) ?? const [])
@@ -550,6 +566,24 @@ class ActivityReport {
       for (final c in (json['countries'] as List?) ?? const []) '$c',
     ]),
   );
+
+  /// The reviewers after the first: named ones from the online database,
+  /// else the ids saved with the task here.
+  static List<MentionPerson> _moreReviewers(Map<String, Object?> json) {
+    final first = (json['reviewer_id'] as num?)?.toInt();
+    final named = json['reviewers'];
+    if (named is List) {
+      return [
+        for (final r in named)
+          if (r is Map && r['id'] is num && (r['id'] as num).toInt() != first)
+            MentionPerson.fromJson(r.cast<String, Object?>()),
+      ];
+    }
+    return [
+      for (final v in (json['more_reviewers'] as List?) ?? const [])
+        if (v is num && v.toInt() != first) MentionPerson(v.toInt(), '', ''),
+    ];
+  }
 
   /// "09:30" or "09:30:00" to minutes after midnight; null if empty or
   /// not a time.
@@ -607,6 +641,11 @@ class ActivityReport {
     'board_rank': ?boardRank,
     'reviewer_id': ?reviewerId,
     if (reviewerName.isNotEmpty) 'reviewer_name': reviewerName,
+    if (moreReviewers.isNotEmpty)
+      'reviewers': [
+        if (reviewerId != null) {'id': reviewerId, 'full_name': reviewerName},
+        for (final r in moreReviewers) r.toJson(),
+      ],
     'review_seen_at': ?reviewSeenAt?.toUtc().toIso8601String(),
     if (helpers.isNotEmpty)
       'collaborators': [for (final h in helpers) h.toJson()],
@@ -639,6 +678,7 @@ class ActivityReport {
     Object? boardRank = _unset,
     Object? reviewerId = _unset,
     String? reviewerName,
+    List<MentionPerson>? moreReviewers,
     List<MentionPerson>? helpers,
     List<String>? countries,
   }) => ActivityReport(
@@ -687,7 +727,13 @@ class ActivityReport {
         ? this.reviewerId
         : reviewerId as int?,
     reviewerName: reviewerName ?? this.reviewerName,
-    reviewerChosen: reviewerChosen || !identical(reviewerId, _unset),
+    reviewerChosen:
+        reviewerChosen ||
+        !identical(reviewerId, _unset) ||
+        moreReviewers != null,
+    moreReviewers: identical(reviewerId, _unset) || reviewerId != null
+        ? moreReviewers ?? this.moreReviewers
+        : const [],
     reviewSeenAt: reviewSeenAt,
     helpers: helpers ?? this.helpers,
     countries: countries == null ? this.countries : cleanCountries(countries),
@@ -716,6 +762,7 @@ class ActivityReport {
     'blocker': blocker.trim(),
     'urgency': urgency.code,
     if (reviewerChosen) 'reviewer_id': reviewerId,
+    if (reviewerChosen) 'reviewer_ids': reviewerIds,
     'due_date': dueDate == null ? null : dateKey(dueDate!),
     'due_time': dueDate == null || dueMinute == null
         ? null
@@ -1409,6 +1456,7 @@ class ReportFilter {
     this.assignedByMe = false,
     this.toReview = false,
     this.reviewedByMe = false,
+    this.oversee = false,
     this.search,
     this.limit,
   });
@@ -1429,6 +1477,10 @@ class ReportFilter {
   final bool toReview;
   final bool reviewedByMe;
 
+  /// Only others' tasks this person gave them or reviews (the team board
+  /// of someone who sees just their own work).
+  final bool oversee;
+
   /// Words in the title, details, people or department, or "#123".
   final String? search;
   final int? limit;
@@ -1446,6 +1498,7 @@ class ReportFilter {
     if (assignedByMe) 'assigned_by_me': true,
     if (toReview) 'to_review': true,
     if (reviewedByMe) 'reviewed_by_me': true,
+    if (oversee) 'oversee': true,
     if (search != null && search!.trim().isNotEmpty) 'search': search!.trim(),
     'limit': ?limit,
   };

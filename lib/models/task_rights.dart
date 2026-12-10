@@ -28,7 +28,7 @@ enum TaskRole {
     }
     if (t.assignedBy == me) return assigner;
     if (t.userId == me) return doer;
-    if (t.reviewerId == me) return reviewer;
+    if (t.isReviewer(me)) return reviewer;
     if (t.isHelper(me)) return helper;
     return viewer;
   }
@@ -139,14 +139,34 @@ class TaskRights {
   bool get review =>
       task.review == ReviewState.submitted &&
       task.userId != me &&
-      (task.reviewerId == me || (task.reviewerId == null && seesAll));
+      (task.isReviewer(me) || (task.reviewerId == null && seesAll));
 
-  /// The sender takes it back until the reviewer opens it.
-  bool get takeBack =>
+  /// How long after sending it can be taken back.
+  static const takeBackWindow = Duration(hours: 2);
+
+  /// When it can no longer be taken back (null: not sent).
+  DateTime? get takeBackUntil => task.submittedAt?.add(takeBackWindow);
+
+  /// The sender takes it back within [takeBackWindow] of sending it, until
+  /// the reviewer opens it.
+  bool takeBackAt(DateTime now) =>
       task.userId == me &&
       task.review == ReviewState.submitted &&
       task.reviewSeenAt == null &&
-      task.isSaved;
+      task.isSaved &&
+      (takeBackUntil == null || now.isBefore(takeBackUntil!));
+
+  bool get takeBack => takeBackAt(DateTime.now());
+
+  /// Too late to take it back: the sender asks the reviewers to send it
+  /// back instead.
+  bool askTakeBackAt(DateTime now) =>
+      task.userId == me &&
+      task.review == ReviewState.submitted &&
+      task.isSaved &&
+      !takeBackAt(now);
+
+  bool get askTakeBack => askTakeBackAt(DateTime.now());
 
   /// Approved stays approved; only its reviewer reopens it (returns it).
   bool get reopen =>

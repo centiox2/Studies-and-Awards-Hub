@@ -2,8 +2,10 @@ import '../../widgets/motion.dart';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../design/app_theme.dart';
+import '../../services/daily_reports_service.dart';
 import '../../state/app_state.dart';
 import 'report_style.dart';
 import 'report_ui.dart';
@@ -926,11 +928,16 @@ class _Column extends StatelessWidget {
         onSend: !team && canMove(t, BoardColumn.review)
             ? () => onMove(t, BoardColumn.review)
             : null,
+        // Only while it can still be taken back (two hours, unopened).
         onTakeBack:
             onTakeBack != null &&
                 !t.pending &&
                 t.isSaved &&
-                t.review == ReviewState.submitted
+                t.review == ReviewState.submitted &&
+                t.reviewSeenAt == null &&
+                (t.submittedAt == null ||
+                    DateTime.now().difference(t.submittedAt!) <
+                        TaskRights.takeBackWindow)
             ? () => onTakeBack!(t)
             : null,
         onApprove: reviewable && onApprove != null ? () => onApprove!(t) : null,
@@ -1277,6 +1284,18 @@ class _Card extends StatelessWidget {
       child: InkWell(
         key: ValueKey('board-card-${t.id}'),
         onTap: onTap,
+        // Pointing at it: its conversation and files are fetched now, so
+        // they're there when it opens.
+        onHover: t.isSaved && !t.pending
+            ? (on) {
+                if (on) {
+                  ProviderScope.containerOf(
+                    context,
+                    listen: false,
+                  ).read(dailyReportsProvider).prefetch(t.id!);
+                }
+              }
+            : null,
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 14, 14, 14),
           child: Column(
@@ -1586,6 +1605,10 @@ class _CardMenuState extends State<_CardMenu> {
   /// card (which would stay tinted as focused).
   final _button = FocusNode(debugLabel: 'card menu');
 
+  /// Opened with a click or tap (not the keyboard): once it closes the
+  /// button lets go of focus, so it doesn't stay highlighted.
+  bool _byPointer = false;
+
   @override
   void dispose() {
     _button.dispose();
@@ -1621,6 +1644,15 @@ class _CardMenuState extends State<_CardMenu> {
       // A click outside only closes the menu; it doesn't also open or
       // press what's under it.
       consumeOutsideTap: true,
+      onClose: () {
+        if (_byPointer) {
+          _byPointer = false;
+          // After the menu has handed focus back.
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) _button.unfocus();
+          });
+        }
+      },
       menuChildren: [
         MenuItemButton(
           key: ValueKey('board-open-${t.id}'),
@@ -1732,18 +1764,21 @@ class _CardMenuState extends State<_CardMenu> {
       ],
       builder: (context, controller, _) => SizedBox.square(
         dimension: 24,
-        child: IconButton(
-          key: ValueKey('board-menu-${t.id}'),
-          focusNode: _button,
-          tooltip: 'More',
-          padding: EdgeInsets.zero,
-          iconSize: 16,
-          style: IconButton.styleFrom(
-            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        child: Listener(
+          onPointerDown: (_) => _byPointer = true,
+          child: IconButton(
+            key: ValueKey('board-menu-${t.id}'),
+            focusNode: _button,
+            tooltip: 'More',
+            padding: EdgeInsets.zero,
+            iconSize: 16,
+            style: IconButton.styleFrom(
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+            onPressed: () =>
+                controller.isOpen ? controller.close() : controller.open(),
+            icon: const Icon(Icons.more_horiz),
           ),
-          onPressed: () =>
-              controller.isOpen ? controller.close() : controller.open(),
-          icon: const Icon(Icons.more_horiz),
         ),
       ),
     );

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -131,6 +132,27 @@ class _TaskDetail extends ConsumerStatefulWidget {
 class _TaskDetailState extends ConsumerState<_TaskDetail> {
   late ActivityReport _task = widget.task;
   late final _title = TextEditingController(text: _task.description);
+
+  TextStyle? _titleStyle(ThemeData theme) =>
+      theme.textTheme.headlineSmall?.copyWith(
+        fontWeight: FontWeight.w800,
+        fontSize: 26,
+        height: 1.2,
+        letterSpacing: -0.3,
+      );
+
+  /// The title is shown as text with a pencil; pressing the pencil makes
+  /// it a field (until it loses focus).
+  late bool _editingTitle = _task.description.trim().isEmpty;
+  late final FocusNode _titleFocus = FocusNode()
+    ..addListener(() {
+      if (!_titleFocus.hasFocus &&
+          _editingTitle &&
+          _title.text.trim().isNotEmpty &&
+          mounted) {
+        setState(() => _editingTitle = false);
+      }
+    });
   late final _details = MentionController(text: _task.details);
   late final _blocker = TextEditingController(text: _task.blocker);
   late Map<String, int> _counts = {..._task.outputs};
@@ -141,6 +163,10 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
   List<ReportChange>? _history;
   bool _busy = false;
   bool _changed = false;
+
+  /// The task itself was changed here (fields, pickers, steps): there's
+  /// something for Confirm changes to confirm.
+  bool _edits = false;
   ReportStatus? _blocking;
   bool _returning = false;
   bool _editingDetails = false;
@@ -182,15 +208,16 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
               ? meta.nameOf(_task.assignedBy)
               : _task.assignedByName,
         );
-  String get _reviewer => _task.reviewerId == null
-      ? 'Management'
-      : _task.reviewerId == meta.myId
-      ? 'You'
-      : _first(
-          _task.reviewerName.isEmpty
-              ? meta.nameOf(_task.reviewerId)
-              : _task.reviewerName,
-        );
+  String get _reviewer {
+    final all = _reviewers(_task);
+    if (all.isEmpty) return 'Management';
+    final names = [
+      for (final r in all) r.id == meta.myId ? 'You' : _first(r.fullName),
+    ];
+    return names.length == 1
+        ? names.single
+        : '${names.take(names.length - 1).join(', ')} or ${names.last}';
+  }
 
   /// Who it can be given to: everyone active but whoever has it now.
   List<MentionPerson> get _givable => meta.everyone(except: {?_task.userId});
@@ -212,6 +239,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
     _typing?.cancel();
     _feedSoon?.cancel();
     _feedLive?.cancel();
+    _titleFocus.dispose();
     for (final c in [_title, _details, _blocker, _comment, _returnNote]) {
       c.dispose();
     }
@@ -228,6 +256,15 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
       return;
     }
     final service = ref.read(dailyReportsProvider);
+    // Shown at once from the last time; newer ones replace them below.
+    final keptComments = service.cachedComments(id);
+    final keptHistory = service.cachedHistory(id);
+    if (keptComments != null || keptHistory != null) {
+      setState(() {
+        _comments ??= keptComments;
+        _history ??= keptHistory;
+      });
+    }
     // Given to you and opened for the first time: no longer new. The
     // reviewer opening it sent: it can't be taken back from then.
     if (_task.isNewFor(meta.myId) ||
@@ -240,7 +277,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
           if (mounted) setState(() => _comments = c);
         })
         .catchError((_) {
-          if (mounted) setState(() => _comments = const []);
+          if (mounted) setState(() => _comments ??= const []);
         });
     service
         .history(id)
@@ -248,7 +285,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
           if (mounted) setState(() => _history = h);
         })
         .catchError((_) {
-          if (mounted) setState(() => _history = const []);
+          if (mounted) setState(() => _history ??= const []);
         });
   }
 
@@ -304,6 +341,8 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
   /// What's typed here differs from what's saved.
   bool get _typedChanges =>
       _title.text.trim() != _task.description ||
+      // A count changed and not saved yet.
+      !mapEquals(_outputs, _task.outputs) ||
       _details.text != _task.details ||
       _reference != TaskRefs.parse(_task.reference).text;
 
@@ -346,6 +385,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
         _task = outcome.task;
         _counts = {...outcome.task.outputs};
         _changed = true;
+        _edits = true;
         _saving = _Saving.saved;
       });
       _feedAfterSave();
@@ -393,6 +433,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
         // Null: kept on this device until the connection is back.
         if (saved != null) _task = _task.copyWith(checklist: saved.checklist);
         _changed = true;
+        _edits = true;
         _saving = _Saving.saved;
       });
       _feedAfterSave();
@@ -529,6 +570,37 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
     final service = ref.read(dailyReportsProvider);
     if (await _run(() => service.withdraw(_task.id!))) {
       _snack('Taken back. It’s in Doing again.');
+    }
+  }
+
+  /// Too late to take it back: asks the reviewers to send it back.
+  Future<void> _askTakeBack() async {
+    final note = await showDialog<String>(
+      context: context,
+      builder: (_) => ReportTheme(
+        child: _AskTakeBackDialog(
+          to: _reviewer,
+          opened: _task.reviewSeenAt != null,
+        ),
+      ),
+    );
+    if (note == null || !mounted) return;
+    try {
+      final all = await ref
+          .read(dailyReportsProvider)
+          .askTakeBack(_task.id!, note: note);
+      if (!mounted) return;
+      setState(() {
+        _comments = all;
+        _changed = true;
+      });
+      _snack(
+        _reviewer == 'Management'
+            ? 'Asked management to send it back'
+            : 'Asked $_reviewer to send it back',
+      );
+    } catch (e) {
+      if (mounted) _snack(describeReportError(e));
     }
   }
 
@@ -670,6 +742,9 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
         return;
       }
       if (!await _save(_edited(), quiet: true)) return;
+    } else if (!mapEquals(_outputs, _task.outputs)) {
+      // A count changed and its save hadn't started yet.
+      if (!await _save(_task.copyWith(outputs: _outputs), quiet: true)) return;
     } else if (_saving == _Saving.failed) {
       return;
     }
@@ -789,8 +864,12 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
         final when = t.submittedAt == null ? '' : ' ${_when(t.submittedAt!)}';
         if (_mine) {
           return t.reviewSeenAt == null
-              ? 'Sent to $_reviewer for review$when. You can take it back '
-                    'until they open it.'
+              ? (r.takeBack
+                    ? 'Sent to $_reviewer for review$when. You can take it '
+                          'back for two hours, until they open it.'
+                    : 'Sent to $_reviewer for review$when. It’s too late to '
+                          'take it back; ask them to send it back if '
+                          'something changed.')
               : '$_reviewer has opened it, so it’s locked. Add a comment '
                     'if something changed.';
         }
@@ -1229,10 +1308,12 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
             ),
           ),
         const SizedBox(height: 18),
-        if (r.editContent)
+        if (r.editContent && _editingTitle)
           TextField(
             key: const ValueKey('detail-title'),
             controller: _title,
+            focusNode: _titleFocus,
+            autofocus: _task.description.trim().isNotEmpty,
             enabled: !_busy,
             maxLength: 300,
             minLines: 1,
@@ -1240,33 +1321,59 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
             textCapitalization: TextCapitalization.sentences,
             spellCheckConfiguration: AppSpellCheck.configuration,
             contextMenuBuilder: spellCheckMenu,
-            style: theme.textTheme.headlineSmall?.copyWith(
-              fontWeight: FontWeight.w800,
-              fontSize: 26,
-              height: 1.2,
-              letterSpacing: -0.3,
-            ),
-            decoration: const InputDecoration(
+            onSubmitted: (_) => _titleFocus.unfocus(),
+            style: _titleStyle(theme),
+            decoration: InputDecoration(
               counterText: '',
               hintText: 'Task title',
-              border: InputBorder.none,
-              enabledBorder: InputBorder.none,
-              focusedBorder: InputBorder.none,
-              filled: false,
+              filled: true,
+              fillColor: c.surface,
               isDense: true,
-              contentPadding: EdgeInsets.zero,
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 10,
+                vertical: 8,
+              ),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(Dt.rMd),
+                borderSide: BorderSide(color: c.border),
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(Dt.rMd),
+                borderSide: BorderSide(color: c.border),
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(Dt.rMd),
+                borderSide: BorderSide(color: c.text, width: 1.4),
+              ),
             ),
           )
         else
-          SelectableText(
-            t.description,
-            key: const ValueKey('detail-title-text'),
-            style: theme.textTheme.headlineSmall?.copyWith(
-              fontWeight: FontWeight.w800,
-              fontSize: 26,
-              height: 1.2,
-              letterSpacing: -0.3,
-            ),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: SelectableText(
+                  r.editContent ? _title.text.trim() : t.description,
+                  key: const ValueKey('detail-title-text'),
+                  style: _titleStyle(theme),
+                ),
+              ),
+              if (r.editContent) ...[
+                const SizedBox(width: 6),
+                IconButton(
+                  key: const ValueKey('detail-title-edit'),
+                  tooltip: 'Edit the title',
+                  visualDensity: VisualDensity.compact,
+                  onPressed: _busy
+                      ? null
+                      : () {
+                          setState(() => _editingTitle = true);
+                          _titleFocus.requestFocus();
+                        },
+                  icon: Icon(Icons.edit_outlined, size: 19, color: c.textMuted),
+                ),
+              ],
+            ],
           ),
         const SizedBox(height: 18),
         Container(
@@ -1377,6 +1484,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
             canTick: r.tickSteps,
             canAdd: r.addSteps,
             canChange: r.removeSteps,
+            people: meta.mentionable,
             disabledNote: r.locked ? '$_lockedWhy.' : null,
             onChanged: _saveChecklist,
           ),
@@ -1996,11 +2104,10 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
             c,
             t.reviewerId == null
                 ? 'Management'
-                : (t.reviewerId == meta.myId
-                      ? 'You'
-                      : (t.reviewerName.isEmpty
-                            ? meta.nameOf(t.reviewerId)
-                            : t.reviewerName)),
+                : [
+                    for (final r in _reviewers(t))
+                      r.id == meta.myId ? 'You' : r.fullName,
+                  ].join(', '),
             t.reviewerId == null ? 'Any director or admin approves it' : setBy,
             lead: t.reviewerId == null
                 ? null
@@ -2397,50 +2504,75 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
     );
   }
 
-  /// Who reviews it: someone other than the person doing it (and never
-  /// yourself, unless you gave it and are its reviewer already), or
-  /// management.
+  /// Who reviews it: one or more people other than the person doing it
+  /// (any of them approves or returns it), or nobody: management. The
+  /// names open under the field, so the chosen ones stay in view.
   Widget _reviewerField(ThemeData theme, Clarity c) {
     final t = _task;
-    final current = t.reviewerId;
-    final people = [
-      for (final p in meta.everyone(except: {meta.myId, ?t.userId}))
-        (p.id, p.fullName),
-      if (current == meta.myId && t.userId != meta.myId) (meta.myId, 'You'),
-    ];
-    final known = current == null || people.any((p) => p.$1 == current);
-    return AppSelect<int?>(
-      key: const ValueKey('detail-reviewer'),
-      value: known ? current : null,
-      isExpanded: true,
-      decoration: InputDecoration(
-        isDense: true,
-        helperText: current == null
-            ? 'Any director or admin approves it.'
-            : 'They approve it or return it.',
-      ),
-      items: [
-        const DropdownMenuItem<int?>(value: null, child: Text('Management')),
-        for (final p in people)
-          DropdownMenuItem<int?>(
-            value: p.$1,
-            child: Text(p.$2, overflow: TextOverflow.ellipsis),
+    // Never the person doing it, and not yourself (unless you're one
+    // already: then you can take yourself off).
+    final people = meta.everyone(except: {meta.myId, ?t.userId});
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        PeopleField(
+          key: const ValueKey('detail-reviewer'),
+          people: people,
+          chosen: [
+            for (final r in _reviewers(t))
+              r.id == meta.myId ? MentionPerson(r.id, 'You', r.username) : r,
+          ],
+          enabled: !_busy,
+          max: 6,
+          keyPrefix: 'detail-reviewer',
+          hint: t.reviewerIds.isEmpty ? 'Choose a reviewer' : 'Add a reviewer',
+          onChanged: (chosen) {
+            final ids = [for (final p in chosen) p.id];
+            if (listEquals(ids, t.reviewerIds)) return;
+            _set(
+              (x) => x.copyWith(
+                reviewerId: ids.isEmpty ? null : ids.first,
+                reviewerName: ids.isEmpty ? '' : meta.nameOf(ids.first),
+                moreReviewers: [
+                  for (final p in chosen.skip(1))
+                    MentionPerson(p.id, meta.nameOf(p.id), p.username),
+                ],
+              ),
+            );
+          },
+        ),
+        Padding(
+          padding: const EdgeInsets.only(top: 6, left: 2),
+          child: Text(
+            t.reviewerIds.isEmpty
+                ? 'Nobody chosen: any director or admin approves it.'
+                : t.reviewerIds.length == 1
+                ? 'They approve it or return it.'
+                : 'Any of them can approve it or return it.',
+            style: theme.textTheme.bodySmall?.copyWith(color: c.textMuted),
           ),
+        ),
       ],
-      onChanged: _busy
-          ? null
-          : (id) {
-              if (id != current) {
-                _set(
-                  (x) => x.copyWith(
-                    reviewerId: id,
-                    reviewerName: id == null ? '' : meta.nameOf(id),
-                  ),
-                );
-              }
-            },
     );
   }
+
+  /// Its reviewers with names, the first one first.
+  List<MentionPerson> _reviewers(ActivityReport t) => [
+    if (t.reviewerId != null)
+      MentionPerson(
+        t.reviewerId!,
+        t.reviewerName.isEmpty ? meta.nameOf(t.reviewerId) : t.reviewerName,
+        '',
+      ),
+    for (final r in t.moreReviewers)
+      if (r.id != t.reviewerId)
+        MentionPerson(
+          r.id,
+          r.fullName.isEmpty ? meta.nameOf(r.id) : r.fullName,
+          r.username,
+        ),
+  ];
 
   /// People helping on it: chosen by whoever owns, gave or does it; a
   /// helper sees them and can stop helping.
@@ -2518,6 +2650,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
   Future<void> _setHelpers(List<int> ids, {bool leaving = false}) async {
     final service = ref.read(dailyReportsProvider);
     if (await _run(() => service.setHelpers(_task.id!, ids))) {
+      if (mounted) setState(() => _edits = true);
       if (leaving && mounted) {
         _snack('You’re no longer helping on it');
         Navigator.of(context).pop(true);
@@ -2679,13 +2812,37 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
         ),
       );
     } else if (r.takeBack) {
+      main = Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (r.takeBackUntil != null)
+            _TakeBackCountdown(
+              key: const ValueKey('take-back-countdown'),
+              until: r.takeBackUntil!,
+              // Time's up: the button becomes "Ask to take it back".
+              onEnd: () {
+                if (mounted) setState(() {});
+              },
+            ),
+          OutlinedButton.icon(
+            key: const ValueKey('withdraw-report'),
+            style: quietOutline(theme)
+                .copyWith(minimumSize: WidgetStatePropertyAll(full)),
+            onPressed: _busy ? null : _takeBack,
+            icon: const Icon(Icons.undo_rounded, size: 18),
+            label: const Text('Take back'),
+          ),
+        ],
+      );
+    } else if (r.askTakeBack) {
       main = OutlinedButton.icon(
-        key: const ValueKey('withdraw-report'),
+        key: const ValueKey('ask-take-back'),
         style: quietOutline(theme)
             .copyWith(minimumSize: WidgetStatePropertyAll(full)),
-        onPressed: _busy ? null : _takeBack,
-        icon: const Icon(Icons.undo_rounded, size: 18),
-        label: const Text('Take back'),
+        onPressed: _busy ? null : _askTakeBack,
+        icon: const Icon(Icons.forum_outlined, size: 18),
+        label: const Text('Ask to take it back'),
       );
     } else if (r.sendForReview) {
       main = FilledButton.icon(
@@ -2748,7 +2905,16 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
         key: const ValueKey('confirm-changes'),
         style: quietOutline(theme)
             .copyWith(minimumSize: WidgetStatePropertyAll(full)),
-        onPressed: _busy || _saving == _Saving.saving ? null : _confirmChanges,
+        // Nothing changed yet: nothing to confirm.
+        onPressed:
+            _busy ||
+                _saving == _Saving.saving ||
+                !(_edits ||
+                    (r.editContent
+                        ? _typedChanges
+                        : !mapEquals(_outputs, _task.outputs)))
+            ? null
+            : _confirmChanges,
         icon: const Icon(Icons.check_rounded, size: 18),
         label: const Text('Confirm changes'),
       );
@@ -3006,6 +3172,165 @@ class _GiveDialogState extends State<_GiveDialog> {
           child: Text(
             to == null ? 'Give' : 'Give to ${to.fullName.split(' ').first}',
           ),
+        ),
+      ],
+    );
+  }
+}
+
+/// How long is left to take a sent task back, counting down each second;
+/// [onEnd] once it runs out.
+class _TakeBackCountdown extends StatefulWidget {
+  const _TakeBackCountdown({super.key, required this.until, this.onEnd});
+
+  final DateTime until;
+  final VoidCallback? onEnd;
+
+  @override
+  State<_TakeBackCountdown> createState() => _TakeBackCountdownState();
+}
+
+class _TakeBackCountdownState extends State<_TakeBackCountdown> {
+  Timer? _tick;
+
+  @override
+  void initState() {
+    super.initState();
+    _tick = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (!mounted) return;
+      if (!DateTime.now().isBefore(widget.until)) {
+        _tick?.cancel();
+        widget.onEnd?.call();
+      }
+      setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _tick?.cancel();
+    super.dispose();
+  }
+
+  static String _two(int n) => n.toString().padLeft(2, '0');
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final c = Clarity.of(theme);
+    var left = widget.until.difference(DateTime.now());
+    if (left.isNegative) left = Duration.zero;
+    final text =
+        '${left.inHours}:${_two(left.inMinutes % 60)}:${_two(left.inSeconds % 60)}';
+    final soon = left < const Duration(minutes: 10);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(
+            Icons.timer_outlined,
+            size: 15,
+            color: soon ? c.warningFg : c.textMuted,
+          ),
+          const SizedBox(width: 6),
+          Flexible(
+            child: Text.rich(
+              TextSpan(
+                children: [
+                  const TextSpan(text: 'You can take it back for '),
+                  TextSpan(
+                    text: text,
+                    style: TextStyle(
+                      fontWeight: FontWeight.w700,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                      color: soon ? c.warningFg : c.text,
+                    ),
+                  ),
+                ],
+              ),
+              style: theme.textTheme.bodySmall?.copyWith(color: c.textMuted),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Too late to take a task back: a note to the reviewers asking them to
+/// send it back.
+class _AskTakeBackDialog extends StatefulWidget {
+  const _AskTakeBackDialog({required this.to, required this.opened});
+
+  /// Who reviews it ("Management", a name, or names).
+  final String to;
+
+  /// A reviewer has opened it (else the two hours are up).
+  final bool opened;
+
+  @override
+  State<_AskTakeBackDialog> createState() => _AskTakeBackDialogState();
+}
+
+class _AskTakeBackDialogState extends State<_AskTakeBackDialog> {
+  final _note = TextEditingController();
+
+  @override
+  void dispose() {
+    _note.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final who = widget.to == 'Management' ? 'management' : widget.to;
+    return AlertDialog(
+      key: const ValueKey('ask-take-back-dialog'),
+      title: const Text('Ask to take it back'),
+      content: SizedBox(
+        width: 380,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              '${widget.opened ? 'A reviewer has opened it' : 'It was sent more than two hours ago'}. '
+              '$who ${widget.to == 'Management' ? 'get' : 'gets'} a '
+              'notification and can return it to you with a note.',
+              style: theme.textTheme.bodySmall,
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              key: const ValueKey('ask-take-back-note'),
+              controller: _note,
+              maxLength: 400,
+              minLines: 2,
+              maxLines: 4,
+              autofocus: true,
+              textCapitalization: TextCapitalization.sentences,
+              spellCheckConfiguration: AppSpellCheck.configuration,
+              contextMenuBuilder: spellCheckMenu,
+              decoration: const InputDecoration(
+                counterText: '',
+                hintText: 'What needs changing? (optional)',
+              ),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          key: const ValueKey('ask-take-back-send'),
+          onPressed: () => Navigator.of(context).pop(_note.text.trim()),
+          child: const Text('Ask'),
         ),
       ],
     );

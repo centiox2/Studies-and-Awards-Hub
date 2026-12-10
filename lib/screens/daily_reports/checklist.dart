@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../../design/app_theme.dart';
 import '../../state/app_state.dart';
+import '../../widgets/mentions.dart';
 import '../../widgets/unmeasured.dart';
 import '../../services/spell_check.dart';
 
@@ -20,7 +21,11 @@ class ChecklistEditor extends StatefulWidget {
     this.canTick,
     this.canAdd,
     this.canChange,
+    this.people = const [],
   });
+
+  /// Who can be tagged in a step (@name); none: tags aren't offered.
+  final List<MentionPerson> people;
 
   final List<CheckItem> items;
   final ValueChanged<List<CheckItem>> onChanged;
@@ -45,12 +50,12 @@ class ChecklistEditor extends StatefulWidget {
 }
 
 class _ChecklistEditorState extends State<ChecklistEditor> {
-  final _add = TextEditingController();
+  final _add = MentionController();
   final _addFocus = FocusNode();
 
   /// The item whose text is being changed.
   String? _editing;
-  final _edit = TextEditingController();
+  final _edit = MentionController();
 
   @override
   void dispose() {
@@ -61,6 +66,20 @@ class _ChecklistEditorState extends State<ChecklistEditor> {
   }
 
   List<CheckItem> get _items => widget.items;
+
+  /// [field] with @name suggestions, when there are people to tag.
+  Widget _tags(
+    String keyPrefix,
+    TextEditingController controller,
+    Widget field,
+  ) => widget.people.isEmpty
+      ? field
+      : MentionAutocomplete(
+          controller: controller,
+          people: widget.people,
+          keyPrefix: keyPrefix,
+          child: field,
+        );
 
   void _set(List<CheckItem> next) => widget.onChanged(List.unmodifiable(next));
 
@@ -202,34 +221,38 @@ class _ChecklistEditorState extends State<ChecklistEditor> {
                 const SingleActivator(LogicalKeyboardKey.enter): _addItem,
                 const SingleActivator(LogicalKeyboardKey.numpadEnter): _addItem,
               },
-              child: TextField(
-                key: const ValueKey('checklist-add'),
-                controller: _add,
-                focusNode: _addFocus,
-                minLines: 1,
-                maxLines: 4,
-                keyboardType: TextInputType.multiline,
-                textCapitalization: TextCapitalization.sentences,
-                spellCheckConfiguration: AppSpellCheck.configuration,
-                contextMenuBuilder: spellCheckMenu,
-                onSubmitted: (_) => _addItem(),
-                textInputAction: TextInputAction.done,
-                decoration: InputDecoration(
-                  isDense: true,
-                  hintText: total == 0
-                      ? 'Add a step (Enter adds the next)'
-                      : 'Add a step',
-                  prefixIcon: Icon(Icons.add, size: 18, color: c.textMuted),
-                  suffixIcon: ValueListenableBuilder(
-                    valueListenable: _add,
-                    builder: (context, v, _) => v.text.trim().isEmpty
-                        ? const SizedBox.shrink()
-                        : IconButton(
-                            key: const ValueKey('checklist-add-button'),
-                            tooltip: 'Add',
-                            onPressed: _addItem,
-                            icon: const Icon(Icons.keyboard_return, size: 16),
-                          ),
+              child: _tags(
+                'checklist-mention',
+                _add,
+                TextField(
+                  key: const ValueKey('checklist-add'),
+                  controller: _add,
+                  focusNode: _addFocus,
+                  minLines: 1,
+                  maxLines: 4,
+                  keyboardType: TextInputType.multiline,
+                  textCapitalization: TextCapitalization.sentences,
+                  spellCheckConfiguration: AppSpellCheck.configuration,
+                  contextMenuBuilder: spellCheckMenu,
+                  onSubmitted: (_) => _addItem(),
+                  textInputAction: TextInputAction.done,
+                  decoration: InputDecoration(
+                    isDense: true,
+                    hintText: total == 0
+                        ? 'Add a step (Enter adds the next)'
+                        : 'Add a step',
+                    prefixIcon: Icon(Icons.add, size: 18, color: c.textMuted),
+                    suffixIcon: ValueListenableBuilder(
+                      valueListenable: _add,
+                      builder: (context, v, _) => v.text.trim().isEmpty
+                          ? const SizedBox.shrink()
+                          : IconButton(
+                              key: const ValueKey('checklist-add-button'),
+                              tooltip: 'Add',
+                              onPressed: _addItem,
+                              icon: const Icon(Icons.keyboard_return, size: 16),
+                            ),
+                    ),
                   ),
                 ),
               ),
@@ -261,7 +284,7 @@ class _ChecklistEditorState extends State<ChecklistEditor> {
     bool enabled,
   ) {
     final editing = _editing == item.id;
-    final text = Text(
+    final text = MentionText(
       item.text,
       style: theme.textTheme.bodyMedium?.copyWith(
         color: item.done ? c.textMuted : c.text,
@@ -314,16 +337,20 @@ class _ChecklistEditorState extends State<ChecklistEditor> {
                         const SingleActivator(LogicalKeyboardKey.escape): () =>
                             setState(() => _editing = null),
                       },
-                      child: TextField(
-                        key: ValueKey('checklist-edit-${item.id}'),
-                        controller: _edit,
-                        autofocus: true,
-                        maxLength: 300,
-                        onSubmitted: (_) => _finishEdit(),
-                        onTapOutside: (_) => _finishEdit(),
-                        decoration: const InputDecoration(
-                          isDense: true,
-                          counterText: '',
+                      child: _tags(
+                        'checklist-edit-mention',
+                        _edit,
+                        TextField(
+                          key: ValueKey('checklist-edit-${item.id}'),
+                          controller: _edit,
+                          autofocus: true,
+                          maxLength: 300,
+                          onSubmitted: (_) => _finishEdit(),
+                          onTapOutside: (_) => _finishEdit(),
+                          decoration: const InputDecoration(
+                            isDense: true,
+                            counterText: '',
+                          ),
                         ),
                       ),
                     )

@@ -164,16 +164,18 @@ class _TeamPeopleState extends ConsumerState<TeamPeople> {
           ),
         ),
         if (departments.length > 1 && widget.meta.scope == ReportScope.all)
-          PopupMenuButton<int?>(
+          // -1: all departments (a menu item whose value is null counts
+          // as no choice, so it wouldn't apply).
+          PopupMenuButton<int>(
             key: const ValueKey('people-department'),
             tooltip: 'Department',
             position: PopupMenuPosition.under,
             onSelected: (d) {
-              setState(() => _department = d);
+              setState(() => _department = d < 0 ? null : d);
               _load();
             },
             itemBuilder: (_) => [
-              const PopupMenuItem(value: null, child: Text('All departments')),
+              const PopupMenuItem(value: -1, child: Text('All departments')),
               for (final d in departments)
                 PopupMenuItem(value: d.id, child: Text(d.name)),
             ],
@@ -501,6 +503,7 @@ class _Grid extends StatelessWidget {
         DayState.missed => (Icons.close_rounded, red, 'Missed', red),
         DayState.off => (null, c.textMuted, 'Off', c.textMuted),
         DayState.notYet => (null, c.textMuted, 'Not yet', c.textMuted),
+        DayState.none => (null, c.textMuted, 'No task', c.textMuted),
         null => (null, c.textMuted, d.isAfter(today) ? '–' : '–', c.textMuted),
       };
       final (icon, iconColor, text, fg) = body;
@@ -648,7 +651,7 @@ class _Grid extends StatelessWidget {
                   () {
                     final inWeek = [for (final d in week) ?p.on(d)];
                     final expected = inWeek
-                        .where((x) => x.state != DayState.off)
+                        .where((x) => x.state.expected)
                         .length;
                     final sent = inWeek.where((x) => x.state.reported).length;
                     return '$sent of $expected days';

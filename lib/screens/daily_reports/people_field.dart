@@ -36,9 +36,22 @@ class PeopleField extends StatefulWidget {
   State<PeopleField> createState() => _PeopleFieldState();
 }
 
+/// Makes a [RawAutocomplete] work out its options again, so tapping an
+/// empty box lists everyone. It only does that when the text changes, so
+/// the text is changed and put back (the last change is the one used).
+void refreshAutocomplete(TextEditingController text) {
+  final value = text.value;
+  text.value = value.copyWith(text: '${value.text}\u200b');
+  text.value = value;
+}
+
 class _PeopleFieldState extends State<PeopleField> {
   final _text = TextEditingController();
-  final _focus = FocusNode();
+  late final _focus = FocusNode()..addListener(_focused);
+
+  void _focused() {
+    if (_focus.hasFocus) refreshAutocomplete(_text);
+  }
 
   @override
   void dispose() {
@@ -117,7 +130,7 @@ class _PeopleFieldState extends State<PeopleField> {
           RawAutocomplete<MentionPerson>(
             textEditingController: _text,
             focusNode: _focus,
-            optionsViewOpenDirection: OptionsViewOpenDirection.mostSpace,
+            optionsViewOpenDirection: OptionsViewOpenDirection.down,
             displayStringForOption: (p) => p.fullName,
             optionsBuilder: (value) =>
                 _focus.hasFocus ? _matches(value.text) : const [],
@@ -128,6 +141,7 @@ class _PeopleFieldState extends State<PeopleField> {
                   controller: controller,
                   focusNode: focus,
                   textCapitalization: TextCapitalization.words,
+                  onTap: () => refreshAutocomplete(controller),
                   onSubmitted: (_) {
                     final m = _matches(controller.text);
                     if (controller.text.trim().isNotEmpty && m.isNotEmpty) {
@@ -142,8 +156,8 @@ class _PeopleFieldState extends State<PeopleField> {
                 ),
             optionsViewBuilder: (context, onSelected, options) {
               final list = options.toList();
-              // RawAutocomplete puts this next to the field: under it,
-              // or just above it when there's more room above.
+              // Always under the field, so the names already chosen (shown
+              // above it) stay in view.
               return Material(
                 key: ValueKey('${widget.keyPrefix}-options'),
                 color: c.surfaceRaised,
