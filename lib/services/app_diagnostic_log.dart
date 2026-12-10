@@ -1,10 +1,12 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app_info.dart';
+import 'cloud/cloud_api.dart' show CloudException;
 
 enum DiagnosticArea {
   app('App'),
@@ -43,6 +45,24 @@ enum DiagnosticEvent {
   rpcStarted('Cloud request started', area: DiagnosticArea.cloud),
   rpcSucceeded('Cloud request completed', area: DiagnosticArea.cloud),
   rpcFailed('Cloud request failed', area: DiagnosticArea.cloud, error: true),
+
+  /// A request that worked but took over [AppDiagnosticLog.slowRequest].
+  rpcSlow('Slow cloud request', area: DiagnosticArea.cloud, warning: true),
+
+  /// The background checks (badge, lists…) that worked, counted rather
+  /// than listed one by one.
+  routineSummary('Routine checks', area: DiagnosticArea.cloud),
+
+  /// A button or other keyed control pressed (its key, never its words).
+  tapped('Tapped'),
+  routeOpened('Opened'),
+  routeClosed('Closed'),
+
+  /// Frames that took too long to draw (stutter), per page.
+  slowFrames('Slow frames', warning: true),
+
+  /// An error message someone was shown (its type and code).
+  errorShown('Error shown', warning: true),
   reportRequested('AI report requested'),
   reportQueued('AI report accepted', area: DiagnosticArea.cloud),
   reportRequestFailed(
@@ -61,10 +81,17 @@ enum DiagnosticEvent {
     this.label, {
     this.area = DiagnosticArea.app,
     this.error = false,
+    this.warning = false,
   });
   final String label;
   final DiagnosticArea area;
   final bool error;
+
+  /// Worth a look, though nothing failed outright.
+  final bool warning;
+
+  /// An error or a warning.
+  bool get problem => error || warning;
 }
 
 class DiagnosticEntry {
@@ -98,13 +125,23 @@ class DiagnosticRequest {
 
   void finish({String? failure, String? serverCode}) {
     _elapsed.stop();
+    final ms = _elapsed.elapsedMilliseconds;
+    final slow = ms >= AppDiagnosticLog.slowRequest.inMilliseconds;
+    if (failure == null &&
+        !slow &&
+        AppDiagnosticLog.routine.contains(_operation)) {
+      AppDiagnosticLog._countRoutine(_operation, ms);
+      return;
+    }
     AppDiagnosticLog._append(
-      failure == null
-          ? DiagnosticEvent.rpcSucceeded
-          : DiagnosticEvent.rpcFailed,
+      failure != null
+          ? DiagnosticEvent.rpcFailed
+          : slow
+          ? DiagnosticEvent.rpcSlow
+          : DiagnosticEvent.rpcSucceeded,
       [
         _label,
-        '${_elapsed.elapsedMilliseconds} ms',
+        '$ms ms',
         if (failure != null) AppDiagnosticLog._identifier(failure),
         if (serverCode != null)
           'server code ${AppDiagnosticLog._identifier(serverCode)}',
@@ -131,13 +168,128 @@ abstract final class AppDiagnosticLog {
   static bool _notificationPending = false;
   static int _requestNumber = 0;
 
+  /// This run of the app (a new one each launch), so a report can be
+  /// matched to its log.
+  static final session = List.generate(
+    6,
+    (_) => 'abcdefghjkmnpqrstuvwxyz23456789'[Random().nextInt(31)],
+  ).join();
+
+  /// The page on screen now (for slow frames and reports).
+  static String page = '';
+
+  /// A request slower than this is logged as slow.
+  static const slowRequest = Duration(seconds: 2);
+
+  /// Background checks that run every few seconds: when they work (and
+  /// aren't slow) they're counted, and summed up every ten minutes, so
+  /// they don't push everything else out of the log.
+  static const routine = {
+    'report_badge',
+    'report_list',
+    'report_comments',
+    'report_history',
+    'report_files',
+    'todo_sync',
+    'users_status',
+    'ai_summary_access',
+    'sync_read_if_changed',
+    'report_notifications',
+    'user_notify_prefs',
+  };
+  static final _routine = <String, ({int count, int total, int max})>{};
+  static Timer? _routineTimer;
+
+  static void _countRoutine(String operation, int ms) {
+    final r = _routine[operation] ?? (count: 0, total: 0, max: 0);
+    _routine[operation] = (
+      count: r.count + 1,
+      total: r.total + ms,
+      max: ms > r.max ? ms : r.max,
+    );
+    _routineTimer ??= Timer(const Duration(minutes: 10), flushRoutine);
+  }
+
+  /// Writes the routine checks counted so far as one line.
+  static void flushRoutine() {
+    _routineTimer?.cancel();
+    _routineTimer = null;
+    if (_routine.isEmpty) return;
+    final line = [
+      for (final MapEntry(key: op, value: r) in _routine.entries)
+        '$op ×${r.count} · avg ${r.total ~/ r.count} ms · max ${r.max} ms',
+    ].join('\n');
+    _routine.clear();
+    _append(DiagnosticEvent.routineSummary, line);
+  }
+
+  /// The last [count] things that happened, oldest first, one short line
+  /// each (for a problem report).
+  static List<String> trail([int count = 30]) {
+    final out = <String>[];
+    for (final e in _entries.reversed) {
+      if (e.event == DiagnosticEvent.routineSummary) continue;
+      final time = DiagnosticEntry.timestamp(e.at).substring(11, 19);
+      final first = e.detail.split('\n').first;
+      out.add('$time ${e.event.label}${first.isEmpty ? '' : ': $first'}');
+      if (out.length == count) break;
+    }
+    return out.reversed.toList();
+  }
+
+  /// A key safe to keep: lower-case words, numbers and dashes (no names,
+  /// which start with a capital or have spaces).
+  static String? safeKey(String key) {
+    if (!_keyShape.hasMatch(key)) return null;
+    if (key
+        .split(RegExp(r'[-_.:]'))
+        .any(
+          (part) =>
+              part.isNotEmpty &&
+              part[0].toUpperCase() == part[0] &&
+              part[0].toLowerCase() != part[0],
+        )) {
+      return null;
+    }
+    return key;
+  }
+
+  static final _noted = Expando<bool>('noted');
+
+  static final _keyShape = RegExp(r'^[a-z][a-zA-Z0-9_.:-]{0,63}$');
+
+  /// A trail entry built by the app from safe parts (keys, counts, page
+  /// names), for [DiagnosticTrail].
+  static void recordTrail(DiagnosticEvent event, String detail) =>
+      _append(event, detail);
+
+  /// An error message shown to someone at [where]: its type, and its code
+  /// when it came from the online database.
+  static void noteShown(String where, Object error) {
+    // Shown again as the screen redraws: noted once.
+    try {
+      if (_noted[error] == true) return;
+      _noted[error] = true;
+    } catch (_) {}
+    final code = error is CloudException ? _identifier(error.code) : null;
+    _append(
+      DiagnosticEvent.errorShown,
+      [
+        _identifier(where),
+        describeError(error, null).message,
+        ?code,
+      ].join(' · '),
+    );
+  }
+
   static ValueListenable<int> get revision => _revision;
 
   static List<DiagnosticEntry> get recent =>
       List.unmodifiable(_entries.reversed);
 
   static String copyText(Iterable<DiagnosticEntry> entries) => [
-    'S&A Hub diagnostics · v${AppInfo.version} · ${AppInfo.platform}',
+    'S&A Hub diagnostics · v${AppInfo.version} · ${AppInfo.platform} · '
+        'session $session',
     'Copied ${DiagnosticEntry.timestamp(DateTime.now())}',
     for (final entry in entries) entry.asText,
   ].join('\n\n');
@@ -179,6 +331,7 @@ abstract final class AppDiagnosticLog {
 
   static void record(DiagnosticEvent event, [String detail = '']) {
     if (detail.isNotEmpty && !_token.hasMatch(detail)) return;
+    if (event == DiagnosticEvent.pageOpened) page = detail;
     _append(event, detail);
   }
 
@@ -188,7 +341,6 @@ abstract final class AppDiagnosticLog {
       _identifier(operation),
       ++_requestNumber,
     );
-    _append(DiagnosticEvent.rpcStarted, request._label);
     return request;
   }
 
@@ -289,18 +441,21 @@ abstract final class AppDiagnosticLog {
   }
 
   static void _trim() {
-    var errors = _entries.where((entry) => entry.event.error).length;
+    var errors = _entries.where((entry) => entry.event.problem).length;
     while (_entries.length > _limit) {
-      final preserveError = _entries.first.event.error && errors <= _keepErrors;
+      final preserveError =
+          _entries.first.event.problem && errors <= _keepErrors;
       final index = preserveError
-          ? _entries.indexWhere((entry) => !entry.event.error)
+          ? _entries.indexWhere((entry) => !entry.event.problem)
           : 0;
-      if (_entries.removeAt(index).event.error) errors--;
+      if (_entries.removeAt(index).event.problem) errors--;
     }
   }
 
   static void _append(DiagnosticEvent event, String detail) {
     if (!_enabled) return;
+    // A problem: what the routine checks did up to now goes first.
+    if (event.error && _routine.isNotEmpty) flushRoutine();
     final now = DateTime.now().toUtc();
     final last = _entries.lastOrNull;
     if (last?.event == event &&
