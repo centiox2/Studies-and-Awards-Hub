@@ -268,6 +268,26 @@ String dateKey(DateTime d) =>
 
 const _unset = Object();
 
+/// The countries a task can be about (as the online database keeps them),
+/// in the order their flags show.
+const taskCountryIds = [
+  'australia',
+  'germany',
+  'new_zealand',
+  'uk',
+  'canada',
+  'ireland',
+];
+
+/// [ids] that are task countries, once each, in [taskCountryIds] order.
+List<String> cleanCountries(Iterable<String> ids) {
+  final given = ids.toSet();
+  return [
+    for (final c in taskCountryIds)
+      if (given.contains(c)) c,
+  ];
+}
+
 class ActivityReport {
   const ActivityReport({
     this.id,
@@ -310,6 +330,7 @@ class ActivityReport {
     this.reviewerChosen = false,
     this.reviewSeenAt,
     this.helpers = const [],
+    this.countries = const [],
   });
 
   final int? id;
@@ -404,6 +425,10 @@ class ActivityReport {
   /// People asked to help on it: they see it on their week, tick its
   /// steps and join the conversation.
   final List<MentionPerson> helpers;
+
+  /// Countries it's about, shown as flags: ids from [taskCountryIds], in
+  /// that order.
+  final List<String> countries;
 
   /// [me] was asked to help on it.
   bool isHelper(int? me) => me != null && helpers.any((h) => h.id == me);
@@ -521,6 +546,9 @@ class ActivityReport {
         if (h is Map && h['id'] is num)
           MentionPerson.fromJson(h.cast<String, Object?>()),
     ],
+    countries: cleanCountries([
+      for (final c in (json['countries'] as List?) ?? const []) '$c',
+    ]),
   );
 
   /// "09:30" or "09:30:00" to minutes after midnight; null if empty or
@@ -582,6 +610,7 @@ class ActivityReport {
     'review_seen_at': ?reviewSeenAt?.toUtc().toIso8601String(),
     if (helpers.isNotEmpty)
       'collaborators': [for (final h in helpers) h.toJson()],
+    if (countries.isNotEmpty) 'countries': countries,
   };
 
   ActivityReport copyWith({
@@ -611,6 +640,7 @@ class ActivityReport {
     Object? reviewerId = _unset,
     String? reviewerName,
     List<MentionPerson>? helpers,
+    List<String>? countries,
   }) => ActivityReport(
     id: id ?? this.id,
     userId: userId ?? this.userId,
@@ -660,6 +690,7 @@ class ActivityReport {
     reviewerChosen: reviewerChosen || !identical(reviewerId, _unset),
     reviewSeenAt: reviewSeenAt,
     helpers: helpers ?? this.helpers,
+    countries: countries == null ? this.countries : cleanCountries(countries),
   );
 
   /// The same task with another status (one-tap status changes).
@@ -697,6 +728,7 @@ class ActivityReport {
     // A new task's helpers are sent with it; later, they're set on their own.
     if (!isSaved && helpers.isNotEmpty)
       'collaborators': [for (final h in helpers) h.id],
+    'countries': countries,
   };
 }
 

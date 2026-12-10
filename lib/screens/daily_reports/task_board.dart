@@ -7,6 +7,7 @@ import '../../design/app_theme.dart';
 import '../../state/app_state.dart';
 import 'report_style.dart';
 import 'report_ui.dart';
+import 'task_countries.dart';
 import '../../widgets/mentions.dart';
 
 /// The columns of both boards, left to right: To do, In review (Needs
@@ -1083,6 +1084,19 @@ class _Card extends StatelessWidget {
       if (meta.departments.length > 1) t.departmentName,
     ].where((s) => s.isNotEmpty).join(' · ');
     final labels = <Widget>[
+      // The countries it's about, first: they say at a glance whose it is.
+      if (t.countries.isNotEmpty)
+        SizedBox(
+          height: 22,
+          child: Align(
+            widthFactor: 1,
+            child: TaskFlags(
+              t.countries,
+              key: ValueKey('board-flags-${t.id}'),
+              height: 13,
+            ),
+          ),
+        ),
       if (blocked)
         _Label(
           'Blocked',
