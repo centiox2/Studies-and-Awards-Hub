@@ -7,7 +7,7 @@ import 'package:flutter/foundation.dart'
 /// pubspec.yaml (a test checks), so Settings, the "What's new" window and
 /// the installers all say the same.
 abstract final class AppInfo {
-  static const version = '3.14.0';
+  static const version = '3.14.1';
 
   /// Show "What's new" after an update (the real app only; tests leave it
   /// off so it never covers the screen under test).
@@ -39,6 +39,13 @@ abstract final class AppInfo {
 
   /// Newest first.
   static const releases = <Release>[
+    Release('3.14.1', 'December 2026', [
+      'On a tablet held upright, Tasks and reports fits: the buttons move above the tabs when there isn’t room beside them, and every tab shows in full.',
+      'Board cards in narrow columns keep their titles readable, with Approve and Return one above the other.',
+      'The week view puts the days on rows so Thursday and Friday aren’t cut off, and the team’s week scrolls sideways with every time in full.',
+      'The Student tracker counts sit on two even rows when they don’t fit on one.',
+      'A new task with helpers saves again.',
+    ]),
     Release('3.14.0', 'December 2026', [
       'Daily reports is now called Tasks and reports.',
       'A task can have several reviewers; any of them can approve it or return it. Their names open under the box, so the ones chosen stay in view.',
