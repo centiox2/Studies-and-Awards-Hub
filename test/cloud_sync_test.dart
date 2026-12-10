@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' show max;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -9,6 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:excel/excel.dart';
 import 'package:client_tracker/app.dart';
+import 'package:client_tracker/models/account_role.dart';
 import 'package:client_tracker/services/daily_report_export.dart';
 import 'package:client_tracker/services/daily_reports_service.dart';
 import 'package:client_tracker/state/app_visibility.dart';
@@ -341,6 +343,62 @@ class FakeCloud implements CloudApi {
   void _signOutEverywhere(int id, {String? except}) =>
       userTokens.removeWhere((t, u) => u == id && t != except);
 
+  /// Named roles, as the server keeps them (three to start with).
+  final roles = <int, AccountRole>{
+    1: const AccountRole(
+      id: 1,
+      name: 'Operations manager',
+      base: UserRole.team,
+      reportAccess: ReportAccess.manager,
+      cards: {'department'},
+    ),
+    2: const AccountRole(
+      id: 2,
+      name: 'Department head',
+      base: UserRole.team,
+      reportAccess: ReportAccess.head,
+      cards: {'department'},
+    ),
+    3: const AccountRole(
+      id: 3,
+      name: 'Data entry',
+      base: UserRole.adminTeam,
+      pages: {
+        'home',
+        'dailyReports',
+        'todo',
+        'week',
+        'applications',
+        'students',
+      },
+    ),
+  };
+
+  Map<String, Object?> _roleJson(AccountRole r) => {
+    ...r.toJson(),
+    'members': users.values.where((u) => u.roleId == r.id).length,
+  };
+
+  /// As private.apply_role: the role's settings for [ids].
+  void _applyRole(String token, AccountRole r, Iterable<int> ids) {
+    final me = userTokens[token];
+    if (ids.contains(me) && r.base != UserRole.admin) {
+      throw CloudException('own_account');
+    }
+    for (final id in ids) {
+      final u = users[id]!;
+      users[id] = AppUser.fromJson({
+        ...u.toJson(),
+        'role': r.base.serverName,
+        'report_access': r.reportAccess.code,
+        'pages': r.pages?.toList(),
+        'cards': r.cards.toList(),
+        'role_id': r.id,
+      });
+      if (u.role != r.base) _signOutEverywhere(id);
+    }
+  }
+
   void _needAdmin(String token) {
     if (_userRole(token) != 'admin' && !tokens.contains(token)) {
       throw CloudException('not_signed_in');
@@ -474,6 +532,11 @@ class FakeCloud implements CloudApi {
       staffId: user['staff_id'] as int?,
       active: active,
       mustChange: before.mustChange,
+      departmentId: user['department_id'] as int?,
+      reportAccess: ReportAccess.fromCode(user['report_access'] as String?),
+      pages: before.pages,
+      cards: before.cards,
+      roleId: before.roleId,
     );
     if (before.role != role || (before.active && !active)) {
       _signOutEverywhere(id);
@@ -1626,6 +1689,61 @@ class FakeCloud implements CloudApi {
               (c['user_id'] == uid || me.role == UserRole.admin),
         );
         return null;
+      case 'admin_list_roles':
+        _needAdmin(p['p_token'] as String);
+        return [
+          for (final r
+              in roles.values.toList()..sort(
+                (a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()),
+              ))
+            _roleJson(r),
+        ];
+      case 'admin_save_role':
+        _needAdmin(p['p_token'] as String);
+        final given = Map<String, Object?>.from(p['p_role'] as Map);
+        final name = (given['name'] as String? ?? '').trim();
+        if (name.isEmpty || name.length > 40) {
+          throw CloudException('bad_role_name');
+        }
+        final id = given['id'] as int?;
+        if (roles.values.any(
+          (r) => r.id != id && r.name.toLowerCase() == name.toLowerCase(),
+        )) {
+          throw CloudException('role_name_taken');
+        }
+        final rid = id ?? (roles.keys.fold(0, max) + 1);
+        final role = AccountRole.fromJson({...given, 'id': rid, 'name': name});
+        roles[rid] = role;
+        if (id != null) {
+          _applyRole(p['p_token'] as String, role, [
+            for (final u in users.values)
+              if (u.roleId == id) u.id,
+          ]);
+        }
+        return _roleJson(role);
+      case 'admin_delete_role':
+        _needAdmin(p['p_token'] as String);
+        final id = p['p_role_id'] as int;
+        roles.remove(id);
+        for (final u in [...users.values]) {
+          if (u.roleId == id) {
+            users[u.id] = AppUser.fromJson({...u.toJson(), 'role_id': null});
+          }
+        }
+        return null;
+      case 'admin_set_user_role':
+        _needAdmin(p['p_token'] as String);
+        final who = users[p['p_user_id'] as int];
+        if (who == null) throw CloudException('unknown_user');
+        final rid = p['p_role_id'] as int?;
+        if (rid == null) {
+          users[who.id] = AppUser.fromJson({...who.toJson(), 'role_id': null});
+        } else {
+          final role = roles[rid];
+          if (role == null) throw CloudException('unknown_role');
+          _applyRole(p['p_token'] as String, role, [who.id]);
+        }
+        return users[who.id]!.toJson();
       case 'admin_set_user_cards':
         _needAdmin(p['p_token'] as String);
         final who = users[p['p_user_id'] as int];
@@ -2759,6 +2877,197 @@ void main() {
     await settle(tester);
     expect(cloud.users[joy.id]!.cards, {'department'});
     expect(find.textContaining('Department card'), findsOneWidget);
+    container.dispose();
+  });
+
+  Future<ProviderContainer> openUsers(WidgetTester tester) async {
+    final container = await pumpAccounts(
+      tester,
+      admin,
+      size: const Size(1600, 2400),
+    );
+    await signIn(tester, 'admin', 'admin-pass-1');
+    container.read(navTabProvider.notifier).set(AppTab.settings);
+    await settle(tester);
+    await tester.tap(find.byKey(const ValueKey('settings-cat-people')));
+    await settle(tester);
+    return container;
+  }
+
+  Future<void> editUser(WidgetTester tester, String username) async {
+    await tester.tap(find.byKey(ValueKey('user-menu-$username')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Edit'));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('roles: giving someone a role gives them all it sets', (
+    tester,
+  ) async {
+    cloud.addUser('admin', 'admin-pass-1', role: UserRole.admin, name: 'Admin');
+    final joy = cloud.addUser('joy', 'joy-pass-1', name: 'Joy');
+    final container = await openUsers(tester);
+    await editUser(tester, 'joy');
+    await tester.tap(find.byKey(const ValueKey('user-role')));
+    await tester.pumpAndSettle();
+    // The named roles, then the access levels.
+    for (final name in [
+      'Data entry',
+      'Department head',
+      'Operations manager',
+      'Admin',
+      'Admin team',
+      'Director',
+    ]) {
+      expect(find.text(name), findsWidgets, reason: name);
+    }
+    await tester.tap(find.text('Operations manager').last);
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<Text>(find.byKey(const ValueKey('user-role-note'))).data,
+      contains('Operations manager'),
+    );
+    // Its card is ticked for you.
+    final card = tester.widget<FilterChip>(
+      find.byKey(const ValueKey('card-department')),
+    );
+    expect(card.selected, isTrue);
+    await tester.tap(find.byKey(const ValueKey('user-save')));
+    await settle(tester);
+    final saved = cloud.users[joy.id]!;
+    expect(saved.roleId, 1);
+    expect(saved.role, UserRole.team);
+    expect(saved.reportAccess, ReportAccess.manager);
+    expect(saved.cards, {'department'});
+    // The list says the role by name.
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('user-joy')),
+        matching: find.textContaining('Operations manager'),
+      ),
+      findsOneWidget,
+    );
+    container.dispose();
+  });
+
+  testWidgets('roles: a setting changed by hand makes it their own', (
+    tester,
+  ) async {
+    cloud.addUser('admin', 'admin-pass-1', role: UserRole.admin, name: 'Admin');
+    final joy = cloud.addUser('joy', 'joy-pass-1', name: 'Joy');
+    cloud.users[joy.id] = AppUser.fromJson({
+      ...cloud.users[joy.id]!.toJson(),
+      'report_access': 'manager',
+      'cards': ['department'],
+      'role_id': 1,
+    });
+    final container = await openUsers(tester);
+    await editUser(tester, 'joy');
+    expect(
+      tester.widget<Text>(find.byKey(const ValueKey('user-role-note'))).data,
+      contains('Operations manager'),
+    );
+    await tester.ensureVisible(find.byKey(const ValueKey('page-news')));
+    await tester.tap(find.byKey(const ValueKey('page-news')));
+    await tester.pump();
+    // No longer the role's settings: the level shows instead.
+    expect(
+      tester.widget<Text>(find.byKey(const ValueKey('user-role-note'))).data,
+      isNot(contains('Operations manager')),
+    );
+    await tester.tap(find.byKey(const ValueKey('user-save')));
+    await settle(tester);
+    final saved = cloud.users[joy.id]!;
+    expect(saved.roleId, isNull);
+    expect(saved.pages, isNot(contains('news')));
+    expect(saved.reportAccess, ReportAccess.manager);
+    container.dispose();
+  });
+
+  testWidgets('roles: make one, change it (and its people), delete it', (
+    tester,
+  ) async {
+    cloud.addUser('admin', 'admin-pass-1', role: UserRole.admin, name: 'Admin');
+    final joy = cloud.addUser('joy', 'joy-pass-1', name: 'Joy');
+    final container = await openUsers(tester);
+    await tester.tap(find.byKey(const ValueKey('manage-roles')));
+    await tester.pumpAndSettle();
+    expect(find.text('Operations manager'), findsOneWidget);
+
+    // A new role.
+    await tester.tap(find.byKey(const ValueKey('new-role')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('role-save')));
+    await tester.pump();
+    expect(find.text('Give the role a name.'), findsOneWidget);
+    await tester.enterText(
+      find.byKey(const ValueKey('role-name')),
+      'data ENTRY',
+    );
+    await tester.tap(find.byKey(const ValueKey('role-save')));
+    await tester.pump();
+    expect(find.text('There’s already a role called that.'), findsOneWidget);
+    await tester.enterText(
+      find.byKey(const ValueKey('role-name')),
+      'Front desk',
+    );
+    await tester.tap(find.byKey(const ValueKey('role-base')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Admin team').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('role-page-news')));
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('role-save')));
+    await settle(tester);
+    final made = cloud.roles.values.firstWhere((r) => r.name == 'Front desk');
+    expect(made.base, UserRole.adminTeam);
+    expect(made.pages, isNot(contains('news')));
+    expect(made.pages, contains('week'));
+    expect(find.text('Front desk'), findsOneWidget);
+
+    // Joy has it; changing the role changes her, after asking.
+    cloud.users[joy.id] = AppUser.fromJson({
+      ...cloud.users[joy.id]!.toJson(),
+      'role': 'admin_team',
+      'pages': made.pages!.toList(),
+      'role_id': made.id,
+    });
+    await tester.tap(find.byKey(const ValueKey('roles-done')));
+    await settle(tester);
+    await tester.tap(find.byKey(const ValueKey('manage-roles')));
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(
+        of: find.byKey(ValueKey('role-${made.id}')),
+        matching: find.textContaining('1 person'),
+      ),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Front desk'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('role-base')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Team').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('role-save')));
+    await tester.pumpAndSettle();
+    expect(find.text('Change 1 person too?'), findsOneWidget);
+    expect(find.textContaining('signed out'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('confirm-role-change')));
+    await settle(tester);
+    expect(cloud.users[joy.id]!.role, UserRole.team);
+    expect(cloud.users[joy.id]!.roleId, made.id);
+
+    // Deleting it: Joy keeps what it gave her.
+    await tester.tap(find.byKey(ValueKey('delete-role-${made.id}')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('They keep'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('confirm-delete-role')));
+    await settle(tester);
+    expect(cloud.roles.containsKey(made.id), isFalse);
+    expect(find.text('Front desk'), findsNothing);
+    expect(cloud.users[joy.id]!.roleId, isNull);
+    expect(cloud.users[joy.id]!.role, UserRole.team);
     container.dispose();
   });
 

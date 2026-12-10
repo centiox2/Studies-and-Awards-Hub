@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../design/app_theme.dart';
+import '../../models/account_role.dart';
 import '../../models/staff.dart';
 import '../../services/cloud/cloud_api.dart';
 import '../../services/daily_reports_service.dart';
@@ -15,6 +16,7 @@ import '../../state/app_state.dart';
 import '../../state/cloud_sync.dart';
 import '../../widgets/panels.dart';
 import 'departments_section.dart' show orgChangedProvider;
+import 'roles_dialog.dart';
 import 'user_sign_ins.dart';
 import '../../services/search_text.dart';
 import '../../widgets/app_select.dart';
@@ -35,6 +37,10 @@ class _UsersSectionState extends ConsumerState<UsersSection> {
   /// For each person's department (empty until loaded, or if daily
   /// reports aren't set up online yet).
   List<Department> _departments = const [];
+
+  /// The named roles; null until loaded (or if the online database
+  /// doesn't have roles yet: then the Roles button stays hidden).
+  List<AccountRole>? _roles;
   bool _loading = true;
   String? _error;
 
@@ -67,9 +73,13 @@ class _UsersSectionState extends ConsumerState<UsersSection> {
       u.fullName,
       u.username,
       u.role.label,
+      _roleOf(u)?.name ?? '',
       dept?.name ?? '',
     ]);
   }
+
+  AccountRole? _roleOf(AppUser u) =>
+      _roles?.where((r) => r.id == u.roleId).firstOrNull;
 
   @override
   void initState() {
@@ -90,10 +100,17 @@ class _UsersSectionState extends ConsumerState<UsersSection> {
       } catch (_) {
         // Daily reports not set up online yet: accounts still work.
       }
+      List<AccountRole>? roles;
+      try {
+        roles = await ref.read(cloudSyncProvider.notifier).listRoles();
+      } catch (_) {
+        // Roles not set up online yet: accounts still work without them.
+      }
       if (!mounted) return;
       setState(() {
         _users = users;
         if (departments != null) _departments = departments;
+        _roles = roles;
         _loading = false;
       });
     } catch (e) {
@@ -112,6 +129,7 @@ class _UsersSectionState extends ConsumerState<UsersSection> {
         user: user,
         existing: _users ?? const [],
         departments: _departments,
+        roles: _roles,
       ),
     );
     if (result == null || !mounted) return;
@@ -397,6 +415,15 @@ class _UsersSectionState extends ConsumerState<UsersSection> {
     }
   }
 
+  Future<void> _manageRoles() async {
+    final changed = await showAppDialog<bool>(
+      context: context,
+      builder: (_) => RolesDialog(roles: _roles ?? const []),
+    );
+    // A changed role changes the people who have it.
+    if (changed == true && mounted) await _load();
+  }
+
   void _snack(String text) =>
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
 
@@ -557,6 +584,7 @@ class _UsersSectionState extends ConsumerState<UsersSection> {
                       .where((d) => d.id == u.departmentId)
                       .firstOrNull,
                   isMe: u.id == me?.id,
+                  role: _roleOf(u),
                   onEdit: () => _edit(u),
                   onReset: () => _resetPassword(u),
                   onActive: (v) => _setActive(u, v),
@@ -574,6 +602,13 @@ class _UsersSectionState extends ConsumerState<UsersSection> {
                   icon: const Icon(Icons.person_add_alt_1_outlined, size: 16),
                   label: const Text('Add user'),
                 ),
+                if (_roles != null)
+                  OutlinedButton.icon(
+                    key: const ValueKey('manage-roles'),
+                    onPressed: _manageRoles,
+                    icon: const Icon(Icons.badge_outlined, size: 16),
+                    label: const Text('Roles'),
+                  ),
                 OutlinedButton.icon(
                   onPressed: _loading ? null : _load,
                   icon: const Icon(Icons.refresh, size: 16),
@@ -594,6 +629,7 @@ class _UserRow extends StatelessWidget {
     required this.user,
     required this.staff,
     this.department,
+    this.role,
     required this.isMe,
     required this.onEdit,
     required this.onReset,
@@ -604,6 +640,9 @@ class _UserRow extends StatelessWidget {
   final AppUser user;
   final Staff? staff;
   final Department? department;
+
+  /// The named role they have, if any.
+  final AccountRole? role;
   final bool isMe;
   final VoidCallback onEdit;
   final VoidCallback onReset;
@@ -620,14 +659,17 @@ class _UserRow extends StatelessWidget {
     final last = user.lastSignIn;
     final details = [
       '@${user.username}',
-      user.role.label,
+      role?.name ?? user.role.label,
       if (department != null) department!.name,
-      if (user.reportAccess != ReportAccess.employee) user.reportAccess.label,
+      if (role == null && user.reportAccess != ReportAccess.employee)
+        user.reportAccess.label,
       if (staff != null) 'Staff: ${staff!.name}',
-      if (user.pages != null)
+      // A role's pages and cards are part of its name.
+      if (role == null && user.pages != null)
         '${user.pages!.length} page${user.pages!.length == 1 ? '' : 's'} only',
-      for (final (id, label) in overviewCardChoices)
-        if (user.cards.contains(id)) '$label card',
+      if (role == null)
+        for (final (id, label) in overviewCardChoices)
+          if (user.cards.contains(id)) '$label card',
       last == null
           ? 'Never signed in'
           : 'Last signed in ${DateFormat('dd/MM/yyyy HH:mm').format(last)}',
@@ -751,11 +793,15 @@ class _UserDialog extends ConsumerStatefulWidget {
     required this.user,
     required this.existing,
     required this.departments,
+    this.roles,
   });
 
   final AppUser? user;
   final List<AppUser> existing;
   final List<Department> departments;
+
+  /// The named roles to choose from (null: roles aren't set up online).
+  final List<AccountRole>? roles;
 
   @override
   ConsumerState<_UserDialog> createState() => _UserDialogState();
@@ -779,10 +825,37 @@ class _UserDialogState extends ConsumerState<_UserDialog> {
 
   /// The Overview cards this account gets ('myDay', 'department').
   late Set<String> _cards = {...?widget.user?.cards};
+
+  /// The named role picked (or the account's own); it only counts while
+  /// the settings below are still exactly its ([_namedRole]).
+  late int? _roleId = widget.user?.roleId;
   bool _busy = false;
   String? _error;
 
   bool get _isNew => widget.user == null;
+
+  /// The named role these settings are, if they still match it.
+  AccountRole? get _namedRole {
+    final role = widget.roles?.where((r) => r.id == _roleId).firstOrNull;
+    if (role == null) return null;
+    return role.matches(
+          role: _role,
+          access: _access,
+          pages: _effectivePages,
+          cards: _cards,
+        )
+        ? role
+        : null;
+  }
+
+  /// Picking a named role sets everything it gives.
+  void _pickRole(AccountRole r) => setState(() {
+    _roleId = r.id;
+    _role = r.base;
+    _access = r.reportAccess;
+    _pages = r.pages == null ? null : {...r.pages!};
+    _cards = {...r.cards};
+  });
 
   /// The account once saved here (a later page-access step may still fail).
   AppUser? _saved;
@@ -868,8 +941,46 @@ class _UserDialogState extends ConsumerState<_UserDialog> {
           );
       // Saved now: saving again updates this account, never adds another.
       _saved = saved;
+      final role = _namedRole;
+      if (role != null) {
+        // The role sets the pages and cards (the server applies it).
+        try {
+          final result = await ref
+              .read(cloudSyncProvider.notifier)
+              .setUserRole(saved.id, role.id);
+          if (!mounted) return;
+          Navigator.of(context)
+              .pop((user: result, password: _isNew ? _password.text : null));
+        } catch (e) {
+          if (!mounted) return;
+          setState(() {
+            _busy = false;
+            _error =
+                'The account was saved, but not its role '
+                '(${describeAccountError(e)}). Press Save to try again.';
+          });
+        }
+        return;
+      }
       final pages = _effectivePages;
       var result = saved;
+      if (saved.roleId != null) {
+        // Settings of their own now: the role's name no longer fits.
+        try {
+          result = await ref
+              .read(cloudSyncProvider.notifier)
+              .setUserRole(saved.id, null);
+        } catch (e) {
+          if (!mounted) return;
+          setState(() {
+            _busy = false;
+            _error =
+                'The account was saved, but it still shows its old role '
+                '(${describeAccountError(e)}). Press Save to try again.';
+          });
+          return;
+        }
+      }
       if (!_samePages(pages, saved.pages)) {
         try {
           result = await ref
@@ -1013,6 +1124,7 @@ class _UserDialogState extends ConsumerState<_UserDialog> {
       for (final s in staff)
         if (s.active || s.id == _staffId) s,
     ];
+    final named = _namedRole;
     final roleNote = widget.user != null && widget.user!.role != _role
         ? ' A new role signs them out, so it takes effect at once.'
         : '';
@@ -1071,21 +1183,64 @@ class _UserDialogState extends ConsumerState<_UserDialog> {
                 ),
               ),
               const SizedBox(height: 10),
-              AppSelect<UserRole>(
+              AppSelect<String>(
                 key: const ValueKey('user-role'),
-                value: _role,
+                value: named == null
+                    ? 'level:${_role.name}'
+                    : 'role:${named.id}',
                 isExpanded: true,
                 decoration: const InputDecoration(labelText: 'Role'),
                 items: [
+                  // The admin's named roles first, then the access levels.
+                  for (final r in widget.roles ?? const <AccountRole>[])
+                    DropdownMenuItem(
+                      value: 'role:${r.id}',
+                      child: Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              r.name,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Text(r.base.label, style: muted),
+                        ],
+                      ),
+                    ),
                   for (final r in UserRole.values)
-                    DropdownMenuItem(value: r, child: Text(r.label)),
+                    DropdownMenuItem(
+                      value: 'level:${r.name}',
+                      child: Text(r.label),
+                    ),
                 ],
                 onChanged: _busy
                     ? null
-                    : (r) => setState(() => _role = r ?? _role),
+                    : (v) {
+                        if (v == null) return;
+                        if (v.startsWith('role:')) {
+                          final id = int.parse(v.substring(5));
+                          final r = widget.roles!.firstWhere((r) => r.id == id);
+                          _pickRole(r);
+                        } else {
+                          final level = UserRole.values.byName(v.substring(6));
+                          setState(() {
+                            _roleId = null;
+                            _role = level;
+                          });
+                        }
+                      },
               ),
               const SizedBox(height: 4),
-              Text('${_role.summary}.$roleNote', style: muted),
+              Text(
+                named == null
+                    ? '${_role.summary}.$roleNote'
+                    : '${describeRole(named)}. Changing the report access, '
+                          'pages or cards below makes these settings their '
+                          'own.$roleNote',
+                key: const ValueKey('user-role-note'),
+                style: muted,
+              ),
               _pageAccess(theme, muted),
               _overviewCards(theme, muted),
               if (widget.departments.isNotEmpty) ...[
@@ -1301,6 +1456,11 @@ String describeAccountError(Object e) {
       'You can’t switch off or delete your own account, or remove your own '
           'admin role. Ask another admin.',
     'unknown_user' => 'That account no longer exists.',
+    'role_name_taken' => 'There’s already a role called that.',
+    'bad_namedRolename' => 'Give the role a name of up to 40 characters.',
+    'unknown_role' => 'That role no longer exists.',
+    // A role function the online database doesn't have yet.
+    'PGRST202' => 'Roles aren’t set up online yet.',
     'not_signed_in' =>
       'Only an admin can manage accounts, and your sign-in may have ended. '
           'Sign out and in again.',
