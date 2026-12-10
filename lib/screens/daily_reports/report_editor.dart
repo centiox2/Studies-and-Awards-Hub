@@ -60,7 +60,7 @@ Color reviewColor(ReviewState r, ThemeData theme) => switch (r) {
 /// (the server checks again; see [TaskRights]).
 bool canReviewTask(ReportsMeta meta, ActivityReport task) =>
     task.userId != meta.myId &&
-    (task.reviewerId == meta.myId ||
+    (task.isReviewer(meta.myId) ||
         (task.reviewerId == null && meta.scope == ReportScope.all));
 
 /// Whether [meta]'s person may delete [task] (their own) or cancel it
@@ -815,15 +815,57 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
     contentPadding: const EdgeInsets.symmetric(vertical: 4),
   );
 
-  /// A small heading over a field.
-  Widget _sectionLabelTight(ThemeData theme, String text) => Padding(
-    padding: const EdgeInsets.only(bottom: 8),
-    child: Text(
-      text,
-      style: theme.textTheme.titleSmall?.copyWith(
-        fontSize: 13.5,
-        fontWeight: FontWeight.w700,
-      ),
+  /// ‹ or › beside the week's days.
+  Widget _weekArrow(
+    Clarity c, {
+    required String key,
+    required IconData icon,
+    required String tooltip,
+    required VoidCallback? onPressed,
+  }) => SizedBox(
+    width: 32,
+    child: IconButton(
+      key: ValueKey(key),
+      tooltip: tooltip,
+      padding: EdgeInsets.zero,
+      visualDensity: VisualDensity.compact,
+      color: c.textSecondary,
+      disabledColor: c.textMuted.withValues(alpha: .35),
+      onPressed: onPressed,
+      icon: Icon(icon, size: 22),
+    ),
+  );
+
+  /// A small heading over a section opened from a chip, with a ✕ that
+  /// closes it again and clears what was picked in it.
+  Widget _closableLabel(
+    ThemeData theme,
+    String text, {
+    required String closeKey,
+    required String tooltip,
+    required VoidCallback onClose,
+  }) => Padding(
+    padding: const EdgeInsets.only(bottom: 4),
+    child: Row(
+      children: [
+        Expanded(
+          child: Text(
+            text,
+            style: theme.textTheme.titleSmall?.copyWith(
+              fontSize: 13.5,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
+        IconButton(
+          key: ValueKey(closeKey),
+          tooltip: tooltip,
+          visualDensity: VisualDensity.compact,
+          iconSize: 18,
+          onPressed: _busy ? null : onClose,
+          icon: const Icon(Icons.close_rounded),
+        ),
+      ],
     ),
   );
 
@@ -935,30 +977,36 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Row(children: [for (final d in days) tile(d)]),
+        // The week's days, with arrows to the week before and after.
+        Row(
+          children: [
+            _weekArrow(
+              c,
+              key: 'due-earlier-week',
+              icon: Icons.chevron_left_rounded,
+              tooltip: _weekOffset - 1 == _firstWeek
+                  ? 'This week'
+                  : 'The week before',
+              onPressed: _busy || _weekOffset <= _firstWeek
+                  ? null
+                  : () => setState(() => _weekOffset--),
+            ),
+            Expanded(child: Row(children: [for (final d in days) tile(d)])),
+            _weekArrow(
+              c,
+              key: 'due-next-week',
+              icon: Icons.chevron_right_rounded,
+              tooltip: 'The week after',
+              onPressed: _busy || _weekOffset >= 8
+                  ? null
+                  : () => setState(() => _weekOffset++),
+            ),
+          ],
+        ),
         const SizedBox(height: 10),
         Wrap(
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            if (_weekOffset > _firstWeek)
-              TextButton(
-                key: const ValueKey('due-earlier-week'),
-                style: link(),
-                onPressed: _busy ? null : () => setState(() => _weekOffset--),
-                child: Text(
-                  _weekOffset - 1 == _firstWeek ? '‹ This week' : '‹ Earlier',
-                  style: small,
-                ),
-              ),
-            TextButton(
-              key: const ValueKey('due-next-week'),
-              style: link(),
-              onPressed: _busy || _weekOffset >= 8
-                  ? null
-                  : () => setState(() => _weekOffset++),
-              child: Text('Next week ›', style: small),
-            ),
-            dot,
             TextButton(
               key: const ValueKey('report-due'),
               style: link(),
@@ -1178,7 +1226,7 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
           key: 'new-student',
           tooltip: 'Which student or application it’s about',
           label: student.isEmpty ? 'A student' : student,
-          set: student.isNotEmpty,
+          set: student.isNotEmpty || _studentOpen,
           icon: Icon(Icons.school_outlined, size: 17, color: c.textSecondary),
           onTap: () => setState(() => _studentOpen = !_studentOpen),
         ),
@@ -1193,7 +1241,7 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
                 : _helpers.length == 1
                 ? 'With ${_helpers.single.fullName.split(' ').first}'
                 : 'With ${_helpers.length} people',
-            set: _helpers.isNotEmpty,
+            set: _helpers.isNotEmpty || _helpersOpen,
             icon: Icon(
               Icons.group_add_outlined,
               size: 17,
@@ -1458,7 +1506,16 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
             ],
             if (_studentOpen) ...[
               const SizedBox(height: 14),
-              _sectionLabelTight(theme, 'Students'),
+              _closableLabel(
+                theme,
+                'Students',
+                closeKey: 'report-students-close',
+                tooltip: 'No student: close this',
+                onClose: () => setState(() {
+                  _refs = const TaskRefs();
+                  _studentOpen = false;
+                }),
+              ),
               StudentRefsField(
                 key: const ValueKey('report-students'),
                 refs: _refs,
@@ -1469,7 +1526,16 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
             ],
             if (_helpersOpen && _isNew) ...[
               const SizedBox(height: 14),
-              _sectionLabelTight(theme, 'Helpers'),
+              _closableLabel(
+                theme,
+                'Helpers',
+                closeKey: 'report-helpers-close',
+                tooltip: 'No helpers: close this',
+                onClose: () => setState(() {
+                  _helpers = const [];
+                  _helpersOpen = false;
+                }),
+              ),
               PeopleField(
                 key: const ValueKey('report-helpers'),
                 people: widget.meta.everyone(except: {widget.meta.myId}),
@@ -1528,6 +1594,7 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
                 items: _checklist,
                 enabled: !_busy,
                 compactHeader: true,
+                people: widget.meta.mentionable,
                 onChanged: (items) => setState(() => _checklist = items),
               ),
               _sectionLabel(theme, 'Repeats'),
@@ -1725,39 +1792,6 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
     });
   }
 
-  /// Opens the list of people under the field; picking one adds them.
-  Future<void> _pickPerson(BuildContext field) async {
-    final box = field.findRenderObject()! as RenderBox;
-    final overlay =
-        Navigator.of(field).overlay!.context.findRenderObject()! as RenderBox;
-    final below = box.localToGlobal(
-      Offset(0, box.size.height + 4),
-      ancestor: overlay,
-    );
-    final picked = await showMenu<int>(
-      context: field,
-      position: RelativeRect.fromRect(
-        below & Size(box.size.width, 0),
-        Offset.zero & overlay.size,
-      ),
-      constraints: BoxConstraints(
-        minWidth: box.size.width,
-        maxWidth: box.size.width,
-      ),
-      items: [
-        _PeopleMenu(
-          people: [
-            for (final p in _assignable)
-              if (!_people.contains(p.id)) p,
-          ],
-          meta: widget.meta,
-          search: _assignable.length > 8,
-        ),
-      ],
-    );
-    if (picked != null && mounted) setState(() => _people.add(picked));
-  }
-
   List<Widget> _peoplePicker(ThemeData theme, TextStyle? muted) {
     final meta = widget.meta;
     final chosen = [
@@ -1768,22 +1802,18 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
     return [
       Text('FOR', style: microLabel(theme)),
       const SizedBox(height: 6),
-      Builder(
-        builder: (field) => InkWell(
-          key: const ValueKey('assign-person'),
-          borderRadius: BorderRadius.circular(Dt.rSm),
-          onTap: _busy || left == 0 ? null : () => _pickPerson(field),
-          child: InputDecorator(
-            isEmpty: true,
-            decoration: InputDecoration(
-              isDense: true,
-              enabled: !_busy && left > 0,
-              prefixIcon: const Icon(Icons.person_add_alt, size: 18),
-              hintText: chosen.isEmpty ? 'Choose a person' : 'Add another',
-              suffixIcon: const Icon(Icons.expand_more, size: 20),
-            ),
-          ),
-        ),
+      // Type a name or department straight into the field; the matches
+      // open under it.
+      _PersonSearchField(
+        key: const ValueKey('assign-person-box'),
+        people: [
+          for (final p in _assignable)
+            if (!_people.contains(p.id)) p,
+        ],
+        meta: meta,
+        enabled: !_busy && left > 0,
+        hint: chosen.isEmpty ? 'Choose a person' : 'Add another',
+        onPicked: (id) => setState(() => _people.add(id)),
       ),
       if (chosen.isNotEmpty) ...[
         const SizedBox(height: 8),
@@ -1821,107 +1851,186 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
   }
 }
 
-/// The people to choose from, under the "For" field: a search box on top
-/// when there are many, then each name with their department.
-class _PeopleMenu extends PopupMenuEntry<int> {
-  const _PeopleMenu({
+/// The "For" field: type a name or department and pick from the matches
+/// that open under it (everyone shows while it's empty), each with their
+/// department.
+class _PersonSearchField extends StatefulWidget {
+  const _PersonSearchField({
+    super.key,
     required this.people,
     required this.meta,
-    required this.search,
+    required this.enabled,
+    required this.hint,
+    required this.onPicked,
   });
 
   final List<ReportPerson> people;
   final ReportsMeta meta;
-  final bool search;
+  final bool enabled;
+  final String hint;
+  final ValueChanged<int> onPicked;
 
   @override
-  double get height => 320;
-
-  @override
-  bool represents(int? value) => false;
-
-  @override
-  State<_PeopleMenu> createState() => _PeopleMenuState();
+  State<_PersonSearchField> createState() => _PersonSearchFieldState();
 }
 
-class _PeopleMenuState extends State<_PeopleMenu> {
-  final _query = TextEditingController();
+class _PersonSearchFieldState extends State<_PersonSearchField> {
+  final _text = TextEditingController();
+  late final _focus = FocusNode(debugLabel: 'assign person')
+    ..addListener(_focused);
+
+  void _focused() {
+    if (_focus.hasFocus) refreshAutocomplete(_text);
+  }
 
   @override
   void dispose() {
-    _query.dispose();
+    _text.dispose();
+    _focus.dispose();
     super.dispose();
+  }
+
+  String _department(ReportPerson p) =>
+      widget.meta.department(p.departmentId)?.name ?? 'No department';
+
+  List<ReportPerson> _matches(String query) {
+    final q = query.trim().toLowerCase();
+    if (q.isEmpty) return widget.people;
+    final starts = <ReportPerson>[];
+    final inside = <ReportPerson>[];
+    for (final p in widget.people) {
+      final n = p.fullName.toLowerCase();
+      if (n.split(RegExp(r'\s+')).any((w) => w.startsWith(q))) {
+        starts.add(p);
+      } else if (n.contains(q) || _department(p).toLowerCase().contains(q)) {
+        inside.add(p);
+      }
+    }
+    return [...starts, ...inside];
+  }
+
+  void _pick(ReportPerson p) {
+    widget.onPicked(p.id);
+    _text.clear();
+    // Ready for the next one.
+    _focus.requestFocus();
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final q = _query.text.trim().toLowerCase();
-    final shown = [
-      for (final p in widget.people)
-        if (q.isEmpty ||
-            p.fullName.toLowerCase().contains(q) ||
-            (widget.meta.department(p.departmentId)?.name ?? '')
-                .toLowerCase()
-                .contains(q))
-          p,
-    ];
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (widget.search)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(8, 4, 8, 6),
-            child: TextField(
-              key: const ValueKey('assign-search'),
-              controller: _query,
-              // Typing straight away on a computer; on a phone the
-              // keyboard would cover the list.
-              autofocus: switch (theme.platform) {
-                TargetPlatform.android || TargetPlatform.iOS => false,
-                _ => true,
-              },
-              decoration: const InputDecoration(
-                isDense: true,
-                prefixIcon: Icon(Icons.search, size: 18),
-                hintText: 'Name or department',
-              ),
-              onChanged: (_) => setState(() {}),
+    final c = Clarity.of(theme);
+    return RawAutocomplete<ReportPerson>(
+      textEditingController: _text,
+      focusNode: _focus,
+      optionsViewOpenDirection: OptionsViewOpenDirection.mostSpace,
+      displayStringForOption: (p) => p.fullName,
+      optionsBuilder: (value) =>
+          _focus.hasFocus ? _matches(value.text) : const <ReportPerson>[],
+      onSelected: _pick,
+      fieldViewBuilder: (context, controller, focus, onSubmit) => TextField(
+        key: const ValueKey('assign-person'),
+        controller: controller,
+        focusNode: focus,
+        enabled: widget.enabled,
+        textCapitalization: TextCapitalization.words,
+        onTap: () => refreshAutocomplete(controller),
+        onSubmitted: (_) {
+          final m = _matches(controller.text);
+          if (controller.text.trim().isNotEmpty && m.isNotEmpty) {
+            _pick(m.first);
+          }
+        },
+        decoration: InputDecoration(
+          isDense: true,
+          prefixIcon: const Icon(Icons.search, size: 18),
+          hintText: '${widget.hint} – name or department',
+        ),
+      ),
+      optionsViewBuilder: (context, onSelected, options) {
+        final list = options.toList();
+        return Align(
+          alignment: AlignmentDirectional.topStart,
+          child: Material(
+            key: const ValueKey('assign-options'),
+            color: c.surfaceRaised,
+            elevation: 6,
+            shadowColor: Colors.black.withValues(alpha: .25),
+            shape: RoundedRectangleBorder(
+              side: BorderSide(color: c.border),
+              borderRadius: BorderRadius.circular(Dt.rMd),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxHeight: 280, maxWidth: 420),
+              child: list.isEmpty
+                  ? Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Text(
+                        'Nobody matches.',
+                        style: theme.textTheme.bodySmall,
+                      ),
+                    )
+                  : ListView.builder(
+                      padding: const EdgeInsets.all(4),
+                      shrinkWrap: true,
+                      itemCount: list.length,
+                      itemBuilder: (context, i) {
+                        final p = list[i];
+                        final lit =
+                            AutocompleteHighlightedOption.of(context) == i;
+                        return InkWell(
+                          key: ValueKey('assign-${p.id}'),
+                          borderRadius: BorderRadius.circular(Dt.rSm),
+                          onTap: () => onSelected(p),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 7,
+                            ),
+                            decoration: BoxDecoration(
+                              color: lit ? c.selectedBg : null,
+                              borderRadius: BorderRadius.circular(Dt.rSm),
+                            ),
+                            child: Row(
+                              children: [
+                                Initial(p.fullName, size: 26),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Text(
+                                        p.fullName,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: theme.textTheme.bodyMedium
+                                            ?.copyWith(
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                      ),
+                                      Text(
+                                        _department(p),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: theme.textTheme.bodySmall
+                                            ?.copyWith(color: c.textMuted),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                      },
+                    ),
             ),
           ),
-        ConstrainedBox(
-          constraints: const BoxConstraints(maxHeight: 280),
-          child: shown.isEmpty
-              ? Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: Text(
-                    'Nobody matches.',
-                    style: theme.textTheme.bodySmall,
-                  ),
-                )
-              : ListView(
-                  padding: EdgeInsets.zero,
-                  shrinkWrap: true,
-                  children: [
-                    for (final p in shown)
-                      ListTile(
-                        key: ValueKey('assign-${p.id}'),
-                        dense: true,
-                        visualDensity: VisualDensity.compact,
-                        // The same grey initial as the other name lists.
-                        leading: Initial(p.fullName, size: 26),
-                        title: Text(p.fullName),
-                        subtitle: Text(
-                          widget.meta.department(p.departmentId)?.name ??
-                              'No department',
-                        ),
-                        onTap: () => Navigator.of(context).pop(p.id),
-                      ),
-                  ],
-                ),
-        ),
-      ],
+        );
+      },
     );
   }
 }

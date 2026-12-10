@@ -32,6 +32,7 @@ import 'week_summary.dart';
 import 'wrap_up.dart';
 import '../../widgets/app_select.dart';
 import '../../services/spell_check.dart';
+import '../open_link.dart';
 
 /// Daily reports, as tasks on boards.
 ///
@@ -178,6 +179,11 @@ class _DailyReportsScreenState extends ConsumerState<DailyReportsScreen> {
 
   void _onSearch(String text) {
     _searchDebounce?.cancel();
+    // A task's link pasted in: that task opens.
+    if (openTypedLink(context, ref, _search)) {
+      setState(() => _query = '');
+      return;
+    }
     _searchDebounce = Timer(const Duration(milliseconds: 350), () {
       if (mounted) setState(() => _query = text.trim());
     });
@@ -212,7 +218,7 @@ class _DailyReportsScreenState extends ConsumerState<DailyReportsScreen> {
       if (error != null) {
         return EmptyState(
           icon: Icons.cloud_off_outlined,
-          title: 'Daily reports aren’t available right now',
+          title: 'Tasks and reports aren’t available right now',
           message: describeReportError(error),
           actionLabel: 'Try again',
           onAction: () => ref.read(reportStartProvider.notifier).refresh(),
@@ -1932,6 +1938,9 @@ class _TeamBoardState extends ConsumerState<_TeamBoard> {
     urgency: _urgency,
     overdueOnly: _overdue,
     assignedByMe: _assignedByMe,
+    // Someone who only sees their own work: just what they gave others
+    // or review.
+    oversee: meta.scope == ReportScope.own,
     openOnly: openOnly,
     reviews: reviews,
     from: from,
@@ -2435,23 +2444,29 @@ class _TeamBoardState extends ConsumerState<_TeamBoard> {
     );
     final filters = <Widget>[
       ..._scopeFilters(),
-      PopupMenuButton<TaskUrgency?>(
+      // Picked by index: a menu item whose value is null counts as no
+      // choice at all, so "Any urgency" (-1) wouldn't apply.
+      PopupMenuButton<int>(
         key: const ValueKey('team-urgency'),
         tooltip: 'Urgency',
-        onSelected: (u) {
+        onSelected: (i) {
+          final u = i < 0 ? null : TaskUrgency.values[i];
+          if (u == _urgency) return;
           setState(() => _urgency = u);
           _loadBoard();
         },
         itemBuilder: (_) => [
           const PopupMenuItem(
+            key: ValueKey('team-urgency-any'),
             height: Dt.menuRow,
-            value: null,
+            value: -1,
             child: Text('Any urgency'),
           ),
-          for (final u in TaskUrgency.values)
+          for (final (i, u) in TaskUrgency.values.indexed)
             PopupMenuItem(
+              key: ValueKey('team-urgency-${u.code}'),
               height: Dt.menuRow,
-              value: u,
+              value: i,
               child: _urgencyChoice(u),
             ),
         ],

@@ -138,6 +138,33 @@ class _QuickSearchDialogState extends ConsumerState<_QuickSearchDialog> {
     final query = rawQuery.trim().toLowerCase();
     final search = TextSearch(rawQuery);
     final results = <_Result>[];
+    // A whole S&A Hub link (a task's, a student's…): open it, first.
+    final link = AppLink.parse(rawQuery);
+    if (link != null) {
+      results.add(
+        _Result(
+          group: 'Link',
+          icon: switch (link.kind) {
+            LinkKind.task => Icons.task_alt,
+            LinkKind.student => Icons.person_search_outlined,
+            LinkKind.client => Icons.school_outlined,
+            LinkKind.staff => Icons.person_outline,
+            _ => Icons.link_rounded,
+          },
+          title: switch (link.kind) {
+            LinkKind.task => 'Open task #${link.id}',
+            LinkKind.student => 'Open this student',
+            LinkKind.client => 'Open ${Uri.decodeComponent(link.id)}',
+            LinkKind.staff => 'Open this staff record',
+            LinkKind.page => 'Go to ${link.tab?.label ?? 'the page'}',
+            LinkKind.newTask => 'New task',
+            LinkKind.newTodo => 'New to-do',
+          },
+          subtitle: link.url,
+          run: (context, ref) => openAppLink(context, ref, link),
+        ),
+      );
+    }
     // With nothing typed: what you opened lately, then the commands.
     if (query.isEmpty) {
       for (final r in ref.watch(recentlyViewedProvider).take(6)) {
