@@ -28,6 +28,7 @@ import 'applications_table.dart';
 import '../../services/search_text.dart';
 import '../../widgets/app_select.dart';
 import '../../widgets/mentions.dart';
+import '../open_link.dart';
 
 /// Applications: the Airtable "Applications Tracker", uploaded as its CSV
 /// export. Shows where every application stands, grouped by status as in
@@ -86,6 +87,54 @@ class _ApplicationsScreenState extends ConsumerState<ApplicationsScreen> {
     _search.dispose();
     super.dispose();
   }
+
+  // Quick view is built once per data change (and day), then kept while
+  // the list or table shows: switching back to it is instant, instead of
+  // working through every application again.
+  (int, bool, DateTime)? _quickFor;
+
+  /// Quick view has been shown since the page opened (until then it isn't
+  /// built at all).
+  bool _quickShown = false;
+
+  /// The first time: the page shows at once with placeholders, and Quick
+  /// view's panels are worked out just after (the click answers straight
+  /// away instead of the app seeming stuck).
+  bool _quickReady = false;
+  Widget? _quickBuilt;
+
+  Widget _quick(
+    List<Application> apps,
+    List<ApplicationImport> imports,
+    bool phone,
+  ) {
+    final now = DateTime.now();
+    final key = (
+      ref.read(dataVersionProvider),
+      phone,
+      DateTime(now.year, now.month, now.day),
+    );
+    if (_quickBuilt == null || _quickFor != key) {
+      _quickFor = key;
+      _quickBuilt = ApplicationsQuickView(
+        apps: apps,
+        imports: imports,
+        phone: phone,
+        onShowAll: _showAllFromQuick,
+      );
+    }
+    return _quickBuilt!;
+  }
+
+  void _showAllFromQuick({String? status, bool inProgress = false}) =>
+      setState(() {
+        _view = _View.list;
+        _status = status;
+        _inProgressOnly = inProgress;
+        _country = _assignee = _rto = null;
+        _offerOverdueOnly = false;
+        _search.clear();
+      });
 
   Future<void> _pickCsv() async {
     final bytes = await openFileBytes(
@@ -184,63 +233,58 @@ class _ApplicationsScreenState extends ConsumerState<ApplicationsScreen> {
       builder: (context, viewport) {
         final phone = viewport.maxWidth < 600;
         final pad = clarityHPad(context);
-        if (apps.isNotEmpty && _view == _View.table) {
-          final table = ApplicationsTable(
-            apps: _filter(apps),
-            total: apps.length,
-            onOpen: (a) => showApplicationDetails(context, ref, a),
-          );
-          // The same filters as the list's, above the table.
-          final filters = _filterBar(context, apps, phone, table: true);
-          // Let the controls scroll when the keyboard, a short window, a
-          // phone (the filters take room) or larger text leaves too little
-          // room for the table.
-          final textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
-          if (phone || viewport.maxHeight < 640 * textScale) {
-            return ListView(
-              padding: EdgeInsets.fromLTRB(pad, 16, pad, 28),
-              children: [
-                _header(context, imports, phone),
-                const SizedBox(height: 14),
-                filters,
-                const SizedBox(height: 10),
-                SizedBox(height: 420, child: table),
-              ],
-            );
-          }
-          // The table scrolls by itself, both ways. Same width and place as
-          // the other views, so the tabs don't jump when switching.
-          return Padding(
-            padding: EdgeInsets.fromLTRB(pad, 16, pad, 12),
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: Dt.contentMaxWidth),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    _header(context, imports, phone),
-                    const SizedBox(height: 14),
-                    filters,
-                    const SizedBox(height: 10),
-                    Expanded(child: table),
-                  ],
-                ),
-              ),
-            ),
-          );
+        if (apps.isEmpty) return _views(context, apps, imports, viewport);
+        final quick = _view == _View.quick;
+        if (quick && !_quickShown) {
+          _quickShown = true;
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted && !_quickReady) setState(() => _quickReady = true);
+          });
         }
-        final items = apps.isEmpty
-            ? [_empty(context)]
-            : _content(context, apps, imports, phone);
-        return ListView.builder(
-          padding: EdgeInsets.fromLTRB(pad, 16, pad, 28),
-          itemCount: items.length,
-          itemBuilder: (context, i) => Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: Dt.contentMaxWidth),
-              child: items[i],
+        // Quick view stays where it is (built and laid out) behind the list
+        // or table once it has been shown, so coming back to it is instant.
+        return IndexedStack(
+          index: quick ? 0 : 1,
+          sizing: StackFit.expand,
+          children: [
+            TickerMode(
+              enabled: quick,
+              child: _quickShown
+                  ? ListView(
+                      key: const ValueKey('applications-quick-page'),
+                      padding: EdgeInsets.fromLTRB(pad, 16, pad, 28),
+                      children: [
+                        for (final item in [
+                          _header(context, imports, phone),
+                          const SizedBox(height: 14),
+                          if (_quickReady)
+                            _quick(apps, imports, phone)
+                          else
+                            const Skeleton(
+                              key: ValueKey('applications-quick-loading'),
+                              cards: 4,
+                              lines: 6,
+                            ),
+                          const SizedBox(height: 12),
+                          _updatesPanel(context, imports),
+                        ])
+                          Center(
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(
+                                maxWidth: Dt.contentMaxWidth,
+                              ),
+                              child: item,
+                            ),
+                          ),
+                      ],
+                    )
+                  : const SizedBox.shrink(),
             ),
-          ),
+            if (quick)
+              const SizedBox.shrink()
+            else
+              _views(context, apps, imports, viewport),
+          ],
         );
       },
     );
@@ -405,6 +449,75 @@ class _ApplicationsScreenState extends ConsumerState<ApplicationsScreen> {
     );
   }
 
+  /// The list or the table (or, with nothing uploaded, how to start).
+  Widget _views(
+    BuildContext context,
+    List<Application> apps,
+    List<ApplicationImport> imports,
+    BoxConstraints viewport,
+  ) {
+    final phone = viewport.maxWidth < 600;
+    final pad = clarityHPad(context);
+    if (apps.isNotEmpty && _view == _View.table) {
+      final table = ApplicationsTable(
+        apps: _filter(apps),
+        total: apps.length,
+        onOpen: (a) => showApplicationDetails(context, ref, a),
+      );
+      // The same filters as the list's, above the table.
+      final filters = _filterBar(context, apps, phone, table: true);
+      // Let the controls scroll when the keyboard, a short window, a
+      // phone (the filters take room) or larger text leaves too little
+      // room for the table.
+      final textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
+      if (phone || viewport.maxHeight < 640 * textScale) {
+        return ListView(
+          padding: EdgeInsets.fromLTRB(pad, 16, pad, 28),
+          children: [
+            _header(context, imports, phone),
+            const SizedBox(height: 14),
+            filters,
+            const SizedBox(height: 10),
+            SizedBox(height: 420, child: table),
+          ],
+        );
+      }
+      // The table scrolls by itself, both ways. Same width and place as
+      // the other views, so the tabs don't jump when switching.
+      return Padding(
+        padding: EdgeInsets.fromLTRB(pad, 16, pad, 12),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: Dt.contentMaxWidth),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _header(context, imports, phone),
+                const SizedBox(height: 14),
+                filters,
+                const SizedBox(height: 10),
+                Expanded(child: table),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+    final items = apps.isEmpty
+        ? [_empty(context)]
+        : _content(context, apps, imports, phone);
+    return ListView.builder(
+      padding: EdgeInsets.fromLTRB(pad, 16, pad, 28),
+      itemCount: items.length,
+      itemBuilder: (context, i) => Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: Dt.contentMaxWidth),
+          child: items[i],
+        ),
+      ),
+    );
+  }
+
   List<Widget> _content(
     BuildContext context,
     List<Application> apps,
@@ -427,20 +540,7 @@ class _ApplicationsScreenState extends ConsumerState<ApplicationsScreen> {
       return [
         header,
         const SizedBox(height: 14),
-        ApplicationsQuickView(
-          apps: apps,
-          imports: imports,
-          phone: phone,
-          onShowAll: ({String? status, bool inProgress = false}) =>
-              setState(() {
-                _view = _View.list;
-                _status = status;
-                _inProgressOnly = inProgress;
-                _country = _assignee = _rto = null;
-                _offerOverdueOnly = false;
-                _search.clear();
-              }),
-        ),
+        _quick(apps, imports, phone),
         const SizedBox(height: 12),
         _updatesPanel(context, imports),
       ];
@@ -1022,7 +1122,11 @@ class _ApplicationsScreenState extends ConsumerState<ApplicationsScreen> {
           child: TextField(
             key: const ValueKey('applications-search'),
             controller: _search,
-            onChanged: (_) => setState(() {}),
+            onChanged: (_) {
+              // A link pasted in (a client's, a task's…): it opens.
+              if (openTypedLink(context, ref, _search)) return;
+              setState(() {});
+            },
             decoration: InputDecoration(
               prefixIcon: const Icon(Icons.search, size: 18),
               hintText: 'Student, school, note…',
