@@ -1,5 +1,7 @@
 # S&A Hub
 
+> **Finding your way around the code:** see [docs/CODEMAP.md](docs/CODEMAP.md), a map of every source file, page, online function, test and workflow (regenerate it with `dart run tool/codemap.dart`).
+
 *Formerly Client Tracker.* The operations app of Studies and Awards Limited: client numbers, revenue, applications, and everyone's daily reports.
 
 A cross-platform **weekly client tracking** app built with **Flutter** — designed to replace the weekly Excel spreadsheet used to record how many **New** and **Existing** clients each staff member handles per day.
