@@ -508,9 +508,7 @@ class _NotificationsState extends ConsumerState<_Notifications> {
               Flexible(
                 child: TextButton.icon(
                   key: const ValueKey('notifications-settings'),
-                  style: TextButton.styleFrom(
-                    foregroundColor: c.textSecondary,
-                  ),
+                  style: TextButton.styleFrom(foregroundColor: c.textSecondary),
                   onPressed: _settings,
                   icon: const Icon(Icons.tune_rounded, size: 16),
                   label: const Text(
