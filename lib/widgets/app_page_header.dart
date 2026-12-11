@@ -8,6 +8,7 @@ import '../screens/weekly_tracker/new_week_dialog.dart';
 import '../state/app_state.dart';
 import '../state/cloud_sync.dart';
 import 'clarity.dart';
+import 'app_layout.dart';
 import 'sync_status.dart';
 import 'week_label.dart';
 
@@ -65,7 +66,7 @@ class _AppPageHeaderState extends ConsumerState<AppPageHeader> {
     // The sync chip (phones show it in the top bar instead).
     final sync =
         ref.watch(cloudSyncProvider.select((s) => s.phase)) != SyncPhase.off &&
-        MediaQuery.sizeOf(context).width >= 1050;
+        AppLayout.sidebar(context);
     return PageHeader(
       subtitle: date,
       title: widget.title ?? widget.tab.label,

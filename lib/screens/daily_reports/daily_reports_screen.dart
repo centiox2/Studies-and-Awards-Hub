@@ -322,61 +322,77 @@ class _DailyReportsScreenState extends ConsumerState<DailyReportsScreen> {
                 label: const Text('Assign a task'),
               );
 
+        // Tablets: the tools get a line of their own under the tabs (the
+        // view switch on the left, the actions on the right).
+        final toolsBelow = !phone && frame < 900;
+        final views = [
+          if (tab == _Tab.mine && !phone && _query.isEmpty)
+            SoftSegments<MyWeekLayout>(
+              key: const ValueKey('layout-switch'),
+              options: const [
+                (MyWeekLayout.week, 'Week', ValueKey('layout-week')),
+                (MyWeekLayout.board, 'Board', ValueKey('layout-board')),
+              ],
+              selected: layout,
+              onChanged: (v) => ref.read(myWeekLayoutProvider.notifier).set(v),
+            ),
+          // Team's People/Tasks sits where My week's Week/Board does, so
+          // switching tabs keeps the header the same shape.
+          if (tab == _Tab.team && !phone && _query.isEmpty) const _TeamSwitch(),
+        ];
+        final actions = [
+          if (!showSearch)
+            IconButton(
+              key: const ValueKey('search-open'),
+              tooltip: 'Search tasks (/)',
+              onPressed: _openSearch,
+              icon: const Icon(Icons.search, size: 20),
+            ),
+          if (!phone)
+            IconButton(
+              key: const ValueKey('reports-refresh'),
+              tooltip: 'Refresh',
+              onPressed: () => ref.read(reportStartProvider.notifier).refresh(),
+              icon: const Icon(Icons.refresh, size: 20),
+            ),
+          if (!phone && meta.canAssign) assignButton,
+          if (!phone && tab != _Tab.team)
+            Tooltip(
+              message: 'New task (N)',
+              child: FilledButton(
+                key: const ValueKey('add-activity'),
+                style: amberButton(theme),
+                onPressed: newTask,
+                child: const Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.add, size: 18),
+                    SizedBox(width: 6),
+                    Text('New task'),
+                    SizedBox(width: 8),
+                    KeyHint('N'),
+                  ],
+                ),
+              ),
+            ),
+        ];
         final tools = Wrap(
           crossAxisAlignment: WrapCrossAlignment.center,
           spacing: 6,
           runSpacing: 6,
+          children: [...views, ...actions],
+        );
+        final toolbar = Row(
+          key: const ValueKey('reports-toolbar'),
           children: [
-            if (tab == _Tab.mine && !phone && _query.isEmpty)
-              SoftSegments<MyWeekLayout>(
-                key: const ValueKey('layout-switch'),
-                options: const [
-                  (MyWeekLayout.week, 'Week', ValueKey('layout-week')),
-                  (MyWeekLayout.board, 'Board', ValueKey('layout-board')),
-                ],
-                selected: layout,
-                onChanged: (v) =>
-                    ref.read(myWeekLayoutProvider.notifier).set(v),
-              ),
-            // Team's People/Tasks sits where My week's Week/Board does, so
-            // switching tabs keeps the header the same shape.
-            if (tab == _Tab.team && !phone && _query.isEmpty)
-              const _TeamSwitch(),
-            if (!showSearch)
-              IconButton(
-                key: const ValueKey('search-open'),
-                tooltip: 'Search tasks (/)',
-                onPressed: _openSearch,
-                icon: const Icon(Icons.search, size: 20),
-              ),
-            if (!phone)
-              IconButton(
-                key: const ValueKey('reports-refresh'),
-                tooltip: 'Refresh',
-                onPressed: () =>
-                    ref.read(reportStartProvider.notifier).refresh(),
-                icon: const Icon(Icons.refresh, size: 20),
-              ),
-            if (!phone && meta.canAssign) assignButton,
-            if (!phone && tab != _Tab.team)
-              Tooltip(
-                message: 'New task (N)',
-                child: FilledButton(
-                  key: const ValueKey('add-activity'),
-                  style: amberButton(theme),
-                  onPressed: newTask,
-                  child: const Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.add, size: 18),
-                      SizedBox(width: 6),
-                      Text('New task'),
-                      SizedBox(width: 8),
-                      KeyHint('N'),
-                    ],
-                  ),
-                ),
-              ),
+            ...views,
+            const Spacer(),
+            Wrap(
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 6,
+              runSpacing: 6,
+              children: actions,
+            ),
           ],
         );
         return RefreshIndicator(
@@ -400,13 +416,14 @@ class _DailyReportsScreenState extends ConsumerState<DailyReportsScreen> {
                       if (waiting > 0 && tabs.any((t) => t.$1 == _Tab.team))
                         _Tab.team: ('$waiting to review', true),
                     },
-                    trailing: tools,
+                    trailing: toolsBelow ? null : tools,
                     segmentedWithTrailing: true,
                     onChanged: (v) {
                       setState(() => _tab = v);
                       if (_scroll.hasClients) _scroll.jumpTo(0);
                     },
                   ),
+                  if (toolsBelow) ...[const SizedBox(height: 14), toolbar],
                   if (showSearch) ...[const SizedBox(height: 12), searchField],
                   const SizedBox(height: 20),
                   _WithPanel(

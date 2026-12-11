@@ -8,6 +8,7 @@ import '../../state/app_state.dart';
 import '../../state/mobile_navigation.dart';
 import '../../design/app_theme.dart';
 import '../../widgets/panels.dart';
+import '../../widgets/app_layout.dart';
 
 class NavigationSection extends ConsumerWidget {
   const NavigationSection({super.key});
@@ -51,7 +52,7 @@ class NavigationSection extends ConsumerWidget {
 /// (Settings › Navigation changes it later); the real app only.
 Future<void> maybeAskBottomBar(BuildContext context, WidgetRef ref) async {
   if (!AppInfo.showWhatsNew) return;
-  if (MediaQuery.sizeOf(context).width >= 1050) return;
+  if (AppLayout.sidebar(context)) return;
   if (ref.read(sessionProvider) == null) return;
   if (ref.read(availableAppTabsProvider).length <= 4) return;
   if (ref.read(mobileNavigationAskedProvider)) return;

@@ -314,21 +314,19 @@ void main() {
     WeekRepository(db).createWeekFor(DateTime.now());
     await pumpApp(tester, size: const Size(800, 1000));
 
-    // Tablet width still uses the bottom bar: short labels, and the pages
-    // that don't fit are under "More".
+    // Tablets use the icon rail (the phone's bars are for phones): every
+    // page is one tap away, and the page keeps the rest of the width.
+    expect(find.byKey(const ValueKey('sidebar')), findsOneWidget);
+    expect(find.byType(NavigationBar), findsNothing);
     for (final screen in [
-      'Tracker',
+      'Weekly tracker',
       'Revenue',
       'History',
       'Staff',
       'Settings',
-      'Home',
+      'Overview',
     ]) {
-      if (const {'History', 'Staff', 'Settings'}.contains(screen)) {
-        await tester.tap(find.text('More').last);
-        await tester.pumpAndSettle();
-      }
-      await tester.tap(find.text(screen).last);
+      await tester.tap(find.byTooltip(screen).first);
       await tester.pumpAndSettle();
       expect(
         tester.takeException(),
@@ -337,6 +335,14 @@ void main() {
             '$screen should render without layout exceptions at tablet width',
       );
     }
+    // The full menu opens over the page, and choosing a page closes it.
+    await tester.tap(find.byKey(const ValueKey('sidebar-expand')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('sidebar-scrim')), findsOneWidget);
+    await tester.tap(find.text('Revenue').last);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('sidebar-expand')), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('fullscreen tracker: summary cards below the board', (
