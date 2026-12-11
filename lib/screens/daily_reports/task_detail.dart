@@ -13,6 +13,7 @@ import '../../services/edit_queue.dart';
 import '../../state/app_visibility.dart';
 import '../../state/app_state.dart';
 import 'checklist.dart';
+import 'checklist_links.dart';
 import 'people_field.dart';
 import 'report_editor.dart';
 import 'report_style.dart';
@@ -1471,6 +1472,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
             canAdd: r.addSteps,
             canChange: r.removeSteps,
             people: meta.mentionable,
+            links: checklistLinks(ref, reference: t.reference),
             disabledNote: r.locked ? '$_lockedWhy.' : null,
             onChanged: _saveChecklist,
           ),
@@ -2739,7 +2741,8 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
       _fieldLabel(theme, c, 'Payments', locked: !edit),
       TaskPaymentsField(
         key: const ValueKey('detail-payments'),
-        task: t,
+        ids: t.paymentIds,
+        reference: t.reference,
         enabled: edit && !_busy,
         onLink: (id, on) async {
           final service = ref.read(dailyReportsProvider);
