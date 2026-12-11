@@ -20,6 +20,7 @@ import 'screens/open_link.dart';
 import 'services/app_links.dart';
 import 'widgets/detail_pane.dart';
 import 'widgets/app_layout.dart';
+import 'widgets/app_toast.dart';
 import 'screens/quick_search/quick_search_dialog.dart';
 import 'screens/quick_search/shortcuts_dialog.dart';
 import 'screens/applications/applications_screen.dart';
@@ -83,9 +84,11 @@ class ClientTrackerApp extends ConsumerWidget {
       // Text size (Settings or the account menu), on top of the computer's.
       builder: (context, child) {
         // Tablets: everything big enough for a finger.
+        // Notices: a card at the top left (widgets/app_toast.dart).
+        final notices = AppToastMessenger(child: child!);
         final app = isTouchTablet(context)
-            ? Theme(data: touchTargets(Theme.of(context)), child: child!)
-            : child!;
+            ? Theme(data: touchTargets(Theme.of(context)), child: notices)
+            : notices;
         if (scale == 1.0) return app;
         final mq = MediaQuery.of(context);
         return MediaQuery(
