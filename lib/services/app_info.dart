@@ -7,7 +7,7 @@ import 'package:flutter/foundation.dart'
 /// pubspec.yaml (a test checks), so Settings, the "What's new" window and
 /// the installers all say the same.
 abstract final class AppInfo {
-  static const version = '3.15.0';
+  static const version = '3.16.0';
 
   /// Show "What's new" after an update (the real app only; tests leave it
   /// off so it never covers the screen under test).
@@ -39,6 +39,12 @@ abstract final class AppInfo {
 
   /// Newest first.
   static const releases = <Release>[
+    Release('3.16.0', 'December 2026', [
+      'Notices are a card that slides in at the top left, with ✕ to close it, in place of the bar at the bottom.',
+      'New and assigned tasks take payments: tap Payments in the new task form.',
+      'Checklist steps take students and payments: the link button beside a step.',
+      'Assign a task no longer asks for helpers; add them later in the task’s side panel. The notifications panel is tighter at the top.',
+    ]),
     Release('3.15.0', 'December 2026', [
       'Tablets have the icon rail down the side instead of the phone bars; the full menu opens over the page and closes when you pick one. Pages are laid out for the tablet’s width.',
       'Settings › Users: “See all transactions” lets chosen staff open Revenue’s All transactions (read only).',
