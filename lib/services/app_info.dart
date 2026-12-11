@@ -7,7 +7,7 @@ import 'package:flutter/foundation.dart'
 /// pubspec.yaml (a test checks), so Settings, the "What's new" window and
 /// the installers all say the same.
 abstract final class AppInfo {
-  static const version = '3.14.1';
+  static const version = '3.14.2';
 
   /// Show "What's new" after an update (the real app only; tests leave it
   /// off so it never covers the screen under test).
@@ -39,6 +39,12 @@ abstract final class AppInfo {
 
   /// Newest first.
   static const releases = <Release>[
+    Release('3.14.2', 'December 2026', [
+      'A returned task shows who returned it and their note at the top, in the same style as the other banners.',
+      'The note sent with a returned task shows as a message in the conversation.',
+      'Type @ in a Return note to tell someone; they’re notified if they can see the task.',
+      'Team opens on Tasks, and My week on Board.',
+    ]),
     Release('3.14.1', 'December 2026', [
       'On a tablet held upright, Tasks and reports fits: the buttons move above the tabs when there isn’t room beside them, and every tab shows in full.',
       'Board cards in narrow columns keep their titles readable, with Approve and Return one above the other.',
