@@ -2,7 +2,6 @@ import 'dart:io';
 
 import 'package:client_tracker/app.dart';
 import 'package:client_tracker/database/app_database_io.dart';
-import 'package:client_tracker/models/app_user.dart';
 import 'package:client_tracker/repositories/revenue_repository.dart';
 import 'package:client_tracker/services/daily_reports_service.dart';
 import 'package:client_tracker/state/app_state.dart';
