@@ -338,6 +338,10 @@ class _DailyReportsScreenState extends ConsumerState<DailyReportsScreen> {
                 onChanged: (v) =>
                     ref.read(myWeekLayoutProvider.notifier).set(v),
               ),
+            // Team's People/Tasks sits where My week's Week/Board does, so
+            // switching tabs keeps the header the same shape.
+            if (tab == _Tab.team && !phone && _query.isEmpty)
+              const _TeamSwitch(),
             if (!showSearch)
               IconButton(
                 key: const ValueKey('search-open'),
@@ -486,19 +490,11 @@ class _TeamPage extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Align(
-          alignment: Alignment.centerLeft,
-          child: SoftSegments<TeamLayout>(
-            key: const ValueKey('team-switch'),
-            options: const [
-              (TeamLayout.people, 'People', ValueKey('team-people-tab')),
-              (TeamLayout.tasks, 'Tasks', ValueKey('team-tasks-tab')),
-            ],
-            selected: layout,
-            onChanged: show,
-          ),
-        ),
-        const SizedBox(height: 16),
+        // Wider screens have it in the page header, beside search.
+        if (phone) ...[
+          const Align(alignment: Alignment.centerLeft, child: _TeamSwitch()),
+          const SizedBox(height: 16),
+        ],
         switch (layout) {
           TeamLayout.people => TeamPeople(
             meta: meta,
@@ -515,6 +511,22 @@ class _TeamPage extends ConsumerWidget {
       ],
     );
   }
+}
+
+/// Team's People or Tasks.
+class _TeamSwitch extends ConsumerWidget {
+  const _TeamSwitch();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => SoftSegments<TeamLayout>(
+    key: const ValueKey('team-switch'),
+    options: const [
+      (TeamLayout.people, 'People', ValueKey('team-people-tab')),
+      (TeamLayout.tasks, 'Tasks', ValueKey('team-tasks-tab')),
+    ],
+    selected: ref.watch(teamLayoutProvider),
+    onChanged: ref.read(teamLayoutProvider.notifier).set,
+  );
 }
 
 /// The page, with the side panel on its right when there's room.
@@ -2440,11 +2452,7 @@ class _TeamBoardState extends ConsumerState<_TeamBoard> {
     ];
   }
 
-  Widget _toolbar(ThemeData theme, Clarity c) {
-    final muted = theme.textTheme.bodySmall?.copyWith(
-      color: c.textMuted,
-      fontSize: 13,
-    );
+  Widget _toolbar(Clarity c) {
     final filters = <Widget>[
       ..._scopeFilters(),
       // Picked by index: a menu item whose value is null counts as no
@@ -2473,17 +2481,18 @@ class _TeamBoardState extends ConsumerState<_TeamBoard> {
               child: _urgencyChoice(u),
             ),
         ],
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                _urgency == null ? 'Any urgency' : _urgency!.label,
-                style: muted,
-              ),
-              Icon(Icons.arrow_drop_down, size: 18, color: c.textMuted),
-            ],
+        // A pill like the filters beside it (filled when one is picked).
+        child: IgnorePointer(
+          child: Chip(
+            backgroundColor: _urgency == null ? null : c.selectedBg,
+            label: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(_urgency == null ? 'Any urgency' : _urgency!.label),
+                const SizedBox(width: 2),
+                Icon(Icons.arrow_drop_down, size: 18, color: c.textMuted),
+              ],
+            ),
           ),
         ),
       ),
@@ -2527,6 +2536,18 @@ class _TeamBoardState extends ConsumerState<_TeamBoard> {
           child: CircularProgressIndicator(strokeWidth: 2),
         ),
     ];
+    // The same button as on My week's board.
+    final select = _columns != null && _chosen == null
+        ? Tooltip(
+            message: 'Choose several tasks',
+            child: OutlinedButton.icon(
+              key: const ValueKey('team-select-mode'),
+              onPressed: () => setState(() => _chosen = {}),
+              icon: const Icon(Icons.checklist_rtl, size: 18),
+              label: const Text('Select'),
+            ),
+          )
+        : null;
     final assign = meta.canAssign && widget.phone
         ? OutlinedButton.icon(
             key: const ValueKey('assign-task'),
@@ -2545,7 +2566,15 @@ class _TeamBoardState extends ConsumerState<_TeamBoard> {
             crossAxisAlignment: WrapCrossAlignment.center,
             children: filters,
           ),
-          if (assign != null) ...[const SizedBox(height: 10), assign],
+          if (assign != null || select != null) ...[
+            const SizedBox(height: 10),
+            Wrap(
+              alignment: WrapAlignment.end,
+              spacing: 8,
+              runSpacing: 8,
+              children: [?assign, ?select],
+            ),
+          ],
         ],
       );
     }
@@ -2560,7 +2589,7 @@ class _TeamBoardState extends ConsumerState<_TeamBoard> {
             children: filters,
           ),
         ),
-        if (assign != null) ...[const SizedBox(width: 12), assign],
+        if (select != null) ...[const SizedBox(width: 12), select],
       ],
     );
   }
@@ -2599,7 +2628,7 @@ class _TeamBoardState extends ConsumerState<_TeamBoard> {
       key: const ValueKey('team-board-page'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        KeyedSubtree(key: _top, child: _toolbar(theme, c)),
+        KeyedSubtree(key: _top, child: _toolbar(c)),
         if (_error != null) ...[
           const SizedBox(height: 8),
           Text(describeReportError(_error!), style: muted),
@@ -2609,15 +2638,7 @@ class _TeamBoardState extends ConsumerState<_TeamBoard> {
           AnimatedSwitcher(
             duration: const Duration(milliseconds: 160),
             child: _chosen == null
-                ? Align(
-                    alignment: Alignment.centerRight,
-                    child: TextButton.icon(
-                      key: const ValueKey('team-select-mode'),
-                      onPressed: () => setState(() => _chosen = {}),
-                      icon: const Icon(Icons.checklist_rtl, size: 18),
-                      label: const Text('Select'),
-                    ),
-                  )
+                ? const SizedBox.shrink()
                 : BulkBar(
                     count: _chosen!.length,
                     busy: _bulkBusy,
