@@ -6235,8 +6235,20 @@ void main() {
   });
 
   testWidgets('the last username is filled in next time', (tester) async {
+    bool focused(String key) => tester
+        .widget<EditableText>(
+          find.descendant(
+            of: find.byKey(ValueKey(key)),
+            matching: find.byType(EditableText),
+          ),
+        )
+        .focusNode
+        .hasFocus;
     cloud.addUser('mary.wanjiku', 'mary-pass-1', name: 'Mary');
     var container = await pumpAccounts(tester, boss);
+    // Nobody signed in here before: the cursor waits in Username (given
+    // once the page is drawn, not before; see LoginScreen.initState).
+    expect(focused('login-username'), isTrue);
     await signIn(tester, 'mary.wanjiku', 'mary-pass-1');
     await tester.tap(find.byKey(const ValueKey('sign-out')));
     await settle(tester);
@@ -6252,6 +6264,8 @@ void main() {
           .text,
       'mary.wanjiku',
     );
+    expect(focused('login-password'), isTrue);
+    expect(tester.takeException(), isNull);
     container.dispose();
   });
 
