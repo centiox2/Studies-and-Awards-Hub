@@ -1277,21 +1277,6 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
       children: [
         const SizedBox(height: 16),
         _bannerBox(theme, c),
-        if (t.review == ReviewState.returned && t.lastReviewNote.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.only(top: 10),
-            child: _pinned(
-              theme,
-              c,
-              key: const ValueKey('detail-return-note'),
-              icon: Icons.undo_rounded,
-              color: c.negativeFg,
-              title:
-                  '${t.reviewedBy == meta.myId ? 'You' : _first(t.reviewedByName)} '
-                  'returned it',
-              body: t.lastReviewNote,
-            ),
-          ),
         if (t.status.needsReason && t.blocker.isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(top: 10),
@@ -1591,7 +1576,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
     final tone = switch (t.review) {
       ReviewState.approved => Tone.green,
       ReviewState.submitted => Tone.purple,
-      ReviewState.returned => Tone.amber,
+      ReviewState.returned => Tone.red,
       ReviewState.none when _rights.role == TaskRole.doer => Tone.blue,
       ReviewState.none => Tone.neutral,
     };
@@ -1607,14 +1592,71 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
         ),
         borderRadius: BorderRadius.circular(Dt.rLg),
       ),
-      child: Text(
-        _banner,
-        style: theme.textTheme.bodyMedium?.copyWith(
-          color: neutral ? c.textSecondary : colors.fg,
-          height: 1.45,
-          fontSize: 14.5,
+      child: t.review == ReviewState.returned
+          ? _returnedBanner(theme, c, colors.fg)
+          : Text(
+              _banner,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: neutral ? c.textSecondary : colors.fg,
+                height: 1.45,
+                fontSize: 14.5,
+              ),
+            ),
+    );
+  }
+
+  /// Returned: who sent it back and when, their note (what to fix), then
+  /// the usual line about when it's due, all in the one banner.
+  Widget _returnedBanner(ThemeData theme, Clarity c, Color fg) {
+    final t = _task;
+    final by = t.reviewedBy == meta.myId ? 'You' : _first(t.reviewedByName);
+    final note = t.lastReviewNote.trim();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Icon(Icons.undo_rounded, size: 17, color: fg),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                '$by returned it'
+                '${t.reviewedAt == null ? '' : ' ${_when(t.reviewedAt!)}'}',
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: fg,
+                  fontWeight: FontWeight.w700,
+                  fontSize: 14.5,
+                ),
+              ),
+            ),
+          ],
         ),
-      ),
+        if (note.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 6, left: 25),
+            child: selectableMentions(
+              context,
+              note,
+              key: const ValueKey('detail-return-note'),
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: c.text,
+                height: 1.45,
+                fontSize: 14.5,
+              ),
+            ),
+          ),
+        Padding(
+          padding: const EdgeInsets.only(top: 8, left: 25),
+          child: Text(
+            _banner,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: fg.withValues(alpha: 0.85),
+              height: 1.4,
+              fontSize: 13,
+            ),
+          ),
+        ),
+      ],
     );
   }
 
@@ -1781,7 +1823,12 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
           kind == CommentKind.snoozed ||
           kind == CommentKind.helpersAdded ||
           kind == CommentKind.helpersRemoved;
-      return Padding(
+      // A reviewer's note (why it was returned) is something they said:
+      // a bubble like any comment, under the line saying what happened.
+      final said =
+          (kind == CommentKind.returned || kind == CommentKind.approved) &&
+          e.body.isNotEmpty;
+      final line = Padding(
         key: ValueKey(
           'timeline-${kind?.name ?? 'event'}-${e.at.millisecondsSinceEpoch}',
         ),
@@ -1813,7 +1860,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
               textAlign: TextAlign.center,
               style: small,
             ),
-            if (e.body.isNotEmpty && !inline)
+            if (e.body.isNotEmpty && !inline && !said)
               Padding(
                 padding: const EdgeInsets.only(top: 4),
                 child: Text(
@@ -1827,7 +1874,37 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
           ],
         ),
       );
+      if (!said) return line;
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          line,
+          _bubble(
+            theme,
+            c,
+            e,
+            key: ValueKey(
+              'timeline-note-${kind!.name}-${e.at.millisecondsSinceEpoch}',
+            ),
+          ),
+        ],
+      );
     }
+    return _bubble(
+      theme,
+      c,
+      e,
+      key: ValueKey('timeline-comment-${e.at.millisecondsSinceEpoch}'),
+    );
+  }
+
+  /// Something someone wrote: yours on the right in a dark bubble, others'
+  /// on the left with their name.
+  Widget _bubble(ThemeData theme, Clarity c, _Entry e, {required Key key}) {
+    final small = theme.textTheme.bodySmall?.copyWith(
+      color: c.textMuted,
+      fontSize: 12,
+    );
     final mine = e.userId == meta.myId;
     final canDelete = e.comment != null && (mine || _admin);
     final bubble = Container(
@@ -1862,7 +1939,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
       dark: mine,
     );
     return Padding(
-      key: ValueKey('timeline-comment-${e.at.millisecondsSinceEpoch}'),
+      key: key,
       padding: const EdgeInsets.symmetric(vertical: 6),
       child: Row(
         mainAxisAlignment: mine
@@ -2742,23 +2819,30 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
             ),
           ),
           const SizedBox(height: 6),
-          TextField(
-            key: const ValueKey('review-comment'),
+          MentionAutocomplete(
             controller: _returnNote,
-            autofocus: true,
-            enabled: !_busy,
-            minLines: 3,
-            maxLines: 5,
-            maxLength: 1000,
-            textCapitalization: TextCapitalization.sentences,
-            spellCheckConfiguration: AppSpellCheck.configuration,
-            contextMenuBuilder: spellCheckMenu,
-            onChanged: (_) {
-              if (_returnError != null) setState(() => _returnError = null);
-            },
-            decoration: const InputDecoration(
-              counterText: '',
-              hintText: 'What should change?',
+            people: meta.mentionable,
+            keyPrefix: 'review-mention',
+            child: TextField(
+              key: const ValueKey('review-comment'),
+              controller: _returnNote,
+              autofocus: true,
+              enabled: !_busy,
+              minLines: 3,
+              maxLines: 5,
+              maxLength: 1000,
+              textCapitalization: TextCapitalization.sentences,
+              spellCheckConfiguration: AppSpellCheck.configuration,
+              contextMenuBuilder: spellCheckMenu,
+              onChanged: (_) {
+                if (_returnError != null) setState(() => _returnError = null);
+              },
+              decoration: InputDecoration(
+                counterText: '',
+                hintText: meta.mentionable.isEmpty
+                    ? 'What should change?'
+                    : 'What should change? Type @ to tell someone.',
+              ),
             ),
           ),
           if (_returnError != null)

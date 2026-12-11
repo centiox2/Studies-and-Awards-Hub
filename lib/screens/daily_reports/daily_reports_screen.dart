@@ -1,3 +1,4 @@
+import '../../widgets/mentions.dart';
 import '../../widgets/motion.dart';
 
 import 'dart:async';
@@ -2066,7 +2067,9 @@ class _TeamBoardState extends ConsumerState<_TeamBoard> {
   Future<void> _return(ActivityReport t) async {
     final note = await showAppDialog<String>(
       context: context,
-      builder: (_) => ReportTheme(child: _ReturnDialog(task: t)),
+      builder: (_) => ReportTheme(
+        child: _ReturnDialog(task: t, people: widget.meta.mentionable),
+      ),
     );
     if (note == null || !mounted) return;
     if (await _review(t, comment: note) && mounted) {
@@ -2989,8 +2992,11 @@ class _TeamBoardState extends ConsumerState<_TeamBoard> {
 /// Asks what should change before work goes back: the comment is
 /// required, so they know what to fix.
 class _ReturnDialog extends StatefulWidget {
-  const _ReturnDialog({required this.task});
+  const _ReturnDialog({required this.task, this.people = const []});
   final ActivityReport task;
+
+  /// Who can be @mentioned in the comment.
+  final List<MentionPerson> people;
 
   @override
   State<_ReturnDialog> createState() => _ReturnDialogState();
@@ -3033,23 +3039,30 @@ class _ReturnDialogState extends State<_ReturnDialog> {
               style: theme.textTheme.bodyMedium,
             ),
             const SizedBox(height: 12),
-            TextField(
-              key: const ValueKey('review-comment'),
+            MentionAutocomplete(
               controller: _note,
-              autofocus: true,
-              minLines: 2,
-              maxLines: 4,
-              maxLength: 1000,
-              textCapitalization: TextCapitalization.sentences,
-              spellCheckConfiguration: AppSpellCheck.configuration,
-              contextMenuBuilder: spellCheckMenu,
-              onChanged: (_) {
-                if (_error != null) setState(() => _error = null);
-              },
-              decoration: InputDecoration(
-                counterText: '',
-                hintText: 'What should change? (required)',
-                errorText: _error,
+              people: widget.people,
+              keyPrefix: 'review-mention',
+              child: TextField(
+                key: const ValueKey('review-comment'),
+                controller: _note,
+                autofocus: true,
+                minLines: 2,
+                maxLines: 4,
+                maxLength: 1000,
+                textCapitalization: TextCapitalization.sentences,
+                spellCheckConfiguration: AppSpellCheck.configuration,
+                contextMenuBuilder: spellCheckMenu,
+                onChanged: (_) {
+                  if (_error != null) setState(() => _error = null);
+                },
+                decoration: InputDecoration(
+                  counterText: '',
+                  hintText: widget.people.isEmpty
+                      ? 'What should change? (required)'
+                      : 'What should change? Type @ to tell someone.',
+                  errorText: _error,
+                ),
               ),
             ),
           ],

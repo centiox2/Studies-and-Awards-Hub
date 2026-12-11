@@ -79,7 +79,7 @@ void main() {
     (AppTab.dailyReports, 'daily-board', []),
     (AppTab.dailyReports, 'daily-board-view', ['Board']),
     (AppTab.dailyReports, 'daily-week-view', ['Board', 'Week']),
-    (AppTab.dailyReports, 'daily-team-board', ['Team']),
+    (AppTab.dailyReports, 'daily-team-board', ['Team', 'People']),
     (AppTab.dailyReports, 'daily-team-tasks', ['Team', 'Tasks']),
     (AppTab.dailyReports, 'daily-reporting', ['Insights']),
     (AppTab.dailyReports, 'task-form-dialog', ['New task']),
@@ -87,6 +87,11 @@ void main() {
       AppTab.dailyReports,
       'daily-task-detail',
       ['Follow up outstanding university application documents'],
+    ),
+    (
+      AppTab.dailyReports,
+      'daily-task-returned',
+      ['Update student file for Grace Otieno'],
     ),
     (AppTab.history, 'new-week-dialog', ['New week']),
     (AppTab.home, 'report-staff-dialog', ['Ellis']),
@@ -253,7 +258,7 @@ void main() {
               : label == 'Customize bottom bar'
               ? find.byKey(const ValueKey('customize-navigation'))
               // A task's title, after its urgency bars.
-              : name == 'daily-task-detail'
+              : name == 'daily-task-detail' || name == 'daily-task-returned'
               ? find.textContaining(label, findRichText: true).last
               : tab == AppTab.settings
               ? find.byKey(ValueKey('settings-cat-${label.toLowerCase()}'))

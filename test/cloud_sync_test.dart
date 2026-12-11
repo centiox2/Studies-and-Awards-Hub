@@ -1888,9 +1888,7 @@ void main() {
 
   setUp(() {
     // These go by the board; the week has tests of its own.
-    SharedPreferences.setMockInitialValues({
-      TeamLayoutNotifier.key: TeamLayout.tasks.name,
-    });
+    SharedPreferences.setMockInitialValues({});
     AuthRepository.iterationsForTests = 10;
     admin = openWorkspaceTestDatabase();
     boss = openWorkspaceTestDatabase();
