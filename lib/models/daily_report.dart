@@ -9,6 +9,7 @@
 /// Kept only in the online database (never copied to every device).
 library;
 
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 
 /// Where the work is.
@@ -75,11 +76,26 @@ class MentionPerson {
 
 /// One line of a task's checklist.
 class CheckItem {
-  const CheckItem({required this.id, required this.text, this.done = false});
+  const CheckItem({
+    required this.id,
+    required this.text,
+    this.done = false,
+    this.students = const [],
+    this.payments = const [],
+  });
 
   final String id;
   final String text;
   final bool done;
+
+  /// Students this step is about (names, as on the task).
+  final List<String> students;
+
+  /// Revenue transactions this step is about (ids on the Revenue page).
+  final List<int> payments;
+
+  /// The most students, or payments, on one step.
+  static const maxLinks = 10;
 
   /// The most a task's checklist holds.
   static const max = 50;
@@ -94,22 +110,54 @@ class CheckItem {
     id: '${json['id'] ?? ''}',
     text: json['text'] as String? ?? '',
     done: json['done'] as bool? ?? false,
+    students: [
+      for (final v in (json['students'] as List?) ?? const [])
+        if (v is String && v.trim().isNotEmpty) v.trim(),
+    ],
+    payments: [
+      for (final v in (json['payments'] as List?) ?? const [])
+        if (v is num) v.toInt(),
+    ],
   );
 
-  Map<String, Object?> toJson() => {'id': id, 'text': text, 'done': done};
+  Map<String, Object?> toJson() => {
+    'id': id,
+    'text': text,
+    'done': done,
+    if (students.isNotEmpty) 'students': students,
+    if (payments.isNotEmpty) 'payments': payments,
+  };
 
-  CheckItem copyWith({String? text, bool? done}) =>
-      CheckItem(id: id, text: text ?? this.text, done: done ?? this.done);
+  CheckItem copyWith({
+    String? text,
+    bool? done,
+    List<String>? students,
+    List<int>? payments,
+  }) => CheckItem(
+    id: id,
+    text: text ?? this.text,
+    done: done ?? this.done,
+    students: students ?? this.students,
+    payments: payments ?? this.payments,
+  );
 
   @override
   bool operator ==(Object other) =>
       other is CheckItem &&
       other.id == id &&
       other.text == text &&
-      other.done == done;
+      other.done == done &&
+      listEquals(other.students, students) &&
+      listEquals(other.payments, payments);
 
   @override
-  int get hashCode => Object.hash(id, text, done);
+  int get hashCode => Object.hash(
+    id,
+    text,
+    done,
+    Object.hashAll(students),
+    Object.hashAll(payments),
+  );
 }
 
 /// How urgent a task is: the colour on its card.
@@ -787,6 +835,8 @@ class ActivityReport {
     // A new task's helpers are sent with it; later, they're set on their own.
     if (!isSaved && helpers.isNotEmpty)
       'collaborators': [for (final h in helpers) h.id],
+    // A new task's payments are linked as it's saved; later, on their own.
+    if (!isSaved && paymentIds.isNotEmpty) 'payment_ids': paymentIds,
     'countries': countries,
   };
 }

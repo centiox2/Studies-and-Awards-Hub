@@ -5,6 +5,7 @@ import '../../design/app_theme.dart';
 import '../../state/app_state.dart';
 import '../../widgets/mentions.dart';
 import '../../widgets/unmeasured.dart';
+import 'checklist_links.dart';
 import '../../services/spell_check.dart';
 
 /// A task's checklist: a progress line, each item with its box (tap the
@@ -22,7 +23,11 @@ class ChecklistEditor extends StatefulWidget {
     this.canAdd,
     this.canChange,
     this.people = const [],
+    this.links,
   });
+
+  /// Students and payments on steps; null: not offered.
+  final ChecklistLinks? links;
 
   /// Who can be tagged in a step (@name); none: tags aren't offered.
   final List<MentionPerson> people;
@@ -102,6 +107,125 @@ class _ChecklistEditorState extends State<ChecklistEditor> {
     ]);
     _add.clear();
     _addFocus.requestFocus();
+  }
+
+  void _replace(CheckItem i) =>
+      _set([for (final x in _items) x.id == i.id ? i : x]);
+
+  Future<void> _linkStudent(CheckItem i) async {
+    final name = await widget.links!.pickStudent(context);
+    if (name == null || !mounted) return;
+    final now = _items.where((x) => x.id == i.id).firstOrNull ?? i;
+    if (now.students.any((s) => s.toLowerCase() == name.toLowerCase())) return;
+    if (now.students.length >= CheckItem.maxLinks) return;
+    _replace(now.copyWith(students: [...now.students, name]));
+  }
+
+  Future<void> _linkPayment(CheckItem i) async {
+    final id = await widget.links!.pickPayment!(context, i.payments.toSet());
+    if (id == null || !mounted) return;
+    final now = _items.where((x) => x.id == i.id).firstOrNull ?? i;
+    if (now.payments.contains(id)) return;
+    if (now.payments.length >= CheckItem.maxLinks) return;
+    _replace(now.copyWith(payments: [...now.payments, id]));
+  }
+
+  /// The step's students and payments, as small chips (✕ takes one off).
+  Widget? _linkChips(ThemeData theme, Clarity c, CheckItem item, bool enabled) {
+    final links = widget.links;
+    if (links == null || (item.students.isEmpty && item.payments.isEmpty)) {
+      return null;
+    }
+    Widget chip(Key key, IconData icon, String label, VoidCallback? remove) =>
+        Container(
+          key: key,
+          constraints: const BoxConstraints(maxWidth: 280),
+          padding: EdgeInsets.fromLTRB(8, 2, remove == null ? 8 : 2, 2),
+          decoration: BoxDecoration(
+            color: c.selectedBg,
+            borderRadius: BorderRadius.circular(Dt.rPill),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 13, color: c.textSecondary),
+              const SizedBox(width: 4),
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: c.text,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ),
+              if (remove != null)
+                InkWell(
+                  borderRadius: BorderRadius.circular(Dt.rPill),
+                  onTap: remove,
+                  child: Padding(
+                    padding: const EdgeInsets.all(2),
+                    child: Icon(Icons.close, size: 12, color: c.textMuted),
+                  ),
+                ),
+            ],
+          ),
+        );
+    final paymentNames = links.paymentName;
+    return Padding(
+      padding: const EdgeInsets.only(left: 2, bottom: 4),
+      child: Wrap(
+        spacing: 6,
+        runSpacing: 4,
+        children: [
+          for (final s in item.students)
+            chip(
+              ValueKey('checklist-student-${item.id}-$s'),
+              Icons.school_outlined,
+              s,
+              enabled
+                  ? () => _replace(
+                      item.copyWith(
+                        students: [
+                          for (final x in item.students)
+                            if (x != s) x,
+                        ],
+                      ),
+                    )
+                  : null,
+            ),
+          // Those who don't see transactions see how many there are.
+          if (paymentNames == null)
+            chip(
+              ValueKey('checklist-payments-${item.id}'),
+              Icons.payments_outlined,
+              item.payments.length == 1
+                  ? '1 payment'
+                  : '${item.payments.length} payments',
+              null,
+            )
+          else
+            for (final id in item.payments)
+              chip(
+                ValueKey('checklist-payment-${item.id}-$id'),
+                Icons.payments_outlined,
+                paymentNames(id) ?? 'Payment no longer on Revenue',
+                enabled
+                    ? () => _replace(
+                        item.copyWith(
+                          payments: [
+                            for (final x in item.payments)
+                              if (x != id) x,
+                          ],
+                        ),
+                      )
+                    : null,
+              ),
+        ],
+      ),
+    );
   }
 
   void _toggle(CheckItem i) => _set([
@@ -284,6 +408,11 @@ class _ChecklistEditorState extends State<ChecklistEditor> {
     bool enabled,
   ) {
     final editing = _editing == item.id;
+    // Whoever adds or changes steps links students and payments to them.
+    final canLink =
+        widget.links != null &&
+        ((widget.canAdd ?? widget.enabled) ||
+            (widget.canChange ?? widget.enabled));
     final text = MentionText(
       item.text,
       style: theme.textTheme.bodyMedium?.copyWith(
@@ -331,47 +460,77 @@ class _ChecklistEditorState extends State<ChecklistEditor> {
             ),
             const SizedBox(width: 4),
             Expanded(
-              child: editing
-                  ? CallbackShortcuts(
-                      bindings: {
-                        const SingleActivator(LogicalKeyboardKey.escape): () =>
-                            setState(() => _editing = null),
-                      },
-                      child: _tags(
-                        'checklist-edit-mention',
-                        _edit,
-                        TextField(
-                          key: ValueKey('checklist-edit-${item.id}'),
-                          controller: _edit,
-                          autofocus: true,
-                          maxLength: 300,
-                          onSubmitted: (_) => _finishEdit(),
-                          onTapOutside: (_) => _finishEdit(),
-                          decoration: const InputDecoration(
-                            isDense: true,
-                            counterText: '',
+              child: _withChips(
+                _linkChips(theme, c, item, canLink),
+                editing
+                    ? CallbackShortcuts(
+                        bindings: {
+                          const SingleActivator(
+                            LogicalKeyboardKey.escape,
+                          ): () =>
+                              setState(() => _editing = null),
+                        },
+                        child: _tags(
+                          'checklist-edit-mention',
+                          _edit,
+                          TextField(
+                            key: ValueKey('checklist-edit-${item.id}'),
+                            controller: _edit,
+                            autofocus: true,
+                            maxLength: 300,
+                            onSubmitted: (_) => _finishEdit(),
+                            onTapOutside: (_) => _finishEdit(),
+                            decoration: const InputDecoration(
+                              isDense: true,
+                              counterText: '',
+                            ),
                           ),
                         ),
-                      ),
-                    )
-                  : enabled
-                  ? InkWell(
-                      key: ValueKey('checklist-text-${item.id}'),
-                      borderRadius: BorderRadius.circular(Dt.rSm),
-                      onTap: () => _startEdit(item),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          vertical: 6,
-                          horizontal: 2,
+                      )
+                    : enabled
+                    ? InkWell(
+                        key: ValueKey('checklist-text-${item.id}'),
+                        borderRadius: BorderRadius.circular(Dt.rSm),
+                        onTap: () => _startEdit(item),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            vertical: 6,
+                            horizontal: 2,
+                          ),
+                          child: text,
                         ),
+                      )
+                    : Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 6),
                         child: text,
                       ),
-                    )
-                  : Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 6),
-                      child: text,
-                    ),
+              ),
             ),
+            if (canLink)
+              AnimatedOpacity(
+                duration: const Duration(milliseconds: 100),
+                opacity: hover ? 1 : 0,
+                child: PopupMenuButton<void>(
+                  key: ValueKey('checklist-link-${item.id}'),
+                  tooltip: 'Link a student or payment',
+                  icon: Icon(Icons.add_link, size: 17, color: c.textMuted),
+                  itemBuilder: (_) => [
+                    PopupMenuItem(
+                      key: ValueKey('checklist-link-student-${item.id}'),
+                      height: Dt.menuRow,
+                      onTap: () => _linkStudent(item),
+                      child: const Text('Add a student'),
+                    ),
+                    if (widget.links!.seesPayments)
+                      PopupMenuItem(
+                        key: ValueKey('checklist-link-payment-${item.id}'),
+                        height: Dt.menuRow,
+                        onTap: () => _linkPayment(item),
+                        child: const Text('Link a payment'),
+                      ),
+                  ],
+                ),
+              ),
             if (enabled)
               AnimatedOpacity(
                 duration: const Duration(milliseconds: 100),
@@ -390,6 +549,15 @@ class _ChecklistEditorState extends State<ChecklistEditor> {
     );
   }
 }
+
+/// [child] with [chips] under it (a step's students and payments).
+Widget _withChips(Widget? chips, Widget child) => chips == null
+    ? child
+    : Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [child, chips],
+      );
 
 /// Whether the pointer is over it (always true on touch screens, so what
 /// shows on hover is still reachable).

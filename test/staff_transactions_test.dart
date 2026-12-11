@@ -116,6 +116,8 @@ void main() {
     WidgetTester tester, {
     Size size = const Size(1440, 1000),
     double ratio = 1,
+    Set<int> linkedTo = const {22},
+    AppTab tab = AppTab.revenue,
   }) async {
     final calls = <(String, Map<String, Object?>?)>[];
     SharedPreferences.setMockInitialValues({});
@@ -125,7 +127,7 @@ void main() {
     final paid = RevenueRepository(db)
         .entriesBetween(DateTime(2000), DateTime(2100));
     final id = paid.first.id;
-    final linked = <int>{22};
+    final linked = {...linkedTo};
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = ratio;
     addTearDown(tester.view.reset);
@@ -138,7 +140,7 @@ void main() {
           currentUserProvider.overrideWith(
             () => _Person(_staff(transactions: true)),
           ),
-          navTabProvider.overrideWith(() => InitialTab(AppTab.revenue)),
+          navTabProvider.overrideWith(() => InitialTab(tab)),
           accountsEnabledProvider.overrideWithValue(true),
           reportViewProvider.overrideWithValue(sampleReportsStart()),
           dailyReportsProvider.overrideWithValue(
@@ -170,6 +172,16 @@ void main() {
                         if (linked.contains(t['id'])) 'payment_ids': [id],
                       },
                   ];
+                case 'report_save':
+                  final saved = (p!['p_report']! as Map)
+                      .cast<String, Object?>();
+                  return {
+                    ...saved,
+                    'id': 500,
+                    'user_id': saved['user_id'] ?? 9,
+                    'review': 'none',
+                    'status': saved['status'] ?? 'to_do',
+                  };
                 case 'report_payment_link':
                   final r = p!['p_report']! as int;
                   if (p['p_on'] == true) {
@@ -302,6 +314,125 @@ void main() {
     await tester.ensureVisible(chip);
     await tester.pumpAndSettle();
     if (capture) await shot('tablet-portrait-staff-transactions-task');
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('an approved task still takes and gives up payments', (
+    tester,
+  ) async {
+    final (calls, id) = await pump(tester, linkedTo: {27});
+    await tester.tap(find.byKey(ValueKey('payment-task-$id-27')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('task-detail')), findsOneWidget);
+    final chip = find.byKey(ValueKey('detail-payment-chip-$id'));
+    await tester.ensureVisible(chip);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('detail-link-payment')), findsOneWidget);
+    await tester.tap(
+      find.descendant(
+        of: chip,
+        matching: find.byTooltip('Unlink this payment'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final unlink = calls.lastWhere((c) => c.$1 == 'report_payment_link').$2!;
+    expect(unlink, {'p_report': 27, 'p_revenue': id, 'p_on': false});
+    await tester.tap(find.byKey(const ValueKey('detail-link-payment')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(ValueKey('pick-payment-$id')));
+    await tester.pumpAndSettle();
+    final relink = calls.lastWhere((c) => c.$1 == 'report_payment_link').$2!;
+    expect(relink, {'p_report': 27, 'p_revenue': id, 'p_on': true});
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a new task: payments go with it, and a step takes a student '
+      'and a payment', (tester) async {
+    final (calls, id) = await pump(tester, tab: AppTab.dailyReports);
+    await tester.tap(find.byKey(const ValueKey('add-activity')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('report-description')),
+      'Pay the visa fee',
+    );
+    await tester.tap(find.byKey(const ValueKey('new-payments')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('report-link-payment')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(ValueKey('pick-payment-$id')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(ValueKey('report-payment-chip-$id')), findsOneWidget);
+    // A step, with a student and the payment on it.
+    await tester.ensureVisible(find.byKey(const ValueKey('report-more')));
+    await tester.tap(find.byKey(const ValueKey('report-more')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('checklist-add')),
+      'Send the receipt',
+    );
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    Finder byKeyStart(String start) => find.byWidgetPredicate(
+      (w) =>
+          w.key is ValueKey<String> &&
+          (w.key! as ValueKey<String>).value.startsWith(start),
+    );
+    final link = byKeyStart('checklist-link-').first;
+    final stepId = (tester.widget(link).key! as ValueKey<String>).value
+        .substring('checklist-link-'.length);
+    await tester.ensureVisible(link);
+    await tester.tap(link);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(ValueKey('checklist-link-student-$stepId')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('step-student-field')),
+      'Mary Wanjiru',
+    );
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('step-student-add')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(ValueKey('checklist-link-$stepId')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(ValueKey('checklist-link-payment-$stepId')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(ValueKey('pick-payment-$id')));
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(ValueKey('checklist-student-$stepId-Mary Wanjiru')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(ValueKey('checklist-payment-$stepId-$id')),
+      findsOneWidget,
+    );
+    if (capture) await shot('new-task-payments');
+    await tester.tap(find.byKey(const ValueKey('report-save')));
+    await tester.pumpAndSettle();
+    final save =
+        (calls.lastWhere((c) => c.$1 == 'report_save').$2!['p_report']! as Map)
+            .cast<String, Object?>();
+    expect(save['payment_ids'], [id]);
+    expect(save['checklist'], [
+      {
+        'id': stepId,
+        'text': 'Send the receipt',
+        'done': false,
+        'students': ['Mary Wanjiru'],
+        'payments': [id],
+      },
+    ]);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Assign a task: no Helpers (everyone goes in "Choose a '
+      'person"), Payments there', (tester) async {
+    await pump(tester, tab: AppTab.dailyReports);
+    await tester.tap(find.byKey(const ValueKey('assign-task-top')));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(AlertDialog, 'Assign a task'), findsOneWidget);
+    expect(find.byKey(const ValueKey('new-helpers')), findsNothing);
+    expect(find.byKey(const ValueKey('new-payments')), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

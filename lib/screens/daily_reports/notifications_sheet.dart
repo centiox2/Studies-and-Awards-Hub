@@ -401,7 +401,7 @@ class _NotificationsState extends ConsumerState<_Notifications> {
         : ListView(
             key: const ValueKey('notifications-scroll'),
             shrinkWrap: !widget.sheet,
-            padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
+            padding: const EdgeInsets.fromLTRB(12, 6, 12, 12),
             children: rows,
           );
     final body = Column(
@@ -410,23 +410,9 @@ class _NotificationsState extends ConsumerState<_Notifications> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 8, 10),
+          padding: EdgeInsets.fromLTRB(16, widget.sheet ? 0 : 8, 6, 2),
           child: Row(
             children: [
-              Container(
-                width: 30,
-                height: 30,
-                decoration: BoxDecoration(
-                  color: c.chrome,
-                  borderRadius: BorderRadius.circular(Dt.rSm),
-                ),
-                child: Icon(
-                  Icons.notifications_none_rounded,
-                  size: 17,
-                  color: c.textSecondary,
-                ),
-              ),
-              const SizedBox(width: 10),
               Flexible(
                 child: Text(
                   'Notifications',
@@ -451,7 +437,7 @@ class _NotificationsState extends ConsumerState<_Notifications> {
           ),
         ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+          padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
           child: Row(
             children: [
               Expanded(
@@ -495,7 +481,6 @@ class _NotificationsState extends ConsumerState<_Notifications> {
           ),
         ),
         Divider(height: 1, color: c.borderSubtle),
-        const SizedBox(height: 8),
         if (widget.sheet) Expanded(child: list) else Flexible(child: list),
         // What's always there at the bottom: the settings, and reading
         // everything at once.

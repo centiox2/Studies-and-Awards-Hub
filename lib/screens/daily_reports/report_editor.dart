@@ -1,6 +1,8 @@
 import '../../widgets/motion.dart';
 import '../../widgets/mentions.dart';
 import 'checklist.dart';
+import 'checklist_links.dart';
+import '../revenue/payment_links.dart' show TaskPaymentsField;
 import 'people_field.dart';
 import 'student_refs_field.dart';
 import 'task_countries.dart';
@@ -485,6 +487,10 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
   late List<MentionPerson> _helpers = [...?_draft?.task.helpers];
   late bool _helpersOpen = _helpers.isNotEmpty;
 
+  /// Payments to link to a new task (people who see all transactions).
+  late List<int> _paymentIds = [...?_draft?.task.paymentIds];
+  late bool _paymentsOpen = _paymentIds.isNotEmpty;
+
   /// The countries it's about, shown as flags.
   late List<String> _countries = [...?_from?.countries];
   late final _blocker = TextEditingController(text: _full?.blocker);
@@ -551,6 +557,7 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
     _repeat,
     _people.join(','),
     _helpers.map((h) => h.id).join(','),
+    _paymentIds.join(','),
     _countries.join(','),
     _mode,
     _outputs.values.join(','),
@@ -645,13 +652,14 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
         if (e.value > 0) e.key: e.value,
     },
     countries: _countries,
+    paymentIds: _isNew ? _paymentIds : _e?.paymentIds ?? const [],
     status: _savedStatus,
     blocker: _savedStatus.needsReason ? _blocker.text : '',
     urgency: _urgency,
     dueDate: _submitting ? null : _due,
     dueMinute: _submitting || _due == null ? null : _dueMinute,
     repeat: _submitting ? null : _repeat,
-    helpers: _isNew
+    helpers: _isNew && !_assign
         ? [
             for (final h in _helpers)
               if (h.id != (forUser ?? widget.meta.myId)) h,
@@ -720,6 +728,7 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
           _title.clear();
           _details.clear();
           _refs = const TaskRefs();
+          _paymentIds = [];
           _blocker.clear();
           for (final k in _outputs.keys) {
             _outputs[k] = 0;
@@ -1230,7 +1239,28 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
           icon: Icon(Icons.school_outlined, size: 17, color: c.textSecondary),
           onTap: () => setState(() => _studentOpen = !_studentOpen),
         ),
-        if (_isNew)
+        if (_isNew && ref.watch(seesTransactionsProvider))
+          _chip<void>(
+            theme,
+            c,
+            key: 'new-payments',
+            tooltip: 'Payments from the Revenue page it’s about',
+            label: switch (_paymentIds.length) {
+              0 => 'Payments',
+              1 => '1 payment',
+              final n => '$n payments',
+            },
+            set: _paymentIds.isNotEmpty || _paymentsOpen,
+            icon: Icon(
+              Icons.payments_outlined,
+              size: 17,
+              color: c.textSecondary,
+            ),
+            onTap: () => setState(() => _paymentsOpen = !_paymentsOpen),
+          ),
+        // Assigning: everyone goes in "Choose a person" (helpers are added
+        // later, in the task's panel).
+        if (_isNew && !_assign)
           _chip<void>(
             theme,
             c,
@@ -1524,7 +1554,35 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
                 onChanged: (r) => setState(() => _refs = r),
               ),
             ],
-            if (_helpersOpen && _isNew) ...[
+            if (_paymentsOpen && _isNew) ...[
+              const SizedBox(height: 14),
+              _closableLabel(
+                theme,
+                'Payments',
+                closeKey: 'report-payments-close',
+                tooltip: 'No payments: close this',
+                onClose: () => setState(() {
+                  _paymentIds = [];
+                  _paymentsOpen = false;
+                }),
+              ),
+              TaskPaymentsField(
+                key: const ValueKey('report-payments'),
+                ids: _paymentIds,
+                reference: _refs.text,
+                enabled: !_busy,
+                keyPrefix: 'report',
+                onLink: (id, on) => setState(
+                  () => _paymentIds = on
+                      ? [..._paymentIds, if (!_paymentIds.contains(id)) id]
+                      : [
+                          for (final x in _paymentIds)
+                            if (x != id) x,
+                        ],
+                ),
+              ),
+            ],
+            if (_helpersOpen && _isNew && !_assign) ...[
               const SizedBox(height: 14),
               _closableLabel(
                 theme,
@@ -1595,6 +1653,7 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
                 enabled: !_busy,
                 compactHeader: true,
                 people: widget.meta.mentionable,
+                links: checklistLinks(ref, reference: _refs.text),
                 onChanged: (items) => setState(() => _checklist = items),
               ),
               _sectionLabel(theme, 'Repeats'),

@@ -341,13 +341,22 @@ class _LinkTaskDialogState extends ConsumerState<_LinkTaskDialog> {
 class TaskPaymentsField extends ConsumerWidget {
   const TaskPaymentsField({
     super.key,
-    required this.task,
+    required this.ids,
     required this.enabled,
     required this.onLink,
+    this.reference = '',
+    this.keyPrefix = 'detail',
   });
 
-  final ActivityReport task;
+  /// The linked transactions.
+  final List<int> ids;
   final bool enabled;
+
+  /// The task's students (the picker starts with the first one's name).
+  final String reference;
+
+  /// `<keyPrefix>-payment-chip-<id>`, `<keyPrefix>-link-payment`.
+  final String keyPrefix;
 
   /// Links ([on]) or unlinks transaction [revenueId].
   final void Function(int revenueId, bool on) onLink;
@@ -356,11 +365,10 @@ class TaskPaymentsField extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final c = Clarity.of(theme);
-    final ids = task.paymentIds;
     if (!ref.watch(seesTransactionsProvider)) {
       return Text(
         ids.length == 1 ? '1 linked payment' : '${ids.length} linked payments',
-        key: const ValueKey('detail-payments-count'),
+        key: ValueKey('$keyPrefix-payments-count'),
         style: theme.textTheme.bodyLarge?.copyWith(color: c.textMuted),
       );
     }
@@ -378,7 +386,7 @@ class TaskPaymentsField extends ConsumerWidget {
             children: [
               for (final id in ids)
                 InputChip(
-                  key: ValueKey('detail-payment-chip-$id'),
+                  key: ValueKey('$keyPrefix-payment-chip-$id'),
                   avatar: Icon(
                     Icons.payments_outlined,
                     size: 16,
@@ -410,18 +418,16 @@ class TaskPaymentsField extends ConsumerWidget {
           Align(
             alignment: Alignment.centerLeft,
             child: TextButton.icon(
-              key: const ValueKey('detail-link-payment'),
+              key: ValueKey('$keyPrefix-link-payment'),
               style: TextButton.styleFrom(
                 padding: EdgeInsets.zero,
                 visualDensity: VisualDensity.compact,
               ),
               onPressed: () async {
-                final picked = await showAppDialog<RevenueEntry>(
-                  context: context,
-                  builder: (_) => _PickPaymentDialog(
-                    chosen: ids.toSet(),
-                    initial: task.reference,
-                  ),
+                final picked = await pickPayment(
+                  context,
+                  chosen: ids.toSet(),
+                  reference: reference,
                 );
                 if (picked != null) onLink(picked.id, true);
               },
@@ -438,6 +444,17 @@ class TaskPaymentsField extends ConsumerWidget {
     );
   }
 }
+
+/// Picks a payment on this device (not one of [chosen]); the search starts
+/// with the first student in [reference] (a task's students).
+Future<RevenueEntry?> pickPayment(
+  BuildContext context, {
+  Set<int> chosen = const {},
+  String reference = '',
+}) => showAppDialog<RevenueEntry>(
+  context: context,
+  builder: (_) => _PickPaymentDialog(chosen: chosen, initial: reference),
+);
 
 /// A payment from the Revenue page on this device: the latest first, or
 /// those matching a search.
