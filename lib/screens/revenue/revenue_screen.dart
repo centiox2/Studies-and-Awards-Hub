@@ -26,9 +26,16 @@ import '../../widgets/app_select.dart';
 /// transaction of the day, and the week day by day.
 ///
 /// [readOnly] (the boss's view): the same figures, without adding or editing.
+/// [transactionsOnly] (staff the admin allowed): just All transactions,
+/// read only, to look payments up and link them to tasks.
 class RevenueScreen extends ConsumerStatefulWidget {
-  const RevenueScreen({super.key, this.readOnly = false});
+  const RevenueScreen({
+    super.key,
+    this.readOnly = false,
+    this.transactionsOnly = false,
+  });
   final bool readOnly;
+  final bool transactionsOnly;
 
   @override
   ConsumerState<RevenueScreen> createState() => _RevenueScreenState();
@@ -164,6 +171,15 @@ class _RevenueScreenState extends ConsumerState<RevenueScreen> {
       builder: (context, viewport) {
         final phone = viewport.maxWidth < 600;
         final pad = clarityHPad(context);
+        if (widget.transactionsOnly) {
+          return AllRevenue(
+            readOnly: true,
+            padding: EdgeInsets.fromLTRB(pad, 16, pad, 28),
+            header: const SizedBox.shrink(),
+            // No day view here: a day heading looks its day up instead.
+            onOpenDay: null,
+          );
+        }
         final viewSwitch = UnderlineTabs<RevenueView>(
           key: const ValueKey('revenue-view'),
           tabs: [
@@ -1105,10 +1121,18 @@ class RevenueEntryRow extends StatelessWidget {
     required this.onDelete,
     this.onPayer,
     this.showDate = false,
+    this.linked,
+    this.onLink,
   });
 
   /// The day as well as the time (lists across days).
   final bool showDate;
+
+  /// The tasks it is linked to, shown under it (All transactions).
+  final Widget? linked;
+
+  /// Links it to a task (people who see all transactions).
+  final VoidCallback? onLink;
 
   /// Shows every payment from this entry's payer.
   final VoidCallback? onPayer;
@@ -1132,7 +1156,12 @@ class RevenueEntryRow extends StatelessWidget {
     return InkWell(
       onTap: onEdit,
       child: Container(
-        padding: EdgeInsets.fromLTRB(14, 10, onDelete == null ? 14 : 4, 10),
+        padding: EdgeInsets.fromLTRB(
+          14,
+          10,
+          onDelete == null && onPayer == null && onLink == null ? 14 : 4,
+          10,
+        ),
         decoration: BoxDecoration(
           border: Border(
             top: index == 1
@@ -1184,17 +1213,29 @@ class RevenueEntryRow extends StatelessWidget {
                               : muted,
                         ),
                       ),
+                      if (linked case final linked?) ...[
+                        const SizedBox(height: 6),
+                        linked,
+                      ],
                       if (stackAmount) ...[const SizedBox(height: 4), amount],
                     ],
                   ),
                 ),
                 if (!stackAmount) ...[const SizedBox(width: 8), amount],
                 // One ⋯ menu rather than a row of icons with a red bin.
-                if (onPayer != null || onDelete != null)
+                if (onPayer != null || onDelete != null || onLink != null)
                   PopupMenuButton<void>(
+                    key: ValueKey('revenue-more-${entry.id}'),
                     tooltip: 'More for this payment',
                     icon: Icon(Icons.more_horiz, size: 18, color: muted),
                     itemBuilder: (_) => [
+                      if (onLink != null)
+                        PopupMenuItem(
+                          key: ValueKey('revenue-link-${entry.id}'),
+                          height: Dt.menuRow,
+                          onTap: onLink,
+                          child: const Text('Link to a task'),
+                        ),
                       if (onPayer != null)
                         PopupMenuItem(
                           height: Dt.menuRow,

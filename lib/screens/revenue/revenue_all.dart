@@ -8,6 +8,7 @@ import '../../state/app_state.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/motion.dart';
 import '../../widgets/panels.dart';
+import 'payment_links.dart';
 import 'revenue_download.dart';
 import 'revenue_screen.dart'
     show RevenueEntryRow, deleteRevenueWithUndo, payerOf, showEditRevenueDialog;
@@ -28,7 +29,9 @@ class AllRevenue extends ConsumerStatefulWidget {
   final bool readOnly;
   final EdgeInsets padding;
   final Widget header;
-  final ValueChanged<DateTime> onOpenDay;
+
+  /// Opens a day on the Day view; null: day headings aren't links.
+  final ValueChanged<DateTime>? onOpenDay;
 
   @override
   ConsumerState<AllRevenue> createState() => _AllRevenueState();
@@ -70,6 +73,13 @@ class _AllRevenueState extends ConsumerState<AllRevenue> {
     final currency = ref.watch(currencyProvider);
     final repo = ref.read(revenueRepositoryProvider);
     final searching = _query.text.trim().isNotEmpty;
+    // Online accounts that see all transactions link them to tasks.
+    final linking =
+        ref.watch(accountsEnabledProvider) &&
+        ref.watch(seesTransactionsProvider);
+    final links = linking
+        ? ref.watch(paymentLinksProvider).value ?? const {}
+        : const <int, List<PaymentTaskLink>>{};
 
     final List<RevenueEntry> entries;
     if (searching) {
@@ -189,8 +199,9 @@ class _AllRevenueState extends ConsumerState<AllRevenue> {
     Widget dayHeading(DateTime d) {
       final dayItems = byDay[d]!;
       final dayTotal = dayItems.fold<int>(0, (s, e) => s + e.amountCents);
+      final open = widget.onOpenDay;
       return InkWell(
-        onTap: () => widget.onOpenDay(d),
+        onTap: open == null ? null : () => open(d),
         child: Container(
           color: theme.colorScheme.surfaceContainerHighest.withValues(
             alpha: 0.5,
@@ -206,8 +217,10 @@ class _AllRevenueState extends ConsumerState<AllRevenue> {
                 style: Dt.tab(theme.textTheme.labelMedium!)
                     .copyWith(color: muted),
               ),
-              const SizedBox(width: 4),
-              Icon(Icons.chevron_right, size: 16, color: muted),
+              if (open != null) ...[
+                const SizedBox(width: 4),
+                Icon(Icons.chevron_right, size: 16, color: muted),
+              ],
             ],
           ),
         ),
@@ -229,6 +242,14 @@ class _AllRevenueState extends ConsumerState<AllRevenue> {
         onPayer: payerOf(e.note) == null
             ? null
             : () => setState(() => _query.text = payerOf(e.note)!),
+        linked: switch (links[e.id]) {
+          final l? when l.isNotEmpty => LinkedTaskChips(
+            links: l,
+            onOpen: (id) => openLinkedTask(context, ref, id),
+          ),
+          _ => null,
+        },
+        onLink: linking ? () => showLinkTaskDialog(context, ref, e) : null,
       ),
       _ => const SizedBox.shrink(),
     };
