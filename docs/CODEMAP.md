@@ -119,7 +119,7 @@ Plain data classes and the rules on them (no Flutter UI).
 | --- | --- | --- |
 | [account_role.dart](../lib/models/account_role.dart) | A role the admin names and gives out (Settings › Users › Roles): an access level the server enforces ([base]), with the report access, pages and Overview cards that go with it. | AccountRole |
 | [app_user.dart](../lib/models/app_user.dart) | One person's account: they sign in with [username] and their own password. Accounts live in the online database; only an admin creates them, resets passwords and gives out roles. | AppUser |
-| [daily_report.dart](../lib/models/daily_report.dart) | Where the work is. | ReportStatus, TaskRepeat, MentionPerson, CheckItem, TaskUrgency, ReviewState, ReportScope, ReportAccess, OutputField, Department, dateKey(), cleanCountries(), ActivityReport, PaymentTaskLink +15 more |
+| [daily_report.dart](../lib/models/daily_report.dart) | Where the work is. | ReportStatus, TaskRepeat, MentionPerson, CheckItem, TaskUrgency, ReviewState, ReportScope, ReportAccess, OutputField, Department, dateKey(), cleanCountries(), ActivityReport, ReportFile +14 more |
 | [models.dart](../lib/models/models.dart) | Exports staff.dart, app_user.dart, user_role.dart, daily_report.dart. |  |
 | [notify_settings.dart](../lib/models/notify_settings.dart) | Your notification settings, kept for your account. | NotifySettings |
 | [report_days.dart](../lib/models/report_days.dart) | Who reported each working day in a range, and the reviews in it. | DayState, TeamReportDay, PersonDays, ReportDays |
@@ -498,7 +498,6 @@ first (`p_token`) and checks access with `private.` helpers.
 | `admin_set_user_cards` | [20261207120000_overview_cards.sql](../supabase/migrations/20261207120000_overview_cards.sql) |  | [cloud_sync.dart](../lib/state/cloud_sync.dart) |
 | `admin_set_user_pages` | [20261207120000_overview_cards.sql](../supabase/migrations/20261207120000_overview_cards.sql) |  | [cloud_sync.dart](../lib/state/cloud_sync.dart) |
 | `admin_set_user_role` | [20261227090000_account_roles.sql](../supabase/migrations/20261227090000_account_roles.sql) |  | [cloud_sync.dart](../lib/state/cloud_sync.dart) |
-| `admin_set_user_transactions` | [20261231110000_staff_transactions_links.sql](../supabase/migrations/20261231110000_staff_transactions_links.sql) |  | [cloud_sync.dart](../lib/state/cloud_sync.dart) |
 | `admin_sign_out_user` | [20261211090000_sign_ins_notify_prefs_sync_health.sql](../supabase/migrations/20261211090000_sign_ins_notify_prefs_sync_health.sql) |  | [account_services.dart](../lib/services/account_services.dart) |
 | `admin_status` | [schema.sql](../supabase/schema.sql) |  | [supabase_cloud_api.dart](../lib/services/cloud/supabase_cloud_api.dart) |
 | `admin_user_sessions` | [20261211090000_sign_ins_notify_prefs_sync_health.sql](../supabase/migrations/20261211090000_sign_ins_notify_prefs_sync_health.sql) |  | [account_services.dart](../lib/services/account_services.dart) |
@@ -551,7 +550,6 @@ first (`p_token`) and checks access with `private.` helpers.
 | `report_notifications_read` | [20261115090000_daily_tasks.sql](../supabase/migrations/20261115090000_daily_tasks.sql) |  | [daily_reports_service.dart](../lib/services/daily_reports_service.dart) |
 | `report_nudge` | [20261223090000_daily_reports_roles.sql](../supabase/migrations/20261223090000_daily_reports_roles.sql) |  | [daily_reports_service.dart](../lib/services/daily_reports_service.dart) |
 | `report_open` | [20261223090000_daily_reports_roles.sql](../supabase/migrations/20261223090000_daily_reports_roles.sql) |  | [daily_reports_service.dart](../lib/services/daily_reports_service.dart) |
-| `report_payment_link` | [20261231110000_staff_transactions_links.sql](../supabase/migrations/20261231110000_staff_transactions_links.sql) |  | [daily_reports_service.dart](../lib/services/daily_reports_service.dart) |
 | `report_pin` | [20261218090000_daily_reports_due_pins.sql](../supabase/migrations/20261218090000_daily_reports_due_pins.sql) |  | [daily_reports_service.dart](../lib/services/daily_reports_service.dart), [edit_queue.dart](../lib/services/edit_queue.dart) |
 | `report_remind` | [20261215090000_daily_reports_rules.sql](../supabase/migrations/20261215090000_daily_reports_rules.sql) |  | [daily_reports_service.dart](../lib/services/daily_reports_service.dart) |
 | `report_reorder` | [20261219090000_tasks_checklists_waiting.sql](../supabase/migrations/20261219090000_tasks_checklists_waiting.sql) |  | [daily_reports_service.dart](../lib/services/daily_reports_service.dart) |
@@ -563,7 +561,6 @@ first (`p_token`) and checks access with `private.` helpers.
 | `report_week_summary` | [20261219090000_tasks_checklists_waiting.sql](../supabase/migrations/20261219090000_tasks_checklists_waiting.sql) |  | [daily_reports_service.dart](../lib/services/daily_reports_service.dart) |
 | `report_withdraw` | [20261223090000_daily_reports_roles.sql](../supabase/migrations/20261223090000_daily_reports_roles.sql) | [20261230090000_tasks_reviewers_takeback.sql](../supabase/migrations/20261230090000_tasks_reviewers_takeback.sql) | [daily_reports_service.dart](../lib/services/daily_reports_service.dart) |
 | `reports_meta` | [20261223090000_daily_reports_roles.sql](../supabase/migrations/20261223090000_daily_reports_roles.sql) | [20261226090000_daily_reports_fixes.sql](../supabase/migrations/20261226090000_daily_reports_fixes.sql) | [daily_reports_service.dart](../lib/services/daily_reports_service.dart) |
-| `revenue_task_links` | [20261231110000_staff_transactions_links.sql](../supabase/migrations/20261231110000_staff_transactions_links.sql) |  | [daily_reports_service.dart](../lib/services/daily_reports_service.dart) |
 | `student_link_set` | [20261220090000_students_write_back.sql](../supabase/migrations/20261220090000_students_write_back.sql) |  | [students_service.dart](../lib/services/students_service.dart) |
 | `student_links` | [20261220090000_students_write_back.sql](../supabase/migrations/20261220090000_students_write_back.sql) |  | [students_service.dart](../lib/services/students_service.dart) |
 | `students_access` | [20261206210000_student_tracker_derived.sql](../supabase/migrations/20261206210000_student_tracker_derived.sql) |  | [students_service.dart](../lib/services/students_service.dart) |
@@ -576,8 +573,8 @@ first (`p_token`) and checks access with `private.` helpers.
 | `students_sync_now` | [20261206150000_student_tracker.sql](../supabase/migrations/20261206150000_student_tracker.sql) |  | [students_service.dart](../lib/services/students_service.dart) |
 | `students_update` | [20261220090000_students_write_back.sql](../supabase/migrations/20261220090000_students_write_back.sql) |  | [edit_queue.dart](../lib/services/edit_queue.dart), [students_service.dart](../lib/services/students_service.dart) |
 | `sync_push` | [20261125064349_security_audit_hardening.sql](../supabase/migrations/20261125064349_security_audit_hardening.sql) |  | [supabase_cloud_api.dart](../lib/services/cloud/supabase_cloud_api.dart) |
-| `sync_read` | [20261120090000_review_fixes.sql](../supabase/migrations/20261120090000_review_fixes.sql) | [20261231110000_staff_transactions_links.sql](../supabase/migrations/20261231110000_staff_transactions_links.sql) | [supabase_cloud_api.dart](../lib/services/cloud/supabase_cloud_api.dart) |
-| `sync_read_if_changed` | [20261213090000_sync_read_if_changed.sql](../supabase/migrations/20261213090000_sync_read_if_changed.sql) | [20261231110000_staff_transactions_links.sql](../supabase/migrations/20261231110000_staff_transactions_links.sql) | [app_diagnostic_log.dart](../lib/services/app_diagnostic_log.dart), [supabase_cloud_api.dart](../lib/services/cloud/supabase_cloud_api.dart) |
+| `sync_read` | [20261120090000_review_fixes.sql](../supabase/migrations/20261120090000_review_fixes.sql) |  | [supabase_cloud_api.dart](../lib/services/cloud/supabase_cloud_api.dart) |
+| `sync_read_if_changed` | [20261213090000_sync_read_if_changed.sql](../supabase/migrations/20261213090000_sync_read_if_changed.sql) |  | [app_diagnostic_log.dart](../lib/services/app_diagnostic_log.dart), [supabase_cloud_api.dart](../lib/services/cloud/supabase_cloud_api.dart) |
 | `sync_snapshot` | [20261112150000_security_pages_backup.sql](../supabase/migrations/20261112150000_security_pages_backup.sql) |  |  |
 | `team_activity` | [20261222090000_team_activity_ask_people.sql](../supabase/migrations/20261222090000_team_activity_ask_people.sql) |  | [team_activity_service.dart](../lib/services/team_activity_service.dart) |
 | `todo_give` | [20261119090000_todo_more.sql](../supabase/migrations/20261119090000_todo_more.sql) |  | [todo_service.dart](../lib/services/todo_service.dart) |
@@ -682,7 +679,7 @@ first (`p_token`) and checks access with `private.` helpers.
 | `remap` | [20261120090000_review_fixes.sql](../supabase/migrations/20261120090000_review_fixes.sql) |  |
 | `report_deadline` | [20261223090000_daily_reports_roles.sql](../supabase/migrations/20261223090000_daily_reports_roles.sql) |  |
 | `report_file_json` | [20261218100000_report_files.sql](../supabase/migrations/20261218100000_report_files.sql) |  |
-| `report_json` | [20261231110000_staff_transactions_links.sql](../supabase/migrations/20261231110000_staff_transactions_links.sql) |  |
+| `report_json` | [20261226090000_daily_reports_fixes.sql](../supabase/migrations/20261226090000_daily_reports_fixes.sql) | [20261230090000_tasks_reviewers_takeback.sql](../supabase/migrations/20261230090000_tasks_reviewers_takeback.sql) |
 | `report_scope` | [20261109120000_daily_reports.sql](../supabase/migrations/20261109120000_daily_reports.sql) |  |
 | `role_json` | [20261227090000_account_roles.sql](../supabase/migrations/20261227090000_account_roles.sql) |  |
 | `safe_date` | [20261220090000_students_write_back.sql](../supabase/migrations/20261220090000_students_write_back.sql) |  |
@@ -715,11 +712,10 @@ first (`p_token`) and checks access with `private.` helpers.
 | `todo_extra` | [20261120090000_review_fixes.sql](../supabase/migrations/20261120090000_review_fixes.sql) |  |
 | `token_pages` | [20261120090000_review_fixes.sql](../supabase/migrations/20261120090000_review_fixes.sql) |  |
 | `token_role` | [20261120090000_review_fixes.sql](../supabase/migrations/20261120090000_review_fixes.sql) |  |
-| `token_sees_money` | [20261231110000_staff_transactions_links.sql](../supabase/migrations/20261231110000_staff_transactions_links.sql) |  |
 | `token_user` | [20261120090000_review_fixes.sql](../supabase/migrations/20261120090000_review_fixes.sql) |  |
 | `token_user_any` | [20261120090000_review_fixes.sql](../supabase/migrations/20261120090000_review_fixes.sql) |  |
 | `upsert_rows` | [20261125064349_security_audit_hardening.sql](../supabase/migrations/20261125064349_security_audit_hardening.sql) |  |
-| `user_json` | [20261231110000_staff_transactions_links.sql](../supabase/migrations/20261231110000_staff_transactions_links.sql) |  |
+| `user_json` | [20261227090000_account_roles.sql](../supabase/migrations/20261227090000_account_roles.sql) |  |
 
 ### Tables
 
@@ -775,7 +771,6 @@ first (`p_token`) and checks access with `private.` helpers.
 | `public.report_notifications` | [schema.sql](../supabase/schema.sql) |
 | `public.revenue_changes` | [schema.sql](../supabase/schema.sql) |
 | `public.revenue_entries` | [schema.sql](../supabase/schema.sql) |
-| `public.revenue_task_links` | [20261231110000_staff_transactions_links.sql](../supabase/migrations/20261231110000_staff_transactions_links.sql) |
 | `public.staff` | [schema.sql](../supabase/schema.sql) |
 | `public.staff_day_off` | [schema.sql](../supabase/schema.sql) |
 | `public.sync_ping` | [schema.sql](../supabase/schema.sql) |
@@ -869,7 +864,6 @@ first (`p_token`) and checks access with `private.` helpers.
 - [20261230090000_tasks_reviewers_takeback.sql](../supabase/migrations/20261230090000_tasks_reviewers_takeback.sql): Tasks and reports, round of fixes: * A task can have more than one reviewer: reviewer_id stays the first (older apps keep working), more_reviewers holds the rest.
 - [20261231090000_report_save_helpers_alias.sql](../supabase/migrations/20261231090000_report_save_helpers_alias.sql): A new task with helpers chosen couldn't be saved ("column reference u.id is ambiguous", 42702): report_save has a variable named u (the person saving), and the query adding the helpers called the users table u too.
 - [20261231100000_review_note_mentions.sql](../supabase/migrations/20261231100000_review_note_mentions.sql): A note sent with Return (or Approve) can @mention people, like a comment: each person named who can see the task is told. The doer is already told about the decision, and the reviewer doesn't tell themself.
-- [20261231110000_staff_transactions_links.sql](../supabase/migrations/20261231110000_staff_transactions_links.sql): Staff the admin allows can see Revenue › All transactions (read only), and transactions can be linked to tasks, both ways. * private.app_users.sees_transactions:
 
 ## Edge functions (`supabase/functions/`)
 
