@@ -44,6 +44,7 @@ void main() {
   Future<void> pump(
     WidgetTester tester, {
     Size size = const Size(1440, 900),
+    List<Object?> comments = const [],
   }) async {
     SharedPreferences.setMockInitialValues({});
     final db = openInMemoryDatabase();
@@ -62,9 +63,8 @@ void main() {
           reportViewProvider.overrideWithValue(start()),
           dailyReportsProvider.overrideWithValue(
             DailyReportsService((name, [p]) async {
-              if (name == 'report_comments' || name == 'report_history') {
-                return <Object?>[];
-              }
+              if (name == 'report_comments') return comments;
+              if (name == 'report_history') return <Object?>[];
               return sampleReportCalls(name, p);
             }),
           ),
@@ -201,6 +201,76 @@ void main() {
       prefix: 'mention',
       field: 'comment-field',
       user: 'ellis',
+    );
+  });
+
+  testWidgets('returning a task: the note can @mention someone', (
+    tester,
+  ) async {
+    await pump(tester);
+    await tester.tap(find.text('Team').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Tasks').last);
+    await tester.pumpAndSettle();
+    await tapKey(tester, 'return-25');
+    await typeIn(tester, 'review-comment', 'Ask @');
+    expect(find.byKey(const ValueKey('review-mention-list')), findsOneWidget);
+    await pick(
+      tester,
+      prefix: 'review-mention',
+      field: 'review-comment',
+      user: 'ellis',
+    );
+  });
+
+  testWidgets('returned: the note heads the banner and is a bubble in the '
+      'conversation', (tester) async {
+    final at = DateTime.now().toUtc().subtract(const Duration(hours: 2));
+    await pump(
+      tester,
+      comments: [
+        {
+          'id': 40,
+          'report_id': 5,
+          'user_id': 2,
+          'user_name': 'Ellis Ndegwa',
+          'kind': 'returned',
+          'body': 'Add the passport expiry date, @grace knows it',
+          'created_at': at.toIso8601String(),
+        },
+      ],
+    );
+    await tapKey(tester, 'board-card-5');
+    // In the banner, not a box of its own.
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('detail-banner')),
+        matching: find.byKey(const ValueKey('detail-return-note')),
+      ),
+      findsOneWidget,
+    );
+    // In the conversation: the line saying what happened, and the note as
+    // a bubble (not a small quote under it).
+    final note = find.byKey(
+      ValueKey('timeline-note-returned-${at.millisecondsSinceEpoch}'),
+    );
+    expect(note, findsOneWidget);
+    expect(
+      find.descendant(
+        of: note,
+        matching: find.textContaining(
+          'Add the passport expiry date',
+          findRichText: true,
+        ),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('task-detail')),
+        matching: find.textContaining('“Add the passport'),
+      ),
+      findsNothing,
     );
   });
 }

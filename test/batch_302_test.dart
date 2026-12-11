@@ -124,9 +124,7 @@ void main() {
     }) async {
       var lists = 0;
       // Team opens on its tasks.
-      SharedPreferences.setMockInitialValues({
-        TeamLayoutNotifier.key: TeamLayout.tasks.name,
-      });
+      SharedPreferences.setMockInitialValues({});
       final db = openInMemoryDatabase();
       addTearDown(db.close);
       seedSampleData(db);

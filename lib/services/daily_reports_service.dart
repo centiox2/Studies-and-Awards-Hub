@@ -1168,7 +1168,7 @@ class MyWeekLayoutNotifier extends Notifier<MyWeekLayout> {
   void set(MyWeekLayout v) => state = v;
 }
 
-/// What Team shows on this device: who has reported, or the tasks.
+/// What Team shows: the tasks (where it opens), or who has reported.
 enum TeamLayout { people, tasks }
 
 final teamLayoutProvider = NotifierProvider<TeamLayoutNotifier, TeamLayout>(
@@ -1176,33 +1176,12 @@ final teamLayoutProvider = NotifierProvider<TeamLayoutNotifier, TeamLayout>(
 );
 
 class TeamLayoutNotifier extends Notifier<TeamLayout> {
-  static const key = 'daily_reports_team_layout';
-  bool _chosen = false;
-
   @override
-  TeamLayout build() {
-    unawaited(_load());
-    return TeamLayout.people;
-  }
+  TeamLayout build() => TeamLayout.tasks;
 
-  Future<void> _load() async {
-    try {
-      final v = (await SharedPreferences.getInstance()).getString(key);
-      if (!_chosen && v == TeamLayout.tasks.name) state = TeamLayout.tasks;
-    } catch (e, s) {
-      AppDiagnosticLog.noteHandled('Team layout not read', e, s);
-    }
-  }
-
-  Future<void> set(TeamLayout v) async {
-    _chosen = true;
-    state = v;
-    try {
-      await (await SharedPreferences.getInstance()).setString(key, v.name);
-    } catch (e, s) {
-      AppDiagnosticLog.noteHandled('Team layout not kept', e, s);
-    }
-  }
+  /// Kept while the app is open; it opens on the tasks again next time,
+  /// as My week opens on the board.
+  void set(TeamLayout v) => state = v;
 }
 
 // ----------------------------------------------------------- Requests ---

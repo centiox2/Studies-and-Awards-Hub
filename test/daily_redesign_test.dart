@@ -236,6 +236,10 @@ void main() {
     final calls = await pump(tester);
     await tester.tap(find.byKey(const ValueKey('tab-Team')));
     await tester.pumpAndSettle();
+    // Team opens on the tasks; People is a tap away.
+    expect(find.byKey(const ValueKey('team-people')), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('team-people-tab')));
+    await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('team-people')), findsOneWidget);
     expect(calls.where((c) => c.$1 == 'report_days'), isNotEmpty);
     expect(find.byKey(const ValueKey('people-row-10')), findsOneWidget);
