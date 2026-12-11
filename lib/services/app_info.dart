@@ -7,7 +7,7 @@ import 'package:flutter/foundation.dart'
 /// pubspec.yaml (a test checks), so Settings, the "What's new" window and
 /// the installers all say the same.
 abstract final class AppInfo {
-  static const version = '3.14.3';
+  static const version = '3.15.0';
 
   /// Show "What's new" after an update (the real app only; tests leave it
   /// off so it never covers the screen under test).
@@ -39,6 +39,12 @@ abstract final class AppInfo {
 
   /// Newest first.
   static const releases = <Release>[
+    Release('3.15.0', 'December 2026', [
+      'Tablets have the icon rail down the side instead of the phone bars; the full menu opens over the page and closes when you pick one. Pages are laid out for the tablet’s width.',
+      'Settings › Users: “See all transactions” lets chosen staff open Revenue’s All transactions (read only).',
+      'Link payments to tasks: “Link to a task” on a payment, or the Payments field in a task. Linked tasks show under each payment.',
+      'Tasks and reports: My week and Team share the same header, buttons and filters.',
+    ]),
     Release('3.14.3', 'December 2026', [
       'Fixed an error at every start, behind the sign-in page; the cursor still waits in Username, or in Password when your username is filled in.',
     ]),
