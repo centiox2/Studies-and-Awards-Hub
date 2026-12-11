@@ -332,6 +332,7 @@ class _SignInForm extends ConsumerStatefulWidget {
 class _SignInFormState extends ConsumerState<_SignInForm> {
   final _username = TextEditingController();
   final _password = TextEditingController();
+  final _usernameFocus = FocusNode();
   final _passwordFocus = FocusNode();
   bool _remember = false;
   bool _busy = false;
@@ -343,19 +344,30 @@ class _SignInFormState extends ConsumerState<_SignInForm> {
   @override
   void initState() {
     super.initState();
-    _prefillUsername();
+    // Focus only once the page has been drawn: the sign-in page is built
+    // before the app's first frame, and a field given focus before it has
+    // a size made Flutter throw at every start ("StateError while
+    // dispatching notifications for FocusNode").
+    WidgetsBinding.instance.addPostFrameCallback((_) => _prefillUsername());
   }
 
-  /// Fills in the username last used here and goes straight to the password.
+  /// Fills in the username last used here and goes straight to the
+  /// password; else the cursor waits in Username.
   Future<void> _prefillUsername() async {
+    String? last;
     try {
-      final prefs = await SharedPreferences.getInstance();
-      final last = prefs.getString(_lastUsernameKey);
-      if (!mounted || last == null || _username.text.isNotEmpty) return;
-      _username.text = last;
-      _passwordFocus.requestFocus();
+      last = (await SharedPreferences.getInstance()).getString(
+        _lastUsernameKey,
+      );
     } catch (e, s) {
       AppDiagnosticLog.noteHandled('Last username not read', e, s);
+    }
+    if (!mounted) return;
+    if (last != null && _username.text.isEmpty) {
+      _username.text = last;
+      _passwordFocus.requestFocus();
+    } else if (!_passwordFocus.hasFocus) {
+      _usernameFocus.requestFocus();
     }
   }
 
@@ -372,6 +384,7 @@ class _SignInFormState extends ConsumerState<_SignInForm> {
   void dispose() {
     _username.dispose();
     _password.dispose();
+    _usernameFocus.dispose();
     _passwordFocus.dispose();
     super.dispose();
   }
@@ -473,7 +486,7 @@ class _SignInFormState extends ConsumerState<_SignInForm> {
         TextField(
           key: const ValueKey('login-username'),
           controller: _username,
-          autofocus: true,
+          focusNode: _usernameFocus,
           enabled: !_busy,
           autocorrect: false,
           enableSuggestions: false,
