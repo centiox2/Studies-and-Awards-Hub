@@ -252,6 +252,33 @@ class DailyReportsService {
     return saved;
   }
 
+  /// Links revenue transaction [revenueId] to task [id], or unlinks it
+  /// ([on] false). Only for people who see all transactions.
+  Future<ActivityReport> linkPayment(
+    int id,
+    int revenueId, {
+    required bool on,
+  }) async {
+    final saved = ActivityReport.fromJson(
+      _map(
+        await _call('report_payment_link', {
+          'p_report': id,
+          'p_revenue': revenueId,
+          'p_on': on,
+        }),
+      ),
+    );
+    onChanged?.call();
+    return saved;
+  }
+
+  /// Every transaction ↔ task link this person may see (the tasks they
+  /// can open), for the Revenue page.
+  Future<List<PaymentTaskLink>> paymentLinks() async => [
+    for (final r in (await _call('revenue_task_links') as List? ?? const []))
+      PaymentTaskLink.fromJson(_map(r)),
+  ];
+
   /// This person's own order of their cards, top to bottom.
   Future<void> reorder(List<int> ids) async {
     await _call('report_reorder', {'p_ids': ids});

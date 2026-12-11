@@ -20,6 +20,7 @@ import 'report_ui.dart';
 import 'student_refs_field.dart';
 import 'task_countries.dart';
 import 'task_files.dart';
+import '../revenue/payment_links.dart' show TaskPaymentsField;
 import '../../widgets/app_select.dart';
 import '../../widgets/mentions.dart';
 import '../../services/spell_check.dart';
@@ -2096,6 +2097,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
             _set((x) => x.copyWith(reference: refs.text));
           },
         ),
+        ..._paymentsField(theme, c),
         _fieldLabel(theme, c, 'Urgency', locked: !r.changeUrgency),
         if (r.changeUrgency)
           AppSelect<TaskUrgency>(
@@ -2721,6 +2723,31 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
           key: const ValueKey('detail-countries-locked'),
           lead: TaskFlags(t.countries, height: 14),
         ),
+    ];
+  }
+
+  /// Revenue transactions linked to it: linked and unlinked by people who
+  /// see all transactions; others see how many there are.
+  List<Widget> _paymentsField(ThemeData theme, Clarity c) {
+    final t = _task;
+    final sees = ref.watch(seesTransactionsProvider);
+    if (t.paymentIds.isEmpty && (!sees || !t.isSaved || t.pending)) {
+      return const [];
+    }
+    final edit = sees && t.isSaved && !t.pending;
+    return [
+      _fieldLabel(theme, c, 'Payments', locked: !edit),
+      TaskPaymentsField(
+        key: const ValueKey('detail-payments'),
+        task: t,
+        enabled: edit && !_busy,
+        onLink: (id, on) async {
+          final service = ref.read(dailyReportsProvider);
+          if (await _run(() => service.linkPayment(t.id!, id, on: on))) {
+            if (mounted) setState(() => _edits = true);
+          }
+        },
+      ),
     ];
   }
 

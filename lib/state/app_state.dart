@@ -146,6 +146,14 @@ final seesRevenueProvider = Provider<bool>(
       (ref.watch(currentUserProvider)?.mayOpen('revenue') ?? true),
 );
 
+/// May see Revenue › All transactions: whoever sees revenue, or staff the
+/// admin allowed (they get that list only, read only).
+final seesTransactionsProvider = Provider<bool>(
+  (ref) =>
+      ref.watch(seesRevenueProvider) ||
+      (ref.watch(currentUserProvider)?.seesTransactions ?? false),
+);
+
 typedef AdminSessionNotifier = SessionNotifier;
 
 class SessionNotifier extends Notifier<UserRole?> {

@@ -332,6 +332,7 @@ class ActivityReport {
     this.reviewSeenAt,
     this.helpers = const [],
     this.countries = const [],
+    this.paymentIds = const [],
   });
 
   final int? id;
@@ -444,6 +445,10 @@ class ActivityReport {
   /// Countries it's about, shown as flags: ids from [taskCountryIds], in
   /// that order.
   final List<String> countries;
+
+  /// Revenue transactions linked to it (ids on the Revenue page). Linked
+  /// and unlinked on their own, by people who see all transactions.
+  final List<int> paymentIds;
 
   /// [me] was asked to help on it.
   bool isHelper(int? me) => me != null && helpers.any((h) => h.id == me);
@@ -565,6 +570,10 @@ class ActivityReport {
     countries: cleanCountries([
       for (final c in (json['countries'] as List?) ?? const []) '$c',
     ]),
+    paymentIds: [
+      for (final v in (json['payment_ids'] as List?) ?? const [])
+        if (v is num) v.toInt(),
+    ],
   );
 
   /// The reviewers after the first: named ones from the online database,
@@ -650,6 +659,7 @@ class ActivityReport {
     if (helpers.isNotEmpty)
       'collaborators': [for (final h in helpers) h.toJson()],
     if (countries.isNotEmpty) 'countries': countries,
+    if (paymentIds.isNotEmpty) 'payment_ids': paymentIds,
   };
 
   ActivityReport copyWith({
@@ -681,6 +691,7 @@ class ActivityReport {
     List<MentionPerson>? moreReviewers,
     List<MentionPerson>? helpers,
     List<String>? countries,
+    List<int>? paymentIds,
   }) => ActivityReport(
     id: id ?? this.id,
     userId: userId ?? this.userId,
@@ -737,6 +748,7 @@ class ActivityReport {
     reviewSeenAt: reviewSeenAt,
     helpers: helpers ?? this.helpers,
     countries: countries == null ? this.countries : cleanCountries(countries),
+    paymentIds: paymentIds ?? this.paymentIds,
   );
 
   /// The same task with another status (one-tap status changes).
@@ -777,6 +789,35 @@ class ActivityReport {
       'collaborators': [for (final h in helpers) h.id],
     'countries': countries,
   };
+}
+
+/// A revenue transaction linked to a task, as the Revenue page shows it.
+class PaymentTaskLink {
+  const PaymentTaskLink({
+    required this.revenueId,
+    required this.reportId,
+    required this.description,
+    this.userName = '',
+    this.status = ReportStatus.toDo,
+    this.review = ReviewState.none,
+  });
+
+  final int revenueId;
+  final int reportId;
+  final String description;
+  final String userName;
+  final ReportStatus status;
+  final ReviewState review;
+
+  factory PaymentTaskLink.fromJson(Map<String, Object?> json) =>
+      PaymentTaskLink(
+        revenueId: (json['revenue_id'] as num).toInt(),
+        reportId: (json['report_id'] as num).toInt(),
+        description: json['description'] as String? ?? '',
+        userName: json['user_name'] as String? ?? '',
+        status: ReportStatus.fromCode(json['status'] as String?),
+        review: ReviewState.fromCode(json['review'] as String?),
+      );
 }
 
 /// A file attached to a task (its contents are fetched when it's opened).

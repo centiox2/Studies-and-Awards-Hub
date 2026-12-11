@@ -20,6 +20,7 @@ class AppUser {
     this.pages,
     this.cards = const {},
     this.roleId,
+    this.seesTransactions = false,
   });
 
   final int id;
@@ -55,6 +56,10 @@ class AppUser {
   /// any; null when its settings were chosen one by one.
   final int? roleId;
 
+  /// The admin let this account see Revenue › All transactions (read only)
+  /// and link transactions to tasks, though its role doesn't see revenue.
+  final bool seesTransactions;
+
   /// Whether the admin's page list (if any) lets this account open [page].
   bool mayOpen(String page) => pages == null || pages!.contains(page);
 
@@ -77,6 +82,7 @@ class AppUser {
     },
     cards: {for (final c in (json['cards'] as List? ?? const [])) '$c'},
     roleId: (json['role_id'] as num?)?.toInt(),
+    seesTransactions: json['sees_transactions'] as bool? ?? false,
   );
 
   Map<String, Object?> toJson() => {
@@ -94,6 +100,7 @@ class AppUser {
     'pages': pages?.toList(),
     'cards': cards.toList(),
     'role_id': roleId,
+    'sees_transactions': seesTransactions,
   };
 
   AppUser copyWith({bool? mustChange, DateTime? lastSignIn}) => AppUser(
@@ -111,6 +118,7 @@ class AppUser {
     pages: pages,
     cards: cards,
     roleId: roleId,
+    seesTransactions: seesTransactions,
   );
 
   /// The rules the online database enforces: 3 to 32 characters, lower case

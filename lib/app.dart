@@ -477,7 +477,10 @@ class _HomeShellState extends ConsumerState<HomeShell> {
 
   Widget _page(AppTab tab) {
     final config = switch (tab) {
-      AppTab.revenue => ref.read(isAdminProvider),
+      AppTab.revenue => (
+        ref.read(isAdminProvider),
+        ref.read(seesRevenueProvider),
+      ),
       AppTab.applications || AppTab.history || AppTab.staff => _isViewer,
       _ => null,
     };
@@ -493,7 +496,10 @@ class _HomeShellState extends ConsumerState<HomeShell> {
     AppTab.dailyReports => const DailyReportsScreen(),
     AppTab.todo => const TodoScreen(),
     AppTab.week => const WeeklyTrackerScreen(),
-    AppTab.revenue => RevenueScreen(readOnly: !ref.read(isAdminProvider)),
+    AppTab.revenue => RevenueScreen(
+      readOnly: !ref.read(isAdminProvider),
+      transactionsOnly: !ref.read(seesRevenueProvider),
+    ),
     AppTab.applications => ApplicationsScreen(canUpload: !_isViewer),
     AppTab.history => HistoryScreen(readOnly: _isViewer),
     AppTab.staff => StaffManagementScreen(readOnly: _isViewer),
@@ -599,7 +605,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
       AppTab.dailyReports when MediaQuery.sizeOf(context).width >= 1050 => [
         const ReportBell(labelled: true),
       ],
-      AppTab.revenue when !narrow => [
+      AppTab.revenue when !narrow && ref.watch(seesRevenueProvider) => [
         OutlinedButton.icon(
           key: const ValueKey('header-change-log'),
           onPressed: () => showRevenueHistory(context, ref),

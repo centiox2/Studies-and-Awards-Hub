@@ -818,6 +818,21 @@ class CloudSyncController extends Notifier<CloudSyncState> {
     return saved;
   }
 
+  /// Admin: whether account [userId] sees Revenue › All transactions and
+  /// links transactions to tasks (for roles that don't see revenue).
+  Future<AppUser> setUserTransactions(int userId, bool on) async {
+    final saved = AppUser.fromJson(
+      Map<String, Object?>.from(
+        await callAsUser('admin_set_user_transactions', {
+          'p_user_id': userId,
+          'p_on': on,
+        }) as Map,
+      ),
+    );
+    ref.read(currentUserProvider.notifier).update(saved);
+    return saved;
+  }
+
   /// Admin: the named roles (Settings › Users › Roles), by name.
   Future<List<AccountRole>> listRoles() async => [
     for (final r in (await callAsUser('admin_list_roles') as List? ?? const []))

@@ -32,7 +32,9 @@ final availableAppTabsProvider = Provider<List<AppTab>>((ref) {
         ];
   final byRole = [
     for (final tab in tabs)
-      if ((tab != AppTab.revenue || (role?.seesRevenue ?? false)) &&
+      if ((tab != AppTab.revenue ||
+              (role?.seesRevenue ?? false) ||
+              (user?.seesTransactions ?? false)) &&
           (tab != AppTab.dailyReports || accounts) &&
           // News is collected online: online accounts only.
           (tab != AppTab.news || accounts) &&
@@ -46,6 +48,8 @@ final availableAppTabsProvider = Provider<List<AppTab>>((ref) {
       if (tab == AppTab.aiSummary ||
           tab == AppTab.settings ||
           (user?.mayOpen(tab.name) ?? true) ||
+          // Staff allowed to see all transactions, whatever their pages.
+          (tab == AppTab.revenue && (user?.seesTransactions ?? false)) ||
           // Quick view moved from Reports to the Overview: whoever may
           // open Reports keeps it.
           (tab == AppTab.home && (user?.mayOpen(AppTab.reports.name) ?? true)))

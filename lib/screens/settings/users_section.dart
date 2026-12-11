@@ -827,6 +827,10 @@ class _UserDialogState extends ConsumerState<_UserDialog> {
   /// The Overview cards this account gets ('myDay', 'department').
   late Set<String> _cards = {...?widget.user?.cards};
 
+  /// Sees Revenue › All transactions and links them to tasks (for levels
+  /// that don't see revenue).
+  late bool _transactions = widget.user?.seesTransactions ?? false;
+
   /// The named role picked (or the account's own); it only counts while
   /// the settings below are still exactly its ([_namedRole]).
   late int? _roleId = widget.user?.roleId;
@@ -1014,6 +1018,23 @@ class _UserDialogState extends ConsumerState<_UserDialog> {
           return;
         }
       }
+      if (_transactions != result.seesTransactions) {
+        try {
+          result = await ref
+              .read(cloudSyncProvider.notifier)
+              .setUserTransactions(saved.id, _transactions);
+        } catch (e) {
+          if (!mounted) return;
+          setState(() {
+            _busy = false;
+            _error =
+                'The account was saved, but not whether it sees all '
+                'transactions (${describeAccountError(e)}). Press Save to '
+                'try again.';
+          });
+          return;
+        }
+      }
       if (!mounted) return;
       Navigator.of(context)
           .pop((user: result, password: _isNew ? _password.text : null));
@@ -1039,6 +1060,26 @@ class _UserDialogState extends ConsumerState<_UserDialog> {
   static bool _samePages(Set<String>? a, Set<String>? b) =>
       (a == null && b == null) ||
       (a != null && b != null && a.length == b.length && a.containsAll(b));
+
+  Widget _transactionsAccess(ThemeData theme, TextStyle? muted) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      const SizedBox(height: 14),
+      Text('REVENUE', style: microLabel(theme)),
+      SwitchListTile(
+        key: const ValueKey('user-transactions'),
+        contentPadding: EdgeInsets.zero,
+        title: const Text('See all transactions'),
+        subtitle: Text(
+          'Revenue › All transactions, read only, and linking them to '
+          'tasks. Not the day’s entry, Insights or the change log.',
+          style: muted,
+        ),
+        value: _transactions,
+        onChanged: _busy ? null : (v) => setState(() => _transactions = v),
+      ),
+    ],
+  );
 
   Widget _overviewCards(ThemeData theme, TextStyle? muted) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1245,6 +1286,7 @@ class _UserDialogState extends ConsumerState<_UserDialog> {
                 style: muted,
               ),
               _pageAccess(theme, muted),
+              if (!_role.seesRevenue) _transactionsAccess(theme, muted),
               _overviewCards(theme, muted),
               if (widget.departments.isNotEmpty) ...[
                 const SizedBox(height: 14),
