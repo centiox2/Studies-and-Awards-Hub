@@ -77,14 +77,15 @@ class PageHeader extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         final toolbar = Wrap(
+          alignment: WrapAlignment.end,
           spacing: 8,
           runSpacing: 8,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: actions,
         );
         // Use the space available beside the sidebar, not the window width.
-        // A deliberate second row keeps actions aligned on tablets and phones.
-        if (constraints.maxWidth < 680 ||
+        // Phones (and large text): the actions on a row of their own.
+        if (constraints.maxWidth < 520 ||
             MediaQuery.textScalerOf(context).scale(14) > 18) {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -97,9 +98,11 @@ class PageHeader extends StatelessWidget {
           children: [
             Expanded(child: heading),
             const SizedBox(width: 24),
-            Flexible(
-              flex: 2,
-              child: Align(alignment: Alignment.centerRight, child: toolbar),
+            // The actions take what they need (up to 60%), so the title
+            // keeps its one line.
+            ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: constraints.maxWidth * .6),
+              child: toolbar,
             ),
           ],
         );

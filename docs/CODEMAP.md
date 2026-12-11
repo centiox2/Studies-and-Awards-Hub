@@ -436,6 +436,7 @@ Shared widgets used across pages.
 
 | File | What it is | Declares |
 | --- | --- | --- |
+| [app_layout.dart](../lib/widgets/app_layout.dart) | Where the app's frame changes: a sidebar (desktops and tablets) or a phone's bars along the top and bottom. | AppLayout |
 | [app_page_header.dart](../lib/widgets/app_page_header.dart) | The page title, today's date and time (updated each minute), and its toolbar — the sync status first, then [actions] (at most one primary button, last). | AppPageHeader, WeekRangeButton |
 | [app_select.dart](../lib/widgets/app_select.dart) | A choice from a list, opening the app's own menu (raised, bordered, compact rows, a tick by the chosen one) just under the field, the same as every other menu, instead of Flutter's older dropdown list. | AppSelect |
 | [attention_line.dart](../lib/widgets/attention_line.dart) | One line above the page when something needs attention; nothing otherwise. | Attention, settingsCategoryRequestProvider, SettingsCategoryRequest, attentionProvider, AttentionLine |

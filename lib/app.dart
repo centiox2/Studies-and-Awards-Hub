@@ -19,6 +19,7 @@ import 'screens/bar_actions.dart';
 import 'screens/open_link.dart';
 import 'services/app_links.dart';
 import 'widgets/detail_pane.dart';
+import 'widgets/app_layout.dart';
 import 'screens/quick_search/quick_search_dialog.dart';
 import 'screens/quick_search/shortcuts_dialog.dart';
 import 'screens/applications/applications_screen.dart';
@@ -473,6 +474,9 @@ class _HomeShellState extends ConsumerState<HomeShell> {
 
   /// Each page's widget and the settings it was made with. Handing a kept
   /// page the same widget again spares it a full rebuild on every visit.
+  /// The tablet rail was checked once (the menu starts closed there).
+  bool _railChecked = false;
+
   final _pageCache = <AppTab, (Object?, Widget)>{};
 
   Widget _page(AppTab tab) {
@@ -602,7 +606,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
       ],
       AppTab.history => [if (canEdit) newWeek()],
       // Desktop only: narrower windows have the bell in the top bar.
-      AppTab.dailyReports when MediaQuery.sizeOf(context).width >= 1050 => [
+      AppTab.dailyReports when AppLayout.sidebar(context) => [
         const ReportBell(labelled: true),
       ],
       AppTab.revenue when !narrow && ref.watch(seesRevenueProvider) => [
@@ -791,8 +795,19 @@ class _HomeShellState extends ConsumerState<HomeShell> {
     });
     // Never render a page this profile may not see, whatever the nav state.
     final tab = _visibleTab(requested, allowed, isViewer);
-    final width = MediaQuery.sizeOf(context).width;
-    final desktop = width >= 1050;
+    final desktop = AppLayout.sidebar(context);
+    // Tablets: the icon rail stays beside the page and the full menu opens
+    // over it (there isn't room for both).
+    final overPage = AppLayout.railOverPage(context);
+    if (overPage && !_railChecked) {
+      _railChecked = true;
+      // Opened last time on a wider screen: start with the rail here.
+      if (!ref.read(sidebarCollapsedProvider)) {
+        WidgetsBinding.instance.addPostFrameCallback(
+          (_) => ref.read(sidebarCollapsedProvider.notifier).set(true),
+        );
+      }
+    }
 
     // A tablet held sideways: room on the right for the record open beside
     // the list (widgets/detail_pane.dart).
@@ -950,7 +965,8 @@ class _HomeShellState extends ConsumerState<HomeShell> {
         ),
         child: Consumer(
           builder: (context, ref, column) => _SettledWidth(
-            moving: ref.watch(_sidebarMovingProvider),
+            // Over the page, the menu doesn't change the page's width.
+            moving: !overPage && ref.watch(_sidebarMovingProvider),
             collapsed: ref.watch(sidebarCollapsedProvider),
             child: column!,
           ),
@@ -971,7 +987,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
         children: [
           Consumer(
             builder: (context, ref, page) {
-              final sideWidth = ref.watch(sidebarCollapsedProvider)
+              final sideWidth = overPage || ref.watch(sidebarCollapsedProvider)
                   ? _AppSidebar.stripWidth
                   : _AppSidebar.fullWidth;
               return TweenAnimationBuilder<double>(
@@ -987,6 +1003,28 @@ class _HomeShellState extends ConsumerState<HomeShell> {
             },
             child: page,
           ),
+          // Tablets: the page dims under the open menu; a tap closes it.
+          if (overPage)
+            Consumer(
+              builder: (context, ref, _) {
+                final open = !ref.watch(sidebarCollapsedProvider);
+                return Positioned.fill(
+                  child: IgnorePointer(
+                    ignoring: !open,
+                    child: AnimatedOpacity(
+                      opacity: open ? 1 : 0,
+                      duration: Motion.of(context, _AppSidebar.duration),
+                      curve: _AppSidebar.curve,
+                      child: GestureDetector(
+                        key: const ValueKey('sidebar-scrim'),
+                        onTap: () => _moveSidebar(ref, collapsed: true),
+                        child: const ColoredBox(color: Color(0x730A0E14)),
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
           Positioned(
             left: 0,
             top: 0,
@@ -997,9 +1035,14 @@ class _HomeShellState extends ConsumerState<HomeShell> {
                 reportCount: reportCount,
                 tabs: allowed,
                 selected: tab,
-                onSelect: (value) =>
-                    ref.read(navTabProvider.notifier).set(value),
-                onSearch: () => showQuickSearch(context),
+                onSelect: (value) {
+                  ref.read(navTabProvider.notifier).set(value);
+                  if (overPage) _moveSidebar(ref, collapsed: true);
+                },
+                onSearch: () {
+                  if (overPage) _moveSidebar(ref, collapsed: true);
+                  showQuickSearch(context);
+                },
               ),
             ),
           ),
