@@ -34,6 +34,17 @@ jobs:
         with:
           persist-credentials: false
 
+      # Flutter's setup unzips the SDK with unzip, which the Windows runner
+      # image sometimes lacks ("unzip: command not found" when the cache
+      # misses). Chocolatey puts it on the PATH first.
+      - name: Make sure unzip is there
+        shell: bash
+        run: |
+          if ! command -v unzip >/dev/null 2>&1; then
+            choco install unzip -y --no-progress
+            echo "C:\ProgramData\chocolatey\bin" >> "$GITHUB_PATH"
+          fi
+          command -v unzip
       - uses: subosito/flutter-action@fd55f4c5af5b953cc57a2be44cb082c8f6635e8e # v2.21.0
         with:
           channel: stable
