@@ -721,10 +721,11 @@ class _HomeShellState extends ConsumerState<HomeShell> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           key: const ValueKey('notification-snack'),
-          content: Text(
-            n.detail.isEmpty ? n.title : '${n.title}: ${n.detail}',
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
+          content: AppNotice(
+            text: n.title,
+            detail: n.detail.isEmpty ? null : n.detail,
+            icon: n.kind.icon,
+            tone: notificationTone(n.kind),
           ),
           action: SnackBarAction(
             label: 'View',

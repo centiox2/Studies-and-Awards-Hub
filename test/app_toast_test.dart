@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:client_tracker/design/app_theme.dart';
+import 'package:client_tracker/screens/daily_reports/report_style.dart';
 import 'package:client_tracker/widgets/app_toast.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -39,6 +40,12 @@ void main() {
     Size size = const Size(1200, 800),
     VoidCallback? onUndo,
     Duration duration = const Duration(seconds: 4),
+    Widget content = const AppNotice(
+      text: 'Joyner approved your task',
+      detail: 'Update GS for Amon Kiprotich',
+      icon: Icons.check_circle_outline_rounded,
+      tone: Tone.green,
+    ),
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
@@ -55,10 +62,7 @@ void main() {
                 onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
                     duration: duration,
-                    content: const Text(
-                      'Joyner approved your task: “Update GS for Amon '
-                      'Kiprotich”',
-                    ),
+                    content: content,
                     action: onUndo == null
                         ? null
                         : SnackBarAction(label: 'View', onPressed: onUndo),
@@ -84,7 +88,10 @@ void main() {
     final box = tester.getRect(card);
     expect(box.left, 12);
     expect(box.top, lessThan(40));
-    expect(box.width, lessThanOrEqualTo(420));
+    expect(box.width, lessThanOrEqualTo(400));
+    // The title in bold, what it's about under it.
+    expect(find.text('Joyner approved your task'), findsOneWidget);
+    expect(find.text('Update GS for Amon Kiprotich'), findsOneWidget);
     // Nothing is left at the foot of the page.
     expect(find.byType(SnackBar), findsNothing);
     if (capture) {
@@ -138,6 +145,47 @@ void main() {
       await expectLater(
         find.byType(MaterialApp),
         matchesGoldenFile('../tool/shots/review/phone-app-toast.png'),
+      );
+    }
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('plain text: one line, its icon from what it says', (
+    tester,
+  ) async {
+    IconData iconFor(String text) => AppNotice.kindOf(text).$1;
+    expect(
+      iconFor('Couldn’t save: no connection'),
+      Icons.error_outline_rounded,
+    );
+    expect(iconFor('Saved'), Icons.check_circle_outline_rounded);
+    expect(iconFor('Grace mentioned you'), Icons.alternate_email_rounded);
+    expect(iconFor('Task removed'), Icons.delete_outline_rounded);
+    expect(iconFor('Sync runs at 8 am'), Icons.info_outline_rounded);
+
+    await pump(
+      tester,
+      content: const Text('Couldn’t save: the connection dropped. Try again.'),
+      brightness: Brightness.dark,
+    );
+    await tester.tap(find.byKey(const ValueKey('show')));
+    await tester.pumpAndSettle();
+    // The whole text, as written.
+    expect(
+      find.text('Couldn’t save: the connection dropped. Try again.'),
+      findsOneWidget,
+    );
+    final icon = tester.widget<Icon>(
+      find.descendant(
+        of: find.byKey(const ValueKey('app-toast-icon')),
+        matching: find.byType(Icon),
+      ),
+    );
+    expect(icon.icon, Icons.error_outline_rounded);
+    if (capture) {
+      await expectLater(
+        find.byType(MaterialApp),
+        matchesGoldenFile('../tool/shots/review/dark-app-toast-error.png'),
       );
     }
     expect(tester.takeException(), isNull);
