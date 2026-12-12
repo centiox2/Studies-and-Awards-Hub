@@ -190,4 +190,30 @@ void main() {
     }
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('Samsung tablet held upright, dark, bigger text', (tester) async {
+    await pump(
+      tester,
+      size: const Size(720, 1152),
+      brightness: Brightness.dark,
+      onUndo: () {},
+      duration: const Duration(minutes: 1),
+    );
+    tester.platformDispatcher.textScaleFactorTestValue = 1.15;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await tester.tap(find.byKey(const ValueKey('show')));
+    await tester.pumpAndSettle();
+    final box = tester.getRect(find.byKey(const ValueKey('app-toast')));
+    expect(box.width, 400);
+    expect(find.text('View'), findsOneWidget);
+    if (capture) {
+      await expectLater(
+        find.byType(MaterialApp),
+        matchesGoldenFile(
+          '../tool/shots/review/tablet-portrait-dark-app-toast.png',
+        ),
+      );
+    }
+    expect(tester.takeException(), isNull);
+  });
 }
