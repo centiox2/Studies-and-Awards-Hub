@@ -90,12 +90,12 @@ export function exportAs(mime: string): string | null {
 }
 
 /// Base64 to bytes, or null when it isn't base64 or is too big.
-export function decodeUpload(data: unknown): Uint8Array | null {
+export function decodeUpload(data: unknown): Uint8Array<ArrayBuffer> | null {
   if (typeof data !== "string" || data.length === 0) return null;
   if (data.length > Math.ceil(maxUpload / 3) * 4 + 4) return null;
   try {
     const raw = atob(data);
-    const bytes = new Uint8Array(raw.length);
+    const bytes = new Uint8Array(new ArrayBuffer(raw.length));
     for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
     return bytes.length > 0 && bytes.length <= maxUpload ? bytes : null;
   } catch {
