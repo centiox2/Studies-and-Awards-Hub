@@ -7,7 +7,7 @@ import 'package:flutter/foundation.dart'
 /// pubspec.yaml (a test checks), so Settings, the "What's new" window and
 /// the installers all say the same.
 abstract final class AppInfo {
-  static const version = '3.17.0';
+  static const version = '3.17.1';
 
   /// Show "What's new" after an update (the real app only; tests leave it
   /// off so it never covers the screen under test).
@@ -39,6 +39,9 @@ abstract final class AppInfo {
 
   /// Newest first.
   static const releases = <Release>[
+    Release('3.17.1', 'December 2026', [
+      'Notices have the app’s design: a coloured icon for the kind of notice, the title with its detail under it, and View as a soft button.',
+    ]),
     Release('3.17.0', 'December 2026', [
       'Google Drive: an admin connects the office account and picks the clients folder (Settings › Connections › Google Drive).',
       'Each client’s page shows their Drive folder: open files, go into folders and upload. A folder named like them is found, or one is made in a destination.',
