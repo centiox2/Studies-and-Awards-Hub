@@ -719,6 +719,17 @@ class CloudSyncController extends Notifier<CloudSyncState> {
   Future<Object?> callAsUser(String name, [Map<String, Object?>? params]) =>
       _needApi().callFunction(name, {'p_token': _needToken(), ...?params});
 
+  /// Calls server function [name] (e.g. google-drive) as the signed-in
+  /// person: their token goes with [body].
+  Future<Object?> callEdgeAsUser(
+    String name,
+    Map<String, Object?> body, {
+    Duration timeout = const Duration(seconds: 60),
+  }) => _needApi().callEdge(name, {
+    'token': _needToken(),
+    ...body,
+  }, timeout: timeout);
+
   /// Used by features that load as soon as the signed-in shell is built.
   Future<Object?> callAsUserWhenReady(
     String name, [

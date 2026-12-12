@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:desktop_drop/desktop_drop.dart';
@@ -12,6 +13,7 @@ import 'package:intl/intl.dart';
 import '../../design/app_theme.dart';
 import '../../services/cloud/cloud_api.dart';
 import '../../services/daily_reports_service.dart';
+import '../../services/drive_service.dart';
 import '../../services/file_delivery.dart';
 import '../../services/photo_text.dart' show photoDropSupported;
 import '../../state/app_state.dart';
@@ -63,6 +65,10 @@ class _TaskFilesState extends ConsumerState<TaskFiles> {
   /// Files are being dragged over the list (Windows).
   bool _dragging = false;
 
+  /// The task's client's Google Drive folder: new files go there.
+  DriveFolder? _driveFolder;
+  String? _driveStudent;
+
   static final _when = DateFormat('d MMM, HH:mm');
 
   @override
@@ -75,11 +81,34 @@ class _TaskFilesState extends ConsumerState<TaskFiles> {
   }
 
   DailyReportsService get _service => ref.read(dailyReportsProvider);
+  DriveService get _drive => ref.read(driveProvider);
+
+  /// Where new files go in Drive, when Drive is set up and the task names
+  /// a client with a folder. Without it they're kept with the task.
+  Future<void> _findDriveFolder() async {
+    if (!widget.canAttach) return;
+    try {
+      final status = await ref.read(driveStatusProvider.future);
+      if (!status.ready || !mounted) return;
+      final target = await _drive.taskFolder(widget.task.id!);
+      if (!mounted) return;
+      setState(() {
+        _driveFolder = target.folder;
+        _driveStudent = target.student;
+      });
+    } catch (_) {
+      // Drive not set up or not reachable: files stay with the task.
+    }
+  }
+
+  Future<Uint8List> _bytes(ReportFile f) =>
+      f.inDrive ? _drive.taskDownload(f.id) : _service.fileBytes(f.id);
 
   Future<void> _load() async {
     try {
       final files = await _service.files(widget.task.id!);
       if (mounted) setState(() => _files = files);
+      unawaited(_findDriveFolder());
     } on CloudException catch (e) {
       if (!mounted) return;
       setState(() {
@@ -149,8 +178,14 @@ class _TaskFilesState extends ConsumerState<TaskFiles> {
   Future<void> _addAll(List<(String, Uint8List)> files) async {
     for (final (name, bytes) in files) {
       if (!mounted) return;
-      if (bytes.length > ReportFile.maxBytes) {
-        setState(() => _error = '$name is over 10 MB, too big to attach.');
+      final limit = _driveFolder != null
+          ? ReportFile.maxDriveBytes
+          : ReportFile.maxBytes;
+      if (bytes.length > limit) {
+        setState(
+          () => _error =
+              '$name is over ${limit ~/ (1024 * 1024)} MB, too big to attach.',
+        );
         continue;
       }
       await _add(name, bytes);
@@ -161,11 +196,10 @@ class _TaskFilesState extends ConsumerState<TaskFiles> {
   /// computer's own app.
   Future<void> _view(ReportFile f) async {
     if (previewKindOf(f.name) == PreviewKind.none) return _open(f);
-    final service = _service;
     await showFilePreview(
       context,
       file: f,
-      load: () => service.fileBytes(f.id),
+      load: () => _bytes(f),
       onOpen: (bytes) => _hand(f, bytes),
       onSave: (bytes) => _saveCopy(f, bytes),
     );
@@ -193,11 +227,10 @@ class _TaskFilesState extends ConsumerState<TaskFiles> {
       _error = null;
     });
     try {
-      final saved = await _service.addFile(
-        widget.task.id!,
-        name: name,
-        bytes: bytes,
-      );
+      final saved = _driveFolder != null
+          ? await _drive.taskUpload(widget.task.id!, name: name, bytes: bytes)
+          : await _service.addFile(widget.task.id!, name: name, bytes: bytes);
+      if (_driveFolder != null) _service.onChanged?.call();
       if (!mounted) return;
       setState(() => _files = [...?_files, saved]);
       widget.onChanged?.call();
@@ -214,7 +247,7 @@ class _TaskFilesState extends ConsumerState<TaskFiles> {
       _error = null;
     });
     try {
-      final bytes = await _service.fileBytes(f.id);
+      final bytes = await _bytes(f);
       await _hand(f, bytes);
     } catch (e) {
       if (mounted) {
@@ -235,7 +268,12 @@ class _TaskFilesState extends ConsumerState<TaskFiles> {
       builder: (context) => ReportTheme(
         child: AlertDialog(
           title: const Text('Remove this file?'),
-          content: Text('“${f.name}” is removed from the task for everyone.'),
+          content: Text(
+            f.inDrive
+                ? '“${f.name}” is removed from the task for everyone. It '
+                      'stays in Google Drive.'
+                : '“${f.name}” is removed from the task for everyone.',
+          ),
           actions: [
             TextButton(
               onPressed: () => Navigator.of(context).pop(false),
@@ -361,6 +399,26 @@ class _TaskFilesState extends ConsumerState<TaskFiles> {
             ],
           ),
         ),
+        if (_driveFolder case final folder? when widget.canAttach)
+          Padding(
+            key: const ValueKey('files-drive-target'),
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Row(
+              children: [
+                Icon(Icons.add_to_drive_outlined, size: 15, color: c.accent),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    'New files go to ${_driveStudent ?? 'the client'}’s '
+                    'Drive folder (${[if (folder.destination.isNotEmpty) folder.destination, folder.name].join(' › ')}).',
+                    style: muted,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ],
+            ),
+          ),
         if (files == null)
           const LinearProgressIndicator()
         else if (_offline)
@@ -441,6 +499,7 @@ class _TaskFilesState extends ConsumerState<TaskFiles> {
                   Text(
                     [
                       f.sizeText,
+                      if (f.inDrive) 'Google Drive',
                       if (by.isNotEmpty) by,
                       if (f.createdAt != null) _when.format(f.createdAt!),
                     ].join(' · '),
