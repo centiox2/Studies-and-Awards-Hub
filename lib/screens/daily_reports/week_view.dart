@@ -139,13 +139,25 @@ class _WeekViewState extends State<WeekView> {
       for (final t in all)
         if (weekDayOf(t) == d) t,
     ]..sort(_order);
-    final overdue = thisWeek
+    // Due before this week: shown on today, or at the weekend (when the
+    // week shown is the next one) on its Monday. Only what was due before
+    // today is overdue; this weekend's work is just carried over.
+    final carried = thisWeek
         ? ([
             for (final t in widget.tasks)
               if (_keep(t) && t.dueDate != null && t.dueDate!.isBefore(monday))
                 t,
           ]..sort(_order))
         : const <ActivityReport>[];
+    final overdue = [
+      for (final t in carried)
+        if (t.dueDate!.isBefore(_today)) t,
+    ];
+    final thisWeekend = [
+      for (final t in carried)
+        if (!t.dueDate!.isBefore(_today)) t,
+    ];
+    final carriedTo = days.contains(_today) ? _today : days.first;
     final unscheduled = [
       for (final t in widget.tasks)
         if (_keep(t) && t.dueDate == null) t,
@@ -176,9 +188,9 @@ class _WeekViewState extends State<WeekView> {
           subtitle: d == _today && widget.meta.myDepartmentId != null
               ? 'Report due ${clockText(widget.meta.deadlineMinute)}'
               : null,
-          count: on(d).length + (d == _today ? overdue.length : 0),
-          overdue: d == _today ? overdue : const [],
-          tasks: on(d),
+          count: on(d).length + (d == carriedTo ? carried.length : 0),
+          overdue: d == carriedTo ? overdue : const [],
+          tasks: d == carriedTo ? [...thisWeekend, ...on(d)] : on(d),
           meta: widget.meta,
           onOpen: widget.onOpen,
           onAdd: d.isBefore(_today) ? null : () => widget.onAdd(d),
