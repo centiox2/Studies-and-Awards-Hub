@@ -1006,6 +1006,7 @@ suites: `test/cloud_sync_test.dart` (a fake online database in memory,
 | [time_off_test.dart](../test/time_off_test.dart) | Data-layer tests for the time-off feature: marks hide numbers from every statistic but never delete them, and un-marking restores them. |
 | [todo_model_test.dart](../test/todo_model_test.dart) | Tests: typing a to-do; plain text stays as it is; a day and a time |
 | [todo_page_access_test.dart](../test/todo_page_access_test.dart) | Tests: without the To-do page the list stays on the device; with the To-do page (or every page) the list goes online |
+| [week_weekend_test.dart](../test/week_weekend_test.dart) | At the weekend My week shows the next week: work due before it (overdue, or due this weekend) is on its Monday, not lost. |
 
 ### `integration_test/`
 
