@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:supabase/supabase.dart';
 
@@ -317,6 +318,49 @@ class SupabaseCloudApi implements CloudApi {
   @override
   Future<Object?> callFunction(String name, Map<String, Object?> params) =>
       _call<Object?>(name, params);
+
+  @override
+  Future<Object?> callEdge(
+    String name,
+    Map<String, Object?> body, {
+    Duration timeout = const Duration(seconds: 60),
+  }) async {
+    final trace = AppDiagnosticLog.request('$name:${body['action'] ?? ''}');
+    try {
+      final reply = await _client.functions
+          .invoke(name, body: body)
+          .timeout(timeout);
+      trace?.finish();
+      return reply.data;
+    } on FunctionException catch (e) {
+      var code = 'other';
+      final details = e.details;
+      final map = details is Map
+          ? details
+          : details is String && details.startsWith('{')
+          ? _jsonOrNull(details)
+          : null;
+      if (map?['error'] case final String c) code = c;
+      if (e.status == 404 && map == null) code = 'needs_update';
+      trace?.finish(failure: code, serverCode: '${e.status}');
+      throw CloudException(code, '$name: ${e.status} $code');
+    } on TimeoutException {
+      trace?.finish(failure: 'timeout');
+      rethrow;
+    } catch (error) {
+      trace?.finish(failure: error.runtimeType.toString());
+      rethrow;
+    }
+  }
+
+  static Map<String, Object?>? _jsonOrNull(String text) {
+    try {
+      final v = jsonDecode(text);
+      return v is Map ? v.cast<String, Object?>() : null;
+    } catch (_) {
+      return null;
+    }
+  }
 
   @override
   Future<String> usersStatus() => _call<String>('users_status');

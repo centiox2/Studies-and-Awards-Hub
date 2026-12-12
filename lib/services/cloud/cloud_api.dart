@@ -102,6 +102,15 @@ abstract class CloudApi {
   /// written online only). Throws [CloudException] on a refusal.
   Future<Object?> callFunction(String name, Map<String, Object?> params);
 
+  /// Calls the server function [name] (an edge function, e.g. google-drive)
+  /// with [body]. JSON comes back as a map; a file as bytes. Throws
+  /// [CloudException] with the function's refusal code.
+  Future<Object?> callEdge(
+    String name,
+    Map<String, Object?> body, {
+    Duration timeout = const Duration(seconds: 60),
+  });
+
   /// A signal each time any device changes the data (no data in it: the
   /// latest is then read with [snapshot]).
   Stream<CloudChange> changes();

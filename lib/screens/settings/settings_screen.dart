@@ -35,6 +35,7 @@ import 'backup_password_section.dart';
 import 'ai_summary_settings.dart';
 import 'news_ai_settings.dart';
 import 'airtable_section.dart';
+import 'drive_section.dart';
 import 'import_dialog.dart';
 import 'departments_section.dart';
 import 'diagnostics_section.dart';
@@ -504,7 +505,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             'connections',
             'Connections',
             Icons.hub_outlined,
-            'Airtable and the AI features, with their keys.',
+            'Airtable, Google Drive and the AI features, with their keys.',
             _Group.organisation,
             [
               _Entry(
@@ -512,6 +513,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 'Airtable',
                 'applications tracker sync api calls read',
                 AirtableSection(),
+              ),
+              _Entry(
+                'google-drive',
+                'Google Drive',
+                'google drive files folders clients documents upload connect',
+                DriveSection(),
               ),
               _Entry(
                 'ai-summary',

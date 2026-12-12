@@ -881,6 +881,7 @@ class ReportFile {
     this.userId,
     this.userName = '',
     this.createdAt,
+    this.inDrive = false,
   });
 
   final int id;
@@ -892,6 +893,9 @@ class ReportFile {
   final String userName;
   final DateTime? createdAt;
 
+  /// Kept in the client's Google Drive folder (opened through Drive).
+  final bool inDrive;
+
   factory ReportFile.fromJson(Map<String, Object?> j) => ReportFile(
     id: (j['id'] as num).toInt(),
     reportId: (j['report_id'] as num).toInt(),
@@ -901,10 +905,14 @@ class ReportFile {
     userId: (j['user_id'] as num?)?.toInt(),
     userName: j['user_name'] as String? ?? '',
     createdAt: _date(j['created_at'])?.toLocal(),
+    inDrive: j['drive'] == true,
   );
 
   /// The largest file that can be attached: 10 MB.
   static const maxBytes = 10 * 1024 * 1024;
+
+  /// The largest file that goes to Google Drive: 20 MB.
+  static const maxDriveBytes = 20 * 1024 * 1024;
 
   /// "820 KB", "2.4 MB".
   String get sizeText {

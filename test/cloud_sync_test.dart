@@ -762,6 +762,22 @@ class FakeCloud implements CloudApi {
   bool _between(Object? day, String from, String to) =>
       day is String && day.compareTo(from) >= 0 && day.compareTo(to) <= 0;
 
+  /// Server functions (google-drive): what tests set, else a refusal.
+  Future<Object?> Function(String name, Map<String, Object?> body)? onEdge;
+
+  @override
+  Future<Object?> callEdge(
+    String name,
+    Map<String, Object?> body, {
+    Duration timeout = const Duration(seconds: 60),
+  }) async {
+    _online();
+    calls.add('$name:${body['action']}');
+    final handler = onEdge;
+    if (handler == null) throw CloudException('drive_not_connected');
+    return handler(name, body);
+  }
+
   @override
   Future<Object?> callFunction(String name, Map<String, Object?> p) async {
     _online();

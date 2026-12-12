@@ -37,6 +37,8 @@ import '../../widgets/app_select.dart';
 import '../../widgets/mentions.dart';
 import '../../services/spell_check.dart';
 import '../open_link.dart';
+import '../../services/drive_service.dart' show driveStatusProvider;
+import '../drive/drive_files.dart' show StudentDriveFiles, showDriveSearch;
 
 /// Student tracker: the students in Airtable's STUDENT TRACKER, laid out
 /// like Applications: My students / All students, four counts that filter
@@ -740,6 +742,14 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
             )
           : const Icon(Icons.refresh, size: 20),
     );
+    final driveSearch = (ref.watch(driveStatusProvider).value?.ready ?? false)
+        ? IconButton(
+            key: const ValueKey('students-drive-search'),
+            tooltip: 'Search Google Drive',
+            onPressed: () => showDriveSearch(context),
+            icon: const Icon(Icons.manage_search, size: 20),
+          )
+        : null;
     final manage = !data.manages
         ? null
         : phone
@@ -778,6 +788,7 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
           Row(
             children: [
               Expanded(child: updated ?? const SizedBox()),
+              ?driveSearch,
               refresh,
               ?manage,
             ],
@@ -796,6 +807,7 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
         children: [
           if (updated != null) Flexible(child: updated),
           const SizedBox(width: 4),
+          ?driveSearch,
           refresh,
           if (manage != null) ...[const SizedBox(width: 4), manage],
         ],
@@ -2375,6 +2387,9 @@ class _StudentDialogState extends ConsumerState<_StudentDialog> {
                 student: s,
                 onOpen: (a) => showApplicationDetails(context, ref, a),
               ),
+              // Their folder in the office Google Drive.
+              if (ref.watch(driveStatusProvider).value?.ready ?? false)
+                StudentDriveFiles(rec: s.id, name: s.name),
               if (seesMoney) ...[
                 heading(
                   'Payments',
