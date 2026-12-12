@@ -1,0 +1,759 @@
+// google-drive: the office's Google Drive, for the app. An admin connects
+// the office Google account once (Settings › Google Drive); Google's key
+// stays in the database vault and never reaches the app. Each request
+// carries the person's own sign-in token, checked by the database, and
+// only the folder an admin chose (the clients folder) and what's inside it
+// can be seen.
+//
+// Needs the GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET secrets (an OAuth
+// "Web application" client whose redirect URI is this function's
+// /callback), set in the Supabase dashboard.
+import {
+  authUrl,
+  cleanName,
+  decodeUpload,
+  donePage,
+  exportAs,
+  folderMime,
+  guessDestination,
+  isDriveId,
+  item,
+  type Item,
+  nameMatches,
+  quoted,
+  words,
+} from "./drive.ts";
+
+const url = Deno.env.get("SUPABASE_URL")!;
+const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+const clientId = Deno.env.get("GOOGLE_CLIENT_ID") ?? "";
+const clientSecret = Deno.env.get("GOOGLE_CLIENT_SECRET") ?? "";
+const redirect = `${url}/functions/v1/google-drive/callback`;
+const api = "https://www.googleapis.com/drive/v3";
+
+/// A refusal the app shows in words of its own.
+class Refusal extends Error {
+  constructor(readonly code: string, readonly status = 400) {
+    super(code);
+  }
+}
+
+const passOn = new Set([
+  "not_signed_in",
+  "not_allowed",
+  "no_access",
+  "not_found",
+  "too_many_files",
+  "file_name_required",
+  "bad_file",
+]);
+
+async function rpc(name: string, params: Record<string, unknown>) {
+  const reply = await fetch(`${url}/rest/v1/rpc/${name}`, {
+    method: "POST",
+    headers: {
+      apikey: serviceKey,
+      Authorization: `Bearer ${serviceKey}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(params),
+    signal: AbortSignal.timeout(20000),
+  });
+  const text = await reply.text();
+  if (!reply.ok) {
+    let code = "database_request_failed";
+    try {
+      const m = JSON.parse(text)?.message;
+      if (typeof m === "string" && passOn.has(m)) code = m;
+    } catch { /* not JSON */ }
+    throw new Refusal(code, code === "not_signed_in" ? 401 : 403);
+  }
+  return text ? JSON.parse(text) : null;
+}
+
+type Account = {
+  email?: string | null;
+  refresh_token?: string | null;
+  access_token?: string | null;
+  access_expires?: string | null;
+  root_id?: string | null;
+  root_name?: string | null;
+};
+
+async function account(): Promise<Account> {
+  return (await rpc("drive_account_get", {})) ?? {};
+}
+
+// The short-lived key, kept while this copy of the function runs.
+let cached: { token: string; until: number } | null = null;
+
+async function accessToken(acc: Account): Promise<string> {
+  if (!acc.refresh_token) throw new Refusal("drive_not_connected");
+  const now = Date.now();
+  if (cached && cached.until > now + 60_000) return cached.token;
+  const stored = acc.access_expires ? Date.parse(acc.access_expires) : 0;
+  if (acc.access_token && stored > now + 60_000) {
+    cached = { token: acc.access_token, until: stored };
+    return acc.access_token;
+  }
+  const reply = await fetch("https://oauth2.googleapis.com/token", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      grant_type: "refresh_token",
+      refresh_token: acc.refresh_token,
+      client_id: clientId,
+      client_secret: clientSecret,
+    }),
+    signal: AbortSignal.timeout(15000),
+  });
+  const body = await reply.json().catch(() => ({}));
+  if (!reply.ok || typeof body.access_token !== "string") {
+    // Revoked or expired at Google: an admin connects again.
+    if (body.error === "invalid_grant") throw new Refusal("drive_reconnect");
+    throw new Refusal("drive_unreachable", 502);
+  }
+  const until = now + (Number(body.expires_in) || 3600) * 1000;
+  cached = { token: body.access_token, until };
+  await rpc("drive_account_save", {
+    p: {
+      access_token: body.access_token,
+      access_expires: new Date(until).toISOString(),
+    },
+  });
+  return body.access_token;
+}
+
+/// One Drive call. [init] as for fetch; JSON back unless [raw].
+async function drive(
+  acc: Account,
+  path: string,
+  init: RequestInit = {},
+  raw = false,
+  // deno-lint-ignore no-explicit-any
+): Promise<any> {
+  const token = await accessToken(acc);
+  const reply = await fetch(path.startsWith("http") ? path : `${api}${path}`, {
+    ...init,
+    headers: { ...(init.headers ?? {}), Authorization: `Bearer ${token}` },
+    signal: init.signal ?? AbortSignal.timeout(60000),
+  });
+  if (reply.status === 404) {
+    await reply.body?.cancel();
+    throw new Refusal("drive_missing", 404);
+  }
+  if (reply.status === 401) {
+    cached = null;
+    await reply.body?.cancel();
+    throw new Refusal("drive_reconnect");
+  }
+  if (!reply.ok) {
+    await reply.body?.cancel();
+    throw new Refusal("drive_unreachable", 502);
+  }
+  return raw ? reply : reply.json();
+}
+
+const fileFields = "id,name,mimeType,size,modifiedTime,parents,trashed";
+
+async function children(
+  acc: Account,
+  parent: string,
+  onlyFolders = false,
+): Promise<Item[]> {
+  const out: Item[] = [];
+  let page: string | undefined;
+  do {
+    const q = new URLSearchParams({
+      q: `${quoted(parent)} in parents and trashed = false` +
+        (onlyFolders ? ` and mimeType = ${quoted(folderMime)}` : ""),
+      fields: `nextPageToken,files(${fileFields})`,
+      orderBy: "folder,name_natural",
+      pageSize: "500",
+    });
+    if (page) q.set("pageToken", page);
+    const r = await drive(acc, `/files?${q}`);
+    for (const f of r.files ?? []) out.push(item(f));
+    page = r.nextPageToken;
+  } while (page && out.length < 2000);
+  return out;
+}
+
+// Where something sits under the clients folder: the names of the folders
+// on the way ([] for the clients folder itself), or null when it's
+// elsewhere in the Drive. Kept for 10 minutes.
+const placed = new Map<string, { path: string[] | null; until: number }>();
+
+async function pathUnderRoot(
+  acc: Account,
+  id: string,
+): Promise<string[] | null> {
+  const root = acc.root_id;
+  if (!root) throw new Refusal("drive_no_root");
+  const key = `${root}:${id}`;
+  const kept = placed.get(key);
+  if (kept && kept.until > Date.now()) return kept.path;
+  let path: string[] | null = null;
+  const names: string[] = [];
+  let at = id;
+  for (let depth = 0; depth < 12; depth++) {
+    if (at === root) {
+      path = names.reverse().slice(0, -1);
+      break;
+    }
+    const f = await drive(
+      acc,
+      `/files/${encodeURIComponent(at)}?fields=id,name,parents,trashed`,
+    );
+    if (f.trashed) break;
+    names.push(String(f.name ?? ""));
+    const parent = (f.parents ?? [])[0];
+    if (!parent) break;
+    at = parent;
+  }
+  placed.set(key, { path, until: Date.now() + 10 * 60_000 });
+  if (placed.size > 5000) placed.clear();
+  return path;
+}
+
+async function requireInside(acc: Account, id: unknown): Promise<string> {
+  if (!isDriveId(id)) throw new Refusal("bad_request");
+  if (id === acc.root_id) return id;
+  if ((await pathUnderRoot(acc, id)) === null) {
+    throw new Refusal("not_allowed", 403);
+  }
+  return id;
+}
+
+type Who = { uid: number; admin: boolean; students: boolean; reports: boolean };
+
+async function who(token: string): Promise<Who> {
+  return await rpc("drive_who", { p_token: token });
+}
+
+async function destinations(acc: Account): Promise<Item[]> {
+  if (!acc.root_id) throw new Refusal("drive_no_root");
+  return await children(acc, acc.root_id, true);
+}
+
+/// Folders named like [name] directly inside a destination folder.
+async function matches(acc: Account, name: string, dests: Item[]) {
+  const first = words(name).sort((a, b) => b.length - a.length)[0];
+  if (!first || dests.length === 0) return [];
+  const byId = new Map(dests.map((d) => [d.id, d]));
+  const q = new URLSearchParams({
+    q: `name contains ${quoted(first)} and mimeType = ${
+      quoted(folderMime)
+    } and trashed = false`,
+    fields: "files(id,name,mimeType,parents)",
+    pageSize: "200",
+  });
+  const r = await drive(acc, `/files?${q}`);
+  const out: { id: string; name: string; destination: string }[] = [];
+  for (const f of r.files ?? []) {
+    const parent = (f.parents ?? [])[0];
+    const dest = byId.get(parent);
+    if (dest && nameMatches(String(f.name ?? ""), name)) {
+      out.push({ id: f.id, name: f.name, destination: dest.name });
+    }
+  }
+  return out.slice(0, 20);
+}
+
+type Student = {
+  rec: string;
+  name: string;
+  department: string;
+  folder_id: string | null;
+  folder_name: string | null;
+  destination: string | null;
+};
+
+async function link(
+  token: string,
+  rec: string,
+  folder: { id: string; name: string; destination: string } | null,
+) {
+  await rpc("drive_student_link", {
+    p_token: token,
+    p_rec: rec,
+    p_folder: folder?.id ?? null,
+    p_name: folder?.name ?? "",
+    p_destination: folder?.destination ?? "",
+  });
+}
+
+/// [link], but someone who doesn't open Student tracker (attaching to a
+/// task) only finds the folder: it's linked when someone who does opens it.
+async function linkIfAllowed(
+  token: string,
+  rec: string,
+  folder: { id: string; name: string; destination: string } | null,
+) {
+  try {
+    await link(token, rec, folder);
+  } catch (e) {
+    if (!(e instanceof Refusal) || e.code !== "no_access") throw e;
+  }
+}
+
+/// A client's folder: the linked one if it's still there, else the one
+/// folder named like them (then linked), else what could be theirs.
+async function clientFolder(acc: Account, token: string, s: Student) {
+  if (s.folder_id) {
+    try {
+      const f = await drive(
+        acc,
+        `/files/${encodeURIComponent(s.folder_id)}?fields=${fileFields}`,
+      );
+      if (!f.trashed && (await pathUnderRoot(acc, s.folder_id)) !== null) {
+        return {
+          folder: {
+            id: s.folder_id,
+            name: String(f.name ?? s.folder_name ?? ""),
+            destination: s.destination ?? "",
+          },
+          matches: [],
+          destinations: [] as Item[],
+        };
+      }
+    } catch (e) {
+      if (!(e instanceof Refusal) || e.code !== "drive_missing") throw e;
+    }
+    await linkIfAllowed(token, s.rec, null); // moved out, deleted or binned
+  }
+  const dests = await destinations(acc);
+  const found = await matches(acc, s.name, dests);
+  if (found.length === 1) {
+    await linkIfAllowed(token, s.rec, found[0]);
+    return { folder: found[0], matches: [], destinations: dests };
+  }
+  return { folder: null, matches: found, destinations: dests };
+}
+
+async function upload(
+  acc: Account,
+  parent: string,
+  name: string,
+  mime: string,
+  bytes: Uint8Array,
+): Promise<Item> {
+  const start = await drive(
+    acc,
+    `https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=${fileFields}`,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json; charset=UTF-8",
+        "X-Upload-Content-Type": mime,
+        "X-Upload-Content-Length": String(bytes.length),
+      },
+      body: JSON.stringify({ name, parents: [parent] }),
+    },
+    true,
+  ) as Response;
+  const location = start.headers.get("Location");
+  await start.body?.cancel();
+  if (!location) throw new Refusal("drive_unreachable", 502);
+  const done = await drive(acc, location, {
+    method: "PUT",
+    headers: { "Content-Type": mime },
+    body: bytes,
+    signal: AbortSignal.timeout(120000),
+  });
+  return item(done);
+}
+
+async function download(acc: Account, id: string): Promise<Response> {
+  const f = await drive(
+    acc,
+    `/files/${encodeURIComponent(id)}?fields=id,name,mimeType,trashed`,
+  );
+  if (f.trashed) throw new Refusal("drive_missing", 404);
+  const as = exportAs(String(f.mimeType ?? ""));
+  if (String(f.mimeType) === folderMime) throw new Refusal("bad_request");
+  const r = await drive(
+    acc,
+    as
+      ? `/files/${encodeURIComponent(id)}/export?mimeType=${
+        encodeURIComponent(as)
+      }`
+      : `/files/${encodeURIComponent(id)}?alt=media`,
+    {},
+    true,
+  ) as Response;
+  const name = as ? `${f.name}.pdf` : String(f.name ?? "file");
+  return new Response(r.body, {
+    headers: {
+      ...cors,
+      "Content-Type": "application/octet-stream",
+      "X-File-Name": encodeURIComponent(name),
+      "X-File-Mime": as ?? String(f.mimeType ?? "application/octet-stream"),
+      "Access-Control-Expose-Headers": "X-File-Name, X-File-Mime",
+    },
+  });
+}
+
+async function taskFolder(acc: Account, token: string, report: unknown) {
+  if (typeof report !== "number") throw new Refusal("bad_request");
+  const named: Student[] = await rpc("drive_task_students", {
+    p_token: token,
+    p_report: report,
+  });
+  for (const s of named) {
+    if (!s.folder_id) continue;
+    const found = await clientFolder(acc, token, s);
+    if (found.folder) return { student: s.name, folder: found.folder };
+  }
+  for (const s of named) {
+    if (s.folder_id) continue;
+    const found = await clientFolder(acc, token, s);
+    if (found.folder) return { student: s.name, folder: found.folder };
+  }
+  return { student: named[0]?.name ?? null, folder: null };
+}
+
+const cors = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers":
+    "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, GET, OPTIONS",
+};
+
+function json(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { ...cors, "Content-Type": "application/json" },
+  });
+}
+
+function html(body: string, status = 200): Response {
+  return new Response(body, {
+    status,
+    headers: { "Content-Type": "text/html; charset=utf-8" },
+  });
+}
+
+async function callback(req: Request): Promise<Response> {
+  const q = new URL(req.url).searchParams;
+  if (q.get("error")) {
+    return html(donePage(false, "Google was asked not to connect. Try again from the app."));
+  }
+  const uid = await rpc("drive_state_take", { p_state: q.get("state") ?? "" });
+  if (!uid) {
+    return html(
+      donePage(false, "This link has expired. Start again from the app."),
+      400,
+    );
+  }
+  const reply = await fetch("https://oauth2.googleapis.com/token", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      grant_type: "authorization_code",
+      code: q.get("code") ?? "",
+      redirect_uri: redirect,
+      client_id: clientId,
+      client_secret: clientSecret,
+    }),
+    signal: AbortSignal.timeout(15000),
+  });
+  const body = await reply.json().catch(() => ({}));
+  if (!reply.ok || typeof body.refresh_token !== "string") {
+    return html(
+      donePage(false, "Google didn't give access. Start again from the app."),
+      400,
+    );
+  }
+  const scopes = String(body.scope ?? "").split(" ");
+  if (!scopes.includes("https://www.googleapis.com/auth/drive")) {
+    return html(
+      donePage(
+        false,
+        "Drive access was unticked on Google's page. Start again and leave it ticked.",
+      ),
+      400,
+    );
+  }
+  const about = await fetch(`${api}/about?fields=user(emailAddress)`, {
+    headers: { Authorization: `Bearer ${body.access_token}` },
+  }).then((r) => r.json()).catch(() => ({}));
+  const email = String(about?.user?.emailAddress ?? "");
+  const before = await account();
+  if (before.email && before.email !== email) {
+    // Another Google account: folders and links from the last one go.
+    await rpc("drive_account_save", {
+      p: { refresh_token: null, root_id: null, root_name: null },
+    });
+  }
+  cached = null;
+  await rpc("drive_account_save", {
+    p: {
+      refresh_token: body.refresh_token,
+      access_token: body.access_token,
+      access_expires: new Date(
+        Date.now() + (Number(body.expires_in) || 3600) * 1000,
+      ).toISOString(),
+      email,
+      connected_by: uid,
+      connected_at: new Date().toISOString(),
+    },
+  });
+  return html(
+    donePage(true, `${email || "The account"} is connected. You can close this page and go back to S&A Hub.`),
+  );
+}
+
+// deno-lint-ignore no-explicit-any
+async function handle(body: any): Promise<Response> {
+  const token = typeof body?.token === "string" ? body.token : "";
+  if (!token) throw new Refusal("not_signed_in", 401);
+  const me = await who(token);
+  const acc = await account();
+  const action = String(body.action ?? "");
+  const adminOnly = new Set(["connect", "disconnect", "folders", "set_root"]);
+  if (adminOnly.has(action) && !me.admin) throw new Refusal("not_allowed", 403);
+  // Browsing the clients folder is for whoever opens Student tracker.
+  const browsing = new Set(["destinations", "list", "upload", "download", "search"]);
+  if (browsing.has(action) && !me.students) throw new Refusal("no_access", 403);
+
+  switch (action) {
+    case "status":
+      return json({
+        configured: clientId !== "" && clientSecret !== "",
+        connected: !!acc.refresh_token,
+        email: acc.email ?? null,
+        root: acc.root_id ? { id: acc.root_id, name: acc.root_name ?? "" } : null,
+        admin: me.admin,
+      });
+
+    case "connect": {
+      if (!clientId || !clientSecret) throw new Refusal("drive_not_configured");
+      const state = await rpc("drive_state_new", { p_token: token });
+      return json({ url: authUrl(clientId, redirect, state) });
+    }
+
+    case "disconnect": {
+      if (acc.refresh_token) {
+        await fetch("https://oauth2.googleapis.com/revoke", {
+          method: "POST",
+          headers: { "Content-Type": "application/x-www-form-urlencoded" },
+          body: new URLSearchParams({ token: acc.refresh_token }),
+        }).catch(() => {});
+      }
+      cached = null;
+      placed.clear();
+      await rpc("drive_account_save", {
+        p: { refresh_token: null, email: null, root_id: null, root_name: null },
+      });
+      return json({ ok: true });
+    }
+
+    case "folders": {
+      // Admins picking the clients folder: one level at a time.
+      const parent = body.parent == null ? "root" : body.parent;
+      if (parent !== "root" && !isDriveId(parent)) {
+        throw new Refusal("bad_request");
+      }
+      const f = await drive(
+        acc,
+        `/files/${encodeURIComponent(parent)}?fields=id,name,parents`,
+      );
+      return json({
+        folder: {
+          id: f.id,
+          name: parent === "root" ? "My Drive" : f.name,
+          parent: (f.parents ?? [])[0] ?? null,
+        },
+        folders: await children(acc, parent, true),
+      });
+    }
+
+    case "set_root": {
+      if (!isDriveId(body.folder)) throw new Refusal("bad_request");
+      const f = await drive(
+        acc,
+        `/files/${encodeURIComponent(body.folder)}?fields=id,name,mimeType`,
+      );
+      if (f.mimeType !== folderMime) throw new Refusal("bad_request");
+      placed.clear();
+      await rpc("drive_account_save", {
+        p: { root_id: f.id, root_name: f.name },
+      });
+      return json({ root: { id: f.id, name: f.name } });
+    }
+
+    case "destinations":
+      return json({ destinations: await destinations(acc) });
+
+    case "student": {
+      const s: Student = await rpc("drive_student", {
+        p_token: token,
+        p_rec: String(body.rec ?? ""),
+      });
+      const found = await clientFolder(acc, token, s);
+      const guess = found.folder
+        ? null
+        : guessDestination(s.department, found.destinations);
+      return json({
+        student: { rec: s.rec, name: s.name, department: s.department },
+        folder: found.folder,
+        matches: found.matches,
+        destinations: found.folder ? [] : found.destinations,
+        guess: guess?.id ?? null,
+        files: found.folder ? await children(acc, found.folder.id) : [],
+      });
+    }
+
+    case "link": {
+      const s: Student = await rpc("drive_student", {
+        p_token: token,
+        p_rec: String(body.rec ?? ""),
+      });
+      const id = await requireInside(acc, body.folder);
+      const f = await drive(
+        acc,
+        `/files/${encodeURIComponent(id)}?fields=id,name,mimeType`,
+      );
+      if (f.mimeType !== folderMime || id === acc.root_id) {
+        throw new Refusal("bad_request");
+      }
+      const path = (await pathUnderRoot(acc, id)) ?? [];
+      const folder = { id, name: f.name, destination: path[0] ?? "" };
+      await link(token, s.rec, folder);
+      return json({ folder, files: await children(acc, id) });
+    }
+
+    case "unlink": {
+      const s: Student = await rpc("drive_student", {
+        p_token: token,
+        p_rec: String(body.rec ?? ""),
+      });
+      await link(token, s.rec, null);
+      return json({ ok: true });
+    }
+
+    case "create": {
+      const s: Student = await rpc("drive_student", {
+        p_token: token,
+        p_rec: String(body.rec ?? ""),
+      });
+      const dests = await destinations(acc);
+      const dest = dests.find((d) => d.id === body.destination);
+      if (!dest) throw new Refusal("bad_request");
+      const name = cleanName(body.name ?? s.name);
+      if (!name) throw new Refusal("file_name_required");
+      const existing = (await matches(acc, s.name, [dest]))[0];
+      const made = existing ?? item(
+        await drive(acc, `/files?fields=${fileFields}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            name,
+            mimeType: folderMime,
+            parents: [dest.id],
+          }),
+        }),
+      );
+      const folder = { id: made.id, name: made.name, destination: dest.name };
+      await link(token, s.rec, folder);
+      return json({
+        folder,
+        files: existing ? await children(acc, made.id) : [],
+      });
+    }
+
+    case "list": {
+      const id = await requireInside(acc, body.folder);
+      return json({
+        path: id === acc.root_id ? [] : (await pathUnderRoot(acc, id)) ?? [],
+        files: await children(acc, id),
+      });
+    }
+
+    case "upload": {
+      const parent = await requireInside(acc, body.folder);
+      const bytes = decodeUpload(body.data);
+      if (!bytes) throw new Refusal("file_too_big");
+      const name = cleanName(body.name);
+      if (!name) throw new Refusal("file_name_required");
+      const mime = cleanName(body.mime) || "application/octet-stream";
+      return json({ file: await upload(acc, parent, name, mime, bytes) });
+    }
+
+    case "download": {
+      const id = await requireInside(acc, body.file);
+      return await download(acc, id);
+    }
+
+    case "search": {
+      const text = cleanName(body.query).slice(0, 80);
+      if (text.length < 2) return json({ files: [] });
+      if (!acc.root_id) throw new Refusal("drive_no_root");
+      const q = new URLSearchParams({
+        q: `name contains ${quoted(text)} and trashed = false`,
+        fields: `files(${fileFields})`,
+        orderBy: "modifiedTime desc",
+        pageSize: "100",
+      });
+      const r = await drive(acc, `/files?${q}`);
+      const out: (Item & { path: string[] })[] = [];
+      for (const f of r.files ?? []) {
+        if (out.length >= 30) break;
+        const path = await pathUnderRoot(acc, f.id);
+        if (path !== null) out.push({ ...item(f), path });
+      }
+      return json({ files: out });
+    }
+
+    case "task_folder":
+      return json(await taskFolder(acc, token, body.report));
+
+    case "task_upload": {
+      const target = await taskFolder(acc, token, body.report);
+      if (!target.folder) throw new Refusal("drive_no_client_folder");
+      const bytes = decodeUpload(body.data);
+      if (!bytes) throw new Refusal("file_too_big");
+      const name = cleanName(body.name);
+      if (!name) throw new Refusal("file_name_required");
+      const mime = cleanName(body.mime) || "application/octet-stream";
+      const file = await upload(acc, target.folder.id, name, mime, bytes);
+      const saved = await rpc("drive_task_file_add", {
+        p_token: token,
+        p_report: body.report,
+        p_name: name,
+        p_mime: mime,
+        p_size: bytes.length,
+        p_drive_id: file.id,
+      });
+      return json({ file: saved, folder: target.folder });
+    }
+
+    case "task_download": {
+      if (typeof body.file !== "number") throw new Refusal("bad_request");
+      const f = await rpc("report_file_get", {
+        p_token: token,
+        p_file: body.file,
+      });
+      if (!isDriveId(f?.drive_id)) throw new Refusal("bad_request");
+      return await download(acc, f.drive_id);
+    }
+  }
+  throw new Refusal("bad_request");
+}
+
+Deno.serve(async (req: Request) => {
+  if (req.method === "OPTIONS") return new Response(null, { headers: cors });
+  try {
+    if (req.method === "GET" && new URL(req.url).pathname.endsWith("/callback")) {
+      return await callback(req);
+    }
+    if (req.method !== "POST") return json({ error: "bad_request" }, 405);
+    const body = await req.json().catch(() => null);
+    return await handle(body);
+  } catch (e) {
+    if (e instanceof Refusal) return json({ error: e.code }, e.status);
+    console.error("google-drive", e instanceof Error ? e.message : e);
+    return json({ error: "drive_failed" }, 500);
+  }
+});

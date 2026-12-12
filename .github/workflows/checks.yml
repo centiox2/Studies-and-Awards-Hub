@@ -95,6 +95,10 @@ jobs:
         run: deno check supabase/functions/push-sender/index.ts
       - name: Test the push sender
         run: deno test supabase/functions/push-sender/
+      - name: Type-check the Google Drive function
+        run: deno check supabase/functions/google-drive/index.ts
+      - name: Test the Google Drive function
+        run: deno test supabase/functions/google-drive/
 
       # Isolated PGlite databases with Vault/network stubs; they never
       # contact the live database or Gemini.

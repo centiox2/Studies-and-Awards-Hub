@@ -1,0 +1,143 @@
+// What google-drive works out without calling anyone (kept apart so it
+// can be tested).
+
+export const folderMime = "application/vnd.google-apps.folder";
+
+/// The most a file sent through the app may weigh.
+export const maxUpload = 20 * 1024 * 1024;
+
+/// Google's sign-in page for the office account: full Drive access (to see
+/// the folders already there), a long-lived key, and always asking (so
+/// Google sends that key again on a reconnect).
+export function authUrl(
+  clientId: string,
+  redirect: string,
+  state: string,
+): string {
+  const q = new URLSearchParams({
+    client_id: clientId,
+    redirect_uri: redirect,
+    response_type: "code",
+    scope: "https://www.googleapis.com/auth/drive",
+    access_type: "offline",
+    prompt: "consent",
+    include_granted_scopes: "true",
+    state,
+  });
+  return `https://accounts.google.com/o/oauth2/v2/auth?${q}`;
+}
+
+/// A value inside a Drive search: quotes and backslashes escaped.
+export function quoted(value: string): string {
+  return `'${value.replace(/\\/g, "\\\\").replace(/'/g, "\\'")}'`;
+}
+
+/// Drive ids are letters, digits, - and _.
+export function isDriveId(value: unknown): value is string {
+  return typeof value === "string" && /^[A-Za-z0-9_-]{10,200}$/.test(value);
+}
+
+/// Lower-case words, accents and punctuation gone.
+export function words(text: string): string[] {
+  return text
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter((w) => w.length > 0);
+}
+
+/// Whether a folder's name has every word of the client's name ("BRIAN
+/// SAMPLE - Canada 2026" matches "Brian Sample").
+export function nameMatches(folderName: string, clientName: string): boolean {
+  const want = words(clientName);
+  if (want.length === 0) return false;
+  const have = new Set(words(folderName));
+  return want.every((w) => have.has(w));
+}
+
+/// The destination folder a department names ("Application- Australia" →
+/// "Australia"), else null.
+export function guessDestination<T extends { name: string }>(
+  department: string,
+  destinations: T[],
+): T | null {
+  const dept = new Set(words(department));
+  if (dept.size === 0) return null;
+  const hits = destinations.filter((d) => {
+    const w = words(d.name);
+    return w.length > 0 && w.every((x) => dept.has(x));
+  });
+  return hits.length === 1 ? hits[0] : null;
+}
+
+/// A file or folder name Drive accepts: trimmed, no control characters or
+/// slashes, at most 200 characters.
+export function cleanName(name: unknown): string {
+  return String(name ?? "")
+    .replace(/[\u0000-\u001f\u007f/\\]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 200);
+}
+
+/// Google Docs, Sheets and Slides have no file of their own: they're sent
+/// as PDF. Null for an ordinary file.
+export function exportAs(mime: string): string | null {
+  return mime.startsWith("application/vnd.google-apps.") && mime !== folderMime
+    ? "application/pdf"
+    : null;
+}
+
+/// Base64 to bytes, or null when it isn't base64 or is too big.
+export function decodeUpload(data: unknown): Uint8Array | null {
+  if (typeof data !== "string" || data.length === 0) return null;
+  if (data.length > Math.ceil(maxUpload / 3) * 4 + 4) return null;
+  try {
+    const raw = atob(data);
+    const bytes = new Uint8Array(raw.length);
+    for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
+    return bytes.length > 0 && bytes.length <= maxUpload ? bytes : null;
+  } catch {
+    return null;
+  }
+}
+
+/// What a file looks like to the app.
+export type Item = {
+  id: string;
+  name: string;
+  mime: string;
+  folder: boolean;
+  size: number;
+  modified: string | null;
+};
+
+export function item(f: Record<string, unknown>): Item {
+  const mime = String(f.mimeType ?? "");
+  return {
+    id: String(f.id),
+    name: String(f.name ?? ""),
+    mime,
+    folder: mime === folderMime,
+    size: Number(f.size ?? 0) || 0,
+    modified: typeof f.modifiedTime === "string" ? f.modifiedTime : null,
+  };
+}
+
+/// The page shown in the browser after Google sends the admin back.
+export function donePage(ok: boolean, message: string): string {
+  const title = ok ? "Google Drive is connected" : "Couldn't connect";
+  const safe = message.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+  return `<!doctype html><html><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>S&amp;A Hub</title>
+<style>body{font:16px system-ui,sans-serif;background:#0f1115;color:#e8e8ea;
+display:grid;place-items:center;min-height:100vh;margin:0}
+main{max-width:420px;padding:32px;border:1px solid #2a2d35;border-radius:14px;
+background:#171a20}h1{font-size:20px;margin:0 0 8px}p{color:#a4a7b0;margin:0}
+.bar{height:4px;width:48px;border-radius:2px;margin-bottom:20px;
+background:${ok ? "#d4a017" : "#e5484d"}}</style></head>
+<body><main><div class="bar"></div><h1>${title}</h1><p>${safe}</p></main>
+</body></html>`;
+}
