@@ -336,7 +336,7 @@ async function upload(
   parent: string,
   name: string,
   mime: string,
-  bytes: Uint8Array,
+  bytes: Uint8Array<ArrayBuffer>,
 ): Promise<Item> {
   const start = await drive(
     acc,
