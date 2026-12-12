@@ -217,6 +217,12 @@ Reading and writing the device database.
 | [people_cards.dart](../lib/screens/dashboard/people_cards.dart) | "My day" (on everyone's Overview, hidden from Cards): the person's tasks due, their students who need a follow-up, and their to-dos for today. | overviewStudentsProvider, myDayTaskDue(), myDayTodoDue(), MyDayPanel, StudentsOverviewPanel, departmentTodayProvider, DepartmentPanel |
 | [team_activity.dart](../lib/screens/dashboard/team_activity.dart) | "Team today": what changed across the team (tasks finished, sent for review, approved, client numbers, payments, application milestones, student notes), newest first, for today or a day this week. | TeamActivityPanel, TeamEventLine, openTeamEvent(), showTeamActivity() |
 
+### `lib/screens/drive/`
+
+| File | What it is | Declares |
+| --- | --- | --- |
+| [drive_files.dart](../lib/screens/drive/drive_files.dart) | A client's Files, from their folder in the office Google Drive: open, go into folders, and upload. With no folder linked yet: the folders named like them to pick from, or one made in a destination. | driveIcon(), openDriveFile(), DriveRow, DriveList, StudentDriveFiles, showDriveSearch() |
+
 ### `lib/screens/history/`
 
 | File | What it is | Declares |
@@ -283,6 +289,7 @@ Reading and writing the device database.
 | [business_section.dart](../lib/screens/settings/business_section.dart) | Settings › Business: the daily target, the revenue currency and what payments can be for, edited together and saved with one button. | BusinessSection |
 | [departments_section.dart](../lib/screens/settings/departments_section.dart) | Settings › Departments (admins only): your departments, who is in each (and who heads it), and the numbers each one counts. People are put in a department from the department itself; | orgChangedProvider, OrgChangedNotifier, DepartmentsSection |
 | [diagnostics_section.dart](../lib/screens/settings/diagnostics_section.dart) | How a log line is coloured. | DiagnosticsSection |
+| [drive_section.dart](../lib/screens/settings/drive_section.dart) | Settings › Connections › Google Drive (admins): connect the office Google account once, then choose the folder that holds the destination folders (and in them, each client's folder). | DriveSection |
 | [help_section.dart](../lib/screens/settings/help_section.dart) | Settings › Help › How-tos: the pages this person can open. | HowTosSection |
 | [import_dialog.dart](../lib/screens/settings/import_dialog.dart) | The import preview: what the file holds, who's who, and Import. | importFromExcel(), ImportPreviewDialog |
 | [navigation_section.dart](../lib/screens/settings/navigation_section.dart) | The first time someone signs in on a phone: choose the four pages of the bottom bar, starting from those suggested for their role. Once only (Settings › Navigation changes it later); the real app only. | NavigationSection, maybeAskBottomBar(), NavigationEditor |
@@ -360,6 +367,7 @@ Work that isn't UI: online calls, sync, notifications, logs, exports.
 | [desktop_toast_io.dart](../lib/services/desktop_toast_io.dart) | Windows: notifications in the corner of the screen (and the Action Centre). Null elsewhere, or when Windows refuses them. |  |
 | [desktop_toast_stub.dart](../lib/services/desktop_toast_stub.dart) | Browsers: no desktop notifications. |  |
 | [diagnostic_trail.dart](../lib/services/diagnostic_trail.dart) | What someone did just before a problem, kept in the diagnostic log: | DiagnosticTrail, DiagnosticRouteObserver |
+| [drive_service.dart](../lib/services/drive_service.dart) | The office Google Drive, through the google-drive server function. The server holds Google's keys and checks each person's sign-in. | DriveStatus, DriveItem, DriveFolder, StudentDrive, DriveService, driveProvider, driveStatusProvider, describeDriveError() |
 | [edit_queue.dart](../lib/services/edit_queue.dart) | A small change made while offline, kept on this device and sent when the connection is back. Bigger things (a whole task) have their own queue ([reportOutboxProvider]); | EditArea, QueuedEdit, editsSentProvider, EditsSentNotifier, editQueueProvider, EditQueueNotifier, EditWaiting, withQueuedEdits() |
 | [error_reporter.dart](../lib/services/error_reporter.dart) | Catches unexpected errors anywhere in the app and sends them online (Settings › Problems), so they're seen before anyone has to report them. The same error isn't sent twice in a session, and at most 20 a session. | ErrorReporter |
 | [excel_import.dart](../lib/services/excel_import.dart) | Thrown when the file can't be read as a workbook at all. | ImportEntry, ImportDay, ExcelImport, ExcelImportException, parseExcelImport(), ImportTarget, MatchStaff, AddFormerStaff, SkipName, suggestTarget(), ImportOutcome, applyExcelImport() |
@@ -519,6 +527,15 @@ first (`p_token`) and checks access with `private.` helpers.
 | `airtable_status` | [20261211090000_sign_ins_notify_prefs_sync_health.sql](../supabase/migrations/20261211090000_sign_ins_notify_prefs_sync_health.sql) |  | [airtable_sync_service.dart](../lib/services/airtable_sync_service.dart) |
 | `airtable_sync_now` | [20261126070629_redact_airtable_diagnostics.sql](../supabase/migrations/20261126070629_redact_airtable_diagnostics.sql) |  | [airtable_sync_service.dart](../lib/services/airtable_sync_service.dart), [supabase_cloud_api.dart](../lib/services/cloud/supabase_cloud_api.dart) |
 | `audit_list` | [20261112090000_sessions_audit_errors.sql](../supabase/migrations/20261112090000_sessions_audit_errors.sql) |  | [account_services.dart](../lib/services/account_services.dart) |
+| `drive_account_get` | [20261231130000_google_drive.sql](../supabase/migrations/20261231130000_google_drive.sql) |  |  |
+| `drive_account_save` | [20261231130000_google_drive.sql](../supabase/migrations/20261231130000_google_drive.sql) |  |  |
+| `drive_state_new` | [20261231130000_google_drive.sql](../supabase/migrations/20261231130000_google_drive.sql) |  |  |
+| `drive_state_take` | [20261231130000_google_drive.sql](../supabase/migrations/20261231130000_google_drive.sql) |  |  |
+| `drive_student` | [20261231130000_google_drive.sql](../supabase/migrations/20261231130000_google_drive.sql) |  |  |
+| `drive_student_link` | [20261231130000_google_drive.sql](../supabase/migrations/20261231130000_google_drive.sql) |  |  |
+| `drive_task_file_add` | [20261231130000_google_drive.sql](../supabase/migrations/20261231130000_google_drive.sql) |  |  |
+| `drive_task_students` | [20261231130000_google_drive.sql](../supabase/migrations/20261231130000_google_drive.sql) |  |  |
+| `drive_who` | [20261231130000_google_drive.sql](../supabase/migrations/20261231130000_google_drive.sql) |  |  |
 | `error_clear` | [20261118073655_error_clear_filter.sql](../supabase/migrations/20261118073655_error_clear_filter.sql) |  | [account_services.dart](../lib/services/account_services.dart) |
 | `error_list` | [20261112090000_sessions_audit_errors.sql](../supabase/migrations/20261112090000_sessions_audit_errors.sql) |  | [account_services.dart](../lib/services/account_services.dart) |
 | `news_ai_claim` | [20261202150000_news_ai_openrouter.sql](../supabase/migrations/20261202150000_news_ai_openrouter.sql) |  |  |
@@ -547,7 +564,7 @@ first (`p_token`) and checks access with `private.` helpers.
 | `report_error` | [20261229090000_error_context.sql](../supabase/migrations/20261229090000_error_context.sql) |  | [cloud_sync.dart](../lib/state/cloud_sync.dart) |
 | `report_file_add` | [20261218100000_report_files.sql](../supabase/migrations/20261218100000_report_files.sql) |  | [daily_reports_service.dart](../lib/services/daily_reports_service.dart) |
 | `report_file_delete` | [20261218100000_report_files.sql](../supabase/migrations/20261218100000_report_files.sql) |  | [daily_reports_service.dart](../lib/services/daily_reports_service.dart) |
-| `report_file_get` | [20261218100000_report_files.sql](../supabase/migrations/20261218100000_report_files.sql) |  | [daily_reports_service.dart](../lib/services/daily_reports_service.dart) |
+| `report_file_get` | [20261231130000_google_drive.sql](../supabase/migrations/20261231130000_google_drive.sql) |  | [daily_reports_service.dart](../lib/services/daily_reports_service.dart) |
 | `report_files` | [20261218100000_report_files.sql](../supabase/migrations/20261218100000_report_files.sql) |  | [app_diagnostic_log.dart](../lib/services/app_diagnostic_log.dart), [daily_reports_service.dart](../lib/services/daily_reports_service.dart) |
 | `report_history` | [20261115090000_daily_tasks.sql](../supabase/migrations/20261115090000_daily_tasks.sql) |  | [app_diagnostic_log.dart](../lib/services/app_diagnostic_log.dart), [daily_reports_service.dart](../lib/services/daily_reports_service.dart) |
 | `report_list` | [20261120090000_review_fixes.sql](../supabase/migrations/20261120090000_review_fixes.sql) | [20261226090000_daily_reports_fixes.sql](../supabase/migrations/20261226090000_daily_reports_fixes.sql), [20261230090000_tasks_reviewers_takeback.sql](../supabase/migrations/20261230090000_tasks_reviewers_takeback.sql) | [app_diagnostic_log.dart](../lib/services/app_diagnostic_log.dart), [daily_reports_service.dart](../lib/services/daily_reports_service.dart) |
@@ -685,7 +702,7 @@ first (`p_token`) and checks access with `private.` helpers.
 | `push_wake` | [20261225090000_notification_settings.sql](../supabase/migrations/20261225090000_notification_settings.sql) |  |
 | `remap` | [20261120090000_review_fixes.sql](../supabase/migrations/20261120090000_review_fixes.sql) |  |
 | `report_deadline` | [20261223090000_daily_reports_roles.sql](../supabase/migrations/20261223090000_daily_reports_roles.sql) |  |
-| `report_file_json` | [20261218100000_report_files.sql](../supabase/migrations/20261218100000_report_files.sql) |  |
+| `report_file_json` | [20261231130000_google_drive.sql](../supabase/migrations/20261231130000_google_drive.sql) |  |
 | `report_json` | [20261231110000_staff_transactions_links.sql](../supabase/migrations/20261231110000_staff_transactions_links.sql) |  |
 | `report_scope` | [20261109120000_daily_reports.sql](../supabase/migrations/20261109120000_daily_reports.sql) |  |
 | `role_json` | [20261227090000_account_roles.sql](../supabase/migrations/20261227090000_account_roles.sql) |  |
@@ -744,6 +761,9 @@ first (`p_token`) and checks access with `private.` helpers.
 | `private.app_users` | [schema.sql](../supabase/schema.sql) |
 | `private.application_status_audit` | [schema.sql](../supabase/schema.sql) |
 | `private.audit_log` | [schema.sql](../supabase/schema.sql) |
+| `private.drive_account` | [20261231130000_google_drive.sql](../supabase/migrations/20261231130000_google_drive.sql) |
+| `private.drive_folders` | [20261231130000_google_drive.sql](../supabase/migrations/20261231130000_google_drive.sql) |
+| `private.drive_states` | [20261231130000_google_drive.sql](../supabase/migrations/20261231130000_google_drive.sql) |
 | `private.error_reports` | [schema.sql](../supabase/schema.sql) |
 | `private.login_throttle` | [schema.sql](../supabase/schema.sql) |
 | `private.news_ai_config` | [20261202090000_news_ai.sql](../supabase/migrations/20261202090000_news_ai.sql) |
@@ -875,12 +895,14 @@ first (`p_token`) and checks access with `private.` helpers.
 - [20261231100000_review_note_mentions.sql](../supabase/migrations/20261231100000_review_note_mentions.sql): A note sent with Return (or Approve) can @mention people, like a comment: each person named who can see the task is told. The doer is already told about the decision, and the reviewer doesn't tell themself.
 - [20261231110000_staff_transactions_links.sql](../supabase/migrations/20261231110000_staff_transactions_links.sql): Staff the admin allows can see Revenue › All transactions (read only), and transactions can be linked to tasks, both ways. * private.app_users.sees_transactions:
 - [20261231120000_task_payments_and_step_links.sql](../supabase/migrations/20261231120000_task_payments_and_step_links.sql): Payments chosen while adding or assigning a task, and students and payments on checklist steps. * report_save: a new task's "payment_ids" are linked to it as it is saved (people who see all transactions only;
+- [20261231130000_google_drive.sql](../supabase/migrations/20261231130000_google_drive.sql): Google Drive: the office's one Google account, connected once by an admin. The google-drive edge function talks to Drive; the app never sees Google's keys. Everything here is for that function only (service role):
 
 ## Edge functions (`supabase/functions/`)
 
 | Function | What it does | Files |
 | --- | --- | --- |
 | [daily-ai-summary](../supabase/functions/daily-ai-summary/index.ts) | Answers an admin's or manager's question about the business from figures only. The database already leaves out every list that names someone (and revenue for those who may not see it); | ask.ts, ask_test.ts, generate.ts, generate_test.ts, index.ts, report_template.ts, report_template_test.ts, summary.ts, summary_test.ts |
+| [google-drive](../supabase/functions/google-drive/index.ts) | google-drive: the office's Google Drive, for the app. An admin connects the office Google account once (Settings › Google Drive); Google's key stays in the database vault and never reaches the app. | drive.ts, drive_test.ts, index.ts |
 | [news-ai](../supabase/functions/news-ai/index.ts) | The News AI. Called by the database (twice a day, or an admin's "Research now") with the job token; never by the app. The token is checked against Vault by news_ai_claim. | check.ts, generate.ts, index.ts, openrouter.ts, openrouter_test.ts, research.ts, research_test.ts |
 | [news-collector](../supabase/functions/news-collector/index.ts) | The News Centre collector. Called by the database (pg_cron hourly, or an admin's "Collect now") with the job secret; never by the app. | classify.ts, collect.ts, collector_test.ts, feed.ts, index.ts, page.ts |
 | [push-sender](../supabase/functions/push-sender/index.ts) | push-sender: woken by the database when a notification that pops up is added (private.push_wake). Takes what's waiting (push_claim) and sends it to the phones with Firebase Cloud Messaging. | index.ts, send.ts, send_test.ts |
@@ -944,6 +966,7 @@ suites: `test/cloud_sync_test.dart` (a fake online database in memory,
 | [fast_dates_test.dart](../test/fast_dates_test.dart) | The quick date readers must give exactly what DateTime.parse gives. |
 | [fast_reads_test.dart](../test/fast_reads_test.dart) | The quicker reads (History's totals in one go, the report's dates and cells) give exactly what the old, slower ones gave. |
 | [features_test.dart](../test/features_test.dart) | Future-day guard, daily summary, comparisons, staff profiles, Trends, year reports, change history, automatic backups, Excel import and the brand colours. |
+| [google_drive_test.dart](../test/google_drive_test.dart) | Picks [files] (name, bytes) when asked. |
 | [home_widget_test.dart](../test/home_widget_test.dart) | Android's My day widget: what the app hands it, and when. |
 | [improvements_test.dart](../test/improvements_test.dart) | The batch of fixes and features: staff joining open weeks, browsing that doesn't create weeks, shortcuts while typing, +1, saved indicator, open on today, copying time off, notes, targets, report files and backups. |
 | [mention_menu_test.dart](../test/mention_menu_test.dart) | The @mention menu in every Daily reports writing box: it opens on "@", narrows as you type, stays on screen (above the comment box at the bottom, inside a phone's width) and a tap puts the @name in and closes. |
