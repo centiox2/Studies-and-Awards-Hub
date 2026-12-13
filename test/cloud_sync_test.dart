@@ -6650,6 +6650,42 @@ void main() {
     container.dispose();
   });
 
+  testWidgets('daily reports: on a phone, Assign a task on Team is for the '
+      'person being looked at', (tester) async {
+    final zawadi = cloud
+        .addUser('zawadi', 'zawadi-pass1', name: 'Zawadi', departmentId: 2)
+        .id;
+    cloud.addUser(
+      'grace',
+      'grace-pass-1',
+      name: 'Grace',
+      departmentId: 2,
+      reportAccess: ReportAccess.head,
+    );
+    final container = await pumpAccounts(
+      tester,
+      boss,
+      size: const Size(390, 844),
+    );
+    await signIn(tester, 'grace', 'grace-pass-1');
+    await settle(tester);
+    await openReportsTab(tester, 'Team');
+    await tester.tap(find.byKey(const ValueKey('team-tasks-tab')));
+    await settle(tester);
+    await tester.ensureVisible(find.byKey(const ValueKey('report-person')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('report-person')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Zawadi').last);
+    await settle(tester);
+    // The round button in the corner.
+    await tester.tap(find.byKey(const ValueKey('assign-task-top')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(ValueKey('assigned-$zawadi')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    container.dispose();
+  });
+
   testWidgets('daily reports: one tap finishes a task when there are no '
       'counts', (tester) async {
     cloud.addUser('ken', 'ken-pass-1', name: 'Ken');
