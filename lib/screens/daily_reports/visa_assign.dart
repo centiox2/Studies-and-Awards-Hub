@@ -27,7 +27,10 @@ enum VisaFolderState { none, finding, found, notFound, failed, offline }
 class VisaController extends ChangeNotifier {
   VisaClient? client;
   String? country;
-  String type = '';
+
+  /// The office only handles student visas.
+  static const studentVisa = 'Student visa';
+  String type = studentVisa;
   VisaFolder? folder;
   VisaFolderState folderState = VisaFolderState.none;
 
@@ -61,29 +64,25 @@ class VisaController extends ChangeNotifier {
   /// Fills the documents from [list].
   void useList(VisaList list) => update(() {
     fromList = list;
-    type = list.type;
     items = [
       for (final i in list.items)
         CheckItem(id: CheckItem.newId(), text: i.text, match: i.match),
     ];
   });
 
-  /// "Visa review: Brian Sample (UK Student visa)".
+  /// "Visa review: Brian Sample (UK)".
   String get title {
     final who = client?.name ?? '';
     if (who.isEmpty) return '';
-    final what = [
-      if (country != null) visaCountryName(country!),
-      type.trim(),
-    ].where((s) => s.isNotEmpty).join(' ');
-    return what.isEmpty ? 'Visa review: $who' : 'Visa review: $who ($what)';
+    return country == null
+        ? 'Visa review: $who'
+        : 'Visa review: $who (${visaCountryName(country!)})';
   }
 
   /// What's missing before it can be assigned; null when it's ready.
   String? get problem {
     if (client == null) return 'Choose the client.';
     if (country == null) return 'Pick the country the visa is for.';
-    if (type.trim().isEmpty) return 'Say which visa it is, e.g. Student visa.';
     if (items.isEmpty) return 'Add the documents to check.';
     return null;
   }
@@ -218,7 +217,6 @@ class VisaFields extends ConsumerStatefulWidget {
 
 class _VisaFieldsState extends ConsumerState<VisaFields> {
   VisaController get _v => widget.controller;
-  final _type = TextEditingController();
   final _link = TextEditingController();
   bool _pasting = false;
   bool _savingList = false;
@@ -227,21 +225,17 @@ class _VisaFieldsState extends ConsumerState<VisaFields> {
   @override
   void initState() {
     super.initState();
-    _type.text = _v.type;
     _v.addListener(_changed);
   }
 
   @override
   void dispose() {
     _v.removeListener(_changed);
-    _type.dispose();
-    _typeFocus.dispose();
     _link.dispose();
     super.dispose();
   }
 
   void _changed() {
-    if (_type.text != _v.type) _type.text = _v.type;
     if (mounted) setState(() {});
   }
 
@@ -251,10 +245,37 @@ class _VisaFieldsState extends ConsumerState<VisaFields> {
       if (l.country == _v.country) l,
   ];
 
+  /// The country's saved list (one per country: every visa is a student
+  /// visa).
   VisaList? _savedFor(List<VisaList> all) {
-    final t = _v.type.trim().toLowerCase();
-    if (t.isEmpty) return null;
-    return _listsFor(all).where((l) => l.type.toLowerCase() == t).firstOrNull;
+    final lists = _listsFor(all);
+    return lists
+            .where(
+              (l) =>
+                  l.type.toLowerCase() ==
+                  VisaController.studentVisa.toLowerCase(),
+            )
+            .firstOrNull ??
+        lists.firstOrNull;
+  }
+
+  /// The countries whose saved list was filled in already (so emptying
+  /// the documents by hand doesn't fill them again).
+  final _filledFor = <String>{};
+
+  /// Fills the documents from the country's saved list, once, unless
+  /// they were changed by hand.
+  void _fillFromList(List<VisaList> all) {
+    final country = _v.country;
+    final saved = _savedFor(all);
+    if (country == null || saved == null || _filledFor.contains(country)) {
+      return;
+    }
+    if (_v.items.isNotEmpty && _v.changedFromList) return;
+    _filledFor.add(country);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _v.country == country) _v.useList(saved);
+    });
   }
 
   void _pickClient(VisaClient c) {
@@ -265,18 +286,9 @@ class _VisaFieldsState extends ConsumerState<VisaFields> {
     _v.findFolder(ref, c);
   }
 
-  void _pickType(String type, List<VisaList> all) {
-    _v.update(() => _v.type = type);
-    final saved = _savedFor(all);
-    // A saved list fills the documents unless they were changed by hand.
-    if (saved != null && (_v.items.isEmpty || !_v.changedFromList)) {
-      _v.useList(saved);
-    }
-  }
-
   Future<void> _saveList(VisaList? existing) async {
     final country = _v.country;
-    if (country == null || _v.type.trim().isEmpty || _v.items.isEmpty) return;
+    if (country == null || _v.items.isEmpty) return;
     setState(() {
       _savingList = true;
       _listNote = null;
@@ -288,7 +300,7 @@ class _VisaFieldsState extends ConsumerState<VisaFields> {
             VisaList(
               id: existing?.id,
               country: country,
-              type: _v.type.trim(),
+              type: existing?.type ?? VisaController.studentVisa,
               items: _v.listItems,
             ),
           );
@@ -297,8 +309,7 @@ class _VisaFieldsState extends ConsumerState<VisaFields> {
       _v.update(() => _v.fromList = saved);
       setState(() {
         _savingList = false;
-        _listNote =
-            'Saved as the ${visaCountryName(country)} ${saved.type} list.';
+        _listNote = 'Saved as the ${visaCountryName(country)} list.';
       });
     } catch (e) {
       if (!mounted) return;
@@ -313,7 +324,7 @@ class _VisaFieldsState extends ConsumerState<VisaFields> {
     final yes = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text('Delete the ${list.type} list?'),
+        title: Text('Delete the ${visaCountryName(list.country)} list?'),
         content: const Text(
           'Tasks already given keep their documents. The list just won’t be '
           'offered any more.',
@@ -337,7 +348,10 @@ class _VisaFieldsState extends ConsumerState<VisaFields> {
       ref.invalidate(visaListsProvider);
       if (!mounted) return;
       _v.update(() => _v.fromList = null);
-      setState(() => _listNote = 'The ${list.type} list was deleted.');
+      setState(
+        () => _listNote =
+            'The ${visaCountryName(list.country)} list was deleted.',
+      );
     } catch (e) {
       if (mounted) setState(() => _listNote = describeReportError(e));
     }
@@ -350,6 +364,7 @@ class _VisaFieldsState extends ConsumerState<VisaFields> {
     final muted = theme.textTheme.bodySmall?.copyWith(color: c.textMuted);
     final lists = ref.watch(visaListsProvider).value ?? const <VisaList>[];
     final saved = _savedFor(lists);
+    _fillFromList(lists);
     return Column(
       key: const ValueKey('visa-fields'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -375,10 +390,6 @@ class _VisaFieldsState extends ConsumerState<VisaFields> {
               : null,
         ),
         const SizedBox(height: 16),
-        Text('VISA', style: microLabel(theme)),
-        const SizedBox(height: 6),
-        _typeField(theme, c, lists),
-        const SizedBox(height: 16),
         Text('GOOGLE DRIVE FOLDER', style: microLabel(theme)),
         const SizedBox(height: 6),
         _folderCard(theme, c, muted),
@@ -399,9 +410,7 @@ class _VisaFieldsState extends ConsumerState<VisaFields> {
           'ticked by hand.',
           style: muted,
         ),
-        if (_v.country != null &&
-            _v.type.trim().isNotEmpty &&
-            _v.items.isNotEmpty)
+        if (_v.country != null && _v.items.isNotEmpty)
           _listActions(theme, c, muted, saved),
       ],
     );
@@ -463,116 +472,6 @@ class _VisaFieldsState extends ConsumerState<VisaFields> {
       ),
     );
   }
-
-  Widget _typeField(ThemeData theme, Clarity c, List<VisaList> lists) {
-    final types = [for (final l in _listsFor(lists)) l.type];
-    return RawAutocomplete<String>(
-      textEditingController: _type,
-      focusNode: _typeFocus,
-      optionsBuilder: (value) {
-        final q = value.text.trim().toLowerCase();
-        return [
-          for (final t in types)
-            if (q.isEmpty || t.toLowerCase().contains(q)) t,
-        ];
-      },
-      onSelected: (t) => _pickType(t, lists),
-      fieldViewBuilder: (context, controller, focus, _) => TextField(
-        key: const ValueKey('visa-type'),
-        controller: controller,
-        focusNode: focus,
-        enabled: widget.enabled,
-        maxLength: 80,
-        textCapitalization: TextCapitalization.words,
-        onChanged: (t) => _pickType(t, lists),
-        decoration: InputDecoration(
-          isDense: true,
-          counterText: '',
-          hintText: types.isEmpty
-              ? 'e.g. Student visa'
-              : 'e.g. ${types.first} — or type another',
-          prefixIcon: const Icon(Icons.badge_outlined, size: 18),
-        ),
-      ),
-      optionsViewBuilder: (context, onSelected, options) {
-        final list = options.toList();
-        return Align(
-          alignment: Alignment.topLeft,
-          child: Material(
-            key: const ValueKey('visa-type-options'),
-            color: c.surfaceRaised,
-            elevation: 6,
-            shadowColor: Colors.black.withValues(alpha: .25),
-            shape: RoundedRectangleBorder(
-              side: BorderSide(color: c.border),
-              borderRadius: BorderRadius.circular(Dt.rMd),
-            ),
-            clipBehavior: Clip.antiAlias,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxHeight: 240, maxWidth: 420),
-              child: ListView.builder(
-                padding: const EdgeInsets.all(4),
-                shrinkWrap: true,
-                itemCount: list.length,
-                itemBuilder: (context, i) {
-                  final t = list[i];
-                  final n =
-                      lists
-                          .where((l) => l.country == _v.country && l.type == t)
-                          .firstOrNull
-                          ?.items
-                          .length ??
-                      0;
-                  final lit = AutocompleteHighlightedOption.of(context) == i;
-                  return InkWell(
-                    key: ValueKey('visa-type-option-$t'),
-                    borderRadius: BorderRadius.circular(Dt.rSm),
-                    onTap: () => onSelected(t),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 8,
-                      ),
-                      decoration: BoxDecoration(
-                        color: lit ? c.selectedBg : null,
-                        borderRadius: BorderRadius.circular(Dt.rSm),
-                      ),
-                      child: Row(
-                        children: [
-                          Icon(
-                            Icons.checklist_rtl,
-                            size: 17,
-                            color: c.textSecondary,
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Text(
-                              t,
-                              style: theme.textTheme.bodyMedium?.copyWith(
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ),
-                          Text(
-                            n == 1 ? '1 document' : '$n documents',
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: c.textMuted,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  );
-                },
-              ),
-            ),
-          ),
-        );
-      },
-    );
-  }
-
-  final _typeFocus = FocusNode(debugLabel: 'visa type');
 
   Widget _folderCard(ThemeData theme, Clarity c, TextStyle? muted) {
     final f = _v.folder;
@@ -731,7 +630,6 @@ class _VisaFieldsState extends ConsumerState<VisaFields> {
     VisaList? saved,
   ) {
     final country = visaCountryName(_v.country!);
-    final type = _v.type.trim();
     final same = saved != null && listEquals(saved.items, _v.listItems);
     return Padding(
       padding: const EdgeInsets.only(top: 10),
@@ -765,7 +663,7 @@ class _VisaFieldsState extends ConsumerState<VisaFields> {
                   : const Icon(Icons.bookmark_add_outlined, size: 18),
               label: Text(
                 saved == null
-                    ? 'Save as the $country $type list'
+                    ? 'Save as the $country list'
                     : 'Update the saved list',
               ),
             ),
@@ -777,7 +675,7 @@ class _VisaFieldsState extends ConsumerState<VisaFields> {
                 const SizedBox(width: 6),
                 Flexible(
                   child: Text(
-                    'The saved $country $type list',
+                    'The saved $country list',
                     key: const ValueKey('visa-list-same'),
                     style: muted,
                   ),

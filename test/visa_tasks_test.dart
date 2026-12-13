@@ -264,9 +264,9 @@ void main() {
       expect(v.title, 'Visa review: Doreen Kiptoo');
       expect(v.problem, 'Pick the country the visa is for.');
       v.country = 'uk';
-      expect(v.problem, 'Say which visa it is, e.g. Student visa.');
-      v.type = 'Student visa';
-      expect(v.title, 'Visa review: Doreen Kiptoo (UK Student visa)');
+      // Every visa is a student visa: nothing to choose.
+      expect(v.type, 'Student visa');
+      expect(v.title, 'Visa review: Doreen Kiptoo (UK)');
       expect(v.problem, 'Add the documents to check.');
       v.useList(
         const VisaList(
@@ -445,13 +445,8 @@ void main() {
             .data,
         'Clients › UK › DOREEN KIPTOO',
       );
-      await tester.tap(find.byKey(const ValueKey('visa-type')));
       await tester.pumpAndSettle();
-      await tester.tap(
-        find.byKey(const ValueKey('visa-type-option-Student visa')),
-      );
-      await tester.pumpAndSettle();
-      // The saved list fills the documents; the title follows.
+      // The country's saved list fills the documents; the title follows.
       expect(find.text('CAS letter'), findsOneWidget);
       expect(find.text('Looks for “cas”'), findsOneWidget);
       expect(
@@ -464,7 +459,7 @@ void main() {
             .widget<TextField>(find.byKey(const ValueKey('report-description')))
             .controller!
             .text,
-        'Visa review: Doreen Kiptoo (UK Student visa)',
+        'Visa review: Doreen Kiptoo (UK)',
       );
       // A document added for this client gets words from its name.
       await tester.enterText(
@@ -487,7 +482,7 @@ void main() {
       final saved = calls.lastWhere((c) => c.$1 == 'report_save').$2!;
       final r = (saved['p_report'] as Map).cast<String, Object?>();
       expect(r['user_id'], 7);
-      expect(r['description'], 'Visa review: Doreen Kiptoo (UK Student visa)');
+      expect(r['description'], 'Visa review: Doreen Kiptoo (UK)');
       expect(r['details'], 'Her sponsor changed in October.');
       expect(r['reference'], 'Student tracker: Doreen Kiptoo');
       expect(r['countries'], ['uk']);
@@ -540,13 +535,9 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Clients › UK › Ivy Bungei'), findsOneWidget);
 
-      // Ivy's department names no country: pick it, and a new visa.
+      // Ivy's department names no country: pick it.
       await tester.tap(find.byKey(const ValueKey('visa-country-canada')));
       await tester.pumpAndSettle();
-      await tester.enterText(
-        find.byKey(const ValueKey('visa-type')),
-        'Study permit',
-      );
       await tester.enterText(
         find.byKey(const ValueKey('checklist-add')),
         'Passport',
@@ -559,7 +550,7 @@ void main() {
       final p = calls.lastWhere((c) => c.$1 == 'visa_list_save').$2!['p'];
       expect(p, {
         'country': 'canada',
-        'type': 'Study permit',
+        'type': 'Student visa',
         'items': [
           {
             'text': 'Passport',
@@ -567,10 +558,7 @@ void main() {
           },
         ],
       });
-      expect(
-        find.text('Saved as the Canada Study permit list.'),
-        findsOneWidget,
-      );
+      expect(find.text('Saved as the Canada list.'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
@@ -615,10 +603,6 @@ void main() {
       await pickClient(tester, 'dor', 'recDoreen0001');
       expect(find.byKey(const ValueKey('visa-folder-offline')), findsOneWidget);
       expect(drive.calls.map((c) => c['action']), isNot(contains('student')));
-      await tester.enterText(
-        find.byKey(const ValueKey('visa-type')),
-        'Visitor',
-      );
       await tester.enterText(
         find.byKey(const ValueKey('checklist-add')),
         'Passport',
@@ -669,11 +653,6 @@ void main() {
       await openAssign(tester, size: const Size(3000, 2000), ratio: 2);
       await pickPerson(tester);
       await pickClient(tester, 'dor', 'recDoreen0001');
-      await tester.tap(find.byKey(const ValueKey('visa-type')));
-      await tester.pumpAndSettle();
-      await tester.tap(
-        find.byKey(const ValueKey('visa-type-option-Student visa')),
-      );
       await tester.pumpAndSettle();
       if (capture) await shot('hi-res-visa-assign');
       expect(tester.takeException(), isNull);
@@ -689,11 +668,6 @@ void main() {
         text: 1.15,
       );
       await pickClient(tester, 'dor', 'recDoreen0001');
-      await tester.tap(find.byKey(const ValueKey('visa-type')));
-      await tester.pumpAndSettle();
-      await tester.tap(
-        find.byKey(const ValueKey('visa-type-option-Student visa')),
-      );
       await tester.pumpAndSettle();
       if (capture) await shot('tablet-portrait-dark-visa-assign');
       expect(tester.takeException(), isNull);
@@ -709,7 +683,7 @@ void main() {
           'id': 40,
           'user_id': 7,
           'assigned_by': 1,
-          'description': 'Visa review: Doreen Kiptoo (UK Student visa)',
+          'description': 'Visa review: Doreen Kiptoo (UK)',
           'countries': ['uk'],
           'checklist': [
             {
