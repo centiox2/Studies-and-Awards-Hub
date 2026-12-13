@@ -52,6 +52,7 @@ Future<void> openDriveFile(
       defaultName: name,
       extensions: [if (dot > 0) name.substring(dot + 1)],
       bytes: bytes,
+      fromOthers: true,
     );
   }
 

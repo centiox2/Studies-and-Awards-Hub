@@ -377,7 +377,7 @@ Work that isn't UI: online calls, sync, notifications, logs, exports.
 | [export_actions.dart](../lib/services/export_actions.dart) | Saves [bytes] as [fileName] (save dialog on desktop, download on the web) and reports the outcome in a snackbar. True when it was saved. | deliverFile(), backupToFile(), onlinePartOf(), exportWeekToFile() |
 | [export_service.dart](../lib/services/export_service.dart) | Exports a week to `.xlsx`, generated from database data (no template). Layout mirrors the user's original spreadsheet: | ExportResult, ExportService |
 | [file_delivery.dart](../lib/services/file_delivery.dart) | Exports file_delivery_stub.dart. |  |
-| [file_delivery_io.dart](../lib/services/file_delivery_io.dart) | Saves [bytes] via a native save dialog. Returns the path, or null if the user cancelled. (io platforms: Windows, Android, iOS.) | saveFileBytes(), openFileBytes(), launchFileBytes() |
+| [file_delivery_io.dart](../lib/services/file_delivery_io.dart) | Saves [bytes] via a native save dialog. Returns the path, or null if the user cancelled. (io platforms: Windows, Android, iOS.) [fromOthers]: a file someone else sent, marked as from the internet on Windows. | saveFileBytes(), openFileBytes(), launchFileBytes(), markFromInternet() |
 | [file_delivery_stub.dart](../lib/services/file_delivery_stub.dart) | Fallback for unsupported targets; replaced by the conditional import. | saveFileBytes(), openFileBytes(), launchFileBytes() |
 | [file_delivery_web.dart](../lib/services/file_delivery_web.dart) | Saves [bytes] by triggering a browser download of [defaultName]. Returns the suggested filename (browsers don't report the chosen path), or null if the download was blocked or failed. | saveFileBytes(), openFileBytes(), launchFileBytes() |
 | [home_widget.dart](../lib/services/home_widget.dart) | Android's "My day" home-screen widget (TodayWidget.kt): the app hands over your open tasks whenever they change, and nothing (signed out) once you sign out. The widget works out "today" and "overdue" itself. | HomeWidget, homeWidgetProvider |
@@ -533,6 +533,7 @@ first (`p_token`) and checks access with `private.` helpers.
 | `audit_list` | [20261112090000_sessions_audit_errors.sql](../supabase/migrations/20261112090000_sessions_audit_errors.sql) |  | [account_services.dart](../lib/services/account_services.dart) |
 | `drive_account_get` | [20261231130000_google_drive.sql](../supabase/migrations/20261231130000_google_drive.sql) |  |  |
 | `drive_account_save` | [20261231130000_google_drive.sql](../supabase/migrations/20261231130000_google_drive.sql) |  |  |
+| `drive_folders_taken` | [20270102110000_security_sweep_review.sql](../supabase/migrations/20270102110000_security_sweep_review.sql) |  |  |
 | `drive_job_ok` | [20270101090000_visa_tasks.sql](../supabase/migrations/20270101090000_visa_tasks.sql) |  |  |
 | `drive_state_new` | [20261231130000_google_drive.sql](../supabase/migrations/20261231130000_google_drive.sql) |  |  |
 | `drive_state_take` | [20261231130000_google_drive.sql](../supabase/migrations/20261231130000_google_drive.sql) |  |  |
@@ -615,7 +616,7 @@ first (`p_token`) and checks access with `private.` helpers.
 | `todo_save` | [20261120090000_review_fixes.sql](../supabase/migrations/20261120090000_review_fixes.sql) |  |  |
 | `todo_sync` | [20261125064349_security_audit_hardening.sql](../supabase/migrations/20261125064349_security_audit_hardening.sql) |  | [app_diagnostic_log.dart](../lib/services/app_diagnostic_log.dart), [todo_service.dart](../lib/services/todo_service.dart) |
 | `user_change_password` | [20261120090000_review_fixes.sql](../supabase/migrations/20261120090000_review_fixes.sql) |  | [supabase_cloud_api.dart](../lib/services/cloud/supabase_cloud_api.dart) |
-| `user_login` | [20270102100000_security_sweep.sql](../supabase/migrations/20270102100000_security_sweep.sql) |  | [supabase_cloud_api.dart](../lib/services/cloud/supabase_cloud_api.dart) |
+| `user_login` | [20270102110000_security_sweep_review.sql](../supabase/migrations/20270102110000_security_sweep_review.sql) |  | [supabase_cloud_api.dart](../lib/services/cloud/supabase_cloud_api.dart) |
 | `user_logout` | [20261109090000_user_accounts.sql](../supabase/migrations/20261109090000_user_accounts.sql) |  | [supabase_cloud_api.dart](../lib/services/cloud/supabase_cloud_api.dart) |
 | `user_notify_prefs` | [20261225090000_notification_settings.sql](../supabase/migrations/20261225090000_notification_settings.sql) |  | [account_services.dart](../lib/services/account_services.dart), [app_diagnostic_log.dart](../lib/services/app_diagnostic_log.dart), [phone_alerts_io.dart](../lib/services/phone_alerts_io.dart) |
 | `user_notify_prefs_set` | [20261225090000_notification_settings.sql](../supabase/migrations/20261225090000_notification_settings.sql) |  | [account_services.dart](../lib/services/account_services.dart) |
@@ -723,7 +724,7 @@ first (`p_token`) and checks access with `private.` helpers.
 | `report_file_json` | [20261231130000_google_drive.sql](../supabase/migrations/20261231130000_google_drive.sql) |  |
 | `report_json` | [20261231110000_staff_transactions_links.sql](../supabase/migrations/20261231110000_staff_transactions_links.sql) |  |
 | `report_scope` | [20261109120000_daily_reports.sql](../supabase/migrations/20261109120000_daily_reports.sql) |  |
-| `risky_file_name` | [20270102100000_security_sweep.sql](../supabase/migrations/20270102100000_security_sweep.sql) |  |
+| `risky_file_name` | [20270102110000_security_sweep_review.sql](../supabase/migrations/20270102110000_security_sweep_review.sql) |  |
 | `role_json` | [20261227090000_account_roles.sql](../supabase/migrations/20261227090000_account_roles.sql) |  |
 | `safe_date` | [20261220090000_students_write_back.sql](../supabase/migrations/20261220090000_students_write_back.sql) |  |
 | `search_hit` | [20261112160000_search_ignores_punctuation.sql](../supabase/migrations/20261112160000_search_ignores_punctuation.sql) |  |
@@ -924,6 +925,7 @@ first (`p_token`) and checks access with `private.` helpers.
 - [20270101090000_visa_tasks.sql](../supabase/migrations/20270101090000_visa_tasks.sql): Visa tasks: "Assign a task › Visa". A visa task is an ordinary task with a client (a Student tracker record), the visa it's for and the client's Google Drive folder, and a checklist of what to look for in that folder.
 - [20270102090000_airtable_sync_now_timeout.sql](../supabase/migrations/20270102090000_airtable_sync_now_timeout.sql): Sync now ran into the 3-second limit the database puts on app requests ("canceling statement due to statement timeout", server code 57014).
 - [20270102100000_security_sweep.sql](../supabase/migrations/20270102100000_security_sweep.sql): Security sweep (2026-12-13). Three holes for someone with a staff login, plus guessing passwords from outside: 1. Google Drive only checked that someone could open Student tracker, not that they may see that client.
+- [20270102110000_security_sweep_review.sql](../supabase/migrations/20270102110000_security_sweep_review.sql): Code review of the security sweep (2026-12-13): * Two clients can share a name. A folder already linked to one client is never offered to another by its name (drive_folders_taken).
 
 ## Edge functions (`supabase/functions/`)
 

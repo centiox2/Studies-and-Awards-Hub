@@ -221,6 +221,7 @@ class _TaskFilesState extends ConsumerState<TaskFiles> {
       defaultName: f.name,
       extensions: [if (dot > 0) f.name.substring(dot + 1)],
       bytes: bytes,
+      fromOthers: true,
     );
   }
 

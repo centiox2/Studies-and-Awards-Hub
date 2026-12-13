@@ -1,4 +1,5 @@
-/// Endings Windows runs instead of opening: programs, scripts, shortcuts.
+/// Endings that can run code when opened: programs, scripts, shortcuts,
+/// macro-enabled Office files and web pages.
 /// The same list as the database (private.risky_file_name) and the Drive
 /// function (riskyFileName), which refuse to store them.
 const _riskyEndings = {
@@ -9,6 +10,10 @@ const _riskyEndings = {
   'appx', 'appxbundle', 'msix', 'msixbundle', 'gadget', 'chm', 'iso', 'img',
   'vhd', 'vhdx', 'apk', 'sh', 'settingcontent-ms', 'library-ms',
   'search-ms', 'xll', 'xlam', 'ppam',
+  // Office files that can carry macros, and pages or drawings that can run
+  // scripts in the browser.
+  'docm', 'dotm', 'xlsm', 'xltm', 'xlsb', 'pptm', 'potm', 'ppsm', 'sldm',
+  'html', 'htm', 'xhtml', 'shtml', 'mht', 'mhtml', 'svg', 'svgz',
 };
 
 /// A program or script rather than a document, so never attached or opened.

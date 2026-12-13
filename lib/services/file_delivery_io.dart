@@ -9,12 +9,14 @@ import 'package:url_launcher/url_launcher.dart';
 import 'risky_files.dart';
 
 /// Saves [bytes] via a native save dialog. Returns the path, or null if the
-/// user cancelled. (io platforms: Windows, Android, iOS.)
+/// user cancelled. (io platforms: Windows, Android, iOS.) [fromOthers]: a
+/// file someone else sent, marked as from the internet on Windows.
 Future<String?> saveFileBytes({
   required String dialogTitle,
   required String defaultName,
   required List<String> extensions,
   required Uint8List bytes,
+  bool fromOthers = false,
 }) async {
   // On Android and iOS the picker hands back a document the app may not be
   // able to open as a path (scoped storage), so it writes the bytes itself.
@@ -32,6 +34,8 @@ Future<String?> saveFileBytes({
     File(target)
       ..createSync(recursive: true)
       ..writeAsBytesSync(bytes);
+    // Someone else's file (a task's or Drive's) keeps the internet mark.
+    if (fromOthers) await markFromInternet(target);
   }
   return target;
 }
@@ -85,5 +89,18 @@ Future<bool> launchFileBytes({
   await dir.create(recursive: true);
   final file = File(p.join(dir.path, safe.isEmpty ? 'file' : safe));
   await file.writeAsBytes(bytes, flush: true);
+  await markFromInternet(file.path);
   return launchUrl(Uri.file(file.path));
+}
+
+/// Marks a file as downloaded from the internet (Windows' "Mark of the
+/// Web"), so Word and Excel open it in Protected View and block its
+/// macros, as they would for an email attachment. Not needed elsewhere;
+/// a drive that can't keep the mark (FAT, network) just goes without.
+Future<void> markFromInternet(String path) async {
+  if (!Platform.isWindows) return;
+  try {
+    await File('$path:Zone.Identifier')
+        .writeAsString('[ZoneTransfer]\r\nZoneId=3\r\n', flush: true);
+  } catch (_) {}
 }
