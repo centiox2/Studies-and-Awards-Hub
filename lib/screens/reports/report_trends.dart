@@ -296,6 +296,7 @@ class _TrendsViewState extends ConsumerState<_TrendsView> {
         Align(alignment: Alignment.centerLeft, child: picker),
         const SizedBox(height: 14),
         KpiGrid(
+          groupOnPhone: true,
           orderKey: 'reports.trends',
           columns: widget.compact ? 2 : tiles.length,
           children: tiles,

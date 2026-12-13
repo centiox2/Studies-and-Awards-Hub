@@ -941,6 +941,7 @@ class _Kpis extends StatelessWidget {
       ),
     ];
     return KpiGrid(
+      groupOnPhone: true,
       orderKey: 'reports.details',
       columns: compact ? 2 : tiles.length,
       ids: [for (final t in tiles) t.$1],
@@ -983,14 +984,21 @@ class _Tile extends StatelessWidget {
     final theme = Theme.of(context);
     final c = context.clarity;
     // The Clarity KPI card: label, the big number, then the caption.
+    // A cell of the grouped counts (phones): the group is the card.
+    final flat = KpiGroupCell.of(context);
+    final phone = MediaQuery.sizeOf(context).width < 600;
     return FadeSlideIn(
       child: Container(
-        padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
-        decoration: BoxDecoration(
-          color: c.surface,
-          border: Border.all(color: c.border),
-          borderRadius: BorderRadius.circular(Dt.rMd),
-        ),
+        padding: phone
+            ? const EdgeInsets.fromLTRB(14, 12, 14, 12)
+            : const EdgeInsets.fromLTRB(20, 18, 20, 18),
+        decoration: flat
+            ? null
+            : BoxDecoration(
+                color: c.surface,
+                border: Border.all(color: c.border),
+                borderRadius: BorderRadius.circular(Dt.rMd),
+              ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [

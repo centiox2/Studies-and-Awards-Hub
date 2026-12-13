@@ -564,6 +564,7 @@ class _RevenueInsightsState extends ConsumerState<RevenueInsights> {
         const SizedBox(height: 12),
         KpiGrid(
           orderKey: 'insights',
+          groupOnPhone: true,
           columns: phone ? 2 : 3,
           ids: [
             for (final t in tiles)
@@ -844,11 +845,14 @@ class _Stat extends StatelessWidget {
       padding: MediaQuery.sizeOf(context).width < 600
           ? const EdgeInsets.fromLTRB(14, 12, 14, 12)
           : const EdgeInsets.fromLTRB(20, 18, 20, 18),
-      decoration: BoxDecoration(
-        color: c.surface,
-        border: Border.all(color: c.border),
-        borderRadius: BorderRadius.circular(Dt.rMd),
-      ),
+      // A cell of the grouped counts (phones): the group is the card.
+      decoration: KpiGroupCell.of(context)
+          ? null
+          : BoxDecoration(
+              color: c.surface,
+              border: Border.all(color: c.border),
+              borderRadius: BorderRadius.circular(Dt.rMd),
+            ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

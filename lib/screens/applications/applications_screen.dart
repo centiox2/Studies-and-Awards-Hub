@@ -76,7 +76,12 @@ class _ApplicationsScreenState extends ConsumerState<ApplicationsScreen> {
   late _View _viewSaved = ref
       .read(uiPrefProvider)
       .pick('applications.view', _View.values, _View.quick);
-  _View get _view => _viewSaved;
+
+  /// Phones show the list in place of the table (it needs the width).
+  _View get _view =>
+      _viewSaved == _View.table && MediaQuery.sizeOf(context).width < 600
+      ? _View.list
+      : _viewSaved;
   set _view(_View v) {
     _viewSaved = v;
     ref.read(uiPrefProvider).set('applications.view', v.name);
@@ -570,6 +575,7 @@ class _ApplicationsScreenState extends ConsumerState<ApplicationsScreen> {
       const SizedBox(height: 14),
       KpiGrid(
         orderKey: 'applications.all',
+        groupOnPhone: true,
         columns: phone ? 2 : 4,
         children: tiles,
       ),
@@ -590,10 +596,10 @@ class _ApplicationsScreenState extends ConsumerState<ApplicationsScreen> {
     final latest = imports.firstOrNull;
     final viewSwitch = UnderlineTabs<_View>(
       key: const ValueKey('applications-view'),
-      tabs: const [
+      tabs: [
         (_View.quick, 'Quick view'),
         (_View.list, 'All applications'),
-        (_View.table, 'Table'),
+        if (!phone) (_View.table, 'Table'),
       ],
       selected: _view,
       onChanged: (v) => setState(() => _view = v),
@@ -1889,17 +1895,23 @@ class _Stat extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    // A cell of the grouped counts (phones): the group is the card.
+    final flat = KpiGroupCell.of(context);
     return Material(
-      color: scheme.surfaceContainerLow,
-      shape: RoundedRectangleBorder(
-        side: BorderSide(color: scheme.outline),
-        borderRadius: BorderRadius.circular(Dt.rLg),
-      ),
+      color: flat ? Colors.transparent : scheme.surfaceContainerLow,
+      shape: flat
+          ? const RoundedRectangleBorder()
+          : RoundedRectangleBorder(
+              side: BorderSide(color: scheme.outline),
+              borderRadius: BorderRadius.circular(Dt.rLg),
+            ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 18),
+          padding: flat
+              ? const EdgeInsets.fromLTRB(14, 12, 14, 12)
+              : const EdgeInsets.fromLTRB(20, 16, 20, 18),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [

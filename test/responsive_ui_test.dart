@@ -8,6 +8,7 @@ import 'package:client_tracker/database/app_database_io.dart';
 import 'package:client_tracker/services/daily_reports_service.dart';
 import 'package:client_tracker/services/todo_service.dart';
 import 'package:client_tracker/state/app_state.dart';
+import 'package:client_tracker/widgets/phone_bits.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -249,8 +250,19 @@ void main() {
         );
         await tester.pumpAndSettle();
         for (var label in steps) {
-          if (name == 'students-table' && size.width < 600) break;
+          // Phones have no table (the list instead).
+          if ((name == 'students-table' || name == 'applications-table') &&
+              size.width < 600) {
+            break;
+          }
           if (label == 'All' && size.width >= 600) label = 'All transactions';
+          // Phones keep a page's other actions behind ⋯: open it first.
+          if (label != 'menu' &&
+              find.text(label).evaluate().isEmpty &&
+              find.byType(PhoneMoreMenu).evaluate().isNotEmpty) {
+            await tester.tap(find.byType(PhoneMoreMenu).first);
+            await tester.pumpAndSettle();
+          }
           final target = label == 'menu'
               ? (find.byKey(const ValueKey('sidebar-expand')).evaluate().isEmpty
                     ? find.text('More')

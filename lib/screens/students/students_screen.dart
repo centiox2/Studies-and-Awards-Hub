@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../widgets/phone_bits.dart';
 import '../../design/airtable_tags.dart';
 import '../../design/app_theme.dart';
 import '../../services/app_links.dart';
@@ -650,6 +651,7 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
       LayoutBuilder(
         builder: (context, box) => KpiGrid(
           orderKey: 'students',
+          groupOnPhone: true,
           // Very large text on a phone: one count to a row, readable. Not
           // room for all in a row (a tablet held upright): two even rows.
           columns: phone
@@ -880,6 +882,64 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
     final finishedCount = tab == _Tab.mine ? data.finishedMine : data.finished;
     final total = scope.where((s) => s.finished == _finished).length;
 
+    final isAdmin = ref.watch(isAdminProvider);
+    Future<void> workload() async {
+      final who = await showStudentWorkload(context, data.students);
+      if (who == null || who.isEmpty || !mounted) return;
+      setState(() {
+        _clearFilters();
+        _tab = _Tab.all;
+        _contact = who;
+      });
+    }
+
+    // Everyone's students, so on both tabs; a person opens their list.
+    final actions = <PhoneMenuItem>[
+      if (data.seesAll)
+        (
+          key: const ValueKey('students-workload'),
+          icon: Icons.groups_outlined,
+          label: 'Workload',
+          onTap: workload,
+        ),
+      if (isAdmin)
+        (
+          key: const ValueKey('students-check'),
+          icon: Icons.rule,
+          label: 'Check data',
+          onTap: () => showStudentDataCheck(
+            context,
+            data,
+            onOpen: (s) => showStudentDetails(context, s, data),
+          ),
+        ),
+      if (data.manages && shown.isNotEmpty && _chosen == null)
+        (
+          key: const ValueKey('students-select-mode'),
+          icon: Icons.checklist_rtl,
+          label: 'Select',
+          onTap: () => setState(() {
+            _chosen = {};
+            _view = _View.list;
+          }),
+        ),
+      if (shown.isNotEmpty)
+        (
+          key: const ValueKey('students-excel'),
+          icon: Icons.download_outlined,
+          label: 'Download Excel',
+          onTap: () => _download(data, tab, shown),
+        ),
+    ];
+    final tools = <Widget>[
+      for (final a in actions)
+        OutlinedButton.icon(
+          key: a.key,
+          onPressed: a.onTap,
+          icon: Icon(a.icon, size: 16),
+          label: Text(a.label),
+        ),
+    ];
     final filters = Wrap(
       spacing: 10,
       runSpacing: phone ? 8 : 10,
@@ -887,39 +947,62 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
       children: [
         SizedBox(
           width: phone ? double.infinity : 260,
-          child: TextField(
-            key: const ValueKey('students-search'),
-            controller: _search,
-            onChanged: (_) {
-              // A link pasted in (a student's, a task's…): it opens.
-              if (openTypedLink(context, ref, _search)) return;
-              setState(() {});
-            },
-            decoration: InputDecoration(
-              prefixIcon: const Icon(Icons.search, size: 18),
-              hintText: 'Name, status, department, note…',
-              isDense: true,
-              suffixIcon: _search.text.isEmpty
-                  ? null
-                  : IconButton(
-                      tooltip: 'Clear',
-                      icon: const Icon(Icons.close, size: 16),
-                      onPressed: () => setState(_search.clear),
-                    ),
-            ),
+          child: Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  key: const ValueKey('students-search'),
+                  controller: _search,
+                  onChanged: (_) {
+                    // A link pasted in (a student's, a task's…): it opens.
+                    if (openTypedLink(context, ref, _search)) return;
+                    setState(() {});
+                  },
+                  decoration: InputDecoration(
+                    prefixIcon: const Icon(Icons.search, size: 18),
+                    hintText: 'Name, status, department, note…',
+                    isDense: true,
+                    suffixIcon: _search.text.isEmpty
+                        ? null
+                        : IconButton(
+                            tooltip: 'Clear',
+                            icon: const Icon(Icons.close, size: 16),
+                            onPressed: () => setState(_search.clear),
+                          ),
+                  ),
+                ),
+              ),
+              // Phones: filters and the page's other actions beside it.
+              if (phone) ...[
+                const SizedBox(width: 8),
+                Badge(
+                  isLabelVisible: [
+                    _status,
+                    _department,
+                    _contact,
+                  ].nonNulls.isNotEmpty,
+                  label: Text(
+                    '${[_status, _department, _contact].nonNulls.length}',
+                  ),
+                  child: IconButton.outlined(
+                    key: const ValueKey('students-filters'),
+                    tooltip: _moreFilters ? 'Hide filters' : 'Filters and sort',
+                    isSelected: _moreFilters,
+                    onPressed: () =>
+                        setState(() => _moreFilters = !_moreFilters),
+                    icon: const Icon(Icons.tune, size: 18),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                PhoneMoreMenu(
+                  key: const ValueKey('students-more'),
+                  tooltip: 'More student actions',
+                  items: actions,
+                ),
+              ],
+            ],
           ),
         ),
-        if (phone)
-          OutlinedButton.icon(
-            key: const ValueKey('students-filters'),
-            onPressed: () => setState(() => _moreFilters = !_moreFilters),
-            icon: Icon(_moreFilters ? Icons.expand_less : Icons.tune, size: 16),
-            label: Text(
-              [_status, _department, _contact].nonNulls.isEmpty
-                  ? 'Filters and sort'
-                  : 'Filters (${[_status, _department, _contact].nonNulls.length})',
-            ),
-          ),
         if (phone)
           FilterChip(
             key: const ValueKey('students-finished'),
@@ -972,53 +1055,6 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
       ],
     );
 
-    final isAdmin = ref.watch(isAdminProvider);
-    final tools = <Widget>[
-      // Everyone's students, so on both tabs; a person opens their list.
-      if (data.seesAll)
-        OutlinedButton.icon(
-          key: const ValueKey('students-workload'),
-          onPressed: () async {
-            final who = await showStudentWorkload(context, data.students);
-            if (who == null || who.isEmpty || !mounted) return;
-            setState(() {
-              _clearFilters();
-              _tab = _Tab.all;
-              _contact = who;
-            });
-          },
-          icon: const Icon(Icons.groups_outlined, size: 16),
-          label: const Text('Workload'),
-        ),
-      if (isAdmin)
-        OutlinedButton.icon(
-          key: const ValueKey('students-check'),
-          onPressed: () => showStudentDataCheck(
-            context,
-            data,
-            onOpen: (s) => showStudentDetails(context, s, data),
-          ),
-          icon: const Icon(Icons.rule, size: 16),
-          label: const Text('Check data'),
-        ),
-      if (data.manages && shown.isNotEmpty && _chosen == null)
-        OutlinedButton.icon(
-          key: const ValueKey('students-select-mode'),
-          onPressed: () => setState(() {
-            _chosen = {};
-            _view = _View.list;
-          }),
-          icon: const Icon(Icons.checklist_rtl, size: 16),
-          label: const Text('Select'),
-        ),
-      if (shown.isNotEmpty)
-        OutlinedButton.icon(
-          key: const ValueKey('students-excel'),
-          onPressed: () => _download(data, tab, shown),
-          icon: const Icon(Icons.download_outlined, size: 16),
-          label: Text(phone ? 'Excel' : 'Download Excel'),
-        ),
-    ];
     // Phones: the quick view or the list (the table needs the width).
     final viewShown = phone && _view == _View.table ? _View.list : _view;
     final viewSwitch = SegmentedButton<_View>(
@@ -1060,7 +1096,7 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             filters,
-            ...[
+            if (!phone) ...[
               const SizedBox(height: 10),
               Wrap(
                 spacing: 8,
@@ -1468,6 +1504,8 @@ class _StageTile extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final c = context.clarity;
+    // A cell of the grouped counts (phones): the group is the card.
+    final flat = KpiGroupCell.of(context);
     return Semantics(
       selected: selected,
       button: true,
@@ -1476,14 +1514,20 @@ class _StageTile extends StatelessWidget {
             ? 'Showing ${label.toLowerCase()} only: tap to show all'
             : '$caption: tap to list them',
         child: Material(
-          color: selected ? c.selectedBg : scheme.surfaceContainerLow,
-          shape: RoundedRectangleBorder(
-            side: BorderSide(
-              color: selected ? c.accent : scheme.outline,
-              width: selected ? 1.5 : 1,
-            ),
-            borderRadius: BorderRadius.circular(Dt.rLg),
-          ),
+          color: selected
+              ? c.selectedBg
+              : flat
+              ? Colors.transparent
+              : scheme.surfaceContainerLow,
+          shape: flat
+              ? const RoundedRectangleBorder()
+              : RoundedRectangleBorder(
+                  side: BorderSide(
+                    color: selected ? c.accent : scheme.outline,
+                    width: selected ? 1.5 : 1,
+                  ),
+                  borderRadius: BorderRadius.circular(Dt.rLg),
+                ),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             onTap: onTap,

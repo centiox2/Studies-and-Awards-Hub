@@ -132,6 +132,11 @@ class ClarityCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.clarity;
     final radius = BorderRadius.circular(Dt.rMd);
+    // A cell of a grouped grid (phones): the group draws the card.
+    if (KpiGroupCell.of(context)) {
+      final body = Padding(padding: padding, child: child);
+      return onTap == null ? body : InkWell(onTap: onTap, child: body);
+    }
     if (onTap != null) {
       return _TapCard(
         color: color ?? c.surface,
@@ -310,7 +315,7 @@ class KpiCard extends StatelessWidget {
             const SizedBox(height: 6),
             Text(
               caption!,
-              maxLines: 3,
+              maxLines: phone ? 2 : 3,
               overflow: TextOverflow.ellipsis,
               style: theme.textTheme.labelSmall?.copyWith(
                 color: switch (tone) {
@@ -341,10 +346,17 @@ class KpiGrid extends ConsumerStatefulWidget {
     this.orderKey,
     this.columns,
     this.ids,
+    this.groupOnPhone,
   });
 
   final List<Widget> children;
   final double minWidth;
+
+  /// Phones: the cards as cells of one card, with hairlines between them
+  /// (not many boxes with gaps). On by itself when every card is a
+  /// [KpiCard]; cards of another kind say so here and draw themselves
+  /// flat inside a group ([KpiGroupCell.of]).
+  final bool? groupOnPhone;
   final String? orderKey;
 
   /// A fixed number per row, even when there are fewer cards (else as
@@ -468,6 +480,54 @@ class _KpiGridState extends ConsumerState<KpiGrid> {
           );
         }
 
+        final grouped =
+            cols == 2 &&
+            MediaQuery.sizeOf(context).width < 600 &&
+            (widget.groupOnPhone ?? widget.children.every((w) => w is KpiCard));
+        if (grouped) {
+          final line = BorderSide(color: c.border);
+          final cells = <Widget>[];
+          for (var i = 0; i < n; i += 2) {
+            final row = order.sublist(i, (i + 2).clamp(0, n));
+            final top = i == 0 ? BorderSide.none : line;
+            cells.add(
+              IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (final (j, id) in row.indexed)
+                      Expanded(
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            border: Border(
+                              top: top,
+                              left: j == 0 ? BorderSide.none : line,
+                            ),
+                          ),
+                          child: cell(id, box.maxWidth / row.length),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            );
+          }
+          return Container(
+            key: const ValueKey('kpi-group'),
+            clipBehavior: Clip.antiAlias,
+            decoration: BoxDecoration(
+              color: c.surface,
+              border: Border.all(color: c.border),
+              borderRadius: BorderRadius.circular(Dt.rMd),
+            ),
+            child: KpiGroupCell(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: cells,
+              ),
+            ),
+          );
+        }
         final rows = <Widget>[];
         for (var i = 0; i < n; i += cols) {
           final row = order.sublist(i, (i + cols).clamp(0, n));
@@ -503,6 +563,18 @@ class _KpiGridState extends ConsumerState<KpiGrid> {
       },
     );
   }
+}
+
+/// Inside a grouped [KpiGrid] (phones): a card draws itself flat, the
+/// group being its card.
+class KpiGroupCell extends InheritedWidget {
+  const KpiGroupCell({super.key, required super.child});
+
+  static bool of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<KpiGroupCell>() != null;
+
+  @override
+  bool updateShouldNotify(KpiGroupCell oldWidget) => false;
 }
 
 /// Main content left (2fr), supporting cards right (1fr) when there's room
