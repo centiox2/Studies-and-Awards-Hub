@@ -298,6 +298,10 @@ class _DailyReportsScreenState extends ConsumerState<DailyReportsScreen> {
             context,
             meta: meta,
             assign: true,
+            // On Team: for the person being looked at, if one is picked.
+            assignTo: tab == _Tab.team
+                ? ref.read(_teamFiltersProvider).userId
+                : null,
           );
           if (saved == null || !context.mounted) return;
           _snack(

@@ -599,7 +599,8 @@ class _ApplicationsScreenState extends ConsumerState<ApplicationsScreen> {
       tabs: [
         (_View.quick, 'Quick view'),
         (_View.list, 'All applications'),
-        if (!phone) (_View.table, 'Table'),
+        // Not on phones (the same test as [_view]).
+        if (MediaQuery.sizeOf(context).width >= 600) (_View.table, 'Table'),
       ],
       selected: _view,
       onChanged: (v) => setState(() => _view = v),
