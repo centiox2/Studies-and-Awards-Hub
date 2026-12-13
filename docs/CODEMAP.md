@@ -951,6 +951,7 @@ suites: `test/cloud_sync_test.dart` (a fake online database in memory,
 | --- | --- |
 | [ai_summary_test.dart](../test/ai_summary_test.dart) | Tests: report failures show safe actionable server messages; ${role.name}: AI summary requires explicit grant; service sends only configuration fields and keeps blank key optional |
 | [airtable_sync_test.dart](../test/airtable_sync_test.dart) | Tests: reads the online status and results; plain messages for sync problems; Sync now and the status go to the online functions |
+| [airtable_timeout_guard_test.dart](../test/airtable_timeout_guard_test.dart) | Sync now reads Airtable page by page and needs more than the database's 3-second limit for app requests; 20270102090000 gave it 80 seconds with ALTER FUNCTION. |
 | [app_diagnostic_log_test.dart](../test/app_diagnostic_log_test.dart) | Tests: keeps recent events and errors and preserves safe request metadata; a type mismatch keeps its types, where it happened and its ; an error inside Flutter names what it was notifying and where |
 | [app_select_test.dart](../test/app_select_test.dart) | Choices open the app's own menu (as on every other menu), not Flutter's older dropdown list. |
 | [app_smoke_test.dart](../test/app_smoke_test.dart) | Tests: dashboard shows week stats and staff count on first launch; wide overview retains only requested areas without clipping; Refresh reloads data added since the screen was opened |
