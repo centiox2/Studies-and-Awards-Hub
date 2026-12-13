@@ -138,10 +138,19 @@ class VisaController extends ChangeNotifier {
       if (seq != _seq) return;
       update(() {
         folderState = VisaFolderState.failed;
-        folderNote = describeDriveError(e);
+        folderNote = e is CloudException && e.code == 'no_access'
+            ? _onlyTheirPeople
+            : describeDriveError(e);
       });
     }
   }
+
+  /// A client's Drive folder is attached by a manager, a director, someone
+  /// who sees every client, or the client's own contact (as in Student
+  /// tracker), so this isn't something trying again would fix.
+  static const _onlyTheirPeople =
+      'Only a manager or this client’s contact can attach their Drive '
+      'folder. Ask one of them to assign this visa task.';
 
   /// Uses the folder at [link] (a pasted Drive link or id).
   Future<bool> useLink(WidgetRef ref, String link) async {
@@ -169,6 +178,7 @@ class VisaController extends ChangeNotifier {
           'not_allowed' =>
             'That folder isn’t inside the clients folder in Drive.',
           'bad_request' => 'That isn’t a link to a Drive folder.',
+          'no_access' => _onlyTheirPeople,
           _ => describeDriveError(e),
         };
       });
