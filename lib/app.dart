@@ -1897,6 +1897,9 @@ class _PhoneHeader extends ConsumerWidget {
               title,
               key: const ValueKey('phone-title'),
               maxLines: 2,
+              // Already large: past ×1.3 it splits words on a phone.
+              textScaler: MediaQuery.textScalerOf(context)
+                  .clamp(maxScaleFactor: 1.3),
               overflow: TextOverflow.ellipsis,
               style: theme.textTheme.headlineMedium?.copyWith(
                 fontSize: 30,

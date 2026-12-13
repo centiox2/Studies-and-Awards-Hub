@@ -144,6 +144,10 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
         letterSpacing: -0.3,
       );
 
+  /// Already large: past ×1.4 it splits words on a phone.
+  TextScaler _titleScale(BuildContext context) =>
+      MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.4);
+
   /// The title is shown as text with a pencil; pressing the pencil makes
   /// it a field (until it loses focus).
   late bool _editingTitle = _task.description.trim().isEmpty;
@@ -1297,41 +1301,44 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
           ),
         const SizedBox(height: 18),
         if (r.editContent && _editingTitle)
-          TextField(
-            key: const ValueKey('detail-title'),
-            controller: _title,
-            focusNode: _titleFocus,
-            autofocus: _task.description.trim().isNotEmpty,
-            enabled: !_busy,
-            maxLength: 300,
-            minLines: 1,
-            maxLines: 3,
-            textCapitalization: TextCapitalization.sentences,
-            spellCheckConfiguration: AppSpellCheck.configuration,
-            contextMenuBuilder: spellCheckMenu,
-            onSubmitted: (_) => _titleFocus.unfocus(),
-            style: _titleStyle(theme),
-            decoration: InputDecoration(
-              counterText: '',
-              hintText: 'Task title',
-              filled: true,
-              fillColor: c.surface,
-              isDense: true,
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: 10,
-                vertical: 8,
-              ),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(Dt.rMd),
-                borderSide: BorderSide(color: c.border),
-              ),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(Dt.rMd),
-                borderSide: BorderSide(color: c.border),
-              ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(Dt.rMd),
-                borderSide: BorderSide(color: c.text, width: 1.4),
+          MediaQuery.withClampedTextScaling(
+            maxScaleFactor: 1.4,
+            child: TextField(
+              key: const ValueKey('detail-title'),
+              controller: _title,
+              focusNode: _titleFocus,
+              autofocus: _task.description.trim().isNotEmpty,
+              enabled: !_busy,
+              maxLength: 300,
+              minLines: 1,
+              maxLines: 3,
+              textCapitalization: TextCapitalization.sentences,
+              spellCheckConfiguration: AppSpellCheck.configuration,
+              contextMenuBuilder: spellCheckMenu,
+              onSubmitted: (_) => _titleFocus.unfocus(),
+              style: _titleStyle(theme),
+              decoration: InputDecoration(
+                counterText: '',
+                hintText: 'Task title',
+                filled: true,
+                fillColor: c.surface,
+                isDense: true,
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 8,
+                ),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(Dt.rMd),
+                  borderSide: BorderSide(color: c.border),
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(Dt.rMd),
+                  borderSide: BorderSide(color: c.border),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(Dt.rMd),
+                  borderSide: BorderSide(color: c.text, width: 1.4),
+                ),
               ),
             ),
           )
@@ -1344,6 +1351,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
                   r.editContent ? _title.text.trim() : t.description,
                   key: const ValueKey('detail-title-text'),
                   style: _titleStyle(theme),
+                  textScaler: _titleScale(context),
                 ),
               ),
               if (r.editContent) ...[
