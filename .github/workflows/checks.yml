@@ -12,13 +12,46 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
-# Checks only read the code.
+# Checks only read the code (and, on main, the earlier Checks runs).
 permissions:
   contents: read
 
 jobs:
+  # A release moves main to a commit that already passed every check on
+  # the work branch, so repeating them on main finds nothing new. Any other
+  # push to main (one that never passed here) still runs everything.
+  gate:
+    name: Already checked?
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+    outputs:
+      run: ${{ steps.find.outputs.run }}
+    steps:
+      - id: find
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+          EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          WORKFLOW: ${{ github.workflow }}
+        run: |
+          run=true
+          if [ "$EVENT" = push ] && [ "$REF" = refs/heads/main ]; then
+            passed=$(gh api "repos/$REPO/actions/runs?head_sha=$SHA&status=success&event=push" \
+              --jq "[.workflow_runs[] | select(.name == env.WORKFLOW and .head_branch != \"main\")] | length")
+            if [ "${passed:-0}" -gt 0 ]; then
+              run=false
+              echo "Commit $SHA already passed the Checks on another branch; not repeating them." >> "$GITHUB_STEP_SUMMARY"
+            fi
+          fi
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+
   flutter:
     name: Flutter format and analyze
+    needs: gate
+    if: needs.gate.outputs.run == 'true'
     runs-on: ubuntu-latest
     steps:
       # Actions are pinned to a commit (the tag in the comment).
@@ -48,6 +81,8 @@ jobs:
   # The tests, split over four machines at once.
   tests:
     name: Flutter tests ${{ matrix.shard }}/4
+    needs: gate
+    if: needs.gate.outputs.run == 'true'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -72,6 +107,8 @@ jobs:
 
   supabase:
     name: Edge function and SQL tests
+    needs: gate
+    if: needs.gate.outputs.run == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1

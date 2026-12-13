@@ -59,8 +59,8 @@ jobs:
       - name: Get packages
         run: flutter pub get
 
-      - name: Run tests
-        run: flutter test
+      # No tests here: the Checks workflow ran every test on this exact
+      # commit before main was moved to it.
 
       - name: Check Supabase secrets
         env:
