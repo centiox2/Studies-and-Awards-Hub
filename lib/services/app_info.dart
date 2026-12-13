@@ -7,7 +7,7 @@ import 'package:flutter/foundation.dart'
 /// pubspec.yaml (a test checks), so Settings, the "What's new" window and
 /// the installers all say the same.
 abstract final class AppInfo {
-  static const version = '3.19.0';
+  static const version = '3.20.0';
 
   /// Show "What's new" after an update (the real app only; tests leave it
   /// off so it never covers the screen under test).
@@ -39,6 +39,14 @@ abstract final class AppInfo {
 
   /// Newest first.
   static const releases = <Release>[
+    Release('3.20.0', 'December 2026', [
+      'Phones have a new look: each page opens with its name in large type, which tucks into the top bar as you scroll; search, the bell and your account (initials, top right) are always there.',
+      'Your account is a sheet from the bottom: your record, Settings, password, sessions, text size, light or dark, and sign out.',
+      'On a phone, records and forms (a client, a student, a task, Assign a task and more) open as a full page with a back arrow, instead of a box in the middle.',
+      'Tasks on a phone: New task is the round gold button in the corner (Assign a task on Team), and Select several and Wrap up my day are under ⋯.',
+      'Student tracker on a phone: filters and the page’s tools (Workload, Check data, Select, Download Excel) sit beside search.',
+      'Counts on Student tracker, Applications, Reports and Revenue are one tidy card on a phone, and the bottom bar marks the open page with a soft pill.',
+    ]),
     Release('3.19.0', 'December 2026', [
       'Security: Google Drive folders open only for the clients you look after (managers see all), and program files (like .exe or macro documents) can’t be attached or opened from the app.',
       'Security: too many wrong passwords from one network pauses sign-in there for 15 minutes.',
