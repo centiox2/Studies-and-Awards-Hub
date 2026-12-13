@@ -127,6 +127,7 @@ Plain data classes and the rules on them (no Flutter UI).
 | [task_rights.dart](../lib/models/task_rights.dart) | Who may do what on a task, one rule each, as agreed: \| Can they… \| Assigner \| Reviewer \| Doer \| Own task \| Helper \| \|-------------------------\|-----------------\|----------\|---------------\|-------------------\|--------\| \|… | TaskRole, TaskRights |
 | [text_clip.dart](../lib/models/text_clip.dart) | [text] cut to at most [max] UTF-16 units, never splitting an emoji or other character stored as a surrogate pair (that would leave a broken half behind). | clipText() |
 | [user_role.dart](../lib/models/user_role.dart) | Who is using the app, chosen on the profile screen at launch. | UserRole |
+| [visa.dart](../lib/models/visa.dart) | What makes a task a visa task (Assign a task › Visa): the client, the visa, and the client's Google Drive folder that the checklist's documents are looked for in. | TaskVisa, VisaItem, VisaList, parseMatchWords(), defaultMatchWords() |
 
 ### `lib/repositories/`
 
@@ -186,7 +187,7 @@ Reading and writing the device database.
 | File | What it is | Declares |
 | --- | --- | --- |
 | [bulk_bar.dart](../lib/screens/daily_reports/bulk_bar.dart) | The bar over the board while choosing cards: how many are chosen, what can be done with them, and Done. Esc leaves it too. | BulkAction, BulkBar, pickPerson() |
-| [checklist.dart](../lib/screens/daily_reports/checklist.dart) | A task's checklist: a progress line, each item with its box (tap the text to change it, drag the handle to move it, × to remove it), and a field to add the next. Every change goes to [onChanged] at once. | ChecklistEditor |
+| [checklist.dart](../lib/screens/daily_reports/checklist.dart) | A task's checklist: a progress line, each item with its box (tap the text to change it, drag the handle to move it, × to remove it), and a field to add the next. Every change goes to [onChanged] at once. | ChecklistEditor, showMatchWordsDialog() |
 | [checklist_links.dart](../lib/screens/daily_reports/checklist_links.dart) | What a checklist needs to link students and payments to its steps. | ChecklistLinks, checklistLinks() |
 | [daily_reports_screen.dart](../lib/screens/daily_reports/daily_reports_screen.dart) | Daily reports, as tasks on boards. - My board: add work; your tasks in To do, In review and Approved. Drag a card onto In review to send it (or Wrap up my day), back to take it back. | DailyReportsScreen |
 | [file_preview.dart](../lib/screens/daily_reports/file_preview.dart) | What a file can be looked at as, inside the app. | PreviewKind, previewKindOf(), showFilePreview() |
@@ -204,6 +205,8 @@ Reading and writing the device database.
 | [task_detail.dart](../lib/screens/daily_reports/task_detail.dart) | A task in full: what it is, its steps, files and conversation, and on the right its status, due day, urgency, who it's for and who reviews it. | showReportDetails() |
 | [task_files.dart](../lib/screens/daily_reports/task_files.dart) | A task's files: each with its size, who added it and when; Open hands it to the app the computer uses for that kind of file (a phone or the browser saves a copy instead). Attach adds files (10 MB each); | TaskFiles |
 | [team_people.dart](../lib/screens/daily_reports/team_people.dart) | Team › People: who has reported today, how yesterday went, what's waiting for you, and each person's week. | previousWorkday(), TeamPeople |
+| [visa_assign.dart](../lib/screens/daily_reports/visa_assign.dart) | Where finding the client's Drive folder got to. | visaListsProvider, VisaClient, VisaFolderState, VisaController, visaCountryName(), countryOfDepartment(), VisaFields |
+| [visa_panel.dart](../lib/screens/daily_reports/visa_panel.dart) | A visa task's client, visa and Drive folder, in its panel: open the folder, see when Drive was last checked, check it now, and (whoever gave it) choose another folder. | VisaPanel |
 | [week_summary.dart](../lib/screens/daily_reports/week_summary.dart) | The week for managers: for everyone they oversee, what was given, sent (and how much by its due time), approved and returned that week, and what's open, waiting, blocked and late now. Totals on top; | WeekSummaryPanel |
 | [week_view.dart](../lib/screens/daily_reports/week_view.dart) | Your week: what's not scheduled, then Monday to Friday, with today outlined; a card dragged to another day is due that day. | mondayOf(), clockText(), WeekState, weekDayOf(), WeekView, WeekCard, TodayReportBar, PhoneWeek |
 | [wrap_up.dart](../lib/screens/daily_reports/wrap_up.dart) | "Wrap up my day": your open tasks with tick boxes (what you were doing is ticked already) and counts if your department records them; submits every ticked one together. Returns what was submitted. | showWrapUp() |
@@ -367,7 +370,7 @@ Work that isn't UI: online calls, sync, notifications, logs, exports.
 | [desktop_toast_io.dart](../lib/services/desktop_toast_io.dart) | Windows: notifications in the corner of the screen (and the Action Centre). Null elsewhere, or when Windows refuses them. |  |
 | [desktop_toast_stub.dart](../lib/services/desktop_toast_stub.dart) | Browsers: no desktop notifications. |  |
 | [diagnostic_trail.dart](../lib/services/diagnostic_trail.dart) | What someone did just before a problem, kept in the diagnostic log: | DiagnosticTrail, DiagnosticRouteObserver |
-| [drive_service.dart](../lib/services/drive_service.dart) | The office Google Drive, through the google-drive server function. The server holds Google's keys and checks each person's sign-in. | DriveStatus, DriveItem, DriveFolder, StudentDrive, DriveService, driveProvider, driveStatusProvider, describeDriveError() |
+| [drive_service.dart](../lib/services/drive_service.dart) | The office Google Drive, through the google-drive server function. The server holds Google's keys and checks each person's sign-in. | DriveStatus, DriveItem, DriveFolder, StudentDrive, DriveService, VisaFolder, driveProvider, driveStatusProvider, describeDriveError() |
 | [edit_queue.dart](../lib/services/edit_queue.dart) | A small change made while offline, kept on this device and sent when the connection is back. Bigger things (a whole task) have their own queue ([reportOutboxProvider]); | EditArea, QueuedEdit, editsSentProvider, EditsSentNotifier, editQueueProvider, EditQueueNotifier, EditWaiting, withQueuedEdits() |
 | [error_reporter.dart](../lib/services/error_reporter.dart) | Catches unexpected errors anywhere in the app and sends them online (Settings › Problems), so they're seen before anyone has to report them. The same error isn't sent twice in a session, and at most 20 a session. | ErrorReporter |
 | [excel_import.dart](../lib/services/excel_import.dart) | Thrown when the file can't be read as a workbook at all. | ImportEntry, ImportDay, ExcelImport, ExcelImportException, parseExcelImport(), ImportTarget, MatchStaff, AddFormerStaff, SkipName, suggestTarget(), ImportOutcome, applyExcelImport() |
@@ -529,12 +532,16 @@ first (`p_token`) and checks access with `private.` helpers.
 | `audit_list` | [20261112090000_sessions_audit_errors.sql](../supabase/migrations/20261112090000_sessions_audit_errors.sql) |  | [account_services.dart](../lib/services/account_services.dart) |
 | `drive_account_get` | [20261231130000_google_drive.sql](../supabase/migrations/20261231130000_google_drive.sql) |  |  |
 | `drive_account_save` | [20261231130000_google_drive.sql](../supabase/migrations/20261231130000_google_drive.sql) |  |  |
+| `drive_job_ok` | [20270101090000_visa_tasks.sql](../supabase/migrations/20270101090000_visa_tasks.sql) |  |  |
 | `drive_state_new` | [20261231130000_google_drive.sql](../supabase/migrations/20261231130000_google_drive.sql) |  |  |
 | `drive_state_take` | [20261231130000_google_drive.sql](../supabase/migrations/20261231130000_google_drive.sql) |  |  |
 | `drive_student` | [20261231130000_google_drive.sql](../supabase/migrations/20261231130000_google_drive.sql) |  |  |
 | `drive_student_link` | [20261231130000_google_drive.sql](../supabase/migrations/20261231130000_google_drive.sql) |  |  |
 | `drive_task_file_add` | [20261231130000_google_drive.sql](../supabase/migrations/20261231130000_google_drive.sql) |  |  |
 | `drive_task_students` | [20261231130000_google_drive.sql](../supabase/migrations/20261231130000_google_drive.sql) |  |  |
+| `drive_visa_apply` | [20270101090000_visa_tasks.sql](../supabase/migrations/20270101090000_visa_tasks.sql) |  |  |
+| `drive_visa_due` | [20270101090000_visa_tasks.sql](../supabase/migrations/20270101090000_visa_tasks.sql) |  |  |
+| `drive_visa_task` | [20270101090000_visa_tasks.sql](../supabase/migrations/20270101090000_visa_tasks.sql) |  |  |
 | `drive_who` | [20261231130000_google_drive.sql](../supabase/migrations/20261231130000_google_drive.sql) |  |  |
 | `error_clear` | [20261118073655_error_clear_filter.sql](../supabase/migrations/20261118073655_error_clear_filter.sql) |  | [account_services.dart](../lib/services/account_services.dart) |
 | `error_list` | [20261112090000_sessions_audit_errors.sql](../supabase/migrations/20261112090000_sessions_audit_errors.sql) |  | [account_services.dart](../lib/services/account_services.dart) |
@@ -554,7 +561,7 @@ first (`p_token`) and checks access with `private.` helpers.
 | `report_ask_take_back` | [20261230090000_tasks_reviewers_takeback.sql](../supabase/migrations/20261230090000_tasks_reviewers_takeback.sql) |  | [daily_reports_service.dart](../lib/services/daily_reports_service.dart) |
 | `report_ask_time` | [20261223090000_daily_reports_roles.sql](../supabase/migrations/20261223090000_daily_reports_roles.sql) |  | [daily_reports_service.dart](../lib/services/daily_reports_service.dart) |
 | `report_badge` | [20261115090000_daily_tasks.sql](../supabase/migrations/20261115090000_daily_tasks.sql) |  | [app_diagnostic_log.dart](../lib/services/app_diagnostic_log.dart), [daily_reports_service.dart](../lib/services/daily_reports_service.dart) |
-| `report_checklist` | [20261223090000_daily_reports_roles.sql](../supabase/migrations/20261223090000_daily_reports_roles.sql) | [20261226090000_daily_reports_fixes.sql](../supabase/migrations/20261226090000_daily_reports_fixes.sql), [20261230090000_tasks_reviewers_takeback.sql](../supabase/migrations/20261230090000_tasks_reviewers_takeback.sql) | [daily_reports_service.dart](../lib/services/daily_reports_service.dart), [edit_queue.dart](../lib/services/edit_queue.dart) |
+| `report_checklist` | [20261223090000_daily_reports_roles.sql](../supabase/migrations/20261223090000_daily_reports_roles.sql) | [20261226090000_daily_reports_fixes.sql](../supabase/migrations/20261226090000_daily_reports_fixes.sql), [20261230090000_tasks_reviewers_takeback.sql](../supabase/migrations/20261230090000_tasks_reviewers_takeback.sql), [20270101090000_visa_tasks.sql](../supabase/migrations/20270101090000_visa_tasks.sql) | [daily_reports_service.dart](../lib/services/daily_reports_service.dart), [edit_queue.dart](../lib/services/edit_queue.dart) |
 | `report_collaborators_set` | [20261226090000_daily_reports_fixes.sql](../supabase/migrations/20261226090000_daily_reports_fixes.sql) |  | [daily_reports_service.dart](../lib/services/daily_reports_service.dart) |
 | `report_comment_add` | [20261207150000_repeat_and_mentions.sql](../supabase/migrations/20261207150000_repeat_and_mentions.sql) | [20261226090000_daily_reports_fixes.sql](../supabase/migrations/20261226090000_daily_reports_fixes.sql) | [task_detail.dart](../lib/screens/daily_reports/task_detail.dart), [daily_reports_service.dart](../lib/services/daily_reports_service.dart), [edit_queue.dart](../lib/services/edit_queue.dart) |
 | `report_comment_delete` | [20261115090000_daily_tasks.sql](../supabase/migrations/20261115090000_daily_tasks.sql) |  | [daily_reports_service.dart](../lib/services/daily_reports_service.dart) |
@@ -577,7 +584,7 @@ first (`p_token`) and checks access with `private.` helpers.
 | `report_remind` | [20261215090000_daily_reports_rules.sql](../supabase/migrations/20261215090000_daily_reports_rules.sql) |  | [daily_reports_service.dart](../lib/services/daily_reports_service.dart) |
 | `report_reorder` | [20261219090000_tasks_checklists_waiting.sql](../supabase/migrations/20261219090000_tasks_checklists_waiting.sql) |  | [daily_reports_service.dart](../lib/services/daily_reports_service.dart) |
 | `report_review` | [20261117090000_returned_not_counted.sql](../supabase/migrations/20261117090000_returned_not_counted.sql) | [20261231100000_review_note_mentions.sql](../supabase/migrations/20261231100000_review_note_mentions.sql) | [daily_reports_service.dart](../lib/services/daily_reports_service.dart), [todo_model.dart](../lib/services/todo_model.dart) |
-| `report_save` | [20261223090000_daily_reports_roles.sql](../supabase/migrations/20261223090000_daily_reports_roles.sql) | [20261226090000_daily_reports_fixes.sql](../supabase/migrations/20261226090000_daily_reports_fixes.sql), [20261228090000_task_countries.sql](../supabase/migrations/20261228090000_task_countries.sql), [20261230090000_tasks_reviewers_takeback.sql](../supabase/migrations/20261230090000_tasks_reviewers_takeback.sql), [20261231090000_report_save_helpers_alias.sql](../supabase/migrations/20261231090000_report_save_helpers_alias.sql), [20261231120000_task_payments_and_step_links.sql](../supabase/migrations/20261231120000_task_payments_and_step_links.sql) | [daily_reports_service.dart](../lib/services/daily_reports_service.dart) |
+| `report_save` | [20261223090000_daily_reports_roles.sql](../supabase/migrations/20261223090000_daily_reports_roles.sql) | [20261226090000_daily_reports_fixes.sql](../supabase/migrations/20261226090000_daily_reports_fixes.sql), [20261228090000_task_countries.sql](../supabase/migrations/20261228090000_task_countries.sql), [20261230090000_tasks_reviewers_takeback.sql](../supabase/migrations/20261230090000_tasks_reviewers_takeback.sql), [20261231090000_report_save_helpers_alias.sql](../supabase/migrations/20261231090000_report_save_helpers_alias.sql), [20261231120000_task_payments_and_step_links.sql](../supabase/migrations/20261231120000_task_payments_and_step_links.sql), [20270101090000_visa_tasks.sql](../supabase/migrations/20270101090000_visa_tasks.sql) | [daily_reports_service.dart](../lib/services/daily_reports_service.dart) |
 | `report_snooze` | [20261219090000_tasks_checklists_waiting.sql](../supabase/migrations/20261219090000_tasks_checklists_waiting.sql) | [20261226090000_daily_reports_fixes.sql](../supabase/migrations/20261226090000_daily_reports_fixes.sql) | [daily_reports_service.dart](../lib/services/daily_reports_service.dart), [edit_queue.dart](../lib/services/edit_queue.dart) |
 | `report_start` | [20261115090000_daily_tasks.sql](../supabase/migrations/20261115090000_daily_tasks.sql) | [20261226090000_daily_reports_fixes.sql](../supabase/migrations/20261226090000_daily_reports_fixes.sql) | [daily_reports_service.dart](../lib/services/daily_reports_service.dart) |
 | `report_summary` | [20261215090000_daily_reports_rules.sql](../supabase/migrations/20261215090000_daily_reports_rules.sql) |  | [daily_reports_service.dart](../lib/services/daily_reports_service.dart) |
@@ -618,6 +625,9 @@ first (`p_token`) and checks access with `private.` helpers.
 | `user_setup` | [20261109090000_user_accounts.sql](../supabase/migrations/20261109090000_user_accounts.sql) |  | [supabase_cloud_api.dart](../lib/services/cloud/supabase_cloud_api.dart) |
 | `user_sign_out_sessions` | [20261121090000_review2_auth.sql](../supabase/migrations/20261121090000_review2_auth.sql) |  | [account_services.dart](../lib/services/account_services.dart) |
 | `users_status` | [20261109090000_user_accounts.sql](../supabase/migrations/20261109090000_user_accounts.sql) |  | [app_diagnostic_log.dart](../lib/services/app_diagnostic_log.dart), [supabase_cloud_api.dart](../lib/services/cloud/supabase_cloud_api.dart) |
+| `visa_list_delete` | [20270101090000_visa_tasks.sql](../supabase/migrations/20270101090000_visa_tasks.sql) |  | [daily_reports_service.dart](../lib/services/daily_reports_service.dart) |
+| `visa_list_save` | [20270101090000_visa_tasks.sql](../supabase/migrations/20270101090000_visa_tasks.sql) |  | [daily_reports_service.dart](../lib/services/daily_reports_service.dart) |
+| `visa_lists` | [20270101090000_visa_tasks.sql](../supabase/migrations/20270101090000_visa_tasks.sql) |  | [daily_reports_service.dart](../lib/services/daily_reports_service.dart) |
 
 ### Private helpers (`private.` schema, not callable by apps)
 
@@ -667,15 +677,19 @@ first (`p_token`) and checks access with `private.` helpers.
 | `check_steps` | [20261223090000_daily_reports_roles.sql](../supabase/migrations/20261223090000_daily_reports_roles.sql) |  |
 | `check_token` | [20261104090000_profiles.sql](../supabase/migrations/20261104090000_profiles.sql) |  |
 | `clean_cards` | [20261227090000_account_roles.sql](../supabase/migrations/20261227090000_account_roles.sql) |  |
-| `clean_checklist` | [20261231120000_task_payments_and_step_links.sql](../supabase/migrations/20261231120000_task_payments_and_step_links.sql) |  |
+| `clean_checklist` | [20270101090000_visa_tasks.sql](../supabase/migrations/20270101090000_visa_tasks.sql) |  |
 | `clean_countries` | [20261228090000_task_countries.sql](../supabase/migrations/20261228090000_task_countries.sql) |  |
+| `clean_match` | [20270101090000_visa_tasks.sql](../supabase/migrations/20270101090000_visa_tasks.sql) |  |
 | `clean_outputs` | [20261109140000_review_fixes.sql](../supabase/migrations/20261109140000_review_fixes.sql) |  |
 | `clean_pages` | [20261227090000_account_roles.sql](../supabase/migrations/20261227090000_account_roles.sql) |  |
 | `clean_username` | [20261109090000_user_accounts.sql](../supabase/migrations/20261109090000_user_accounts.sql) |  |
+| `clean_visa` | [20270101090000_visa_tasks.sql](../supabase/migrations/20270101090000_visa_tasks.sql) |  |
+| `clean_visa_items` | [20270101090000_visa_tasks.sql](../supabase/migrations/20270101090000_visa_tasks.sql) |  |
 | `default_reviewer` | [20261223090000_daily_reports_roles.sql](../supabase/migrations/20261223090000_daily_reports_roles.sql) |  |
 | `delete_rows` | [schema.sql](../supabase/schema.sql) |  |
 | `digest_line` | [20261225090000_notification_settings.sql](../supabase/migrations/20261225090000_notification_settings.sql) | [20261230090000_tasks_reviewers_takeback.sql](../supabase/migrations/20261230090000_tasks_reviewers_takeback.sql) |
 | `digest_run` | [20261225090000_notification_settings.sql](../supabase/migrations/20261225090000_notification_settings.sql) |  |
+| `drive_visa_dispatch` | [20270101090000_visa_tasks.sql](../supabase/migrations/20270101090000_visa_tasks.sql) |  |
 | `due_alerts` | [20261219090000_tasks_checklists_waiting.sql](../supabase/migrations/20261219090000_tasks_checklists_waiting.sql) |  |
 | `due_at` | [20261218090000_daily_reports_due_pins.sql](../supabase/migrations/20261218090000_daily_reports_due_pins.sql) |  |
 | `due_text` | [20261226090000_daily_reports_fixes.sql](../supabase/migrations/20261226090000_daily_reports_fixes.sql) |  |
@@ -683,6 +697,7 @@ first (`p_token`) and checks access with `private.` helpers.
 | `in_quiet_hours` | [20261225090000_notification_settings.sql](../supabase/migrations/20261225090000_notification_settings.sql) |  |
 | `is_helper` | [20261226090000_daily_reports_fixes.sql](../supabase/migrations/20261226090000_daily_reports_fixes.sql) |  |
 | `is_reviewer` | [20261230090000_tasks_reviewers_takeback.sql](../supabase/migrations/20261230090000_tasks_reviewers_takeback.sql) |  |
+| `keep_step_meta` | [20270101090000_visa_tasks.sql](../supabase/migrations/20270101090000_visa_tasks.sql) |  |
 | `kenya_now_text` | [20261110120000_airtable_sync.sql](../supabase/migrations/20261110120000_airtable_sync.sql) |  |
 | `known_user` | [20261120090000_review_fixes.sql](../supabase/migrations/20261120090000_review_fixes.sql) |  |
 | `make_reminders` | [20261218090000_daily_reports_due_pins.sql](../supabase/migrations/20261218090000_daily_reports_due_pins.sql) |  |
@@ -741,6 +756,9 @@ first (`p_token`) and checks access with `private.` helpers.
 | `token_user_any` | [20261120090000_review_fixes.sql](../supabase/migrations/20261120090000_review_fixes.sql) |  |
 | `upsert_rows` | [20261125064349_security_audit_hardening.sql](../supabase/migrations/20261125064349_security_audit_hardening.sql) |  |
 | `user_json` | [20261231110000_staff_transactions_links.sql](../supabase/migrations/20261231110000_staff_transactions_links.sql) |  |
+| `visa_found` | [20270101090000_visa_tasks.sql](../supabase/migrations/20270101090000_visa_tasks.sql) |  |
+| `visa_list_json` | [20270101090000_visa_tasks.sql](../supabase/migrations/20270101090000_visa_tasks.sql) |  |
+| `visa_words` | [20270101090000_visa_tasks.sql](../supabase/migrations/20270101090000_visa_tasks.sql) |  |
 
 ### Tables
 
@@ -783,6 +801,7 @@ first (`p_token`) and checks access with `private.` helpers.
 | `private.student_stage_days` | [20261210090000_student_stage_history.sql](../supabase/migrations/20261210090000_student_stage_history.sql) |
 | `private.student_state` | [20261206150000_student_tracker.sql](../supabase/migrations/20261206150000_student_tracker.sql) |
 | `private.students` | [20261206150000_student_tracker.sql](../supabase/migrations/20261206150000_student_tracker.sql) |
+| `private.visa_lists` | [20270101090000_visa_tasks.sql](../supabase/migrations/20270101090000_visa_tasks.sql) |
 | `public.activity_changes` | [schema.sql](../supabase/schema.sql) |
 | `public.activity_collaborators` | [20261226090000_daily_reports_fixes.sql](../supabase/migrations/20261226090000_daily_reports_fixes.sql) |
 | `public.activity_reports` | [schema.sql](../supabase/schema.sql) |
@@ -896,6 +915,7 @@ first (`p_token`) and checks access with `private.` helpers.
 - [20261231110000_staff_transactions_links.sql](../supabase/migrations/20261231110000_staff_transactions_links.sql): Staff the admin allows can see Revenue › All transactions (read only), and transactions can be linked to tasks, both ways. * private.app_users.sees_transactions:
 - [20261231120000_task_payments_and_step_links.sql](../supabase/migrations/20261231120000_task_payments_and_step_links.sql): Payments chosen while adding or assigning a task, and students and payments on checklist steps. * report_save: a new task's "payment_ids" are linked to it as it is saved (people who see all transactions only;
 - [20261231130000_google_drive.sql](../supabase/migrations/20261231130000_google_drive.sql): Google Drive: the office's one Google account, connected once by an admin. The google-drive edge function talks to Drive; the app never sees Google's keys. Everything here is for that function only (service role):
+- [20270101090000_visa_tasks.sql](../supabase/migrations/20270101090000_visa_tasks.sql): Visa tasks: "Assign a task › Visa". A visa task is an ordinary task with a client (a Student tracker record), the visa it's for and the client's Google Drive folder, and a checklist of what to look for in that folder.
 
 ## Edge functions (`supabase/functions/`)
 
@@ -1006,6 +1026,7 @@ suites: `test/cloud_sync_test.dart` (a fake online database in memory,
 | [time_off_test.dart](../test/time_off_test.dart) | Data-layer tests for the time-off feature: marks hide numbers from every statistic but never delete them, and un-marking restores them. |
 | [todo_model_test.dart](../test/todo_model_test.dart) | Tests: typing a to-do; plain text stays as it is; a day and a time |
 | [todo_page_access_test.dart](../test/todo_page_access_test.dart) | Tests: without the To-do page the list stays on the device; with the To-do page (or every page) the list goes online |
+| [visa_tasks_test.dart](../test/visa_tasks_test.dart) | What students_read sends: three clients. |
 | [week_weekend_test.dart](../test/week_weekend_test.dart) | At the weekend My week shows the next week: work due before it (overdue, or due this weekend) is on its Monday, not lost. |
 
 ### `integration_test/`
