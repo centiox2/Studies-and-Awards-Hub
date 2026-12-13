@@ -2761,6 +2761,45 @@ void main() {
     container.dispose();
   });
 
+  testWidgets('accounts: no internet — wrong passwords lock, then need '
+      'internet', (tester) async {
+    cloud.addUser('gray', 'gray-pw1', role: UserRole.adminTeam);
+    var container = await pumpAccounts(tester, boss);
+    await signIn(tester, 'gray', 'gray-pw1');
+    container.dispose();
+
+    cloud.offline = true;
+    await tester.pumpWidget(const SizedBox());
+    container = await pumpAccounts(tester, boss);
+    for (var i = 0; i < AuthRepository.offlineTries; i++) {
+      await signIn(tester, 'gray', 'wrong-pass-$i');
+    }
+    // The right password waits too.
+    await signIn(tester, 'gray', 'gray-pw1');
+    expect(find.textContaining('Try again in 15 minutes'), findsOneWidget);
+    expect(container.read(currentUserProvider), isNull);
+
+    // Ten wrong in all: this device needs internet for gray.
+    boss.raw.execute('UPDATE user_signins SET offline_locked_until = NULL;');
+    for (var i = 0; i < AuthRepository.offlineTries; i++) {
+      await signIn(tester, 'gray', 'wrong-again-$i');
+    }
+    boss.raw.execute('UPDATE user_signins SET offline_locked_until = NULL;');
+    await signIn(tester, 'gray', 'gray-pw1');
+    expect(
+      find.textContaining('needs internet to sign you in'),
+      findsOneWidget,
+    );
+    expect(container.read(currentUserProvider), isNull);
+
+    // Online again: signing in works and the offline check is back.
+    cloud.offline = false;
+    await signIn(tester, 'gray', 'gray-pw1');
+    expect(container.read(currentUserProvider)?.username, 'gray');
+    expect(container.read(authRepositoryProvider).offlineBlock('gray'), isNull);
+    container.dispose();
+  });
+
   testWidgets('accounts: no internet — only a device signed in before', (
     tester,
   ) async {
