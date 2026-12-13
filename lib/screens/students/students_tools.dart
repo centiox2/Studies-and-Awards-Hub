@@ -46,6 +46,7 @@ Future<String?> showStudentWorkload(
   List<Student> students, {
   DateTime? today,
 }) => showAppDialog<String>(
+  page: true,
   context: context,
   builder: (_) => _WorkloadDialog(students: students, today: today),
 );
@@ -224,6 +225,7 @@ Future<void> showStudentDataCheck(
   StudentsData data, {
   required void Function(Student) onOpen,
 }) => showAppDialog<void>(
+  page: true,
   context: context,
   builder: (_) => _DataCheckDialog(data: data, onOpen: onOpen),
 );

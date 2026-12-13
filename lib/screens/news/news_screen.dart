@@ -674,6 +674,7 @@ class _SaveButton extends ConsumerWidget {
 /// link to read it in full there.
 Future<void> showNewsArticle(BuildContext context, NewsArticle article) =>
     showAppDialog<void>(
+      page: true,
       context: context,
       builder: (_) => _ArticleDialog(articleId: article.id, initial: article),
     );
@@ -910,6 +911,7 @@ class _ArticleDialog extends ConsumerWidget {
 /// status and effective date.
 Future<void> showNewsArticleEditor(BuildContext context, NewsArticle article) =>
     showAppDialog<void>(
+      page: true,
       context: context,
       builder: (_) => _ArticleEditor(article: article),
     );

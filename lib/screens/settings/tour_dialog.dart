@@ -51,6 +51,7 @@ const tour30 = <TourPage>[
 /// Returns true when the person asked for the full list.
 Future<bool> showTour(BuildContext context, {List<TourPage> pages = tour30}) =>
     showAppDialog<bool>(
+      page: true,
       context: context,
       builder: (_) => _TourDialog(pages: pages),
     ).then((v) => v ?? false);

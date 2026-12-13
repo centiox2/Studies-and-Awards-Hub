@@ -42,14 +42,16 @@ class DetailPaneWidth extends Notifier<double> {
 
 /// A record (a client, student, staff member or to-do): beside the list on
 /// a tablet held sideways, where tapping another row shows that one
-/// instead; elsewhere in a dialog. [builder] builds the same dialog either
-/// way (its Close button closes the pane).
+/// instead; on a phone as a page of its own; elsewhere in a dialog.
+/// [builder] builds the same dialog every way (its Close button closes
+/// the pane or page).
 Future<T?> showDetails<T>({
   required BuildContext context,
   required WidgetBuilder builder,
 }) {
   if (!usesDetailPane(context)) {
-    return showAppDialog<T>(context: context, builder: builder);
+    // Phones: a page of its own; computers and upright tablets: a dialog.
+    return showAppDialog<T>(context: context, builder: builder, page: true);
   }
   final navigator = Navigator.of(context);
   final open = _DetailPaneRoute.current;

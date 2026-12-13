@@ -216,6 +216,7 @@ Future<ReportPerson?> pickPerson(
   required List<ReportPerson> people,
   required String title,
 }) => showAppDialog<ReportPerson>(
+  page: true,
   context: context,
   builder: (_) => ReportTheme(
     child: _PersonDialog(meta: meta, people: people, title: title),

@@ -19,6 +19,7 @@ Future<void> showTimeOffDialog(
   required String staffName,
 }) {
   return showAppDialog<void>(
+    page: true,
     context: context,
     builder: (_) => _TimeOffDialog(staffId: staffId, staffName: staffName),
   );

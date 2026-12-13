@@ -172,6 +172,7 @@ Future<void> showTextSize(BuildContext context) => showAppDialog<void>(
 
 /// Where you're signed in, with sign out for each other device.
 Future<void> showSessions(BuildContext context) => showAppDialog<void>(
+  page: true,
   context: context,
   builder: (_) => const _SessionsDialog(),
 );
@@ -349,6 +350,7 @@ class _SessionsDialogState extends ConsumerState<_SessionsDialog> {
 // ----------------------------------------------------------- activity log --
 
 Future<void> showActivityLog(BuildContext context) => showAppDialog<void>(
+  page: true,
   context: context,
   builder: (_) => const _ActivityLogDialog(),
 );

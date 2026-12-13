@@ -34,6 +34,7 @@ import '../reports/reports_screen.dart' show showStaffProfile;
 /// student, a Daily reports task, a staff member's record, a week, a
 /// payment or a page.
 Future<void> showQuickSearch(BuildContext context) => showAppDialog<void>(
+  page: true,
   context: context,
   barrierColor: Colors.black54,
   builder: (_) => const _QuickSearchDialog(),

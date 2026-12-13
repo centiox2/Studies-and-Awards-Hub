@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../design/app_theme.dart';
+import 'app_layout.dart';
+
 /// The app's motion: short, quiet and purposeful. Everything here turns off
 /// when the device asks for reduced motion.
 abstract final class Motion {
@@ -312,13 +315,22 @@ class _LiveDotState extends State<LiveDot> with SingleTickerProviderStateMixin {
 /// [showDialog] with the app's entrance: the dialog fades in and settles
 /// from 96% to full size (a fade alone reads as flat), and leaves faster
 /// than it came. Use it for every dialog so they all move alike.
+///
+/// [page]: a long form or a record. On a phone it opens as a page of its
+/// own (full screen, sliding up; the back gesture closes it) instead of a
+/// box in the middle; elsewhere it's the usual dialog.
 Future<T?> showAppDialog<T>({
   required BuildContext context,
   required WidgetBuilder builder,
   bool barrierDismissible = true,
   Color? barrierColor,
+  bool page = false,
 }) {
   final off = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+  if (page && !AppLayout.sidebar(context)) {
+    return Navigator.of(context)
+        .push<T>(PhonePageRoute<T>(builder: builder, animate: !off));
+  }
   return showDialog<T>(
     context: context,
     barrierDismissible: barrierDismissible,
@@ -331,6 +343,107 @@ Future<T?> showAppDialog<T>({
           ),
     builder: (context) => _DialogEntrance(child: builder(context)),
   );
+}
+
+/// A dialog shown as a phone page: the whole screen, the dialog's own
+/// title, content and buttons from the top, on the page colour (no card in
+/// a card). It slides up a little as it fades in.
+class PhonePageRoute<T> extends PageRoute<T> {
+  PhonePageRoute({required this.builder, this.animate = true})
+    : super(fullscreenDialog: true);
+
+  final WidgetBuilder builder;
+  final bool animate;
+
+  @override
+  Color? get barrierColor => null;
+
+  @override
+  String? get barrierLabel => null;
+
+  @override
+  bool get maintainState => true;
+
+  @override
+  bool get opaque => true;
+
+  @override
+  Duration get transitionDuration =>
+      animate ? const Duration(milliseconds: 260) : Duration.zero;
+
+  @override
+  Duration get reverseTransitionDuration =>
+      animate ? const Duration(milliseconds: 180) : Duration.zero;
+
+  @override
+  Widget buildPage(
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+  ) {
+    final theme = Theme.of(context);
+    final c = Clarity.of(theme);
+    final page = Theme(
+      data: theme.copyWith(
+        dialogTheme: theme.dialogTheme.copyWith(
+          insetPadding: EdgeInsets.zero,
+          alignment: Alignment.topCenter,
+          elevation: 0,
+          backgroundColor: c.bg,
+          shadowColor: Colors.transparent,
+          shape: const RoundedRectangleBorder(),
+        ),
+      ),
+      child: Builder(builder: builder),
+    );
+    return Material(
+      key: const ValueKey('phone-page'),
+      color: c.bg,
+      child: SafeArea(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // Back, as on every phone page.
+            Padding(
+              padding: const EdgeInsets.fromLTRB(4, 4, 4, 0),
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: IconButton(
+                  key: const ValueKey('phone-page-back'),
+                  tooltip: 'Back',
+                  onPressed: () => Navigator.of(context).maybePop(),
+                  icon: const Icon(Icons.arrow_back),
+                ),
+              ),
+            ),
+            Expanded(child: page),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget buildTransitions(
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    if (!animate) return child;
+    final curved = CurvedAnimation(
+      parent: animation,
+      curve: Curves.easeOutCubic,
+      reverseCurve: Curves.easeInCubic,
+    );
+    return SlideTransition(
+      position: Tween(
+        begin: const Offset(0, .06),
+        end: Offset.zero,
+      ).animate(curved),
+      child: FadeTransition(opacity: curved, child: child),
+    );
+  }
 }
 
 class _DialogEntrance extends StatelessWidget {

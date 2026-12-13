@@ -17,6 +17,7 @@ Future<void> showChangeHistory(
   int? weekId,
   String? title,
 }) => showAppDialog<void>(
+  page: true,
   context: context,
   builder: (_) => _ChangeHistoryDialog(weekId: weekId, title: title),
 );

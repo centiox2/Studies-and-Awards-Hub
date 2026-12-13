@@ -56,6 +56,7 @@ class _RolesDialogState extends ConsumerState<RolesDialog> {
 
   Future<void> _edit([AccountRole? role]) async {
     final saved = await showAppDialog<AccountRole>(
+      page: true,
       context: context,
       builder: (_) => RoleEditor(role: role, taken: _roles),
     );

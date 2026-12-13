@@ -307,6 +307,7 @@ class NewsSourcesScreen extends ConsumerWidget {
     NewsSource? source,
   ) async {
     final saved = await showAppDialog<bool>(
+      page: true,
       context: context,
       builder: (_) => _SourceEditor(source: source),
     );

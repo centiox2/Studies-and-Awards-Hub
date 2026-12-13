@@ -130,6 +130,7 @@ Future<void> showLinkTaskDialog(
   WidgetRef ref,
   RevenueEntry entry,
 ) => showAppDialog<void>(
+  page: true,
   context: context,
   builder: (_) => _LinkTaskDialog(entry: entry),
 );
@@ -452,6 +453,7 @@ Future<RevenueEntry?> pickPayment(
   Set<int> chosen = const {},
   String reference = '',
 }) => showAppDialog<RevenueEntry>(
+  page: true,
   context: context,
   builder: (_) => _PickPaymentDialog(chosen: chosen, initial: reference),
 );

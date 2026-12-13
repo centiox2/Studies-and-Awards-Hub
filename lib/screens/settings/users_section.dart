@@ -125,6 +125,7 @@ class _UsersSectionState extends ConsumerState<UsersSection> {
 
   Future<void> _edit([AppUser? user]) async {
     final result = await showAppDialog<({AppUser user, String? password})>(
+      page: true,
       context: context,
       builder: (_) => _UserDialog(
         user: user,
@@ -223,6 +224,7 @@ class _UsersSectionState extends ConsumerState<UsersSection> {
     await _load();
     if (!mounted) return;
     await showAppDialog<void>(
+      page: true,
       context: context,
       builder: (_) => _CredentialsList(made: made, failed: failed),
     );
@@ -380,6 +382,7 @@ class _UsersSectionState extends ConsumerState<UsersSection> {
   /// The admin ticks which suggested links are right; those are saved.
   Future<void> _reviewStaffLinks(List<(AppUser, Staff)> links) async {
     final chosen = await showAppDialog<List<(AppUser, Staff)>>(
+      page: true,
       context: context,
       builder: (_) => _StaffLinksDialog(links: links),
     );
@@ -418,6 +421,7 @@ class _UsersSectionState extends ConsumerState<UsersSection> {
 
   Future<void> _manageRoles() async {
     final changed = await showAppDialog<bool>(
+      page: true,
       context: context,
       builder: (_) => RolesDialog(roles: _roles ?? const []),
     );

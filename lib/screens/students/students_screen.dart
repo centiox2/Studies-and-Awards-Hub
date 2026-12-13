@@ -1426,6 +1426,7 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
 
   Future<void> _manage(StudentsData data) async {
     final saved = await showAppDialog<bool>(
+      page: true,
       context: context,
       builder: (_) => _ManageDialog(data: data),
     );

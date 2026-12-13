@@ -15,6 +15,7 @@ Future<void> showUpdatesDialog<T>(
   List<(String, bool Function(T item))> filters = const [],
   String empty = 'Nothing here.',
 }) => showAppDialog<void>(
+  page: true,
   context: context,
   builder: (_) => _UpdatesDialog<T>(
     title: title,

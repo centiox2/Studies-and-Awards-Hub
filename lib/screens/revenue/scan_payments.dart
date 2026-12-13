@@ -457,6 +457,7 @@ Future<void> _review(
   List<_Source> sources,
 ) async {
   final chosen = await showAppDialog<List<_Candidate>>(
+    page: true,
     context: context,
     builder: (_) => _ReviewDialog(
       sources: sources,
@@ -656,6 +657,7 @@ class _ReviewDialogState extends State<_ReviewDialog> {
   /// code, method, purpose — beside its photo.
   Future<void> _details(_Candidate c) async {
     final saved = await showAppDialog<bool>(
+      page: true,
       context: context,
       builder: (_) => _DetailsDialog(
         candidate: c,
