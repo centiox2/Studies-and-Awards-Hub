@@ -256,6 +256,9 @@ void main() {
     tester,
   ) async {
     await pump(tester, size: phone);
+    // On a phone, Select several is in the ⋯ menu.
+    await tester.tap(find.byKey(const ValueKey('board-more')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('board-select-mode')));
     await tester.pumpAndSettle();
     final count = tester.getRect(find.byKey(const ValueKey('bulk-count')));
