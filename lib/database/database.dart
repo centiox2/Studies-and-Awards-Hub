@@ -365,6 +365,26 @@ class AppDatabase {
           updated_at    TEXT NOT NULL
         );
       ''');
+      // 3.19: offline sign-in limits. [online_at]: when the online database
+      // last confirmed this account here; [offline_fails] and
+      // [offline_locked_until]: wrong passwords typed without internet.
+      final signinColumns = db.select('PRAGMA table_info(user_signins);');
+      bool hasSignin(String name) =>
+          signinColumns.any((c) => c['name'] == name);
+      if (!hasSignin('online_at')) {
+        db.execute('ALTER TABLE user_signins ADD COLUMN online_at TEXT;');
+      }
+      if (!hasSignin('offline_fails')) {
+        db.execute(
+          'ALTER TABLE user_signins '
+          'ADD COLUMN offline_fails INTEGER NOT NULL DEFAULT 0;',
+        );
+      }
+      if (!hasSignin('offline_locked_until')) {
+        db.execute(
+          'ALTER TABLE user_signins ADD COLUMN offline_locked_until TEXT;',
+        );
+      }
 
       // v14 (2.9.3): who entered each number. The online database writes
       // the signed-in person's name itself; this copy shows it at once.

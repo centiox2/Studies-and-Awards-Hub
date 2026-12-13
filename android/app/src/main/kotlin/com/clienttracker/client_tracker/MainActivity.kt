@@ -229,6 +229,7 @@ class MainActivity : FlutterActivity() {
      *  is left behind if the copy fails, comes out empty or is too big. */
     private fun copyToCache(uri: Uri, limit: Long): File? {
         if (uri.scheme != ContentResolver.SCHEME_CONTENT) return null
+        if (isOwnProvider(uri)) return null
         var file: File? = null
         return try {
             val dir = File(cacheDir, "shared").apply { mkdirs() }
@@ -268,6 +269,23 @@ class MainActivity : FlutterActivity() {
         } catch (e: Exception) {
             file?.delete()
             null
+        }
+    }
+
+    /** A "shared photo" served by this app itself: another app could point
+     *  one at S&A Hub's own private files (which it can't read, but this
+     *  app can), so it's never read. This app's own providers always
+     *  resolve here; other apps' may not (Android 11+ hides most of them),
+     *  so only a provider found to be ours is refused. */
+    @Suppress("DEPRECATION")
+    private fun isOwnProvider(uri: Uri): Boolean {
+        val authority = uri.authority ?: return true
+        if (authority.startsWith(packageName)) return true
+        return try {
+            packageManager.resolveContentProvider(authority, 0)?.packageName ==
+                packageName
+        } catch (_: Exception) {
+            true
         }
     }
 
