@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -21,6 +22,11 @@ class DriveSection extends ConsumerStatefulWidget {
 class _DriveSectionState extends ConsumerState<DriveSection> {
   bool _busy = false;
   bool _waiting = false;
+
+  /// Google's page, to copy into another browser (the one signed in as
+  /// the office account). Good for one use, for 15 minutes.
+  Uri? _url;
+  bool _copied = false;
   String? _error;
 
   DriveService get _service => ref.read(driveProvider);
@@ -44,6 +50,12 @@ class _DriveSectionState extends ConsumerState<DriveSection> {
 
   Future<void> _connect() => _run(() async {
     final url = await _service.connectUrl();
+    if (mounted) {
+      setState(() {
+        _url = url;
+        _copied = false;
+      });
+    }
     final opened = await launchUrl(url, mode: LaunchMode.externalApplication);
     if (!opened) throw Exception('browser');
     if (mounted) setState(() => _waiting = true);
@@ -161,6 +173,16 @@ class _DriveSectionState extends ConsumerState<DriveSection> {
               icon: _busy ? spinner : const Icon(Icons.add_link, size: 18),
               label: const Text('Connect Google Drive'),
             ),
+            if (_waiting && _url != null)
+              OutlinedButton.icon(
+                key: const ValueKey('drive-copy-link'),
+                onPressed: () async {
+                  await Clipboard.setData(ClipboardData(text: '$_url'));
+                  if (mounted) setState(() => _copied = true);
+                },
+                icon: Icon(_copied ? Icons.check : Icons.copy, size: 18),
+                label: Text(_copied ? 'Link copied' : 'Copy the link'),
+              ),
             if (_waiting)
               OutlinedButton.icon(
                 key: const ValueKey('drive-check'),
@@ -174,7 +196,11 @@ class _DriveSectionState extends ConsumerState<DriveSection> {
         Text(
           _waiting
               ? 'Finish on Google’s page in the browser (sign in as the '
-                    'office account and allow Drive), then come back here.'
+                    'office account and allow Drive), then come back here. '
+                    'Office account in another browser? Copy the link and '
+                    'paste it there straight away (it works once, for 15 '
+                    'minutes); don’t copy the address once Google’s page has '
+                    'opened.'
               : 'Opens Google in the browser: sign in as the office account '
                     'and allow Drive. Google may say the app isn’t verified; '
                     'it’s yours, so choose Advanced › Go to S&A Hub.',
