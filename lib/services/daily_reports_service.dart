@@ -222,6 +222,21 @@ class DailyReportsService {
     return saved;
   }
 
+  /// The saved visa document lists, by country then type.
+  Future<List<VisaList>> visaLists() async => [
+    for (final l in (await _call('visa_lists', {}) as List? ?? const []))
+      VisaList.fromJson((l as Map).cast<String, Object?>()),
+  ];
+
+  /// Saves [list] (by its id; a new one with the same country and type
+  /// replaces that list).
+  Future<VisaList> saveVisaList(VisaList list) async => VisaList.fromJson(
+    _map(await _call('visa_list_save', {'p': list.toJson()})),
+  );
+
+  Future<void> deleteVisaList(int id) =>
+      _call('visa_list_delete', {'p_id': id});
+
   /// Who helps on task [id]: the whole list ([users]). A helper sends the
   /// list without themselves to stop helping.
   Future<ActivityReport> setHelpers(int id, List<int> users) async {
@@ -793,6 +808,13 @@ String describeReportError(Object e) {
     'bad_status' || 'bad_urgency' || 'bad_decision' =>
       'This version of the app is out of date. Update it and try again.',
     'bad_outputs' => 'Each output needs a name (letters, numbers and spaces).',
+    'bad_country' => 'Pick the country the visa is for.',
+    'visa_type_required' => 'Say which visa it is, e.g. Student visa.',
+    'visa_items_required' => 'Add at least one document to the list.',
+    'visa_list_exists' =>
+      'There’s already a list for that country and visa. Open it to change '
+          'it.',
+    'unknown_list' => 'That list no longer exists.',
     'name_taken' => 'There’s already a department with that name.',
     'department_in_use' =>
       'Tasks have been recorded under this department, so it can’t be '

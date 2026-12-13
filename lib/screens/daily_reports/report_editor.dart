@@ -6,6 +6,7 @@ import '../revenue/payment_links.dart' show TaskPaymentsField;
 import 'people_field.dart';
 import 'student_refs_field.dart';
 import 'task_countries.dart';
+import 'visa_assign.dart';
 
 import 'dart:async';
 
@@ -16,6 +17,7 @@ import 'package:intl/intl.dart';
 
 import '../../design/app_theme.dart';
 import '../../services/daily_reports_service.dart';
+import '../../services/drive_service.dart' show VisaFolder;
 import '../../state/app_state.dart';
 import 'report_style.dart';
 import 'report_ui.dart';
@@ -540,6 +542,49 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
 
   bool get _isNew => _e == null;
 
+  /// Assign a task › Visa: a visa task for a client (a draft brought back
+  /// with Undo opens on it again).
+  late bool _visaMode = _assign && _draft?.task.visa != null;
+  late final VisaController _visa = _visaFrom(_draft?.task)
+    ..addListener(_visaChanged);
+
+  /// The title the Visa tab last filled in (replaced while it isn't typed
+  /// over).
+  String _autoTitle = '';
+
+  static VisaController _visaFrom(ActivityReport? t) {
+    final v = VisaController();
+    final visa = t?.visa;
+    if (t == null || visa == null) return v;
+    if (visa.rec != null) {
+      v.client = (rec: visa.rec!, name: visa.client, department: '');
+    }
+    v.country = t.countries.firstOrNull;
+    v.type = visa.type;
+    if (visa.folderId != null) {
+      v.folder = VisaFolder(
+        id: visa.folderId!,
+        name: visa.folderName,
+        path: visa.folderPath.isEmpty ? const [] : visa.folderPath.split(' › '),
+      );
+      v.folderState = VisaFolderState.found;
+    }
+    v.items = t.checklist;
+    return v;
+  }
+
+  void _visaChanged() {
+    if (!mounted) return;
+    setState(() {
+      final next = _visa.title;
+      final typed = _title.text.trim();
+      if (next.isNotEmpty && (typed.isEmpty || typed == _autoTitle.trim())) {
+        _title.text = next;
+      }
+      _autoTitle = next;
+    });
+  }
+
   /// A new task of your own, done already: it's submitted on save.
   bool get _submitting => _isNew && !_assign && _mode == TaskMode.done;
 
@@ -560,6 +605,10 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
     _paymentIds.join(','),
     _countries.join(','),
     _mode,
+    _visaMode,
+    _visa.title,
+    _visa.folder?.id,
+    for (final i in _visa.items) '${i.text}${i.match.join(',')}',
     _outputs.values.join(','),
     for (final i in _checklist) '${i.done}${i.text}',
   ].join('\u0000');
@@ -575,6 +624,9 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
     _title.dispose();
     _details.dispose();
     _blocker.dispose();
+    _visa
+      ..removeListener(_visaChanged)
+      ..dispose();
     super.dispose();
   }
 
@@ -637,21 +689,32 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
       ? ReportStatus.toDo
       : _status;
 
+  /// A visa task: its client is the student it's about, its country the
+  /// visa's, its documents the checklist.
+  bool get _asVisa => _visaMode && _assign && _isNew;
+
   ActivityReport _build({int? forUser}) => ActivityReport(
     id: _e?.id,
     pending: _e?.pending ?? false,
     userId: forUser ?? _e?.userId,
     description: _title.text,
     details: _details.text,
-    reference: _reference,
-    checklist: _submitting ? const [] : _checklist,
+    reference: _asVisa
+        ? TaskRefs(trackers: [?_visa.client?.name]).text
+        : _reference,
+    checklist: _asVisa
+        ? _visa.items
+        : _submitting
+        ? const []
+        : _checklist,
+    visa: _asVisa ? _visa.visa : _e?.visa,
     outputs: {
       for (final e in (_e?.outputs ?? const <String, int>{}).entries)
         if (!_outputs.containsKey(e.key)) e.key: e.value,
       for (final e in _outputs.entries)
         if (e.value > 0) e.key: e.value,
     },
-    countries: _countries,
+    countries: _asVisa ? [?_visa.country] : _countries,
     paymentIds: _isNew ? _paymentIds : _e?.paymentIds ?? const [],
     status: _savedStatus,
     blocker: _savedStatus.needsReason ? _blocker.text : '',
@@ -672,6 +735,8 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
     String? error;
     if (_assign && _people.isEmpty) {
       error = 'Choose who the task is for.';
+    } else if (_asVisa && _visa.problem != null) {
+      error = _visa.problem;
     } else if (_title.text.trim().isEmpty) {
       error = 'Give the task a title.';
     } else if (_savedStatus.needsReason && _blocker.text.trim().isEmpty) {
@@ -730,6 +795,20 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
           _refs = const TaskRefs();
           _paymentIds = [];
           _blocker.clear();
+          if (_asVisa) {
+            // The next client: the same country, visa and documents.
+            _visa.update(() {
+              _visa.client = null;
+              _visa.folder = null;
+              _visa.folderNote = null;
+              _visa.folderState = VisaFolderState.none;
+              _visa.items = [
+                for (final i in _visa.items)
+                  i.copyWith(done: false, auto: false),
+              ];
+            });
+            _autoTitle = '';
+          }
           for (final k in _outputs.keys) {
             _outputs[k] = 0;
           }
@@ -1229,17 +1308,18 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
           ],
           onSelected: (u) => setState(() => _urgency = u),
         ),
-        _chip<void>(
-          theme,
-          c,
-          key: 'new-student',
-          tooltip: 'Which student or application it’s about',
-          label: student.isEmpty ? 'A student' : student,
-          set: student.isNotEmpty || _studentOpen,
-          icon: Icon(Icons.school_outlined, size: 17, color: c.textSecondary),
-          onTap: () => setState(() => _studentOpen = !_studentOpen),
-        ),
-        if (_isNew && ref.watch(seesTransactionsProvider))
+        if (!_asVisa)
+          _chip<void>(
+            theme,
+            c,
+            key: 'new-student',
+            tooltip: 'Which student or application it’s about',
+            label: student.isEmpty ? 'A student' : student,
+            set: student.isNotEmpty || _studentOpen,
+            icon: Icon(Icons.school_outlined, size: 17, color: c.textSecondary),
+            onTap: () => setState(() => _studentOpen = !_studentOpen),
+          ),
+        if (_isNew && !_asVisa && ref.watch(seesTransactionsProvider))
           _chip<void>(
             theme,
             c,
@@ -1279,38 +1359,39 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
             ),
             onTap: () => setState(() => _helpersOpen = !_helpersOpen),
           ),
-        CountryMenu(
-          chosen: _countries,
-          keyPrefix: 'report-country',
-          onChanged: (v) => setState(() => _countries = v),
-          builder: (context, menu) => _chip<void>(
-            theme,
-            c,
-            key: 'new-countries',
-            tooltip: _countries.isEmpty
-                ? 'Countries it’s about'
-                : countryNames(_countries),
-            // Chosen: just their flags (named when pointed at), so it
-            // stays beside Helpers.
-            label: switch (_countries.length) {
-              0 => 'Countries',
-              1 => countryNames(_countries),
-              <= 3 => '',
-              final n => '+${n - 3}',
-            },
-            set: _countries.isNotEmpty,
-            icon: _countries.isEmpty
-                ? Icon(Icons.flag_outlined, size: 17, color: c.textSecondary)
-                : TaskFlags(
-                    _countries.take(3).toList(),
-                    height: 12,
-                    named: false,
-                  ),
-            // A menu (its flag says so), so no "+": it sits beside Helpers.
-            plus: false,
-            onTap: () => menu.isOpen ? menu.close() : menu.open(),
+        if (!_asVisa)
+          CountryMenu(
+            chosen: _countries,
+            keyPrefix: 'report-country',
+            onChanged: (v) => setState(() => _countries = v),
+            builder: (context, menu) => _chip<void>(
+              theme,
+              c,
+              key: 'new-countries',
+              tooltip: _countries.isEmpty
+                  ? 'Countries it’s about'
+                  : countryNames(_countries),
+              // Chosen: just their flags (named when pointed at), so it
+              // stays beside Helpers.
+              label: switch (_countries.length) {
+                0 => 'Countries',
+                1 => countryNames(_countries),
+                <= 3 => '',
+                final n => '+${n - 3}',
+              },
+              set: _countries.isNotEmpty,
+              icon: _countries.isEmpty
+                  ? Icon(Icons.flag_outlined, size: 17, color: c.textSecondary)
+                  : TaskFlags(
+                      _countries.take(3).toList(),
+                      height: 12,
+                      named: false,
+                    ),
+              // A menu (its flag says so), so no "+": it sits beside Helpers.
+              plus: false,
+              onTap: () => menu.isOpen ? menu.close() : menu.open(),
+            ),
           ),
-        ),
       ],
     );
   }
@@ -1341,12 +1422,14 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
       _ => false,
     };
     final phone = MediaQuery.sizeOf(context).width < 600;
+    // A visa task's documents are its checklist, set in the Visa tab.
     final extras = [
-      if (!_submitting) 'checklist',
-      if (!_submitting) 'repeat',
+      if (!_submitting && !_asVisa) 'checklist',
+      if (!_submitting && !_asVisa) 'repeat',
       if (hasOutputs && !_submitting) 'counts',
     ];
-    final showMore = _moreOpen || _checklist.isNotEmpty || _repeat != null;
+    final showMore =
+        !_asVisa && (_moreOpen || _checklist.isNotEmpty || _repeat != null);
     final outputs = hasOutputs && (showMore || _submitting);
 
     return AlertDialog(
@@ -1409,7 +1492,38 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
                   ),
                 ),
               ),
+            if (_assign && _isNew) ...[
+              SoftSegments<bool>(
+                key: const ValueKey('assign-kind'),
+                expand: true,
+                options: const [
+                  (false, 'Task', ValueKey('assign-kind-task')),
+                  (true, 'Visa', ValueKey('assign-kind-visa')),
+                ],
+                selected: _visaMode,
+                onChanged: (v) {
+                  if (_busy || v == _visaMode) return;
+                  setState(() {
+                    _visaMode = v;
+                    _error = null;
+                    // A title the Visa tab filled in goes with it.
+                    if (!v && _title.text.trim() == _autoTitle.trim()) {
+                      _title.clear();
+                      _autoTitle = '';
+                    }
+                  });
+                  // Back on Visa: its title again (unless one was typed).
+                  if (v) _visaChanged();
+                },
+              ),
+              const SizedBox(height: 16),
+            ],
             if (_assign) ..._peoplePicker(theme, muted),
+            if (_asVisa) ...[
+              const SizedBox(height: 6),
+              VisaFields(controller: _visa, enabled: !_busy),
+              const SizedBox(height: 18),
+            ],
             TextField(
               key: const ValueKey('report-description'),
               controller: _title,
@@ -1457,6 +1571,8 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
                 decoration: _bare(
                   _submitting
                       ? 'What was done, for the reviewer. Type @ to tell someone.'
+                      : _asVisa
+                      ? 'What to know about the client. Type @ to tell someone.'
                       : 'Add details. Type @ to tell someone.',
                   theme.textTheme.bodyLarge?.copyWith(color: c.textMuted),
                 ),
@@ -1534,7 +1650,7 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
                 ),
               ),
             ],
-            if (_studentOpen) ...[
+            if (_studentOpen && !_asVisa) ...[
               const SizedBox(height: 14),
               _closableLabel(
                 theme,
@@ -1554,7 +1670,7 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
                 onChanged: (r) => setState(() => _refs = r),
               ),
             ],
-            if (_paymentsOpen && _isNew) ...[
+            if (_paymentsOpen && _isNew && !_asVisa) ...[
               const SizedBox(height: 14),
               _closableLabel(
                 theme,

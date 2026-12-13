@@ -12,6 +12,10 @@ library;
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 
+import 'visa.dart';
+
+export 'visa.dart';
+
 /// Where the work is.
 enum ReportStatus {
   toDo('to_do', 'To do', Icons.radio_button_unchecked),
@@ -82,11 +86,23 @@ class CheckItem {
     this.done = false,
     this.students = const [],
     this.payments = const [],
+    this.match = const [],
+    this.auto = false,
   });
 
   final String id;
   final String text;
   final bool done;
+
+  /// A visa task's document: words looked for in its client's Drive
+  /// folder's file names. None: a person ticks it.
+  final List<String> match;
+
+  /// Ticked by the Drive check (which takes back only its own ticks).
+  final bool auto;
+
+  /// Looked for in Drive.
+  bool get isDocument => match.isNotEmpty;
 
   /// Students this step is about (names, as on the task).
   final List<String> students;
@@ -118,27 +134,43 @@ class CheckItem {
       for (final v in (json['payments'] as List?) ?? const [])
         if (v is num) v.toInt(),
     ],
+    match: [
+      for (final v in (json['match'] as List?) ?? const [])
+        if (v is String && v.trim().isNotEmpty) v.trim(),
+    ],
+    auto: json['auto'] == true,
   );
 
+  /// Match words go whenever there are any: the server keeps a step's
+  /// words unless whoever gave the task sends new ones.
   Map<String, Object?> toJson() => {
     'id': id,
     'text': text,
     'done': done,
     if (students.isNotEmpty) 'students': students,
     if (payments.isNotEmpty) 'payments': payments,
+    if (match.isNotEmpty) 'match': match,
+    if (auto) 'auto': true,
   };
+
+  /// A tick or untick by a person (never the Drive check's own).
+  CheckItem ticked(bool on) => copyWith(done: on, auto: false);
 
   CheckItem copyWith({
     String? text,
     bool? done,
     List<String>? students,
     List<int>? payments,
+    List<String>? match,
+    bool? auto,
   }) => CheckItem(
     id: id,
     text: text ?? this.text,
     done: done ?? this.done,
     students: students ?? this.students,
     payments: payments ?? this.payments,
+    match: match ?? this.match,
+    auto: auto ?? this.auto,
   );
 
   @override
@@ -147,16 +179,20 @@ class CheckItem {
       other.id == id &&
       other.text == text &&
       other.done == done &&
+      other.auto == auto &&
       listEquals(other.students, students) &&
-      listEquals(other.payments, payments);
+      listEquals(other.payments, payments) &&
+      listEquals(other.match, match);
 
   @override
   int get hashCode => Object.hash(
     id,
     text,
     done,
+    auto,
     Object.hashAll(students),
     Object.hashAll(payments),
+    Object.hashAll(match),
   );
 }
 
@@ -381,6 +417,7 @@ class ActivityReport {
     this.helpers = const [],
     this.countries = const [],
     this.paymentIds = const [],
+    this.visa,
   });
 
   final int? id;
@@ -497,6 +534,9 @@ class ActivityReport {
   /// Revenue transactions linked to it (ids on the Revenue page). Linked
   /// and unlinked on their own, by people who see all transactions.
   final List<int> paymentIds;
+
+  /// A visa task's client, visa and Drive folder; null: not a visa task.
+  final TaskVisa? visa;
 
   /// [me] was asked to help on it.
   bool isHelper(int? me) => me != null && helpers.any((h) => h.id == me);
@@ -622,6 +662,9 @@ class ActivityReport {
       for (final v in (json['payment_ids'] as List?) ?? const [])
         if (v is num) v.toInt(),
     ],
+    visa: json['visa'] is Map
+        ? TaskVisa.fromJson((json['visa'] as Map).cast<String, Object?>())
+        : null,
   );
 
   /// The reviewers after the first: named ones from the online database,
@@ -708,6 +751,7 @@ class ActivityReport {
       'collaborators': [for (final h in helpers) h.toJson()],
     if (countries.isNotEmpty) 'countries': countries,
     if (paymentIds.isNotEmpty) 'payment_ids': paymentIds,
+    if (visa != null) 'visa': visa!.toJson(),
   };
 
   ActivityReport copyWith({
@@ -740,6 +784,7 @@ class ActivityReport {
     List<MentionPerson>? helpers,
     List<String>? countries,
     List<int>? paymentIds,
+    Object? visa = _unset,
   }) => ActivityReport(
     id: id ?? this.id,
     userId: userId ?? this.userId,
@@ -797,6 +842,7 @@ class ActivityReport {
     helpers: helpers ?? this.helpers,
     countries: countries == null ? this.countries : cleanCountries(countries),
     paymentIds: paymentIds ?? this.paymentIds,
+    visa: identical(visa, _unset) ? this.visa : visa as TaskVisa?,
   );
 
   /// The same task with another status (one-tap status changes).
@@ -838,6 +884,8 @@ class ActivityReport {
     // A new task's payments are linked as it's saved; later, on their own.
     if (!isSaved && paymentIds.isNotEmpty) 'payment_ids': paymentIds,
     'countries': countries,
+    // Kept by the server unless the task's owner or whoever gave it sends it.
+    if (visa != null) 'visa': visa!.toSaveJson(),
   };
 }
 
