@@ -916,6 +916,7 @@ first (`p_token`) and checks access with `private.` helpers.
 - [20261231120000_task_payments_and_step_links.sql](../supabase/migrations/20261231120000_task_payments_and_step_links.sql): Payments chosen while adding or assigning a task, and students and payments on checklist steps. * report_save: a new task's "payment_ids" are linked to it as it is saved (people who see all transactions only;
 - [20261231130000_google_drive.sql](../supabase/migrations/20261231130000_google_drive.sql): Google Drive: the office's one Google account, connected once by an admin. The google-drive edge function talks to Drive; the app never sees Google's keys. Everything here is for that function only (service role):
 - [20270101090000_visa_tasks.sql](../supabase/migrations/20270101090000_visa_tasks.sql): Visa tasks: "Assign a task › Visa". A visa task is an ordinary task with a client (a Student tracker record), the visa it's for and the client's Google Drive folder, and a checklist of what to look for in that folder.
+- [20270102090000_airtable_sync_now_timeout.sql](../supabase/migrations/20270102090000_airtable_sync_now_timeout.sql): Sync now ran into the 3-second limit the database puts on app requests ("canceling statement due to statement timeout", server code 57014).
 
 ## Edge functions (`supabase/functions/`)
 
