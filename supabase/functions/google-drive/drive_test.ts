@@ -14,6 +14,7 @@ import {
   namesUnder,
   quoted,
   words,
+  riskyFileName,
 } from "./drive.ts";
 
 function assert(ok: boolean) {
@@ -131,4 +132,15 @@ Deno.test("the visa check reads names a few folders down, with their folders", a
     Promise.resolve((tree[id] ?? []).map((i) => ({ ...i, mime: "", size: 0, modified: null })));
   assertEquals(await namesUnder("root", list), ["Passport.pdf", "Bank/March.pdf"]);
   assertEquals(await namesUnder("root", list, 3, 1), ["Passport.pdf"]);
+});
+
+Deno.test("program and script files are refused, documents are not", () => {
+  for (const bad of ["setup.exe", "Offer letter.pdf.exe", "x.EXE", "run.bat",
+    "a.lnk", "page.hta", "evil.exe.", "evil.exe . ", "s.ps1", "m.msi", "k.js"]) {
+    assertEquals(riskyFileName(bad), true, bad);
+  }
+  for (const ok of ["Passport.pdf", "photo.JPG", "budget.xlsx", "letter.docx",
+    "notes.txt", "noext", "", "archive.zip", "exe"]) {
+    assertEquals(riskyFileName(ok), false, ok);
+  }
 });

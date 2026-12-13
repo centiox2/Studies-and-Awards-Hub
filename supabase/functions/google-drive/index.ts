@@ -18,6 +18,7 @@ import {
   folderMime,
   guessDestination,
   isDriveId,
+  riskyFileName,
   item,
   type Item,
   nameMatches,
@@ -49,6 +50,7 @@ const passOn = new Set([
   "file_name_required",
   "bad_file",
   "no_visa_folder",
+  "blocked_file_type",
 ]);
 
 async function rpc(name: string, params: Record<string, unknown>) {
@@ -228,7 +230,60 @@ async function requireInside(acc: Account, id: unknown): Promise<string> {
   return id;
 }
 
-type Who = { uid: number; admin: boolean; students: boolean; reports: boolean };
+/// The person, from the database. Without sees_all they only reach the
+/// folders of the clients they're the contact for (folders).
+type Who = {
+  uid: number;
+  admin: boolean;
+  students: boolean;
+  reports: boolean;
+  sees_all: boolean;
+  folders: string[];
+};
+
+/// The folders a file or folder sits in, from itself up to (not including)
+/// the clients folder. Kept for 10 minutes.
+const above = new Map<string, { ids: string[]; until: number }>();
+
+async function ancestry(acc: Account, id: string): Promise<string[]> {
+  const root = acc.root_id;
+  if (!root) throw new Refusal("drive_no_root");
+  const key = `${root}:${id}`;
+  const kept = above.get(key);
+  if (kept && kept.until > Date.now()) return kept.ids;
+  const ids: string[] = [];
+  let at = id;
+  for (let depth = 0; depth < 12 && at !== root; depth++) {
+    ids.push(at);
+    const f = await drive(
+      acc,
+      `/files/${encodeURIComponent(at)}?fields=id,parents`,
+    );
+    const parent = (f.parents ?? [])[0];
+    if (!parent) break;
+    at = parent;
+  }
+  above.set(key, { ids, until: Date.now() + 10 * 60_000 });
+  if (above.size > 5000) above.clear();
+  return ids;
+}
+
+/// [id] inside the clients folder and, for someone who doesn't see every
+/// client, inside one of their own clients' folders.
+async function requireMine(acc: Account, me: Who, id: unknown): Promise<string> {
+  const inside = await requireInside(acc, id);
+  if (me.sees_all) return inside;
+  if (inside === acc.root_id) throw new Refusal("no_access", 403);
+  const mine = new Set(me.folders ?? []);
+  if (!(await ancestry(acc, inside)).some((a) => mine.has(a))) {
+    throw new Refusal("no_access", 403);
+  }
+  return inside;
+}
+
+function requireSafeName(name: string) {
+  if (riskyFileName(name)) throw new Refusal("blocked_file_type");
+}
 
 async function who(token: string): Promise<Who> {
   return await rpc("drive_who", { p_token: token });
@@ -270,6 +325,9 @@ type Student = {
   folder_id: string | null;
   folder_name: string | null;
   destination: string | null;
+  /// From drive_task_students: false when the person may not see this
+  /// client (no folder is looked up for them).
+  allowed?: boolean;
 };
 
 async function link(
@@ -403,12 +461,15 @@ async function taskFolder(acc: Account, token: string, report: unknown) {
     p_token: token,
     p_report: report,
   });
-  for (const s of named) {
+  // Only clients the person may see (or was given the task for by someone
+  // who may): the others get no folder, not even one found by name.
+  const allowed = named.filter((s) => s.allowed !== false);
+  for (const s of allowed) {
     if (!s.folder_id) continue;
     const found = await clientFolder(acc, token, s);
     if (found.folder) return { student: s.name, folder: found.folder };
   }
-  for (const s of named) {
+  for (const s of allowed) {
     if (s.folder_id) continue;
     const found = await clientFolder(acc, token, s);
     if (found.folder) return { student: s.name, folder: found.folder };
@@ -577,9 +638,14 @@ async function handle(body: any): Promise<Response> {
   const action = String(body.action ?? "");
   const adminOnly = new Set(["connect", "disconnect", "folders", "set_root"]);
   if (adminOnly.has(action) && !me.admin) throw new Refusal("not_allowed", 403);
-  // Browsing the clients folder is for whoever opens Student tracker.
+  // Browsing the clients folder is for whoever opens Student tracker;
+  // the whole of it (every client) only for those who see every client.
   const browsing = new Set(["destinations", "list", "upload", "download", "search"]);
   if (browsing.has(action) && !me.students) throw new Refusal("no_access", 403);
+  const everyClient = new Set(["destinations", "search"]);
+  if (everyClient.has(action) && !me.sees_all) {
+    throw new Refusal("no_access", 403);
+  }
 
   switch (action) {
     case "status":
@@ -683,6 +749,13 @@ async function handle(body: any): Promise<Response> {
         throw new Refusal("bad_request");
       }
       const path = (await pathUnderRoot(acc, id)) ?? [];
+      // Someone who doesn't see every client links only a client's own
+      // folder (one inside a destination), never a destination itself or
+      // anything that would open other clients' folders to them. The
+      // database also refuses a folder already linked to another client.
+      if (!me.sees_all && path.length !== 1) {
+        throw new Refusal("no_access", 403);
+      }
       const folder = { id, name: f.name, destination: path[0] ?? "" };
       await link(token, s.rec, folder);
       return json({ folder, files: await children(acc, id) });
@@ -728,7 +801,7 @@ async function handle(body: any): Promise<Response> {
     }
 
     case "list": {
-      const id = await requireInside(acc, body.folder);
+      const id = await requireMine(acc, me, body.folder);
       return json({
         path: id === acc.root_id ? [] : (await pathUnderRoot(acc, id)) ?? [],
         files: await children(acc, id),
@@ -736,17 +809,18 @@ async function handle(body: any): Promise<Response> {
     }
 
     case "upload": {
-      const parent = await requireInside(acc, body.folder);
-      const bytes = decodeUpload(body.data);
-      if (!bytes) throw new Refusal("file_too_big");
+      const parent = await requireMine(acc, me, body.folder);
       const name = cleanName(body.name);
       if (!name) throw new Refusal("file_name_required");
+      requireSafeName(name);
+      const bytes = decodeUpload(body.data);
+      if (!bytes) throw new Refusal("file_too_big");
       const mime = cleanName(body.mime) || "application/octet-stream";
       return json({ file: await upload(acc, parent, name, mime, bytes) });
     }
 
     case "download": {
-      const id = await requireInside(acc, body.file);
+      const id = await requireMine(acc, me, body.file);
       return await download(acc, id);
     }
 
@@ -777,7 +851,7 @@ async function handle(body: any): Promise<Response> {
       // A folder chosen for a visa task (pasted link or picked): it must
       // be inside the clients folder.
       if (!me.reports) throw new Refusal("no_access", 403);
-      const id = await requireInside(acc, driveIdFrom(body.folder));
+      const id = await requireMine(acc, me, driveIdFrom(body.folder));
       const f = await drive(
         acc,
         `/files/${encodeURIComponent(id)}?fields=id,name,mimeType,trashed`,
@@ -811,10 +885,11 @@ async function handle(body: any): Promise<Response> {
     case "task_upload": {
       const target = await taskFolder(acc, token, body.report);
       if (!target.folder) throw new Refusal("drive_no_client_folder");
-      const bytes = decodeUpload(body.data);
-      if (!bytes) throw new Refusal("file_too_big");
       const name = cleanName(body.name);
       if (!name) throw new Refusal("file_name_required");
+      requireSafeName(name);
+      const bytes = decodeUpload(body.data);
+      if (!bytes) throw new Refusal("file_too_big");
       const mime = cleanName(body.mime) || "application/octet-stream";
       const file = await upload(acc, target.folder.id, name, mime, bytes);
       const saved = await rpc("drive_task_file_add", {

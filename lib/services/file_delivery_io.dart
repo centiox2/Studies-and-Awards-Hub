@@ -6,6 +6,8 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import 'risky_files.dart';
+
 /// Saves [bytes] via a native save dialog. Returns the path, or null if the
 /// user cancelled. (io platforms: Windows, Android, iOS.)
 Future<String?> saveFileBytes({
@@ -62,7 +64,8 @@ bool get isDesktopFiles => true;
 /// temporary files and opens it in the app the computer uses for that
 /// kind of file (Word for .docx, a PDF reader for .pdf, ...). Desktop
 /// only; false on a phone (save a copy there instead) or if nothing
-/// opened it.
+/// opened it. A program or script (riskyFileName) is never opened: the
+/// caller offers to save it instead, so it can't run by a click.
 Future<bool> launchFileBytes({
   required String name,
   required Uint8List bytes,
@@ -70,6 +73,7 @@ Future<bool> launchFileBytes({
   if (!(Platform.isWindows || Platform.isMacOS || Platform.isLinux)) {
     return false;
   }
+  if (riskyFileName(name)) return false;
   final safe = name.replaceAll(RegExp(r'[\\/:*?"<>|\x00-\x1f]'), '_').trim();
   final dir = Directory(
     p.join(
