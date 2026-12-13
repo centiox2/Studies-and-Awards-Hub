@@ -303,6 +303,43 @@ class DriveService {
 
   Future<Uint8List> taskDownload(int fileId) =>
       _bytes('task_download', {'file': fileId});
+
+  /// A folder for a visa task: [linkOrId] is a pasted Drive link or a
+  /// folder's id. It must be inside the clients folder.
+  Future<VisaFolder> visaFolder(String linkOrId) async => VisaFolder.fromJson(
+    ((await _json('visa_folder', {'folder': linkOrId.trim()}))['folder'] as Map)
+        .cast<String, Object?>(),
+  );
+
+  /// Looks in visa task [reportId]'s folder now; the task as it is after.
+  Future<ActivityReport> visaCheck(int reportId) async =>
+      ActivityReport.fromJson(
+        ((await _json('visa_check', {'report': reportId}))['task'] as Map)
+            .cast<String, Object?>(),
+      );
+}
+
+/// A Drive folder picked for a visa task, and where it is.
+class VisaFolder {
+  const VisaFolder({
+    required this.id,
+    required this.name,
+    this.path = const [],
+  });
+
+  final String id;
+  final String name;
+
+  /// From the clients folder down to it ("Clients", "UK", "Brian Sample").
+  final List<String> path;
+
+  String get pathText => path.isEmpty ? name : path.join(' › ');
+
+  factory VisaFolder.fromJson(Map<String, Object?> j) => VisaFolder(
+    id: j['id'] as String,
+    name: j['name'] as String? ?? '',
+    path: [for (final p in (j['path'] as List?) ?? const []) '$p'],
+  );
 }
 
 final driveProvider = Provider<DriveService>(
@@ -332,6 +369,8 @@ String describeDriveError(Object e) {
           'GOOGLE_CLIENT_SECRET).',
     'drive_missing' => 'That isn’t in Drive any more.',
     'drive_unreachable' => 'Google Drive didn’t answer. Try again in a moment.',
+    'no_visa_folder' =>
+      'This visa task has no Drive folder. Whoever gave it can add one.',
     'drive_no_client_folder' =>
       'This task’s client has no Drive folder yet. Open them in Student '
           'tracker to make one.',

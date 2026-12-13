@@ -24,7 +24,16 @@ class ChecklistEditor extends StatefulWidget {
     this.canChange,
     this.people = const [],
     this.links,
+    this.documents = false,
+    this.title = 'Checklist',
   });
+
+  /// A visa task's documents: new steps get match words from their name,
+  /// and steps without words say they're ticked by hand.
+  final bool documents;
+
+  /// The heading ("Checklist", "Documents to check").
+  final String title;
 
   /// Students and payments on steps; null: not offered.
   final ChecklistLinks? links;
@@ -103,6 +112,7 @@ class _ChecklistEditorState extends State<ChecklistEditor> {
         CheckItem(
           id: CheckItem.newId(),
           text: l.length > 300 ? l.substring(0, 300) : l,
+          match: widget.documents ? defaultMatchWords(l) : const [],
         ),
     ]);
     _add.clear();
@@ -228,9 +238,127 @@ class _ChecklistEditorState extends State<ChecklistEditor> {
     );
   }
 
-  void _toggle(CheckItem i) => _set([
-    for (final x in _items) x.id == i.id ? x.copyWith(done: !x.done) : x,
-  ]);
+  void _toggle(CheckItem i) =>
+      _set([for (final x in _items) x.id == i.id ? x.ticked(!x.done) : x]);
+
+  /// Whoever gave a visa task changes the words a document is looked for
+  /// by in Drive.
+  Future<void> _editWords(CheckItem i) async {
+    final words = await showMatchWordsDialog(context, i.text, i.match);
+    if (words == null || !mounted) return;
+    final now = _items.where((x) => x.id == i.id).firstOrNull ?? i;
+    _replace(now.copyWith(match: words));
+  }
+
+  /// A visa document's line: the words it's looked for by in Drive, and
+  /// whether the Drive check found it.
+  Widget? _docLine(ThemeData theme, Clarity c, CheckItem item, bool change) {
+    if (!item.isDocument) {
+      if (!widget.documents) return null;
+      // Something to confirm: a person ticks it (unless words are added).
+      final hand = Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.back_hand_outlined, size: 13, color: c.textMuted),
+          const SizedBox(width: 4),
+          Flexible(
+            child: Text(
+              change
+                  ? 'Ticked by hand · add words to find it in Drive'
+                  : 'Ticked by hand',
+              style: theme.textTheme.labelSmall?.copyWith(color: c.textMuted),
+            ),
+          ),
+        ],
+      );
+      return Padding(
+        padding: const EdgeInsets.only(left: 2, bottom: 4),
+        child: change
+            ? InkWell(
+                key: ValueKey('checklist-words-${item.id}'),
+                borderRadius: BorderRadius.circular(Dt.rSm),
+                onTap: () => _editWords(item),
+                child: hand,
+              )
+            : KeyedSubtree(
+                key: ValueKey('checklist-words-${item.id}'),
+                child: hand,
+              ),
+      );
+    }
+    final found = item.done && item.auto;
+    final label = Text(
+      'Looks for “${item.match.join('”, “')}”',
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: theme.textTheme.labelSmall?.copyWith(color: c.textMuted),
+    );
+    return Padding(
+      padding: const EdgeInsets.only(left: 2, bottom: 4),
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 4,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          if (found)
+            Container(
+              key: ValueKey('checklist-found-${item.id}'),
+              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+              decoration: BoxDecoration(
+                color: c.positiveBg,
+                borderRadius: BorderRadius.circular(Dt.rPill),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.cloud_done_outlined,
+                    size: 13,
+                    color: c.positiveFg,
+                  ),
+                  const SizedBox(width: 4),
+                  Text(
+                    'Found in Drive',
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: c.positiveFg,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 320),
+            child: change
+                ? InkWell(
+                    key: ValueKey('checklist-words-${item.id}'),
+                    borderRadius: BorderRadius.circular(Dt.rSm),
+                    onTap: () => _editWords(item),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.manage_search, size: 14, color: c.textMuted),
+                        const SizedBox(width: 4),
+                        Flexible(child: label),
+                        const SizedBox(width: 4),
+                        Icon(Icons.edit_outlined, size: 12, color: c.textMuted),
+                      ],
+                    ),
+                  )
+                : Row(
+                    key: ValueKey('checklist-words-${item.id}'),
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.manage_search, size: 14, color: c.textMuted),
+                      const SizedBox(width: 4),
+                      Flexible(child: label),
+                    ],
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
 
   void _remove(CheckItem i) => _set([
     for (final x in _items)
@@ -283,7 +411,7 @@ class _ChecklistEditorState extends State<ChecklistEditor> {
       children: [
         Row(
           children: [
-            Text('Checklist', style: heading),
+            Text(widget.title, style: heading),
             if (total > 0) ...[
               const SizedBox(width: 8),
               Text(
@@ -362,7 +490,11 @@ class _ChecklistEditorState extends State<ChecklistEditor> {
                   textInputAction: TextInputAction.done,
                   decoration: InputDecoration(
                     isDense: true,
-                    hintText: total == 0
+                    hintText: widget.documents
+                        ? (total == 0
+                              ? 'Add a document (Enter adds the next)'
+                              : 'Add a document')
+                        : total == 0
                         ? 'Add a step (Enter adds the next)'
                         : 'Add a step',
                     prefixIcon: Icon(Icons.add, size: 18, color: c.textMuted),
@@ -461,7 +593,10 @@ class _ChecklistEditorState extends State<ChecklistEditor> {
             const SizedBox(width: 4),
             Expanded(
               child: _withChips(
-                _linkChips(theme, c, item, canLink),
+                _joined(
+                  _docLine(theme, c, item, enabled),
+                  _linkChips(theme, c, item, canLink),
+                ),
                 editing
                     ? CallbackShortcuts(
                         bindings: {
@@ -546,6 +681,99 @@ class _ChecklistEditorState extends State<ChecklistEditor> {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Both lines under a step, or the one there is.
+Widget? _joined(Widget? a, Widget? b) => a == null
+    ? b
+    : b == null
+    ? a
+    : Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [a, b],
+      );
+
+/// Asks for the words a visa document is looked for by in Drive file
+/// names; null if cancelled, [] to make it something a person ticks.
+Future<List<String>?> showMatchWordsDialog(
+  BuildContext context,
+  String document,
+  List<String> words,
+) => showDialog<List<String>>(
+  context: context,
+  builder: (_) => _MatchWordsDialog(document: document, words: words),
+);
+
+class _MatchWordsDialog extends StatefulWidget {
+  const _MatchWordsDialog({required this.document, required this.words});
+
+  final String document;
+  final List<String> words;
+
+  @override
+  State<_MatchWordsDialog> createState() => _MatchWordsDialogState();
+}
+
+class _MatchWordsDialogState extends State<_MatchWordsDialog> {
+  late final _text = TextEditingController(text: widget.words.join(', '));
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
+
+  void _done() => Navigator.of(context).pop(parseMatchWords(_text.text));
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final c = Clarity.of(theme);
+    return AlertDialog(
+      title: Text(widget.document),
+      content: SizedBox(
+        width: 420,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            TextField(
+              key: const ValueKey('match-words-field'),
+              controller: _text,
+              autofocus: true,
+              maxLength: 300,
+              onSubmitted: (_) => _done(),
+              decoration: const InputDecoration(
+                labelText: 'Words in the file’s name',
+                hintText: 'passport, bio page',
+                counterText: '',
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Separate them with commas. The client’s Drive folder is '
+              'checked every hour (8am–7pm, Monday to Saturday): a file '
+              'whose name has one of these ticks it. Leave it empty to tick '
+              'it by hand.',
+              style: theme.textTheme.bodySmall?.copyWith(color: c.textMuted),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          key: const ValueKey('match-words-save'),
+          onPressed: _done,
+          child: const Text('Save'),
+        ),
+      ],
     );
   }
 }

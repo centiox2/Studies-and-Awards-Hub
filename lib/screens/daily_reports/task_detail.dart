@@ -20,6 +20,7 @@ import 'report_style.dart';
 import 'report_ui.dart';
 import 'student_refs_field.dart';
 import 'task_countries.dart';
+import 'visa_panel.dart';
 import 'task_files.dart';
 import '../revenue/payment_links.dart' show TaskPaymentsField;
 import '../../widgets/app_select.dart';
@@ -1460,6 +1461,22 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
             ],
           ),
         ),
+        if (t.visa != null && t.isSaved && !t.pending) ...[
+          const SizedBox(height: 20),
+          VisaPanel(
+            key: ValueKey('detail-visa-${t.id}'),
+            task: t,
+            canChange: r.editContent,
+            onChecked: (saved) => setState(() {
+              _task = _task.copyWith(
+                checklist: saved.checklist,
+                visa: saved.visa,
+              );
+              _changed = true;
+            }),
+            onFolder: (visa) => _set((x) => x.copyWith(visa: visa)),
+          ),
+        ],
         if (t.isSaved &&
             !t.pending &&
             (r.addSteps || r.tickSteps || t.checklist.isNotEmpty)) ...[
@@ -1467,6 +1484,8 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
           ChecklistEditor(
             key: ValueKey('detail-checklist-${t.id}'),
             items: t.checklist,
+            documents: t.visa != null,
+            title: t.visa != null ? 'Documents to check' : 'Checklist',
             compactHeader: true,
             canTick: r.tickSteps,
             canAdd: r.addSteps,
