@@ -37,6 +37,57 @@ export function isDriveId(value: unknown): value is string {
   return typeof value === "string" && /^[A-Za-z0-9_-]{10,200}$/.test(value);
 }
 
+/// A folder's id from what was pasted: a Drive link
+/// (".../folders/<id>", "...?id=<id>") or the id itself; null otherwise.
+export function driveIdFrom(text: unknown): string | null {
+  if (typeof text !== "string") return null;
+  const t = text.trim();
+  if (isDriveId(t)) return t;
+  let u: URL;
+  try {
+    u = new URL(t);
+  } catch {
+    return null;
+  }
+  if (u.protocol !== "https:" || !/(^|\.)google\.com$/.test(u.hostname)) {
+    return null;
+  }
+  const inPath = u.pathname.match(/\/folders\/([A-Za-z0-9_-]{10,200})/);
+  if (inPath) return inPath[1];
+  const id = u.searchParams.get("id");
+  return isDriveId(id) ? id : null;
+}
+
+/// What the visa check reads in a client's folder: each file's name with
+/// the folders it sits in ("Bank/March statement.pdf"), going [depth]
+/// folders down and stopping at [max] names. [list] gives a folder's
+/// children.
+export async function namesUnder(
+  root: string,
+  list: (folder: string) => Promise<Item[]>,
+  depth = 3,
+  max = 1500,
+): Promise<string[]> {
+  const out: string[] = [];
+  let level: { id: string; path: string }[] = [{ id: root, path: "" }];
+  for (let d = 0; d <= depth && level.length > 0; d++) {
+    const next: { id: string; path: string }[] = [];
+    for (const f of level) {
+      for (const i of await list(f.id)) {
+        const name = `${f.path}${i.name}`;
+        if (i.folder) {
+          next.push({ id: i.id, path: `${name}/` });
+        } else {
+          out.push(name);
+          if (out.length >= max) return out;
+        }
+      }
+    }
+    level = next;
+  }
+  return out;
+}
+
 /// Lower-case words, accents and punctuation gone.
 export function words(text: string): string[] {
   return text
