@@ -132,6 +132,26 @@ export function cleanName(name: unknown): string {
     .slice(0, 200);
 }
 
+/// Endings Windows runs instead of opening (the same list as the
+/// database's private.risky_file_name and the app's riskyFileName).
+const riskyEndings = new Set([
+  "exe", "com", "scr", "pif", "cpl", "msi", "msp", "mst", "msc", "dll", "sys",
+  "drv", "bat", "cmd", "ps1", "ps1xml", "ps2", "psc1", "psm1", "psd1", "vb",
+  "vbs", "vbe", "js", "jse", "ws", "wsf", "wsc", "wsh", "hta", "lnk", "url",
+  "scf", "inf", "reg", "jar", "application", "appref-ms", "appx",
+  "appxbundle", "msix", "msixbundle", "gadget", "chm", "iso", "img", "vhd",
+  "vhdx", "apk", "sh", "settingcontent-ms", "library-ms", "search-ms", "xll",
+  "xlam", "ppam",
+]);
+
+/// A program or script rather than a document: never stored. Trailing dots
+/// and spaces are dropped first, as Windows does ("x.exe." runs).
+export function riskyFileName(name: unknown): boolean {
+  const n = String(name ?? "").replace(/[. ]+$/, "");
+  const dot = n.lastIndexOf(".");
+  return dot >= 0 && riskyEndings.has(n.slice(dot + 1).toLowerCase());
+}
+
 /// Google Docs, Sheets and Slides have no file of their own: they're sent
 /// as PDF. Null for an ordinary file.
 export function exportAs(mime: string): string | null {

@@ -16,6 +16,7 @@ import '../../services/daily_reports_service.dart';
 import '../../services/drive_service.dart';
 import '../../services/file_delivery.dart';
 import '../../services/photo_text.dart' show photoDropSupported;
+import '../../services/risky_files.dart';
 import '../../state/app_state.dart';
 import '../../widgets/motion.dart';
 import 'file_preview.dart';
@@ -178,6 +179,14 @@ class _TaskFilesState extends ConsumerState<TaskFiles> {
   Future<void> _addAll(List<(String, Uint8List)> files) async {
     for (final (name, bytes) in files) {
       if (!mounted) return;
+      if (riskyFileName(name)) {
+        setState(
+          () => _error =
+              '$name is a program or script, so it can’t be attached. Send '
+              'a document, photo or PDF instead.',
+        );
+        continue;
+      }
       final limit = _driveFolder != null
           ? ReportFile.maxDriveBytes
           : ReportFile.maxBytes;

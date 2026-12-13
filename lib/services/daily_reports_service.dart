@@ -774,6 +774,9 @@ String describeReportError(Object e) {
           'instead; its owner can take it back to change it.',
     'file_too_big' => 'That file is over 10 MB, too big to attach.',
     'too_many_files' => 'A task can have 20 files at most.',
+    'blocked_file_type' =>
+      'Programs and scripts (like .exe or .bat) can’t be attached. Send a '
+          'document, photo or PDF instead.',
     'bad_file' || 'file_name_required' => 'That file couldn’t be read.',
     'not_submitted' => 'It isn’t waiting for review any more.',
     'set_by_assigner' =>

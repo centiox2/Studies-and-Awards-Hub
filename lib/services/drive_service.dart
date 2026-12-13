@@ -375,6 +375,9 @@ String describeDriveError(Object e) {
       'This task’s client has no Drive folder yet. Open them in Student '
           'tracker to make one.',
     'file_too_big' => 'That file is too big for Drive here (20 MB at most).',
+    'blocked_file_type' =>
+      'Programs and scripts (like .exe or .bat) can’t be put in Drive from '
+          'here. Send a document, photo or PDF instead.',
     'not_allowed' || 'no_access' => 'You can’t open that.',
     'needs_update' =>
       'Google Drive isn’t set up on the server yet (it needs the update).',

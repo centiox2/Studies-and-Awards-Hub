@@ -399,6 +399,7 @@ Work that isn't UI: online calls, sync, notifications, logs, exports.
 | [push_setup.dart](../lib/services/push_setup.dart) | Android: this phone's Firebase token (android/…/PushSetup.kt), or null. | FirebaseConfig, PushSetup |
 | [report_export.dart](../lib/services/report_export.dart) | Workbook with Summary, By staff, By day (or By month) and Staff by day. [previous] adds the comparison with the period before. | reportToExcel(), reportToPrintableHtml() |
 | [revenue_export.dart](../lib/services/revenue_export.dart) | Adds two sheets to [excel]: "Revenue" (every transaction, refunds as negatives) and "Revenue by day" (each day's total), for [from]–[to]. | addRevenueSheets(), revenueSummaryRows(), revenueToExcel() |
+| [risky_files.dart](../lib/services/risky_files.dart) | A program or script rather than a document, so never attached or opened. Trailing dots and spaces are dropped first, as Windows does. | riskyFileName() |
 | [search_text.dart](../lib/services/search_text.dart) | A prepared search: [matches] says whether some text has every word of the query in it (in any order). Words also match across a space or a mark in the text ("obrien" finds "O. Brien"). | searchKey(), searchWords(), TextSearch |
 | [services.dart](../lib/services/services.dart) | Exports backup_service.dart, export_service.dart, statistics_service.dart. |  |
 | [session_secrets.dart](../lib/services/session_secrets.dart) | Online session tokens, kept in the platform credential vault (Windows Credential Manager, Android Keystore, iOS Keychain) and never in the SQLite database or plain preferences. | SessionSecrets |
@@ -535,14 +536,14 @@ first (`p_token`) and checks access with `private.` helpers.
 | `drive_job_ok` | [20270101090000_visa_tasks.sql](../supabase/migrations/20270101090000_visa_tasks.sql) |  |  |
 | `drive_state_new` | [20261231130000_google_drive.sql](../supabase/migrations/20261231130000_google_drive.sql) |  |  |
 | `drive_state_take` | [20261231130000_google_drive.sql](../supabase/migrations/20261231130000_google_drive.sql) |  |  |
-| `drive_student` | [20261231130000_google_drive.sql](../supabase/migrations/20261231130000_google_drive.sql) |  |  |
-| `drive_student_link` | [20261231130000_google_drive.sql](../supabase/migrations/20261231130000_google_drive.sql) |  |  |
-| `drive_task_file_add` | [20261231130000_google_drive.sql](../supabase/migrations/20261231130000_google_drive.sql) |  |  |
-| `drive_task_students` | [20261231130000_google_drive.sql](../supabase/migrations/20261231130000_google_drive.sql) |  |  |
+| `drive_student` | [20270102100000_security_sweep.sql](../supabase/migrations/20270102100000_security_sweep.sql) |  |  |
+| `drive_student_link` | [20270102100000_security_sweep.sql](../supabase/migrations/20270102100000_security_sweep.sql) |  |  |
+| `drive_task_file_add` | [20270102100000_security_sweep.sql](../supabase/migrations/20270102100000_security_sweep.sql) |  |  |
+| `drive_task_students` | [20270102100000_security_sweep.sql](../supabase/migrations/20270102100000_security_sweep.sql) |  |  |
 | `drive_visa_apply` | [20270101090000_visa_tasks.sql](../supabase/migrations/20270101090000_visa_tasks.sql) |  |  |
 | `drive_visa_due` | [20270101090000_visa_tasks.sql](../supabase/migrations/20270101090000_visa_tasks.sql) |  |  |
 | `drive_visa_task` | [20270101090000_visa_tasks.sql](../supabase/migrations/20270101090000_visa_tasks.sql) |  |  |
-| `drive_who` | [20261231130000_google_drive.sql](../supabase/migrations/20261231130000_google_drive.sql) |  |  |
+| `drive_who` | [20270102100000_security_sweep.sql](../supabase/migrations/20270102100000_security_sweep.sql) |  |  |
 | `error_clear` | [20261118073655_error_clear_filter.sql](../supabase/migrations/20261118073655_error_clear_filter.sql) |  | [account_services.dart](../lib/services/account_services.dart) |
 | `error_list` | [20261112090000_sessions_audit_errors.sql](../supabase/migrations/20261112090000_sessions_audit_errors.sql) |  | [account_services.dart](../lib/services/account_services.dart) |
 | `news_ai_claim` | [20261202150000_news_ai_openrouter.sql](../supabase/migrations/20261202150000_news_ai_openrouter.sql) |  |  |
@@ -569,7 +570,7 @@ first (`p_token`) and checks access with `private.` helpers.
 | `report_days` | [20261230090000_tasks_reviewers_takeback.sql](../supabase/migrations/20261230090000_tasks_reviewers_takeback.sql) |  | [daily_reports_service.dart](../lib/services/daily_reports_service.dart) |
 | `report_delete` | [20261224090000_daily_reports_cancel_rule.sql](../supabase/migrations/20261224090000_daily_reports_cancel_rule.sql) |  | [daily_reports_service.dart](../lib/services/daily_reports_service.dart) |
 | `report_error` | [20261229090000_error_context.sql](../supabase/migrations/20261229090000_error_context.sql) |  | [cloud_sync.dart](../lib/state/cloud_sync.dart) |
-| `report_file_add` | [20261218100000_report_files.sql](../supabase/migrations/20261218100000_report_files.sql) |  | [daily_reports_service.dart](../lib/services/daily_reports_service.dart) |
+| `report_file_add` | [20270102100000_security_sweep.sql](../supabase/migrations/20270102100000_security_sweep.sql) |  | [daily_reports_service.dart](../lib/services/daily_reports_service.dart) |
 | `report_file_delete` | [20261218100000_report_files.sql](../supabase/migrations/20261218100000_report_files.sql) |  | [daily_reports_service.dart](../lib/services/daily_reports_service.dart) |
 | `report_file_get` | [20261231130000_google_drive.sql](../supabase/migrations/20261231130000_google_drive.sql) |  | [daily_reports_service.dart](../lib/services/daily_reports_service.dart) |
 | `report_files` | [20261218100000_report_files.sql](../supabase/migrations/20261218100000_report_files.sql) |  | [app_diagnostic_log.dart](../lib/services/app_diagnostic_log.dart), [daily_reports_service.dart](../lib/services/daily_reports_service.dart) |
@@ -614,7 +615,7 @@ first (`p_token`) and checks access with `private.` helpers.
 | `todo_save` | [20261120090000_review_fixes.sql](../supabase/migrations/20261120090000_review_fixes.sql) |  |  |
 | `todo_sync` | [20261125064349_security_audit_hardening.sql](../supabase/migrations/20261125064349_security_audit_hardening.sql) |  | [app_diagnostic_log.dart](../lib/services/app_diagnostic_log.dart), [todo_service.dart](../lib/services/todo_service.dart) |
 | `user_change_password` | [20261120090000_review_fixes.sql](../supabase/migrations/20261120090000_review_fixes.sql) |  | [supabase_cloud_api.dart](../lib/services/cloud/supabase_cloud_api.dart) |
-| `user_login` | [20261211090000_sign_ins_notify_prefs_sync_health.sql](../supabase/migrations/20261211090000_sign_ins_notify_prefs_sync_health.sql) |  | [supabase_cloud_api.dart](../lib/services/cloud/supabase_cloud_api.dart) |
+| `user_login` | [20270102100000_security_sweep.sql](../supabase/migrations/20270102100000_security_sweep.sql) |  | [supabase_cloud_api.dart](../lib/services/cloud/supabase_cloud_api.dart) |
 | `user_logout` | [20261109090000_user_accounts.sql](../supabase/migrations/20261109090000_user_accounts.sql) |  | [supabase_cloud_api.dart](../lib/services/cloud/supabase_cloud_api.dart) |
 | `user_notify_prefs` | [20261225090000_notification_settings.sql](../supabase/migrations/20261225090000_notification_settings.sql) |  | [account_services.dart](../lib/services/account_services.dart), [app_diagnostic_log.dart](../lib/services/app_diagnostic_log.dart), [phone_alerts_io.dart](../lib/services/phone_alerts_io.dart) |
 | `user_notify_prefs_set` | [20261225090000_notification_settings.sql](../supabase/migrations/20261225090000_notification_settings.sql) |  | [account_services.dart](../lib/services/account_services.dart) |
@@ -700,7 +701,9 @@ first (`p_token`) and checks access with `private.` helpers.
 | `keep_step_meta` | [20270101090000_visa_tasks.sql](../supabase/migrations/20270101090000_visa_tasks.sql) |  |
 | `kenya_now_text` | [20261110120000_airtable_sync.sql](../supabase/migrations/20261110120000_airtable_sync.sql) |  |
 | `known_user` | [20261120090000_review_fixes.sql](../supabase/migrations/20261120090000_review_fixes.sql) |  |
+| `login_address` | [20270102100000_security_sweep.sql](../supabase/migrations/20270102100000_security_sweep.sql) |  |
 | `make_reminders` | [20261218090000_daily_reports_due_pins.sql](../supabase/migrations/20261218090000_daily_reports_due_pins.sql) |  |
+| `may_see_student` | [20270102100000_security_sweep.sql](../supabase/migrations/20270102100000_security_sweep.sql) |  |
 | `may_sync` | [20261120090000_review_fixes.sql](../supabase/migrations/20261120090000_review_fixes.sql) |  |
 | `new_token` | [20261121090000_review2_auth.sql](../supabase/migrations/20261121090000_review2_auth.sql) |  |
 | `new_user_token` | [20261109090000_user_accounts.sql](../supabase/migrations/20261109090000_user_accounts.sql) |  |
@@ -720,6 +723,7 @@ first (`p_token`) and checks access with `private.` helpers.
 | `report_file_json` | [20261231130000_google_drive.sql](../supabase/migrations/20261231130000_google_drive.sql) |  |
 | `report_json` | [20261231110000_staff_transactions_links.sql](../supabase/migrations/20261231110000_staff_transactions_links.sql) |  |
 | `report_scope` | [20261109120000_daily_reports.sql](../supabase/migrations/20261109120000_daily_reports.sql) |  |
+| `risky_file_name` | [20270102100000_security_sweep.sql](../supabase/migrations/20270102100000_security_sweep.sql) |  |
 | `role_json` | [20261227090000_account_roles.sql](../supabase/migrations/20261227090000_account_roles.sql) |  |
 | `safe_date` | [20261220090000_students_write_back.sql](../supabase/migrations/20261220090000_students_write_back.sql) |  |
 | `search_hit` | [20261112160000_search_ignores_punctuation.sql](../supabase/migrations/20261112160000_search_ignores_punctuation.sql) |  |
@@ -756,6 +760,7 @@ first (`p_token`) and checks access with `private.` helpers.
 | `token_user_any` | [20261120090000_review_fixes.sql](../supabase/migrations/20261120090000_review_fixes.sql) |  |
 | `upsert_rows` | [20261125064349_security_audit_hardening.sql](../supabase/migrations/20261125064349_security_audit_hardening.sql) |  |
 | `user_json` | [20261231110000_staff_transactions_links.sql](../supabase/migrations/20261231110000_staff_transactions_links.sql) |  |
+| `user_sees_all_students` | [20270102100000_security_sweep.sql](../supabase/migrations/20270102100000_security_sweep.sql) |  |
 | `visa_found` | [20270101090000_visa_tasks.sql](../supabase/migrations/20270101090000_visa_tasks.sql) |  |
 | `visa_list_json` | [20270101090000_visa_tasks.sql](../supabase/migrations/20270101090000_visa_tasks.sql) |  |
 | `visa_words` | [20270101090000_visa_tasks.sql](../supabase/migrations/20270101090000_visa_tasks.sql) |  |
@@ -783,6 +788,7 @@ first (`p_token`) and checks access with `private.` helpers.
 | `private.drive_folders` | [20261231130000_google_drive.sql](../supabase/migrations/20261231130000_google_drive.sql) |
 | `private.drive_states` | [20261231130000_google_drive.sql](../supabase/migrations/20261231130000_google_drive.sql) |
 | `private.error_reports` | [schema.sql](../supabase/schema.sql) |
+| `private.login_addresses` | [20270102100000_security_sweep.sql](../supabase/migrations/20270102100000_security_sweep.sql) |
 | `private.login_throttle` | [schema.sql](../supabase/schema.sql) |
 | `private.news_ai_config` | [20261202090000_news_ai.sql](../supabase/migrations/20261202090000_news_ai.sql) |
 | `private.news_articles` | [20261130090000_news_centre.sql](../supabase/migrations/20261130090000_news_centre.sql) |
@@ -917,6 +923,7 @@ first (`p_token`) and checks access with `private.` helpers.
 - [20261231130000_google_drive.sql](../supabase/migrations/20261231130000_google_drive.sql): Google Drive: the office's one Google account, connected once by an admin. The google-drive edge function talks to Drive; the app never sees Google's keys. Everything here is for that function only (service role):
 - [20270101090000_visa_tasks.sql](../supabase/migrations/20270101090000_visa_tasks.sql): Visa tasks: "Assign a task › Visa". A visa task is an ordinary task with a client (a Student tracker record), the visa it's for and the client's Google Drive folder, and a checklist of what to look for in that folder.
 - [20270102090000_airtable_sync_now_timeout.sql](../supabase/migrations/20270102090000_airtable_sync_now_timeout.sql): Sync now ran into the 3-second limit the database puts on app requests ("canceling statement due to statement timeout", server code 57014).
+- [20270102100000_security_sweep.sql](../supabase/migrations/20270102100000_security_sweep.sql): Security sweep (2026-12-13). Three holes for someone with a staff login, plus guessing passwords from outside: 1. Google Drive only checked that someone could open Student tracker, not that they may see that client.
 
 ## Edge functions (`supabase/functions/`)
 
@@ -1016,6 +1023,7 @@ suites: `test/cloud_sync_test.dart` (a fake online database in memory,
 | [review_fixes_test.dart](../test/review_fixes_test.dart) | Fixes from the security and bug review. |
 | [round2_test.dart](../test/round2_test.dart) | Tests: figures count up; a figure with one number in it is read with its words; it counts with its commas and ends on the exact text |
 | [search_test.dart](../test/search_test.dart) | Search ignores punctuation, and quick search finds a client from any page and opens their card. |
+| [security_sweep_test.dart](../test/security_sweep_test.dart) | Tests: programs and scripts are never attached or opened; the server’s own refusals keep their words |
 | [staff_transactions_test.dart](../test/staff_transactions_test.dart) | Staff the admin allows see Revenue › All transactions (read only) and link transactions to tasks, from either side. |
 | [stale_applications_test.dart](../test/stale_applications_test.dart) | "No change in 14+ days" on Applications: anything the team did counts as work, so an application someone is working on is never flagged. |
 | [students_test.dart](../test/students_test.dart) | The whole notes, as students_notes sends them. |
