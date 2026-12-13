@@ -225,11 +225,21 @@ class AuthRepository {
 
   /// The account kept signed in here ("Remember me"), with its online
   /// token; null when nobody is.
+  /// Not once the online database hasn't confirmed it for [offlineFor]:
+  /// then the password is asked again.
   ({AppUser user, String token})? get rememberedUser {
     final rows = _db.raw.select(
-      'SELECT username, user_json FROM user_signins WHERE remembered = 1 LIMIT 1;',
+      'SELECT username, user_json, updated_at, online_at FROM user_signins '
+      'WHERE remembered = 1 LIMIT 1;',
     );
     if (rows.isEmpty) return null;
+    if (_stale(
+      rows.first['online_at'] as String?,
+      rows.first['updated_at'] as String?,
+      DateTime.now(),
+    )) {
+      return null;
+    }
     try {
       final user = AppUser.fromJson(
         (jsonDecode(rows.first['user_json']! as String) as Map)
@@ -261,11 +271,13 @@ class AuthRepository {
       _db.raw.execute('UPDATE user_signins SET remembered = 0, token = NULL;');
       _db.raw.execute(
         'INSERT INTO user_signins (username, user_json, password_hash, salt, '
-        'token, remembered, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?) '
+        'token, remembered, updated_at, online_at, offline_fails, '
+        'offline_locked_until) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, NULL) '
         'ON CONFLICT(username) DO UPDATE SET user_json = excluded.user_json, '
         'password_hash = excluded.password_hash, salt = excluded.salt, '
         'token = excluded.token, remembered = excluded.remembered, '
-        'updated_at = excluded.updated_at;',
+        'updated_at = excluded.updated_at, online_at = excluded.online_at, '
+        'offline_fails = 0, offline_locked_until = NULL;',
         [
           user.username,
           jsonEncode(user.toJson()),
@@ -274,6 +286,7 @@ class AuthRepository {
           null,
           remember && token != null ? 1 : 0,
           DateTime.now().toIso8601String(),
+          DateTime.now().toUtc().toIso8601String(),
         ],
       );
     });
@@ -283,17 +296,101 @@ class AuthRepository {
     );
   }
 
-  /// The user's latest details (role, name…) from the online database.
+  /// The user's latest details (role, name…) from the online database,
+  /// which has just confirmed the account (see [offlineBlock]).
   void updateUser(AppUser user) => _db.raw.execute(
-    'UPDATE user_signins SET user_json = ? WHERE username = ?;',
-    [jsonEncode(user.toJson()), user.username],
+    'UPDATE user_signins SET user_json = ?, online_at = ? WHERE username = ?;',
+    [
+      jsonEncode(user.toJson()),
+      DateTime.now().toUtc().toIso8601String(),
+      user.username,
+    ],
   );
+
+  /// How long a device may go without the online database confirming an
+  /// account before it can't be opened without internet (a lost or stolen
+  /// device, or an account switched off while the device stays offline).
+  static const offlineFor = Duration(days: 14);
+
+  /// Wrong passwords without internet before a 15-minute wait…
+  static const offlineTries = 5;
+
+  /// …and in all (until a sign-in works) before the offline password check
+  /// here is deleted: the next sign-in needs internet.
+  static const offlineMaxFails = 10;
+
+  static const offlineLock = Duration(minutes: 15);
+
+  /// Why [username] can't sign in here without internet, or null when they
+  /// can (or never signed in here, which [verifyOfflineAsync] reports).
+  OfflineBlock? offlineBlock(String username, {DateTime? now}) {
+    final rows = _db.raw.select(
+      'SELECT password_hash, updated_at, online_at, offline_locked_until '
+      'FROM user_signins WHERE username = ?;',
+      [username.trim().toLowerCase()],
+    );
+    if (rows.isEmpty) return null;
+    final row = rows.first;
+    if (row['password_hash'] == null) return OfflineBlock.needsInternet;
+    final at = now ?? DateTime.now();
+    final locked = DateTime.tryParse(
+      row['offline_locked_until'] as String? ?? '',
+    );
+    if (locked != null && locked.isAfter(at)) return OfflineBlock.locked;
+    return _stale(row['online_at'] as String?, row['updated_at'] as String?, at)
+        ? OfflineBlock.needsInternet
+        : null;
+  }
+
+  /// Whether the online database last confirmed this account more than
+  /// [offlineFor] ago (or the date can't be read). [updatedAt] stands in
+  /// for rows saved before online_at was kept.
+  static bool _stale(String? onlineAt, String? updatedAt, DateTime now) {
+    final seen =
+        DateTime.tryParse(onlineAt ?? '') ?? DateTime.tryParse(updatedAt ?? '');
+    if (seen == null) return true;
+    final age = now.difference(seen);
+    return age > offlineFor || age.isNegative && -age > const Duration(days: 1);
+  }
+
+  /// A wrong password typed without internet: counted, then a wait, then
+  /// the offline check deleted.
+  void _offlineFailed(String username) {
+    final name = username.trim().toLowerCase();
+    final rows = _db.raw.select(
+      'SELECT offline_fails FROM user_signins WHERE username = ?;',
+      [name],
+    );
+    if (rows.isEmpty) return;
+    final fails = (rows.first['offline_fails'] as int? ?? 0) + 1;
+    if (fails >= offlineMaxFails) {
+      _db.raw.execute(
+        'UPDATE user_signins SET offline_fails = 0, offline_locked_until = NULL, '
+        'password_hash = NULL, salt = NULL WHERE username = ?;',
+        [name],
+      );
+      return;
+    }
+    _db.raw.execute(
+      'UPDATE user_signins SET offline_fails = ?, offline_locked_until = ? '
+      'WHERE username = ?;',
+      [
+        fails,
+        fails % offlineTries == 0
+            ? DateTime.now().toUtc().add(offlineLock).toIso8601String()
+            : null,
+        name,
+      ],
+    );
+  }
 
   /// A new online token for the account kept signed in.
   void updateToken(String username, String token) {
-    if (rememberedUser?.user.username == username) {
-      _secrets.set(_accountTokenKey, '$username\n$token');
-    }
+    final kept = _db.raw.select(
+      'SELECT 1 FROM user_signins WHERE username = ? AND remembered = 1;',
+      [username],
+    );
+    if (kept.isNotEmpty) _secrets.set(_accountTokenKey, '$username\n$token');
   }
 
   /// Nobody is kept signed in here any more.
@@ -305,7 +402,11 @@ class AuthRepository {
   /// Removes the local password verifier and any session for this account.
   void forgetUser(String username) {
     final name = username.trim().toLowerCase();
-    if (rememberedUser?.user.username == name) forgetSignIn();
+    final kept = _db.raw.select(
+      'SELECT 1 FROM user_signins WHERE username = ? AND remembered = 1;',
+      [name],
+    );
+    if (kept.isNotEmpty) forgetSignIn();
     _db.raw.execute('DELETE FROM user_signins WHERE username = ?;', [name]);
   }
 
@@ -325,7 +426,9 @@ class AuthRepository {
   }
 
   /// [verifyOffline], with the slow password check away from the screen.
+  /// Null too while [offlineBlock] says no; a wrong password is counted.
   Future<AppUser?> verifyOfflineAsync(String username, String password) async {
+    if (offlineBlock(username) != null) return null;
     final rows = _db.raw.select(
       'SELECT password_hash, salt FROM user_signins WHERE username = ?;',
       [username.trim().toLowerCase()],
@@ -338,7 +441,10 @@ class AuthRepository {
       (args) => _check(args.$1, base64Decode(args.$2), args.$3),
       (password, salt, hash),
     );
-    if (!ok) return null;
+    if (!ok) {
+      _offlineFailed(username);
+      return null;
+    }
     return verifyOffline(username, password, checked: true);
   }
 
@@ -350,6 +456,7 @@ class AuthRepository {
     String password, {
     bool checked = false,
   }) {
+    if (!checked && offlineBlock(username) != null) return null;
     final rows = _db.raw.select(
       'SELECT user_json, password_hash, salt FROM user_signins '
       'WHERE username = ?;',
@@ -359,7 +466,10 @@ class AuthRepository {
     final hash = rows.first['password_hash'] as String?;
     final salt = rows.first['salt'] as String?;
     if (hash == null || salt == null) return null;
-    if (!checked && !_check(password, base64Decode(salt), hash)) return null;
+    if (!checked && !_check(password, base64Decode(salt), hash)) {
+      _offlineFailed(username);
+      return null;
+    }
     final user = AppUser.fromJson(
       (jsonDecode(rows.first['user_json']! as String) as Map)
           .cast<String, Object?>(),
@@ -371,6 +481,11 @@ class AuthRepository {
         [_hash(password, fresh), base64Encode(fresh), user.username],
       );
     }
+    _db.raw.execute(
+      'UPDATE user_signins SET offline_fails = 0, offline_locked_until = NULL '
+      'WHERE username = ?;',
+      [user.username],
+    );
     return user.active ? user : null;
   }
 
@@ -445,4 +560,15 @@ class PreparedHash {
   const PreparedHash(this.salt, this.hash);
   final List<int> salt;
   final String hash;
+}
+
+/// Why someone can't sign in without internet on this device.
+enum OfflineBlock {
+  /// Too many wrong passwords: wait [AuthRepository.offlineLock].
+  locked,
+
+  /// Not confirmed online for [AuthRepository.offlineFor], or the offline
+  /// check was deleted after [AuthRepository.offlineMaxFails] wrong
+  /// passwords: sign in with internet.
+  needsInternet,
 }

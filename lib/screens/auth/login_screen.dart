@@ -450,9 +450,22 @@ class _SignInFormState extends ConsumerState<_SignInForm> {
       // get in, and is signed in online once the connection is back.
       if (!mounted) return;
       final auth = ref.read(authRepositoryProvider);
-      final user = await auth.verifyOfflineAsync(username, password);
+      final blocked = auth.offlineBlock(username);
+      final user = blocked != null
+          ? null
+          : await auth.verifyOfflineAsync(username, password);
       if (!mounted) return;
-      if (user != null && user.mustChange) {
+      if (blocked == OfflineBlock.locked) {
+        error =
+            'Too many wrong passwords. Try again in 15 minutes, or connect '
+            'to the internet and sign in.';
+      } else if (blocked == OfflineBlock.needsInternet ||
+          (user == null &&
+              auth.offlineBlock(username) == OfflineBlock.needsInternet)) {
+        error =
+            'No internet connection. For your security this device needs '
+            'internet to sign you in. Connect and try again.';
+      } else if (user != null && user.mustChange) {
         // A temporary password has to be changed, and that needs internet.
         error =
             'You need to choose a new password, and that needs internet. '

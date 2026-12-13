@@ -136,7 +136,7 @@ Reading and writing the device database.
 | File | What it is | Declares |
 | --- | --- | --- |
 | [application_repository.dart](../lib/repositories/application_repository.dart) | Applications: loaded from the Airtable CSV export, compared with the previous upload so the boss sees what moved. | Application, ApplicationImport, ApplicationChange, ApplicationImportResult, ApplicationCsvException, ApplicationRepository, ApplicationCsvRow, ApplicationActivity |
-| [auth_repository.dart](../lib/repositories/auth_repository.dart) | The admin password that guards the workspace (data entry and editing). Reports are open to anyone using the app without signing in. This gates the app on a shared computer; | AuthRepository, PreparedHash |
+| [auth_repository.dart](../lib/repositories/auth_repository.dart) | The admin password that guards the workspace (data entry and editing). Reports are open to anyone using the app without signing in. This gates the app on a shared computer; | AuthRepository, PreparedHash, OfflineBlock |
 | [client_count_repository.dart](../lib/repositories/client_count_repository.dart) | Data access for the per-staff, per-day client counts and all derived statistics. Totals are ALWAYS calculated from these rows — never stored. | DayWithCounts, NamedClientCount, ClientCountRepository, WeekWithDays, DayTotals, WeekTotals, CountChange, StaffWeekTotals, MonthTotals |
 | [notes_settings_repository.dart](../lib/repositories/notes_settings_repository.dart) | Short notes on working days ("System down 2–4pm", "Outreach day"), so Reports can explain why a day was unusually low or high. | DayNotesRepository, AppSettingsRepository |
 | [report_repository.dart](../lib/repositories/report_repository.dart) | Detailed numbers for any date range (a day, a week or a month) — the Reports page. Same rules as the rest of the app: | ReportRepository, Report, ReportBucket, WeekdayAverage, StaffDay, StaffProfile, ReportDay, ReportStaff, ReportCell, ReportActivity |
@@ -1008,6 +1008,7 @@ suites: `test/cloud_sync_test.dart` (a fake online database in memory,
 | [news_today_test.dart](../test/news_today_test.dart) | The online functions the Today tab and News AI settings use. |
 | [numeric_field_test.dart](../test/numeric_field_test.dart) | A tracker cell is given a focus node that lives longer than the cell. |
 | [offline_queue_test.dart](../test/offline_queue_test.dart) | 45: quick edits made offline (comments, steps, snoozes, pins, student changes) wait on the device and are sent, in order, when the connection is back. |
+| [offline_signin_limits_test.dart](../test/offline_signin_limits_test.dart) | Signing in without internet: a limit on wrong passwords, and no offline |
 | [overview_cards_test.dart](../test/overview_cards_test.dart) | Tests: ranking helpers; rankCounts sorts by count then name and folds the rest; destinations map to flags only when the country is known |
 | [overview_week_picker_test.dart](../test/overview_week_picker_test.dart) | Picking a week in the Overview's header moves every dated card to it, not only the week's own card. |
 | [payment_parser_test.dart](../test/payment_parser_test.dart) | Tests: the example M-Pesa photo: amount received, not the balances; several messages in one photo, and OCR mistakes in numbers; personal M-Pesa  |
