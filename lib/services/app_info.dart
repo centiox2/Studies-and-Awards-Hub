@@ -7,7 +7,7 @@ import 'package:flutter/foundation.dart'
 /// pubspec.yaml (a test checks), so Settings, the "What's new" window and
 /// the installers all say the same.
 abstract final class AppInfo {
-  static const version = '3.17.1';
+  static const version = '3.18.0';
 
   /// Show "What's new" after an update (the real app only; tests leave it
   /// off so it never covers the screen under test).
@@ -39,6 +39,12 @@ abstract final class AppInfo {
 
   /// Newest first.
   static const releases = <Release>[
+    Release('3.18.0', 'December 2026', [
+      'Assign a task has a Visa tab: choose the client from Student tracker and the country, and their Google Drive folder is found (or paste its link).',
+      'Each country has a saved list of documents to check, filled in when the country is chosen; change it for one client, or save it for everyone.',
+      'Documents are found by words in the file’s name: the client’s Drive folder is checked every hour (8am–7pm, Monday to Saturday) and found ones are ticked; open a visa task to see the folder, Copy link or Check now.',
+      'Connecting Google Drive from another browser: Copy the link and paste it there.',
+    ]),
     Release('3.17.1', 'December 2026', [
       'Notices have the app’s design: a coloured icon for the kind of notice, the title with its detail under it, and View as a soft button.',
     ]),
