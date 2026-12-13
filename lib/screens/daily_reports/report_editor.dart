@@ -383,6 +383,7 @@ Future<ActivityReport?> showReportEditor(
   String? details,
   DateTime? due,
 }) => showAppDialog<ActivityReport>(
+  page: true,
   context: context,
   barrierDismissible: false,
   builder: (_) => ReportTheme(
@@ -2219,6 +2220,7 @@ Future<SaveOutcome?> showSubmitDialog(
   required ReportsMeta meta,
   required ActivityReport task,
 }) => showAppDialog<SaveOutcome>(
+  page: true,
   context: context,
   barrierDismissible: false,
   builder: (_) => ReportTheme(

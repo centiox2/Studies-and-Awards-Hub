@@ -93,6 +93,7 @@ class _DriveSectionState extends ConsumerState<DriveSection> {
 
   Future<void> _chooseRoot(DriveStatus s) async {
     final picked = await showAppDialog<DriveItem>(
+      page: true,
       context: context,
       builder: (_) => _FolderPicker(start: s.rootId),
     );

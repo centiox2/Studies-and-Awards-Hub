@@ -57,6 +57,7 @@ Future<void> openSentTask(BuildContext context, WidgetRef ref, int id) async {
 /// reports list as To do. Returns how many were sent.
 Future<int?> showSendTodos(BuildContext context, List<TodoItem> items) =>
     showAppDialog<int>(
+      page: true,
       context: context,
       builder: (_) => _SendDialog(items: items),
     );

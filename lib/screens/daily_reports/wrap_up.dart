@@ -20,6 +20,7 @@ Future<List<SaveOutcome>?> showWrapUp(
   required ReportsMeta meta,
   required List<ActivityReport> tasks,
 }) => showAppDialog<List<SaveOutcome>>(
+  page: true,
   context: context,
   builder: (_) => ReportTheme(
     child: _WrapUp(meta: meta, tasks: tasks),

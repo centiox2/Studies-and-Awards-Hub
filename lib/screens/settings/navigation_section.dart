@@ -34,6 +34,7 @@ class NavigationSection extends ConsumerWidget {
             OutlinedButton.icon(
               key: const ValueKey('customize-navigation'),
               onPressed: () => showAppDialog<void>(
+                page: true,
                 context: context,
                 builder: (_) => const NavigationEditor(),
               ),

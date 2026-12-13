@@ -40,6 +40,7 @@ Future<void> importFromExcel(BuildContext context, WidgetRef ref) async {
   }
   if (!context.mounted) return;
   final outcome = await showAppDialog<ImportOutcome>(
+    page: true,
     context: context,
     builder: (_) => ImportPreviewDialog(data: data),
   );

@@ -51,7 +51,6 @@ import 'services/app_diagnostic_log.dart';
 import 'screens/settings/about_section.dart';
 import 'screens/settings/navigation_section.dart' show maybeAskBottomBar;
 import 'state/cloud_sync.dart';
-import 'widgets/menu_row.dart';
 import 'widgets/motion.dart';
 import 'widgets/kept_pages.dart';
 import 'widgets/sync_status.dart';
@@ -572,10 +571,20 @@ class _HomeShellState extends ConsumerState<HomeShell> {
 
   Widget _withHeaderOnly(AppTab tab) {
     final page = _page(tab);
+    if (!AppLayout.sidebar(context)) {
+      // Phones: the large title over every page (the Overview keeps its
+      // own buttons, under it on the page).
+      final actions = _headerActions(tab);
+      return _ScrollEdgeHeader(
+        header: (tucked) =>
+            _PhoneHeader(tab: tab, collapsed: tucked, actions: actions),
+        page: page,
+      );
+    }
     if (tab == AppTab.home || tab == AppTab.aiSummary) return page;
     final padding = clarityPagePadding(MediaQuery.sizeOf(context).width);
     return _ScrollEdgeHeader(
-      header: Padding(
+      header: (_) => Padding(
         padding: padding.copyWith(bottom: Dt.s8),
         child: Center(
           child: ConstrainedBox(
@@ -862,8 +871,6 @@ class _HomeShellState extends ConsumerState<HomeShell> {
         body: SafeArea(
           child: Column(
             children: [
-              const _MobileTopBar(),
-              Divider(height: 1, color: context.clarity.border),
               // Offline, a new version, or a health problem: one line.
               const AttentionLine(),
               Expanded(child: content),
@@ -1790,136 +1797,346 @@ class _UserRow extends ConsumerWidget {
   }
 }
 
-class _MobileTopBar extends ConsumerWidget {
-  const _MobileTopBar();
+/// A phone page's header: a slim row (the S&A Hub mark, or the page's
+/// title once the page is scrolled) with sync, to-do, search, the bell and
+/// the account, over the page's title in large type and its buttons. The
+/// large title tucks into the row while the page is scrolled, so the
+/// content gets the room.
+class _PhoneHeader extends ConsumerWidget {
+  const _PhoneHeader({
+    required this.tab,
+    required this.collapsed,
+    this.actions = const [],
+  });
+
+  final AppTab tab;
+
+  /// The page is scrolled: the title sits in the slim row.
+  final bool collapsed;
+
+  /// The page's own buttons, under its title.
+  final List<Widget> actions;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) => ColoredBox(
-    color: context.clarity.chrome,
-    child: ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: 48),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14),
-        child: Row(
-          children: [
-            const _BrandMark(),
-            const SizedBox(width: 8),
-            // The name gives way on narrow phones, never the buttons.
-            Expanded(
-              child: Text(
-                Dt.appName,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.titleSmall,
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final c = context.clarity;
+    final title = tab.label;
+    final motion = Motion.of(context, const Duration(milliseconds: 200));
+    final slim = AnimatedSwitcher(
+      duration: motion,
+      switchInCurve: Curves.easeOutCubic,
+      switchOutCurve: Curves.easeInCubic,
+      layoutBuilder: (current, previous) => Stack(
+        alignment: AlignmentDirectional.centerStart,
+        children: [...previous, ?current],
+      ),
+      child: collapsed
+          ? Text(
+              title,
+              key: const ValueKey('phone-title-slim'),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w600,
+                color: c.text,
+              ),
+            )
+          : Row(
+              key: const ValueKey('phone-brand'),
+              children: [
+                const _BrandMark(size: 24),
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Text(
+                    Dt.appName,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      fontWeight: FontWeight.w600,
+                      color: c.textMuted,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+    );
+    final signedIn =
+        ref.watch(accountsEnabledProvider) &&
+        ref.watch(currentUserProvider) != null;
+    final top = SizedBox(
+      height: 52,
+      child: Row(
+        children: [
+          Expanded(child: slim),
+          const SyncStatusBadge(compact: true),
+          if (ref.watch(availableAppTabsProvider).contains(AppTab.todo))
+            const QuickTodoButton(compact: true),
+          IconButton(
+            key: const ValueKey('phone-search'),
+            tooltip: 'Search',
+            visualDensity: VisualDensity.compact,
+            onPressed: () => showQuickSearch(context),
+            icon: const Icon(Icons.search, size: 22),
+          ),
+          if (signedIn) const ReportBell(compact: true),
+          const SizedBox(width: 4),
+          const _AccountButton(),
+        ],
+      ),
+    );
+    final large = Padding(
+      padding: const EdgeInsets.only(top: 2, bottom: Dt.s12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Semantics(
+            header: true,
+            child: Text(
+              title,
+              key: const ValueKey('phone-title'),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.headlineMedium?.copyWith(
+                fontSize: 30,
+                height: 1.12,
+                fontWeight: FontWeight.w700,
+                letterSpacing: -0.6,
+                color: c.text,
               ),
             ),
-            const SyncStatusBadge(compact: true),
-            if (ref.watch(availableAppTabsProvider).contains(AppTab.todo))
-              const QuickTodoButton(compact: true),
-            IconButton(
-              key: const ValueKey('phone-search'),
-              tooltip: 'Search',
-              visualDensity: VisualDensity.compact,
-              onPressed: () => showQuickSearch(context),
-              icon: const Icon(Icons.search, size: 22),
-            ),
-            if (ref.watch(accountsEnabledProvider) &&
-                ref.watch(currentUserProvider) != null)
-              const ReportBell(compact: true),
-            PopupMenuButton<String>(
-              key: const ValueKey('phone-menu'),
-              tooltip: 'More options',
-              onSelected: (action) {
-                if (action == 'search') {
-                  showQuickSearch(context);
-                } else if (action == 'record') {
-                  final me = ref.read(linkedStaffProvider);
-                  if (me != null) showStaffProfile(context, me.id);
-                } else if (action == 'settings') {
-                  ref.read(appActionsProvider).selectTab(AppTab.settings);
-                } else if (action == 'refresh') {
-                  ref.read(dataVersionProvider.notifier).bump();
-                } else if (action == 'password') {
-                  showChangeOwnPassword(context);
-                } else if (action == 'sessions') {
-                  showSessions(context);
-                } else if (action == 'text-size') {
-                  showTextSize(context);
-                } else if (action == 'signout') {
-                  ref.read(sessionProvider.notifier).signOut();
-                }
-              },
-              itemBuilder: (context) {
-                final role = ref.read(sessionProvider);
-                final user = ref.read(currentUserProvider);
-                return [
-                  if (user != null) ...[
-                    PopupMenuItem(
-                      height: Dt.menuRow,
-                      enabled: false,
-                      child: Text('${user.fullName} · ${user.role.label}'),
-                    ),
-                    const PopupMenuDivider(height: 9),
-                  ],
-                  const PopupMenuItem(
-                    height: Dt.menuRow,
-                    value: 'search',
-                    child: MenuRow(Icons.search, 'Search', shortcut: 'Ctrl K'),
-                  ),
-                  if (ref.read(linkedStaffProvider) != null)
-                    const PopupMenuItem(
-                      height: Dt.menuRow,
-                      value: 'record',
-                      child: MenuRow(Icons.badge_outlined, 'Your record'),
-                    ),
-                  const PopupMenuItem(
-                    height: Dt.menuRow,
-                    value: 'settings',
-                    child: MenuRow(Icons.settings_outlined, 'Settings'),
-                  ),
-                  const PopupMenuItem(
-                    height: Dt.menuRow,
-                    value: 'refresh',
-                    child: MenuRow(Icons.refresh, 'Refresh data'),
-                  ),
-                  if (user != null) ...[
-                    const PopupMenuItem(
-                      height: Dt.menuRow,
-                      value: 'password',
-                      child: MenuRow(Icons.key_outlined, 'Change password'),
-                    ),
-                    const PopupMenuItem(
-                      height: Dt.menuRow,
-                      value: 'sessions',
-                      child: MenuRow(Icons.devices_outlined, 'Your sessions'),
-                    ),
-                  ],
-                  const PopupMenuItem(
-                    height: Dt.menuRow,
-                    value: 'text-size',
-                    child: MenuRow(Icons.text_fields, 'Text size'),
-                  ),
-                  const PopupMenuDivider(height: 9),
-                  PopupMenuItem(
-                    height: Dt.menuRow,
-                    value: 'signout',
-                    child: MenuRow(
-                      user != null
-                          ? Icons.logout
-                          : Icons.switch_account_outlined,
-                      user != null
-                          ? 'Sign out'
-                          : 'Switch profile (${role?.label ?? ''})',
-                    ),
-                  ),
-                ];
-              },
-              icon: const Icon(Icons.more_horiz),
+          ),
+          if (actions.isNotEmpty) ...[
+            const SizedBox(height: Dt.s12),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: actions,
             ),
           ],
+        ],
+      ),
+    );
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          top,
+          ClipRect(
+            child: AnimatedSize(
+              duration: motion,
+              curve: Curves.easeOutCubic,
+              alignment: Alignment.topLeft,
+              child: collapsed
+                  ? const SizedBox(width: double.infinity)
+                  : SizedBox(width: double.infinity, child: large),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The signed-in person's initials in a circle: opens the account sheet.
+class _AccountButton extends ConsumerWidget {
+  const _AccountButton();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final c = context.clarity;
+    final role = ref.watch(sessionProvider);
+    final user = ref.watch(currentUserProvider);
+    final name = user?.fullName ?? role?.label ?? '';
+    return Tooltip(
+      message: 'Account',
+      child: InkResponse(
+        key: const ValueKey('phone-menu'),
+        radius: 22,
+        onTap: () => _showAccountSheet(context, ref),
+        child: Container(
+          width: 34,
+          height: 34,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: c.selectedBg,
+            shape: BoxShape.circle,
+            border: Border.all(color: c.border),
+          ),
+          child: Text(
+            initialsOf(name),
+            style: theme.textTheme.labelMedium?.copyWith(
+              fontWeight: FontWeight.w600,
+              color: c.text,
+            ),
+          ),
         ),
       ),
-    ),
+    );
+  }
+}
+
+/// The account sheet (phones): who's signed in, then their record,
+/// Settings, password and sessions, text size, light or dark, refresh and
+/// sign out.
+void _showAccountSheet(BuildContext context, WidgetRef ref) {
+  final role = ref.read(sessionProvider);
+  final user = ref.read(currentUserProvider);
+  final me = ref.read(linkedStaffProvider);
+  final name = user?.fullName ?? role?.label ?? '';
+  showModalBottomSheet<void>(
+    context: context,
+    showDragHandle: true,
+    isScrollControlled: true,
+    builder: (sheet) {
+      final theme = Theme.of(sheet);
+      final c = sheet.clarity;
+      final dark = theme.brightness == Brightness.dark;
+      Widget row(
+        String key,
+        IconData icon,
+        String label,
+        VoidCallback onTap, {
+        Color? color,
+      }) => ListTile(
+        key: ValueKey(key),
+        leading: Icon(icon, size: 22, color: color ?? c.textMuted),
+        title: Text(
+          label,
+          style: theme.textTheme.bodyLarge?.copyWith(color: color ?? c.text),
+        ),
+        minTileHeight: 52,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(Dt.rMd),
+        ),
+        onTap: () {
+          Navigator.of(sheet).pop();
+          onTap();
+        },
+      );
+      return SafeArea(
+        child: SingleChildScrollView(
+          key: const ValueKey('account-sheet'),
+          padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+                child: Row(
+                  children: [
+                    CircleAvatar(
+                      radius: 22,
+                      backgroundColor: c.selectedBg,
+                      child: Text(
+                        initialsOf(name),
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w600,
+                          color: c.text,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          Text(
+                            user != null
+                                ? '${user.username} · ${user.role.label}'
+                                : '${role?.label ?? ''} profile',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: c.textMuted,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Divider(height: 1, color: c.border),
+              const SizedBox(height: 6),
+              if (me != null)
+                row(
+                  'account-record',
+                  Icons.badge_outlined,
+                  'Your record',
+                  () => showStaffProfile(context, me.id),
+                ),
+              row(
+                'account-settings',
+                Icons.settings_outlined,
+                'Settings',
+                () => ref.read(appActionsProvider).selectTab(AppTab.settings),
+              ),
+              if (user != null) ...[
+                row(
+                  'account-password',
+                  Icons.key_outlined,
+                  'Change password',
+                  () => showChangeOwnPassword(context),
+                ),
+                row(
+                  'account-sessions',
+                  Icons.devices_outlined,
+                  'Your sessions',
+                  () => showSessions(context),
+                ),
+              ],
+              row(
+                'account-text-size',
+                Icons.format_size,
+                'Text size',
+                () => showTextSize(context),
+              ),
+              row(
+                'theme-toggle',
+                dark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
+                dark ? 'Switch to light' : 'Switch to dark',
+                () => ref
+                    .read(themeModeProvider.notifier)
+                    .toggle(MediaQuery.platformBrightnessOf(context)),
+              ),
+              row(
+                'account-refresh',
+                Icons.refresh,
+                'Refresh data',
+                () => ref.read(dataVersionProvider.notifier).bump(),
+              ),
+              const SizedBox(height: 6),
+              Divider(height: 1, color: c.border),
+              const SizedBox(height: 6),
+              row(
+                user != null ? 'sign-out' : 'switch-profile',
+                user != null ? Icons.logout : Icons.switch_account_outlined,
+                user != null
+                    ? 'Sign out'
+                    : 'Switch profile (${role?.label ?? ''})',
+                () => ref.read(sessionProvider.notifier).signOut(),
+                color: user != null ? theme.colorScheme.error : null,
+              ),
+            ],
+          ),
+        ),
+      );
+    },
   );
 }
 
@@ -1949,7 +2166,10 @@ class _BrandMark extends StatelessWidget {
 /// rather than being cut off.
 class _ScrollEdgeHeader extends StatefulWidget {
   const _ScrollEdgeHeader({required this.header, required this.page});
-  final Widget header;
+
+  /// The header, told whether the page is scrolled far enough to tuck a
+  /// large title away (phones).
+  final Widget Function(bool tucked) header;
   final Widget page;
 
   @override
@@ -1958,13 +2178,25 @@ class _ScrollEdgeHeader extends StatefulWidget {
 
 class _ScrollEdgeHeaderState extends State<_ScrollEdgeHeader> {
   bool _scrolled = false;
+  bool _tucked = false;
 
   bool _onScroll(ScrollNotification n) {
     // The page's own vertical scrolling (not a table scrolling sideways or
     // a small list inside a card).
     if (n.depth <= 1 && n.metrics.axis == Axis.vertical) {
-      final scrolled = n.metrics.extentBefore > 0.5;
-      if (scrolled != _scrolled) setState(() => _scrolled = scrolled);
+      final before = n.metrics.extentBefore;
+      final scrolled = before > 0.5;
+      // Tucked only on a page that scrolls well past the title's height
+      // (so tucking it can't make the page stop scrolling and the title
+      // come back), and back only near the top: no flicker either way.
+      final range = before + n.metrics.extentAfter;
+      final tucked = _tucked ? before > 4 : before > 24 && range > 160;
+      if (scrolled != _scrolled || tucked != _tucked) {
+        setState(() {
+          _scrolled = scrolled;
+          _tucked = tucked;
+        });
+      }
     }
     return false;
   }
@@ -1985,7 +2217,7 @@ class _ScrollEdgeHeaderState extends State<_ScrollEdgeHeader> {
               ),
             ),
           ),
-          child: widget.header,
+          child: widget.header(_tucked),
         ),
         Expanded(
           child: NotificationListener<ScrollNotification>(

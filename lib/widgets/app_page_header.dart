@@ -59,6 +59,16 @@ class _AppPageHeaderState extends ConsumerState<AppPageHeader> {
 
   @override
   Widget build(BuildContext context) {
+    // Phones: the title is in the phone header; only the buttons here.
+    if (!AppLayout.sidebar(context)) {
+      if (widget.actions.isEmpty) return const SizedBox.shrink();
+      return Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: widget.actions,
+      );
+    }
     final now = DateTime.now();
     final date =
         '${DateFormat('EEE, d MMM y').format(now)} · '

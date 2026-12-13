@@ -240,6 +240,7 @@ Future<void> showBarActions(BuildContext context, WidgetRef ref, AppTab? tab) {
                 detail: 'Choose the four pages it shows',
                 onTap: () => run(
                   (context, _) => showAppDialog<void>(
+                    page: true,
                     context: context,
                     builder: (_) => const NavigationEditor(),
                   ),

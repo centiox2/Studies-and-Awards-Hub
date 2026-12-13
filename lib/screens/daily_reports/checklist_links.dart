@@ -39,6 +39,7 @@ ChecklistLinks checklistLinks(WidgetRef ref, {String reference = ''}) {
   return ChecklistLinks(
     reference: reference,
     pickStudent: (context) => showAppDialog<String>(
+      page: true,
       context: context,
       builder: (_) => const _PickStudentDialog(),
     ),

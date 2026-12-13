@@ -105,6 +105,7 @@ class _DepartmentsSectionState extends ConsumerState<DepartmentsSection> {
 
   Future<void> _edit([Department? department]) async {
     final saved = await showAppDialog<Department>(
+      page: true,
       context: context,
       builder: (_) => _DepartmentDialog(department: department),
     );
@@ -121,6 +122,7 @@ class _DepartmentsSectionState extends ConsumerState<DepartmentsSection> {
 
   Future<void> _members(Department d) async {
     final picked = await showAppDialog<List<({int userId, bool head})>>(
+      page: true,
       context: context,
       builder: (_) => _MembersDialog(
         department: d,

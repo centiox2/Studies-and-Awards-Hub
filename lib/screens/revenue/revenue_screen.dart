@@ -1687,6 +1687,7 @@ Future<RevenueEntry?> showRevenueSearch(
   WidgetRef ref, {
   String initial = '',
 }) => showAppDialog<RevenueEntry>(
+  page: true,
   context: context,
   builder: (_) => _SearchDialog(initial: initial),
 );

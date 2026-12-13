@@ -488,6 +488,7 @@ Future<void> showRevenueDuplicates(
   WidgetRef ref, {
   required bool readOnly,
 }) => showAppDialog<void>(
+  page: true,
   context: context,
   builder: (_) => _DuplicatesDialog(readOnly: readOnly),
 );

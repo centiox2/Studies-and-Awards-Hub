@@ -12,6 +12,7 @@ import '../../widgets/motion.dart';
 /// everywhere. For the admin.
 Future<void> showUserSignIns(BuildContext context, AppUser user) =>
     showAppDialog<void>(
+      page: true,
       context: context,
       builder: (_) => _UserSignInsDialog(user: user),
     );

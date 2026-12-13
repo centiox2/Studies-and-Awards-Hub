@@ -646,8 +646,11 @@ class _StudentDriveFilesState extends ConsumerState<StudentDriveFiles> {
 
 /// Searches file and folder names in the clients folder; opens files and
 /// goes into folders.
-Future<void> showDriveSearch(BuildContext context) =>
-    showAppDialog<void>(context: context, builder: (_) => const _DriveSearch());
+Future<void> showDriveSearch(BuildContext context) => showAppDialog<void>(
+  page: true,
+  context: context,
+  builder: (_) => const _DriveSearch(),
+);
 
 class _DriveSearch extends ConsumerStatefulWidget {
   const _DriveSearch();

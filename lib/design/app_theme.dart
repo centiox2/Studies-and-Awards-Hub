@@ -848,28 +848,28 @@ ThemeData buildAppTheme(Brightness brightness) {
 
     navigationBarTheme: NavigationBarThemeData(
       backgroundColor: c.bg,
-      // The open page is marked by gold, not a pill behind it.
-      indicatorColor: Colors.transparent,
-      indicatorShape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(Dt.rSm),
-      ),
+      // The open page: ink on a soft pill (as in the My week design).
+      indicatorColor: c.selectedBg,
+      indicatorShape: const StadiumBorder(),
       surfaceTintColor: Colors.transparent,
       elevation: 0,
-      height: 64,
+      height: 66,
+      labelPadding: const EdgeInsets.only(top: 2),
       labelTextStyle: WidgetStateProperty.resolveWith(
         (s) => TextStyle(
           fontFamily: Dt.font,
           fontSize: 11.5,
+          height: 1.2,
           fontWeight: s.contains(WidgetState.selected)
               ? FontWeight.w600
               : FontWeight.w500,
-          color: s.contains(WidgetState.selected) ? c.accent : c.textMuted,
+          color: s.contains(WidgetState.selected) ? c.text : c.textMuted,
         ),
       ),
       iconTheme: WidgetStateProperty.resolveWith(
         (s) => IconThemeData(
-          size: 20,
-          color: s.contains(WidgetState.selected) ? c.accent : c.textMuted,
+          size: 22,
+          color: s.contains(WidgetState.selected) ? c.text : c.textMuted,
         ),
       ),
     ),

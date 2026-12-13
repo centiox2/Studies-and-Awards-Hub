@@ -791,6 +791,7 @@ class TodoEditorState extends ConsumerState<TodoEditor> {
 Future<void> giveTodo(BuildContext context, WidgetRef ref, TodoItem t) async {
   final messenger = ScaffoldMessenger.of(context);
   final person = await showAppDialog<TodoPerson>(
+    page: true,
     context: context,
     builder: (_) => const _PeoplePicker(),
   );
@@ -913,6 +914,7 @@ class _PeoplePickerState extends ConsumerState<_PeoplePicker> {
 /// The person's to-do choices: the end-of-day reminder and when done
 /// items leave the list.
 Future<void> showTodoSettings(BuildContext context) => showAppDialog<void>(
+  page: true,
   context: context,
   builder: (_) => const _TodoSettings(),
 );

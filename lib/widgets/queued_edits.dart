@@ -183,6 +183,7 @@ class QueuedEditRow extends ConsumerWidget {
 
 /// Everything waiting to be sent from this device, with Send now.
 Future<void> showQueuedEdits(BuildContext context) => showAppDialog<void>(
+  page: true,
   context: context,
   builder: (context) => const _QueuedEditsDialog(),
 );
