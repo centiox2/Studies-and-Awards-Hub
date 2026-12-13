@@ -384,7 +384,16 @@ async function clientFolder(acc: Account, token: string, s: Student) {
     await linkIfAllowed(token, s.rec, null); // moved out, deleted or binned
   }
   const dests = await destinations(acc);
-  const found = await matches(acc, s.name, dests);
+  // A folder already linked to another client is never offered for this
+  // one, even when it's named the same (two clients can share a name).
+  const named = await matches(acc, s.name, dests);
+  const taken = new Set<string>(
+    named.length === 0 ? [] : await rpc("drive_folders_taken", {
+      p_ids: named.map((m) => m.id),
+      p_rec: s.rec,
+    }) ?? [],
+  );
+  const found = named.filter((m) => !taken.has(m.id));
   if (found.length === 1) {
     await linkIfAllowed(token, s.rec, found[0]);
     return { folder: found[0], matches: [], destinations: dests };
@@ -642,7 +651,7 @@ async function handle(body: any): Promise<Response> {
   // the whole of it (every client) only for those who see every client.
   const browsing = new Set(["destinations", "list", "upload", "download", "search"]);
   if (browsing.has(action) && !me.students) throw new Refusal("no_access", 403);
-  const everyClient = new Set(["destinations", "search"]);
+  const everyClient = new Set(["destinations"]);
   if (everyClient.has(action) && !me.sees_all) {
     throw new Refusal("no_access", 403);
   }
@@ -836,10 +845,16 @@ async function handle(body: any): Promise<Response> {
       });
       const r = await drive(acc, `/files?${q}`);
       const out: (Item & { path: string[] })[] = [];
+      // Someone who doesn't see every client finds only what's in their
+      // own clients' folders.
+      const mine = new Set(me.folders ?? []);
       for (const f of r.files ?? []) {
         if (out.length >= 30) break;
         const path = await pathUnderRoot(acc, f.id);
-        if (path !== null) out.push({ ...item(f), path });
+        if (path === null) continue;
+        if (!me.sees_all &&
+          !(await ancestry(acc, f.id)).some((a) => mine.has(a))) continue;
+        out.push({ ...item(f), path });
       }
       return json({ files: out });
     }

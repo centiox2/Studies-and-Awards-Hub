@@ -141,7 +141,9 @@ const riskyEndings = new Set([
   "scf", "inf", "reg", "jar", "application", "appref-ms", "appx",
   "appxbundle", "msix", "msixbundle", "gadget", "chm", "iso", "img", "vhd",
   "vhdx", "apk", "sh", "settingcontent-ms", "library-ms", "search-ms", "xll",
-  "xlam", "ppam",
+  "xlam", "ppam", "docm", "dotm", "xlsm", "xltm", "xlsb", "pptm", "potm",
+  "ppsm", "sldm", "html", "htm", "xhtml", "shtml", "mht", "mhtml", "svg",
+  "svgz",
 ]);
 
 /// A program or script rather than a document: never stored. Trailing dots

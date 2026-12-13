@@ -15,6 +15,10 @@ void main() {
       'evil.exe . ',
       's.ps1',
       'k.js',
+      'invoice.docm',
+      'Budget.XLSM',
+      'page.html',
+      'logo.svg',
     ]) {
       expect(riskyFileName(bad), isTrue, reason: bad);
     }
@@ -41,6 +45,7 @@ void main() {
       'no_access',
       'ask_limit',
       'set_by_assigner',
+      'address_locked',
     ]) {
       expect(SupabaseCloudApi.codeOf(code), code);
     }

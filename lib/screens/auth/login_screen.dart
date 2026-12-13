@@ -431,6 +431,9 @@ class _SignInFormState extends ConsumerState<_SignInForm> {
         'locked' =>
           'Too many wrong passwords. Try again in 15 minutes, or ask an '
               'admin to reset your password.',
+        'address_locked' =>
+          'Too many wrong passwords from this network. Wait 15 minutes, '
+              'then try again.',
         'deactivated' =>
           'This account has been switched off. Ask an admin if you need '
               'it again.',

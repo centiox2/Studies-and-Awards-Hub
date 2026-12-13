@@ -6,6 +6,7 @@ Future<String?> saveFileBytes({
   required String defaultName,
   required List<String> extensions,
   required Uint8List bytes,
+  bool fromOthers = false,
 }) async {
   throw UnsupportedError('Saving files is not supported on this platform.');
 }

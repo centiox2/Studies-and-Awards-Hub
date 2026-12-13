@@ -29,6 +29,7 @@ class SupabaseCloudApi implements CloudApi {
     'not_allowed',
     'unknown_profile',
     'locked',
+    'address_locked',
     'deactivated',
     'bad_username',
     'bad_name',
