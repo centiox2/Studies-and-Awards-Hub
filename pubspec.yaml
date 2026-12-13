@@ -1,7 +1,7 @@
 name: client_tracker
 description: "Weekly client tracking application — replaces the weekly Excel tracking spreadsheet."
 publish_to: 'none'
-version: 3.19.0+94
+version: 3.20.0+95
 
 environment:
   sdk: ^3.13.4
