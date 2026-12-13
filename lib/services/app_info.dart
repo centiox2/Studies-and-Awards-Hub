@@ -7,7 +7,7 @@ import 'package:flutter/foundation.dart'
 /// pubspec.yaml (a test checks), so Settings, the "What's new" window and
 /// the installers all say the same.
 abstract final class AppInfo {
-  static const version = '3.18.0';
+  static const version = '3.19.0';
 
   /// Show "What's new" after an update (the real app only; tests leave it
   /// off so it never covers the screen under test).
@@ -39,6 +39,13 @@ abstract final class AppInfo {
 
   /// Newest first.
   static const releases = <Release>[
+    Release('3.19.0', 'December 2026', [
+      'Security: Google Drive folders open only for the clients you look after (managers see all), and program files (like .exe or macro documents) can’t be attached or opened from the app.',
+      'Security: too many wrong passwords from one network pauses sign-in there for 15 minutes.',
+      'Security: signing in without internet allows 5 wrong passwords, then a 15-minute wait; after 10 the device needs internet to sign you in.',
+      'Security: a device that hasn’t been online for 14 days asks you to sign in with internet, even with Remember me.',
+      'Airtable Sync now has the time it needs to finish.',
+    ]),
     Release('3.18.0', 'December 2026', [
       'Assign a task has a Visa tab: choose the client from Student tracker and the country, and their Google Drive folder is found (or paste its link).',
       'Each country has a saved list of documents to check, filled in when the country is chosen; change it for one client, or save it for everyone.',
