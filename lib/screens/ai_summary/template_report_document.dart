@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RenderAbstractViewport;
 
+import '../../widgets/app_layout.dart';
 import '../../design/app_theme.dart';
 import '../../repositories/application_repository.dart';
 import '../../widgets/clarity.dart';
@@ -148,7 +149,12 @@ class _ReportReaderState extends State<ReportReader> {
         final header = Padding(
           padding: EdgeInsets.fromLTRB(
             pad,
-            viewport.maxHeight < 460 ? 14 : 24,
+            // Phones: right under the page's large title.
+            !AppLayout.sidebar(context)
+                ? 4
+                : viewport.maxHeight < 460
+                ? 14
+                : 24,
             pad,
             16,
           ),
@@ -259,7 +265,10 @@ class _ReportReaderState extends State<ReportReader> {
           key: const ValueKey('report-reading-column'),
           controller: _scroll,
           slivers: [
-            SliverToBoxAdapter(child: centered(header)),
+            // The header from the left edge (not centred on its width).
+            SliverToBoxAdapter(
+              child: centered(SizedBox(width: double.infinity, child: header)),
+            ),
             if (active != null)
               PinnedHeaderSliver(
                 child: ColoredBox(

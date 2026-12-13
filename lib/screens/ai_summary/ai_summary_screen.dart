@@ -1,3 +1,4 @@
+import '../../widgets/app_layout.dart';
 import '../../widgets/motion.dart';
 
 import 'dart:async';
@@ -345,18 +346,22 @@ class _ReportHeader extends StatelessWidget {
         Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Flexible(
-              // The same title as every other page's header.
-              child: Semantics(
-                header: true,
-                child: Text(
-                  'AI summary',
-                  style: theme.textTheme.headlineMedium?.copyWith(
-                    fontSize: MediaQuery.sizeOf(context).width < 640 ? 22 : 24,
+            // Phones have the title in the page's large header.
+            if (AppLayout.sidebar(context))
+              Flexible(
+                // The same title as every other page's header.
+                child: Semantics(
+                  header: true,
+                  child: Text(
+                    'AI summary',
+                    style: theme.textTheme.headlineMedium?.copyWith(
+                      fontSize: MediaQuery.sizeOf(context).width < 640
+                          ? 22
+                          : 24,
+                    ),
                   ),
                 ),
               ),
-            ),
             if (onRefresh != null)
               IconButton(
                 key: const ValueKey('refresh-ai-reports'),

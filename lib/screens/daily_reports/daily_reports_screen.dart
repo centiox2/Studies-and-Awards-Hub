@@ -1,3 +1,4 @@
+import '../../widgets/phone_bits.dart';
 import '../../widgets/mentions.dart';
 import '../../widgets/motion.dart';
 
@@ -395,90 +396,115 @@ class _DailyReportsScreenState extends ConsumerState<DailyReportsScreen> {
             ),
           ],
         );
-        return RefreshIndicator(
-          onRefresh: () => ref.read(reportStartProvider.notifier).refresh(),
-          child: SingleChildScrollView(
-            controller: _scroll,
-            physics: const AlwaysScrollableScrollPhysics(),
-            padding: EdgeInsets.fromLTRB(pad, 4, pad, 48),
-            // Full width under the page title, as on the app's other pages.
-            child: _Frame(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  UnderlineTabs<_Tab>(
-                    key: const ValueKey('reports-tab'),
-                    wrapTabs: phone,
-                    tabs: tabs,
-                    selected: tab,
-                    badges: {
-                      if (openCount > 0) _Tab.mine: ('$openCount', false),
-                      if (waiting > 0 && tabs.any((t) => t.$1 == _Tab.team))
-                        _Tab.team: ('$waiting to review', true),
-                    },
-                    trailing: toolsBelow ? null : tools,
-                    segmentedWithTrailing: true,
-                    onChanged: (v) {
-                      setState(() => _tab = v);
-                      if (_scroll.hasClients) _scroll.jumpTo(0);
-                    },
-                  ),
-                  if (toolsBelow) ...[const SizedBox(height: 14), toolbar],
-                  if (showSearch) ...[const SizedBox(height: 12), searchField],
-                  const SizedBox(height: 20),
-                  _WithPanel(
-                    panel: !withPanel
-                        ? null
-                        : ReportSidePanel(
-                            start: start,
-                            toReview: waiting,
-                            onOpen: (t) => _openTask(context, ref, meta, t),
-                            onReview: () => setState(() {
-                              _tab = _Tab.team;
-                              if (_query.isNotEmpty || _searchOpen) {
-                                _searchDebounce?.cancel();
-                                _search.clear();
-                                _query = '';
-                                _searchOpen = false;
-                              }
-                            }),
-                          ),
-                    child: _query.isNotEmpty
-                        ? _SearchResults(meta: meta, query: _query)
-                        : switch (tab) {
-                            _Tab.mine => _MyBoard(
+        final fab = !phone || _query.isNotEmpty
+            ? null
+            : tab == _Tab.mine
+            ? PhoneFab(
+                key: const ValueKey('add-activity'),
+                tooltip: 'New task',
+                onPressed: newTask,
+              )
+            : tab == _Tab.team && meta.canAssign
+            ? PhoneFab(
+                key: const ValueKey('assign-task-top'),
+                tooltip: 'Assign a task',
+                icon: Icons.person_add_alt_1_outlined,
+                onPressed: assignTask,
+              )
+            : null;
+        return WithPhoneFab(
+          fab: fab,
+          page: RefreshIndicator(
+            onRefresh: () => ref.read(reportStartProvider.notifier).refresh(),
+            child: SingleChildScrollView(
+              controller: _scroll,
+              physics: const AlwaysScrollableScrollPhysics(),
+              // Phones: room under the last task for the round button.
+              padding: EdgeInsets.fromLTRB(pad, 4, pad, fab == null ? 48 : 96),
+              // Full width under the page title, as on the app's other pages.
+              child: _Frame(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    UnderlineTabs<_Tab>(
+                      key: const ValueKey('reports-tab'),
+                      wrapTabs: phone,
+                      tabs: tabs,
+                      selected: tab,
+                      badges: {
+                        if (openCount > 0) _Tab.mine: ('$openCount', false),
+                        if (waiting > 0 && tabs.any((t) => t.$1 == _Tab.team))
+                          _Tab.team: ('$waiting to review', true),
+                      },
+                      trailing: toolsBelow ? null : tools,
+                      segmentedWithTrailing: true,
+                      onChanged: (v) {
+                        setState(() => _tab = v);
+                        if (_scroll.hasClients) _scroll.jumpTo(0);
+                      },
+                    ),
+                    if (toolsBelow) ...[const SizedBox(height: 14), toolbar],
+                    if (showSearch) ...[
+                      const SizedBox(height: 12),
+                      searchField,
+                    ],
+                    const SizedBox(height: 20),
+                    _WithPanel(
+                      panel: !withPanel
+                          ? null
+                          : ReportSidePanel(
                               start: start,
-                              phone: phone,
-                              newTask: _newTask,
-                            ),
-                            _Tab.team => _TeamPage(
-                              meta: meta,
-                              phone: phone,
                               toReview: waiting,
+                              onOpen: (t) => _openTask(context, ref, meta, t),
+                              onReview: () => setState(() {
+                                _tab = _Tab.team;
+                                if (_query.isNotEmpty || _searchOpen) {
+                                  _searchDebounce?.cancel();
+                                  _search.clear();
+                                  _query = '';
+                                  _searchOpen = false;
+                                }
+                              }),
                             ),
-                            _Tab.reporting => Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                ReportInsights(meta: meta),
-                                const SizedBox(height: 28),
-                                Text(
-                                  'Figures and exports',
-                                  style: Theme.of(context).textTheme.titleMedium
-                                      ?.copyWith(fontWeight: FontWeight.w700),
-                                ),
-                                const SizedBox(height: 12),
-                                _TeamBoard(
-                                  meta: meta,
-                                  phone: phone,
-                                  reporting: true,
-                                  onShowBoard: () =>
-                                      setState(() => _tab = _Tab.team),
-                                ),
-                              ],
-                            ),
-                          },
-                  ),
-                ],
+                      child: _query.isNotEmpty
+                          ? _SearchResults(meta: meta, query: _query)
+                          : switch (tab) {
+                              _Tab.mine => _MyBoard(
+                                start: start,
+                                phone: phone,
+                                newTask: _newTask,
+                              ),
+                              _Tab.team => _TeamPage(
+                                meta: meta,
+                                phone: phone,
+                                toReview: waiting,
+                              ),
+                              _Tab.reporting => Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  ReportInsights(meta: meta),
+                                  const SizedBox(height: 28),
+                                  Text(
+                                    'Figures and exports',
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .titleMedium
+                                        ?.copyWith(fontWeight: FontWeight.w700),
+                                  ),
+                                  const SizedBox(height: 12),
+                                  _TeamBoard(
+                                    meta: meta,
+                                    phone: phone,
+                                    reporting: true,
+                                    onShowBoard: () =>
+                                        setState(() => _tab = _Tab.team),
+                                  ),
+                                ],
+                              ),
+                            },
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -1238,32 +1264,6 @@ class _MyBoardState extends ConsumerState<_MyBoard> {
       spacing: 8,
       runSpacing: 8,
       children: [
-        if (widget.phone)
-          SoftSegments<MyWeekLayout>(
-            key: const ValueKey('layout-switch'),
-            options: const [
-              (MyWeekLayout.week, 'Week', ValueKey('layout-week')),
-              (MyWeekLayout.board, 'Board', ValueKey('layout-board')),
-            ],
-            selected: layout,
-            onChanged: (v) => ref.read(myWeekLayoutProvider.notifier).set(v),
-          ),
-        if (widget.phone)
-          FilledButton.icon(
-            key: const ValueKey('add-activity'),
-            style: amberButton(theme),
-            onPressed: () => _more(''),
-            icon: const Icon(Icons.add, size: 18),
-            label: const Text('New task'),
-          ),
-        if (widget.phone && meta.canAssign)
-          OutlinedButton.icon(
-            key: const ValueKey('assign-task-mine'),
-            onPressed: () =>
-                showReportEditor(context, meta: meta, assign: true),
-            icon: const Icon(Icons.person_add_alt_1_outlined, size: 18),
-            label: const Text('Assign a task'),
-          ),
         if (!byWeek)
           Tooltip(
             message: 'Choose several tasks',
@@ -1290,27 +1290,79 @@ class _MyBoardState extends ConsumerState<_MyBoard> {
             style: muted,
           )
         : null;
-    // Narrow (or large text): the note above, the buttons under it.
-    final bar = LayoutBuilder(
-      key: const ValueKey('my-board-bar'),
-      builder: (context, box) => box.maxWidth < 640
-          ? Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (note != null) ...[note, const SizedBox(height: 8)],
-                Align(alignment: Alignment.centerRight, child: buttons),
+    // Phones: Week/Board on the left, the other actions behind ⋯ (New
+    // task is the round button in the corner).
+    final phoneBar = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (note != null) ...[note, const SizedBox(height: 8)],
+        Row(
+          children: [
+            SoftSegments<MyWeekLayout>(
+              key: const ValueKey('layout-switch'),
+              options: const [
+                (MyWeekLayout.week, 'Week', ValueKey('layout-week')),
+                (MyWeekLayout.board, 'Board', ValueKey('layout-board')),
               ],
-            )
-          : note == null
-          ? Align(alignment: Alignment.centerRight, child: buttons)
-          : Row(
-              children: [
-                Expanded(child: note),
-                const SizedBox(width: 12),
-                buttons,
+              selected: layout,
+              onChanged: (v) => ref.read(myWeekLayoutProvider.notifier).set(v),
+            ),
+            const Spacer(),
+            PhoneMoreMenu(
+              key: const ValueKey('board-more'),
+              tooltip: 'More task actions',
+              items: [
+                if (meta.canAssign)
+                  (
+                    key: const ValueKey('assign-task-mine'),
+                    icon: Icons.person_add_alt_1_outlined,
+                    label: 'Assign a task',
+                    onTap: () =>
+                        showReportEditor(context, meta: meta, assign: true),
+                  ),
+                if (!byWeek)
+                  (
+                    key: const ValueKey('board-select-mode'),
+                    icon: Icons.checklist_rtl,
+                    label: 'Select several',
+                    onTap: () => setState(() => _chosen = {}),
+                  ),
+                if (wrappable.isNotEmpty && !byWeek)
+                  (
+                    key: const ValueKey('wrap-up'),
+                    icon: Icons.done_all,
+                    label: 'Wrap up my day',
+                    onTap: () => _wrapUp(wrappable),
+                  ),
               ],
             ),
+          ],
+        ),
+      ],
     );
+    // Narrow (or large text): the note above, the buttons under it.
+    final bar = widget.phone
+        ? KeyedSubtree(key: const ValueKey('my-board-bar'), child: phoneBar)
+        : LayoutBuilder(
+            key: const ValueKey('my-board-bar'),
+            builder: (context, box) => box.maxWidth < 640
+                ? Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (note != null) ...[note, const SizedBox(height: 8)],
+                      Align(alignment: Alignment.centerRight, child: buttons),
+                    ],
+                  )
+                : note == null
+                ? Align(alignment: Alignment.centerRight, child: buttons)
+                : Row(
+                    children: [
+                      Expanded(child: note),
+                      const SizedBox(width: 12),
+                      buttons,
+                    ],
+                  ),
+          );
 
     final chosen = _chosen;
     final report = meta.myDepartmentId == null
@@ -2152,18 +2204,6 @@ class _TeamBoardState extends ConsumerState<_TeamBoard> {
 
   bool _canReview(ActivityReport t) => _reviewable.contains(t.id);
 
-  Future<void> _assign() async {
-    final saved = await showReportEditor(
-      context,
-      meta: meta,
-      assign: true,
-      assignTo: _userId,
-    );
-    if (saved == null || !mounted) return;
-    _snack(context, 'Assigned to ${saved.userName}. They’ve been notified.');
-    _loadBoard();
-  }
-
   void _pickPerson(int? id) {
     setState(() => _userId = id);
     _load();
@@ -2565,15 +2605,9 @@ class _TeamBoardState extends ConsumerState<_TeamBoard> {
             ),
           )
         : null;
-    final assign = meta.canAssign && widget.phone
-        ? OutlinedButton.icon(
-            key: const ValueKey('assign-task'),
-            onPressed: _assign,
-            icon: const Icon(Icons.add, size: 16),
-            label: const Text('Assign a task'),
-          )
-        : null;
     if (widget.phone) {
+      // Assign a task is the round button in the corner; Select joins the
+      // filters' row.
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -2581,17 +2615,8 @@ class _TeamBoardState extends ConsumerState<_TeamBoard> {
             spacing: 8,
             runSpacing: 8,
             crossAxisAlignment: WrapCrossAlignment.center,
-            children: filters,
+            children: [...filters, ?select],
           ),
-          if (assign != null || select != null) ...[
-            const SizedBox(height: 10),
-            Wrap(
-              alignment: WrapAlignment.end,
-              spacing: 8,
-              runSpacing: 8,
-              children: [?assign, ?select],
-            ),
-          ],
         ],
       );
     }
