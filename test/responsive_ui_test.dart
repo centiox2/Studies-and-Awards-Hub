@@ -256,10 +256,23 @@ void main() {
             break;
           }
           if (label == 'All' && size.width >= 600) label = 'All transactions';
-          // Phones keep a page's other actions behind ⋯: open it first.
-          if (label != 'menu' &&
-              find.text(label).evaluate().isEmpty &&
-              find.byType(PhoneMoreMenu).evaluate().isNotEmpty) {
+          // Phones keep the Students tools behind ⋯: open it first.
+          // (At large text it's below the fold: scroll the list to it.)
+          final inMenu =
+              size.width < 600 &&
+              const {'Workload', 'Check data'}.contains(label);
+          if (inMenu) {
+            await tester.scrollUntilVisible(
+              find.byType(PhoneMoreMenu),
+              300,
+              scrollable: find
+                  .descendant(
+                    of: find.byKey(const ValueKey('students-list')),
+                    matching: find.byType(Scrollable),
+                  )
+                  .first,
+            );
+            await tester.pumpAndSettle();
             await tester.tap(find.byType(PhoneMoreMenu).first);
             await tester.pumpAndSettle();
           }
@@ -287,7 +300,7 @@ void main() {
                   matching: find.text(label),
                 )
               : find.text(label).last;
-          if (tab == AppTab.students && label != 'menu') {
+          if (tab == AppTab.students && label != 'menu' && !inMenu) {
             // The list builds rows as they scroll into view.
             await tester.scrollUntilVisible(
               find.text(label),

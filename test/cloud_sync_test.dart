@@ -6626,7 +6626,12 @@ void main() {
     await signIn(tester, 'amina', 'amina-pass-1');
     await settle(tester);
     expect(find.byKey(const ValueKey('my-board-bar')), findsOneWidget);
+    // On a phone, Wrap up lives in the ⋯ menu; New task is the round button.
+    await tester.tap(find.byKey(const ValueKey('board-more')));
+    await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('wrap-up')), findsOneWidget);
+    await tester.tapAt(const Offset(4, 4));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('add-activity')));
     await tester.pumpAndSettle();
     await tester.enterText(

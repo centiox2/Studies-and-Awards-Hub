@@ -216,12 +216,14 @@ void main() {
 
     testWidgets('$mode: who it’s for, in Assign a task', (tester) async {
       await pump(tester, size, dark: dark);
-      // A phone has it beside New task (My week); a computer at the top.
+      // A phone has it in the ⋯ menu over My week; a computer at the top.
       final top = find.byKey(const ValueKey('assign-task-top'));
-      await tapKey(
-        tester,
-        top.evaluate().isNotEmpty ? 'assign-task-top' : 'assign-task-mine',
-      );
+      if (top.evaluate().isNotEmpty) {
+        await tapKey(tester, 'assign-task-top');
+      } else {
+        await tapKey(tester, 'board-more');
+        await tapKey(tester, 'assign-task-mine');
+      }
       await tapKey(tester, 'assign-person');
       await shot(tester, '$mode-assign-for');
       final first = find
