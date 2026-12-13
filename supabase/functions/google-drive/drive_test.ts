@@ -3,6 +3,7 @@ import {
   cleanName,
   decodeUpload,
   donePage,
+  driveIdFrom,
   exportAs,
   folderMime,
   guessDestination,
@@ -10,6 +11,7 @@ import {
   item,
   maxUpload,
   nameMatches,
+  namesUnder,
   quoted,
   words,
 } from "./drive.ts";
@@ -97,4 +99,36 @@ Deno.test("the browser page escapes what it shows", () => {
   const page = donePage(true, "<b>x</b>");
   assert(page.includes("&#60;b&#62;x"));
   assertFalse(page.includes("<b>x"));
+});
+
+Deno.test("a pasted Drive link or id gives the folder id", () => {
+  const id = "1AbCdEfGhIjKlMnOpQ";
+  assertEquals(driveIdFrom(id), id);
+  assertEquals(driveIdFrom(` https://drive.google.com/drive/folders/${id}?usp=sharing `), id);
+  assertEquals(driveIdFrom(`https://drive.google.com/drive/u/1/folders/${id}`), id);
+  assertEquals(driveIdFrom(`https://drive.google.com/open?id=${id}`), id);
+  assertEquals(driveIdFrom(`https://evil.example.com/folders/${id}`), null);
+  assertEquals(driveIdFrom(`http://drive.google.com/drive/folders/${id}`), null);
+  assertEquals(driveIdFrom("Clients/UK"), null);
+  assertEquals(driveIdFrom(42), null);
+});
+
+Deno.test("the visa check reads names a few folders down, with their folders", async () => {
+  const tree: Record<string, { id: string; name: string; folder: boolean }[]> = {
+    root: [
+      { id: "a", name: "Passport.pdf", folder: false },
+      { id: "f1", name: "Bank", folder: true },
+    ],
+    f1: [
+      { id: "b", name: "March.pdf", folder: false },
+      { id: "f2", name: "Old", folder: true },
+    ],
+    f2: [{ id: "f3", name: "Older", folder: true }],
+    f3: [{ id: "f4", name: "Oldest", folder: true }],
+    f4: [{ id: "c", name: "too-deep.pdf", folder: false }],
+  };
+  const list = (id: string) =>
+    Promise.resolve((tree[id] ?? []).map((i) => ({ ...i, mime: "", size: 0, modified: null })));
+  assertEquals(await namesUnder("root", list), ["Passport.pdf", "Bank/March.pdf"]);
+  assertEquals(await namesUnder("root", list, 3, 1), ["Passport.pdf"]);
 });

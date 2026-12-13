@@ -13,6 +13,7 @@ import {
   cleanName,
   decodeUpload,
   donePage,
+  driveIdFrom,
   exportAs,
   folderMime,
   guessDestination,
@@ -20,6 +21,7 @@ import {
   item,
   type Item,
   nameMatches,
+  namesUnder,
   quoted,
   words,
 } from "./drive.ts";
@@ -46,6 +48,7 @@ const passOn = new Set([
   "too_many_files",
   "file_name_required",
   "bad_file",
+  "no_visa_folder",
 ]);
 
 async function rpc(name: string, params: Record<string, unknown>) {
@@ -413,6 +416,67 @@ async function taskFolder(acc: Account, token: string, report: unknown) {
   return { student: named[0]?.name ?? null, folder: null };
 }
 
+/// Looks in a visa task's folder and lets the database tick (or untick)
+/// its documents. A folder that's gone, or was moved out of the clients
+/// folder, is noted on the task instead.
+async function checkVisa(
+  acc: Account,
+  task: { id: number; folder_id: string },
+): Promise<unknown> {
+  let names: string[] = [];
+  let error: string | null = null;
+  try {
+    if (!isDriveId(task.folder_id)) {
+      error = "folder_missing";
+    } else if (
+      task.folder_id === acc.root_id ||
+      (await pathUnderRoot(acc, task.folder_id)) === null
+    ) {
+      error = "folder_missing";
+    } else {
+      names = await namesUnder(task.folder_id, (id) => children(acc, id));
+    }
+  } catch (e) {
+    if (!(e instanceof Refusal) || e.code !== "drive_missing") throw e;
+    error = "folder_missing";
+  }
+  return await rpc("drive_visa_apply", {
+    p_report: task.id,
+    p_names: names,
+    p_error: error,
+  });
+}
+
+/// The hourly check (called by the database's timer with its key): the
+/// open visa tasks checked longest ago first, for up to 100 seconds.
+async function visaJob(): Promise<Response> {
+  const acc = await account();
+  if (!acc.refresh_token || !acc.root_id) return json({ skipped: true });
+  const due: { id: number; folder_id: string }[] = await rpc(
+    "drive_visa_due",
+    { p_limit: 200 },
+  );
+  const start = Date.now();
+  let checked = 0;
+  let failed = 0;
+  for (const t of due) {
+    if (Date.now() - start > 100_000) break;
+    try {
+      await checkVisa(acc, t);
+      checked++;
+    } catch (e) {
+      failed++;
+      const code = e instanceof Refusal ? e.code : "";
+      // Drive itself is unreachable or disconnected: try again next hour.
+      if (["drive_reconnect", "drive_not_connected", "drive_unreachable"].includes(code)) {
+        break;
+      }
+      console.error("visa check", t.id, e instanceof Error ? e.message : e);
+    }
+  }
+  return json({ checked, failed, left: due.length - checked - failed });
+}
+
 const cors = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers":
@@ -709,6 +773,41 @@ async function handle(body: any): Promise<Response> {
     case "task_folder":
       return json(await taskFolder(acc, token, body.report));
 
+    case "visa_folder": {
+      // A folder chosen for a visa task (pasted link or picked): it must
+      // be inside the clients folder.
+      if (!me.reports) throw new Refusal("no_access", 403);
+      const id = await requireInside(acc, driveIdFrom(body.folder));
+      const f = await drive(
+        acc,
+        `/files/${encodeURIComponent(id)}?fields=id,name,mimeType,trashed`,
+      );
+      if (f.mimeType !== folderMime || f.trashed || id === acc.root_id) {
+        throw new Refusal("bad_request");
+      }
+      const path = (await pathUnderRoot(acc, id)) ?? [];
+      return json({
+        folder: {
+          id,
+          name: String(f.name ?? ""),
+          destination: path[0] ?? "",
+          path: [acc.root_name ?? "", ...path, String(f.name ?? "")]
+            .filter((p) => p !== ""),
+        },
+      });
+    }
+
+    case "visa_check": {
+      if (!me.reports) throw new Refusal("no_access", 403);
+      if (typeof body.report !== "number") throw new Refusal("bad_request");
+      if (!acc.root_id) throw new Refusal("drive_no_root");
+      const t = await rpc("drive_visa_task", {
+        p_token: token,
+        p_report: body.report,
+      });
+      return json({ task: await checkVisa(acc, t) });
+    }
+
     case "task_upload": {
       const target = await taskFolder(acc, token, body.report);
       if (!target.folder) throw new Refusal("drive_no_client_folder");
@@ -750,6 +849,13 @@ Deno.serve(async (req: Request) => {
     }
     if (req.method !== "POST") return json({ error: "bad_request" }, 405);
     const body = await req.json().catch(() => null);
+    if (body?.action === "visa_job") {
+      const key = req.headers.get("x-drive-job") ?? "";
+      if (!(await rpc("drive_job_ok", { p_key: key }))) {
+        return json({ error: "not_allowed" }, 403);
+      }
+      return await visaJob();
+    }
     return await handle(body);
   } catch (e) {
     if (e instanceof Refusal) return json({ error: e.code }, e.status);
