@@ -26,6 +26,7 @@ import 'services/database_key_store.dart';
 import 'services/daily_reports_service.dart';
 import 'services/desktop_alerts.dart';
 import 'services/desktop_shell.dart';
+import 'services/memory_saver.dart';
 import 'services/home_widget.dart';
 import 'services/phone_alerts.dart';
 import 'services/error_reporter.dart';
@@ -79,6 +80,7 @@ Future<void> main() async {
   TouchScreen.enabled =
       !kIsWeb && (android || defaultTargetPlatform == TargetPlatform.iOS);
   ReportBadgeNotifier.checkWhileHidden = windows;
+  GraphicsCache.enabled = windows;
   // Recorded with each revenue change, so the history says where it came
   // from.
   RevenueRepository.deviceLabel = kIsWeb

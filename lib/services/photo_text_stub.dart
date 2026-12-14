@@ -24,8 +24,11 @@ Future<List<PhotoText>> readPhotoTexts(
 ];
 
 /// Shows the photo at [path] (nothing where photos can't be read).
-Widget photoView(String path, {BoxFit fit = BoxFit.contain}) =>
-    const SizedBox.shrink();
+Widget photoView(
+  String path, {
+  BoxFit fit = BoxFit.contain,
+  bool thumb = false,
+}) => const SizedBox.shrink();
 
 /// Deletes any temporary copies of picked photos (none here).
 Future<void> discardPickedPhotos() async {}

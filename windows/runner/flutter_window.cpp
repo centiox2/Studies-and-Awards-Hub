@@ -139,6 +139,15 @@ void FlutterWindow::SetUpChannel() {
         } else if (method == "show") {
           ShowFromTray();
           result->Success();
+        } else if (method == "trimMemory") {
+          // In the tray: hands memory the app isn't touching back to
+          // Windows (it comes back as needed). Never while it's showing.
+          if (GetHandle() != nullptr && !::IsWindowVisible(GetHandle())) {
+            ::SetProcessWorkingSetSize(::GetCurrentProcess(),
+                                       static_cast<SIZE_T>(-1),
+                                       static_cast<SIZE_T>(-1));
+          }
+          result->Success();
         } else if (method == "isHidden") {
           result->Success(flutter::EncodableValue(
               GetHandle() != nullptr && !::IsWindowVisible(GetHandle())));

@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:printing/printing.dart';
 
 import '../../design/app_theme.dart';
+import '../../services/photo_text_types.dart' show maxPhotoEdge;
 import '../../state/app_state.dart';
 import '../../widgets/motion.dart';
 
@@ -62,6 +63,9 @@ class _PreviewState extends State<_Preview> {
 
   /// A PDF's pages, drawn as they come.
   final _pages = <ImageProvider>[];
+
+  /// A photo, decoded no bigger than [maxPhotoEdge] a side.
+  ImageProvider? _photo;
   bool _pdfDone = false;
 
   final _zoom = TransformationController();
@@ -77,6 +81,11 @@ class _PreviewState extends State<_Preview> {
   @override
   void dispose() {
     _zoom.dispose();
+    // Closed: its pictures leave memory now, not when the cache fills.
+    for (final page in _pages) {
+      page.evict();
+    }
+    _photo?.evict();
     super.dispose();
   }
 
@@ -84,7 +93,17 @@ class _PreviewState extends State<_Preview> {
     try {
       final bytes = await widget.load();
       if (!mounted) return;
-      setState(() => _bytes = bytes);
+      setState(() {
+        _bytes = bytes;
+        if (_kind == PreviewKind.image) {
+          _photo = ResizeImage(
+            MemoryImage(bytes),
+            width: maxPhotoEdge,
+            height: maxPhotoEdge,
+            policy: ResizeImagePolicy.fit,
+          );
+        }
+      });
       if (_kind == PreviewKind.pdf) await _render(bytes);
     } catch (e) {
       if (mounted) setState(() => _error = e);
@@ -256,8 +275,8 @@ class _PreviewState extends State<_Preview> {
           minScale: .5,
           maxScale: 8,
           child: Center(
-            child: Image.memory(
-              bytes,
+            child: Image(
+              image: _photo!,
               fit: BoxFit.contain,
               errorBuilder: (_, _, _) => Text(
                 'This photo can’t be shown here. Use Open in app.',
