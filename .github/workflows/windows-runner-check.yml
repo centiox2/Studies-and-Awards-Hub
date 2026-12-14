@@ -27,6 +27,16 @@ jobs:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
         with:
           persist-credentials: false
+      # The Windows runner image sometimes lacks unzip, which Flutter's
+      # setup needs (as in windows-build.yml).
+      - name: Make sure unzip is there
+        shell: bash
+        run: |
+          if ! command -v unzip >/dev/null 2>&1; then
+            choco install unzip -y --no-progress
+            echo "C:\ProgramData\chocolatey\bin" >> "$GITHUB_PATH"
+          fi
+          command -v unzip
       - uses: subosito/flutter-action@fd55f4c5af5b953cc57a2be44cb082c8f6635e8e # v2.21.0
         with:
           channel: stable
