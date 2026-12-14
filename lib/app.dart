@@ -48,6 +48,7 @@ import 'state/mobile_navigation.dart';
 import 'services/auto_backup.dart';
 import 'services/error_reporter.dart';
 import 'services/app_diagnostic_log.dart';
+import 'services/memory_saver.dart';
 import 'screens/settings/about_section.dart';
 import 'screens/settings/navigation_section.dart' show maybeAskBottomBar;
 import 'state/cloud_sync.dart';
@@ -195,6 +196,8 @@ class _HomeShellState extends ConsumerState<HomeShell> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       ref.read(shellContextProvider.notifier).capture(context);
+      // The drawing engine's cache, sized for this screen (Windows).
+      GraphicsCache.inUse();
       _focusNode.requestFocus();
       // Today's automatic backup, if there isn't one yet.
       ref.read(autoBackupProvider.notifier).ensureToday();
@@ -832,13 +835,15 @@ class _HomeShellState extends ConsumerState<HomeShell> {
       child: KeptPages<AppTab>(
         current: tab,
         allowed: allowed,
-        // Every page stays once opened: hidden ones are paused (no
+        // The last few pages stay open: hidden ones are paused (no
         // rebuilds, timers or animations), and coming back is instant.
-        keep: AppTab.values.length,
+        // Older ones are built again when next opened.
+        keep: 6,
         // The tracker's grid of editors: going back to it is the most
         // common switch, and pausing it made that slow.
         keepRunning: const {AppTab.week},
         paused: !ref.watch(appVisibleProvider),
+        dormant: ref.watch(dormantProvider),
         builder: _withHeader,
       ),
     );

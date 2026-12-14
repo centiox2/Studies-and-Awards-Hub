@@ -733,7 +733,7 @@ class _ReviewDialogState extends State<_ReviewDialog> {
         child: SizedBox(
           width: 44,
           height: 56,
-          child: photoView(s.path!, fit: BoxFit.cover),
+          child: photoView(s.path!, fit: BoxFit.cover, thumb: true),
         ),
       ),
     );

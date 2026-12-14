@@ -91,8 +91,20 @@ Future<List<PhotoText>> readPhotoTexts(
 }
 
 /// Shows the photo at [path] (while reviewing what was read from it).
-Widget photoView(String path, {BoxFit fit = BoxFit.contain}) => Image.file(
-  File(path),
+/// [thumb]: a small preview, decoded small (a phone photo decoded in full
+/// is about 48 MB); otherwise at most [maxPhotoEdge] pixels a side, still
+/// sharp when zoomed in.
+Widget photoView(
+  String path, {
+  BoxFit fit = BoxFit.contain,
+  bool thumb = false,
+}) => Image(
+  image: ResizeImage(
+    FileImage(File(path)),
+    width: thumb ? 320 : maxPhotoEdge,
+    height: thumb ? 320 : maxPhotoEdge,
+    policy: ResizeImagePolicy.fit,
+  ),
   fit: fit,
   errorBuilder: (context, _, _) =>
       const Center(child: Icon(Icons.broken_image_outlined, size: 32)),

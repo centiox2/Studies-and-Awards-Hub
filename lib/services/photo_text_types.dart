@@ -10,3 +10,8 @@ class PhotoText {
   /// Just the file name, for showing which photo a payment came from.
   String get name => path.split(RegExp(r'[\\/]')).last;
 }
+
+/// Photos are shown at most this many pixels a side (a 12-megapixel photo
+/// in full is about 48 MB of memory; this is about a third of that, and
+/// still sharp when zoomed in).
+const maxPhotoEdge = 3000;

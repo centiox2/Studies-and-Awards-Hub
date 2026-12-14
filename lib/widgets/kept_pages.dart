@@ -40,6 +40,7 @@ class KeptPages<T extends Object> extends StatefulWidget {
     this.allowed,
     this.keepRunning = const {},
     this.paused = false,
+    this.dormant = false,
   });
 
   final T current;
@@ -58,8 +59,15 @@ class KeptPages<T extends Object> extends StatefulWidget {
   final Set<T> keepRunning;
 
   /// The window is hidden: no page counts as showing ([PageActivity]),
-  /// so their checks for news pause, and catch up when it's back.
+  /// so their checks for news pause, and catch up when it's back. Every
+  /// page's animations stop too, and with them its data (Riverpod pauses
+  /// a widget's providers while its [TickerMode] is off), so a page
+  /// isn't reloaded for changes nobody can see; it catches up when shown.
   final bool paused;
+
+  /// Hidden for a while (in the tray): only the current page is kept, to
+  /// give the memory back. The others are built again when next opened.
+  final bool dormant;
 
   @override
   State<KeptPages<T>> createState() => _KeptPagesState<T>();
@@ -104,6 +112,11 @@ class _KeptPagesState<T extends Object> extends State<KeptPages<T>>
     if (allowed != null) {
       for (final page in [..._pages]) {
         if (!allowed.contains(page) && page != widget.current) _drop(page);
+      }
+    }
+    if (widget.dormant && !old.dormant) {
+      for (final page in [..._pages]) {
+        if (page != widget.current) _drop(page);
       }
     }
     if (old.current != widget.current) {
@@ -166,7 +179,11 @@ class _KeptPagesState<T extends Object> extends State<KeptPages<T>>
   Widget _wrap(T page, bool active) => Offstage(
     offstage: !active,
     child: TickerMode(
-      enabled: active || widget.keepRunning.contains(page),
+      // [keepRunning] pages pause only once dormant (pausing them costs
+      // more than it saves for a short minimise).
+      enabled: widget.keepRunning.contains(page)
+          ? !widget.dormant
+          : active && !widget.paused,
       child: ExcludeFocus(
         excluding: !active,
         child: PageActivity(

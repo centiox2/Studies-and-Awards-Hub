@@ -49,6 +49,18 @@ class DesktopShell {
     }
   }
 
+  /// In the tray: lets Windows take back memory the app isn't using.
+  static Future<void> trimMemory() async {
+    if (!enabled) return;
+    try {
+      await channel.invokeMethod<void>('trimMemory');
+    } on MissingPluginException {
+      // An older window: nothing to trim.
+    } on PlatformException {
+      // Windows refused: the memory stays where it is.
+    }
+  }
+
   /// Brings the window up (from the tray, or a notification).
   static Future<void> show() async {
     if (!enabled) return;

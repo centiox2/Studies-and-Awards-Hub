@@ -1,0 +1,101 @@
+import 'dart:async';
+import 'dart:ui' show PlatformDispatcher;
+
+import 'package:flutter/painting.dart';
+import 'package:flutter/scheduler.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../state/app_visibility.dart';
+import 'desktop_shell.dart';
+
+/// Gives memory back while nobody is looking. Hidden for [after] (in the
+/// tray, or minimised), the app goes *dormant*: only the current page is
+/// kept ([KeptPages.dormant]), pictures are let go, the drawing engine's
+/// cache is emptied and Windows is told it can take the rest back. Shown
+/// again, it wakes at once (pages are built again as they're opened).
+///
+/// Notifications and sync carry on: they don't live in the pages.
+final dormantProvider = NotifierProvider<Dormancy, bool>(Dormancy.new);
+
+class Dormancy extends Notifier<bool> {
+  /// How long the window stays hidden before memory is given back: a quick
+  /// minimise and back costs nothing.
+  static const after = Duration(minutes: 2);
+
+  Timer? _timer;
+
+  @override
+  bool build() {
+    ref.onDispose(() => _timer?.cancel());
+    ref.listen(appVisibleProvider, (before, visible) {
+      _timer?.cancel();
+      if (visible) {
+        if (state) {
+          state = false;
+          GraphicsCache.inUse();
+        }
+        return;
+      }
+      // Nothing is drawn while the window is hidden: one frame, so the
+      // pages hear they're hidden and pause (they catch up when shown).
+      SchedulerBinding.instance.scheduleForcedFrame();
+      _timer = Timer(after, _sleep);
+    });
+    return false;
+  }
+
+  void _sleep() {
+    if (!ref.mounted || ref.read(appVisibleProvider)) return;
+    state = true;
+    // The other pages go in this frame…
+    SchedulerBinding.instance.scheduleForcedFrame();
+    SchedulerBinding.instance.addPostFrameCallback((_) {
+      // …then their pictures and the engine's drawing cache…
+      PaintingBinding.instance.imageCache
+        ..clear()
+        ..clearLiveImages();
+      GraphicsCache.empty();
+      // …and, a moment later (once they're freed), Windows takes back
+      // what isn't being used.
+      Timer(const Duration(seconds: 5), () {
+        if (ref.mounted && state) unawaited(DesktopShell.trimMemory());
+      });
+    });
+  }
+}
+
+/// The drawing engine keeps textures it may draw again. By default it may
+/// keep twelve screens' worth; on a 3000×2000 screen that's about 290 MB,
+/// which on a laptop's shared graphics memory comes out of the RAM. Six
+/// screens' worth is plenty for scrolling back and forth.
+abstract final class GraphicsCache {
+  /// Set by main() on Windows.
+  static bool enabled = false;
+
+  static int get _inUseBytes {
+    final display = PlatformDispatcher.instance.displays.firstOrNull;
+    final size = display?.size;
+    final pixels = size == null
+        ? 1920 * 1080
+        : (size.width * size.height).round();
+    return (pixels * 4 * 6).clamp(48 << 20, 160 << 20);
+  }
+
+  /// The cap while the window is showing.
+  static void inUse() => _set(_inUseBytes);
+
+  /// Dormant: nothing kept (it fills again as the window is drawn).
+  static void empty() => _set(0);
+
+  static void _set(int bytes) {
+    if (!enabled) return;
+    unawaited(
+      SystemChannels.skia
+          .invokeMethod<void>('Skia.setResourceCacheMaxBytes', bytes)
+          .catchError((_) {
+            // A renderer without this cache: nothing to set.
+          }),
+    );
+  }
+}
