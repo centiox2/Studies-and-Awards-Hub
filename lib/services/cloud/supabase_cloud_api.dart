@@ -216,15 +216,21 @@ class SupabaseCloudApi implements CloudApi {
   }
 
   @override
-  Future<({Map<String, List<Map<String, Object?>>>? data, String? mark})>
-  snapshotIfChanged(String token, String? mark) async {
-    final answer = await _call<Map<String, dynamic>>('sync_read_if_changed', {
+  Future<SnapshotAnswer> snapshotChanged(
+    String token,
+    String? mark,
+    Map<String, String> have,
+  ) async {
+    final answer = await _call<Map<String, dynamic>>('sync_read_changed', {
       'p_token': token,
       'p_mark': mark,
+      'p_have': have,
     });
-    return _shape('sync_read_if_changed', () {
+    return _shape('sync_read_changed', () {
       final now = answer['mark'] as String?;
-      if (answer['unchanged'] == true) return (data: null, mark: now);
+      if (answer['unchanged'] == true) {
+        return (data: null, mark: now, groups: have, empty: false);
+      }
       final data = answer['data'] as Map<String, dynamic>;
       return (
         data: {
@@ -235,6 +241,12 @@ class SupabaseCloudApi implements CloudApi {
             ],
         },
         mark: now,
+        groups: {
+          for (final MapEntry(:key, :value)
+              in (answer['groups'] as Map? ?? const {}).entries)
+            key as String: value as String,
+        },
+        empty: answer['empty'] == true,
       );
     });
   }

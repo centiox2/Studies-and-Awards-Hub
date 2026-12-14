@@ -427,7 +427,7 @@ The connection to Supabase and the sync engine.
 
 | File | What it is | Declares |
 | --- | --- | --- |
-| [cloud_api.dart](../lib/services/cloud/cloud_api.dart) | What the app needs from the online database. The real one talks to Supabase ([SupabaseCloudApi]); tests use an in-memory fake. | CloudApi, UserSignIn, CloudChange, CloudException |
+| [cloud_api.dart](../lib/services/cloud/cloud_api.dart) | What the app needs from the online database. The real one talks to Supabase ([SupabaseCloudApi]); tests use an in-memory fake. | CloudApi, UserSignIn, CloudChange, CloudException, SnapshotAnswer |
 | [connection_error.dart](../lib/services/cloud/connection_error.dart) | Whether [e] means "couldn't reach the server" (no internet, timed out, connection dropped) rather than a fault worth showing. Read by type name and message so it works the same on every platform, web included. | isConnectionError() |
 | [supabase_cloud_api.dart](../lib/services/cloud/supabase_cloud_api.dart) | [CloudApi] on Supabase: database functions for reading, pushing and the admin password, and Realtime for live changes. | SupabaseCloudApi |
 | [sync_engine.dart](../lib/services/cloud/sync_engine.dart) | Keeps the local database and the online one in step. The local database stays the one the screens read (instant, and it works offline). This class: | SyncEngine, HeldBackChange |
@@ -609,6 +609,7 @@ first (`p_token`) and checks access with `private.` helpers.
 | `students_update` | [20261220090000_students_write_back.sql](../supabase/migrations/20261220090000_students_write_back.sql) |  | [edit_queue.dart](../lib/services/edit_queue.dart), [students_service.dart](../lib/services/students_service.dart) |
 | `sync_push` | [20261125064349_security_audit_hardening.sql](../supabase/migrations/20261125064349_security_audit_hardening.sql) |  | [supabase_cloud_api.dart](../lib/services/cloud/supabase_cloud_api.dart) |
 | `sync_read` | [20261120090000_review_fixes.sql](../supabase/migrations/20261120090000_review_fixes.sql) | [20261231110000_staff_transactions_links.sql](../supabase/migrations/20261231110000_staff_transactions_links.sql) | [supabase_cloud_api.dart](../lib/services/cloud/supabase_cloud_api.dart) |
+| `sync_read_changed` | [20270103090000_sync_read_changed.sql](../supabase/migrations/20270103090000_sync_read_changed.sql) |  | [supabase_cloud_api.dart](../lib/services/cloud/supabase_cloud_api.dart) |
 | `sync_read_if_changed` | [20261213090000_sync_read_if_changed.sql](../supabase/migrations/20261213090000_sync_read_if_changed.sql) | [20261231110000_staff_transactions_links.sql](../supabase/migrations/20261231110000_staff_transactions_links.sql) | [app_diagnostic_log.dart](../lib/services/app_diagnostic_log.dart), [supabase_cloud_api.dart](../lib/services/cloud/supabase_cloud_api.dart) |
 | `sync_snapshot` | [20261112150000_security_pages_backup.sql](../supabase/migrations/20261112150000_security_pages_backup.sql) |  |  |
 | `team_activity` | [20261222090000_team_activity_ask_people.sql](../supabase/migrations/20261222090000_team_activity_ask_people.sql) |  | [team_activity_service.dart](../lib/services/team_activity_service.dart) |
@@ -749,6 +750,7 @@ first (`p_token`) and checks access with `private.` helpers.
 | `students_run` | [20261216090000_airtable_team_plan.sql](../supabase/migrations/20261216090000_airtable_team_plan.sql) |  |
 | `students_scheduled` | [20261206150000_student_tracker.sql](../supabase/migrations/20261206150000_student_tracker.sql) |  |
 | `students_version` | [20261206200000_student_tracker_fast.sql](../supabase/migrations/20261206200000_student_tracker_fast.sql) |  |
+| `sync_group_tables` | [20270103090000_sync_read_changed.sql](../supabase/migrations/20270103090000_sync_read_changed.sql) |  |
 | `table_pages` | [20261120090000_review_fixes.sql](../supabase/migrations/20261120090000_review_fixes.sql) |  |
 | `task_role` | [20261230090000_tasks_reviewers_takeback.sql](../supabase/migrations/20261230090000_tasks_reviewers_takeback.sql) |  |
 | `throttle_check` | [20261121090000_review2_auth.sql](../supabase/migrations/20261121090000_review2_auth.sql) |  |
@@ -928,6 +930,8 @@ first (`p_token`) and checks access with `private.` helpers.
 - [20270102090000_airtable_sync_now_timeout.sql](../supabase/migrations/20270102090000_airtable_sync_now_timeout.sql): Sync now ran into the 3-second limit the database puts on app requests ("canceling statement due to statement timeout", server code 57014).
 - [20270102100000_security_sweep.sql](../supabase/migrations/20270102100000_security_sweep.sql): Security sweep (2026-12-13). Three holes for someone with a staff login, plus guessing passwords from outside: 1. Google Drive only checked that someone could open Student tracker, not that they may see that client.
 - [20270102110000_security_sweep_review.sql](../supabase/migrations/20270102110000_security_sweep_review.sql): Code review of the security sweep (2026-12-13): * Two clients can share a name. A folder already linked to one client is never offered to another by its name (drive_folders_taken).
+- [20270103090000_sync_read_changed.sql](../supabase/migrations/20270103090000_sync_read_changed.sql): Downloads only what changed. Until now every change anywhere made every device download the whole workspace again (about 1.8 MB, most of it the applications' history) and rewrite all of it.
+- [20270103091000_news_collector_daytime.sql](../supabase/migrations/20270103091000_news_collector_daytime.sql): News is collected from 07:17 to 23:17 Nairobi time (04:17–20:17 UTC) instead of round the clock:
 
 ## Edge functions (`supabase/functions/`)
 
@@ -1065,6 +1069,7 @@ suites: `test/cloud_sync_test.dart` (a fake online database in memory,
 | [manual_ai_summary_sql_test.mjs](../tool/manual_ai_summary_sql_test.mjs) | Run from the repository root: npx deno run --node-modules-dir=none --no-lock -A tool/manual_ai_summary_sql_test.mjs |
 | [news_sql_test.mjs](../tool/news_sql_test.mjs) | Run from the repository root: npx deno run --node-modules-dir=none --no-lock -A tool/news_sql_test.mjs |
 | [security_audit_sql_test.mjs](../tool/security_audit_sql_test.mjs) | Real upsert path: a fast device cannot pin subsequent edits or rewrite history. |
+| [sync_groups_sql_test.mjs](../tool/sync_groups_sql_test.mjs) | sync_read_changed on its own: sync_read and the sign-in checks are |
 
 ## CI (`.github/workflows/`)
 

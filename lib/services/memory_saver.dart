@@ -24,12 +24,17 @@ class Dormancy extends Notifier<bool> {
   static const after = Duration(minutes: 2);
 
   Timer? _timer;
+  Timer? _trim;
 
   @override
   bool build() {
-    ref.onDispose(() => _timer?.cancel());
+    ref.onDispose(() {
+      _timer?.cancel();
+      _trim?.cancel();
+    });
     ref.listen(appVisibleProvider, (before, visible) {
       _timer?.cancel();
+      _trim?.cancel();
       if (visible) {
         if (state) {
           state = false;
@@ -51,6 +56,7 @@ class Dormancy extends Notifier<bool> {
     // The other pages go in this frame…
     SchedulerBinding.instance.scheduleForcedFrame();
     SchedulerBinding.instance.addPostFrameCallback((_) {
+      if (!ref.mounted || !state) return;
       // …then their pictures and the engine's drawing cache…
       PaintingBinding.instance.imageCache
         ..clear()
@@ -58,7 +64,8 @@ class Dormancy extends Notifier<bool> {
       GraphicsCache.empty();
       // …and, a moment later (once they're freed), Windows takes back
       // what isn't being used.
-      Timer(const Duration(seconds: 5), () {
+      _trim?.cancel();
+      _trim = Timer(const Duration(seconds: 5), () {
         if (ref.mounted && state) unawaited(DesktopShell.trimMemory());
       });
     });

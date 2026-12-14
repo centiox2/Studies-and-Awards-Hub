@@ -22,6 +22,7 @@ import 'package:client_tracker/services/todo_service.dart';
 import 'package:client_tracker/screens/daily_reports/report_ui.dart'
     show dueTimeText;
 import 'package:client_tracker/database/database.dart';
+import 'package:client_tracker/repositories/application_repository.dart';
 import 'package:client_tracker/repositories/auth_repository.dart';
 import 'package:client_tracker/repositories/client_count_repository.dart';
 import 'package:client_tracker/repositories/revenue_repository.dart';
@@ -155,15 +156,42 @@ class FakeCloud implements CloudApi {
   /// sending the same mark gets "nothing new" instead of the rows.
   String? markNow;
 
+  /// The groups each download left out (held unchanged on the device).
+  final skippedGroups = <List<String>>[];
+
   @override
-  Future<({Map<String, List<Map<String, Object?>>>? data, String? mark})>
-  snapshotIfChanged(String token, String? mark) async {
+  Future<SnapshotAnswer> snapshotChanged(
+    String token,
+    String? mark,
+    Map<String, String> have,
+  ) async {
     if (markNow != null && mark == markNow) {
       _online();
       calls.add('unchanged');
-      return (data: null, mark: markNow);
+      return (data: null, mark: markNow, groups: have, empty: false);
     }
-    return (data: await snapshot(token), mark: markNow);
+    final all = await snapshot(token);
+    final groups = {
+      for (final MapEntry(:key, :value) in AppDatabase.syncGroups.entries)
+        key: jsonEncode({for (final t in value) t: all[t] ?? []}).hashCode
+            .toString(),
+    };
+    final skipped = [
+      for (final g in groups.keys)
+        if (have[g] == groups[g]) g,
+    ];
+    skippedGroups.add(skipped);
+    return (
+      data: {
+        for (final MapEntry(:key, :value) in AppDatabase.syncGroups.entries)
+          if (!skipped.contains(key))
+            for (final t in value)
+              if (all.containsKey(t)) t: all[t]!,
+      },
+      mark: markNow,
+      groups: groups,
+      empty: all.values.every((rows) => rows.isEmpty),
+    );
   }
 
   @override
@@ -2000,6 +2028,66 @@ void main() {
       boss.raw.select("SELECT 1 FROM sync_state WHERE k = 'read_mark';"),
       isEmpty,
     );
+  });
+
+  test('downloads only the groups of tables that changed online', () async {
+    final token = await cloud.claim('pass1234');
+    WeekRepository(admin).createWeekFor(DateTime(2026, 10, 12));
+    ApplicationRepository(admin).importCsv(
+      File('test/fixtures/applications_sample.csv').readAsStringSync(),
+    );
+    final a = SyncEngine(admin, cloud);
+    await a.pull(token: token, readToken: token); // seeds the cloud
+    final apps = ApplicationRepository(admin).all().length;
+    expect(apps, greaterThan(0));
+    final read = await cloud.profileLogin('director', '');
+    final b = SyncEngine(boss, cloud);
+    cloud.markNow = 'm1';
+    expect(await b.pull(readToken: read), isTrue);
+    expect(cloud.skippedGroups.last, isEmpty, reason: 'first: everything');
+    expect(ApplicationRepository(boss).all(), hasLength(apps));
+
+    // The tracker changes online: only its tables come down; the
+    // applications (and their history) stay as they are here.
+    final week = WeekRepository(admin).createWeekFor(DateTime(2026, 10, 19));
+    await a.pull(token: token, readToken: token);
+    cloud.markNow = 'm2';
+    expect(await b.pull(readToken: read), isTrue);
+    expect(cloud.skippedGroups.last, contains('applications'));
+    expect(cloud.skippedGroups.last, isNot(contains('tracker')));
+    expect(WeekRepository(boss).getDays(week.id), isNotEmpty);
+    expect(ApplicationRepository(boss).all(), hasLength(apps));
+
+    // An application changes online: now the applications come, not the
+    // tracker.
+    admin.raw.execute(
+      "UPDATE applications SET status = 'Offer letter' WHERE id = "
+      '(SELECT MIN(id) FROM applications);',
+    );
+    await a.pull(token: token, readToken: token);
+    cloud.markNow = 'm3';
+    expect(await b.pull(readToken: read), isTrue);
+    expect(cloud.skippedGroups.last, contains('tracker'));
+    expect(cloud.skippedGroups.last, isNot(contains('applications')));
+    expect(
+      boss.raw
+          .select('SELECT status FROM applications ORDER BY id LIMIT 1;')
+          .first['status'],
+      'Offer letter',
+    );
+
+    // A restored backup forgets what's held: the next download is whole.
+    boss.restoreFromJson(boss.exportToJson());
+    expect(
+      boss.raw.select("SELECT 1 FROM sync_state WHERE k = 'read_groups';"),
+      isEmpty,
+    );
+    // (A view-only device has nothing to send: the restore's notes go.)
+    boss.raw.execute('DELETE FROM sync_outbox;');
+    cloud.markNow = 'm4';
+    expect(await b.pull(readToken: read), isTrue);
+    expect(cloud.skippedGroups.last, isEmpty);
+    expect(ApplicationRepository(boss).all(), hasLength(apps));
   });
 
   test('live: admin edits reach the boss, deletes too, without echo', () async {

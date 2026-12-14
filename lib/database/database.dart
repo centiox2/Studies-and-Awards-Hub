@@ -440,6 +440,80 @@ class AppDatabase {
     'application_changes': 'id',
   };
 
+  /// The synced tables in the groups that are downloaded and replaced
+  /// together (the tracker's tables refer to each other), each in the
+  /// order its rows are put in. The online database groups them the same
+  /// way (`private.sync_group_tables`).
+  static const syncGroups = <String, List<String>>{
+    'tracker': [
+      'staff',
+      'weeks',
+      'work_days',
+      'client_counts',
+      'staff_day_off',
+      'day_notes',
+      'count_changes',
+    ],
+    'settings': ['app_settings'],
+    'revenue': ['revenue_entries', 'revenue_changes'],
+    'applications': [
+      'applications',
+      'application_imports',
+      'application_changes',
+    ],
+  };
+
+  /// Puts the rows downloaded for [tables] in place of what's here. Only
+  /// the tables given are touched, so a download of what changed leaves
+  /// the rest as it is. One statement per table, reused for every row.
+  void replaceSyncedTables(Map<String, List<Map<String, Object?>>> tables) {
+    final order = [
+      for (final group in syncGroups.values)
+        for (final t in group)
+          if (tables.containsKey(t)) t,
+    ];
+    transaction(() {
+      // Rows that others refer to go last.
+      for (final t in order.reversed) {
+        _db.execute('DELETE FROM $t;');
+      }
+      for (final t in order) {
+        final allowed = _restorableColumns[t]!;
+        final statements = <String, common.CommonPreparedStatement>{};
+        try {
+          for (final row in tables[t]!) {
+            final cols = [
+              for (final c in row.keys)
+                if (allowed.contains(c)) c,
+            ];
+            if (cols.isEmpty) {
+              throw DatabaseExceptionApp('Row for "$t" has no valid columns.');
+            }
+            final statement = statements.putIfAbsent(
+              cols.join(','),
+              () => _db.prepare(
+                'INSERT INTO $t (${cols.join(', ')}) VALUES '
+                '(${List.filled(cols.length, '?').join(', ')});',
+              ),
+            );
+            statement.execute([for (final c in cols) row[c]]);
+          }
+        } finally {
+          for (final statement in statements.values) {
+            statement.close();
+          }
+        }
+        if (!allowed.contains('id')) continue;
+        _db.execute('DELETE FROM sqlite_sequence WHERE name = ?;', [t]);
+        _db.execute(
+          'INSERT INTO sqlite_sequence(name, seq) '
+          'SELECT ?, COALESCE(MAX(id), 0) FROM $t;',
+          [t],
+        );
+      }
+    });
+  }
+
   /// v7: every change to a synced row is noted in `sync_outbox` by a
   /// trigger, so nothing can be missed, whichever screen made it. Changes
   /// arriving *from* the cloud are applied with `sync_state.applying = 1`,
@@ -694,7 +768,8 @@ class AppDatabase {
     transaction(() {
       // The next download is a full one, whatever changed online.
       _db.execute(
-        "DELETE FROM sync_state WHERE k IN ('read_mark', 'read_mark_at');",
+        'DELETE FROM sync_state WHERE k IN '
+        "('read_mark', 'read_mark_at', 'read_groups');",
       );
       // Older backups (before v8) carry no revenue — keep what's here.
       if (tables['revenue_entries'] is List) {
