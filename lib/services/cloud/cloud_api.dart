@@ -7,11 +7,17 @@ abstract class CloudApi {
   /// [token]. Revenue comes back empty for profiles that may not see it.
   Future<Map<String, List<Map<String, Object?>>>> snapshot(String token);
 
-  /// [snapshot], but only when something changed online since [mark] (the
-  /// mark of this device's last full download): `data` is null when
-  /// nothing did. Every answer carries the current mark.
-  Future<({Map<String, List<Map<String, Object?>>>? data, String? mark})>
-  snapshotIfChanged(String token, String? mark);
+  /// [snapshot], but only what changed. Nothing changed online since
+  /// [mark] (the mark of this device's last download): `data` is null.
+  /// Otherwise `data` has the tables of every group
+  /// ([AppDatabase.syncGroups]) whose fingerprint isn't the one in [have]
+  /// (what this device holds; empty for everything), and `groups` every
+  /// group's fingerprint now. `empty`: there are no rows online at all.
+  Future<SnapshotAnswer> snapshotChanged(
+    String token,
+    String? mark,
+    Map<String, String> have,
+  );
 
   /// Applies one batch of local changes (needs an admin token):
   /// `{"deletes": {table: [keys]}, "upserts": {table: [rows]}}`.
@@ -161,3 +167,11 @@ class CloudException implements Exception {
   @override
   String toString() => detail == null ? code : '$code: $detail';
 }
+
+/// What [CloudApi.snapshotChanged] answers.
+typedef SnapshotAnswer = ({
+  Map<String, List<Map<String, Object?>>>? data,
+  String? mark,
+  Map<String, String> groups,
+  bool empty,
+});

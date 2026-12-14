@@ -43,6 +43,10 @@ class SyncEngine {
   static const markKey = 'read_mark';
   static const _markAtKey = 'read_mark_at';
 
+  /// The fingerprint of each group of tables as last downloaded: only
+  /// groups that changed online since are downloaded again.
+  static const _groupsKey = 'read_groups';
+
   /// Every so often the whole download happens anyway, as a safety net.
   static const fullEvery = Duration(hours: 6);
 
@@ -54,6 +58,29 @@ class SyncEngine {
     final age = DateTime.now().difference(at);
     if (age.isNegative || age > fullEvery) return null;
     return mark;
+  }
+
+  /// The groups held here, for a download of only what changed; none
+  /// (everything) for the first download, after [fullEvery], and for a
+  /// group with set-aside changes (put back to what's online).
+  Map<String, String> _groupsHeld() {
+    final at = DateTime.tryParse(_state(_markAtKey) ?? '');
+    final raw = _state(_groupsKey);
+    if (raw == null || at == null || !connected) return const {};
+    final age = DateTime.now().difference(at);
+    if (age.isNegative || age > fullEvery) return const {};
+    final Map<String, String> held;
+    try {
+      held = (jsonDecode(raw) as Map).cast<String, String>();
+    } catch (_) {
+      return const {};
+    }
+    final setAside = {for (final h in heldBack) h.table};
+    return {
+      for (final MapEntry(:key, :value) in held.entries)
+        if (!(AppDatabase.syncGroups[key] ?? const []).any(setAside.contains))
+          key: value,
+    };
   }
 
   /// One upload or download at a time: when one is running, the next
@@ -146,7 +173,7 @@ class SyncEngine {
     }
     final seqBefore = _lastSeq();
     final sent = _markToSend();
-    final answer = await _api.snapshotIfChanged(readToken, sent);
+    final answer = await _api.snapshotChanged(readToken, sent, _groupsHeld());
     // Edited while downloading: those edits go up first (the next pull
     // brings everything), rather than being overwritten here.
     if (_lastSeq() != seqBefore) return false;
@@ -158,7 +185,7 @@ class SyncEngine {
       }
       return false;
     }
-    final remoteEmpty = snap.values.every((rows) => rows.isEmpty);
+    final remoteEmpty = answer.empty;
     if (remoteEmpty && !connected) {
       // A device may seed a new workspace only on its first connection.
       if (token != null && !_localIsEmpty()) {
@@ -167,9 +194,12 @@ class SyncEngine {
       }
       return false;
     }
-    // A structured snapshot can explicitly clear tables. An empty object
-    // says nothing about which tables the server meant to replace.
-    if (snap.isEmpty) return false;
+    if (snap.isEmpty) {
+      // Something changed online, but nothing this device holds (another
+      // sign-in's tables, say): just the new mark.
+      _keepMark(answer);
+      return false;
+    }
     if (remoteEmpty && !_localIsEmpty()) {
       // The workspace was cleared online: follow it, but keep a recovery
       // copy so an accidental reset can't silently wipe every device.
@@ -181,12 +211,16 @@ class SyncEngine {
     }
     _replaceLocal(snap);
     _setState(_connectedKey, '1');
-    final mark = answer.mark;
-    if (mark != null) {
-      _setState(markKey, mark);
-      _setState(_markAtKey, DateTime.now().toIso8601String());
-    }
+    _keepMark(answer);
     return true;
+  }
+
+  void _keepMark(SnapshotAnswer answer) {
+    final mark = answer.mark;
+    if (mark == null) return;
+    _setState(markKey, mark);
+    _setState(_markAtKey, DateTime.now().toIso8601String());
+    _setState(_groupsKey, jsonEncode(answer.groups));
   }
 
   /// Sends waiting local changes. Returns how many rows went up.
@@ -391,18 +425,16 @@ class SyncEngine {
     _db.raw.execute('DELETE FROM sync_outbox WHERE seq <= ?;', [maxSeq]);
   }
 
+  /// Puts what was downloaded in place. Only the tables that came are
+  /// replaced: the groups that didn't change online, and tables an older
+  /// online database doesn't have, keep their rows.
   void _replaceLocal(Map<String, List<Map<String, Object?>>> snap) {
-    final json = jsonEncode({
-      'format': 'client-tracker-backup',
-      'version': AppDatabase.schemaVersion,
-      'tables': {
-        // Only tables the cloud sent: tables it doesn't have yet (an online
-        // database set up before they existed) keep their local rows.
+    _db.applyingRemote(
+      () => _db.replaceSyncedTables({
         for (final table in AppDatabase.syncedTables.keys)
-          if (snap.containsKey(table)) table: snap[table],
-      },
-    });
-    _db.applyingRemote(() => _db.restoreFromJson(json));
+          if (snap.containsKey(table)) table: snap[table]!,
+      }),
+    );
     _db.raw.execute('DELETE FROM sync_outbox;');
   }
 
