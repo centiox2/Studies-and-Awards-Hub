@@ -7,7 +7,7 @@ import 'package:flutter/foundation.dart'
 /// pubspec.yaml (a test checks), so Settings, the "What's new" window and
 /// the installers all say the same.
 abstract final class AppInfo {
-  static const version = '3.20.0';
+  static const version = '3.21.0';
 
   /// Show "What's new" after an update (the real app only; tests leave it
   /// off so it never covers the screen under test).
@@ -39,6 +39,12 @@ abstract final class AppInfo {
 
   /// Newest first.
   static const releases = <Release>[
+    Release('3.21.0', 'December 2026', [
+      'Lighter in the background: after two minutes in the tray (or minimised) the app lets go of the pages you aren’t on, pictures and drawing memory. Notifications keep coming.',
+      'While you work, the last six pages stay open, and pages you can’t see no longer reload for every change.',
+      'Syncing downloads only what changed: a colleague’s edit to the tracker or revenue now brings a few kilobytes instead of the whole workspace, so the app no longer stalls when others save.',
+      'Payment photos and file previews use far less memory (thumbnails are no longer read at full camera size), and a preview frees its pictures when closed.',
+    ]),
     Release('3.20.0', 'December 2026', [
       'Phones have a new look: each page opens with its name in large type, which tucks into the top bar as you scroll; search, the bell and your account (initials, top right) are always there.',
       'Your account is a sheet from the bottom: your record, Settings, password, sessions, text size, light or dark, and sign out.',
