@@ -816,6 +816,18 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    testWidgets('a folder of a client not everyone may see says why', (
+      tester,
+    ) async {
+      await pump(tester, task(error: 'no_access'), canChange: false);
+      expect(
+        find.byKey(const ValueKey('visa-panel-not-theirs')),
+        findsOneWidget,
+      );
+      expect(find.byKey(const ValueKey('visa-panel-missing')), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('panel at Samsung tablet portrait, dark, bigger text', (
       tester,
     ) async {

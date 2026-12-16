@@ -127,6 +127,7 @@ class _VisaPanelState extends ConsumerState<VisaPanel> {
     final country = widget.task.countries.firstOrNull;
     final hasFolder = v.folderId != null;
     final missing = v.checkError == 'folder_missing';
+    final notTheirs = v.checkError == 'no_access';
     return Container(
       key: const ValueKey('visa-panel'),
       padding: const EdgeInsets.fromLTRB(16, 14, 12, 12),
@@ -195,9 +196,11 @@ class _VisaPanelState extends ConsumerState<VisaPanel> {
           Row(
             children: [
               Icon(
-                missing ? Icons.folder_off_outlined : Icons.folder_outlined,
+                missing || notTheirs
+                    ? Icons.folder_off_outlined
+                    : Icons.folder_outlined,
                 size: 18,
-                color: missing ? c.negativeFg : c.textSecondary,
+                color: missing || notTheirs ? c.negativeFg : c.textSecondary,
               ),
               const SizedBox(width: 10),
               Expanded(
@@ -215,6 +218,15 @@ class _VisaPanelState extends ConsumerState<VisaPanel> {
               ),
             ],
           ),
+          if (notTheirs) ...[
+            const SizedBox(height: 6),
+            Text(
+              'This folder isn’t a folder of a client everyone on this task '
+              'can see, so it isn’t checked. ${widget.canChange ? 'Choose the client’s own folder.' : 'Whoever gave the task can choose the client’s own folder.'}',
+              key: const ValueKey('visa-panel-not-theirs'),
+              style: theme.textTheme.bodySmall?.copyWith(color: c.negativeFg),
+            ),
+          ],
           if (missing) ...[
             const SizedBox(height: 6),
             Text(
