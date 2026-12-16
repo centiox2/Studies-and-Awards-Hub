@@ -48,6 +48,11 @@ class _TeamPeopleState extends ConsumerState<TeamPeople> {
   bool _loading = true;
   bool _all = false;
   bool _reminding = false;
+
+  /// Who was reminded from here, and on which day: not offered again
+  /// that day (the server wouldn't remind them twice anyway).
+  final _reminded = <int>{};
+  DateTime? _remindedDay;
   int _asked = 0;
 
   static const _shown = 12;
@@ -99,6 +104,13 @@ class _TeamPeopleState extends ConsumerState<TeamPeople> {
       final n = await ref.read(dailyReportsProvider).remind([
         for (final p in people) p.id,
       ]);
+      if (mounted) {
+        setState(() {
+          if (_remindedDay != _today) _reminded.clear();
+          _remindedDay = _today;
+          _reminded.addAll([for (final p in people) p.id]);
+        });
+      }
       reportSnack(
         messenger,
         n == 0
@@ -219,6 +231,10 @@ class _TeamPeopleState extends ConsumerState<TeamPeople> {
         if (p.on(today)?.state == DayState.notYet && p.id != widget.meta.myId)
           p,
     ];
+    final toRemind = [
+      for (final p in notYet)
+        if (_remindedDay != today || !_reminded.contains(p.id)) p,
+    ];
     final before = previousWorkday(today);
     final prev = days.statesOn(before).toList();
     final prevCount = days.countOn(before);
@@ -239,9 +255,20 @@ class _TeamPeopleState extends ConsumerState<TeamPeople> {
               : OutlinedButton.icon(
                   key: const ValueKey('people-remind'),
                   style: quietOutline(theme),
-                  onPressed: _reminding ? null : () => _remind(notYet),
-                  icon: const Icon(Icons.notifications_none, size: 17),
-                  label: Text('Remind the ${notYet.length} who haven’t'),
+                  onPressed: _reminding || toRemind.isEmpty
+                      ? null
+                      : () => _remind(toRemind),
+                  icon: Icon(
+                    toRemind.isEmpty
+                        ? Icons.notifications_active_outlined
+                        : Icons.notifications_none,
+                    size: 17,
+                  ),
+                  label: Text(
+                    toRemind.isEmpty
+                        ? 'Reminded'
+                        : 'Remind the ${toRemind.length} who haven’t',
+                  ),
                 ),
         ),
       if (_week == 0 && prevCount.expected > 0)

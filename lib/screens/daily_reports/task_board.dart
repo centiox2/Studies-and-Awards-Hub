@@ -57,14 +57,22 @@ BoardColumn boardColumnOf(ActivityReport t, {bool team = false}) {
 /// Your board: whether [t] may be dragged to [to]. From To do onto In
 /// review to send it (or send returned work again); from In review back
 /// onto To do to take it back. Approving is the reviewer's.
-bool canMoveOnBoard(ActivityReport t, BoardColumn to) {
+bool canMoveOnBoard(ActivityReport t, BoardColumn to, {DateTime? now}) {
   if (t.pending) return false;
   final from = boardColumnOf(t);
   if (from == BoardColumn.toDo) return to == BoardColumn.review;
   if (from == BoardColumn.review) {
+    // Taken back only as its Take back allows: unopened by the reviewer
+    // and within [TaskRights.takeBackWindow] of sending.
+    final sent = t.submittedAt;
     return to == BoardColumn.toDo &&
         t.isSaved &&
-        t.review == ReviewState.submitted;
+        t.review == ReviewState.submitted &&
+        t.reviewSeenAt == null &&
+        (sent == null ||
+            (now ?? DateTime.now()).isBefore(
+              sent.add(TaskRights.takeBackWindow),
+            ));
   }
   return false;
 }

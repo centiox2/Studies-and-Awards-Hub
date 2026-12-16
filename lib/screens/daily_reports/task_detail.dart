@@ -326,11 +326,48 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
   void _snack(String text) => reportSnack(ScaffoldMessenger.of(context), text);
 
   Future<void> _close() async {
-    if (_typing?.isActive ?? false) {
-      _typing!.cancel();
-      await _autosave();
+    _typing?.cancel();
+    // What's typed isn't saved (or saving it just failed): asked first,
+    // so it isn't lost without a word.
+    if (_rights.editContent && !await _autosave()) {
+      if (!mounted || !await _askLeaveUnsaved()) return;
     }
     if (mounted) Navigator.of(context).pop(_changed);
+  }
+
+  /// Asks whether to close with what's typed not saved.
+  Future<bool> _askLeaveUnsaved() async {
+    final c = Clarity.of(Theme.of(context));
+    final leave = await showDialog<bool>(
+      context: context,
+      builder: (context) => ReportTheme(
+        child: AlertDialog(
+          key: const ValueKey('unsaved-task-dialog'),
+          title: const Text('Close without saving?'),
+          content: SizedBox(
+            width: 360,
+            child: Text(
+              '${_error ?? 'Your changes couldn’t be saved.'} '
+              'If you close now, what you typed is lost.',
+            ),
+          ),
+          actions: [
+            TextButton(
+              key: const ValueKey('keep-editing'),
+              onPressed: () => Navigator.of(context).pop(false),
+              child: const Text('Keep editing'),
+            ),
+            TextButton(
+              key: const ValueKey('close-unsaved'),
+              style: TextButton.styleFrom(foregroundColor: c.negativeFg),
+              onPressed: () => Navigator.of(context).pop(true),
+              child: const Text('Close anyway'),
+            ),
+          ],
+        ),
+      ),
+    );
+    return leave == true;
   }
 
   // ------------------------------------------------------------ Editing ---
@@ -369,14 +406,15 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
     outputs: _outputs,
   );
 
-  /// Saves what's typed (after a pause in typing).
-  Future<void> _autosave() async {
-    if (!mounted || !_typedChanges || _busy) return;
+  /// Saves what's typed (after a pause in typing). False when it
+  /// couldn't be saved (the reason is shown).
+  Future<bool> _autosave() async {
+    if (!mounted || !_typedChanges || _busy) return true;
     if (_title.text.trim().isEmpty) {
       setState(() => _error = 'Give the task a title.');
-      return;
+      return false;
     }
-    await _save(_edited(), quiet: true);
+    return _save(_edited(), quiet: true);
   }
 
   /// Saves [next]; the fields keep what's typed since.
@@ -3131,11 +3169,13 @@ class _AskTimeDialogState extends State<_AskTimeDialog> {
             OutlinedButton.icon(
               key: const ValueKey('ask-time-date'),
               onPressed: () async {
+                final last = DateTime(widget.today.year + 1, 12, 31);
                 final d = await showDatePicker(
                   context: context,
                   initialDate: _until,
                   firstDate: widget.today,
-                  lastDate: DateTime(widget.today.year + 1, 12, 31),
+                  // Due later than that already: up to the day it shows.
+                  lastDate: _until.isAfter(last) ? _until : last,
                   helpText: 'Until',
                 );
                 if (d != null) setState(() => _until = d);

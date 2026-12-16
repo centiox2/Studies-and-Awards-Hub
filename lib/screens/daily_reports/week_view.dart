@@ -581,6 +581,9 @@ class _DayColumn extends StatelessWidget {
                 meta: meta,
                 onOpen: onOpen,
                 draggable: canMove(t),
+                // Due on a day gone by and still open: overdue, as on the
+                // phone (not only what was due before this week).
+                overdue: past && t.isOpen,
               ),
             if (onAdd != null)
               Align(
@@ -980,11 +983,12 @@ class TodayReportBar extends StatelessWidget {
     final firstSent = doneToday
         .map((t) => t.submittedAt!.toLocal())
         .fold<DateTime?>(null, (a, b) => a == null || b.isBefore(a) ? b : a);
-    final now = DateTime.now();
+    // The deadline is Kenya time, whatever this device's clock zone.
+    final now = nairobiNow();
     final late =
         firstSent == null &&
         now.hour * 60 + now.minute > meta.deadlineMinute &&
-        DateTime(now.year, now.month, now.day) == today;
+        nairobiToday() == today;
     final state = firstSent != null
         ? 'sent ${_clock.format(firstSent)}'
         : late

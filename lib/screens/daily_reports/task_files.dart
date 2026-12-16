@@ -169,6 +169,7 @@ class _TaskFilesState extends ConsumerState<TaskFiles> {
         // A folder, or a file that can't be read: skipped.
       }
     }
+    if (!mounted) return;
     if (files.isEmpty) {
       setState(() => _error = 'Only files can be dropped here, not folders.');
       return;
@@ -176,28 +177,42 @@ class _TaskFilesState extends ConsumerState<TaskFiles> {
     await _addAll(files);
   }
 
+  /// Attaches each of [files]; every one that couldn't be attached is
+  /// said afterwards (a later one going up doesn't hide it).
   Future<void> _addAll(List<(String, Uint8List)> files) async {
+    final problems = <String>[];
+    void said() {
+      if (mounted) {
+        setState(() => _error = problems.isEmpty ? null : problems.join('\n'));
+      }
+    }
+
+    said();
     for (final (name, bytes) in files) {
       if (!mounted) return;
       if (riskyFileName(name)) {
-        setState(
-          () => _error =
-              '$name is a program or script, so it can’t be attached. Send '
-              'a document, photo or PDF instead.',
+        problems.add(
+          '$name is a program or script, so it can’t be attached. Send '
+          'a document, photo or PDF instead.',
         );
+        said();
         continue;
       }
       final limit = _driveFolder != null
           ? ReportFile.maxDriveBytes
           : ReportFile.maxBytes;
       if (bytes.length > limit) {
-        setState(
-          () => _error =
-              '$name is over ${limit ~/ (1024 * 1024)} MB, too big to attach.',
+        problems.add(
+          '$name is over ${limit ~/ (1024 * 1024)} MB, too big to attach.',
         );
+        said();
         continue;
       }
-      await _add(name, bytes);
+      final problem = await _add(name, bytes);
+      if (problem != null) {
+        problems.add(files.length > 1 ? '$name: $problem' : problem);
+        said();
+      }
     }
   }
 
@@ -231,21 +246,20 @@ class _TaskFilesState extends ConsumerState<TaskFiles> {
     if (!opened) await _saveCopy(f, bytes);
   }
 
-  Future<void> _add(String name, Uint8List bytes) async {
-    setState(() {
-      _busy.add('add:$name');
-      _error = null;
-    });
+  /// Attaches one file; why it couldn't be, or null.
+  Future<String?> _add(String name, Uint8List bytes) async {
+    setState(() => _busy.add('add:$name'));
     try {
       final saved = _driveFolder != null
           ? await _drive.taskUpload(widget.task.id!, name: name, bytes: bytes)
           : await _service.addFile(widget.task.id!, name: name, bytes: bytes);
       if (_driveFolder != null) _service.onChanged?.call();
-      if (!mounted) return;
+      if (!mounted) return null;
       setState(() => _files = [...?_files, saved]);
       widget.onChanged?.call();
+      return null;
     } catch (e) {
-      if (mounted) setState(() => _error = describeReportError(e));
+      return describeReportError(e);
     } finally {
       if (mounted) setState(() => _busy.remove('add:$name'));
     }
