@@ -123,7 +123,7 @@ class SupabaseCloudApi implements CloudApi {
   static const _longTimeout = Duration(seconds: 90);
   static const _long = {
     'sync_read',
-    'sync_read_if_changed',
+    'sync_read_changed',
     'sync_push',
     'admin_backup',
     'admin_restore_online',

@@ -152,6 +152,9 @@ class FakeCloud implements CloudApi {
   /// Runs while a read is on its way (to test edits made meanwhile).
   void Function()? duringRead;
 
+  /// Runs while a push is on its way (to test edits made meanwhile).
+  void Function()? duringPush;
+
   /// When set, the online "last changed" mark (sync_ping's): a device
   /// sending the same mark gets "nothing new" instead of the rows.
   String? markNow;
@@ -223,6 +226,9 @@ class FakeCloud implements CloudApi {
   Future<void> push(String token, Map<String, Object?> payload) async {
     _online();
     pushes++;
+    final during = duringPush;
+    duringPush = null;
+    during?.call();
     final userRole = _userRole(token);
     final team = teamTokens.contains(token) || userRole == 'admin_team';
     if (!tokens.contains(token) && !team && userRole != 'admin') {
@@ -2088,6 +2094,20 @@ void main() {
     expect(await b.pull(readToken: read), isTrue);
     expect(cloud.skippedGroups.last, isEmpty);
     expect(ApplicationRepository(boss).all(), hasLength(apps));
+
+    // Quick "nothing new" checks don't put off the safety net: once the
+    // last whole download is old enough, everything comes again.
+    expect(await b.pull(readToken: read), isFalse);
+    expect(cloud.calls.last, 'unchanged');
+    final old = DateTime.now().subtract(
+      SyncEngine.fullEvery + const Duration(minutes: 1),
+    );
+    boss.raw.execute(
+      "UPDATE sync_state SET v = ? WHERE k = 'read_full_at';",
+      [old.toIso8601String()],
+    );
+    expect(await b.pull(readToken: read), isTrue);
+    expect(cloud.skippedGroups.last, isEmpty);
   });
 
   test('live: admin edits reach the boss, deletes too, without echo', () async {
@@ -2383,6 +2403,73 @@ void main() {
     container.dispose(); // stops sync's timers, as closing the app would
   });
 
+  testWidgets('no admin password is made here while one may exist online', (
+    tester,
+  ) async {
+    // Set on another device; this one couldn't check at start-up, so it
+    // offers to create one.
+    cloud.password = 'secret-1';
+    cloud.offline = true;
+    final container = await pumpApp(tester, boss);
+    await tester.tap(find.text('Admin'));
+    await tester.pumpAndSettle();
+    expect(find.text('Create the admin password'), findsOneWidget);
+    Future<void> create(String password) async {
+      final fields = find.byType(TextField);
+      await tester.enterText(fields.at(0), password);
+      await tester.enterText(fields.at(1), password);
+      await tester.tap(find.text('Create password and sign in'));
+      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+      await tester.pumpAndSettle();
+    }
+
+    // Still offline: it can't tell, so it doesn't.
+    await create('guess-123');
+    expect(find.textContaining('to check for an admin password'), findsOne);
+    expect(container.read(adminSessionProvider), isNull);
+    expect(AuthRepository(boss).hasAdminPassword, isFalse);
+
+    // Back online: the one that exists wins; a new one opens nothing.
+    cloud.offline = false;
+    await create('guess-123');
+    expect(find.textContaining('already exists online'), findsOneWidget);
+    expect(container.read(adminSessionProvider), isNull);
+    expect(AuthRepository(boss).hasAdminPassword, isFalse);
+    expect(cloud.password, 'secret-1');
+    container.dispose();
+  });
+
+  testWidgets('an ended admin sign-in leaves the open profile signed in', (
+    tester,
+  ) async {
+    final token = await cloud.claim('pass1234');
+    WeekRepository(admin).createWeekFor(DateTime(2026, 10, 12));
+    await SyncEngine(admin, cloud).pull(token: token, readToken: token);
+    // This device sends with the admin's sign-in, and reads as Director.
+    final auth = AuthRepository(boss);
+    await SyncEngine(boss, cloud).pull(token: token, readToken: token);
+    auth.setProfileToken('cloud_admin_token', token);
+    final container = await pumpApp(tester, boss);
+    await tester.tap(find.byKey(const ValueKey('profile-director')));
+    await tester.pumpAndSettle();
+    await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+    await tester.pumpAndSettle();
+    final director = auth.profileToken('cloud_director_token');
+    expect(director, isNotNull);
+
+    // The admin's sign-in ends online, with a change waiting to go up.
+    cloud.tokens.remove(token);
+    WeekRepository(boss).createWeekFor(DateTime(2026, 10, 19));
+    await tester.runAsync(
+      () => container.read(cloudSyncProvider.notifier).syncNow(),
+    );
+    await tester.pumpAndSettle();
+    expect(auth.profileToken('cloud_admin_token'), isNull);
+    expect(auth.profileToken('cloud_director_token'), director);
+    expect(container.read(cloudSyncProvider).adminLinked, isFalse);
+    container.dispose();
+  });
+
   testWidgets('a forgotten password is reset with the recovery code', (
     tester,
   ) async {
@@ -2577,6 +2664,45 @@ void main() {
     expect(
       ClientCountRepository(admin).countValues(day.id, ellis).newClients,
       9,
+    );
+  });
+
+  test('a number typed while changes go up is not overwritten', () async {
+    final token = await cloud.claim('pass1234');
+    final week = WeekRepository(admin).createWeekFor(DateTime(2026, 10, 12));
+    final a = SyncEngine(admin, cloud);
+    await a.pull(token: token, readToken: token);
+    final days = WeekRepository(admin).getDays(week.id);
+    final ellis = staffId(admin, 'Ellis');
+    // One number waiting to go up…
+    ClientCountRepository(admin).saveCount(
+      dayId: days[0].id,
+      staffId: ellis,
+      newClients: 3,
+      existingClients: 0,
+    );
+    // …and another typed while it's on its way.
+    cloud.duringPush = () => ClientCountRepository(admin).saveCount(
+      dayId: days[1].id,
+      staffId: ellis,
+      newClients: 7,
+      existingClients: 0,
+    );
+    expect(await a.pull(token: token, readToken: token), isFalse);
+    expect(
+      ClientCountRepository(admin).countValues(days[1].id, ellis).newClients,
+      7,
+    );
+    expect(a.pending, greaterThan(0), reason: 'still to go up');
+    await a.pull(token: token, readToken: token);
+    expect(a.pending, 0);
+    expect(
+      ClientCountRepository(admin).countValues(days[1].id, ellis).newClients,
+      7,
+    );
+    expect(
+      ClientCountRepository(admin).countValues(days[0].id, ellis).newClients,
+      3,
     );
   });
 

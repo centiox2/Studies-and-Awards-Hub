@@ -37,15 +37,17 @@ class SyncEngine {
   static const _recoveryKey = 'recovery_json';
   static const _recoveryAtKey = 'recovery_at';
 
-  /// The online mark of the last full download, and when it was last
-  /// confirmed: while nothing has changed online, a download is a quick
-  /// "anything new?" instead of every row again.
+  /// The online mark of the last download: while nothing has changed
+  /// online, a download is a quick "anything new?" instead of every row.
   static const markKey = 'read_mark';
-  static const _markAtKey = 'read_mark_at';
 
   /// The fingerprint of each group of tables as last downloaded: only
   /// groups that changed online since are downloaded again.
   static const _groupsKey = 'read_groups';
+
+  /// When every group was last downloaded whole: the [fullEvery] safety
+  /// net counts from this (a quick "nothing new" doesn't reset it).
+  static const _fullAtKey = 'read_full_at';
 
   /// Every so often the whole download happens anyway, as a safety net.
   static const fullEvery = Duration(hours: 6);
@@ -53,8 +55,10 @@ class SyncEngine {
   /// The mark to send, or null for a full download.
   String? _markToSend() {
     final mark = _state(markKey);
-    final at = DateTime.tryParse(_state(_markAtKey) ?? '');
+    final at = DateTime.tryParse(_state(_fullAtKey) ?? '');
     if (mark == null || at == null || !connected || pending > 0) return null;
+    // Set-aside changes: the next download puts what's online back.
+    if (heldBack.isNotEmpty) return null;
     final age = DateTime.now().difference(at);
     if (age.isNegative || age > fullEvery) return null;
     return mark;
@@ -64,7 +68,7 @@ class SyncEngine {
   /// (everything) for the first download, after [fullEvery], and for a
   /// group with set-aside changes (put back to what's online).
   Map<String, String> _groupsHeld() {
-    final at = DateTime.tryParse(_state(_markAtKey) ?? '');
+    final at = DateTime.tryParse(_state(_fullAtKey) ?? '');
     final raw = _state(_groupsKey);
     if (raw == null || at == null || !connected) return const {};
     final age = DateTime.now().difference(at);
@@ -170,21 +174,20 @@ class SyncEngine {
         return false;
       }
       await _flush(token);
+      // Edited while those went up: they go up first (the next pull),
+      // never overwritten by this download.
+      if (pending > 0) return false;
     }
     final seqBefore = _lastSeq();
     final sent = _markToSend();
-    final answer = await _api.snapshotChanged(readToken, sent, _groupsHeld());
+    final held = _groupsHeld();
+    final answer = await _api.snapshotChanged(readToken, sent, held);
     // Edited while downloading: those edits go up first (the next pull
     // brings everything), rather than being overwritten here.
-    if (_lastSeq() != seqBefore) return false;
+    if (_lastSeq() != seqBefore || (connected && pending > 0)) return false;
     final snap = answer.data;
-    if (snap == null) {
-      // Nothing new online since the last full download.
-      if (sent != null && answer.mark == sent) {
-        _setState(_markAtKey, DateTime.now().toIso8601String());
-      }
-      return false;
-    }
+    // Nothing new online since the last download.
+    if (snap == null) return false;
     final remoteEmpty = answer.empty;
     if (remoteEmpty && !connected) {
       // A device may seed a new workspace only on its first connection.
@@ -212,6 +215,9 @@ class SyncEngine {
     _replaceLocal(snap);
     _setState(_connectedKey, '1');
     _keepMark(answer);
+    if (held.isEmpty) {
+      _setState(_fullAtKey, DateTime.now().toIso8601String());
+    }
     return true;
   }
 
@@ -219,7 +225,6 @@ class SyncEngine {
     final mark = answer.mark;
     if (mark == null) return;
     _setState(markKey, mark);
-    _setState(_markAtKey, DateTime.now().toIso8601String());
     _setState(_groupsKey, jsonEncode(answer.groups));
   }
 
@@ -228,7 +233,7 @@ class SyncEngine {
 
   /// Refusals about the sign-in or the app's version, not one change: the
   /// whole queue waits for those.
-  static const _waitCodes = {'not_signed_in', 'needs_update'};
+  static const _waitCodes = {'not_signed_in', 'needs_update', 'busy'};
 
   Future<int> _flush(String token) async {
     final entries = _db.raw.select(
