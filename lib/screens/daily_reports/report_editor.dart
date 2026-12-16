@@ -2310,7 +2310,10 @@ class _SubmitDialogState extends ConsumerState<_SubmitDialog> {
     final muted = theme.textTheme.bodySmall?.copyWith(color: c.textMuted);
     final t = widget.task;
     final dept = _dept;
-    final reviewer = t.isAssigned && t.assignedByName.isNotEmpty
+    // Who reviews it: the one picked for it, else whoever gave it.
+    final reviewer = t.reviewerName.trim().isNotEmpty
+        ? t.reviewerName.trim()
+        : t.isAssigned && t.assignedByName.isNotEmpty
         ? t.assignedByName
         : 'your department head or manager';
     return AlertDialog(

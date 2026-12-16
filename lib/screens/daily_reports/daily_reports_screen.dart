@@ -1139,12 +1139,15 @@ class _MyBoardState extends ConsumerState<_MyBoard> {
         onPressed: sendable.isEmpty
             ? null
             : () async {
+                final actions = TaskActions(context, ref);
                 final all = await showWrapUp(
                   context,
                   meta: meta,
                   tasks: sendable,
                 );
-                if (all != null && mounted) setState(() => _chosen = null);
+                if (all == null || !mounted) return;
+                setState(() => _chosen = null);
+                _sentSnack(actions, all);
               },
       ),
       BulkAction(
@@ -1239,7 +1242,13 @@ class _MyBoardState extends ConsumerState<_MyBoard> {
           if (!t.pending) t,
       ],
     );
-    if (all == null || all.isEmpty || !mounted) return;
+    if (all == null || !mounted) return;
+    _sentSnack(actions, all);
+  }
+
+  /// "Sent N tasks for review", with Undo.
+  void _sentSnack(TaskActions actions, List<SaveOutcome> all) {
+    if (all.isEmpty) return;
     final queued = all.where((o) => o.queued).length;
     actions.snack(
       'Sent ${all.length} task${all.length == 1 ? '' : 's'} for review'
@@ -2128,6 +2137,9 @@ class _TeamBoardState extends ConsumerState<_TeamBoard> {
   // ------------------------------------------------------------ review --
 
   Future<bool> _review(ActivityReport t, {String comment = ''}) async {
+    // Already being approved or returned (a double click, a drop while
+    // the button's at work): not sent twice.
+    if (_busy.contains(t.id)) return false;
     setState(() => _busy.add(t.id!));
     try {
       await ref
@@ -2171,9 +2183,12 @@ class _TeamBoardState extends ConsumerState<_TeamBoard> {
           title: Text(
             'Approve ${tasks.length} task${tasks.length == 1 ? '' : 's'}?',
           ),
-          content: const Text(
-            'Everything waiting for your review on this board is approved, '
-            'and each person is told.',
+          content: Text(
+            tasks.length == 1
+                ? 'The task waiting for your review on this board is '
+                      'approved, and its owner is told.'
+                : 'All ${tasks.length} tasks waiting for your review on this '
+                      'board are approved, and each person is told.',
           ),
           actions: [
             TextButton(
@@ -2196,7 +2211,13 @@ class _TeamBoardState extends ConsumerState<_TeamBoard> {
       done++;
     }
     if (!mounted) return;
-    _snack(context, 'Approved $done task${done == 1 ? '' : 's'}');
+    // Stopped part-way (the reason was said): how far it got.
+    _snack(
+      context,
+      done == tasks.length
+          ? 'Approved $done task${done == 1 ? '' : 's'}'
+          : 'Approved $done of ${tasks.length} tasks',
+    );
     _load();
   }
 
@@ -2301,6 +2322,7 @@ class _TeamBoardState extends ConsumerState<_TeamBoard> {
             : 'All departments'),
     meta.person(_userId)?.fullName ?? 'Everyone',
     if (_urgency != null) 'Urgency: ${_urgency!.label}',
+    if (_assignedByMe) 'Assigned by me',
   ].join(' · ');
 
   String get _reportTitle {
@@ -2388,6 +2410,8 @@ class _TeamBoardState extends ConsumerState<_TeamBoard> {
               departmentId: _departmentId,
               userId: _userId,
               urgency: _urgency,
+              // (Overdue and Blocked pick open work, so not what's sent.)
+              assignedByMe: _assignedByMe,
               reviews: const [
                 ReviewState.submitted,
                 ReviewState.approved,

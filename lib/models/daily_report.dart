@@ -345,6 +345,18 @@ DateTime? _day(Object? v) {
   return d == null ? null : DateTime(d.year, d.month, d.day);
 }
 
+/// The time on the clock in Kenya (UTC+3, no daylight saving), where the
+/// report day and its deadline are set, whatever this device's own clock
+/// zone is. Only its fields (day, hour, minute) are meant to be read.
+DateTime nairobiNow([DateTime? now]) =>
+    (now ?? DateTime.now()).toUtc().add(const Duration(hours: 3));
+
+/// Today's date in Kenya, as a local date (like [ReportsMeta.today]).
+DateTime nairobiToday([DateTime? now]) {
+  final n = nairobiNow(now);
+  return DateTime(n.year, n.month, n.day);
+}
+
 String dateKey(DateTime d) =>
     '${d.year.toString().padLeft(4, '0')}-'
     '${d.month.toString().padLeft(2, '0')}-'
@@ -1523,10 +1535,10 @@ class ReportSummary {
   int get submitted => review.values.fold(0, (a, b) => a + b);
 
   /// Not done yet.
-  int get open =>
-      count(ReportStatus.toDo) +
-      count(ReportStatus.inProgress) +
-      count(ReportStatus.blocked);
+  int get open => [
+    for (final s in ReportStatus.values)
+      if (s.isOpen) count(s),
+  ].fold(0, (a, b) => a + b);
 
   factory ReportSummary.fromJson(Map<String, Object?> json) {
     List<ActivityReport> reports(Object? list) => [

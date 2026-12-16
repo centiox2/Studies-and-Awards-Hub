@@ -286,6 +286,20 @@ class _PreviewState extends State<_Preview> {
           ),
         );
       case PreviewKind.pdf:
+        if (_pages.isEmpty && _pdfDone) {
+          // Read, but no pages came out of it.
+          return Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Text(
+                'This PDF can’t be shown here. Use Open in app instead.',
+                key: const ValueKey('file-preview-pdf-empty'),
+                textAlign: TextAlign.center,
+                style: theme.textTheme.bodyMedium?.copyWith(color: c.textMuted),
+              ),
+            ),
+          );
+        }
         if (_pages.isEmpty) {
           return const Center(child: CircularProgressIndicator());
         }

@@ -951,11 +951,13 @@ class ReportOutboxNotifier extends Notifier<List<QueuedTask>> {
     }
   }
 
+  /// The report day: the server's, unless that was read on an earlier
+  /// day (kept from before, offline overnight); then Kenya's today.
   DateTime get _today {
+    final kenya = nairobiToday();
     final meta = ref.read(reportStartProvider)?.meta;
-    if (meta != null) return meta.today;
-    final n = DateTime.now();
-    return DateTime(n.year, n.month, n.day);
+    if (meta == null || meta.today.isBefore(kenya)) return kenya;
+    return meta.today;
   }
 
   /// Saves (or with [submit], submits) [report]; if the connection is down
@@ -1047,7 +1049,7 @@ class ReportOutboxNotifier extends Notifier<List<QueuedTask>> {
 
   /// Refusals that are about the connection or the sign-in, not the task:
   /// everything waits and is sent again later.
-  static const _tryLater = {'not_signed_in', 'needs_update'};
+  static const _tryLater = {'not_signed_in', 'needs_update', 'busy'};
 
   /// Sends what is waiting, oldest first. It stops (keeping everything)
   /// when the connection, the sign-in or the online database isn't ready;
@@ -1061,6 +1063,9 @@ class ReportOutboxNotifier extends Notifier<List<QueuedTask>> {
     try {
       final service = ref.read(dailyReportsProvider);
       for (final q in [...state]) {
+        // Refused already: it waits to be changed (a new copy, without
+        // the reason) or discarded, not sent again as it is.
+        if (q.error != null) continue;
         try {
           await service.saveQueued(q.payload);
         } on CloudException catch (e) {
