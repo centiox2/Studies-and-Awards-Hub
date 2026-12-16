@@ -164,7 +164,9 @@ class _EditorialBoardState extends ConsumerState<_EditorialBoard> {
     final cached = _rows[staff.staffId];
     if (cached != null && cached.$1 == key) return cached.$2;
     final row = _BoardStaffRow(
-      key: ValueKey('staff-${staff.staffId}'),
+      key: // Per week: a cell keeping the cursor across a week switch would
+          // otherwise keep showing (and saving into) the other week's number.
+          ValueKey('staff-${data.week.id}-${staff.staffId}'),
       data: data,
       staff: staff,
       nodeFor: _nodeFor,
@@ -1733,11 +1735,14 @@ class _MobileWeekViewState extends State<_MobileWeekView> {
         .toList()
         .firstOrNull;
 
-    var selectedId = widget.selectedDayId ?? _resolvedDayId;
-    selectedId ??= todayEntry?.day.id ?? days.first.day.id;
-    if (!days.any((d) => d.day.id == selectedId)) {
-      selectedId = days.first.day.id;
-    }
+    // A day picked in another week isn't in this one: today, then Monday.
+    int? inWeek(int? id) =>
+        id != null && days.any((d) => d.day.id == id) ? id : null;
+    final selectedId =
+        inWeek(widget.selectedDayId) ??
+        inWeek(_resolvedDayId) ??
+        todayEntry?.day.id ??
+        days.first.day.id;
     final index = days.indexWhere((d) => d.day.id == selectedId);
     final day = days[index];
     final pad = clarityHPad(context);

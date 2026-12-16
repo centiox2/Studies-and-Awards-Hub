@@ -224,14 +224,23 @@ class TodoReminder {
   Timer? _timer;
 
   void start() {
+    _stopped = false;
     _timer?.cancel();
     _timer = Timer.periodic(const Duration(minutes: 1), (_) => check());
   }
 
-  void stop() => _timer?.cancel();
+  /// Stopped (signed out, the shell gone): a check already waiting on
+  /// storage doesn't carry on with a [ref] that's no longer there.
+  bool _stopped = false;
+
+  void stop() {
+    _stopped = true;
+    _timer?.cancel();
+  }
 
   Future<void> check() async {
     await _checkDue();
+    if (_stopped) return;
     await _checkSend();
   }
 
@@ -250,26 +259,33 @@ class TodoReminder {
             !desktopAlertsOn(ref.read(uiPrefProvider))
         ? null
         : ref.read(desktopToasterProvider).value;
-    if (!visible && toaster == null) return;
+    // Android, in the background: Android says it when the time comes.
+    final android = !visible && PhoneAlerts.enabled;
+    if (!visible && toaster == null && !android) return;
     final user = ref.read(currentUserProvider)?.id;
     final key = 'todo_due_reminded_${user ?? 'device'}';
+    final items = ref.read(todoListProvider);
     final prefs = await SharedPreferences.getInstance();
+    if (_stopped) return;
     final reminded = prefs.getStringList(key) ?? const <String>[];
-    final due = dueReminders(
-      ref.read(todoListProvider),
-      reminded.toSet(),
-      now: todoClock(),
-    );
+    final due = dueReminders(items, reminded.toSet(), now: todoClock());
     if (due.isEmpty) return;
+    Future<void> markSaid() => prefs.setStringList(key, () {
+      final kept = [...reminded, for (final t in due) dueReminderId(t)];
+      return kept.length > 100 ? kept.sublist(kept.length - 100) : kept;
+    }());
+    if (android) {
+      // Said by Android: not again in the app when it's opened. (With
+      // notifications not allowed, it waits for the app instead.)
+      if (await PhoneAlerts.showsReminders()) await markSaid();
+      return;
+    }
     // Said here: Android doesn't say it again.
     for (final t in due) {
       unawaited(PhoneAlerts.cancelTodo(t));
     }
-    final kept = [...reminded, for (final t in due) dueReminderId(t)];
-    await prefs.setStringList(
-      key,
-      kept.length > 100 ? kept.sublist(kept.length - 100) : kept,
-    );
+    await markSaid();
+    if (_stopped) return;
     final first = due.first;
     if (toaster != null) {
       try {
@@ -283,6 +299,7 @@ class TodoReminder {
       } catch (_) {
         // Windows refused it: shown in the app when it's back.
       }
+      if (_stopped) return;
     }
     show(
       due.length == 1
@@ -316,6 +333,7 @@ class TodoReminder {
     final user = ref.read(currentUserProvider)?.id;
     final key = 'todo_reminded_${user ?? 'device'}';
     final prefs = await SharedPreferences.getInstance();
+    if (_stopped) return;
     final stamp = today.toIso8601String().substring(0, 10);
     if (prefs.getString(key) == stamp) return;
     await prefs.setString(key, stamp);

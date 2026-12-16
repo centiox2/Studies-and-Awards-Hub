@@ -241,9 +241,70 @@ class TodoEditorState extends ConsumerState<TodoEditor> {
     });
   }
 
-  bool _save() {
+  /// Unsaved changes as a save to run later (the pane is going away while
+  /// the screen is being laid out, when the list can't change yet). Null
+  /// when nothing changed or it can't be saved (no title).
+  VoidCallback? unsavedWrite() {
+    if (!changed) return null;
+    return _write();
+  }
+
+  /// The save of what's on screen, with everything read now; null without
+  /// a title.
+  VoidCallback? _write() {
     final title = _title.text.trim();
-    if (title.isEmpty) {
+    if (title.isEmpty) return null;
+    final outputs = {..._outputs};
+    for (final e in _countControllers.entries) {
+      final n = int.tryParse(e.value.text.trim());
+      if (n == null || n <= 0) {
+        outputs.remove(e.key);
+      } else {
+        outputs[e.key] = n;
+      }
+    }
+    final keepClient = _clientKey != null;
+    final notes = _notes.text.trim();
+    final day = _later || _day == null ? null : dateOnly(_day!);
+    final later = _later;
+    final due = _due;
+    final dueTime = _due != null && _dueTime;
+    final starred = _starred;
+    final repeat = _repeat;
+    final steps = [..._steps];
+    final item = t;
+    final isNew = widget.isNew;
+    final list = ref.read(todoListProvider.notifier);
+    TodoItem apply(TodoItem x) {
+      return x.copyWith(
+        title: title.length > 300 ? title.substring(0, 300) : title,
+        notes: notes,
+        day: day,
+        later: later,
+        due: due,
+        dueTime: dueTime,
+        starred: starred,
+        repeat: repeat,
+        steps: steps,
+        outputs: outputs,
+        clientKey: keepClient ? x.clientKey : null,
+        clientName: keepClient ? x.clientName : null,
+        isNew: false,
+      );
+    }
+
+    return () {
+      if (isNew) {
+        list.add(apply(item));
+      } else {
+        list.edit([item.key], apply);
+      }
+    };
+  }
+
+  bool _save() {
+    final write = _write();
+    if (write == null) {
       setState(() => _error = 'Write what it is.');
       return false;
     }
@@ -255,31 +316,7 @@ class TodoEditorState extends ConsumerState<TodoEditor> {
         _outputs[e.key] = n;
       }
     }
-    final keepClient = _clientKey != null;
-    final list = ref.read(todoListProvider.notifier);
-    TodoItem apply(TodoItem x) {
-      return x.copyWith(
-        title: title.length > 300 ? title.substring(0, 300) : title,
-        notes: _notes.text.trim(),
-        day: _later || _day == null ? null : dateOnly(_day!),
-        later: _later,
-        due: _due,
-        dueTime: _due != null && _dueTime,
-        starred: _starred,
-        repeat: _repeat,
-        steps: _steps,
-        outputs: Map.of(_outputs),
-        clientKey: keepClient ? x.clientKey : null,
-        clientName: keepClient ? x.clientName : null,
-        isNew: false,
-      );
-    }
-
-    if (widget.isNew) {
-      list.add(apply(t));
-    } else {
-      list.edit([t.key], apply);
-    }
+    write();
     if (_inPane) {
       setState(() => _error = null);
     } else {

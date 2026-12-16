@@ -356,8 +356,15 @@ final currentWeekProvider = Provider<CurrentWeekData?>((ref) {
     final week = weeks.getWeek(id);
     if (week != null) return build(week);
   }
-  final latest = weeks.getAllWeeks().firstOrNull;
-  return latest == null ? null : build(latest);
+  // None picked: this week (the weekend: the one just gone), so a week
+  // made ahead of time isn't opened instead and typed into; the newest
+  // when every week is still to come.
+  final now = today();
+  final all = weeks.getAllWeeks();
+  final current =
+      all.where((w) => !w.startDate.isAfter(now)).firstOrNull ??
+      all.firstOrNull;
+  return current == null ? null : build(current);
 });
 
 /// The day the Overview's cards are "as of", so they all follow the week
@@ -669,8 +676,14 @@ class AppActions {
   }) {
     final repo = _ref.read(clientCountRepositoryProvider);
     final existing = repo.countValues(dayId, staffId);
-    rememberCount(dayId, staffId, true, existing.newClients);
-    rememberCount(dayId, staffId, false, existing.existingClients);
+    // Only the half that changed: Ctrl+Z then undoes that one, not the
+    // untouched other half (which would look like nothing happened).
+    if (existing.newClients != newClients) {
+      rememberCount(dayId, staffId, true, existing.newClients);
+    }
+    if (existing.existingClients != existingClients) {
+      rememberCount(dayId, staffId, false, existing.existingClients);
+    }
     repo.saveCount(
       dayId: dayId,
       staffId: staffId,

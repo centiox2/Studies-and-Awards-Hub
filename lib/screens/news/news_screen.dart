@@ -939,6 +939,8 @@ class _ArticleEditorState extends ConsumerState<_ArticleEditor> {
       _saving = true;
       _error = null;
     });
+    // Closed while saving: the lists still show the change.
+    final container = ProviderScope.containerOf(context, listen: false);
     try {
       await ref
           .read(newsServiceProvider)
@@ -954,10 +956,11 @@ class _ArticleEditorState extends ConsumerState<_ArticleEditor> {
             status: _status?.id ?? 'none',
             effectiveDate: _effective,
           );
-      ref.invalidate(newsFeedProvider);
-      ref.invalidate(newsHighlightsProvider);
+      container.invalidate(newsFeedProvider);
+      container.invalidate(newsHighlightsProvider);
       if (mounted) Navigator.of(context).pop();
     } catch (e) {
+      if (!mounted) return;
       setState(() {
         _saving = false;
         _error = newsErrorMessage(e);
