@@ -53,7 +53,6 @@ class QuickSummary extends ConsumerWidget {
 
     // Revenue is by calendar day: today's money, even at the weekend (or
     // the picked week's Friday).
-    final now = anchor;
     final revenueDay = anchor;
     ref.watch(dataVersionProvider);
     final allowed = ref.watch(availableAppTabsProvider);
@@ -62,8 +61,10 @@ class QuickSummary extends ConsumerWidget {
         ? appRepo.all()
         : const <Application>[];
     final latestImport = appRepo.latestImport;
+    // The month the cards are about: [day]'s (a weekend's Friday can be in
+    // the month before).
     bool thisMonth(DateTime? d) =>
-        d != null && d.year == now.year && d.month == now.month;
+        d != null && d.year == day.year && d.month == day.month;
     void openApplications() =>
         ref.read(navTabProvider.notifier).set(AppTab.applications);
     // Revenue only for the admin and the director.
@@ -80,10 +81,13 @@ class QuickSummary extends ConsumerWidget {
     final revenueWeek = ref.watch(
       revenueDaysProvider((revenueMonday, revenueDay)),
     );
+    // The month card's money: [day]'s month, up to today (all of it when
+    // today is already in the next month, on a weekend's 1st or 2nd).
+    final monthEnd = DateTime(day.year, day.month + 1, 0);
     final revenueMonth = ref.watch(
       revenueDaysProvider((
-        DateTime(revenueDay.year, revenueDay.month, 1),
-        revenueDay,
+        firstOfMonth,
+        revenueDay.isAfter(monthEnd) ? monthEnd : revenueDay,
       )),
     );
 

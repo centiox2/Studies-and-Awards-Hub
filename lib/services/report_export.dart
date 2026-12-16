@@ -132,7 +132,7 @@ Uint8List reportToExcel(
       s.existingClients,
       s.total,
       _pct(s.total, report.total),
-      s.daysWorked == 0 ? 0.0 : double.parse(_avg(s.total / s.daysWorked)),
+      s.daysWorked == 0 ? 0.0 : double.parse(_avg(s.dailyAverage)),
       s.daysWorked,
       s.daysOff,
     ]);

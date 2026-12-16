@@ -223,61 +223,14 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
         (_period == ReportPeriod.day && _sameDay(_anchor, _lastWeekday(t)));
   }
 
-  /// The period before, for comparisons. A period still in progress is
-  /// compared with the same point in the previous one (this week so far vs
-  /// last week up to the same weekday), so half a week isn't measured
-  /// against a whole one.
-  (DateTime, DateTime) get _previousRange {
-    final (from, to) = _range;
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    final end = to.isAfter(today) && !from.isAfter(today) ? today : to;
-    if (_vsLastYear || _period == ReportPeriod.year) {
-      // 52 weeks back keeps weekdays aligned (Monday with Monday); months
-      // and years compare like for like.
-      const year = Duration(days: 364);
-      return switch (_period) {
-        ReportPeriod.day ||
-        ReportPeriod.week ||
-        ReportPeriod.custom => (from.subtract(year), end.subtract(year)),
-        ReportPeriod.month || ReportPeriod.year => (
-          DateTime(from.year - 1, from.month, 1),
-          DateTime(
-            end.year - 1,
-            end.month,
-            end.day.clamp(1, DateTime(end.year - 1, end.month + 1, 0).day),
-          ),
-        ),
-      };
-    }
-    return switch (_period) {
-      ReportPeriod.day => (_stepWeekday(from, -1), _stepWeekday(from, -1)),
-      ReportPeriod.week => (
-        from.subtract(const Duration(days: 7)),
-        end.subtract(const Duration(days: 7)),
-      ),
-      ReportPeriod.month => (
-        DateTime(from.year, from.month - 1, 1),
-        // Same day-of-month last month, clamped to that month's length.
-        DateTime(
-          from.year,
-          from.month - 1,
-          end.day.clamp(1, DateTime(from.year, from.month, 0).day),
-        ),
-      ),
-      ReportPeriod.year => throw StateError('handled above'),
-      // The same number of days just before (up to the same point when
-      // the period is still running).
-      ReportPeriod.custom => (
-        DateTime(from.year, from.month, from.day - _customDays),
-        DateTime(
-          from.year,
-          from.month,
-          from.day - _customDays + end.difference(from).inDays,
-        ),
-      ),
-    };
-  }
+  /// The period before, for comparisons ([previousReportRange]).
+  (DateTime, DateTime) get _previousRange => previousReportRange(
+    _period,
+    _range,
+    today: today(),
+    vsLastYear: _vsLastYear,
+    customDays: _customDays,
+  );
 
   String get _previousLabel => _vsLastYear
       ? switch (_period) {
@@ -1335,7 +1288,7 @@ class _StaffTable extends StatelessWidget {
                     child: Text(
                       s.daysWorked == 0 || s.total == 0
                           ? '–'
-                          : _avgText(s.total / s.daysWorked),
+                          : _avgText(s.dailyAverage),
                       style: _num(
                         theme,
                         color: s.daysWorked == 0 || s.total == 0
@@ -1552,6 +1505,76 @@ DateTime _lastWeekday(DateTime d) {
   return day;
 }
 
+/// The period before, for comparisons. A period still in progress is
+/// compared with the same point in the previous one (this week so far vs
+/// last week up to the same weekday), so half a week isn't measured
+/// against a whole one.
+@visibleForTesting
+(DateTime, DateTime) previousReportRange(
+  ReportPeriod period,
+  (DateTime, DateTime) range, {
+  required DateTime today,
+  bool vsLastYear = false,
+  int customDays = 0,
+}) {
+  final (from, to) = range;
+  final running = to.isAfter(today) && !from.isAfter(today);
+  final end = running ? today : to;
+  if (vsLastYear || period == ReportPeriod.year) {
+    // 52 weeks back keeps weekdays aligned (Monday with Monday); months
+    // and years compare like for like.
+    const year = Duration(days: 364);
+    return switch (period) {
+      ReportPeriod.day ||
+      ReportPeriod.week ||
+      ReportPeriod.custom => (from.subtract(year), end.subtract(year)),
+      ReportPeriod.month || ReportPeriod.year => (
+        DateTime(from.year - 1, from.month, 1),
+        // A finished period is compared with the whole one (February
+        // 2025 with all 29 days of February 2024).
+        running
+            ? DateTime(
+                end.year - 1,
+                end.month,
+                end.day.clamp(1, DateTime(end.year - 1, end.month + 1, 0).day),
+              )
+            : DateTime(end.year - 1, end.month + 1, 0),
+      ),
+    };
+  }
+  return switch (period) {
+    ReportPeriod.day => (_stepWeekday(from, -1), _stepWeekday(from, -1)),
+    ReportPeriod.week => (
+      from.subtract(const Duration(days: 7)),
+      end.subtract(const Duration(days: 7)),
+    ),
+    ReportPeriod.month => (
+      DateTime(from.year, from.month - 1, 1),
+      // Running: the same day-of-month last month, clamped to that
+      // month's length. Finished: the whole of last month (all of
+      // January for February, not just its first 28 days).
+      running
+          ? DateTime(
+              from.year,
+              from.month - 1,
+              end.day.clamp(1, DateTime(from.year, from.month, 0).day),
+            )
+          : DateTime(from.year, from.month, 0),
+    ),
+    ReportPeriod.year => throw StateError('handled above'),
+    // The same number of days just before (up to the same point when
+    // the period is still running).
+    ReportPeriod.custom => (
+      DateTime(from.year, from.month, from.day - customDays),
+      DateTime(
+        from.year,
+        from.month,
+        from.day - customDays + end.difference(from).inDays,
+      ),
+    ),
+  };
+}
+
 /// Moves [delta] working days, skipping Saturdays and Sundays.
 DateTime _stepWeekday(DateTime d, int delta) {
   var day = d;
@@ -1562,6 +1585,20 @@ DateTime _stepWeekday(DateTime d, int delta) {
   }
   return day;
 }
+
+/// The last day of money for a client report from [from] to [to]: the
+/// Sunday for a Monday–Friday week (money comes in at weekends too),
+/// otherwise [to].
+@visibleForTesting
+DateTime moneyEnd(DateTime from, DateTime to) =>
+    from.weekday == DateTime.monday &&
+        to.weekday == DateTime.friday &&
+        DateTime.utc(to.year, to.month, to.day)
+                .difference(DateTime.utc(from.year, from.month, from.day))
+                .inDays ==
+            4
+    ? DateTime(to.year, to.month, to.day + 2)
+    : to;
 
 // ------------------------------------------------------------ downloads ----
 
@@ -1591,11 +1628,13 @@ class _DownloadMenu extends ConsumerWidget {
       position: PopupMenuPosition.under,
       onSelected: (kind) {
         final target = ref.read(dailyTargetProvider);
-        // Revenue goes in only for the profiles allowed to see it.
+        // Revenue goes in only for the profiles allowed to see it. Money
+        // is by calendar day: a Monday–Friday week's file has the whole
+        // week's money, Saturday and Sunday included.
         final revenue = ref.read(seesRevenueProvider)
             ? ref
                   .read(revenueRepositoryProvider)
-                  .entriesBetween(report.from, report.to)
+                  .entriesBetween(report.from, moneyEnd(report.from, report.to))
             : null;
         final currency = ref.read(currencyProvider);
         if (kind == 'pdf') {

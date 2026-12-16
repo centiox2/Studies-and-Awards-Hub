@@ -463,7 +463,7 @@ class _ApplicationsReport extends ConsumerWidget {
                           SizedBox(
                             width: 64,
                             child: Text(
-                              DateFormat('d MMM').format(ch.at),
+                              DateFormat('d MMM').format(ch.at.toLocal()),
                               style: theme.textTheme.bodySmall?.copyWith(
                                 color: c.textMuted,
                               ),

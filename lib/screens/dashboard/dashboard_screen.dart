@@ -635,13 +635,20 @@ class _RevenuePanel extends ConsumerWidget {
     final monthCents = month.fold(0, (a, d) => a + d.totalCents);
     final lastCents = last.fold(0, (a, d) => a + d.totalCents);
     final todayCents = entries.fold(0, (a, e) => a + e.amountCents);
+    // Payments only: a refund isn't a payment (as on the Revenue page).
+    final todayPayments = entries.where((e) => e.amountCents > 0).length;
     final weekCents = week.fold(0, (a, d) => a + d.totalCents);
     final weekPayments = week.fold(0, (a, d) => a + d.count);
     final monthPayments = month.fold(0, (a, d) => a + d.count);
     final daysWithMoney = month.where((d) => d.entries > 0).length;
     final (delta, tone) = lastCents == 0
         ? (null, DeltaTone.neutral)
-        : deltaVsLast(monthCents, lastCents, vs: 'same days last month');
+        : moneyDeltaVsLast(
+            monthCents,
+            lastCents,
+            currency,
+            vs: 'same days last month',
+          );
     final money = Dt.money(theme.brightness);
     // The whole week, Monday to Sunday, so every week looks the same;
     // days still to come show an empty slot.
@@ -722,8 +729,8 @@ class _RevenuePanel extends ConsumerWidget {
               current ? 'Today' : DateFormat('EEE d MMM').format(now),
               formatMoney(todayCents, currency),
               note:
-                  '${entries.length} '
-                  '${entries.length == 1 ? 'payment' : 'payments'}',
+                  '$todayPayments '
+                  '${todayPayments == 1 ? 'payment' : 'payments'}',
               key: const ValueKey('overview-revenue-today'),
             ),
             row(
@@ -1281,4 +1288,24 @@ class _TodayPanel extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// "↑ KSh 12,500 (25%) vs same days last month": [deltaVsLast] for money,
+/// the difference as an amount rather than raw cents. The percentage only
+/// when the earlier figure was above zero (refunds can make it negative,
+/// where a percentage means nothing).
+(String, DeltaTone) moneyDeltaVsLast(
+  int now,
+  int before,
+  String currency, {
+  required String vs,
+}) {
+  final diff = now - before;
+  if (diff == 0) return ('Same as $vs', DeltaTone.neutral);
+  final pct = before > 0 ? (diff.abs() * 100 / before).round() : null;
+  return (
+    '${diff < 0 ? '↓' : '↑'} ${formatMoney(diff.abs(), currency)}'
+        '${pct == null ? '' : ' ($pct%)'} vs $vs',
+    diff < 0 ? DeltaTone.down : DeltaTone.up,
+  );
 }
