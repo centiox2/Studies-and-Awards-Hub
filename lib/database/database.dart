@@ -769,7 +769,7 @@ class AppDatabase {
       // The next download is a full one, whatever changed online.
       _db.execute(
         'DELETE FROM sync_state WHERE k IN '
-        "('read_mark', 'read_mark_at', 'read_groups');",
+        "('read_mark', 'read_mark_at', 'read_groups', 'read_full_at');",
       );
       // Older backups (before v8) carry no revenue — keep what's here.
       if (tables['revenue_entries'] is List) {
