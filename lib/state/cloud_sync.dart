@@ -279,13 +279,29 @@ class CloudSyncController extends Notifier<CloudSyncState> {
     _tokensUsed = null;
     final elapsed = Stopwatch()..start();
     AppDiagnosticLog.record(DiagnosticEvent.syncChanged, 'download_started');
+    // The sign-in refused, when it's known which (see [_refused]).
+    String? used;
     try {
       final claimed = _accounts
           ? (await api.usersStatus()) == 'ready'
           : (await api.adminStatus()) == 'claimed';
       if (_accounts && !await _finishOfflineSignIn(api)) return;
       final read = _readToken;
-      _tokensUsed = (read, _pushToken);
+      final push = _pushToken;
+      _tokensUsed = (read, push);
+      // Shared profiles may send with another profile's sign-in (the
+      // admin's) than they read with: send apart first, so a refusal
+      // ends the sign-in that was actually refused.
+      if (!_accounts &&
+          push != null &&
+          read != null &&
+          push != read &&
+          engine.connected &&
+          engine.pending > 0) {
+        used = push;
+        await engine.flush(push);
+      }
+      used = read;
       // Before a profile is open there is nothing to read with.
       final changed = read != null
           ? await engine.pull(token: _pushToken, readToken: read)
@@ -308,7 +324,7 @@ class CloudSyncController extends Notifier<CloudSyncState> {
         clearMessage: true,
       );
     } on CloudException catch (e) {
-      _refused(e);
+      _refused(e, token: used);
     } catch (e, stack) {
       AppDiagnosticLog.recordError(
         DiagnosticEvent.syncFailed,
@@ -369,7 +385,7 @@ class CloudSyncController extends Notifier<CloudSyncState> {
         clearMessage: true,
       );
     } on CloudException catch (e) {
-      _refused(e);
+      _refused(e, token: token);
     } catch (e, stack) {
       AppDiagnosticLog.recordError(
         DiagnosticEvent.syncFailed,
@@ -395,7 +411,8 @@ class CloudSyncController extends Notifier<CloudSyncState> {
 
   void _bumpFromRemote() => ref.read(dataVersionProvider.notifier).bump();
 
-  void _refused(CloudException e) {
+  /// [token]: the sign-in that was refused, when known.
+  void _refused(CloudException e, {String? token}) {
     AppDiagnosticLog.record(DiagnosticEvent.syncFailed, e.code);
     if (!ref.mounted) return;
     if (_accounts && e.code == 'not_signed_in') {
@@ -407,9 +424,15 @@ class CloudSyncController extends Notifier<CloudSyncState> {
       return;
     }
     if (e.code == 'not_signed_in') {
-      // This profile's sign-in ran out (or its password was changed).
+      // That sign-in ran out (or its password was changed): only it ends,
+      // not the open profile's when another profile's was refused.
       final role = ref.read(sessionProvider);
-      if (role != null) {
+      if (token != null) {
+        if (_token == token) _setToken(null);
+        if (_teamToken == token) _setTeamToken(null);
+        if (_directorToken == token) _setRoleToken(UserRole.director, null);
+        if (_viewerToken == token) _setRoleToken(UserRole.team, null);
+      } else if (role != null) {
         _setRoleToken(role, null);
       } else if (_token != null) {
         _setToken(null);

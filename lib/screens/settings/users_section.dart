@@ -756,11 +756,14 @@ class _UserRow extends StatelessWidget {
                     value: 'sign-ins',
                     child: Text('Sign-ins and devices'),
                   ),
-                  const PopupMenuItem(
-                    height: Dt.menuRow,
-                    value: 'reset',
-                    child: Text('Reset password'),
-                  ),
+                  // Their own: Your account › Change password instead
+                  // (a reset signs this device out mid-way).
+                  if (!isMe)
+                    const PopupMenuItem(
+                      height: Dt.menuRow,
+                      value: 'reset',
+                      child: Text('Reset password'),
+                    ),
                   if (!isMe)
                     PopupMenuItem(
                       height: Dt.menuRow,
@@ -950,16 +953,35 @@ class _UserDialogState extends ConsumerState<_UserDialog> {
           );
       // Saved now: saving again updates this account, never adds another.
       _saved = saved;
+      // "See all transactions" isn't part of a role: saved on its own.
+      // Null when that failed (the error is shown).
+      Future<AppUser?> withTransactions(AppUser result) async {
+        if (_transactions == result.seesTransactions) return result;
+        try {
+          return await ref
+              .read(cloudSyncProvider.notifier)
+              .setUserTransactions(saved.id, _transactions);
+        } catch (e) {
+          if (!mounted) return null;
+          setState(() {
+            _busy = false;
+            _error =
+                'The account was saved, but not whether it sees all '
+                'transactions (${describeAccountError(e)}). Press Save to '
+                'try again.';
+          });
+          return null;
+        }
+      }
+
       final role = _namedRole;
       if (role != null) {
         // The role sets the pages and cards (the server applies it).
+        AppUser result;
         try {
-          final result = await ref
+          result = await ref
               .read(cloudSyncProvider.notifier)
               .setUserRole(saved.id, role.id);
-          if (!mounted) return;
-          Navigator.of(context)
-              .pop((user: result, password: _isNew ? _password.text : null));
         } catch (e) {
           if (!mounted) return;
           setState(() {
@@ -968,7 +990,12 @@ class _UserDialogState extends ConsumerState<_UserDialog> {
                 'The account was saved, but not its role '
                 '(${describeAccountError(e)}). Press Save to try again.';
           });
+          return;
         }
+        final done = await withTransactions(result);
+        if (done == null || !mounted) return;
+        Navigator.of(context)
+            .pop((user: done, password: _isNew ? _password.text : null));
         return;
       }
       final pages = _effectivePages;
@@ -1022,26 +1049,10 @@ class _UserDialogState extends ConsumerState<_UserDialog> {
           return;
         }
       }
-      if (_transactions != result.seesTransactions) {
-        try {
-          result = await ref
-              .read(cloudSyncProvider.notifier)
-              .setUserTransactions(saved.id, _transactions);
-        } catch (e) {
-          if (!mounted) return;
-          setState(() {
-            _busy = false;
-            _error =
-                'The account was saved, but not whether it sees all '
-                'transactions (${describeAccountError(e)}). Press Save to '
-                'try again.';
-          });
-          return;
-        }
-      }
-      if (!mounted) return;
+      final done = await withTransactions(result);
+      if (done == null || !mounted) return;
       Navigator.of(context)
-          .pop((user: result, password: _isNew ? _password.text : null));
+          .pop((user: done, password: _isNew ? _password.text : null));
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -1049,6 +1060,16 @@ class _UserDialogState extends ConsumerState<_UserDialog> {
         _error = describeAccountError(e);
       });
     }
+  }
+
+  /// Closes, handing back the account if it was already saved online.
+  void _close() {
+    final saved = _saved;
+    Navigator.of(context).pop(
+      saved == null
+          ? null
+          : (user: saved, password: _isNew ? _password.text : null),
+    );
   }
 
   /// The page list to save: null when every page the role allows is on.
@@ -1174,221 +1195,235 @@ class _UserDialogState extends ConsumerState<_UserDialog> {
     final roleNote = widget.user != null && widget.user!.role != _role
         ? ' A new role signs them out, so it takes effect at once.'
         : '';
-    return AlertDialog(
-      title: Text(_isNew ? 'Add user' : 'Edit ${widget.user!.fullName}'),
-      content: SizedBox(
-        width: 420,
-        child: SingleChildScrollView(
-          // Room for the first field's floating label.
-          padding: const EdgeInsets.only(top: 8),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              AppSelect<int?>(
-                key: const ValueKey('user-staff'),
-                value: _staffId,
-                isExpanded: true,
-                decoration: const InputDecoration(
-                  labelText: 'Staff member (optional)',
-                ),
-                items: [
-                  const DropdownMenuItem<int?>(
-                    value: null,
-                    child: Text('Not linked to a staff member'),
-                  ),
-                  for (final s in staffChoices)
-                    DropdownMenuItem<int?>(value: s.id, child: Text(s.name)),
-                ],
-                onChanged: _busy ? null : (v) => _pickStaff(v, staff),
-              ),
-              const SizedBox(height: 10),
-              TextField(
-                key: const ValueKey('user-name'),
-                controller: _name,
-                autofocus: _isNew,
-                enabled: !_busy,
-                textCapitalization: TextCapitalization.words,
-                decoration: const InputDecoration(labelText: 'Full name'),
-                onChanged: _nameChanged,
-              ),
-              const SizedBox(height: 10),
-              TextField(
-                key: const ValueKey('user-username'),
-                controller: _username,
-                enabled: !_busy,
-                autocorrect: false,
-                inputFormatters: [
-                  TextInputFormatter.withFunction(
-                    (old, value) =>
-                        value.copyWith(text: value.text.toLowerCase()),
-                  ),
-                ],
-                onChanged: (_) => _usernameEdited = true,
-                decoration: const InputDecoration(
-                  labelText: 'Username',
-                  helperText: 'What they type to sign in, e.g. mary.wanjiku',
-                ),
-              ),
-              const SizedBox(height: 10),
-              AppSelect<String>(
-                key: const ValueKey('user-role'),
-                value: named == null
-                    ? 'level:${_role.name}'
-                    : 'role:${named.id}',
-                isExpanded: true,
-                decoration: const InputDecoration(labelText: 'Role'),
-                items: [
-                  // The admin's named roles first, then the access levels.
-                  for (final r in widget.roles ?? const <AccountRole>[])
-                    DropdownMenuItem(
-                      value: 'role:${r.id}',
-                      child: Row(
-                        children: [
-                          Flexible(
-                            child: Text(
-                              r.name,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Text(r.base.label, style: muted),
-                        ],
-                      ),
-                    ),
-                  for (final r in UserRole.values)
-                    DropdownMenuItem(
-                      value: 'level:${r.name}',
-                      child: Text(r.label),
-                    ),
-                ],
-                onChanged: _busy
-                    ? null
-                    : (v) {
-                        if (v == null) return;
-                        if (v.startsWith('role:')) {
-                          final id = int.parse(v.substring(5));
-                          final r = widget.roles!.firstWhere((r) => r.id == id);
-                          _pickRole(r);
-                        } else {
-                          final level = UserRole.values.byName(v.substring(6));
-                          setState(() {
-                            _roleId = null;
-                            _role = level;
-                          });
-                        }
-                      },
-              ),
-              const SizedBox(height: 4),
-              Text(
-                named == null
-                    ? '${_role.summary}.$roleNote'
-                    : '${describeRole(named)}. Changing the report access, '
-                          'pages or cards below makes these settings their '
-                          'own.$roleNote',
-                key: const ValueKey('user-role-note'),
-                style: muted,
-              ),
-              _pageAccess(theme, muted),
-              if (!_role.seesRevenue) _transactionsAccess(theme, muted),
-              _overviewCards(theme, muted),
-              if (widget.departments.isNotEmpty) ...[
-                const SizedBox(height: 14),
-                Text('DAILY REPORTS', style: microLabel(theme)),
-                const SizedBox(height: 4),
+    // Already saved online (a later step failed): closing still hands
+    // the account back, so the list and its password show.
+    return PopScope(
+      canPop: _saved == null,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && !_busy) _close();
+      },
+      child: AlertDialog(
+        title: Text(_isNew ? 'Add user' : 'Edit ${widget.user!.fullName}'),
+        content: SizedBox(
+          width: 420,
+          child: SingleChildScrollView(
+            // Room for the first field's floating label.
+            padding: const EdgeInsets.only(top: 8),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
                 AppSelect<int?>(
-                  key: const ValueKey('user-department'),
-                  value: _departmentId,
+                  key: const ValueKey('user-staff'),
+                  value: _staffId,
                   isExpanded: true,
-                  decoration: const InputDecoration(labelText: 'Department'),
+                  decoration: const InputDecoration(
+                    labelText: 'Staff member (optional)',
+                  ),
                   items: [
                     const DropdownMenuItem<int?>(
                       value: null,
-                      child: Text('No department'),
+                      child: Text('Not linked to a staff member'),
                     ),
-                    for (final d in widget.departments)
-                      if (d.active || d.id == _departmentId)
-                        DropdownMenuItem<int?>(
-                          value: d.id,
-                          child: Text(d.name),
-                        ),
+                    for (final s in staffChoices)
+                      DropdownMenuItem<int?>(value: s.id, child: Text(s.name)),
                   ],
-                  onChanged: _busy
-                      ? null
-                      : (v) => setState(() => _departmentId = v),
+                  onChanged: _busy ? null : (v) => _pickStaff(v, staff),
                 ),
                 const SizedBox(height: 10),
-                AppSelect<ReportAccess>(
-                  key: const ValueKey('user-access'),
-                  value: _access,
+                TextField(
+                  key: const ValueKey('user-name'),
+                  controller: _name,
+                  autofocus: _isNew,
+                  enabled: !_busy,
+                  textCapitalization: TextCapitalization.words,
+                  decoration: const InputDecoration(labelText: 'Full name'),
+                  onChanged: _nameChanged,
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  key: const ValueKey('user-username'),
+                  controller: _username,
+                  enabled: !_busy,
+                  autocorrect: false,
+                  inputFormatters: [
+                    TextInputFormatter.withFunction(
+                      (old, value) =>
+                          value.copyWith(text: value.text.toLowerCase()),
+                    ),
+                  ],
+                  onChanged: (_) => _usernameEdited = true,
+                  decoration: const InputDecoration(
+                    labelText: 'Username',
+                    helperText: 'What they type to sign in, e.g. mary.wanjiku',
+                  ),
+                ),
+                const SizedBox(height: 10),
+                AppSelect<String>(
+                  key: const ValueKey('user-role'),
+                  value: named == null
+                      ? 'level:${_role.name}'
+                      : 'role:${named.id}',
                   isExpanded: true,
-                  decoration: const InputDecoration(labelText: 'Report access'),
+                  decoration: const InputDecoration(labelText: 'Role'),
                   items: [
-                    for (final a in ReportAccess.values)
-                      DropdownMenuItem(value: a, child: Text(a.label)),
+                    // The admin's named roles first, then the access levels.
+                    for (final r in widget.roles ?? const <AccountRole>[])
+                      DropdownMenuItem(
+                        value: 'role:${r.id}',
+                        child: Row(
+                          children: [
+                            Flexible(
+                              child: Text(
+                                r.name,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Text(r.base.label, style: muted),
+                          ],
+                        ),
+                      ),
+                    for (final r in UserRole.values)
+                      DropdownMenuItem(
+                        value: 'level:${r.name}',
+                        child: Text(r.label),
+                      ),
                   ],
                   onChanged: _busy
                       ? null
-                      : (v) => setState(() => _access = v ?? _access),
+                      : (v) {
+                          if (v == null) return;
+                          if (v.startsWith('role:')) {
+                            final id = int.parse(v.substring(5));
+                            final r = widget.roles!.firstWhere(
+                              (r) => r.id == id,
+                            );
+                            _pickRole(r);
+                          } else {
+                            final level = UserRole.values.byName(
+                              v.substring(6),
+                            );
+                            setState(() {
+                              _roleId = null;
+                              _role = level;
+                            });
+                          }
+                        },
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  _role == UserRole.admin || _role == UserRole.director
-                      ? '${_role.label}s always see every department.'
-                      : '${_access.summary}.',
+                  named == null
+                      ? '${_role.summary}.$roleNote'
+                      : '${describeRole(named)}. Changing the report access, '
+                            'pages or cards below makes these settings their '
+                            'own.$roleNote',
+                  key: const ValueKey('user-role-note'),
                   style: muted,
                 ),
-              ],
-              if (_isNew) ...[
-                const SizedBox(height: 10),
-                TextField(
-                  key: const ValueKey('user-password'),
-                  controller: _password,
-                  enabled: !_busy,
-                  autocorrect: false,
-                  decoration: InputDecoration(
-                    labelText: 'Temporary password',
-                    helperText: 'They choose their own at first sign-in.',
-                    suffixIcon: IconButton(
-                      tooltip: 'Make another',
-                      icon: const Icon(Icons.casino_outlined, size: 18),
-                      onPressed: () => setState(
-                        () => _password.text = generateTemporaryPassword(),
+                _pageAccess(theme, muted),
+                if (!_role.seesRevenue) _transactionsAccess(theme, muted),
+                _overviewCards(theme, muted),
+                if (widget.departments.isNotEmpty) ...[
+                  const SizedBox(height: 14),
+                  Text('DAILY REPORTS', style: microLabel(theme)),
+                  const SizedBox(height: 4),
+                  AppSelect<int?>(
+                    key: const ValueKey('user-department'),
+                    value: _departmentId,
+                    isExpanded: true,
+                    decoration: const InputDecoration(labelText: 'Department'),
+                    items: [
+                      const DropdownMenuItem<int?>(
+                        value: null,
+                        child: Text('No department'),
+                      ),
+                      for (final d in widget.departments)
+                        if (d.active || d.id == _departmentId)
+                          DropdownMenuItem<int?>(
+                            value: d.id,
+                            child: Text(d.name),
+                          ),
+                    ],
+                    onChanged: _busy
+                        ? null
+                        : (v) => setState(() => _departmentId = v),
+                  ),
+                  const SizedBox(height: 10),
+                  AppSelect<ReportAccess>(
+                    key: const ValueKey('user-access'),
+                    value: _access,
+                    isExpanded: true,
+                    decoration: const InputDecoration(
+                      labelText: 'Report access',
+                    ),
+                    items: [
+                      for (final a in ReportAccess.values)
+                        DropdownMenuItem(value: a, child: Text(a.label)),
+                    ],
+                    onChanged: _busy
+                        ? null
+                        : (v) => setState(() => _access = v ?? _access),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    _role == UserRole.admin || _role == UserRole.director
+                        ? '${_role.label}s always see every department.'
+                        : '${_access.summary}.',
+                    style: muted,
+                  ),
+                ],
+                if (_isNew) ...[
+                  const SizedBox(height: 10),
+                  TextField(
+                    key: const ValueKey('user-password'),
+                    controller: _password,
+                    enabled: !_busy,
+                    autocorrect: false,
+                    decoration: InputDecoration(
+                      labelText: 'Temporary password',
+                      helperText: 'They choose their own at first sign-in.',
+                      suffixIcon: IconButton(
+                        tooltip: 'Make another',
+                        icon: const Icon(Icons.casino_outlined, size: 18),
+                        onPressed: () => setState(
+                          () => _password.text = generateTemporaryPassword(),
+                        ),
                       ),
                     ),
                   ),
-                ),
-              ],
-              if (_error != null) ...[
-                const SizedBox(height: 10),
-                Text(
-                  _error!,
-                  key: const ValueKey('user-error'),
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.error,
+                ],
+                if (_error != null) ...[
+                  const SizedBox(height: 10),
+                  Text(
+                    _error!,
+                    key: const ValueKey('user-error'),
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.error,
+                    ),
                   ),
-                ),
+                ],
               ],
-            ],
+            ),
           ),
         ),
+        actions: [
+          TextButton(
+            onPressed: _busy ? null : _close,
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            key: const ValueKey('user-save'),
+            onPressed: _busy ? null : _save,
+            child: _busy
+                ? const SizedBox.square(
+                    dimension: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : Text(_isNew ? 'Create account' : 'Save'),
+          ),
+        ],
       ),
-      actions: [
-        TextButton(
-          onPressed: _busy ? null : () => Navigator.pop(context),
-          child: const Text('Cancel'),
-        ),
-        FilledButton(
-          key: const ValueKey('user-save'),
-          onPressed: _busy ? null : _save,
-          child: _busy
-              ? const SizedBox.square(
-                  dimension: 16,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              : Text(_isNew ? 'Create account' : 'Save'),
-        ),
-      ],
     );
   }
 }

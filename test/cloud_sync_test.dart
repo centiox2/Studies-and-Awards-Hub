@@ -1796,6 +1796,16 @@ class FakeCloud implements CloudApi {
           _applyRole(p['p_token'] as String, role, [who.id]);
         }
         return users[who.id]!.toJson();
+      case 'admin_set_user_transactions':
+        _needAdmin(p['p_token'] as String);
+        final who = users[p['p_user_id'] as int];
+        if (who == null) throw CloudException('unknown_user');
+        final next = AppUser.fromJson({
+          ...who.toJson(),
+          'sees_transactions': p['p_on'] == true,
+        });
+        users[who.id] = next;
+        return next.toJson();
       case 'admin_set_user_cards':
         _needAdmin(p['p_token'] as String);
         final who = users[p['p_user_id'] as int];
@@ -2102,10 +2112,9 @@ void main() {
     final old = DateTime.now().subtract(
       SyncEngine.fullEvery + const Duration(minutes: 1),
     );
-    boss.raw.execute(
-      "UPDATE sync_state SET v = ? WHERE k = 'read_full_at';",
-      [old.toIso8601String()],
-    );
+    boss.raw.execute("UPDATE sync_state SET v = ? WHERE k = 'read_full_at';", [
+      old.toIso8601String(),
+    ]);
     expect(await b.pull(readToken: read), isTrue);
     expect(cloud.skippedGroups.last, isEmpty);
   });
@@ -2429,10 +2438,12 @@ void main() {
     expect(container.read(adminSessionProvider), isNull);
     expect(AuthRepository(boss).hasAdminPassword, isFalse);
 
-    // Back online: the one that exists wins; a new one opens nothing.
+    // Back online: the one that exists wins; a new one opens nothing, and
+    // it asks for the existing one instead.
     cloud.offline = false;
     await create('guess-123');
-    expect(find.textContaining('already exists online'), findsOneWidget);
+    expect(find.text('Create the admin password'), findsNothing);
+    expect(find.text('Admin sign in'), findsOneWidget);
     expect(container.read(adminSessionProvider), isNull);
     expect(AuthRepository(boss).hasAdminPassword, isFalse);
     expect(cloud.password, 'secret-1');
@@ -3250,6 +3261,54 @@ void main() {
     expect(saved.roleId, isNull);
     expect(saved.pages, isNot(contains('news')));
     expect(saved.reportAccess, ReportAccess.manager);
+    container.dispose();
+  });
+
+  testWidgets('roles: "See all transactions" is saved with a role too', (
+    tester,
+  ) async {
+    cloud.addUser('admin', 'admin-pass-1', role: UserRole.admin, name: 'Admin');
+    final joy = cloud.addUser('joy', 'joy-pass-1', name: 'Joy');
+    cloud.users[joy.id] = AppUser.fromJson({
+      ...cloud.users[joy.id]!.toJson(),
+      'report_access': 'manager',
+      'cards': ['department'],
+      'role_id': 1,
+    });
+    final container = await openUsers(tester);
+    await editUser(tester, 'joy');
+    await tester.ensureVisible(find.byKey(const ValueKey('user-transactions')));
+    await tester.tap(find.byKey(const ValueKey('user-transactions')));
+    await tester.pump();
+    // Not one of the role's settings: it keeps the role.
+    expect(
+      tester.widget<Text>(find.byKey(const ValueKey('user-role-note'))).data,
+      contains('Operations manager'),
+    );
+    await tester.tap(find.byKey(const ValueKey('user-save')));
+    await settle(tester);
+    final saved = cloud.users[joy.id]!;
+    expect(saved.roleId, 1);
+    expect(saved.seesTransactions, isTrue);
+    expect(find.byKey(const ValueKey('user-save')), findsNothing);
+    container.dispose();
+  });
+
+  testWidgets('accounts: the admin resets others\' passwords, not their own', (
+    tester,
+  ) async {
+    cloud.addUser('admin', 'admin-pass-1', role: UserRole.admin, name: 'Admin');
+    cloud.addUser('joy', 'joy-pass-1', name: 'Joy');
+    final container = await openUsers(tester);
+    await tester.tap(find.byKey(const ValueKey('user-menu-admin')));
+    await tester.pumpAndSettle();
+    expect(find.text('Edit'), findsOneWidget);
+    expect(find.text('Reset password'), findsNothing);
+    await tester.tapAt(Offset.zero);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('user-menu-joy')));
+    await tester.pumpAndSettle();
+    expect(find.text('Reset password'), findsOneWidget);
     container.dispose();
   });
 
@@ -4373,6 +4432,49 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('user-department')), findsOneWidget);
     expect(find.byKey(const ValueKey('user-access')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    container.dispose();
+  });
+
+  testWidgets('departments: a switched-off head keeps their place', (
+    tester,
+  ) async {
+    cloud.addUser('admin', 'admin-pass-1', role: UserRole.admin, name: 'Admin');
+    final mary = cloud.addUser(
+      'mary',
+      'mary-pass-12',
+      name: 'Mary',
+      departmentId: 2,
+      reportAccess: ReportAccess.head,
+      active: false,
+    );
+    final tom = cloud.addUser('tom', 'tom-pass-123', name: 'Tom');
+    final container = await pumpAccounts(
+      tester,
+      admin,
+      size: const Size(1600, 3000),
+    );
+    await signIn(tester, 'admin', 'admin-pass-1');
+    container.read(navTabProvider.notifier).set(AppTab.settings);
+    await settle(tester);
+    await tester.tap(find.byKey(const ValueKey('settings-cat-people')));
+    await settle(tester);
+    // Tom joins Mary's department from the list of those not in one.
+    await tester.tap(find.byKey(ValueKey('unplaced-${tom.id}')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(ValueKey('unplaced-${tom.id}-2')).last);
+    await settle(tester);
+    expect(cloud.users[tom.id]!.departmentId, 2);
+    expect(cloud.users[mary.id]!.departmentId, 2);
+    expect(cloud.users[mary.id]!.reportAccess, ReportAccess.head);
+
+    // Saved from the members list too.
+    await tester.tap(find.byKey(const ValueKey('department-people-2')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('members-save')));
+    await settle(tester);
+    expect(cloud.users[mary.id]!.departmentId, 2);
+    expect(cloud.users[mary.id]!.reportAccess, ReportAccess.head);
     expect(tester.takeException(), isNull);
     container.dispose();
   });
@@ -5708,7 +5810,16 @@ void main() {
       description: 'Call the embassy',
     );
     seedReport(52, 1, 2, status: 'blocked', description: 'Book the medicals');
-    seedReport(53, 1, 2, description: 'Lodged visas');
+    // Sent a moment ago and unopened: it can still be taken back.
+    seedReport(
+      53,
+      1,
+      2,
+      description: 'Lodged visas',
+    )['submitted_at'] = DateTime.now()
+        .toUtc()
+        .subtract(const Duration(minutes: 10))
+        .toIso8601String();
     seedReport(56, 1, 2, review: 'approved', description: 'Sent the offers');
     seedReport(
       57,

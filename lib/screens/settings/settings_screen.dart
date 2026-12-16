@@ -283,7 +283,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         'auto-backup',
         'Automatic backups',
         'daily schedule folder automatic restore',
-        _AutoBackupSection(onRestore: _restoreJson),
+        _AutoBackupSection(onRestore: _busy ? null : _restoreAuto),
       ),
       if (admin)
         const _Entry(
@@ -1005,6 +1005,21 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     }
   }
 
+  /// Restores an automatic backup ([read] gets it), busy like the other
+  /// backup buttons so two restores can't overlap.
+  Future<void> _restoreAuto(Future<String?> Function() read, {String? from}) =>
+      _busyWrap(() async {
+        final json = await read();
+        if (!mounted) return;
+        if (json == null) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('That backup couldn’t be read.')),
+          );
+          return;
+        }
+        await _restoreJson(json, from: from);
+      });
+
   /// Confirms, then replaces all data with the backup in [text].
   Future<void> _restoreJson(String text, {String? from}) async {
     if (!mounted) return;
@@ -1310,7 +1325,9 @@ Future<void> _createRecoveryCode(BuildContext context, WidgetRef ref) async {
 class _AutoBackupSection extends ConsumerWidget {
   const _AutoBackupSection({required this.onRestore});
 
-  final Future<void> Function(String json, {String? from}) onRestore;
+  /// Null while another backup action runs.
+  final Future<void> Function(Future<String?> Function() read, {String? from})?
+  onRestore;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -1421,11 +1438,12 @@ class _AutoBackupSection extends ConsumerWidget {
                           Text('${(e.bytes / 1024).ceil()} KB', style: muted),
                           const SizedBox(width: 6),
                           TextButton(
-                            onPressed: () async {
-                              final json = await controller.read(e.id);
-                              if (json == null) return;
-                              await onRestore(json, from: when(e.savedAt));
-                            },
+                            onPressed: onRestore == null
+                                ? null
+                                : () => onRestore!(
+                                    () => controller.read(e.id),
+                                    from: when(e.savedAt),
+                                  ),
                             child: const Text('Restore'),
                           ),
                         ],
@@ -1751,7 +1769,19 @@ class _PasswordDialogState extends ConsumerState<_PasswordDialog> {
       _busy = true;
       _error = null;
     });
-    final online = ref.read(cloudSyncProvider).adminLinked;
+    final sync = ref.read(cloudSyncProvider);
+    final online = sync.adminLinked;
+    // Signed in only on this device while the password lives online too:
+    // a local-only change would be undone at the next online sign-in.
+    if (!online && sync.phase != SyncPhase.off && sync.claimed != false) {
+      setState(() {
+        _busy = false;
+        _error =
+            'This device isn’t signed in online, so the password can’t '
+            'change everywhere. Connect, sign in again, then change it.';
+      });
+      return;
+    }
     if (online &&
         !await ref
             .read(cloudSyncProvider.notifier)
