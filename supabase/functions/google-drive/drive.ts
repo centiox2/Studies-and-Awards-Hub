@@ -143,13 +143,19 @@ const riskyEndings = new Set([
   "vhdx", "apk", "sh", "settingcontent-ms", "library-ms", "search-ms", "xll",
   "xlam", "ppam", "docm", "dotm", "xlsm", "xltm", "xlsb", "pptm", "potm",
   "ppsm", "sldm", "html", "htm", "xhtml", "shtml", "mht", "mhtml", "svg",
-  "svgz",
+  "svgz", "xla", "xlm", "msh", "msh1", "msh2", "mshxml", "appinstaller",
+  "wsb", "diagcab", "jnlp", "py", "pyw", "pyc", "pyz", "mdb", "mde", "accdb",
+  "accde", "accdr", "ade", "adp",
 ]);
 
 /// A program or script rather than a document: never stored. Trailing dots
-/// and spaces are dropped first, as Windows does ("x.exe." runs).
+/// and spaces are dropped first, as Windows does ("x.exe." runs), and so
+/// are any other spaces or invisible characters at the end.
 export function riskyFileName(name: unknown): boolean {
-  const n = String(name ?? "").replace(/[. ]+$/, "");
+  const n = String(name ?? "").replace(
+    /[\s.\u180e\u200b-\u200f\u202a-\u202e\u2060-\u2064\ufeff]+$/,
+    "",
+  );
   const dot = n.lastIndexOf(".");
   return dot >= 0 && riskyEndings.has(n.slice(dot + 1).toLowerCase());
 }

@@ -79,18 +79,42 @@ Future<bool> launchFileBytes({
   }
   if (riskyFileName(name)) return false;
   final safe = name.replaceAll(RegExp(r'[\\/:*?"<>|\x00-\x1f]'), '_').trim();
+  // Checked again as it will be written: the cleaning mustn't make one.
+  if (riskyFileName(safe)) return false;
+  final all = Directory(
+    p.join((await getTemporaryDirectory()).path, 'sa_hub_files'),
+  );
+  await _clearOld(all);
   final dir = Directory(
-    p.join(
-      (await getTemporaryDirectory()).path,
-      'sa_hub_files',
-      '${DateTime.now().microsecondsSinceEpoch}',
-    ),
+    p.join(all.path, '${DateTime.now().microsecondsSinceEpoch}'),
   );
   await dir.create(recursive: true);
   final file = File(p.join(dir.path, safe.isEmpty ? 'file' : safe));
   await file.writeAsBytes(bytes, flush: true);
   await markFromInternet(file.path);
   return launchUrl(Uri.file(file.path));
+}
+
+/// Files opened more than a day ago (closed by now) are deleted, so the
+/// copies don't pile up in the temporary files. Best effort: one still
+/// open in Word just stays until next time.
+Future<void> _clearOld(Directory all) async {
+  if (!await all.exists()) return;
+  final before = DateTime.now().subtract(const Duration(days: 1));
+  try {
+    await for (final e in all.list()) {
+      final made = int.tryParse(p.basename(e.path));
+      if (e is! Directory || made == null) continue;
+      if (DateTime.fromMicrosecondsSinceEpoch(made).isAfter(before)) continue;
+      try {
+        await e.delete(recursive: true);
+      } on FileSystemException {
+        // Still open somewhere.
+      }
+    }
+  } on FileSystemException {
+    // The folder went away meanwhile.
+  }
 }
 
 /// Marks a file as downloaded from the internet (Windows' "Mark of the

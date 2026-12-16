@@ -19,6 +19,12 @@ void main() {
       'Budget.XLSM',
       'page.html',
       'logo.svg',
+      'evil.exe\u00a0',
+      'evil.exe\u200b',
+      'evil.exe\u3000.',
+      'run.py',
+      'app.jnlp',
+      'data.accdb',
     ]) {
       expect(riskyFileName(bad), isTrue, reason: bad);
     }

@@ -8,6 +8,7 @@ import 'package:client_tracker/repositories/client_count_repository.dart'
     show WeekTotals;
 import 'package:client_tracker/screens/history/history_screen.dart';
 import 'package:client_tracker/services/auto_backup_store.dart';
+import 'package:client_tracker/services/backup_service.dart';
 import 'package:client_tracker/state/app_state.dart';
 import 'package:client_tracker/repositories/week_repository.dart';
 import 'package:sqlite3/sqlite3.dart' as sqlite;
@@ -236,6 +237,25 @@ void main() {
       expect(await store.read(entries.first.id), startsWith('{"n"'));
       // Nothing outside the backup folder can be read through it.
       expect(await store.read('${dir.path}/client_tracker.db'), isNull);
+    });
+
+    test('a backup sealed again later keeps its place by its name', () async {
+      final dir = Directory.systemTemp.createTempSync('sa_backup_order');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final store = createAutoBackupStore(
+        databaseFile: '${dir.path}/client_tracker.db',
+        folder: '${dir.path}/auto',
+      );
+      final older = BackupService.fileName(DateTime(2026, 12, 1, 9));
+      final newer = BackupService.fileName(DateTime(2026, 12, 2, 9));
+      await store.save(older, '{"n": 1}');
+      await store.save(newer, '{"n": 2}');
+      final oldId = (await store.list()).last.id;
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      await store.rewrite(oldId, '{"n": 1, "sealed": true}');
+      final entries = await store.list();
+      expect(entries.first.savedAt, DateTime(2026, 12, 2, 9));
+      expect(entries.last.id, oldId);
     });
 
     test('in-memory data (tests) never writes backup files', () {

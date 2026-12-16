@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
+import 'package:intl/intl.dart';
 import 'package:path/path.dart' as p;
 
 import 'auto_backup_types.dart';
@@ -64,13 +65,30 @@ class _FolderStore extends AutoBackupStore {
             .map(
               (f) => AutoBackupEntry(
                 id: f.path,
-                savedAt: f.lastModifiedSync(),
+                savedAt: _savedAt(f),
                 bytes: f.lengthSync(),
               ),
             )
             .toList()
           ..sort((a, b) => b.savedAt.compareTo(a.savedAt));
     return files;
+  }
+
+  static final _stamp = RegExp(r'(\d{8}_\d{6}_\d{3})\.json$');
+
+  /// When it was saved, from its name: sealing an old backup later (or a
+  /// sync tool touching it) changes the file's time, which mustn't make
+  /// it the newest one and the next to be kept.
+  static DateTime _savedAt(File f) {
+    final m = _stamp.firstMatch(p.basename(f.path));
+    if (m != null) {
+      try {
+        return DateFormat('yyyyMMdd_HHmmss_SSS').parseStrict(m[1]!);
+      } on FormatException {
+        // Renamed by hand: the file's time is the best there is.
+      }
+    }
+    return f.lastModifiedSync();
   }
 
   @override

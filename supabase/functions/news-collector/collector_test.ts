@@ -1,4 +1,4 @@
-import { assert, assertEquals } from "jsr:@std/assert@1";
+import { assert, assertEquals, assertRejects } from "jsr:@std/assert@1";
 import {
   canonicalUrl,
   feedLogo,
@@ -11,6 +11,7 @@ import {
 import { classify, effectiveDate, relevant } from "./classify.ts";
 import {
   collect,
+  download,
   findMedia,
   prepare,
   type Source,
@@ -574,4 +575,19 @@ Deno.test("news about the United States only is not kept", () => {
     "https://thepienews.com/ca",
   ]);
   assertEquals(kept[0].country, null, "two destinations: left to the source");
+});
+
+Deno.test("a feed with no size stops downloading at the limit", async () => {
+  let sent = 0;
+  const endless = new ReadableStream<Uint8Array>({
+    pull(controller) {
+      sent += 1;
+      controller.enqueue(new Uint8Array(500_000));
+    },
+  });
+  const fetcher = (() => Promise.resolve(new Response(endless))) as typeof fetch;
+  await assertRejects(() => download("https://x.test/feed", fetcher), Error, "too_large");
+  assert(sent < 10, `read ${sent} pieces`);
+  const small = (() => Promise.resolve(new Response("<rss/>"))) as typeof fetch;
+  assertEquals(await download("https://x.test/feed", small), "<rss/>");
 });

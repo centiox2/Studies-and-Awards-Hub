@@ -503,6 +503,15 @@ async function checkVisa(
       (await pathUnderRoot(acc, task.folder_id)) === null
     ) {
       error = "folder_missing";
+    } else if (
+      !(await rpc("drive_visa_allowed", {
+        p_report: task.id,
+        p_folders: await ancestry(acc, task.folder_id),
+      }))
+    ) {
+      // Not a folder of a client the people on the task may see: its file
+      // names (and so the ticks) aren't theirs to learn.
+      error = "no_access";
     } else {
       names = await namesUnder(task.folder_id, (id) => children(acc, id));
     }
@@ -762,7 +771,12 @@ async function handle(body: any): Promise<Response> {
       // folder (one inside a destination), never a destination itself or
       // anything that would open other clients' folders to them. The
       // database also refuses a folder already linked to another client.
-      if (!me.sees_all && path.length !== 1) {
+      // It must also be named like the client: an unlinked folder of
+      // another client is not theirs to open.
+      if (
+        !me.sees_all &&
+        (path.length !== 1 || !nameMatches(String(f.name ?? ""), s.name))
+      ) {
         throw new Refusal("no_access", 403);
       }
       const folder = { id, name: f.name, destination: path[0] ?? "" };
