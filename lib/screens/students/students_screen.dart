@@ -1953,22 +1953,35 @@ class _StudentDialogState extends ConsumerState<_StudentDialog> {
         );
         return true;
       }
-      final data = await service.read(
-        since: ref.read(studentsCacheProvider),
-        withFinished: _data.withFinished,
-      );
-      if (!mounted) return true;
-      ref.read(studentsCacheProvider.notifier).put(data);
-      setState(() {
+      // Saved from here on: a failed re-read mustn't say "Not saved", or
+      // the note would be added twice when tried again.
+      var refreshed = true;
+      try {
+        final data = await service.read(
+          since: ref.read(studentsCacheProvider),
+          withFinished: _data.withFinished,
+        );
+        if (!mounted) return true;
+        ref.read(studentsCacheProvider.notifier).put(data);
         _data = data;
         _s = data.students.firstWhere((x) => x.id == _s.id, orElse: () => _s);
+      } catch (_) {
+        refreshed = false;
+      }
+      if (!mounted) return true;
+      setState(() {
         if (notes != null) {
           _notes = {...?_notes, Student.notesColumn: notes};
         }
         _busy = null;
       });
       ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-        SnackBar(content: Text(done), duration: const Duration(seconds: 3)),
+        SnackBar(
+          content: Text(
+            refreshed ? done : '$done. Couldn’t refresh: reopen to see it.',
+          ),
+          duration: const Duration(seconds: 3),
+        ),
       );
       return true;
     } catch (e) {

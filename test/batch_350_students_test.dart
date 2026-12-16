@@ -576,6 +576,26 @@ void main() {
       expect(c.visas, 1);
       expect(c.medianOfferDays, 20);
       expect(Conversion.rate(c.offers, c.applied), closeTo(.667, .001));
+
+      // One granted student with three applications, one with a COE: one
+      // visa, never more than the COEs.
+      final three = conversionOf(
+        [
+          app(
+            'a',
+            'Grace Wanjiku',
+            applied: DateTime(2026, 2, 1),
+            status: 'COE issued/done',
+          ),
+          app('b', 'Grace Wanjiku', applied: DateTime(2026, 2, 2)),
+          app('c', 'Grace Wanjiku', applied: DateTime(2026, 2, 3)),
+        ],
+        from: from,
+        to: to,
+        students: data.students,
+      );
+      expect(three.coes, 1);
+      expect(three.visas, 1);
     });
   });
 

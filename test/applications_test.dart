@@ -117,6 +117,22 @@ void main() {
     expect(repo.all().where((a) => a.coeDate != null), hasLength(coes));
   });
 
+  test('a date the app can\'t read keeps the stored one', () {
+    final repo = ApplicationRepository(db)..importCsv(sample);
+    expect(repo.all().first.docDate, DateTime(2026, 8, 19));
+    final r = repo.importCsv(sample.replaceFirst('"August 19, 2026"', 'TBC'));
+    expect(r.changed, 0);
+    expect(repo.all().first.docDate, DateTime(2026, 8, 19));
+    // A date-time field reads as its date.
+    expect(
+      ApplicationRepository.parseDate('February 2, 2024 1:30pm'),
+      '2024-02-02',
+    );
+    // Emptied on purpose: cleared.
+    repo.importCsv(sample.replaceFirst('"August 19, 2026"', ''));
+    expect(repo.all().first.docDate, isNull);
+  });
+
   Future<void> pumpApp(WidgetTester tester, UserRole role) async {
     tester.view.physicalSize = const Size(1600, 1000);
     tester.view.devicePixelRatio = 1;

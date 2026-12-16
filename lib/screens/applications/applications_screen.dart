@@ -1,6 +1,7 @@
 import '../../widgets/motion.dart';
 import '../todo/quick_todo.dart';
 
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:desktop_drop/desktop_drop.dart';
@@ -26,6 +27,7 @@ import 'application_parts.dart';
 import 'applications_quick_view.dart';
 import 'applications_table.dart';
 import '../../services/search_text.dart';
+import '../../services/students_service.dart' show studentLinksProvider;
 import '../../widgets/app_select.dart';
 import '../../widgets/mentions.dart';
 import '../open_link.dart';
@@ -150,11 +152,42 @@ class _ApplicationsScreenState extends ConsumerState<ApplicationsScreen> {
     await _load(bytes, '');
   }
 
+  /// Hand-made student links (and "not this student" marks) are kept
+  /// online by application key: when an upload renamed keys, they move
+  /// with them, or the app would go back to matching by name.
+  Future<void> _moveLinks(Map<String, String> renamed) async {
+    if (renamed.isEmpty) return;
+    final notifier = ref.read(studentLinksProvider.notifier);
+    try {
+      await notifier.ensure();
+      final links = ref.read(studentLinksProvider);
+      if (links == null) return;
+      for (final MapEntry(key: old, value: next) in renamed.entries) {
+        if (!links.containsKey(old) || links.containsKey(next)) continue;
+        await notifier.set(next, links[old]);
+        await notifier.set(old, null, clear: true);
+      }
+    } catch (_) {
+      // Best effort: offline or not allowed, names still match.
+    }
+  }
+
+  static String _decodeCsv(List<int> bytes) {
+    try {
+      return utf8.decode(bytes);
+    } on FormatException {
+      return latin1.decode(bytes);
+    }
+  }
+
   Future<void> _load(List<int> bytes, String fileName) async {
     final messenger = ScaffoldMessenger.of(context);
     setState(() => _busy = true);
     try {
-      final text = utf8.decode(bytes, allowMalformed: true);
+      // A file saved again from Excel may be in Windows' own encoding:
+      // read as UTF-8 that turns "José" into "Jos�", a new student whose
+      // history is lost. Latin-1 reads those letters as they are.
+      final text = _decodeCsv(bytes);
       final repo = ref.read(applicationRepositoryProvider);
       // Applications missing from the file are removed. Ask first when the
       // upload would remove more than a few, so a partial export (a filtered
@@ -188,6 +221,7 @@ class _ApplicationsScreenState extends ConsumerState<ApplicationsScreen> {
       }
       final result = repo.importCsv(text, fileName: fileName);
       ref.read(dataVersionProvider.notifier).bump();
+      unawaited(_moveLinks(result.renamed));
       setState(() => _importId = null);
       messenger.showSnackBar(
         SnackBar(
@@ -221,6 +255,12 @@ class _ApplicationsScreenState extends ConsumerState<ApplicationsScreen> {
             ),
           ],
         ),
+      );
+    } catch (_) {
+      // Anything else (the database, say): the import ran in one
+      // transaction, so nothing changed, and the user is told.
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Upload failed. Nothing was changed.')),
       );
     } finally {
       if (mounted) setState(() => _busy = false);

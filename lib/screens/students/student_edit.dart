@@ -239,8 +239,19 @@ Future<StepPick?> pickStepDay(
     context: context,
     helpText: step,
     initialDate: current ?? today,
-    firstDate: DateTime(today.year - 5),
-    lastDate: DateTime(today.year + 3, 12, 31),
+    // An old (or mistyped) date still opens, so it can be put right.
+    firstDate: DateTime(
+      current != null && current.year < today.year - 5
+          ? current.year
+          : today.year - 5,
+    ),
+    lastDate: DateTime(
+      current != null && current.year > today.year + 3
+          ? current.year
+          : today.year + 3,
+      12,
+      31,
+    ),
   );
   return picked == null ? null : StepDay(picked);
 }

@@ -474,23 +474,44 @@ Future<void> _review(
   var total = 0;
   final days = <DateTime>{};
   final added = <int>[];
+  var failed = 0;
   for (final c in chosen) {
     final t = c.when;
     final d = t == null ? day : DateTime(t.year, t.month, t.day);
     // Money going out that the admin ticked is a refund: it comes off the
     // day's revenue (refunds are negative amounts).
     final cents = revenueAmountFor(c.payment);
-    added.add(
-      actions.addRevenue(
-        d,
-        cents,
-        note: c.payment.note,
-        at: t,
-        purpose: c.purpose,
-      ),
-    );
+    try {
+      added.add(
+        actions.addRevenue(
+          d,
+          cents,
+          note: c.payment.note,
+          at: t,
+          purpose: c.purpose,
+        ),
+      );
+    } catch (_) {
+      // One the repository refuses (an impossible amount, say) mustn't
+      // stop the rest, or lose the Undo for those already added.
+      failed++;
+      continue;
+    }
     total += cents;
     days.add(d);
+  }
+  final skipped = failed == 0
+      ? ''
+      : ' · $failed couldn’t be added (check the amount)';
+  if (added.isEmpty) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          'Nothing added: $failed couldn’t be added (check the amount)',
+        ),
+      ),
+    );
+    return;
   }
   // Show the day the money went on (the messages' date).
   if (days.length == 1) ref.read(revenueDateProvider.notifier).set(days.first);
@@ -498,10 +519,11 @@ Future<void> _review(
   ScaffoldMessenger.of(context).showSnackBar(
     SnackBar(
       content: Text(
-        'Added ${chosen.length} '
-        '${chosen.length == 1 ? 'transaction' : 'transactions'} · '
+        'Added ${added.length} '
+        '${added.length == 1 ? 'transaction' : 'transactions'} · '
         '${formatMoney(total, currency)}'
-        '${days.length > 1 ? ' across ${days.length} days' : ''}',
+        '${days.length > 1 ? ' across ${days.length} days' : ''}'
+        '$skipped',
       ),
       // The whole batch comes back out in one tap.
       duration: const Duration(seconds: 8),
