@@ -1,3 +1,4 @@
+import '../../widgets/dispose_with.dart';
 import '../../widgets/motion.dart';
 
 import 'package:flutter/material.dart';
@@ -230,101 +231,115 @@ class _SignInFormState extends ConsumerState<_SignInForm> {
     var busy = false;
     final ok = await showAppDialog<bool>(
       context: context,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (dialogContext, setState) {
-          Future<void> submit() async {
-            if (pw.text.length < AuthRepository.minPasswordLength) {
-              setState(
-                () => error =
-                    'Use at least ${AuthRepository.minPasswordLength} characters.',
-              );
-              return;
-            }
-            if (pw.text != pw2.text) {
-              setState(() => error = 'The two passwords don’t match.');
-              return;
-            }
-            setState(() {
-              busy = true;
-              error = null;
-            });
-            final result = await ref
-                .read(cloudSyncProvider.notifier)
-                .recoverAdmin(code.text, pw.text);
-            if (!dialogContext.mounted) return;
-            if (result == CloudLink.linked) {
-              // This device's own password follows the new one.
-              ref.read(authRepositoryProvider).setAdminPassword(pw.text);
-              Navigator.pop(dialogContext, true);
-              return;
-            }
-            setState(() {
-              busy = false;
-              error = result == CloudLink.wrongPassword
-                  ? 'That recovery code isn’t right (or was already used).'
-                  : 'Couldn’t reach the online database. Check the '
-                        'connection and try again.';
-            });
-          }
+      // Disposed once the dialog has closed: the code and password don't
+      // linger in memory.
+      builder: (dialogContext) => DisposeWith(
+        notifier: code,
+        child: DisposeWith(
+          notifier: pw,
+          child: DisposeWith(
+            notifier: pw2,
+            child: StatefulBuilder(
+              builder: (dialogContext, setState) {
+                Future<void> submit() async {
+                  if (busy) return;
+                  if (pw.text.length < AuthRepository.minPasswordLength) {
+                    setState(
+                      () => error =
+                          'Use at least ${AuthRepository.minPasswordLength} characters.',
+                    );
+                    return;
+                  }
+                  if (pw.text != pw2.text) {
+                    setState(() => error = 'The two passwords don’t match.');
+                    return;
+                  }
+                  setState(() {
+                    busy = true;
+                    error = null;
+                  });
+                  final result = await ref
+                      .read(cloudSyncProvider.notifier)
+                      .recoverAdmin(code.text, pw.text);
+                  if (!dialogContext.mounted) return;
+                  if (result == CloudLink.linked) {
+                    // This device's own password follows the new one.
+                    ref.read(authRepositoryProvider).setAdminPassword(pw.text);
+                    Navigator.pop(dialogContext, true);
+                    return;
+                  }
+                  setState(() {
+                    busy = false;
+                    error = result == CloudLink.wrongPassword
+                        ? 'That recovery code isn’t right (or was already used).'
+                        : 'Couldn’t reach the online database. Check the '
+                              'connection and try again.';
+                  });
+                }
 
-          return AlertDialog(
-            title: const Text('Set a new admin password'),
-            content: SizedBox(
-              width: 400,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Text(
-                    'Enter the recovery code made in Settings › Data › Online sync, '
-                    'then the new password. Every device will need to sign '
-                    'in again with it.',
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    key: const ValueKey('recovery-code-field'),
-                    controller: code,
-                    autofocus: true,
-                    textCapitalization: TextCapitalization.characters,
-                    decoration: const InputDecoration(
-                      labelText: 'Recovery code',
-                      hintText: 'ABCD-EFGH-JKLM-NPQR',
+                return AlertDialog(
+                  title: const Text('Set a new admin password'),
+                  content: SizedBox(
+                    width: 400,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Text(
+                          'Enter the recovery code made in Settings › Data › Online sync, '
+                          'then the new password. Every device will need to sign '
+                          'in again with it.',
+                        ),
+                        const SizedBox(height: 12),
+                        TextField(
+                          key: const ValueKey('recovery-code-field'),
+                          controller: code,
+                          autofocus: true,
+                          textCapitalization: TextCapitalization.characters,
+                          decoration: const InputDecoration(
+                            labelText: 'Recovery code',
+                            hintText: 'ABCD-EFGH-JKLM-NPQR',
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        TextField(
+                          key: const ValueKey('recovery-new-password'),
+                          controller: pw,
+                          obscureText: true,
+                          decoration: const InputDecoration(
+                            labelText: 'New admin password',
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        TextField(
+                          key: const ValueKey('recovery-new-password2'),
+                          controller: pw2,
+                          obscureText: true,
+                          onSubmitted: (_) => submit(),
+                          decoration: InputDecoration(
+                            labelText: 'New password again',
+                            errorText: error,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                  const SizedBox(height: 10),
-                  TextField(
-                    key: const ValueKey('recovery-new-password'),
-                    controller: pw,
-                    obscureText: true,
-                    decoration: const InputDecoration(
-                      labelText: 'New admin password',
+                  actions: [
+                    TextButton(
+                      onPressed: busy
+                          ? null
+                          : () => Navigator.pop(dialogContext),
+                      child: const Text('Cancel'),
                     ),
-                  ),
-                  const SizedBox(height: 10),
-                  TextField(
-                    key: const ValueKey('recovery-new-password2'),
-                    controller: pw2,
-                    obscureText: true,
-                    onSubmitted: (_) => submit(),
-                    decoration: InputDecoration(
-                      labelText: 'New password again',
-                      errorText: error,
+                    FilledButton(
+                      onPressed: busy ? null : submit,
+                      child: _spinnerOr(busy, 'Set password'),
                     ),
-                  ),
-                ],
-              ),
+                  ],
+                );
+              },
             ),
-            actions: [
-              TextButton(
-                onPressed: busy ? null : () => Navigator.pop(dialogContext),
-                child: const Text('Cancel'),
-              ),
-              FilledButton(
-                onPressed: busy ? null : submit,
-                child: _spinnerOr(busy, 'Set password'),
-              ),
-            ],
-          );
-        },
+          ),
+        ),
       ),
     );
     if (ok == true && mounted) {
@@ -376,12 +391,40 @@ class _SetupFormState extends ConsumerState<_SetupForm> {
     if (error != null) return;
 
     setState(() => _busy = true);
-    await Future<void>.delayed(const Duration(milliseconds: 16));
-    ref.read(authRepositoryProvider).setAdminPassword(_admin.text);
     // The first admin sign-in anywhere also sets the online password.
-    ref.read(cloudSyncProvider.notifier).linkAdmin(_admin.text);
+    // Online first: one may already exist (this form shows before the
+    // first check has answered), and then only it opens the workspace.
+    final sync = ref.read(cloudSyncProvider.notifier);
+    final knownFree = ref.read(cloudSyncProvider).claimed == false;
+    final online = await sync
+        .linkAdmin(_admin.text)
+        .timeout(
+          const Duration(seconds: 10),
+          onTimeout: () => CloudLink.offline,
+        );
+    if (!mounted) return;
+    final refused = switch (online) {
+      CloudLink.linked || CloudLink.off => null,
+      CloudLink.wrongPassword =>
+        'An admin password already exists online. Go back and sign in '
+            'with it.',
+      // Unknown whether one exists: setting one here could open the
+      // workspace with a password nobody else uses.
+      CloudLink.offline when !knownFree =>
+        'Couldn’t reach the online database to check for an admin '
+            'password. Check the connection and try again.',
+      CloudLink.offline => null,
+    };
+    if (refused != null) {
+      setState(() {
+        _busy = false;
+        _error = refused;
+      });
+      return;
+    }
+    ref.read(authRepositoryProvider).setAdminPassword(_admin.text);
     ref.read(adminSessionProvider.notifier).signInAfterSetup();
-    if (mounted) Navigator.of(context).pop();
+    Navigator.of(context).pop();
   }
 
   @override

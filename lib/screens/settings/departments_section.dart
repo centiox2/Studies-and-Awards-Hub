@@ -38,6 +38,10 @@ class DepartmentsSection extends ConsumerStatefulWidget {
 class _DepartmentsSectionState extends ConsumerState<DepartmentsSection> {
   List<Department>? _departments;
   List<AppUser> _people = const [];
+
+  /// Switched-off accounts: hidden here, but kept in their department
+  /// (and as its head) whenever its members are saved.
+  List<AppUser> _off = const [];
   String? _error;
   bool _busy = false;
 
@@ -59,10 +63,15 @@ class _DepartmentsSectionState extends ConsumerState<DepartmentsSection> {
       setState(() {
         _departments = [...(r[0] as ReportsMeta).departments]
           ..sort((a, b) => a.position.compareTo(b.position));
+        final users = r[1] as List<AppUser>;
         _people = [
-          for (final u in r[1] as List<AppUser>)
+          for (final u in users)
             if (u.active) u,
         ]..sort((a, b) => a.fullName.compareTo(b.fullName));
+        _off = [
+          for (final u in users)
+            if (!u.active) u,
+        ];
         _error = null;
       });
     } catch (e) {
@@ -103,6 +112,13 @@ class _DepartmentsSectionState extends ConsumerState<DepartmentsSection> {
         return h != 0 ? h : a.fullName.compareTo(b.fullName);
       });
 
+  /// [d]'s switched-off members, as saved alongside the shown ones.
+  List<({int userId, bool head})> _offIn(Department d) => [
+    for (final u in _off)
+      if (u.departmentId == d.id)
+        (userId: u.id, head: u.reportAccess == ReportAccess.head),
+  ];
+
   Future<void> _edit([Department? department]) async {
     final saved = await showAppDialog<Department>(
       page: true,
@@ -131,8 +147,13 @@ class _DepartmentsSectionState extends ConsumerState<DepartmentsSection> {
       ),
     );
     if (picked == null || !mounted) return;
+    // A head picked here replaces a switched-off one.
+    final newHead = picked.any((m) => m.head);
     await _run(
-      () => ref.read(dailyReportsProvider).setDepartmentMembers(d.id, picked),
+      () => ref.read(dailyReportsProvider).setDepartmentMembers(d.id, [
+        ...picked,
+        for (final m in _offIn(d)) (userId: m.userId, head: m.head && !newHead),
+      ]),
       '${d.name}: ${picked.length} '
       '${picked.length == 1 ? 'person' : 'people'}',
     );
@@ -143,6 +164,7 @@ class _DepartmentsSectionState extends ConsumerState<DepartmentsSection> {
     () => ref.read(dailyReportsProvider).setDepartmentMembers(d.id, [
       for (final m in _in(d))
         (userId: m.id, head: m.reportAccess == ReportAccess.head),
+      ..._offIn(d),
       (userId: u.id, head: false),
     ]),
     '${u.fullName} is now in ${d.name}',
@@ -156,13 +178,16 @@ class _DepartmentsSectionState extends ConsumerState<DepartmentsSection> {
     list
       ..removeAt(i)
       ..insert(j, d);
+    final before = _departments;
     setState(() => _departments = list);
-    await _run(
+    final saved = await _run(
       () => ref.read(dailyReportsProvider).orderDepartments([
         for (final x in list) x.id,
       ]),
       'Order saved',
     );
+    // Not saved: back to the order that's online.
+    if (!saved && mounted) setState(() => _departments = before);
   }
 
   Future<void> _setActive(Department d, bool active) => _run(
