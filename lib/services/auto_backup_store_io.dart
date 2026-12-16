@@ -1,7 +1,6 @@
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
-import 'package:intl/intl.dart';
 import 'package:path/path.dart' as p;
 
 import 'auto_backup_types.dart';
@@ -74,7 +73,9 @@ class _FolderStore extends AutoBackupStore {
     return files;
   }
 
-  static final _stamp = RegExp(r'(\d{8}_\d{6}_\d{3})\.json$');
+  static final _stamp = RegExp(
+    r'(\d{4})(\d{2})(\d{2})_(\d{2})(\d{2})(\d{2})_(\d{3})\.json$',
+  );
 
   /// When it was saved, from its name: sealing an old backup later (or a
   /// sync tool touching it) changes the file's time, which mustn't make
@@ -82,11 +83,10 @@ class _FolderStore extends AutoBackupStore {
   static DateTime _savedAt(File f) {
     final m = _stamp.firstMatch(p.basename(f.path));
     if (m != null) {
-      try {
-        return DateFormat('yyyyMMdd_HHmmss_SSS').parseStrict(m[1]!);
-      } on FormatException {
-        // Renamed by hand: the file's time is the best there is.
-      }
+      final n = [for (var i = 1; i <= 7; i++) int.parse(m[i]!)];
+      final at = DateTime(n[0], n[1], n[2], n[3], n[4], n[5], n[6]);
+      // A real date (not a name changed by hand to something else).
+      if (at.month == n[1] && at.day == n[2] && at.hour == n[3]) return at;
     }
     return f.lastModifiedSync();
   }
