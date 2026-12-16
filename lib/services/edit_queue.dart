@@ -160,7 +160,12 @@ class EditQueueNotifier extends Notifier<List<QueuedEdit>> {
   List<QueuedEdit> build() {
     final me = ref.watch(currentUserProvider.select((u) => u?.id));
     _user = me;
-    ref.onDispose(() => _timer?.cancel());
+    // Rebuilt (another person signed in): the retry timer is made again
+    // when something waits, so it mustn't look as if one still runs.
+    ref.onDispose(() {
+      _timer?.cancel();
+      _timer = null;
+    });
     // Back online: send what waits.
     ref.listen(cloudSyncProvider.select((s) => s.phase), (before, now) {
       if (now == SyncPhase.live && before != SyncPhase.live) {

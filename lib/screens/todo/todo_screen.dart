@@ -292,7 +292,13 @@ class _TodoScreenState extends ConsumerState<TodoScreen> {
     });
   }
 
+  /// Closed (the button, Esc, or the item deleted): what was typed there
+  /// is saved first, as when another item is opened.
   void _closePane() {
+    final open = _open;
+    final stillThere =
+        open != null && ref.read(todoListProvider).any((x) => x.key == open);
+    if (stillThere && !(_pane.currentState?.saveIfChanged() ?? true)) return;
     setState(() => _open = null);
     _pageFocus.requestFocus();
   }
@@ -334,6 +340,11 @@ class _TodoScreenState extends ConsumerState<TodoScreen> {
   /// X selects, N or / goes to the box at the top.
   KeyEventResult _key(KeyEvent e, List<TodoItem> visible) {
     if (e is! KeyDownEvent && e is! KeyRepeatEvent) {
+      return KeyEventResult.ignored;
+    }
+    // Typing in a box (add, notes, the details pane): the keys are text.
+    final focused = FocusManager.instance.primaryFocus?.context;
+    if (focused?.findAncestorWidgetOfExactType<EditableText>() != null) {
       return KeyEventResult.ignored;
     }
     final k = e.logicalKey;
@@ -1313,7 +1324,14 @@ class _TodoScreenState extends ConsumerState<TodoScreen> {
           builder: (context, box) {
             _wide = box.maxWidth - 2 * pad >= twoPaneWidth;
             if (!_wide) {
-              _open = null;
+              if (_open != null) {
+                // Too narrow for the pane now: keep what was typed in it.
+                final write = _pane.currentState?.unsavedWrite();
+                _open = null;
+                if (write != null) {
+                  WidgetsBinding.instance.addPostFrameCallback((_) => write());
+                }
+              }
               return SingleChildScrollView(
                 padding: EdgeInsets.fromLTRB(pad, 14, pad, 28),
                 child: Center(

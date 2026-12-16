@@ -89,7 +89,18 @@ Future<void> scheduleCheck(bool on) async {
   );
 }
 
-Future<void> scheduleTodos(List<TodoItem> todos) async {
+/// The last schedule asked for: one runs at a time, so two quick changes
+/// can't interleave their cancels and schedules (leaving stale reminders
+/// or a saved id list that misses some).
+Future<void> _scheduling = Future.value();
+
+Future<void> scheduleTodos(List<TodoItem> todos) {
+  final run = _scheduling.then((_) => _scheduleTodos(todos));
+  _scheduling = run.catchError((Object _) {});
+  return run;
+}
+
+Future<void> _scheduleTodos(List<TodoItem> todos) async {
   final plugin = await phoneNotifications();
   if (plugin == null) return;
   final prefs = SharedPreferencesAsync();
@@ -159,3 +170,13 @@ Future<Object?> _rpc(String name, String token) async {
 }
 
 Future<bool> askPermission() => askPhonePermission();
+
+/// Android shows this app's notifications (allowed, and not switched off).
+Future<bool> notificationsAllowed() async {
+  final plugin = await phoneNotifications();
+  final android = plugin
+      ?.resolvePlatformSpecificImplementation<
+        AndroidFlutterLocalNotificationsPlugin
+      >();
+  return await android?.areNotificationsEnabled() ?? false;
+}

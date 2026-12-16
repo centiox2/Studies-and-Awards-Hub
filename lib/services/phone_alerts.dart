@@ -128,6 +128,17 @@ class PhoneAlerts {
     }
   }
 
+  /// Android shows the to-do reminders it was given (notifications are
+  /// allowed for the app).
+  static Future<bool> showsReminders() async {
+    if (!enabled) return false;
+    try {
+      return await impl.notificationsAllowed();
+    } catch (_) {
+      return false;
+    }
+  }
+
   /// One already said in the app: not again from Android.
   static Future<void> cancelTodo(TodoItem t) async {
     if (!enabled) return;

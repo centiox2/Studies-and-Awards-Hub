@@ -60,16 +60,34 @@ import 'widgets/app_page_header.dart';
 import 'widgets/clarity.dart';
 import 'services/export_actions.dart';
 
+/// The app's own navigator: dialogs and pages opened over the home screen.
+final _rootNavigator = GlobalKey<NavigatorState>();
+
+/// Signed out (or someone else signed in): whatever was open over the
+/// last person's screens goes with them, not left over the sign-in page.
+void _closeOpenRoutes() {
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    _rootNavigator.currentState?.popUntil((r) => r.isFirst);
+  });
+}
+
 class ClientTrackerApp extends ConsumerWidget {
   const ClientTrackerApp({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    ref.listen(sessionProvider, (before, after) {
+      if (before != null && after == null) _closeOpenRoutes();
+    });
+    ref.listen(currentUserProvider.select((u) => u?.id), (before, after) {
+      if (before != null && after != before) _closeOpenRoutes();
+    });
     final themeMode = ref.watch(themeModeProvider);
     final scale = ref.watch(textScaleProvider);
     // Windows: the tray, from the sign-in page on.
     ref.watch(desktopShellProvider);
     return MaterialApp(
+      navigatorKey: _rootNavigator,
       title: '${Dt.appName} · ${Dt.companyName}',
       debugShowCheckedModeBanner: false,
       theme: buildAppTheme(Brightness.light),
@@ -438,15 +456,16 @@ class _HomeShellState extends ConsumerState<HomeShell> {
       return KeyEventResult.handled;
     }
     final allowed = ref.read(availableAppTabsProvider);
+    // In a text box, Ctrl+Z undoes the typing, Ctrl+N is no new week, and
+    // Ctrl+1–6 must not throw away what was typed by jumping to another
+    // page. (Tracker cells aren't text boxes here.)
+    if (_typingInTextField) return KeyEventResult.ignored;
     if (event.logicalKey == LogicalKeyboardKey.keyN &&
         (allowed.contains(AppTab.week) || allowed.contains(AppTab.history))) {
       // Instead of the browser's "new window".
       showNewWeekDialog(context, ref);
       return KeyEventResult.handled;
     }
-    // In a text box, Ctrl+Z undoes the typing and Ctrl+1–6 must not throw
-    // away what was typed by jumping to another page.
-    if (_typingInTextField) return KeyEventResult.ignored;
     if (event.logicalKey == LogicalKeyboardKey.keyZ &&
         allowed.contains(AppTab.week)) {
       final undone = ref.read(appActionsProvider).undoLastEdit();
@@ -460,6 +479,8 @@ class _HomeShellState extends ConsumerState<HomeShell> {
           ),
         );
       }
+      // Done here: a tracker cell's own undo would change it again.
+      if (undone != null) return KeyEventResult.handled;
     }
     final keys = <LogicalKeyboardKey>[
       LogicalKeyboardKey.digit1,
@@ -532,12 +553,21 @@ class _HomeShellState extends ConsumerState<HomeShell> {
     AppTab.settings,
   };
 
+  final _pageKeys = <AppTab, GlobalKey>{};
+
   /// Phones and tablets: pull down at the top of any page for the latest.
-  Widget _pullToRefresh(AppTab tab, Widget child) {
-    if (MediaQuery.sizeOf(context).width >= 1050 ||
-        _ownPullToRefresh.contains(tab)) {
-      return child;
-    }
+  Widget _pullToRefresh(AppTab tab, Widget page) {
+    // Never wrapped: nothing to keep across a width change (Settings, for
+    // one, starts at its menu again on a phone).
+    if (_ownPullToRefresh.contains(tab)) return page;
+    // The same key either way: crossing 1050 px (a tablet turned, a window
+    // snapped) adds or drops the wrapper, and the page moves into it with
+    // its state (typing, scroll, selection) instead of starting over.
+    final child = KeyedSubtree(
+      key: _pageKeys.putIfAbsent(tab, GlobalKey.new),
+      child: page,
+    );
+    if (MediaQuery.sizeOf(context).width >= 1050) return child;
     return RefreshIndicator(
       key: ValueKey('pull-refresh-${tab.name}'),
       // Any vertical list on the page (they sit under the page header).
