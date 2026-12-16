@@ -349,7 +349,12 @@ class _StudentDriveFilesState extends ConsumerState<StudentDriveFiles> {
     await _run('upload', () async {
       for (final f in picked!.files) {
         final bytes = f.bytes;
-        if (bytes == null) continue;
+        if (bytes == null) {
+          if (mounted) {
+            setState(() => _error = '${f.name} couldn’t be read, not sent.');
+          }
+          continue;
+        }
         if (bytes.length > ReportFile.maxDriveBytes) {
           if (mounted) {
             setState(() => _error = '${f.name} is over 20 MB, too big.');
@@ -359,7 +364,9 @@ class _StudentDriveFilesState extends ConsumerState<StudentDriveFiles> {
         await _service.upload(here, name: f.name, bytes: bytes);
       }
       final files = await _service.list(here);
-      if (!mounted) return;
+      // Moved to another folder meanwhile: these aren't its files (it
+      // loads its own).
+      if (!mounted || _here != here) return;
       setState(() {
         if (_trail.isEmpty) {
           _drive = StudentDrive(

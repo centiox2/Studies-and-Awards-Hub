@@ -1665,12 +1665,20 @@ Future<void> showRevenueHistory(BuildContext context, WidgetRef ref) {
   );
 }
 
-/// The payer's name in a scanned payment's note ("M-Pesa · David Payer ·
-/// Acc: … · CODE" → "David Payer"); null for notes without one.
+/// The payer's name in a scanned payment's note ("CODE · M-Pesa · David
+/// Payer · Acc: …" → "David Payer"; older notes start with the method and
+/// end with the code); null for notes without one.
 String? payerOf(String note) {
-  final parts = note.split(' · ');
-  if (parts.length < 2) return null;
+  var parts = note.split(' · ');
   const methods = {'M-Pesa', 'Airtel Money', 'Bank', 'Payment'};
+  // The transaction code comes first in notes saved since the code moved
+  // to the front.
+  if (parts.length >= 3 &&
+      !methods.contains(parts[0]) &&
+      methods.contains(parts[1])) {
+    parts = parts.sublist(1);
+  }
+  if (parts.length < 2) return null;
   if (!methods.contains(parts[0])) return null;
   final name = parts[1].trim();
   if (name.isEmpty || name.startsWith('Acc:')) return null;

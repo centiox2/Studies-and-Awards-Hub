@@ -687,4 +687,17 @@ void main() {
     expect(find.text('Cash'), findsNothing);
     expect(tester.takeException(), isNull);
   });
+
+  test('payerOf reads notes with the code first, and older ones', () {
+    expect(
+      payerOf('QK12AB34CD · M-Pesa · David Payer · Acc: 1234'),
+      'David Payer',
+    );
+    expect(
+      payerOf('M-Pesa · David Payer · Acc: 1234 · QK12AB34CD'),
+      'David Payer',
+    );
+    expect(payerOf('QK12AB34CD · M-Pesa · Acc: 1234'), isNull);
+    expect(payerOf('Fees for March'), isNull);
+  });
 }

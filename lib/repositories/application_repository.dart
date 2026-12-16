@@ -249,6 +249,7 @@ class ApplicationImportResult {
     required this.changed,
     required this.removed,
     required this.first,
+    this.renamed = const {},
   });
 
   final int total;
@@ -258,6 +259,11 @@ class ApplicationImportResult {
 
   /// The very first upload (everything is new; no changes listed).
   final bool first;
+
+  /// Keys that changed (old -> new): a second same-name student came, so
+  /// the first one's key gained their institution. Links made by hand
+  /// online follow them.
+  final Map<String, String> renamed;
 }
 
 /// The CSV couldn't be used.
@@ -521,7 +527,8 @@ class ApplicationRepository {
     return taken;
   }
 
-  void _carryOverKeys(List<ApplicationCsvRow> rows) {
+  /// Renames stored keys to the ones in [rows]; returns old -> new.
+  Map<String, String> _carryOverKeys(List<ApplicationCsvRow> rows) {
     final matches = _carryOverMatches(rows, all());
     for (final MapEntry(key: next, value: old) in matches.entries) {
       _db.raw.execute(
@@ -533,6 +540,10 @@ class ApplicationRepository {
         [next, old],
       );
     }
+    return {
+      for (final MapEntry(key: next, value: old) in matches.entries)
+        if (next != old) old: next,
+    };
   }
 
   /// How many stored applications an upload of [text] would remove, without
@@ -553,13 +564,14 @@ class ApplicationRepository {
     final now = DateTime.now().toIso8601String();
     var added = 0, changed = 0, removed = 0;
     var first = false;
+    var renamed = const <String, String>{};
     final seen = <String>{};
     final changes = <List<Object?>>[];
 
     // One transaction for all of it, key carry-over included: a failed
     // import leaves no renames behind (or queued to other devices).
     _db.transaction(() {
-      _carryOverKeys(rows);
+      renamed = _carryOverKeys(rows);
       final existing = {for (final a in all()) a.key: a};
       first = existing.isEmpty && latestImport == null;
       for (final (i, row) in rows.indexed) {
@@ -643,6 +655,7 @@ class ApplicationRepository {
       changed: changed,
       removed: removed,
       first: first,
+      renamed: renamed,
     );
   }
 
@@ -734,8 +747,16 @@ class ApplicationRepository {
     ];
     // Per row: a column the file lacks, or that a short row stops before
     // (Excel drops trailing blanks, a cut-off line), keeps what's stored.
+    // A date the app can't read ("TBC", a month-first date) keeps the one
+    // stored too, rather than wiping it.
+    final dates = {doc, app, offer, coe};
     List<bool> presentIn(List<String> r) => [
-      for (final c in columns) c >= 0 && c < r.length,
+      for (final c in columns)
+        c >= 0 &&
+            c < r.length &&
+            !(dates.contains(c) &&
+                r[c].trim().isNotEmpty &&
+                parseDate(r[c]) == null),
     ];
 
     // A row with more fields than the header was split wrongly (a stray
@@ -813,7 +834,14 @@ class ApplicationRepository {
   /// "February 2, 2024" (Airtable's export), "2024-02-02", or "2/2/2024"
   /// (day first, as in Kenya) → "2024-02-02"; null when empty or unreadable.
   static String? parseDate(String raw) {
-    final s = raw.trim();
+    // A date-time field ("February 2, 2024 1:30pm"): the date part.
+    final s = raw.trim().replaceFirst(
+      RegExp(
+        r'\s+\d{1,2}:\d{2}(?::\d{2})?\s*([ap]\.?m\.?)?$',
+        caseSensitive: false,
+      ),
+      '',
+    );
     if (s.isEmpty) return null;
     for (final f in ['MMMM d, y', 'MMM d, y', 'd MMMM y', 'd MMM y']) {
       try {

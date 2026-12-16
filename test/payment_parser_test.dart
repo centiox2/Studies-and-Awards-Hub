@@ -166,4 +166,37 @@ BLAIR SAMPLE 254700000005. Account Number Brian New Utility balance is Ksh117,02
     expect(t('on 03/10/2026'), DateTime(2026, 10, 3, 12));
     expect(t('at 3/10/26 1:05 p.m.'), DateTime(2026, 10, 3, 13, 5));
   });
+
+  test('a reference word is not a code: "Reference number", "SCHOOL"', () {
+    final a = parsePayments(
+      'KCB: KES 5,000.00 received from ANN WAMBUI. Reference number: AB12. '
+      'Use reference SCHOOL FEES.',
+    ).single;
+    expect(a.code, isNull);
+    final b = parsePayments(
+      'Bank: KES 7,000.00 received from JOE. Your reference is FT26ABC123.',
+    ).single;
+    expect(b.code, 'FT26ABC123');
+    final c = parsePayments(
+      'Bank: KES 1,000.00 received from JOE. Receipt no. 7788990.',
+    ).single;
+    expect(c.code, '7788990');
+  });
+
+  test('a reversal takes money out: not counted as received', () {
+    final p = parsePayments(
+      'QJ12AB34CD Confirmed. Reversal of transaction QJ11AA22BB has been '
+      'successfully reversed. Ksh500.00 is debited from your M-PESA account. '
+      'New M-PESA balance is Ksh1,000.00.',
+    ).single;
+    expect(p.amountCents, 50000);
+    expect(p.incoming, isFalse);
+  });
+
+  test('two figures read as one impossible amount are left out', () {
+    final p = parsePayments(
+      'Bank: KES 45,740.00 106,520,000,000.00 received from JOE.',
+    );
+    expect(p.where((x) => x.amountCents > 100000000 * 100), isEmpty);
+  });
 }

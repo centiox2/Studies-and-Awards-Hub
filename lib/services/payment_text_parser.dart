@@ -131,9 +131,16 @@ final _date = RegExp(
 );
 
 final _outgoing = RegExp(
-  r'\b(?:sent to|paid to|withdraw|transferred to|you bought|airtime|given to)\b',
+  r'\b(?:sent to|paid to|withdraw|transferred to|you bought|airtime|given to'
+  // A reversal takes money back out ("… has been reversed … Ksh500.00 is
+  // debited from your M-PESA account").
+  r'|revers(?:al|ed)|debited)\b',
   caseSensitive: false,
 );
+
+/// More than any one payment can be (the same cap as a revenue entry):
+/// usually two figures read as one ("Ksh45,740.00 106,520.00").
+const _maxCents = 100000000 * 100;
 
 /// Finds every payment in [text]. A photo or paste may hold several
 /// messages, from M-Pesa, Airtel, banks…, in any order (and the cut-off end
@@ -213,7 +220,7 @@ ParsedPayment? _parseOne(String? code, String body) {
   final m = _money.firstMatch(cleaned);
   if (m == null) return null;
   final cents = _cents(m.group(1)!);
-  if (cents == null || cents <= 0) return null;
+  if (cents == null || cents <= 0 || cents > _maxCents) return null;
 
   // Decided from this message alone: a paste with one M-Pesa message and
   // one Airtel message holds one of each.
@@ -319,10 +326,18 @@ String? _receipt(String body) {
 }
 
 /// A reference on non-M-Pesa slips: "Ref: ABC123", "Transaction ID …".
+/// Only a code with a digit in it: "Reference number: …" or "Use reference
+/// SCHOOL FEES" would otherwise give every such payment the same "code"
+/// ("NUMBER", "SCHOOL"), and later ones would look already added.
 String? _otherReference(String body) {
-  final m = RegExp(
-    r'\b(?:ref(?:erence)?|transaction id|txn(?: id)?|receipt(?: no\.?)?)\s*[:.#]?\s*([A-Z0-9]{6,20})\b',
+  final refs = RegExp(
+    r'\b(?:ref(?:erence)?|transaction id|txn(?: id)?|receipt)\b'
+    r'(?:\s*(?:number|no\.?|is))?\s*[:.#]?\s*([A-Z0-9]{6,20})\b',
     caseSensitive: false,
-  ).firstMatch(body);
-  return m?.group(1)?.toUpperCase();
+  );
+  for (final m in refs.allMatches(body)) {
+    final code = m.group(1)!;
+    if (RegExp('[0-9]').hasMatch(code)) return code.toUpperCase();
+  }
+  return null;
 }

@@ -64,7 +64,10 @@ Conversion conversionOf(
       if (o != null && !o.isBefore(d)) days.add(o.difference(d).inDays);
     }
     if (hasCoe(a)) coes++;
+    // Only the application that got the student there: one student with
+    // three applications and one visa is one visa, never more than COEs.
     if (students != null &&
+        hasCoe(a) &&
         studentsForApplication(
           a,
           students,
