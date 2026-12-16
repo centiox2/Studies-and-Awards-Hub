@@ -179,7 +179,8 @@ CompareFigures compareFigures(
     offers: apps?.where((a) => inside(a.offerDate)).length,
     coes: apps?.where((a) => inside(a.coeDate)).length,
     revenueCents: money?.fold<int>(0, (s, e) => s + e.amountCents),
-    payments: money?.length,
+    // Payments only: a refund isn't a payment (as on the Revenue page).
+    payments: money?.where((e) => e.amountCents > 0).length,
   );
 }
 

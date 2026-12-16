@@ -89,7 +89,10 @@ class ReportRepository {
       day.existingClients += e;
       s.newClients += n;
       s.existingClients += e;
-      if (date.compareTo(today) <= 0) s.daysWorked++;
+      if (date.compareTo(today) <= 0) {
+        s.daysWorked++;
+        s.soFar += n + e;
+      }
       if (n + e > 0) {
         final at = r['updated_at']! as String;
         if (lastUpdated == null || at.compareTo(lastUpdated) > 0) {
@@ -137,6 +140,7 @@ class ReportRepository {
               existingClients: s.existingClients,
               daysWorked: s.daysWorked,
               daysOff: s.daysOff,
+              totalSoFar: s.soFar,
             ),
         ]..sort((a, b) {
           final byTotal = b.total.compareTo(a.total);
@@ -228,8 +232,17 @@ class Report {
   int get newClients => days.fold(0, (a, d) => a + d.newClients);
   int get existingClients => days.fold(0, (a, d) => a + d.existingClients);
   int get total => newClients + existingClients;
-  double get dailyAverage =>
-      staffedDaysSoFar == 0 ? 0 : total / staffedDaysSoFar;
+
+  /// Clients per working day so far: numbers typed ahead on a future day
+  /// don't count, as the future day doesn't.
+  double get dailyAverage {
+    if (staffedDaysSoFar == 0) return 0;
+    final today = _dateKey(DateTime.now());
+    final soFar = days
+        .where((d) => _dateKey(d.date).compareTo(today) <= 0)
+        .fold(0, (a, d) => a + d.total);
+    return soFar / staffedDaysSoFar;
+  }
 
   /// Staff who saw at least one client in the range.
   int get staffWithClients => staff.where((s) => s.total > 0).length;
@@ -250,9 +263,9 @@ class Report {
       );
       b.newClients += d.newClients;
       b.existingClients += d.existingClients;
-      if (!d.isHoliday &&
-          d.staffCount > 0 &&
-          _dateKey(d.date).compareTo(today) <= 0) {
+      final past = _dateKey(d.date).compareTo(today) <= 0;
+      if (past) b.totalSoFar += d.total;
+      if (!d.isHoliday && d.staffCount > 0 && past) {
         b.staffedDays++;
       }
     }
@@ -307,6 +320,7 @@ class Report {
       w.existingClients += c.existingClients;
       if (past) {
         w.staffedDays++;
+        w.totalSoFar += c.total;
         final a = weekday[d.date.weekday];
         if (a != null) {
           a.days++;
@@ -347,8 +361,11 @@ class ReportBucket {
   /// Working days so far (holidays and future days don't count).
   int staffedDays = 0;
 
+  /// Clients on days up to today (the days [staffedDays] counts from).
+  int totalSoFar = 0;
+
   int get total => newClients + existingClients;
-  double get dailyAverage => staffedDays == 0 ? 0 : total / staffedDays;
+  double get dailyAverage => staffedDays == 0 ? 0 : totalSoFar / staffedDays;
 }
 
 /// Average clients per working day on one weekday.
@@ -411,8 +428,7 @@ class StaffProfile {
   /// The first day they saw a client in the range.
   final DateTime? firstClient;
 
-  double get dailyAverage =>
-      staff.daysWorked == 0 ? 0 : staff.total / staff.daysWorked;
+  double get dailyAverage => staff.dailyAverage;
 }
 
 class ReportDay {
@@ -452,6 +468,7 @@ class ReportStaff {
     required this.existingClients,
     required this.daysWorked,
     required this.daysOff,
+    required this.totalSoFar,
   });
 
   final int staffId;
@@ -465,7 +482,14 @@ class ReportStaff {
   final int daysWorked;
   final int daysOff;
 
+  /// Clients on the days in [daysWorked] (numbers typed ahead on a future
+  /// day aren't part of an average of the days so far).
+  final int totalSoFar;
+
   int get total => newClients + existingClients;
+
+  /// Clients per day worked so far.
+  double get dailyAverage => daysWorked == 0 ? 0 : totalSoFar / daysWorked;
 }
 
 class _DayAcc {
@@ -486,6 +510,9 @@ class _StaffAcc {
   int existingClients = 0;
   int daysWorked = 0;
   int daysOff = 0;
+
+  /// Clients on the days counted in [daysWorked].
+  int soFar = 0;
 }
 
 String _dateKey(DateTime d) =>

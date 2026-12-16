@@ -599,7 +599,17 @@ class _BucketTable extends StatelessWidget {
           () {
             final i = order[k];
             final b = buckets[i];
-            final prev = i == 0 ? null : buckets[i - 1].total;
+            final before = i == 0 ? null : buckets[i - 1];
+            // Still running: its days so far against the one before's
+            // average day, not half a month against a whole one.
+            final running = bucketRunning(b.start, today());
+            final prev = before == null
+                ? null
+                : running
+                ? (before.staffedDays == 0
+                      ? null
+                      : (before.dailyAverage * 100).round())
+                : before.total;
             return _Row(
               last: k == order.length - 1,
               widths: widths,
@@ -626,7 +636,12 @@ class _BucketTable extends StatelessWidget {
                     b.staffedDays == 0 ? '–' : _avgText(b.dailyAverage),
                     style: _num(theme, color: Dt.textMuted(theme)),
                   ),
-                _ChangeCell(current: b.total, previous: prev, percent: true),
+                _ChangeCell(
+                  current: running ? (b.dailyAverage * 100).round() : b.total,
+                  previous: prev,
+                  percent: true,
+                  perDay: running,
+                ),
               ],
             );
           }(),
@@ -697,6 +712,7 @@ class _ChangeCell extends StatelessWidget {
     required this.current,
     required this.previous,
     this.percent = false,
+    this.perDay = false,
   });
 
   final int current;
@@ -704,6 +720,10 @@ class _ChangeCell extends StatelessWidget {
   /// Null: nothing to compare with.
   final int? previous;
   final bool percent;
+
+  /// A period still running: [current] and [previous] are a day's
+  /// average (×100), and the change says so ("↑ 12% a day").
+  final bool perDay;
 
   @override
   Widget build(BuildContext context) {
@@ -717,10 +737,22 @@ class _ChangeCell extends StatelessWidget {
     if (diff == 0) return const StatusPill('Same');
     final text = percent && prev > 0
         ? '${(diff.abs() * 100 / prev).round()}%'
+        : perDay
+        ? (diff.abs() / 100).toStringAsFixed(1)
         : '${diff.abs()}';
     return StatusPill(
-      '${diff > 0 ? '↑' : '↓'} $text',
+      '${diff > 0 ? '↑' : '↓'} $text${perDay ? ' a day' : ''}',
       tone: diff > 0 ? PillTone.positive : PillTone.negative,
     );
   }
+}
+
+/// Whether the month (or the week, when [start] isn't the 1st) beginning
+/// at [start] is still running on [today].
+@visibleForTesting
+bool bucketRunning(DateTime start, DateTime today) {
+  final end = start.day == 1
+      ? DateTime(start.year, start.month + 1, 1)
+      : DateTime(start.year, start.month, start.day + 7);
+  return !today.isBefore(start) && today.isBefore(end);
 }

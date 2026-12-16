@@ -122,8 +122,6 @@ class RevenueRepository {
       RevenueEntry.fromRow(r),
   ];
 
-  /// Monthly totals from [from]'s month to [to]'s month, every month
-  /// included (0 when nothing came in), oldest first.
   /// The day of the earliest entry (null when there are none).
   DateTime? get firstDate {
     final v = _db.raw
@@ -132,16 +130,18 @@ class RevenueRepository {
     return v == null ? null : parseStamp(v as String);
   }
 
+  /// Monthly totals of the money from [from] to [to] (inclusive), one for
+  /// every month from [from]'s to [to]'s (0 when nothing came in), oldest
+  /// first.
   List<RevenueDay> monthsBetween(DateTime from, DateTime to) {
     final rows = _db.raw.select(
       'SELECT substr(date, 1, 7) AS m, SUM(amount_cents) AS total, '
       'SUM(CASE WHEN amount_cents > 0 THEN 1 ELSE 0 END) AS n, '
       'COUNT(*) AS e FROM revenue_entries WHERE date BETWEEN ? AND ? '
       'GROUP BY m;',
-      [
-        _key(DateTime(from.year, from.month, 1)),
-        _key(DateTime(to.year, to.month + 1, 0)),
-      ],
+      // Only [from] to [to]: a range starting or ending mid-month has
+      // just those days' money in its first and last months.
+      [_key(from), _key(to)],
     );
     final byMonth = {
       for (final r in rows)
@@ -507,16 +507,21 @@ String formatMoney(int cents, String currency) {
 }
 
 /// "KSh 45.7k", "KSh 1.2M" — for chart labels where space is short.
+/// Negative amounts (refunds) keep their sign ("KSh -2.5k"), and an amount
+/// that would round up to 1000 of a unit moves to the next one ("KSh 1M",
+/// not "KSh 1000k").
 String formatMoneyShort(int cents, String currency) {
-  final v = cents / 100;
+  final sign = cents < 0 ? '-' : '';
+  final v = cents.abs() / 100;
   String trim(double x) {
     final s = x.toStringAsFixed(x >= 100 ? 0 : 1);
     return s.endsWith('.0') ? s.substring(0, s.length - 2) : s;
   }
 
-  if (v >= 1000000) return '$currency ${trim(v / 1000000)}M';
-  if (v >= 1000) return '$currency ${trim(v / 1000)}k';
-  return '$currency ${v.round()}';
+  // From 999.5 of a unit, the figure rounds to 1000: use the next unit.
+  if (v >= 999500) return '$currency $sign${trim(v / 1000000)}M';
+  if (v >= 999.5) return '$currency $sign${trim(v / 1000)}k';
+  return '$currency $sign${v.round()}';
 }
 
 /// How a payment came in, from its note ("M-Pesa · …" from a scanned
