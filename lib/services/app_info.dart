@@ -7,7 +7,7 @@ import 'package:flutter/foundation.dart'
 /// pubspec.yaml (a test checks), so Settings, the "What's new" window and
 /// the installers all say the same.
 abstract final class AppInfo {
-  static const version = '3.21.0';
+  static const version = '3.22.0';
 
   /// Show "What's new" after an update (the real app only; tests leave it
   /// off so it never covers the screen under test).
@@ -39,6 +39,17 @@ abstract final class AppInfo {
 
   /// Newest first.
   static const releases = <Release>[
+    Release('3.22.0', 'December 2026', [
+      'A full check of the whole app: dozens of fixes across every page.',
+      'Sync: a change typed while others were going up is no longer overwritten, and the regular full refresh happens again.',
+      'Security: wrong passwords from elsewhere can’t lock you out of your account; risky files with hidden endings are refused; Drive folders and visa checks stay with the clients you may see.',
+      'Payment photos: reference words aren’t taken as transaction codes (so payments no longer look already added), reversals count as money out, and one bad amount no longer stops the rest.',
+      'Reports and Overview: fairer month comparisons, refunds left out of payment counts, averages without numbers typed ahead, and money changes shown as money.',
+      'Tasks: closing with an unsaved edit asks first, file problems stay on screen, Kenya’s date is used throughout, and Approve all and Send say how many.',
+      'To-dos and tracker: typing never triggers page shortcuts, cells show the right week after switching, and undo puts back only what changed.',
+      'Settings: departments keep switched-off members, roles keep “See all transactions”, and restoring a backup shows any problem.',
+      'Student notes, CSV uploads (unreadable dates, accented names) and Drive uploads are more careful.',
+    ]),
     Release('3.21.0', 'December 2026', [
       'Lighter in the background: after two minutes in the tray (or minimised) the app lets go of the pages you aren’t on, pictures and drawing memory. Notifications keep coming.',
       'While you work, the last six pages stay open, and pages you can’t see no longer reload for every change.',
