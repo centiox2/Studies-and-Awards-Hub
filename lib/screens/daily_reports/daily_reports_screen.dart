@@ -35,6 +35,7 @@ import 'wrap_up.dart';
 import '../../widgets/app_select.dart';
 import '../../services/spell_check.dart';
 import '../open_link.dart';
+import '../visa_board/visa_board.dart' show VisaBoardButton;
 
 /// Daily reports, as tasks on boards.
 ///
@@ -346,6 +347,8 @@ class _DailyReportsScreenState extends ConsumerState<DailyReportsScreen> {
           if (tab == _Tab.team && !phone && _query.isEmpty) const _TeamSwitch(),
         ];
         final actions = [
+          // Every open visa task and its documents.
+          if (tab == _Tab.team) VisaBoardButton(meta: meta),
           if (!showSearch)
             IconButton(
               key: const ValueKey('search-open'),

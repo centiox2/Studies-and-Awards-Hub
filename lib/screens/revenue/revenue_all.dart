@@ -9,6 +9,7 @@ import '../../widgets/empty_state.dart';
 import '../../widgets/motion.dart';
 import '../../widgets/panels.dart';
 import 'payment_links.dart';
+import 'receipt_preview.dart';
 import 'revenue_download.dart';
 import 'revenue_screen.dart'
     show RevenueEntryRow, deleteRevenueWithUndo, payerOf, showEditRevenueDialog;
@@ -80,6 +81,7 @@ class _AllRevenueState extends ConsumerState<AllRevenue> {
     final links = linking
         ? ref.watch(paymentLinksProvider).value ?? const {}
         : const <int, List<PaymentTaskLink>>{};
+    final receipts = receiptsAvailable(ref);
 
     final List<RevenueEntry> entries;
     if (searching) {
@@ -250,6 +252,9 @@ class _AllRevenueState extends ConsumerState<AllRevenue> {
           _ => null,
         },
         onLink: linking ? () => showLinkTaskDialog(context, ref, e) : null,
+        onReceipt: receipts && !e.isRefund
+            ? () => showPaymentReceipt(context, e)
+            : null,
       ),
       _ => const SizedBox.shrink(),
     };
@@ -503,6 +508,7 @@ class _DuplicatesDialog extends ConsumerWidget {
     final theme = Theme.of(context);
     final currency = ref.watch(currencyProvider);
     final groups = ref.read(revenueRepositoryProvider).duplicateGroups();
+    final receipts = receiptsAvailable(ref);
     return AlertDialog(
       title: const Text('Codes entered twice'),
       content: SizedBox(
@@ -539,6 +545,9 @@ class _DuplicatesDialog extends ConsumerWidget {
                           onDelete: readOnly
                               ? null
                               : () => deleteRevenueWithUndo(context, ref, e),
+                          onReceipt: receipts && !e.isRefund
+                              ? () => showPaymentReceipt(context, e)
+                              : null,
                         ),
                     ],
                   ],

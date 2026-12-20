@@ -18,6 +18,7 @@ import '../../state/mobile_navigation.dart' show availableAppTabsProvider;
 import 'revenue_all.dart';
 import 'revenue_insights.dart';
 import 'pipeline_forecast.dart';
+import 'receipt_preview.dart';
 import 'scan_payments.dart';
 import '../../widgets/app_select.dart';
 
@@ -156,6 +157,8 @@ class _RevenueScreenState extends ConsumerState<RevenueScreen> {
     final isToday = day == today;
     final entries = ref.watch(revenueEntriesProvider(day));
     final currency = ref.watch(currencyProvider);
+    // Numbered online: for signed-in accounts.
+    final receipts = receiptsAvailable(ref);
     final total = entries.fold<int>(0, (s, e) => s + e.amountCents);
     final monday = day.subtract(Duration(days: day.weekday - 1));
     final week = ref.watch(
@@ -342,6 +345,9 @@ class _RevenueScreenState extends ConsumerState<RevenueScreen> {
                         onPayer: payerOf(e.note) == null
                             ? null
                             : () => _openSearch(payerOf(e.note)!),
+                        onReceipt: receipts && !e.isRefund
+                            ? () => showPaymentReceipt(context, e)
+                            : null,
                       ),
                   ],
                 ),
@@ -1123,6 +1129,7 @@ class RevenueEntryRow extends StatelessWidget {
     this.showDate = false,
     this.linked,
     this.onLink,
+    this.onReceipt,
   });
 
   /// The day as well as the time (lists across days).
@@ -1133,6 +1140,9 @@ class RevenueEntryRow extends StatelessWidget {
 
   /// Links it to a task (people who see all transactions).
   final VoidCallback? onLink;
+
+  /// Opens its receipt (payments only; null: none here).
+  final VoidCallback? onReceipt;
 
   /// Shows every payment from this entry's payer.
   final VoidCallback? onPayer;
@@ -1159,7 +1169,12 @@ class RevenueEntryRow extends StatelessWidget {
         padding: EdgeInsets.fromLTRB(
           14,
           10,
-          onDelete == null && onPayer == null && onLink == null ? 14 : 4,
+          onDelete == null &&
+                  onPayer == null &&
+                  onLink == null &&
+                  onReceipt == null
+              ? 14
+              : 4,
           10,
         ),
         decoration: BoxDecoration(
@@ -1223,12 +1238,22 @@ class RevenueEntryRow extends StatelessWidget {
                 ),
                 if (!stackAmount) ...[const SizedBox(width: 8), amount],
                 // One ⋯ menu rather than a row of icons with a red bin.
-                if (onPayer != null || onDelete != null || onLink != null)
+                if (onPayer != null ||
+                    onDelete != null ||
+                    onLink != null ||
+                    onReceipt != null)
                   PopupMenuButton<void>(
                     key: ValueKey('revenue-more-${entry.id}'),
                     tooltip: 'More for this payment',
                     icon: Icon(Icons.more_horiz, size: 18, color: muted),
                     itemBuilder: (_) => [
+                      if (onReceipt != null)
+                        PopupMenuItem(
+                          key: ValueKey('revenue-receipt-${entry.id}'),
+                          height: Dt.menuRow,
+                          onTap: onReceipt,
+                          child: const Text('Receipt'),
+                        ),
                       if (onLink != null)
                         PopupMenuItem(
                           key: ValueKey('revenue-link-${entry.id}'),
@@ -1405,6 +1430,10 @@ Future<void> showEditRevenueDialog(
   RevenueEntry entry,
 ) async {
   final currency = ref.read(currencyProvider);
+  // The receipt of the payment as saved (not of unsaved edits).
+  final receipts =
+      ref.read(accountsEnabledProvider) &&
+      ref.read(currentUserProvider) != null;
   final amount = TextEditingController(
     text: formatMoney(entry.amountCents, '').trim(),
   );
@@ -1554,6 +1583,13 @@ Future<void> showEditRevenueDialog(
             ),
           ),
           actions: [
+            if (receipts && !entry.isRefund)
+              TextButton.icon(
+                key: const ValueKey('revenue-edit-receipt'),
+                onPressed: () => showPaymentReceipt(context, entry),
+                icon: const Icon(Icons.receipt_long_outlined, size: 18),
+                label: const Text('Receipt'),
+              ),
             TextButton(
               onPressed: () => Navigator.of(context).pop(),
               child: const Text('Cancel'),

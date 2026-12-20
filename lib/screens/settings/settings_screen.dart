@@ -27,6 +27,7 @@ import '../../widgets/motion.dart';
 import '../auth/login_screen.dart' show showChangeOwnPassword;
 import '../history/change_history_dialog.dart';
 import '../reports/reports_screen.dart' show showStaffProfile;
+import '../revenue/receipt_settings.dart' show ReceiptDetailsSection;
 import '../../services/backup_crypto.dart';
 import '../../services/backup_service.dart';
 import 'about_section.dart';
@@ -484,20 +485,31 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           _Group.organisation,
           people,
         ),
-        const _Category(
+        _Category(
           'business',
           'Business',
           Icons.storefront_outlined,
-          'The daily target, currency and payment purposes.',
+          accounts
+              ? 'The daily target, currency, payment purposes and receipts.'
+              : 'The daily target, currency and payment purposes.',
           _Group.organisation,
           [
-            _Entry(
+            const _Entry(
               'business',
               'Targets and money',
               'daily target clients per day currency ksh usd payment purposes '
                   'revenue fees',
               BusinessSection(),
             ),
+            // Receipts are numbered online: only with accounts.
+            if (accounts)
+              const _Entry(
+                'receipts',
+                'Receipts',
+                'receipt business name address phone email website logo tax pin '
+                    'kra footer paper a4 a5',
+                ReceiptDetailsSection(),
+              ),
           ],
         ),
         if (accounts)

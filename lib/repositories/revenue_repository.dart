@@ -524,9 +524,6 @@ String formatMoneyShort(int cents, String currency) {
   return '$currency $sign${v.round()}';
 }
 
-/// How a payment came in, from its note ("M-Pesa · …" from a scanned
-/// message, or whatever was typed): M-Pesa, Bank, Airtel Money, Cash, Card,
-/// or Not noted.
 /// The transaction code in a payment's note ("UK123ABCDE · M-Pesa · …"),
 /// with letter O read as zero; null when there isn't one. A code is 10–12
 /// capitals and digits with at least one of each.
@@ -542,6 +539,9 @@ String? transactionCodeOf(String note) {
   return null;
 }
 
+/// How a payment came in, from its note ("M-Pesa · …" from a scanned
+/// message, or whatever was typed): M-Pesa, Bank, Airtel Money, Cash, Card,
+/// or Not noted.
 String paymentMethodOf(String note) {
   final n = note.toLowerCase();
   if (n.contains('m-pesa') || n.contains('mpesa')) return 'M-Pesa';
