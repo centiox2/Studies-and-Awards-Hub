@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:typed_data';
 
+import 'package:desktop_drop/desktop_drop.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -10,6 +11,8 @@ import '../../design/app_theme.dart';
 import '../../models/daily_report.dart' show ReportFile;
 import '../../services/drive_service.dart';
 import '../../services/file_delivery.dart';
+import '../../services/photo_text.dart' show photoDropSupported;
+import '../../services/risky_files.dart';
 import '../../widgets/motion.dart';
 import '../daily_reports/file_preview.dart';
 
@@ -200,8 +203,41 @@ class StudentDriveFiles extends ConsumerStatefulWidget {
   final String rec;
   final String name;
 
+  /// Tests: whether files can be dropped (Windows only otherwise).
+  @visibleForTesting
+  static bool? debugDrop;
+
   @override
   ConsumerState<StudentDriveFiles> createState() => _StudentDriveFilesState();
+}
+
+enum SendState { waiting, sending, done, failed }
+
+/// A dropped file over the 20 MB limit, found by its length.
+class _TooBig implements Exception {
+  const _TooBig();
+}
+
+/// One file being uploaded to a Drive folder, and how it went.
+class DriveSending {
+  DriveSending(
+    this.name,
+    this.folder,
+    this.read, {
+    this.state = SendState.waiting,
+    this.problem,
+  });
+
+  final String name;
+  final String folder;
+  final Future<Uint8List?> Function() read;
+  SendState state;
+  String? problem;
+
+  void fail(String why) {
+    state = SendState.failed;
+    problem = why;
+  }
 }
 
 class _StudentDriveFilesState extends ConsumerState<StudentDriveFiles> {
@@ -213,6 +249,12 @@ class _StudentDriveFilesState extends ConsumerState<StudentDriveFiles> {
   bool _loading = true;
   String? _error;
   final _busy = <String>{};
+
+  /// Files going up (or that couldn't), in order.
+  final _sending = <DriveSending>[];
+
+  /// Files are being dragged over the panel.
+  bool _dragging = false;
 
   DriveService get _service => ref.read(driveProvider);
 
@@ -339,47 +381,151 @@ class _StudentDriveFilesState extends ConsumerState<StudentDriveFiles> {
       picked = await FilePicker.platform.pickFiles(
         allowMultiple: true,
         withData: true,
-        dialogTitle: 'Upload to ${widget.name}’s folder',
+        dialogTitle: 'Upload to ${_hereName ?? widget.name}',
       );
     } catch (_) {
-      if (mounted) setState(() => _error = 'The file chooser didn’t open.');
+      if (mounted) {
+        setState(
+          () => _error = _dropOn
+              ? 'The file chooser didn’t open. Try again, or drag the files '
+                    'here.'
+              : 'The file chooser didn’t open.',
+        );
+      }
       return;
     }
     if (picked == null || !mounted) return;
-    await _run('upload', () async {
-      for (final f in picked!.files) {
-        final bytes = f.bytes;
-        if (bytes == null) {
-          if (mounted) {
-            setState(() => _error = '${f.name} couldn’t be read, not sent.');
-          }
-          continue;
-        }
-        if (bytes.length > ReportFile.maxDriveBytes) {
-          if (mounted) {
-            setState(() => _error = '${f.name} is over 20 MB, too big.');
-          }
-          continue;
-        }
-        await _service.upload(here, name: f.name, bytes: bytes);
-      }
-      final files = await _service.list(here);
-      // Moved to another folder meanwhile: these aren't its files (it
-      // loads its own).
-      if (!mounted || _here != here) return;
-      setState(() {
-        if (_trail.isEmpty) {
-          _drive = StudentDrive(
-            name: widget.name,
-            folder: _drive!.folder,
-            files: files,
-          );
-        } else {
-          _inside = files;
-        }
-      });
-    });
+    _send(here, [for (final f in picked.files) (f.name, () async => f.bytes)]);
   }
+
+  /// Dropped from the computer: each file goes to the folder open now.
+  void _dropped(DropDoneDetails details) {
+    setState(() => _dragging = false);
+    final here = _here;
+    if (here == null) return;
+    final folders = details.files.whereType<DropItemDirectory>().length;
+    final files = [
+      for (final f in details.files)
+        if (f is! DropItemDirectory)
+          (
+            f.name,
+            () async {
+              // Too big: refused without reading it into memory.
+              if (await f.length() > ReportFile.maxDriveBytes) {
+                throw const _TooBig();
+              }
+              return f.readAsBytes();
+            },
+          ),
+    ];
+    if (folders > 0) {
+      setState(
+        () => _error = files.isEmpty
+            ? 'Folders can’t be uploaded: open the folder and drop the files '
+                  'in it.'
+            : 'Folders were left out: only files are uploaded.',
+      );
+    }
+    _send(here, files);
+  }
+
+  /// Queues [files] for [folder]: a program or script, or one over 20 MB,
+  /// is refused at once; the rest go up one at a time, each showing how
+  /// it went.
+  void _send(
+    String folder,
+    List<(String, Future<Uint8List?> Function())> files,
+  ) {
+    if (files.isEmpty) return;
+    setState(() {
+      for (final (name, read) in files) {
+        _sending.add(
+          riskyFileName(name)
+              ? DriveSending(
+                  name,
+                  folder,
+                  read,
+                  state: SendState.failed,
+                  problem: 'A program or script: not uploaded.',
+                )
+              : DriveSending(name, folder, read),
+        );
+      }
+    });
+    unawaited(_pump());
+  }
+
+  bool _pumping = false;
+
+  Future<void> _pump() async {
+    if (_pumping) return;
+    _pumping = true;
+    final touched = <String>{};
+    try {
+      while (mounted) {
+        final next = _sending
+            .where((x) => x.state == SendState.waiting)
+            .firstOrNull;
+        if (next == null) break;
+        setState(() => next.state = SendState.sending);
+        try {
+          final bytes = await next.read();
+          if (bytes == null) {
+            next.fail('Couldn’t be read: not uploaded.');
+          } else if (bytes.length > ReportFile.maxDriveBytes) {
+            next.fail('Over 20 MB: too big to upload.');
+          } else {
+            await _service.upload(next.folder, name: next.name, bytes: bytes);
+            next.state = SendState.done;
+            touched.add(next.folder);
+          }
+        } on _TooBig {
+          next.fail('Over 20 MB: too big to upload.');
+        } catch (e) {
+          next.fail(describeDriveError(e));
+        }
+        if (mounted) setState(() {});
+      }
+      if (!mounted) return;
+      // Their list again, if the folder open now had files added.
+      final here = _here;
+      if (here != null && touched.contains(here)) {
+        try {
+          final files = await _service.list(here);
+          // Moved to another folder meanwhile: these aren't its files (it
+          // loads its own).
+          if (mounted && _here == here) {
+            setState(() {
+              if (_trail.isEmpty) {
+                _drive = StudentDrive(
+                  name: widget.name,
+                  folder: _drive!.folder,
+                  files: files,
+                );
+              } else {
+                _inside = files;
+              }
+            });
+          }
+        } catch (e) {
+          if (mounted) setState(() => _error = describeDriveError(e));
+        }
+      }
+      // What went up is in the list now; what didn't stays, said.
+      if (mounted) {
+        setState(() => _sending.removeWhere((x) => x.state == SendState.done));
+      }
+    } finally {
+      _pumping = false;
+    }
+  }
+
+  /// The folder open now, by name.
+  String? get _hereName =>
+      _trail.isNotEmpty ? _trail.last.$2 : _drive?.folder?.name;
+
+  /// Files can be dropped here (Windows), or [debugDrop] in tests.
+  bool get _dropOn => StudentDriveFiles.debugDrop ?? photoDropSupported;
 
   @override
   Widget build(BuildContext context) {
@@ -388,7 +534,9 @@ class _StudentDriveFilesState extends ConsumerState<StudentDriveFiles> {
     final muted = theme.textTheme.bodySmall?.copyWith(color: c.textMuted);
     final d = _drive;
     final folder = d?.folder;
-    final uploading = _busy.contains('upload');
+    final uploading = _sending.any(
+      (x) => x.state == SendState.waiting || x.state == SendState.sending,
+    );
 
     final head = Padding(
       padding: const EdgeInsets.only(top: 16, bottom: 6),
@@ -504,12 +652,28 @@ class _StudentDriveFilesState extends ConsumerState<StudentDriveFiles> {
       );
     }
 
-    return Column(
+    final panel = Column(
       key: const ValueKey('student-drive'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         head,
-        body,
+        if (folder != null && _dropOn && !_dragging)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 6),
+            child: Text(
+              'Drop files here to upload them to ${_hereName ?? folder.name}.',
+              key: const ValueKey('drive-drop-hint'),
+              style: muted?.copyWith(fontSize: 12),
+            ),
+          ),
+        if (_dragging && folder != null)
+          _dropZone(theme, c, _hereName ?? folder.name)
+        else
+          body,
+        if (_sending.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          _progress(theme, c),
+        ],
         if (_error != null && d != null) ...[
           const SizedBox(height: 6),
           Text(
@@ -518,6 +682,150 @@ class _StudentDriveFilesState extends ConsumerState<StudentDriveFiles> {
             style: theme.textTheme.bodySmall?.copyWith(color: c.negativeFg),
           ),
         ],
+      ],
+    );
+    // Files dropped on the panel go to the folder open now.
+    if (folder == null || !_dropOn) return panel;
+    return DropTarget(
+      key: const ValueKey('drive-drop'),
+      onDragEntered: (_) => setState(() => _dragging = true),
+      onDragExited: (_) => setState(() => _dragging = false),
+      onDragDone: _dropped,
+      child: panel,
+    );
+  }
+
+  /// Where files land while they're dragged over: the folder named.
+  Widget _dropZone(ThemeData theme, Clarity c, String target) => Container(
+    key: const ValueKey('drive-drop-zone'),
+    height: 132,
+    alignment: Alignment.center,
+    padding: const EdgeInsets.all(16),
+    decoration: BoxDecoration(
+      color: c.accentSoft,
+      border: Border.all(color: c.accent, width: 1.5),
+      borderRadius: BorderRadius.circular(Dt.rMd),
+    ),
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(Icons.file_upload_outlined, size: 26, color: c.accent),
+        const SizedBox(height: 8),
+        Text(
+          'Drop to upload to $target',
+          textAlign: TextAlign.center,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: theme.textTheme.titleSmall?.copyWith(color: c.accent),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          'Up to 20 MB each. Programs and scripts aren’t uploaded.',
+          textAlign: TextAlign.center,
+          style: theme.textTheme.bodySmall?.copyWith(color: c.textSecondary),
+        ),
+      ],
+    ),
+  );
+
+  /// Each file going up: waiting, sending, or why it couldn't.
+  Widget _progress(ThemeData theme, Clarity c) {
+    final failed = _sending.where((x) => x.state == SendState.failed).length;
+    final busy = _sending.any(
+      (x) => x.state == SendState.waiting || x.state == SendState.sending,
+    );
+    final done = _sending.where((x) => x.state == SendState.done).length;
+    return Column(
+      key: const ValueKey('drive-sending'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                busy
+                    ? 'Uploading ${done + 1} of ${_sending.length - failed}'
+                    : failed == 1
+                    ? '1 file not uploaded'
+                    : '$failed files not uploaded',
+                style: theme.textTheme.labelMedium?.copyWith(
+                  color: c.textSecondary,
+                ),
+              ),
+            ),
+            if (!busy)
+              TextButton(
+                key: const ValueKey('drive-sending-clear'),
+                onPressed: () => setState(_sending.clear),
+                child: const Text('Dismiss'),
+              ),
+          ],
+        ),
+        DriveList(
+          children: [
+            for (final (i, x) in _sending.indexed)
+              Padding(
+                key: ValueKey('drive-sending-$i'),
+                padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+                child: Row(
+                  children: [
+                    SizedBox.square(
+                      dimension: 18,
+                      child: switch (x.state) {
+                        SendState.sending => const Padding(
+                          padding: EdgeInsets.all(1),
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        ),
+                        SendState.waiting => Icon(
+                          Icons.schedule,
+                          size: 18,
+                          color: c.textMuted,
+                        ),
+                        SendState.done => Icon(
+                          Icons.check_circle,
+                          size: 18,
+                          color: c.positiveFg,
+                        ),
+                        SendState.failed => Icon(
+                          Icons.error_outline,
+                          size: 18,
+                          color: c.negativeFg,
+                        ),
+                      },
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            x.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.bodyMedium,
+                          ),
+                          Text(
+                            switch (x.state) {
+                              SendState.waiting => 'Waiting',
+                              SendState.sending => 'Uploading…',
+                              SendState.done => 'Uploaded',
+                              SendState.failed => x.problem ?? 'Not uploaded',
+                            },
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              fontSize: 12,
+                              color: x.state == SendState.failed
+                                  ? c.negativeFg
+                                  : c.textMuted,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ),
       ],
     );
   }

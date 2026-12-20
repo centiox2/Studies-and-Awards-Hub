@@ -155,6 +155,11 @@ const notificationKinds = <(String, String, String)>[
     'Each morning, yours with no dated note in Airtable for 30 days',
   ),
   (
+    'doc_expiry',
+    'A client’s document expires soon',
+    'Passport, visa and the like: 30, 14 and 7 days before, and on the day',
+  ),
+  (
     'digest',
     'Morning summary',
     'What’s due, overdue, to review and unread, at the time you choose',

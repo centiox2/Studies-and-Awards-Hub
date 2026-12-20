@@ -160,7 +160,9 @@ bool notificationShown(ReportNotification n, NotificationFilter f) =>
       NotificationFilter.unread => !n.read,
       NotificationFilter.mentions => n.kind == NotificationKind.mention,
       NotificationFilter.tasks => n.reportId != null,
-      NotificationFilter.students => n.kind == NotificationKind.followUp,
+      NotificationFilter.students =>
+        n.kind == NotificationKind.followUp ||
+            n.kind == NotificationKind.docExpiry,
     };
 
 /// "Today", "Yesterday" or "Earlier", by the day it came (on this device).
@@ -248,11 +250,18 @@ class _NotificationsState extends ConsumerState<_Notifications> {
     final appActions = ref.read(appActionsProvider);
     final navigator = Navigator.of(context);
     // Students to follow up: My students, only those, or the one.
-    if (n.kind == NotificationKind.followUp) {
+    // A document expiring: that client.
+    if (n.kind == NotificationKind.followUp ||
+        n.kind == NotificationKind.docExpiry) {
       navigator.pop();
       ref
           .read(studentsFocusProvider.notifier)
-          .request(StudentsFocus(followUps: true, studentId: n.studentId));
+          .request(
+            StudentsFocus(
+              followUps: n.kind == NotificationKind.followUp,
+              studentId: n.studentId,
+            ),
+          );
       appActions.selectTab(AppTab.students);
       return;
     }

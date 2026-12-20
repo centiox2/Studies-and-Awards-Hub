@@ -27,7 +27,8 @@ import '../../services/todo_service.dart';
 import '../todo/quick_todo.dart';
 import '../todo/todo_client.dart' show studentClientKey;
 import '../todo/todo_editor.dart' show todoDayLabel;
-import '../applications/application_parts.dart' show StudentApplicationsSection;
+import '../applications/application_parts.dart'
+    show StudentApplicationsSection, applicationsForStudent;
 import '../daily_reports/bulk_bar.dart' show BulkAction, BulkBar;
 import 'student_edit.dart';
 import 'students_quick_view.dart';
@@ -40,6 +41,10 @@ import '../../services/spell_check.dart';
 import '../open_link.dart';
 import '../../services/drive_service.dart' show driveStatusProvider;
 import '../drive/drive_files.dart' show StudentDriveFiles, showDriveSearch;
+import '../../services/student_documents.dart';
+import '../../repositories/application_repository.dart' show Application;
+import 'client_timeline.dart';
+import 'student_documents_section.dart';
 
 /// Student tracker: the students in Airtable's STUDENT TRACKER, laid out
 /// like Applications: My students / All students, four counts that filter
@@ -84,6 +89,7 @@ class _SavedView {
     this.department,
     this.contact,
     this.quiet = false,
+    this.expiring = false,
     this.finished = false,
     this.sort,
   });
@@ -96,6 +102,9 @@ class _SavedView {
   final String? department;
   final String? contact;
   final bool quiet;
+
+  /// Only those with a document expiring soon.
+  final bool expiring;
   final bool finished;
   final _Sort? sort;
 
@@ -108,6 +117,7 @@ class _SavedView {
     'department': ?department,
     'contact': ?contact,
     if (quiet) 'quiet': true,
+    if (expiring) 'expiring': true,
     if (finished) 'finished': true,
     'sort': ?sort?.name,
   };
@@ -124,6 +134,7 @@ class _SavedView {
     department: j['department'] as String?,
     contact: j['contact'] as String?,
     quiet: j['quiet'] == true,
+    expiring: j['expiring'] == true,
     finished: j['finished'] == true,
     sort: _enum(_Sort.values, j['sort']),
   );
@@ -137,6 +148,7 @@ class _SavedView {
       department == o.department &&
       contact == o.contact &&
       quiet == o.quiet &&
+      expiring == o.expiring &&
       finished == o.finished &&
       sort == o.sort;
 }
@@ -184,6 +196,10 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
 
   /// Only students with no note in [studentFollowUpDays] days.
   bool _quiet = false;
+
+  /// Only students with a document expiring within 30 days (or lately
+  /// expired).
+  bool _expiring = false;
   String? _status;
   String? _department;
   String? _contact;
@@ -231,6 +247,7 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
     department: _department,
     contact: _contact,
     quiet: _quiet,
+    expiring: _expiring,
     finished: _finished,
     sort: _sort,
   );
@@ -245,6 +262,7 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
       _department = v.department;
       _contact = v.contact;
       _quiet = v.quiet;
+      _expiring = v.expiring;
       if (v.sort != null) _sort = v.sort!;
     });
     if (v.finished) _showFinished(true, data);
@@ -296,8 +314,11 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       ref.read(studentsFocusProvider.notifier).done();
+      final data = ref.read(studentsCacheProvider);
+      final s = data?.students.where((x) => x.id == f.studentId).firstOrNull;
       // Students to follow up: My students, only those. A link to one
-      // student opens them over the page as it is.
+      // student (or a document expiry reminder) opens them over the page
+      // as it is.
       if (f.followUps) {
         setState(() {
           _clearFilters();
@@ -308,8 +329,6 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
       }
       final id = f.studentId;
       if (id == null) return;
-      final data = ref.read(studentsCacheProvider);
-      final s = data?.students.where((x) => x.id == id).firstOrNull;
       if (data != null && s != null) {
         showStudentDetails(context, s, data);
       } else {
@@ -357,6 +376,8 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
         _error = null;
         _loading = false;
       });
+      // Documents expiring soon, for the count and the filter.
+      unawaited(ref.read(expiringDocumentsProvider.notifier).refresh());
       final open = _openWhenRead;
       if (open != null) {
         _openWhenRead = null;
@@ -380,12 +401,14 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
     _contact = null;
     _finished = false;
     _quiet = false;
+    _expiring = false;
   });
 
   bool get _filtered =>
       _search.text.trim().isNotEmpty ||
       _stage != null ||
       _quiet ||
+      _expiring ||
       _status != null ||
       _department != null ||
       _contact != null ||
@@ -553,16 +576,21 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
             terms.every(s.searchText.contains))
           s,
     ];
+    final expiringDocs = ref.watch(expiringDocumentsProvider);
+    final docsOf = documentsByClient(expiringDocs ?? const []);
     final byStage = {for (final g in StudentStage.values) g: 0};
     var quiet = 0;
+    var expiring = 0;
     for (final s in pool) {
       byStage[s.stage] = byStage[s.stage]! + 1;
       if (data.quiet(s, today)) quiet++;
+      if (docsOf.containsKey(s.id)) expiring++;
     }
     final staged = [
       for (final s in pool)
         if ((_stage == null || s.stage == _stage) &&
-            (!_quiet || data.quiet(s, today)))
+            (!_quiet || data.quiet(s, today)) &&
+            (!_expiring || docsOf.containsKey(s.id)))
           s,
     ];
     final byStatus = <String, int>{};
@@ -602,6 +630,19 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
           selected: _quiet,
           compact: phone,
           onTap: () => setState(() => _quiet = !_quiet),
+        ),
+      // Documents (passport, visa…) expiring within 30 days, or lately
+      // expired: once the online database has them.
+      if (expiringDocs != null && !_finished && (expiring > 0 || _expiring))
+        _StageTile(
+          key: const ValueKey('students-expiring'),
+          label: 'Expiring soon',
+          caption: 'A document expires within 30 days',
+          count: expiring,
+          warn: expiring > 0,
+          selected: _expiring,
+          compact: phone,
+          onTap: () => setState(() => _expiring = !_expiring),
         ),
     ];
 
@@ -1082,7 +1123,7 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
       // Keyed by the filters so the dropdowns show the current choice.
       key: ValueKey(
         'students-$tab-$_stage-$_status-$_department-$_contact-$_finished-'
-        '$_quiet',
+        '$_quiet-$_expiring',
       ),
       title: tab == _Tab.mine ? 'My students' : 'All students',
       trailing: _filtered && shown.length != total
@@ -1130,6 +1171,12 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
                       key: const ValueKey('students-quiet-chip'),
                       label: Text('No update in $studentFollowUpDays days'),
                       onDeleted: () => setState(() => _quiet = false),
+                    ),
+                  if (_expiring)
+                    InputChip(
+                      key: const ValueKey('students-expiring-chip'),
+                      label: const Text('Expiring soon'),
+                      onDeleted: () => setState(() => _expiring = false),
                     ),
                   TextButton.icon(
                     key: const ValueKey('students-clear'),
@@ -1293,6 +1340,9 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
     DateTime today,
   ) {
     if (shown.isEmpty) return const [];
+    final docsOf = documentsByClient(
+      ref.watch(expiringDocumentsProvider) ?? const [],
+    );
     final theme = Theme.of(context);
     final muted = context.clarity.textMuted;
     final steps = {
@@ -1313,6 +1363,8 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
       showContact: tab == _Tab.all,
       showStatus: status,
       quiet: data.quiet(s, today),
+      expiry: docsOf[s.id]?.first,
+      today: today,
       phone: phone,
       first: first,
       last: last,
@@ -1441,6 +1493,7 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
       ?_department,
       if (_contact != null) 'contact $_contact',
       if (_quiet) 'no update in $studentFollowUpDays days',
+      if (_expiring) 'documents expiring soon',
       if (_search.text.trim().isNotEmpty) '“${_search.text.trim()}”',
     ];
     await deliverFile(
@@ -1627,10 +1680,16 @@ class _StudentRow extends StatelessWidget {
     required this.phone,
     required this.first,
     this.quiet = false,
+    this.expiry,
+    required this.today,
     required this.last,
     required this.onTap,
     this.selected,
   });
+
+  /// Their soonest document expiring (within 30 days, or lately expired).
+  final StudentDocument? expiry;
+  final DateTime today;
 
   /// Chosen (while choosing students); null when not choosing.
   final bool? selected;
@@ -1668,6 +1727,12 @@ class _StudentRow extends StatelessWidget {
             'No update in $studentFollowUpDays days',
             key: ValueKey('student-quiet-${s.id}'),
             tone: PillTone.warning,
+          ),
+        if (expiry case final d?)
+          StatusPill(
+            '${d.name}: ${d.when(today).replaceFirst('E', 'e')}',
+            key: ValueKey('student-expiry-${s.id}'),
+            tone: expiryTone(d.level(today)),
           ),
       ],
     );
@@ -1914,6 +1979,13 @@ class _StudentDialogState extends ConsumerState<_StudentDialog> {
   /// What's being saved to Airtable: "status", "contact", "note", a step.
   String? _busy;
 
+  /// Their documents and expiry dates (kept in the app); null while read.
+  List<StudentDocument>? _docs;
+  String? _docsError;
+
+  /// Everything about them by date, instead of their details.
+  bool _timeline = false;
+
   List<StudentColumn> get _visible => [
     for (final col in _data.columns)
       if (!Student.basic.contains(col.name) &&
@@ -1975,6 +2047,7 @@ class _StudentDialogState extends ConsumerState<_StudentDialog> {
         }
         _busy = null;
       });
+      _docsWhenFull();
       ScaffoldMessenger.maybeOf(context)?.showSnackBar(
         SnackBar(
           content: Text(
@@ -2076,9 +2149,42 @@ class _StudentDialogState extends ConsumerState<_StudentDialog> {
     );
   }
 
+  bool _docsLoading = false;
+
+  Future<void> _loadDocs() async {
+    if (_docsLoading) return;
+    _docsLoading = true;
+    setState(() => _docsError = null);
+    try {
+      final docs = await ref.read(studentDocumentsProvider).list(_s.id);
+      if (mounted) setState(() => _docs = docs);
+    } catch (e) {
+      if (mounted) setState(() => _docsError = describeDocumentError(e));
+    } finally {
+      _docsLoading = false;
+    }
+  }
+
+  /// Their documents, once the whole record can be seen (it may have
+  /// been only the basics when this opened).
+  void _docsWhenFull() {
+    if (_s.full && _docs == null && _docsError == null) _loadDocs();
+  }
+
+  Future<void> _openDocument(StudentDocument d) async {
+    final saved = await showStudentDocumentEditor(
+      context,
+      rec: _s.id,
+      name: _s.name,
+      doc: d,
+    );
+    if (saved != null && mounted) setState(() => _docs = saved);
+  }
+
   @override
   void initState() {
     super.initState();
+    _docsWhenFull();
     if (_hasNotes) _loadNotes();
     // Read again (after changes made offline were sent, say): shown here.
     ref.listenManual(studentsCacheProvider, (_, data) {
@@ -2088,6 +2194,7 @@ class _StudentDialogState extends ConsumerState<_StudentDialog> {
         _data = data;
         if (now != null) _s = now;
       });
+      _docsWhenFull();
       if (_hasNotes) _loadNotes();
     });
   }
@@ -2232,6 +2339,21 @@ class _StudentDialogState extends ConsumerState<_StudentDialog> {
       ),
     );
 
+    // Their applications (by name, or linked by hand), for the timeline.
+    final links = _timeline ? ref.watch(studentLinksProvider) : null;
+    if (_timeline && links == null) {
+      ref.read(studentLinksProvider.notifier).ensure();
+    }
+    final apps =
+        _timeline &&
+            ref.watch(availableAppTabsProvider).contains(AppTab.applications)
+        ? applicationsForStudent(
+            s,
+            ref.read(applicationRepositoryProvider).all(),
+            links,
+          )
+        : const <Application>[];
+
     // Your to-dos about this student, not done first.
     final linked = todo
         ? ([
@@ -2261,278 +2383,322 @@ class _StudentDialogState extends ConsumerState<_StudentDialog> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             mainAxisSize: MainAxisSize.min,
             children: [
-              // Changes made offline, not in Airtable yet.
-              QueuedEditsBox(area: EditArea.students, target: s.id),
-              field(
-                'Status',
-                left(
-                  EditableTag(
-                    key: const ValueKey('student-status-edit'),
-                    tooltip: 'Change the status in Airtable',
-                    busy: _busy == 'status',
-                    onEdit:
-                        canEdit &&
-                            (data
-                                    .columnByName[Student.statusColumn]
-                                    ?.choices
-                                    .isNotEmpty ??
-                                false)
-                        ? _editStatus
-                        : null,
-                    child: s.status.isEmpty
+              // Details, or everything about them by date.
+              if (s.full)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: SegmentedButton<bool>(
+                      key: const ValueKey('student-view'),
+                      showSelectedIcon: false,
+                      style: const ButtonStyle(
+                        visualDensity: VisualDensity.compact,
+                      ),
+                      segments: const [
+                        ButtonSegment(
+                          value: false,
+                          icon: Icon(Icons.person_outline, size: 16),
+                          label: Text('Details'),
+                        ),
+                        ButtonSegment(
+                          value: true,
+                          icon: Icon(Icons.timeline, size: 16),
+                          label: Text('Timeline'),
+                        ),
+                      ],
+                      selected: {_timeline},
+                      onSelectionChanged: (v) =>
+                          setState(() => _timeline = v.first),
+                    ),
+                  ),
+                ),
+              if (_timeline && s.full)
+                ClientTimeline(
+                  key: ValueKey('client-timeline-${s.id}'),
+                  student: s,
+                  notes:
+                      _notes?[Student.notesColumn] ??
+                      s.text(Student.notesColumn),
+                  steps: dates,
+                  payments: byName,
+                  applications: apps,
+                  documents: _docs ?? const [],
+                  onEditStep: canEdit ? _editStep : null,
+                  onOpenDocument: _openDocument,
+                  onOpenApplication: (a) =>
+                      showApplicationDetails(context, ref, a),
+                )
+              else ...[
+                // Changes made offline, not in Airtable yet.
+                QueuedEditsBox(area: EditArea.students, target: s.id),
+                field(
+                  'Status',
+                  left(
+                    EditableTag(
+                      key: const ValueKey('student-status-edit'),
+                      tooltip: 'Change the status in Airtable',
+                      busy: _busy == 'status',
+                      onEdit:
+                          canEdit &&
+                              (data
+                                      .columnByName[Student.statusColumn]
+                                      ?.choices
+                                      .isNotEmpty ??
+                                  false)
+                          ? _editStatus
+                          : null,
+                      child: s.status.isEmpty
+                          ? const Text('—')
+                          : TagChip(
+                              s.status,
+                              colour(Student.statusColumn, s.status),
+                              wrap: true,
+                            ),
+                    ),
+                  ),
+                ),
+                field(
+                  'Department',
+                  left(
+                    s.department.isEmpty
                         ? const Text('—')
                         : TagChip(
-                            s.status,
-                            colour(Student.statusColumn, s.status),
+                            s.department,
+                            colour(Student.departmentColumn, s.department),
                             wrap: true,
                           ),
                   ),
                 ),
-              ),
-              field(
-                'Department',
-                left(
-                  s.department.isEmpty
-                      ? const Text('—')
-                      : TagChip(
-                          s.department,
-                          colour(Student.departmentColumn, s.department),
-                          wrap: true,
-                        ),
-                ),
-              ),
-              field(
-                'Contact person',
-                left(
-                  EditableTag(
-                    key: const ValueKey('student-contact-edit'),
-                    tooltip: 'Change who looks after them, in Airtable',
-                    busy: _busy == 'contact',
-                    onEdit:
-                        data.manages &&
-                            (data
-                                    .columnByName[Student.contactColumn]
-                                    ?.choices
-                                    .isNotEmpty ??
-                                false)
-                        ? _editContact
-                        : null,
-                    child: s.unassigned
-                        ? const Text('No contact person yet')
-                        : s.finished
-                        ? const Text('No further tracking needed')
-                        : Wrap(
-                            spacing: 8,
-                            crossAxisAlignment: WrapCrossAlignment.center,
-                            children: [
-                              TagChip(
-                                s.contactName,
-                                colour(Student.contactColumn, s.poc),
-                              ),
-                              if (s.visa)
-                                const StatusPill(
-                                  'Visa stage',
-                                  tone: PillTone.accent,
+                field(
+                  'Contact person',
+                  left(
+                    EditableTag(
+                      key: const ValueKey('student-contact-edit'),
+                      tooltip: 'Change who looks after them, in Airtable',
+                      busy: _busy == 'contact',
+                      onEdit:
+                          data.manages &&
+                              (data
+                                      .columnByName[Student.contactColumn]
+                                      ?.choices
+                                      .isNotEmpty ??
+                                  false)
+                          ? _editContact
+                          : null,
+                      child: s.unassigned
+                          ? const Text('No contact person yet')
+                          : s.finished
+                          ? const Text('No further tracking needed')
+                          : Wrap(
+                              spacing: 8,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: [
+                                TagChip(
+                                  s.contactName,
+                                  colour(Student.contactColumn, s.poc),
                                 ),
-                            ],
-                          ),
-                  ),
-                ),
-              ),
-              if (!s.full) ...[
-                const SizedBox(height: 8),
-                Container(
-                  key: const ValueKey('student-limited'),
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: c.noticeBg,
-                    border: Border.all(color: c.noticeBorder),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Icon(Icons.lock_outline, size: 16, color: c.noticeFg),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          'You see the basics. Everything else is for their '
-                          'contact person, managers, and anyone an admin or '
-                          'manager allows.',
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: c.noticeFg,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-              if (dates.isNotEmpty) ...[
-                heading('Progress', '$reached of ${dates.length} steps'),
-                StudentTimeline(
-                  student: s,
-                  steps: dates,
-                  busyStep: _busy,
-                  onEdit: canEdit ? _editStep : null,
-                ),
-              ],
-              if (checks.isNotEmpty) ...[
-                heading(
-                  'Checklist',
-                  '${checks.where((col) => s.checked(col.name)).length} of '
-                      '${checks.length} done',
-                ),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 6,
-                  children: [
-                    for (final col in checks)
-                      SizedBox(
-                        key: ValueKey('check-${col.name}'),
-                        width: phone ? 140 : 168,
-                        child: Row(
-                          children: [
-                            Icon(
-                              s.checked(col.name)
-                                  ? Icons.check_box
-                                  : Icons.check_box_outline_blank,
-                              size: 16,
-                              color: s.checked(col.name)
-                                  ? c.positiveFg
-                                  : c.textMuted,
+                                if (s.visa)
+                                  const StatusPill(
+                                    'Visa stage',
+                                    tone: PillTone.accent,
+                                  ),
+                              ],
                             ),
-                            const SizedBox(width: 6),
-                            Expanded(
-                              child: Text(
-                                col.name,
-                                overflow: TextOverflow.ellipsis,
-                                style: s.checked(col.name)
-                                    ? theme.textTheme.bodyMedium
-                                    : theme.textTheme.bodyMedium?.copyWith(
-                                        color: c.textMuted,
-                                      ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                  ],
+                    ),
+                  ),
                 ),
-              ],
-              if (others.isNotEmpty) ...[
-                heading('More'),
-                for (final col in others)
-                  field(
-                    col.name,
-                    col.choices.isNotEmpty
-                        ? left(
-                            TagChip(
-                              s.text(col.name),
-                              AirtableTags.named(
-                                col.choices[s.text(col.name)],
-                                s.text(col.name),
-                              ),
-                              wrap: true,
-                            ),
-                          )
-                        : Text(s.text(col.name)),
-                  ),
-              ],
-              // The same person in Applications (by name).
-              StudentApplicationsSection(
-                studentName: s.name,
-                student: s,
-                onOpen: (a) => showApplicationDetails(context, ref, a),
-              ),
-              // Their folder in the office Google Drive.
-              if (ref.watch(driveStatusProvider).value?.ready ?? false)
-                StudentDriveFiles(rec: s.id, name: s.name),
-              if (seesMoney) ...[
-                heading(
-                  'Payments',
-                  byName.isEmpty
-                      ? null
-                      : '${formatMoney(byName.fold<int>(0, (t, e) => t + e.amountCents), currency)} '
-                            'in ${byName.length} '
-                            '${byName.length == 1 ? 'payment' : 'payments'}',
-                ),
-                if (byName.isEmpty)
-                  Text(
-                    'No payment has this name as the payer or account.',
-                    style: muted,
-                  ),
-                for (final e in byName.take(10)) paymentLine(e),
-                if (byName.length > 10)
-                  Text('and ${byName.length - 10} more', style: muted),
-                if (bySurname.isNotEmpty) ...[
-                  const SizedBox(height: 6),
-                  Text(
-                    'Same surname, perhaps a parent:',
-                    key: const ValueKey('student-payments-surname'),
-                    style: theme.textTheme.labelMedium,
-                  ),
-                  const SizedBox(height: 4),
-                  for (final e in bySurname.take(5)) paymentLine(e),
-                  if (bySurname.length > 5)
-                    Text('and ${bySurname.length - 5} more', style: muted),
-                ],
-              ],
-              if (linked.isNotEmpty) ...[
-                heading('Your to-dos'),
-                for (final t in linked)
-                  Padding(
-                    key: ValueKey('student-todo-${t.id}'),
-                    padding: const EdgeInsets.only(bottom: 4),
+                if (!s.full) ...[
+                  const SizedBox(height: 8),
+                  Container(
+                    key: const ValueKey('student-limited'),
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: c.noticeBg,
+                      border: Border.all(color: c.noticeBorder),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
                     child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Icon(
-                          t.done
-                              ? Icons.check_circle
-                              : Icons.radio_button_unchecked,
-                          size: 16,
-                          color: t.done
-                              ? Dt.statusGreen(theme.brightness)
-                              : c.textMuted,
-                        ),
+                        Icon(Icons.lock_outline, size: 16, color: c.noticeFg),
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(
-                            t.title,
-                            style: t.done
-                                ? muted?.copyWith(
-                                    decoration: TextDecoration.lineThrough,
-                                  )
-                                : null,
+                            'You see the basics. Everything else is for their '
+                            'contact person, managers, and anyone an admin or '
+                            'manager allows.',
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: c.noticeFg,
+                            ),
                           ),
                         ),
-                        if (!t.done && (t.due ?? t.planned) != null)
-                          Text(
-                            todoDayLabel((t.due ?? t.planned)!),
-                            style: muted,
-                          ),
                       ],
                     ),
                   ),
-              ],
-              // Notes: a dated line added here goes to the top of them.
-              if (canEdit &&
-                  hasNotesColumn &&
-                  !notes.any((col) => col.name == Student.notesColumn)) ...[
-                heading(Student.notesColumn),
-                StudentNoteComposer(
-                  writer: writer,
-                  onAdd: (note) => _save(
-                    'note',
-                    'Note added in Airtable',
-                    (q) =>
-                        q.student(s.id, name: s.name, what: 'Note', note: note),
+                ],
+                if (dates.isNotEmpty) ...[
+                  heading('Progress', '$reached of ${dates.length} steps'),
+                  StudentTimeline(
+                    student: s,
+                    steps: dates,
+                    busyStep: _busy,
+                    onEdit: canEdit ? _editStep : null,
                   ),
+                ],
+                // Passport, visa… and when each expires (kept in the app).
+                if (s.full)
+                  StudentDocumentsSection(
+                    rec: s.id,
+                    name: s.name,
+                    docs: _docs,
+                    error: _docsError,
+                    onRetry: _loadDocs,
+                    onChanged: (docs) => setState(() => _docs = docs),
+                  ),
+                if (checks.isNotEmpty) ...[
+                  heading(
+                    'Checklist',
+                    '${checks.where((col) => s.checked(col.name)).length} of '
+                        '${checks.length} done',
+                  ),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    children: [
+                      for (final col in checks)
+                        SizedBox(
+                          key: ValueKey('check-${col.name}'),
+                          width: phone ? 140 : 168,
+                          child: Row(
+                            children: [
+                              Icon(
+                                s.checked(col.name)
+                                    ? Icons.check_box
+                                    : Icons.check_box_outline_blank,
+                                size: 16,
+                                color: s.checked(col.name)
+                                    ? c.positiveFg
+                                    : c.textMuted,
+                              ),
+                              const SizedBox(width: 6),
+                              Expanded(
+                                child: Text(
+                                  col.name,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: s.checked(col.name)
+                                      ? theme.textTheme.bodyMedium
+                                      : theme.textTheme.bodyMedium?.copyWith(
+                                          color: c.textMuted,
+                                        ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                    ],
+                  ),
+                ],
+                if (others.isNotEmpty) ...[
+                  heading('More'),
+                  for (final col in others)
+                    field(
+                      col.name,
+                      col.choices.isNotEmpty
+                          ? left(
+                              TagChip(
+                                s.text(col.name),
+                                AirtableTags.named(
+                                  col.choices[s.text(col.name)],
+                                  s.text(col.name),
+                                ),
+                                wrap: true,
+                              ),
+                            )
+                          : Text(s.text(col.name)),
+                    ),
+                ],
+                // The same person in Applications (by name).
+                StudentApplicationsSection(
+                  studentName: s.name,
+                  student: s,
+                  onOpen: (a) => showApplicationDetails(context, ref, a),
                 ),
-              ],
-              for (final col in notes) ...[
-                heading(col.name),
-                if (canEdit && col.name == Student.notesColumn) ...[
+                // Their folder in the office Google Drive.
+                if (ref.watch(driveStatusProvider).value?.ready ?? false)
+                  StudentDriveFiles(rec: s.id, name: s.name),
+                if (seesMoney) ...[
+                  heading(
+                    'Payments',
+                    byName.isEmpty
+                        ? null
+                        : '${formatMoney(byName.fold<int>(0, (t, e) => t + e.amountCents), currency)} '
+                              'in ${byName.length} '
+                              '${byName.length == 1 ? 'payment' : 'payments'}',
+                  ),
+                  if (byName.isEmpty)
+                    Text(
+                      'No payment has this name as the payer or account.',
+                      style: muted,
+                    ),
+                  for (final e in byName.take(10)) paymentLine(e),
+                  if (byName.length > 10)
+                    Text('and ${byName.length - 10} more', style: muted),
+                  if (bySurname.isNotEmpty) ...[
+                    const SizedBox(height: 6),
+                    Text(
+                      'Same surname, perhaps a parent:',
+                      key: const ValueKey('student-payments-surname'),
+                      style: theme.textTheme.labelMedium,
+                    ),
+                    const SizedBox(height: 4),
+                    for (final e in bySurname.take(5)) paymentLine(e),
+                    if (bySurname.length > 5)
+                      Text('and ${bySurname.length - 5} more', style: muted),
+                  ],
+                ],
+                if (linked.isNotEmpty) ...[
+                  heading('Your to-dos'),
+                  for (final t in linked)
+                    Padding(
+                      key: ValueKey('student-todo-${t.id}'),
+                      padding: const EdgeInsets.only(bottom: 4),
+                      child: Row(
+                        children: [
+                          Icon(
+                            t.done
+                                ? Icons.check_circle
+                                : Icons.radio_button_unchecked,
+                            size: 16,
+                            color: t.done
+                                ? Dt.statusGreen(theme.brightness)
+                                : c.textMuted,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              t.title,
+                              style: t.done
+                                  ? muted?.copyWith(
+                                      decoration: TextDecoration.lineThrough,
+                                    )
+                                  : null,
+                            ),
+                          ),
+                          if (!t.done && (t.due ?? t.planned) != null)
+                            Text(
+                              todoDayLabel((t.due ?? t.planned)!),
+                              style: muted,
+                            ),
+                        ],
+                      ),
+                    ),
+                ],
+                // Notes: a dated line added here goes to the top of them.
+                if (canEdit &&
+                    hasNotesColumn &&
+                    !notes.any((col) => col.name == Student.notesColumn)) ...[
+                  heading(Student.notesColumn),
                   StudentNoteComposer(
                     writer: writer,
                     onAdd: (note) => _save(
@@ -2546,45 +2712,63 @@ class _StudentDialogState extends ConsumerState<_StudentDialog> {
                       ),
                     ),
                   ),
-                  const SizedBox(height: 8),
                 ],
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: theme.colorScheme.surfaceContainerHigh,
-                    borderRadius: BorderRadius.circular(Dt.rMd),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      selectableMentions(
-                        context,
-                        _notes?[col.name] ?? s.text(col.name),
-                        key: ValueKey('student-notes-${col.name}'),
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          height: 1.5,
+                for (final col in notes) ...[
+                  heading(col.name),
+                  if (canEdit && col.name == Student.notesColumn) ...[
+                    StudentNoteComposer(
+                      writer: writer,
+                      onAdd: (note) => _save(
+                        'note',
+                        'Note added in Airtable',
+                        (q) => q.student(
+                          s.id,
+                          name: s.name,
+                          what: 'Note',
+                          note: note,
                         ),
                       ),
-                      if (_notes == null && !_notesFailed) ...[
-                        const SizedBox(height: 8),
-                        const LinearProgressIndicator(minHeight: 2),
-                      ],
-                      if (_notesFailed)
-                        Align(
-                          alignment: Alignment.centerLeft,
-                          child: TextButton.icon(
-                            key: const ValueKey('student-notes-retry'),
-                            onPressed: _loadNotes,
-                            icon: const Icon(Icons.refresh, size: 16),
-                            label: const Text(
-                              'Only the latest entry: load the rest',
-                            ),
+                    ),
+                    const SizedBox(height: 8),
+                  ],
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: theme.colorScheme.surfaceContainerHigh,
+                      borderRadius: BorderRadius.circular(Dt.rMd),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        selectableMentions(
+                          context,
+                          _notes?[col.name] ?? s.text(col.name),
+                          key: ValueKey('student-notes-${col.name}'),
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            height: 1.5,
                           ),
                         ),
-                    ],
+                        if (_notes == null && !_notesFailed) ...[
+                          const SizedBox(height: 8),
+                          const LinearProgressIndicator(minHeight: 2),
+                        ],
+                        if (_notesFailed)
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: TextButton.icon(
+                              key: const ValueKey('student-notes-retry'),
+                              onPressed: _loadNotes,
+                              icon: const Icon(Icons.refresh, size: 16),
+                              label: const Text(
+                                'Only the latest entry: load the rest',
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
                   ),
-                ),
+                ],
               ],
             ],
           ),

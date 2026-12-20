@@ -753,10 +753,16 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(find.byKey(const ValueKey('students-clear')));
         await tester.pumpAndSettle();
-        await tester.ensureVisible(
-          find.byKey(const ValueKey('students-select-mode')),
-        );
-        await tester.tap(find.byKey(const ValueKey('students-select-mode')));
+        // Phones keep Select in the More menu.
+        final select = find.byKey(const ValueKey('students-select-mode'));
+        if (select.evaluate().isEmpty) {
+          await tester.tap(find.byKey(const ValueKey('students-more')));
+          await tester.pumpAndSettle();
+          await tester.tap(find.text('Select').last);
+        } else {
+          await tester.ensureVisible(select);
+          await tester.tap(select);
+        }
         await tester.pumpAndSettle();
         await tapRow(tester, 'recAAA111');
         await tapRow(tester, 'recBBB222');

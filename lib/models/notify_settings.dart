@@ -11,6 +11,7 @@ const popUpKinds = {
   'overdue',
   'reminder',
   'follow_up',
+  'doc_expiry',
   'digest',
 };
 

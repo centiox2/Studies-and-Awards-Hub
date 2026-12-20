@@ -62,6 +62,9 @@ export function wording(n: Waiting): { title: string; body: string } {
     case "follow_up":
       // "Wanjiru Kamau, Brian Otieno and 3 more have had no dated note…"
       return { title: "Students to follow up", body };
+    case "doc_expiry":
+      // "Passport for Wanjiru Kamau expires in 14 days (3 Feb 2027)."
+      return { title: "A client’s document expires soon", body };
     default:
       return { title: "New in Daily reports", body: task || body };
   }
