@@ -942,6 +942,8 @@ class ReportFile {
     this.userName = '',
     this.createdAt,
     this.inDrive = false,
+    this.driveId,
+    this.linked = false,
   });
 
   final int id;
@@ -956,6 +958,25 @@ class ReportFile {
   /// Kept in the client's Google Drive folder (opened through Drive).
   final bool inDrive;
 
+  /// The file's id in Google Drive (for "Open in Google Drive").
+  final String? driveId;
+
+  /// A file that was already in the office Drive, linked to the task
+  /// rather than uploaded: it's opened from where it is.
+  final bool linked;
+
+  /// A Google Doc, Sheet or Slides file: it opens as a PDF.
+  bool get isGoogleFile => mime.startsWith('application/vnd.google-apps.');
+
+  /// The name it's opened or saved as ("Offer letter.pdf" for a Doc).
+  String get openName =>
+      isGoogleFile && !name.toLowerCase().endsWith('.pdf') ? '$name.pdf' : name;
+
+  /// The file in Google Drive, in the browser; null when it isn't there.
+  Uri? get driveUrl => driveId == null || driveId!.isEmpty
+      ? null
+      : Uri.https('drive.google.com', '/file/d/$driveId/view');
+
   factory ReportFile.fromJson(Map<String, Object?> j) => ReportFile(
     id: (j['id'] as num).toInt(),
     reportId: (j['report_id'] as num).toInt(),
@@ -966,6 +987,8 @@ class ReportFile {
     userName: j['user_name'] as String? ?? '',
     createdAt: _date(j['created_at'])?.toLocal(),
     inDrive: j['drive'] == true,
+    driveId: j['drive_id'] as String?,
+    linked: j['linked'] == true,
   );
 
   /// The largest file that can be attached: 10 MB.
@@ -1262,6 +1285,9 @@ enum NotificationKind {
   /// Students with no dated note in 30 days (Student tracker).
   followUp('follow_up', Icons.person_search_outlined),
 
+  /// A client's passport, visa or other document expires soon.
+  docExpiry('doc_expiry', Icons.event_busy_outlined),
+
   /// The morning summary: what waits today, in one line.
   digest('digest', Icons.wb_sunny_outlined);
 
@@ -1291,7 +1317,7 @@ class ReportNotification {
   final int id;
   final NotificationKind kind;
 
-  /// The student a follow-up reminder is about (when it's only one).
+  /// The student a follow-up or document reminder is about.
   final String? studentId;
   final DateTime createdAt;
   final int? reportId;
@@ -1334,6 +1360,7 @@ class ReportNotification {
             ? '$who mentioned you in a task'
             : '$who mentioned you in a comment',
       NotificationKind.followUp => 'Students to follow up',
+      NotificationKind.docExpiry => 'A client’s document expires soon',
       NotificationKind.digest => 'Your morning summary',
     };
   }

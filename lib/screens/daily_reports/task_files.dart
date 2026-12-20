@@ -9,6 +9,7 @@ import 'report_style.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../design/app_theme.dart';
 import '../../services/cloud/cloud_api.dart';
@@ -19,12 +20,14 @@ import '../../services/photo_text.dart' show photoDropSupported;
 import '../../services/risky_files.dart';
 import '../../state/app_state.dart';
 import '../../widgets/motion.dart';
+import 'drive_link_picker.dart';
 import 'file_preview.dart';
 
 /// A task's files: each with its size, who added it and when; Open hands
 /// it to the app the computer uses for that kind of file (a phone or the
-/// browser saves a copy instead). Attach adds files (10 MB each); whoever
-/// added one, or an admin, can remove it.
+/// browser saves a copy instead). Attach adds files (10 MB each); From
+/// Drive links files already in the office Google Drive (nothing is
+/// uploaded). Whoever added one, or an admin, can remove it.
 class TaskFiles extends ConsumerStatefulWidget {
   const TaskFiles({
     super.key,
@@ -70,6 +73,9 @@ class _TaskFilesState extends ConsumerState<TaskFiles> {
   DriveFolder? _driveFolder;
   String? _driveStudent;
 
+  /// Google Drive is connected: files can be linked from it.
+  bool _driveReady = false;
+
   static final _when = DateFormat('d MMM, HH:mm');
 
   @override
@@ -91,6 +97,7 @@ class _TaskFilesState extends ConsumerState<TaskFiles> {
     try {
       final status = await ref.read(driveStatusProvider.future);
       if (!status.ready || !mounted) return;
+      setState(() => _driveReady = true);
       final target = await _drive.taskFolder(widget.task.id!);
       if (!mounted) return;
       setState(() {
@@ -99,6 +106,56 @@ class _TaskFilesState extends ConsumerState<TaskFiles> {
       });
     } catch (_) {
       // Drive not set up or not reachable: files stay with the task.
+    }
+  }
+
+  /// Files already in the office Drive, linked to the task one by one;
+  /// each that couldn't be is said afterwards.
+  Future<void> _linkFromDrive() async {
+    final room = 20 - (_files?.length ?? 0);
+    setState(() => _error = null);
+    final picked = await pickDriveFiles(context, room: room);
+    if (picked == null || picked.isEmpty || !mounted) return;
+    setState(() => _busy.add('link'));
+    final problems = <String>[];
+    var added = false;
+    try {
+      for (final item in picked) {
+        try {
+          final saved = await _drive.taskLink(widget.task.id!, item.id);
+          if (!mounted) return;
+          added = true;
+          setState(() {
+            final files = [...?_files];
+            if (!files.any((x) => x.id == saved.id)) files.add(saved);
+            _files = files;
+          });
+        } catch (e) {
+          final why = describeDriveError(e);
+          problems.add(picked.length > 1 ? '${item.name}: $why' : why);
+        }
+      }
+    } finally {
+      if (added) {
+        _service.onChanged?.call();
+        widget.onChanged?.call();
+      }
+      if (mounted) {
+        setState(() {
+          _busy.remove('link');
+          _error = problems.isEmpty ? null : problems.join('\n');
+        });
+      }
+    }
+  }
+
+  /// The file where it is in Google Drive, in the browser.
+  Future<void> _openInDrive(ReportFile f) async {
+    final url = f.driveUrl;
+    if (url == null) return;
+    if (!await launchUrl(url, mode: LaunchMode.externalApplication) &&
+        mounted) {
+      setState(() => _error = 'Couldn’t open the browser for ${f.name}.');
     }
   }
 
@@ -219,10 +276,18 @@ class _TaskFilesState extends ConsumerState<TaskFiles> {
   /// Photos, PDFs and text open in a window here; anything else in the
   /// computer's own app.
   Future<void> _view(ReportFile f) async {
-    if (previewKindOf(f.name) == PreviewKind.none) return _open(f);
+    if (previewKindOf(f.openName) == PreviewKind.none) return _open(f);
     await showFilePreview(
       context,
-      file: f,
+      file: f.isGoogleFile
+          ? ReportFile(
+              id: f.id,
+              reportId: f.reportId,
+              name: f.openName,
+              size: f.size,
+              mime: 'application/pdf',
+            )
+          : f,
       load: () => _bytes(f),
       onOpen: (bytes) => _hand(f, bytes),
       onSave: (bytes) => _saveCopy(f, bytes),
@@ -230,11 +295,12 @@ class _TaskFilesState extends ConsumerState<TaskFiles> {
   }
 
   Future<void> _saveCopy(ReportFile f, Uint8List bytes) async {
-    final dot = f.name.lastIndexOf('.');
+    final name = f.openName;
+    final dot = name.lastIndexOf('.');
     await saveFileBytes(
-      dialogTitle: 'Save ${f.name}',
-      defaultName: f.name,
-      extensions: [if (dot > 0) f.name.substring(dot + 1)],
+      dialogTitle: 'Save $name',
+      defaultName: name,
+      extensions: [if (dot > 0) name.substring(dot + 1)],
       bytes: bytes,
       fromOthers: true,
     );
@@ -242,7 +308,7 @@ class _TaskFilesState extends ConsumerState<TaskFiles> {
 
   /// To the computer's app for it (or saved, where that can't be done).
   Future<void> _hand(ReportFile f, Uint8List bytes) async {
-    final opened = await launchFileBytes(name: f.name, bytes: bytes);
+    final opened = await launchFileBytes(name: f.openName, bytes: bytes);
     if (!opened) await _saveCopy(f, bytes);
   }
 
@@ -323,7 +389,12 @@ class _TaskFilesState extends ConsumerState<TaskFiles> {
     }
   }
 
-  static IconData _icon(String name) {
+  static IconData _icon(ReportFile f) {
+    if (f.mime == 'application/vnd.google-apps.spreadsheet') {
+      return Icons.table_chart_outlined;
+    }
+    if (f.isGoogleFile) return Icons.description_outlined;
+    final name = f.name;
     final ext = name.contains('.')
         ? name.substring(name.lastIndexOf('.') + 1).toLowerCase()
         : '';
@@ -379,6 +450,20 @@ class _TaskFilesState extends ConsumerState<TaskFiles> {
     final muted = theme.textTheme.bodySmall?.copyWith(color: c.textMuted);
     final files = _files;
     final adding = _busy.any((b) => b.startsWith('add:'));
+    final linking = _busy.contains('link');
+    final canAdd =
+        widget.canAttach && !_unavailable && !_offline && files != null;
+    final buttonStyle = OutlinedButton.styleFrom(
+      foregroundColor: c.text,
+      side: BorderSide(color: c.border),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(Dt.rMd),
+      ),
+    );
+    const spinner = SizedBox.square(
+      dimension: 14,
+      child: CircularProgressIndicator(strokeWidth: 2),
+    );
     return Column(
       key: const ValueKey('task-files'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -398,25 +483,25 @@ class _TaskFilesState extends ConsumerState<TaskFiles> {
                   ),
                 ),
               ),
-              if (widget.canAttach &&
-                  !_unavailable &&
-                  !_offline &&
-                  files != null)
+              if (canAdd && _driveReady) ...[
+                OutlinedButton.icon(
+                  key: const ValueKey('file-link-drive'),
+                  style: buttonStyle,
+                  onPressed: linking || adding ? null : _linkFromDrive,
+                  icon: linking
+                      ? spinner
+                      : const Icon(Icons.add_to_drive_outlined, size: 18),
+                  label: const Text('From Drive'),
+                ),
+                const SizedBox(width: 8),
+              ],
+              if (canAdd)
                 OutlinedButton.icon(
                   key: const ValueKey('file-attach'),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: Clarity.of(theme).text,
-                    side: BorderSide(color: Clarity.of(theme).border),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(Dt.rMd),
-                    ),
-                  ),
-                  onPressed: adding ? null : _attach,
+                  style: buttonStyle,
+                  onPressed: adding || linking ? null : _attach,
                   icon: adding
-                      ? const SizedBox.square(
-                          dimension: 14,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
+                      ? spinner
                       : const Icon(Icons.attach_file, size: 18),
                   label: const Text('Attach'),
                 ),
@@ -462,10 +547,13 @@ class _TaskFilesState extends ConsumerState<TaskFiles> {
           Text('No files.', style: muted)
         else if (files.isEmpty)
           Text(
-            photoDropSupported
-                ? 'No files. Attach a document, a photo or a sheet, or drop '
-                      'them here.'
-                : 'No files. Attach a document, a photo or a sheet.',
+            [
+              photoDropSupported
+                  ? 'No files. Attach a document, a photo or a sheet, or '
+                        'drop them here.'
+                  : 'No files. Attach a document, a photo or a sheet.',
+              if (_driveReady) 'Files already in Google Drive can be linked.',
+            ].join(' '),
             style: muted,
           )
         else
@@ -506,7 +594,7 @@ class _TaskFilesState extends ConsumerState<TaskFiles> {
         padding: const EdgeInsets.fromLTRB(12, 8, 4, 8),
         child: Row(
           children: [
-            Icon(_icon(f.name), size: 20, color: c.textSecondary),
+            Icon(_icon(f), size: 20, color: c.textSecondary),
             const SizedBox(width: 10),
             Expanded(
               child: Column(
@@ -522,8 +610,11 @@ class _TaskFilesState extends ConsumerState<TaskFiles> {
                   ),
                   Text(
                     [
-                      f.sizeText,
-                      if (f.inDrive) 'Google Drive',
+                      if (!f.isGoogleFile) f.sizeText,
+                      if (f.linked)
+                        'Linked from Drive'
+                      else if (f.inDrive)
+                        'Google Drive',
                       if (by.isNotEmpty) by,
                       if (f.createdAt != null) _when.format(f.createdAt!),
                     ].join(' · '),
@@ -535,7 +626,7 @@ class _TaskFilesState extends ConsumerState<TaskFiles> {
                 ],
               ),
             ),
-            if (!opening && previewKindOf(f.name) != PreviewKind.none)
+            if (!opening && previewKindOf(f.openName) != PreviewKind.none)
               IconButton(
                 key: ValueKey('file-preview-${f.id}'),
                 tooltip: 'Preview',
@@ -556,6 +647,13 @@ class _TaskFilesState extends ConsumerState<TaskFiles> {
                 tooltip: 'Open in app',
                 onPressed: () => _open(f),
                 icon: const Icon(Icons.open_in_new, size: 18),
+              ),
+            if (f.driveUrl != null)
+              IconButton(
+                key: ValueKey('file-drive-${f.id}'),
+                tooltip: 'Open in Google Drive',
+                onPressed: () => _openInDrive(f),
+                icon: const Icon(Icons.open_in_browser, size: 18),
               ),
             if (mine)
               IconButton(

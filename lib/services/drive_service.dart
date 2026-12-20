@@ -54,6 +54,7 @@ class DriveItem {
     this.size = 0,
     this.modified,
     this.path = const [],
+    this.where = '',
   });
 
   final String id;
@@ -66,6 +67,14 @@ class DriveItem {
   /// Search results: the folders it sits in, under the clients folder
   /// ("Canada", "Brian Sample").
   final List<String> path;
+
+  /// Office Drive search results: the folder it's in ("Visa forms").
+  final String where;
+
+  /// It in Google Drive, in the browser.
+  Uri get webUrl => folder
+      ? Uri.https('drive.google.com', '/drive/folders/$id')
+      : Uri.https('drive.google.com', '/file/d/$id/view');
 
   /// Docs, Sheets and Slides come as a PDF.
   bool get isGoogleDoc =>
@@ -90,7 +99,48 @@ class DriveItem {
     size: (j['size'] as num?)?.toInt() ?? 0,
     modified: DateTime.tryParse(j['modified'] as String? ?? '')?.toLocal(),
     path: [for (final p in (j['path'] as List?) ?? const []) '$p'],
+    where: j['where'] as String? ?? '',
   );
+}
+
+/// A folder of the office Drive and what's in it.
+class DriveBrowse {
+  const DriveBrowse({
+    required this.folder,
+    this.trail = const [],
+    this.files = const [],
+    this.drives = const [],
+  });
+
+  final DriveItem folder;
+
+  /// The folders from the top down to [folder] (including it).
+  final List<DriveItem> trail;
+  final List<DriveItem> files;
+
+  /// Shared drives (shown beside My Drive at the top).
+  final List<DriveItem> drives;
+
+  factory DriveBrowse.fromJson(Map<String, Object?> j) {
+    final f = (j['folder'] as Map).cast<String, Object?>();
+    return DriveBrowse(
+      folder: DriveItem(
+        id: f['id'] as String,
+        name: f['name'] as String? ?? '',
+        folder: true,
+      ),
+      trail: [
+        for (final t in (j['trail'] as List?) ?? const [])
+          DriveItem(
+            id: (t as Map)['id'] as String,
+            name: t['name'] as String? ?? '',
+            folder: true,
+          ),
+      ],
+      files: _items(j['files']),
+      drives: _items(j['drives']),
+    );
+  }
 }
 
 /// A client's folder: where it is ("Canada") and what it's called.
@@ -301,6 +351,29 @@ class DriveService {
         .cast<String, Object?>(),
   );
 
+  /// One folder of the whole office Drive (null: My Drive, with the shared
+  /// drives beside it). Inside the clients folder only your own clients'
+  /// folders show, unless you see every client.
+  Future<DriveBrowse> browse([String? folderId]) async =>
+      DriveBrowse.fromJson(await _json('browse', {'folder': ?folderId}));
+
+  /// Files and folders anywhere in the office Drive named like [query], or
+  /// the one a pasted Drive link points at.
+  Future<List<DriveItem>> findAll(String query) async =>
+      _items((await _json('drive_find', {'query': query.trim()}))['files']);
+
+  /// Links a file that's already in the office Drive to a task: nothing
+  /// is uploaded, and whoever can see the task opens it from Drive.
+  Future<ReportFile> taskLink(int reportId, String fileId) async =>
+      ReportFile.fromJson(
+        ((await _json('task_link', {
+                  'report': reportId,
+                  'file': fileId,
+                }))['file']
+                as Map)
+            .cast<String, Object?>(),
+      );
+
   Future<Uint8List> taskDownload(int fileId) =>
       _bytes('task_download', {'file': fileId});
 
@@ -378,6 +451,10 @@ String describeDriveError(Object e) {
     'blocked_file_type' =>
       'Programs and scripts (like .exe or .bat) can’t be put in Drive from '
           'here. Send a document, photo or PDF instead.',
+    'drive_not_a_file' => 'That’s a folder. Open it and choose a file.',
+    'too_many_files' =>
+      'A task holds 20 files at most. Remove one to add another.',
+    'file_name_required' => 'That file has no name in Drive.',
     'not_allowed' || 'no_access' => 'You can’t open that.',
     'needs_update' =>
       'Google Drive isn’t set up on the server yet (it needs the update).',

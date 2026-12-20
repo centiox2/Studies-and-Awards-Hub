@@ -5,16 +5,19 @@ import {
   donePage,
   driveIdFrom,
   exportAs,
+  fileIdFrom,
   folderMime,
   guessDestination,
   isDriveId,
   item,
+  linkable,
   maxUpload,
   nameMatches,
   namesUnder,
   quoted,
   words,
   riskyFileName,
+  visibleInClients,
 } from "./drive.ts";
 
 function assert(ok: boolean) {
@@ -144,4 +147,36 @@ Deno.test("program and script files are refused, documents are not", () => {
     "notes.txt", "noext", "", "archive.zip", "exe"]) {
     assertEquals([ok, riskyFileName(ok)], [ok, false]);
   }
+});
+
+Deno.test("a pasted Drive or Docs link gives the file's id", () => {
+  const id = "1AbCdEfGhIjKlMnOpQrStUv";
+  assertEquals(fileIdFrom(id), id);
+  assertEquals(fileIdFrom(`https://drive.google.com/file/d/${id}/view?usp=sharing`), id);
+  assertEquals(fileIdFrom(`https://docs.google.com/document/d/${id}/edit`), id);
+  assertEquals(fileIdFrom(`https://docs.google.com/spreadsheets/d/${id}`), id);
+  assertEquals(fileIdFrom(`https://drive.google.com/open?id=${id}`), id);
+  assertEquals(fileIdFrom(`http://drive.google.com/file/d/${id}/view`), null);
+  assertEquals(fileIdFrom(`https://drive.google.com.evil.io/file/d/${id}/view`), null);
+  assertEquals(fileIdFrom(`https://evil.io/file/d/${id}/view`), null);
+  assertEquals(fileIdFrom("not a link"), null);
+  assertEquals(fileIdFrom(42), null);
+});
+
+Deno.test("inside the clients folder only the way to your own clients shows", () => {
+  const items = [{ id: "dest-a" }, { id: "dest-b" }, { id: "client-1" }];
+  const way = new Set(["dest-a", "client-1"]);
+  assertEquals(visibleInClients(items, false, way).map((i) => i.id), ["dest-a", "client-1"]);
+  assertEquals(visibleInClients(items, true, new Set()).length, 3);
+  assertEquals(visibleInClients(items, false, new Set()), []);
+});
+
+Deno.test("only files that open here can be linked", () => {
+  assert(linkable("application/pdf"));
+  assert(linkable("image/jpeg"));
+  assert(linkable("application/vnd.google-apps.document"));
+  assert(linkable("application/vnd.google-apps.spreadsheet"));
+  assertFalse(linkable("application/vnd.google-apps.form"));
+  assertFalse(linkable("application/vnd.google-apps.folder"));
+  assertFalse(linkable("application/vnd.google-apps.shortcut"));
 });

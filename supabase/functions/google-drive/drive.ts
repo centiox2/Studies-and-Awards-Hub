@@ -183,6 +183,57 @@ export function decodeUpload(data: unknown): Uint8Array<ArrayBuffer> | null {
 }
 
 /// What a file looks like to the app.
+/// A file's id from what was pasted: a Drive or Docs link
+/// (".../file/d/<id>/view", ".../document/d/<id>/edit", "...?id=<id>")
+/// or the id itself; null otherwise.
+export function fileIdFrom(text: unknown): string | null {
+  if (typeof text !== "string") return null;
+  const t = text.trim();
+  if (isDriveId(t)) return t;
+  let u: URL;
+  try {
+    u = new URL(t);
+  } catch {
+    return null;
+  }
+  if (u.protocol !== "https:" || !/(^|\.)google\.com$/.test(u.hostname)) {
+    return null;
+  }
+  const inPath = u.pathname.match(/\/d\/([A-Za-z0-9_-]{10,200})(\/|$)/);
+  if (inPath) return inPath[1];
+  const id = u.searchParams.get("id");
+  return isDriveId(id) ? id : null;
+}
+
+/// Drive shortcuts point at another file: they're left out (the file
+/// itself is what gets linked, where it really is).
+export const shortcutMime = "application/vnd.google-apps.shortcut";
+
+/// Google's own kinds that open as a PDF here: Docs, Sheets, Slides and
+/// Drawings. Forms, Sites, maps and the like can't be (nor folders or
+/// shortcuts); any other file can.
+export function linkable(mime: string): boolean {
+  if (!mime.startsWith("application/vnd.google-apps.")) return true;
+  return [
+    "application/vnd.google-apps.document",
+    "application/vnd.google-apps.spreadsheet",
+    "application/vnd.google-apps.presentation",
+    "application/vnd.google-apps.drawing",
+  ].includes(mime);
+}
+
+/// What of a folder's contents someone who doesn't see every client is
+/// shown inside the clients folder: everything once they're inside one of
+/// their own clients' folders; before that only the folders on the way to
+/// theirs ([onTheWay]: their folders and every folder above them).
+export function visibleInClients<T extends { id: string }>(
+  items: T[],
+  insideMine: boolean,
+  onTheWay: Set<string>,
+): T[] {
+  return insideMine ? items : items.filter((i) => onTheWay.has(i.id));
+}
+
 export type Item = {
   id: string;
   name: string;

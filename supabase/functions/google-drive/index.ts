@@ -15,15 +15,19 @@ import {
   donePage,
   driveIdFrom,
   exportAs,
+  fileIdFrom,
   folderMime,
   guessDestination,
   isDriveId,
+  linkable,
   riskyFileName,
   item,
   type Item,
   nameMatches,
   namesUnder,
   quoted,
+  shortcutMime,
+  visibleInClients,
   words,
 } from "./drive.ts";
 
@@ -138,6 +142,11 @@ async function drive(
   // deno-lint-ignore no-explicit-any
 ): Promise<any> {
   const token = await accessToken(acc);
+  // Files in shared drives are reached too (it changes nothing for files
+  // in My Drive).
+  if (path.startsWith("/files") && !path.includes("/export?")) {
+    path += `${path.includes("?") ? "&" : "?"}supportsAllDrives=true`;
+  }
   const reply = await fetch(path.startsWith("http") ? path : `${api}${path}`, {
     ...init,
     headers: { ...(init.headers ?? {}), Authorization: `Bearer ${token}` },
@@ -175,6 +184,7 @@ async function children(
       fields: `nextPageToken,files(${fileFields})`,
       orderBy: "folder,name_natural",
       pageSize: "500",
+      includeItemsFromAllDrives: "true",
     });
     if (page) q.set("pageToken", page);
     const r = await drive(acc, `/files?${q}`);
@@ -410,7 +420,7 @@ async function upload(
 ): Promise<Item> {
   const start = await drive(
     acc,
-    `https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=${fileFields}`,
+    `https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&supportsAllDrives=true&fields=${fileFields}`,
     {
       method: "POST",
       headers: {
@@ -648,6 +658,293 @@ async function callback(req: Request): Promise<Response> {
 }
 
 // deno-lint-ignore no-explicit-any
+// ---- The whole office Drive, for files linked to a task ----
+
+type Node = {
+  id: string;
+  name: string;
+  mime: string;
+  parent: string | null;
+  trashed: boolean;
+};
+
+/// A file or folder's name and where it is. Kept for 10 minutes.
+const nodes = new Map<string, { node: Node; until: number }>();
+
+function keep(f: Record<string, unknown>, asked?: string): Node {
+  const n: Node = {
+    id: String(f.id),
+    name: String(f.name ?? ""),
+    mime: String(f.mimeType ?? ""),
+    parent: ((f.parents as string[] | undefined) ?? [])[0] ?? null,
+    trashed: f.trashed === true,
+  };
+  const until = Date.now() + 10 * 60_000;
+  if (nodes.size > 5000) nodes.clear();
+  nodes.set(n.id, { node: n, until });
+  if (asked && asked !== n.id) nodes.set(asked, { node: n, until });
+  return n;
+}
+
+async function node(acc: Account, id: string): Promise<Node> {
+  const kept = nodes.get(id);
+  if (kept && kept.until > Date.now()) return kept.node;
+  const f = await drive(
+    acc,
+    `/files/${encodeURIComponent(id)}?fields=id,name,mimeType,parents,trashed`,
+  );
+  return keep(f, id);
+}
+
+/// My Drive's own id (what "root" stands for).
+async function myDrive(acc: Account): Promise<string> {
+  return (await node(acc, "root")).id;
+}
+
+/// The folders from [id] up to the top of its drive, [id] first. A
+/// folder that can't be read ends it (the account can't see above it).
+/// [deep] is true when the walk ran out before reaching the top.
+async function upward(acc: Account, id: string) {
+  const ids: string[] = [];
+  let at: string | null = id;
+  for (let depth = 0; depth < 40 && at; depth++) {
+    let n: Node;
+    try {
+      n = await node(acc, at);
+    } catch (e) {
+      if (e instanceof Refusal && e.code === "drive_missing" && depth > 0) {
+        return { ids, deep: false };
+      }
+      throw e;
+    }
+    ids.push(n.id);
+    at = n.parent;
+  }
+  return { ids, deep: at !== null };
+}
+
+/// The folders from the top of the Drive (My Drive, or a shared drive
+/// with My Drive before it) down to [id].
+async function trail(acc: Account, id: string) {
+  const top = await myDrive(acc);
+  const { ids } = await upward(acc, id);
+  const out = [];
+  for (const i of ids.reverse()) {
+    const n = await node(acc, i);
+    out.push({ id: n.id, name: n.id === top ? "My Drive" : n.name });
+  }
+  if (out[0]?.id !== top) out.unshift({ id: top, name: "My Drive" });
+  return out;
+}
+
+/// Where [id] is: "outside" the clients folder, "inside" it (or it), or
+/// "unknown" (too deep to tell: treated as inside, so never opened up).
+/// With the ids from [id] up to the clients folder when inside.
+async function place(acc: Account, id: string) {
+  if (!acc.root_id) return { at: "outside" as const, ids: [] as string[] };
+  const { ids, deep } = await upward(acc, id);
+  const i = ids.indexOf(acc.root_id);
+  if (i >= 0) return { at: "inside" as const, ids: ids.slice(0, i) };
+  return { at: deep ? "unknown" as const : "outside" as const, ids };
+}
+
+/// May the person see [id]? Everyone (with Daily reports) sees the
+/// office Drive; inside the clients folder only their own clients' folders
+/// unless they see every client.
+async function mayReach(acc: Account, me: Who, id: string) {
+  if (me.sees_all) return true;
+  const p = await place(acc, id);
+  if (p.at === "outside") return true;
+  if (p.at === "unknown") return false;
+  const mine = new Set(me.folders ?? []);
+  return p.ids.some((a) => mine.has(a));
+}
+
+/// The person's clients' folders and every folder above them, up to the
+/// clients folder: what they're shown while making their way down. Walks
+/// stop at a folder already known (the destinations are shared).
+async function onTheWay(acc: Account, me: Who): Promise<Set<string>> {
+  const out = new Set<string>();
+  const root = acc.root_id;
+  const folders = (me.folders ?? []).filter(isDriveId).slice(0, 500);
+  const walk = async (f: string) => {
+    let at: string | null = f;
+    for (let depth = 0; depth < 40 && at && at !== root; depth++) {
+      if (out.has(at)) return;
+      out.add(at);
+      try {
+        at = (await node(acc, at)).parent;
+      } catch {
+        return;
+      }
+    }
+  };
+  for (let i = 0; i < folders.length; i += 16) {
+    await Promise.all(folders.slice(i, i + 16).map(walk));
+  }
+  return out;
+}
+
+async function sharedDrives(acc: Account): Promise<Item[]> {
+  const out: Item[] = [];
+  try {
+    let page: string | undefined;
+    do {
+      const q = new URLSearchParams({
+        pageSize: "100",
+        fields: "nextPageToken,drives(id,name)",
+      });
+      if (page) q.set("pageToken", page);
+      const r = await drive(acc, `/drives?${q}`);
+      for (const d of r.drives ?? []) {
+        out.push({
+          id: String(d.id),
+          name: String(d.name ?? ""),
+          mime: folderMime,
+          folder: true,
+          size: 0,
+          modified: null,
+        });
+      }
+      page = r.nextPageToken;
+    } while (page && out.length < 500);
+  } catch (e) {
+    if (e instanceof Refusal && e.code === "drive_reconnect") throw e;
+  }
+  return out;
+}
+
+/// One folder of the office Drive ("root": My Drive, with the shared
+/// drives beside it).
+async function browse(acc: Account, me: Who, folder: unknown) {
+  const at = folder == null ? "root" : folder;
+  if (at !== "root" && !isDriveId(at)) throw new Refusal("bad_request");
+  const here = await node(acc, at);
+  if (here.mime !== folderMime || here.trashed) throw new Refusal("bad_request");
+  const top = here.id === (await myDrive(acc));
+  let files = (await children(acc, here.id))
+    .filter((f) => f.mime !== shortcutMime);
+  if (!me.sees_all && !top) {
+    const p = await place(acc, here.id);
+    if (p.at === "unknown") throw new Refusal("no_access", 403);
+    if (p.at === "inside") {
+      const mine = new Set(me.folders ?? []);
+      const inside = p.ids.some((a) => mine.has(a));
+      const way = inside ? new Set<string>() : await onTheWay(acc, me);
+      // Not theirs and not on the way to theirs: nothing to show.
+      if (!inside && here.id !== acc.root_id && !way.has(here.id)) {
+        throw new Refusal("no_access", 403);
+      }
+      files = visibleInClients(files, inside, way);
+    }
+  }
+  return {
+    folder: { id: here.id, name: top ? "My Drive" : here.name },
+    trail: await trail(acc, here.id),
+    files,
+    drives: top ? await sharedDrives(acc) : [],
+  };
+}
+
+/// A Drive link without "https://" ("drive.google.com/file/d/…").
+function asLink(typed: string): string | null {
+  if (/^https:\/\//i.test(typed)) return typed;
+  if (/^(drive|docs)\.google\.com\//i.test(typed)) return `https://${typed}`;
+  return null;
+}
+
+/// Files (and folders) in the office Drive named like [text], or the one
+/// a pasted Drive link points at; each with the folder it's in.
+async function findAll(acc: Account, me: Who, raw: unknown) {
+  const typed = typeof raw === "string" ? raw.trim() : "";
+  let found: Record<string, unknown>[] = [];
+  const link = asLink(typed);
+  if (link) {
+    const id = fileIdFrom(link) ?? driveIdFrom(link);
+    if (!id) return [];
+    try {
+      const f = await drive(
+        acc,
+        `/files/${encodeURIComponent(id)}?fields=${fileFields}`,
+      );
+      if (!f.trashed) found = [f];
+    } catch (e) {
+      if (e instanceof Refusal && e.code === "drive_missing") return [];
+      throw e;
+    }
+  } else {
+    const text = cleanName(typed).slice(0, 80);
+    if (text.length < 2) return [];
+    const q = new URLSearchParams({
+      q: `name contains ${quoted(text)} and trashed = false` +
+        ` and mimeType != ${quoted(shortcutMime)}`,
+      fields: `files(${fileFields})`,
+      orderBy: "modifiedTime desc",
+      pageSize: "100",
+      corpora: "allDrives",
+      includeItemsFromAllDrives: "true",
+    });
+    found = (await drive(acc, `/files?${q}`)).files ?? [];
+  }
+  // What came back already says where each one is.
+  for (const f of found) keep(f);
+  const out: (Item & { where: string })[] = [];
+  for (let i = 0; i < found.length && out.length < 30; i += 10) {
+    const batch = await Promise.all(found.slice(i, i + 10).map(async (f) => {
+      try {
+        const it = item(f);
+        if (it.mime === shortcutMime || !(await mayReach(acc, me, it.id))) {
+          return null;
+        }
+        const parent = ((f.parents as string[] | undefined) ?? [])[0];
+        const where = parent
+          ? await node(acc, parent).then((p) => p.name, () => "")
+          : "";
+        return { ...it, where };
+      } catch {
+        // One that can't be read is left out, not the whole search.
+        return null;
+      }
+    }));
+    for (const f of batch) if (f && out.length < 30) out.push(f);
+  }
+  return out;
+}
+
+/// Links a Drive file to a task: nothing is uploaded; whoever can see the
+/// task opens it from Drive.
+async function linkToTask(
+  acc: Account,
+  me: Who,
+  token: string,
+  report: unknown,
+  file: unknown,
+) {
+  if (typeof report !== "number") throw new Refusal("bad_request");
+  const id = fileIdFrom(file);
+  if (!id) throw new Refusal("bad_request");
+  const f = await drive(
+    acc,
+    `/files/${encodeURIComponent(id)}?fields=id,name,mimeType,size,trashed`,
+  );
+  if (f.trashed) throw new Refusal("drive_missing", 404);
+  if (!linkable(String(f.mimeType ?? ""))) throw new Refusal("drive_not_a_file");
+  if (!(await mayReach(acc, me, String(f.id)))) {
+    throw new Refusal("no_access", 403);
+  }
+  const name = cleanName(f.name);
+  if (!name) throw new Refusal("file_name_required");
+  requireSafeName(name);
+  return await rpc("drive_task_file_link", {
+    p_token: token,
+    p_report: report,
+    p_name: name,
+    p_mime: String(f.mimeType ?? ""),
+    p_size: Number(f.size ?? 0) || 0,
+    p_drive_id: String(f.id),
+  });
+}
+
 async function handle(body: any): Promise<Response> {
   const token = typeof body?.token === "string" ? body.token : "";
   if (!token) throw new Refusal("not_signed_in", 401);
@@ -691,6 +988,7 @@ async function handle(body: any): Promise<Response> {
       }
       cached = null;
       placed.clear();
+      nodes.clear();
       await rpc("drive_account_save", {
         p: { refresh_token: null, email: null, root_id: null, root_name: null },
       });
@@ -931,6 +1229,20 @@ async function handle(body: any): Promise<Response> {
       });
       return json({ file: saved, folder: target.folder });
     }
+
+    case "browse":
+      if (!me.reports) throw new Refusal("no_access", 403);
+      return json(await browse(acc, me, body.folder));
+
+    case "drive_find":
+      if (!me.reports) throw new Refusal("no_access", 403);
+      return json({ files: await findAll(acc, me, body.query) });
+
+    case "task_link":
+      if (!me.reports) throw new Refusal("no_access", 403);
+      return json({
+        file: await linkToTask(acc, me, token, body.report, body.file),
+      });
 
     case "task_download": {
       if (typeof body.file !== "number") throw new Refusal("bad_request");
