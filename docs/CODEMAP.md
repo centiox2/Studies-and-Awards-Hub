@@ -190,6 +190,7 @@ Reading and writing the device database.
 | [checklist.dart](../lib/screens/daily_reports/checklist.dart) | A task's checklist: a progress line, each item with its box (tap the text to change it, drag the handle to move it, × to remove it), and a field to add the next. Every change goes to [onChanged] at once. | ChecklistEditor, showMatchWordsDialog() |
 | [checklist_links.dart](../lib/screens/daily_reports/checklist_links.dart) | What a checklist needs to link students and payments to its steps. | ChecklistLinks, checklistLinks() |
 | [daily_reports_screen.dart](../lib/screens/daily_reports/daily_reports_screen.dart) | Daily reports, as tasks on boards. - My board: add work; your tasks in To do, In review and Approved. Drag a card onto In review to send it (or Wrap up my day), back to take it back. | DailyReportsScreen |
+| [drive_link_picker.dart](../lib/screens/daily_reports/drive_link_picker.dart) | Search the office Drive (or paste a Drive link), or go through its folders; tick files and link them. | pickDriveFiles(), DriveLinkPicker |
 | [file_preview.dart](../lib/screens/daily_reports/file_preview.dart) | What a file can be looked at as, inside the app. | PreviewKind, previewKindOf(), showFilePreview() |
 | [insights.dart](../lib/screens/daily_reports/insights.dart) | Insights: how reporting went over a week or a month: the figures, who reported each day, and how each department kept to the deadline. | InsightPeriod, ReportInsights |
 | [lines_formatter.dart](../lib/screens/daily_reports/lines_formatter.dart) | Enter (a newline typed) adds; a pasted list of lines adds one item per line. The line never keeps a newline itself. | LinesFormatter |
@@ -224,7 +225,7 @@ Reading and writing the device database.
 
 | File | What it is | Declares |
 | --- | --- | --- |
-| [drive_files.dart](../lib/screens/drive/drive_files.dart) | A client's Files, from their folder in the office Google Drive: open, go into folders, and upload. With no folder linked yet: the folders named like them to pick from, or one made in a destination. | driveIcon(), openDriveFile(), DriveRow, DriveList, StudentDriveFiles, showDriveSearch() |
+| [drive_files.dart](../lib/screens/drive/drive_files.dart) | A client's Files, from their folder in the office Google Drive: open, go into folders, and upload. With no folder linked yet: the folders named like them to pick from, or one made in a destination. | driveIcon(), openDriveFile(), DriveRow, DriveList, StudentDriveFiles, SendState, DriveSending, showDriveSearch() |
 
 ### `lib/screens/history/`
 
@@ -275,6 +276,8 @@ Reading and writing the device database.
 | --- | --- | --- |
 | [payment_links.dart](../lib/screens/revenue/payment_links.dart) | The tasks a payment is linked to, as small chips (tap one to open it). | paymentLinksProvider, openLinkedTask(), paymentLabel(), LinkedTaskChips, showLinkTaskDialog(), TaskPaymentsField, pickPayment() |
 | [pipeline_forecast.dart](../lib/screens/revenue/pipeline_forecast.dart) | What the open applications should bring in: each one's chance of a COE (from how earlier applications ended), when (from how long it took them), and the money a COE has brought in over the last year. | ForecastStage, PipelineForecast, pipelineForecast(), PipelineForecastPanel |
+| [receipt_preview.dart](../lib/screens/revenue/receipt_preview.dart) | The receipt for [entry] (or a [sample]): the page on the left, who it's from, the paper and the buttons on the right (below on phones). | showPaymentReceipt(), showSampleReceipt(), receiptsAvailable(), ReceiptOutput, receiptOutputProvider, receiptAssetsProvider, ReceiptPreview |
+| [receipt_settings.dart](../lib/screens/revenue/receipt_settings.dart) | Settings › Business › Receipts: the name, address and contacts printed at the top of every receipt, the tax PIN, the closing line, the logo and the paper. Saved with one button, like the rest of Business. | ReceiptDetailsSection |
 | [revenue_all.dart](../lib/screens/revenue/revenue_all.dart) | Every transaction, a month at a time (newest first, grouped by day), or everything matching a search on any date. Tap one to change its amount, date, time, purpose or note; older payments are fixed here. | AllRevenue, showRevenueDuplicates() |
 | [revenue_download.dart](../lib/screens/revenue/revenue_download.dart) | Download a period's payments: Excel (to work with) or PDF (to print or send to the accountant). | RevenueDownloadButton |
 | [revenue_insights.dart](../lib/screens/revenue/revenue_insights.dart) | Everything worked out for one period, from one read of the data. | InsightsPeriod, RevenueInsightsData, revenueInsightsProvider, RevenueInsights, on, MoneyBar, MoneyBars |
@@ -314,7 +317,9 @@ Reading and writing the device database.
 
 | File | What it is | Declares |
 | --- | --- | --- |
+| [client_timeline.dart](../lib/screens/students/client_timeline.dart) | A client's timeline: notes, steps, tasks, payments, Drive files, application changes and documents, newest first and by month; what's still to come above. Tapping a line opens what it's about. | TimelineKind, TimelineEntry, datedNotes(), byMonth(), ClientTimeline |
 | [steps_chart.dart](../lib/screens/students/steps_chart.dart) | Steps reached by month or quarter, split by step or by who looks after the students. Tap a bar for its numbers. | StepsPeriod, StepsSplit, StepsBucket, stepsBuckets(), stepsCounts(), StudentStepsChart |
+| [student_documents_section.dart](../lib/screens/students/student_documents_section.dart) | "Documents & expiry" on a client's record: their passport, visa, offer letter, COE (or others) and when each expires. Their contact person is reminded 30, 14 and 7 days before, and on the day. | expiryTone(), StudentDocumentsSection, showStudentDocumentEditor() |
 | [student_edit.dart](../lib/screens/students/student_edit.dart) | A value that can be changed: the tag with a small pencil, as one button. Plain tag when it can't be changed. | pickStudentChoice(), EditableTag, StepPick, StepDay, StepCleared, pickStepDay(), StudentTimeline, StudentNoteComposer |
 | [students_quick_view.dart](../lib/screens/students/students_quick_view.dart) | The Student tracker at a glance, for whoever follows up: who needs a call (no note for a month), the latest updates (dated notes and steps, with View all), the steps reached this week and this month (from the tracker's d… | StudentsQuickView |
 | [students_screen.dart](../lib/screens/students/students_screen.dart) | Student tracker: the students in Airtable's STUDENT TRACKER, laid out like Applications: My students / All students, four counts that filter the list, the filters, then the students (grouped by status). | StudentsScreen, showStudentDetails() |
@@ -331,6 +336,13 @@ Reading and writing the device database.
 | [todo_row.dart](../lib/screens/todo/todo_row.dart) | One to-do on the page. | todoDueLabel(), TodoAction, TodoRow |
 | [todo_screen.dart](../lib/screens/todo/todo_screen.dart) | The to-do page: your own list (the same on all your devices when signed in) and your department's shared list. Items go to Daily reports only when you send them. | TodoScreen |
 | [todo_send.dart](../lib/screens/todo/todo_send.dart) | Whether this person can send to-dos to Daily reports (signed in, with the Daily reports page). | canSendTodos(), sentLabel(), openSentTask(), showSendTodos() |
+
+### `lib/screens/visa_board/`
+
+| File | What it is | Declares |
+| --- | --- | --- |
+| [visa_board.dart](../lib/screens/visa_board/visa_board.dart) | The Team header's way in. | showVisaBoard(), VisaBoardButton, VisaBoard |
+| [visa_board_data.dart](../lib/screens/visa_board/visa_board_data.dart) | One open visa task on the board: its checklist steps, how many are ticked and which are still to do. | VisaBoardItem, VisaSort, VisaBoardView, arrangeVisaBoard(), visaBoardProvider, loadVisaTasks() |
 
 ### `lib/screens/weekly_tracker/`
 
@@ -370,7 +382,7 @@ Work that isn't UI: online calls, sync, notifications, logs, exports.
 | [desktop_toast_io.dart](../lib/services/desktop_toast_io.dart) | Windows: notifications in the corner of the screen (and the Action Centre). Null elsewhere, or when Windows refuses them. |  |
 | [desktop_toast_stub.dart](../lib/services/desktop_toast_stub.dart) | Browsers: no desktop notifications. |  |
 | [diagnostic_trail.dart](../lib/services/diagnostic_trail.dart) | What someone did just before a problem, kept in the diagnostic log: | DiagnosticTrail, DiagnosticRouteObserver |
-| [drive_service.dart](../lib/services/drive_service.dart) | The office Google Drive, through the google-drive server function. The server holds Google's keys and checks each person's sign-in. | DriveStatus, DriveItem, DriveFolder, StudentDrive, DriveService, VisaFolder, driveProvider, driveStatusProvider, describeDriveError() |
+| [drive_service.dart](../lib/services/drive_service.dart) | The office Google Drive, through the google-drive server function. The server holds Google's keys and checks each person's sign-in. | DriveStatus, DriveItem, DriveBrowse, DriveFolder, StudentDrive, DriveService, VisaFolder, driveProvider, driveStatusProvider, describeDriveError() |
 | [edit_queue.dart](../lib/services/edit_queue.dart) | A small change made while offline, kept on this device and sent when the connection is back. Bigger things (a whole task) have their own queue ([reportOutboxProvider]); | EditArea, QueuedEdit, editsSentProvider, EditsSentNotifier, editQueueProvider, EditQueueNotifier, EditWaiting, withQueuedEdits() |
 | [error_reporter.dart](../lib/services/error_reporter.dart) | Catches unexpected errors anywhere in the app and sends them online (Settings › Problems), so they're seen before anyone has to report them. The same error isn't sent twice in a session, and at most 20 a session. | ErrorReporter |
 | [excel_import.dart](../lib/services/excel_import.dart) | Thrown when the file can't be read as a workbook at all. | ImportEntry, ImportDay, ExcelImport, ExcelImportException, parseExcelImport(), ImportTarget, MatchStaff, AddFormerStaff, SkipName, suggestTarget(), ImportOutcome, applyExcelImport() |
@@ -410,6 +422,7 @@ Work that isn't UI: online calls, sync, notifications, logs, exports.
 | [spell_check.dart](../lib/services/spell_check.dart) | Spelling in the app's writing fields (task titles and details, comments, notes): misspelled words get a red wavy underline, and a right-click (or long press) on one offers corrections. Windows: | AppSpellCheck, WindowsSpellCheckService, spellCheckMenu() |
 | [spreadsheet_text.dart](../lib/services/spreadsheet_text.dart) |  | spreadsheetText() |
 | [statistics_service.dart](../lib/services/statistics_service.dart) | Facade over the repositories for all statistics. Every number is derived from the underlying client-count rows at call time — the app never stores calculated totals as a source of truth. | StatisticsService |
+| [student_documents.dart](../lib/services/student_documents.dart) | A client's documents and tasks, read online as the signed-in person. The online database checks they may see the client. | DocKind, ExpiryLevel, StudentDocument, ClientTask, StudentDocumentsService, studentDocumentsProvider, expiringDocumentsProvider, ExpiringDocuments, documentsByClient(), describeDocumentError() |
 | [student_history.dart](../lib/services/student_history.dart) | How many students were at each stage on one day, as recorded by the server each time it reads Student tracker from Airtable. Airtable keeps only the current status, so the history starts when recording began. | StudentStageDay, studentStageHistoryProvider, stageHistoryPoints() |
 | [students_checks.dart](../lib/services/students_checks.dart) | One contact person's students, by stage. | StudentWorkload, studentWorkload(), StudentIssueKind, StudentIssue, looksAlike(), studentDataIssues() |
 | [students_export.dart](../lib/services/students_export.dart) | The columns a student list is exported with: the basics, then every other column the signed-in person may see of at least one of them. | studentExportColumns(), studentsToExcel() |
@@ -431,6 +444,15 @@ The connection to Supabase and the sync engine.
 | [connection_error.dart](../lib/services/cloud/connection_error.dart) | Whether [e] means "couldn't reach the server" (no internet, timed out, connection dropped) rather than a fault worth showing. Read by type name and message so it works the same on every platform, web included. | isConnectionError() |
 | [supabase_cloud_api.dart](../lib/services/cloud/supabase_cloud_api.dart) | [CloudApi] on Supabase: database functions for reading, pushing and the admin password, and Realtime for live changes. | SupabaseCloudApi |
 | [sync_engine.dart](../lib/services/cloud/sync_engine.dart) | Keeps the local database and the online one in step. The local database stays the one the screens read (instant, and it works offline). This class: | SyncEngine, HeldBackChange |
+
+### `lib/services/receipts/`
+
+| File | What it is | Declares |
+| --- | --- | --- |
+| [amount_words.dart](../lib/services/receipts/amount_words.dart) | A whole number in words, Title Case ("Two Thousand and Five" is written "Two Thousand Five", as on cheques and receipts). | numberInWords(), CurrencyNames, currencyNames(), amountInWords() |
+| [receipt_details.dart](../lib/services/receipts/receipt_details.dart) | What every receipt carries: the business's name and contacts, its tax PIN, a closing line, whether the logo shows and the paper size. Set in Settings › Business › Receipts; | ReceiptPaper, ReceiptDetails, ReceiptDetailsStore, receiptDetailsProvider, saveReceiptDetails() |
+| [receipt_numbers.dart](../lib/services/receipts/receipt_numbers.dart) | Hands out receipt numbers. They come from the online database, so the same payment gets the same number on every device and two receipts never share one; a number fetched once is kept for the rest of the session. | IssuedReceipt, receiptLabel(), ReceiptNumbers, ReceiptRefused, receiptNumbersProvider |
+| [receipt_pdf.dart](../lib/services/receipts/receipt_pdf.dart) | Everything printed on one receipt. | ReceiptData, ReceiptAssets, printableOnReceipt(), receiptFormat(), receiptToPdf() |
 
 ### `lib/state/`
 
@@ -542,6 +564,7 @@ first (`p_token`) and checks access with `private.` helpers.
 | `drive_student` | [20270102100000_security_sweep.sql](../supabase/migrations/20270102100000_security_sweep.sql) |  |  |
 | `drive_student_link` | [20270102100000_security_sweep.sql](../supabase/migrations/20270102100000_security_sweep.sql) |  |  |
 | `drive_task_file_add` | [20270102100000_security_sweep.sql](../supabase/migrations/20270102100000_security_sweep.sql) |  |  |
+| `drive_task_file_link` | [20270105090000_drive_task_links.sql](../supabase/migrations/20270105090000_drive_task_links.sql) |  |  |
 | `drive_task_students` | [20270102100000_security_sweep.sql](../supabase/migrations/20270102100000_security_sweep.sql) |  |  |
 | `drive_visa_allowed` | [20270104090000_review_server_fixes.sql](../supabase/migrations/20270104090000_review_server_fixes.sql) |  |  |
 | `drive_visa_apply` | [20270101090000_visa_tasks.sql](../supabase/migrations/20270101090000_visa_tasks.sql) |  |  |
@@ -559,10 +582,11 @@ first (`p_token`) and checks access with `private.` helpers.
 | `profile_login` | [20261121090000_review2_auth.sql](../supabase/migrations/20261121090000_review2_auth.sql) |  | [supabase_cloud_api.dart](../lib/services/cloud/supabase_cloud_api.dart) |
 | `profile_status` | [20261104090000_profiles.sql](../supabase/migrations/20261104090000_profiles.sql) |  | [supabase_cloud_api.dart](../lib/services/cloud/supabase_cloud_api.dart) |
 | `profile_versions` | [20261104110000_profile_versions.sql](../supabase/migrations/20261104110000_profile_versions.sql) |  | [supabase_cloud_api.dart](../lib/services/cloud/supabase_cloud_api.dart) |
-| `push_claim` | [20261225090000_notification_settings.sql](../supabase/migrations/20261225090000_notification_settings.sql) |  |  |
+| `push_claim` | [20270105100000_client_timeline_expiry.sql](../supabase/migrations/20270105100000_client_timeline_expiry.sql) |  |  |
 | `push_register` | [20261214090000_push_devices.sql](../supabase/migrations/20261214090000_push_devices.sql) |  | [desktop_alerts.dart](../lib/services/desktop_alerts.dart) |
 | `push_report` | [20261214090000_push_devices.sql](../supabase/migrations/20261214090000_push_devices.sql) |  |  |
 | `push_unregister` | [20261214090000_push_devices.sql](../supabase/migrations/20261214090000_push_devices.sql) |  | [desktop_alerts.dart](../lib/services/desktop_alerts.dart) |
+| `receipt_issue` | [20270105110000_visa_board_receipts.sql](../supabase/migrations/20270105110000_visa_board_receipts.sql) |  | [receipt_numbers.dart](../lib/services/receipts/receipt_numbers.dart) |
 | `report_ask_take_back` | [20261230090000_tasks_reviewers_takeback.sql](../supabase/migrations/20261230090000_tasks_reviewers_takeback.sql) |  | [daily_reports_service.dart](../lib/services/daily_reports_service.dart) |
 | `report_ask_time` | [20261223090000_daily_reports_roles.sql](../supabase/migrations/20261223090000_daily_reports_roles.sql) |  | [daily_reports_service.dart](../lib/services/daily_reports_service.dart) |
 | `report_badge` | [20261115090000_daily_tasks.sql](../supabase/migrations/20261115090000_daily_tasks.sql) |  | [app_diagnostic_log.dart](../lib/services/app_diagnostic_log.dart), [daily_reports_service.dart](../lib/services/daily_reports_service.dart) |
@@ -597,9 +621,14 @@ first (`p_token`) and checks access with `private.` helpers.
 | `report_withdraw` | [20261223090000_daily_reports_roles.sql](../supabase/migrations/20261223090000_daily_reports_roles.sql) | [20261230090000_tasks_reviewers_takeback.sql](../supabase/migrations/20261230090000_tasks_reviewers_takeback.sql) | [daily_reports_service.dart](../lib/services/daily_reports_service.dart) |
 | `reports_meta` | [20261223090000_daily_reports_roles.sql](../supabase/migrations/20261223090000_daily_reports_roles.sql) | [20261226090000_daily_reports_fixes.sql](../supabase/migrations/20261226090000_daily_reports_fixes.sql) | [daily_reports_service.dart](../lib/services/daily_reports_service.dart) |
 | `revenue_task_links` | [20261231110000_staff_transactions_links.sql](../supabase/migrations/20261231110000_staff_transactions_links.sql) |  | [daily_reports_service.dart](../lib/services/daily_reports_service.dart) |
+| `student_document_delete` | [20270105100000_client_timeline_expiry.sql](../supabase/migrations/20270105100000_client_timeline_expiry.sql) |  | [student_documents.dart](../lib/services/student_documents.dart) |
+| `student_document_save` | [20270105100000_client_timeline_expiry.sql](../supabase/migrations/20270105100000_client_timeline_expiry.sql) |  | [student_documents.dart](../lib/services/student_documents.dart) |
+| `student_documents` | [20270105100000_client_timeline_expiry.sql](../supabase/migrations/20270105100000_client_timeline_expiry.sql) |  | [student_documents.dart](../lib/services/student_documents.dart) |
 | `student_link_set` | [20261220090000_students_write_back.sql](../supabase/migrations/20261220090000_students_write_back.sql) |  | [students_service.dart](../lib/services/students_service.dart) |
 | `student_links` | [20261220090000_students_write_back.sql](../supabase/migrations/20261220090000_students_write_back.sql) |  | [students_service.dart](../lib/services/students_service.dart) |
+| `student_tasks` | [20270105100000_client_timeline_expiry.sql](../supabase/migrations/20270105100000_client_timeline_expiry.sql) |  | [student_documents.dart](../lib/services/student_documents.dart) |
 | `students_access` | [20261206210000_student_tracker_derived.sql](../supabase/migrations/20261206210000_student_tracker_derived.sql) |  | [students_service.dart](../lib/services/students_service.dart) |
+| `students_expiring` | [20270105100000_client_timeline_expiry.sql](../supabase/migrations/20270105100000_client_timeline_expiry.sql) |  | [student_documents.dart](../lib/services/student_documents.dart) |
 | `students_list` | [20261206150000_student_tracker.sql](../supabase/migrations/20261206150000_student_tracker.sql) |  |  |
 | `students_notes` | [20261206210000_student_tracker_derived.sql](../supabase/migrations/20261206210000_student_tracker_derived.sql) |  | [students_service.dart](../lib/services/students_service.dart) |
 | `students_read` | [20261220090000_students_write_back.sql](../supabase/migrations/20261220090000_students_write_back.sql) |  | [students_service.dart](../lib/services/students_service.dart) |
@@ -631,6 +660,7 @@ first (`p_token`) and checks access with `private.` helpers.
 | `user_setup` | [20261109090000_user_accounts.sql](../supabase/migrations/20261109090000_user_accounts.sql) |  | [supabase_cloud_api.dart](../lib/services/cloud/supabase_cloud_api.dart) |
 | `user_sign_out_sessions` | [20261121090000_review2_auth.sql](../supabase/migrations/20261121090000_review2_auth.sql) |  | [account_services.dart](../lib/services/account_services.dart) |
 | `users_status` | [20261109090000_user_accounts.sql](../supabase/migrations/20261109090000_user_accounts.sql) |  | [app_diagnostic_log.dart](../lib/services/app_diagnostic_log.dart), [supabase_cloud_api.dart](../lib/services/cloud/supabase_cloud_api.dart) |
+| `visa_board` | [20270105110000_visa_board_receipts.sql](../supabase/migrations/20270105110000_visa_board_receipts.sql) |  | [visa_board_data.dart](../lib/screens/visa_board/visa_board_data.dart) |
 | `visa_list_delete` | [20270101090000_visa_tasks.sql](../supabase/migrations/20270101090000_visa_tasks.sql) |  | [daily_reports_service.dart](../lib/services/daily_reports_service.dart) |
 | `visa_list_save` | [20270101090000_visa_tasks.sql](../supabase/migrations/20270101090000_visa_tasks.sql) |  | [daily_reports_service.dart](../lib/services/daily_reports_service.dart) |
 | `visa_lists` | [20270101090000_visa_tasks.sql](../supabase/migrations/20270101090000_visa_tasks.sql) |  | [daily_reports_service.dart](../lib/services/daily_reports_service.dart) |
@@ -718,15 +748,15 @@ first (`p_token`) and checks access with `private.` helpers.
 | `next_repeat` | [20261207150000_repeat_and_mentions.sql](../supabase/migrations/20261207150000_repeat_and_mentions.sql) |  |
 | `note_actor` | [20261112090000_sessions_audit_errors.sql](../supabase/migrations/20261112090000_sessions_audit_errors.sql) |  |
 | `notify` | [20261211090000_sign_ins_notify_prefs_sync_health.sql](../supabase/migrations/20261211090000_sign_ins_notify_prefs_sync_health.sql) |  |
-| `notify_kinds` | [20261225090000_notification_settings.sql](../supabase/migrations/20261225090000_notification_settings.sql) |  |
+| `notify_kinds` | [20270105100000_client_timeline_expiry.sql](../supabase/migrations/20270105100000_client_timeline_expiry.sql) |  |
 | `notify_review` | [20261230090000_tasks_reviewers_takeback.sql](../supabase/migrations/20261230090000_tasks_reviewers_takeback.sql) |  |
 | `notify_step_mentions` | [20261230090000_tasks_reviewers_takeback.sql](../supabase/migrations/20261230090000_tasks_reviewers_takeback.sql) |  |
 | `off_today` | [20261215090000_daily_reports_rules.sql](../supabase/migrations/20261215090000_daily_reports_rules.sql) |  |
 | `patch_function` | [20261226090000_daily_reports_fixes.sql](../supabase/migrations/20261226090000_daily_reports_fixes.sql) |  |
-| `push_wake` | [20261225090000_notification_settings.sql](../supabase/migrations/20261225090000_notification_settings.sql) |  |
+| `push_wake` | [20270105100000_client_timeline_expiry.sql](../supabase/migrations/20270105100000_client_timeline_expiry.sql) |  |
 | `remap` | [20261120090000_review_fixes.sql](../supabase/migrations/20261120090000_review_fixes.sql) |  |
 | `report_deadline` | [20261223090000_daily_reports_roles.sql](../supabase/migrations/20261223090000_daily_reports_roles.sql) |  |
-| `report_file_json` | [20261231130000_google_drive.sql](../supabase/migrations/20261231130000_google_drive.sql) |  |
+| `report_file_json` | [20270105090000_drive_task_links.sql](../supabase/migrations/20270105090000_drive_task_links.sql) |  |
 | `report_json` | [20261231110000_staff_transactions_links.sql](../supabase/migrations/20261231110000_staff_transactions_links.sql) |  |
 | `report_scope` | [20261109120000_daily_reports.sql](../supabase/migrations/20261109120000_daily_reports.sql) |  |
 | `risky_file_name` | [20270104090000_review_server_fixes.sql](../supabase/migrations/20270104090000_review_server_fixes.sql) |  |
@@ -741,6 +771,11 @@ first (`p_token`) and checks access with `private.` helpers.
 | `student_col` | [20261206150000_student_tracker.sql](../supabase/migrations/20261206150000_student_tracker.sql) |  |
 | `student_contact_name` | [20261206150000_student_tracker.sql](../supabase/migrations/20261206150000_student_tracker.sql) |  |
 | `student_contact_user` | [20270104090000_review_server_fixes.sql](../supabase/migrations/20270104090000_review_server_fixes.sql) |  |
+| `student_document_name` | [20270105100000_client_timeline_expiry.sql](../supabase/migrations/20270105100000_client_timeline_expiry.sql) |  |
+| `student_document_recipients` | [20270105100000_client_timeline_expiry.sql](../supabase/migrations/20270105100000_client_timeline_expiry.sql) |  |
+| `student_documents_alert_run` | [20270105100000_client_timeline_expiry.sql](../supabase/migrations/20270105100000_client_timeline_expiry.sql) |  |
+| `student_documents_caller` | [20270105100000_client_timeline_expiry.sql](../supabase/migrations/20270105100000_client_timeline_expiry.sql) |  |
+| `student_documents_json` | [20270105100000_client_timeline_expiry.sql](../supabase/migrations/20270105100000_client_timeline_expiry.sql) |  |
 | `student_latest_note` | [20261206200000_student_tracker_fast.sql](../supabase/migrations/20261206200000_student_tracker_fast.sql) |  |
 | `student_note_day` | [20261220090000_students_write_back.sql](../supabase/migrations/20261220090000_students_write_back.sql) |  |
 | `student_stage` | [20261210090000_student_stage_history.sql](../supabase/migrations/20261210090000_student_stage_history.sql) |  |
@@ -804,13 +839,17 @@ first (`p_token`) and checks access with `private.` helpers.
 | `private.news_digests` | [20261202090000_news_ai.sql](../supabase/migrations/20261202090000_news_ai.sql) |
 | `private.news_runs` | [20261130090000_news_centre.sql](../supabase/migrations/20261130090000_news_centre.sql) |
 | `private.news_sources` | [20261130090000_news_centre.sql](../supabase/migrations/20261130090000_news_centre.sql) |
+| `private.payment_receipts` | [20270105110000_visa_board_receipts.sql](../supabase/migrations/20270105110000_visa_board_receipts.sql) |
 | `private.profile_secret` | [schema.sql](../supabase/schema.sql) |
 | `private.push_config` | [20261214090000_push_devices.sql](../supabase/migrations/20261214090000_push_devices.sql) |
 | `private.push_devices` | [20261214090000_push_devices.sql](../supabase/migrations/20261214090000_push_devices.sql) |
+| `private.receipt_counter` | [20270105110000_visa_board_receipts.sql](../supabase/migrations/20270105110000_visa_board_receipts.sql) |
 | `private.sign_in_log` | [20261211090000_sign_ins_notify_prefs_sync_health.sql](../supabase/migrations/20261211090000_sign_ins_notify_prefs_sync_health.sql) |
 | `private.student_app_links` | [20261220090000_students_write_back.sql](../supabase/migrations/20261220090000_students_write_back.sql) |
 | `private.student_config` | [20261206150000_student_tracker.sql](../supabase/migrations/20261206150000_student_tracker.sql) |
 | `private.student_contacts` | [20261206150000_student_tracker.sql](../supabase/migrations/20261206150000_student_tracker.sql) |
+| `private.student_document_alerts` | [20270105100000_client_timeline_expiry.sql](../supabase/migrations/20270105100000_client_timeline_expiry.sql) |
+| `private.student_documents` | [20270105100000_client_timeline_expiry.sql](../supabase/migrations/20270105100000_client_timeline_expiry.sql) |
 | `private.student_follow_ups` | [20261220090000_students_write_back.sql](../supabase/migrations/20261220090000_students_write_back.sql) |
 | `private.student_stage_days` | [20261210090000_student_stage_history.sql](../supabase/migrations/20261210090000_student_stage_history.sql) |
 | `private.student_state` | [20261206150000_student_tracker.sql](../supabase/migrations/20261206150000_student_tracker.sql) |
@@ -936,6 +975,9 @@ first (`p_token`) and checks access with `private.` helpers.
 - [20270103090000_sync_read_changed.sql](../supabase/migrations/20270103090000_sync_read_changed.sql): Downloads only what changed. Until now every change anywhere made every device download the whole workspace again (about 1.8 MB, most of it the applications' history) and rewrite all of it.
 - [20270103091000_news_collector_daytime.sql](../supabase/migrations/20270103091000_news_collector_daytime.sql): News is collected from 07:17 to 23:17 Nairobi time (04:17–20:17 UTC) instead of round the clock:
 - [20270104090000_review_server_fixes.sql](../supabase/migrations/20270104090000_review_server_fixes.sql): Whole-app code review (2026-12-16), the server's part: * Sign-in lockout per account AND address:
+- [20270105090000_drive_task_links.sql](../supabase/migrations/20270105090000_drive_task_links.sql): A task's file can be a link to a file already in the office Google Drive: nothing is uploaded, and whoever can see the task opens the file from Drive.
+- [20270105100000_client_timeline_expiry.sql](../supabase/migrations/20270105100000_client_timeline_expiry.sql): Client timeline and document expiry (Student tracker). * private.student_documents: a client's passport, visa, offer letter, COE (or another document, named) and the day it expires.
+- [20270105110000_visa_board_receipts.sql](../supabase/migrations/20270105110000_visa_board_receipts.sql): The visa board and payment receipts. * visa_board: every open visa task the caller may see (the same can_see_task rule as the task lists), soonest due first (no due day last), at most 1000, so the board doesn't download…
 
 ## Edge functions (`supabase/functions/`)
 
@@ -993,6 +1035,7 @@ suites: `test/cloud_sync_test.dart` (a fake online database in memory,
 | [bugfixes_test.dart](../test/bugfixes_test.dart) | Tests: migration adds show-zeros column to an existing weeks table; week containment; midnight timestamps of the end date are inside the week |
 | [check_public_cloud_config_test.dart](../test/check_public_cloud_config_test.dart) | Tests: builds accept only Supabase client keys |
 | [clarity_test.dart](../test/clarity_test.dart) | A page's entry in the sidebar (the page's name can also appear on the Overview, e.g. at the start of a week). |
+| [client_timeline_test.dart](../test/client_timeline_test.dart) | Batch H: a client's timeline, their documents' expiry dates (with the "Expiring soon" filter) and files dropped on their Drive folder. |
 | [cloud_sync_test.dart](../test/cloud_sync_test.dart) | An in-memory stand-in for the Supabase functions (same rules: anyone reads, a token is needed to write, the first password claims). |
 | [daily_fixes_test.dart](../test/daily_fixes_test.dart) | The Daily reports fixes (3.9.0): every task reviewed, Assign a task for everyone, helpers, several students, the task panel's header and fields, notes of date changes, mentions, cards and Insights. |
 | [daily_redesign_test.dart](../test/daily_redesign_test.dart) | The redesigned Daily reports: My week by day, New task's day tiles, Team › People and Insights. |
@@ -1004,6 +1047,7 @@ suites: `test/cloud_sync_test.dart` (a fake online database in memory,
 | [database_encryption_test.dart](../test/database_encryption_test.dart) | Tests: a database from before encryption is encrypted in place; rolling copies of an encrypted database are encrypted too; a locked database can be set aside, keeping the file |
 | [desktop_tray_test.dart](../test/desktop_tray_test.dart) | Windows: the tray (keep running with the window closed, start with Windows). The window's side is windows/runner/flutter_window.cpp. |
 | [diagnostic_trail_test.dart](../test/diagnostic_trail_test.dart) | The more detailed diagnostic log: routine checks summed up instead of filling the log, what was tapped and opened, errors people were shown, and problem reports that come with what led to them. |
+| [drive_links_test.dart](../test/drive_links_test.dart) | The google-drive function for linking: the whole office Drive (My Drive with an Office folder, a shared drive), search, and task links. |
 | [error_clear_test.dart](../test/error_clear_test.dart) | Tests: failed clear keeps reports and can be retried at width $width; clearing is disabled while the request is pending |
 | [fast_dates_test.dart](../test/fast_dates_test.dart) | The quick date readers must give exactly what DateTime.parse gives. |
 | [fast_reads_test.dart](../test/fast_reads_test.dart) | The quicker reads (History's totals in one go, the report's dates and cells) give exactly what the old, slower ones gave. |
@@ -1031,6 +1075,7 @@ suites: `test/cloud_sync_test.dart` (a fake online database in memory,
 | [phone_alerts_test.dart](../test/phone_alerts_test.dart) | Android: notifications with the app closed (a background check every 15 minutes or so, and to-dos Android shows when their time comes). |
 | [picker_menus_test.dart](../test/picker_menus_test.dart) | Every Daily reports list of names (helpers, students, who it's for, who to give it to): |
 | [qol_batch_test.dart](../test/qol_batch_test.dart) | Version, undo after deleting, printable PDFs, keyboard shortcuts, guided empty states and the Revenue month bar. |
+| [receipts_test.dart](../test/receipts_test.dart) | What the receipt buttons were asked to do. |
 | [report_figures_review_test.dart](../test/report_figures_review_test.dart) | The figures the code review found off: comparisons, short money, the money in a week's file, averages with numbers typed ahead. |
 | [reports_redesign_test.dart](../test/reports_redesign_test.dart) | Tests: TrendSeries; this month is projected from its working days so far; too early in the month, or too little history, says nothing |
 | [repositories_test.dart](../test/repositories_test.dart) | Tests: database; seeds the current spreadsheet staff on first open; export/restore roundtrip preserves all data |
@@ -1053,6 +1098,7 @@ suites: `test/cloud_sync_test.dart` (a fake online database in memory,
 | [time_off_test.dart](../test/time_off_test.dart) | Data-layer tests for the time-off feature: marks hide numbers from every statistic but never delete them, and un-marking restores them. |
 | [todo_model_test.dart](../test/todo_model_test.dart) | Tests: typing a to-do; plain text stays as it is; a day and a time |
 | [todo_page_access_test.dart](../test/todo_page_access_test.dart) | Tests: without the To-do page the list stays on the device; with the To-do page (or every page) the list goes online |
+| [visa_board_test.dart](../test/visa_board_test.dart) | Five open visa tasks: two countries, three people, one folder gone, one never checked, one ticked by hand, one with every document in. |
 | [visa_tasks_test.dart](../test/visa_tasks_test.dart) | What students_read sends: three clients. |
 | [week_weekend_test.dart](../test/week_weekend_test.dart) | At the weekend My week shows the next week: work due before it (overdue, or due this weekend) is on its Monday, not lost. |
 
@@ -1072,12 +1118,15 @@ suites: `test/cloud_sync_test.dart` (a fake online database in memory,
 | [screenshots_test.dart](../tool/screenshots_test.dart) | Renders the main screens to PNGs with the real fonts, for checking the |
 | [account_roles_sql_test.mjs](../tool/account_roles_sql_test.mjs) | Roles: the three to start with, giving one, changing one (and its |
 | [ai_summary_sql_test.mjs](../tool/ai_summary_sql_test.mjs) | Run from the repository root: npx deno run --node-modules-dir=none --no-lock -A tool/ai_summary_sql_test.mjs |
+| [client_timeline_sql_test.mjs](../tool/client_timeline_sql_test.mjs) | Client timeline and document expiry on their own: the tables and |
+| [drive_links_sql_test.mjs](../tool/drive_links_sql_test.mjs) | Drive files linked to a task (nothing uploaded): the helpers they use |
 | [hardening_live_order_sql_test.mjs](../tool/hardening_live_order_sql_test.mjs) | The live project's order: everything before the security audit |
 | [manual_ai_summary_sql_test.mjs](../tool/manual_ai_summary_sql_test.mjs) | Run from the repository root: npx deno run --node-modules-dir=none --no-lock -A tool/manual_ai_summary_sql_test.mjs |
 | [news_sql_test.mjs](../tool/news_sql_test.mjs) | Run from the repository root: npx deno run --node-modules-dir=none --no-lock -A tool/news_sql_test.mjs |
 | [review_server_sql_test.mjs](../tool/review_server_sql_test.mjs) | The server fixes of the whole-app review on their own: the tables and |
 | [security_audit_sql_test.mjs](../tool/security_audit_sql_test.mjs) | Real upsert path: a fast device cannot pin subsequent edits or rewrite history. |
 | [sync_groups_sql_test.mjs](../tool/sync_groups_sql_test.mjs) | sync_read_changed on its own: sync_read and the sign-in checks are |
+| [visa_board_receipts_sql_test.mjs](../tool/visa_board_receipts_sql_test.mjs) | The visa board and receipt numbers: the helpers they use are stand-ins |
 
 ## CI (`.github/workflows/`)
 

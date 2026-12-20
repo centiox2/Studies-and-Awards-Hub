@@ -7,7 +7,7 @@ import 'package:flutter/foundation.dart'
 /// pubspec.yaml (a test checks), so Settings, the "What's new" window and
 /// the installers all say the same.
 abstract final class AppInfo {
-  static const version = '3.22.0';
+  static const version = '3.23.0';
 
   /// Show "What's new" after an update (the real app only; tests leave it
   /// off so it never covers the screen under test).
@@ -39,6 +39,16 @@ abstract final class AppInfo {
 
   /// Newest first.
   static const releases = <Release>[
+    Release('3.23.0', 'December 2026', [
+      'Files already in the office Google Drive can be linked to a task (From Drive): nothing is uploaded, and whoever can see the task opens the file. Search the whole Drive, paste a Drive link, or go through its folders; files inside client folders stay with the people who may see that client.',
+      'Every Drive file on a task has Open in Google Drive beside opening it here.',
+      'Student tracker: each client has a Timeline (notes, steps, tasks, payments, Drive files and application changes, by month) beside their details.',
+      'Document expiry: keep each client’s passport, visa, offer letter or COE expiry date. Reminders come 30, 14 and 7 days before and on the day, and an Expiring soon tile lists them (switch them off in Settings › Notifications).',
+      'Drag files onto a client’s Drive folder (Windows) to upload them there, each with its progress.',
+      'Visa checklists: one board (from Team) with every open visa task, steps done, what’s missing, Drive check problems and due dates, with search, filters and sorting.',
+      'Receipts: a branded PDF receipt for any payment (⋯ › Receipt) to print, share or save. Each payment keeps its receipt number; set the business details in Settings › Business › Receipts.',
+      'The Morning summary notification works again.',
+    ]),
     Release('3.22.0', 'December 2026', [
       'A full check of the whole app: dozens of fixes across every page.',
       'Sync: a change typed while others were going up is no longer overwritten, and the regular full refresh happens again.',
