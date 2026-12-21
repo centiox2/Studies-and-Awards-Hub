@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 
 import '../../design/app_theme.dart';
 import '../../services/daily_reports_service.dart';
+import '../../services/profile_service.dart' show staffPersonNamedProvider;
 import '../../services/students_service.dart'
     show StudentsFocus, studentsFocusProvider;
 import '../../services/team_activity_service.dart';
@@ -12,6 +13,8 @@ import '../../widgets/empty_state.dart';
 import '../../widgets/motion.dart';
 import '../../widgets/panels.dart';
 import '../daily_reports/task_detail.dart';
+import '../people/person_avatar.dart';
+import '../people/profile_sheet.dart' show showPersonProfile;
 
 /// "Team today": what changed across the team (tasks finished, sent for
 /// review, approved, client numbers, payments, application milestones,
@@ -291,16 +294,7 @@ class TeamEventLine extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Container(
-              width: 28,
-              height: 28,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: color.withValues(alpha: 0.12),
-                shape: BoxShape.circle,
-              ),
-              child: Icon(icon, size: 15, color: color),
-            ),
+            _Who(event: event, icon: icon, color: color),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
@@ -341,6 +335,78 @@ class TeamEventLine extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Who made a change: their photo or initials with the kind of change
+/// in a small badge (tap it for their profile), or just the kind's icon
+/// when they aren't in the team list (Airtable, someone switched off).
+class _Who extends ConsumerWidget {
+  const _Who({required this.event, required this.icon, required this.color});
+
+  final TeamEvent event;
+  final IconData icon;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = context.clarity;
+    final person = ref.watch(staffPersonNamedProvider(event.who));
+    if (person == null) {
+      return Container(
+        width: 28,
+        height: 28,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: 0.12),
+          shape: BoxShape.circle,
+        ),
+        child: Icon(icon, size: 15, color: color),
+      );
+    }
+    return SizedBox.square(
+      dimension: 28,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          PersonAvatar(
+            userId: person.id,
+            name: person.fullName,
+            photoVersion: person.photoVersion,
+            size: 28,
+            tooltip: '${person.fullName}’s profile',
+            onTap: () => showPersonProfile(context, ref, person.id),
+          ),
+          Positioned(
+            right: -4,
+            bottom: -4,
+            child: IgnorePointer(
+              child: Container(
+                width: 16,
+                height: 16,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: c.surface,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: c.surface, width: 1.5),
+                ),
+                child: Container(
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: Color.alphaBlend(
+                      color.withValues(alpha: 0.16),
+                      c.surface,
+                    ),
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(icon, size: 9, color: color),
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
