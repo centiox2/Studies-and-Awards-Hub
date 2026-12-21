@@ -7,7 +7,7 @@ import 'package:flutter/foundation.dart'
 /// pubspec.yaml (a test checks), so Settings, the "What's new" window and
 /// the installers all say the same.
 abstract final class AppInfo {
-  static const version = '3.23.0';
+  static const version = '3.24.0';
 
   /// Show "What's new" after an update (the real app only; tests leave it
   /// off so it never covers the screen under test).
@@ -39,6 +39,15 @@ abstract final class AppInfo {
 
   /// Newest first.
   static const releases = <Release>[
+    Release('3.24.0', 'December 2026', [
+      'Leave: ask for annual, sick or other leave and see who’s away on a calendar. Your department head approves it (an admin when there isn’t one), and you see the days you have left each year.',
+      'Approved leave shows in the Weekly tracker as On leave, on the Overview (Who’s away) and on profiles. Nobody on leave gets due-time alerts or the morning summary.',
+      'Profiles: everyone has a photo, job title, work phone and email, and you can see their open and latest tasks (only those you may see). Edit yours in Settings › Your account.',
+      'New people get a short welcome checklist after choosing their password: photo and phone, notifications, a tour and who’s who. Admins see how far each person got in Settings › Users.',
+      'Roles can take single actions away: making receipts, exporting revenue, giving or approving tasks, deleting tasks, changing students, client documents, Drive folders, approving leave and more. Admins keep every action.',
+      'Admins can preview the app as any role (Settings › Users › Roles) to check what its people see.',
+      'The activity log can be searched and narrowed by area, person, kind of change and days, and shows every field before and after. Roles, receipts, client documents, profiles and leave are noted in it too.',
+    ]),
     Release('3.23.0', 'December 2026', [
       'Files already in the office Google Drive can be linked to a task (From Drive): nothing is uploaded, and whoever can see the task opens the file. Search the whole Drive, paste a Drive link, or go through its folders; files inside client folders stay with the people who may see that client.',
       'Every Drive file on a task has Open in Google Drive beside opening it here.',

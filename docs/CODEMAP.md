@@ -118,12 +118,15 @@ Plain data classes and the rules on them (no Flutter UI).
 | File | What it is | Declares |
 | --- | --- | --- |
 | [account_role.dart](../lib/models/account_role.dart) | A role the admin names and gives out (Settings › Users › Roles): an access level the server enforces ([base]), with the report access, pages and Overview cards that go with it. | AccountRole |
+| [action_rights.dart](../lib/models/action_rights.dart) | The groups [ActionRight]s are shown in. | ActionGroup, ActionRight |
 | [app_user.dart](../lib/models/app_user.dart) | One person's account: they sign in with [username] and their own password. Accounts live in the online database; only an admin creates them, resets passwords and gives out roles. | AppUser |
 | [daily_report.dart](../lib/models/daily_report.dart) | Where the work is. | ReportStatus, TaskRepeat, MentionPerson, CheckItem, TaskUrgency, ReviewState, ReportScope, ReportAccess, OutputField, Department, nairobiNow(), nairobiToday(), dateKey(), cleanCountries() +17 more |
+| [leave.dart](../lib/models/leave.dart) | The kinds of leave. | LeaveType, LeaveStatus, leaveWorkingDays(), leaveWorkingDaysIn(), leaveDates(), workingDaysText(), daysText(), leaveAfterText(), LeaveRequest, LeaveBalance, LeaveBalances, LeaveOverview, PersonAllowance, LeaveAllowances |
 | [models.dart](../lib/models/models.dart) | Exports staff.dart, app_user.dart, user_role.dart, daily_report.dart. |  |
 | [notify_settings.dart](../lib/models/notify_settings.dart) | Your notification settings, kept for your account. | NotifySettings |
 | [report_days.dart](../lib/models/report_days.dart) | Who reported each working day in a range, and the reviews in it. | DayState, TeamReportDay, PersonDays, ReportDays |
 | [staff.dart](../lib/models/staff.dart) | A staff member. Rows are never hard-coded; they live in the `staff` table. | Staff, Week, WorkDay, ClientCount |
+| [staff_profile.dart](../lib/models/staff_profile.dart) | A person's profile, as the signed-in person sees it. | personInitials(), StaffPerson, ProfileTask, StaffProfile, OnboardingStep, OnboardingStatus |
 | [task_rights.dart](../lib/models/task_rights.dart) | Who may do what on a task, one rule each, as agreed: \| Can they… \| Assigner \| Reviewer \| Doer \| Own task \| Helper \| \|-------------------------\|-----------------\|----------\|---------------\|-------------------\|--------\| \|… | TaskRole, TaskRights |
 | [text_clip.dart](../lib/models/text_clip.dart) | [text] cut to at most [max] UTF-16 units, never splitting an emoji or other character stored as a surrogate pair (that would leave a broken half behind). | clipText() |
 | [user_role.dart](../lib/models/user_role.dart) | Who is using the app, chosen on the profile screen at launch. | UserRole |
@@ -194,7 +197,7 @@ Reading and writing the device database.
 | [file_preview.dart](../lib/screens/daily_reports/file_preview.dart) | What a file can be looked at as, inside the app. | PreviewKind, previewKindOf(), showFilePreview() |
 | [insights.dart](../lib/screens/daily_reports/insights.dart) | Insights: how reporting went over a week or a month: the figures, who reported each day, and how each department kept to the deadline. | InsightPeriod, ReportInsights |
 | [lines_formatter.dart](../lib/screens/daily_reports/lines_formatter.dart) | Enter (a newline typed) adds; a pasted list of lines adds one item per line. The line never keeps a newline itself. | LinesFormatter |
-| [notifications_sheet.dart](../lib/screens/daily_reports/notifications_sheet.dart) | The bell: the number of unread notifications. Opens the list. [labelled]: a "Notifications" button with the count beside it (the page header on desktop); otherwise an icon with a badge. | ReportBell, showReportNotifications(), notificationTask(), NotificationFilter, notificationShown(), notificationGroup(), notificationTone() |
+| [notifications_sheet.dart](../lib/screens/daily_reports/notifications_sheet.dart) | The bell: the number of unread notifications. Opens the list. [labelled]: a "Notifications" button with the count beside it (the page header on desktop); otherwise an icon with a badge. | ReportBell, showReportNotifications(), notificationTask(), NotificationFilter, isLeaveNotification(), notificationShown(), notificationGroup(), notificationTone() |
 | [people_field.dart](../lib/screens/daily_reports/people_field.dart) | People chosen for something (helpers on a task): a chip for each, and a field that suggests names as you type. | PeopleField, refreshAutocomplete() |
 | [report_editor.dart](../lib/screens/daily_reports/report_editor.dart) | The new / edit task form (showReportEditor) and helpers the task pages share: dates, status colours, Undo for task actions. | taskDay(), taskStamp(), submittedLabel(), statusColor(), reviewColor(), canReviewTask(), canDeleteTask(), reportSnack(), savedMessage(), TaskActions, finishTask(), TaskPill, UrgencyPill, TaskMode +4 more |
 | [report_style.dart](../lib/screens/daily_reports/report_style.dart) | The tones a tag can take. | Tone, StateColors, ToneTag, inkButton(), amberButton(), approveButton(), quietOutline(), KeyHint, Initial, StateMark, StateIcon, DashedBorder, SoftSegments, ReportTheme |
@@ -220,6 +223,7 @@ Reading and writing the device database.
 | [overview_cards.dart](../lib/screens/dashboard/overview_cards.dart) | "View all" in a card's header: opens the page the card summarises. | OverviewViewAll, overviewApplicationsProvider, rankCounts(), destinationCountry(), TopStaffPanel, DestinationsPanel, WorkloadPanel, NewsHeadlinesPanel |
 | [people_cards.dart](../lib/screens/dashboard/people_cards.dart) | "My day" (on everyone's Overview, hidden from Cards): the person's tasks due, their students who need a follow-up, and their to-dos for today. | overviewStudentsProvider, myDayTaskDue(), myDayTodoDue(), MyDayPanel, StudentsOverviewPanel, departmentTodayProvider, DepartmentPanel |
 | [team_activity.dart](../lib/screens/dashboard/team_activity.dart) | "Team today": what changed across the team (tasks finished, sent for review, approved, client numbers, payments, application milestones, student notes), newest first, for today or a day this week. | TeamActivityPanel, TeamEventLine, openTeamEvent(), showTeamActivity() |
+| [who_away_card.dart](../lib/screens/dashboard/who_away_card.dart) | "Who's away" on the Overview: who is on approved leave today, then who is away over the next four weeks. Opens the Leave page. | WhoAwayPanel |
 
 ### `lib/screens/drive/`
 
@@ -234,6 +238,16 @@ Reading and writing the device database.
 | [change_history_dialog.dart](../lib/screens/history/change_history_dialog.dart) | Every edit to a client number — which staff member's day, from what to what, and when — newest first. [weekId] opens it on one week; the week can be switched to any earlier week, or to all weeks, from the dialog. | showChangeHistory() |
 | [history_screen.dart](../lib/screens/history/history_screen.dart) | Every recorded week, grouped by month, searchable, with Open and Delete. Same panel style as the dashboard and Reports. [readOnly] (the boss's view): no Delete, and a week opens as a report instead of in the tracker. | HistoryScreen, weekMonth(), weekMatchesQuery() |
 
+### `lib/screens/leave/`
+
+| File | What it is | Declares |
+| --- | --- | --- |
+| [leave_allowances_dialog.dart](../lib/screens/leave/leave_allowances_dialog.dart) | Admins: the days a year each type of leave gives everyone, and anyone's own number (left empty: the default). | showLeaveAllowancesDialog(), LeaveAllowancesDialog |
+| [leave_calendar.dart](../lib/screens/leave/leave_calendar.dart) | A month of the team's approved leave: who is away on each day, and the day picked spelled out underneath. | leaveShortName(), LeaveMonthCalendar |
+| [leave_request_dialog.dart](../lib/screens/leave/leave_request_dialog.dart) | "Ask for leave": the kind, the days, a note. Shows the working days and what's left after. Returns the request sent, or null. | showLeaveRequestDialog(), LeaveRequestDialog |
+| [leave_screen.dart](../lib/screens/leave/leave_screen.dart) | The parts of the Leave page. | LeaveTab, showLeaveDialog(), LeaveDialog, showDeclineDialog(), leaveDayHeading() |
+| [leave_widgets.dart](../lib/screens/leave/leave_widgets.dart) | The square with the type's icon. | leaveStatusTone(), LeaveTypeIcon, LeaveBalanceTiles, LeaveList, LeaveRow |
+
 ### `lib/screens/news/`
 
 | File | What it is | Declares |
@@ -246,6 +260,16 @@ Reading and writing the device database.
 | [news_share.dart](../lib/screens/news/news_share.dart) | "Add to…": the article as a personal to-do, or as a Daily reports task, with its title and link filled in. Shows only what the signed-in person has. | newsShareNotes(), NewsShareButton |
 | [news_sources_screen.dart](../lib/screens/news/news_sources_screen.dart) | Admin: the official feeds the collector reads, how each one is doing, and the latest collection runs. | openNewsSources(), NewsSourcesScreen |
 | [news_today.dart](../lib/screens/news/news_today.dart) | The Today tab: the News AI's brief of the day's stories that could help or hurt the agency, bad news first. | NewsTodayView |
+
+### `lib/screens/people/`
+
+| File | What it is | Declares |
+| --- | --- | --- |
+| [jpeg_encoder.dart](../lib/screens/people/jpeg_encoder.dart) | A small baseline JPEG encoder (8-bit, YCbCr 4:4:4, the standard Huffman tables) for profile photos: Flutter itself only writes PNG, and a PNG photo is several times bigger. | encodeJpeg() |
+| [person_avatar.dart](../lib/screens/people/person_avatar.dart) | A person's round photo, or their initials on a soft tint when they have none (or it's still being read). The photo is read once per version and kept on the device, so lists don't read it again. | PersonAvatar, PersonAvatarFace |
+| [profile_photo.dart](../lib/screens/people/profile_photo.dart) | Why a picture couldn't be made into a profile photo. | ProfilePhotoException, pickProfilePicture(), squareProfilePhoto() |
+| [profile_sheet.dart](../lib/screens/people/profile_sheet.dart) | The profile, read when it opens. | personAwayLine(), showPersonProfile(), lastActiveText(), PersonProfileDialog, showEditProfile(), phoneProblem(), emailProblem(), ProfileEditor, MyProfileCard |
+| [welcome_checklist.dart](../lib/screens/people/welcome_checklist.dart) | Admins: a small pill with someone's welcome checklist progress ("2 of 4 done"); nothing for people who never had it, or for non-admins. | resetWelcomeShown(), maybeShowWelcome(), showWelcomeChecklist(), notificationsOnHere(), WelcomeChecklist, showWhosWho(), WhosWhoDialog, onboardingProgressText(), OnboardingProgressChip |
 
 ### `lib/screens/quick_search/`
 
@@ -288,7 +312,9 @@ Reading and writing the device database.
 
 | File | What it is | Declares |
 | --- | --- | --- |
-| [about_section.dart](../lib/screens/settings/about_section.dart) | Settings › About: the version, what's new, and (admins) recent problems the app reported. | maybeShowWhatsNew(), showWhatsNew(), TextSizePicker, showTextSize(), showSessions(), showActivityLog(), AboutSection |
+| [about_section.dart](../lib/screens/settings/about_section.dart) | Settings › About: the version, what's new, and (admins) recent problems the app reported. | maybeShowWhatsNew(), showWhatsNew(), TextSizePicker, showTextSize(), showSessions(), AboutSection |
+| [action_rights_field.dart](../lib/screens/settings/action_rights_field.dart) | The ACTIONS part of the account and role editors: a chip for each action, ticked when allowed. Unticking takes the action away; admins always keep every action, so they see a note instead. | ActionRightsField |
+| [activity_log.dart](../lib/screens/settings/activity_log.dart) | Everyone with an account, for the log's "Who" (admins only). | auditPeopleProvider, showActivityLog(), ActivityLogDialog |
 | [ai_summary_settings.dart](../lib/screens/settings/ai_summary_settings.dart) |  | AiSummarySettings |
 | [airtable_section.dart](../lib/screens/settings/airtable_section.dart) | Settings › Airtable (admins): the sync's health in one place: when Applications and Student tracker were last read, any problem, and how many of this month's Airtable API calls (shared by both) are used. | AirtableSection |
 | [backup_password_section.dart](../lib/screens/settings/backup_password_section.dart) | Settings › Backups: the password that opens backups on any computer. | backupPasswordVersionProvider, backupErrorMessage(), askBackupPassword(), BackupPasswordSection |
@@ -352,7 +378,7 @@ Reading and writing the device database.
 | [future_day_guard.dart](../lib/screens/weekly_tracker/future_day_guard.dart) | True when [date] is after today — numbers can't have happened yet, so the tracker dims that day and asks before the first edit. | isFutureDay(), mondayOf(), isPastWeekDay(), isDayGuarded(), confirmFutureDayEdit() |
 | [new_week_dialog.dart](../lib/screens/weekly_tracker/new_week_dialog.dart) | Opens the New Week flow, set to [initialMonday]'s week (default: this week). Returns the opened week id, or null if cancelled. | showNewWeekDialog(), weekExistsProvider |
 | [time_off_dialog.dart](../lib/screens/weekly_tracker/time_off_dialog.dart) | Opens the per-week time-off editor for one staff member: pick the days (Mon–Fri) they are not working this week, or mark the whole week off. | showTimeOffDialog() |
-| [weekly_tracker_screen.dart](../lib/screens/weekly_tracker/weekly_tracker_screen.dart) | One compact labelled count field used by the mobile staff row. | WeeklyTrackerScreen, openOrOfferWeek(), countEditedLabel(), InlineCountPair, isoWeekNumber() |
+| [weekly_tracker_screen.dart](../lib/screens/weekly_tracker/weekly_tracker_screen.dart) | "Leave" in the tracker's header: the team's leave calendar, asking for leave and approving it. Only with a personal account. | WeeklyTrackerScreen, openOrOfferWeek(), weekWithLeave(), onLeaveOn(), LeaveButton, countEditedLabel(), InlineCountPair, OnLeaveMark, isoWeekNumber() |
 
 ### `lib/services/`
 
@@ -360,7 +386,7 @@ Work that isn't UI: online calls, sync, notifications, logs, exports.
 
 | File | What it is | Declares |
 | --- | --- | --- |
-| [account_services.dart](../lib/services/account_services.dart) | One place the person is signed in. | AccountSession, SessionsService, SignInAttempt, UserSignIns, AccountSignInsService, accountSignInsProvider, NotifyPrefsService, notifyPrefsProvider, sessionsServiceProvider, AuditEntry, AuditService, auditServiceProvider, ErrorReport, ErrorsService +2 more |
+| [account_services.dart](../lib/services/account_services.dart) | One place the person is signed in. | AccountSession, SessionsService, SignInAttempt, UserSignIns, AccountSignInsService, accountSignInsProvider, NotifyPrefsService, notifyPrefsProvider, sessionsServiceProvider, AuditEntry, AuditFilter, AuditPage, AuditService, auditServiceProvider +4 more |
 | [ai_summary_service.dart](../lib/services/ai_summary_service.dart) | A request that didn't get through is tried again three times, slowly (5, 10, then 20 seconds on); an answer from the server, or a page that may not be shown, is not. Coming back online loads it again anyway. | aiSummaryServiceProvider, AiSummaryService, summaryRetry(), aiSummaryAccessProvider, aiSummariesProvider, aiAskProvider, askError(), aiSummarySettingsProvider, summaryStatus(), summaryMissed(), summaryAccessGranted() |
 | [airtable_sync_service.dart](../lib/services/airtable_sync_service.dart) | How the online database's Airtable sync is doing (it reads the Applications Tracker itself: what changed every 5 minutes in working hours, everything at night). | AirtableStatus, StudentSyncHealth, AirtableSyncResult, AirtableSyncService, describeAirtableError() |
 | [app_diagnostic_log.dart](../lib/services/app_diagnostic_log.dart) | A bounded local timeline. Routine entries accept technical labels and aggregate counts only. Errors contain types and app frames. | DiagnosticArea, DiagnosticEvent, DiagnosticEntry, DiagnosticRequest, AppDiagnosticLog |
@@ -393,6 +419,7 @@ Work that isn't UI: online calls, sync, notifications, logs, exports.
 | [file_delivery_stub.dart](../lib/services/file_delivery_stub.dart) | Fallback for unsupported targets; replaced by the conditional import. | saveFileBytes(), openFileBytes(), launchFileBytes() |
 | [file_delivery_web.dart](../lib/services/file_delivery_web.dart) | Saves [bytes] by triggering a browser download of [defaultName]. Returns the suggested filename (browsers don't report the chosen path), or null if the download was blocked or failed. | saveFileBytes(), openFileBytes(), launchFileBytes() |
 | [home_widget.dart](../lib/services/home_widget.dart) | Android's "My day" home-screen widget (TodayWidget.kt): the app hands over your open tasks whenever they change, and nothing (signed out) once you sign out. The widget works out "today" and "overdue" itself. | HomeWidget, homeWidgetProvider |
+| [leave_service.dart](../lib/services/leave_service.dart) | Leave, read and changed online as the signed-in person. The online database checks who may see and decide what. | LeaveService, leaveServiceProvider, leaveAvailableProvider, leaveVersionProvider, LeaveVersion, weekLeaveProvider, upcomingLeaveProvider, leaveStaffByDay(), describeLeaveError() |
 | [memory_saver.dart](../lib/services/memory_saver.dart) | The drawing engine keeps textures it may draw again. By default it may keep twelve screens' worth; on a 3000×2000 screen that's about 290 MB, which on a laptop's shared graphics memory comes out of the RAM. | dormantProvider, Dormancy, GraphicsCache |
 | [news_digest.dart](../lib/services/news_digest.dart) | The day's news brief. | NewsImpact, NewsTopic, DigestItem, NewsDigest, NewsToday, newsAiErrorMessage(), newsTodayProvider, newsDigestDayProvider, NewsDigestDayNotifier, newsAiSettingsProvider |
 | [news_reader.dart](../lib/services/news_reader.dart) | The in-app reader: the official page is downloaded when someone opens it, and only its readable part (headings, paragraphs, lists, pictures) is shown. Nothing is stored or sent anywhere; | ReaderBlockKind, ReaderBlock, ReaderPage, ReaderException, downloadNewsPage(), extractArticle() |
@@ -409,6 +436,7 @@ Work that isn't UI: online calls, sync, notifications, logs, exports.
 | [photo_text_stub.dart](../lib/services/photo_text_stub.dart) | Lets the user choose one or more photos; their paths (empty if cancelled). | pickPhotos(), readPhotoTexts(), photoView(), discardPickedPhotos(), savePastedPhoto(), deletePastedPhoto() |
 | [photo_text_types.dart](../lib/services/photo_text_types.dart) | The text read from one photo (or why it couldn't be read), and the photo file's own time — used when the message inside has no date. | PhotoText |
 | [print_views.dart](../lib/services/print_views.dart) | One week: everyone's New / Existing for each day, the totals and notes. | weekToPdf(), reportToPdf(), applicationToPdf(), revenueToPdf(), savePrintable() |
+| [profile_service.dart](../lib/services/profile_service.dart) | Staff profiles, photos and the welcome checklist, read and changed online as the signed-in person. The online database checks who may change what (their own; anyone's as an admin) and which tasks the viewer may see. | ProfileService, profileServiceProvider, staffDirectoryProvider, staffPersonProvider, staffPersonNamedProvider, PhotoCache, photoCacheProvider, staffPhotoProvider, staffProfileProvider, onboardingProvider, OnboardingNotifier, onboardingProgressProvider, describeProfileError() |
 | [push_setup.dart](../lib/services/push_setup.dart) | Android: this phone's Firebase token (android/…/PushSetup.kt), or null. | FirebaseConfig, PushSetup |
 | [report_export.dart](../lib/services/report_export.dart) | Workbook with Summary, By staff, By day (or By month) and Staff by day. [previous] adds the comparison with the period before. | reportToExcel(), reportToPrintableHtml() |
 | [revenue_export.dart](../lib/services/revenue_export.dart) | Adds two sheets to [excel]: "Revenue" (every transaction, refunds as negatives) and "Revenue by day" (each day's total), for [from]–[to]. | addRevenueSheets(), revenueSummaryRows(), revenueToExcel() |
@@ -460,7 +488,7 @@ App-wide Riverpod providers.
 
 | File | What it is | Declares |
 | --- | --- | --- |
-| [app_state.dart](../lib/state/app_state.dart) | App-wide providers: the open page (AppTab, navTabProvider), the session and role, data version, staff list. | dataVersionProvider, DataVersionNotifier, newPaymentRequestProvider, staffListProvider, accountsEnabledProvider, currentUserProvider, CurrentUserNotifier, linkedStaffProvider, signInNoticeProvider, SignInNoticeNotifier, sessionProvider, adminSessionProvider, isAdminProvider, canEditProvider +52 more |
+| [app_state.dart](../lib/state/app_state.dart) | App-wide providers: the open page (AppTab, navTabProvider), the session and role, data version, staff list. | dataVersionProvider, DataVersionNotifier, newPaymentRequestProvider, staffListProvider, accountsEnabledProvider, currentUserProvider, CurrentUserNotifier, rolePreviewProvider, RolePreviewNotifier, blockedActionsProvider, mayDoProvider, linkedStaffProvider, signInNoticeProvider, SignInNoticeNotifier +56 more |
 | [app_visibility.dart](../lib/state/app_visibility.dart) | Whether the app's window can be seen: false while it is minimised or hidden (or the phone app is in the background). | appVisibleProvider, AppVisibility |
 | [cloud_sync.dart](../lib/state/cloud_sync.dart) | The connection to the online database: signing in, syncing the device data, and calling online functions as the signed-in person (CloudSyncController.callAsUser). | SyncPhase, CloudLink, CloudSyncState, cloudApiFactoryProvider, cloudSyncProvider, CloudSyncController |
 | [mobile_navigation.dart](../lib/state/mobile_navigation.dart) | The same access rules drive the sidebar, bottom bar and its editor. | availableAppTabsProvider, mobileNavigationProvider, MobileNavigationNotifier, mobileBarTabsProvider, suggestedMobileBarTabs(), mobileNavigationAskedProvider, markMobileNavigationAsked(), defaultMobileBarTabs() |
@@ -492,6 +520,7 @@ Shared widgets used across pages.
 | [panels.dart](../lib/widgets/panels.dart) | A card's look: the usual surface, or the gold-tinted notice used for AI output and insights. | PanelTone, AppPanel, NewExistingLegend, ChartDay, StackedDayChart |
 | [phone_bits.dart](../lib/widgets/phone_bits.dart) | Phones: a page's main action as a round gold button in the bottom right corner, over the page (as in the My week design). | PhoneFab, WithPhoneFab, PhoneMenuItem, PhoneMoreMenu |
 | [queued_edits.dart](../lib/widgets/queued_edits.dart) | Edits made offline to one task or student, waiting to be sent: what each is, when it was made, and Try again / Discard. Nothing when none wait. | QueuedEditsBox, QueuedEditRow, showQueuedEdits() |
+| [role_preview_banner.dart](../lib/widgets/role_preview_banner.dart) | Above the whole app while an admin previews a role: which one, what it means, and the way back. | RolePreviewBanner |
 | [section_header.dart](../lib/widgets/section_header.dart) | Uppercase micro-label section header (e.g. "TODAY", "THIS WEEK") with an optional trailing widget. Pure typography — no decorative bars. | SectionHeader |
 | [sync_status.dart](../lib/widgets/sync_status.dart) | "Synced 10:42" / "Offline" / "3 waiting" — the online sync at a glance, in the top bar. Hidden when sync is off. | SyncStatusBadge |
 | [today_reports_panel.dart](../lib/widgets/today_reports_panel.dart) | Today's daily reports for everyone this account sees: who has reported, what is open or overdue. On Overview and in Reports. Who has recorded their daily report today (online). | todayReportsProvider, TodayReportsPanel |
@@ -525,16 +554,18 @@ first (`p_token`) and checks access with `private.` helpers.
 | `admin_list_users` | [20261109090000_user_accounts.sql](../supabase/migrations/20261109090000_user_accounts.sql) |  | [supabase_cloud_api.dart](../lib/services/cloud/supabase_cloud_api.dart) |
 | `admin_login` | [20261121090000_review2_auth.sql](../supabase/migrations/20261121090000_review2_auth.sql) |  | [supabase_cloud_api.dart](../lib/services/cloud/supabase_cloud_api.dart) |
 | `admin_logout` | [schema.sql](../supabase/schema.sql) |  |  |
+| `admin_onboarding_progress` | [20270106110000_staff_profiles.sql](../supabase/migrations/20270106110000_staff_profiles.sql) |  | [profile_service.dart](../lib/services/profile_service.dart) |
 | `admin_order_departments` | [20261206090000_departments_manage.sql](../supabase/migrations/20261206090000_departments_manage.sql) |  | [daily_reports_service.dart](../lib/services/daily_reports_service.dart) |
 | `admin_recover` | [20261121090000_review2_auth.sql](../supabase/migrations/20261121090000_review2_auth.sql) |  | [supabase_cloud_api.dart](../lib/services/cloud/supabase_cloud_api.dart) |
 | `admin_reset_password` | [20261109090000_user_accounts.sql](../supabase/migrations/20261109090000_user_accounts.sql) |  | [supabase_cloud_api.dart](../lib/services/cloud/supabase_cloud_api.dart) |
 | `admin_restore_online` | [20261125064349_security_audit_hardening.sql](../supabase/migrations/20261125064349_security_audit_hardening.sql) |  | [supabase_cloud_api.dart](../lib/services/cloud/supabase_cloud_api.dart), [cloud_sync.dart](../lib/state/cloud_sync.dart) |
 | `admin_save_department` | [20261109120000_daily_reports.sql](../supabase/migrations/20261109120000_daily_reports.sql) |  | [daily_reports_service.dart](../lib/services/daily_reports_service.dart) |
-| `admin_save_role` | [20261227090000_account_roles.sql](../supabase/migrations/20261227090000_account_roles.sql) |  | [cloud_sync.dart](../lib/state/cloud_sync.dart) |
+| `admin_save_role` | [20270106090000_action_rights.sql](../supabase/migrations/20270106090000_action_rights.sql) |  | [cloud_sync.dart](../lib/state/cloud_sync.dart) |
 | `admin_save_user` | [20261109120000_daily_reports.sql](../supabase/migrations/20261109120000_daily_reports.sql) |  | [supabase_cloud_api.dart](../lib/services/cloud/supabase_cloud_api.dart) |
 | `admin_set_department_members` | [20261206090000_departments_manage.sql](../supabase/migrations/20261206090000_departments_manage.sql) |  | [daily_reports_service.dart](../lib/services/daily_reports_service.dart) |
 | `admin_set_password` | [20261121090000_review2_auth.sql](../supabase/migrations/20261121090000_review2_auth.sql) |  | [supabase_cloud_api.dart](../lib/services/cloud/supabase_cloud_api.dart) |
 | `admin_set_profile_password` | [20261121090000_review2_auth.sql](../supabase/migrations/20261121090000_review2_auth.sql) |  | [supabase_cloud_api.dart](../lib/services/cloud/supabase_cloud_api.dart) |
+| `admin_set_user_actions` | [20270106090000_action_rights.sql](../supabase/migrations/20270106090000_action_rights.sql) |  | [cloud_sync.dart](../lib/state/cloud_sync.dart) |
 | `admin_set_user_cards` | [20261207120000_overview_cards.sql](../supabase/migrations/20261207120000_overview_cards.sql) |  | [cloud_sync.dart](../lib/state/cloud_sync.dart) |
 | `admin_set_user_pages` | [20261207120000_overview_cards.sql](../supabase/migrations/20261207120000_overview_cards.sql) |  | [cloud_sync.dart](../lib/state/cloud_sync.dart) |
 | `admin_set_user_role` | [20261227090000_account_roles.sql](../supabase/migrations/20261227090000_account_roles.sql) |  | [cloud_sync.dart](../lib/state/cloud_sync.dart) |
@@ -546,7 +577,7 @@ first (`p_token`) and checks access with `private.` helpers.
 | `ai_ask_claim` | [20261222090000_team_activity_ask_people.sql](../supabase/migrations/20261222090000_team_activity_ask_people.sql) |  |  |
 | `ai_ask_finish` | [20261212100000_ai_ask.sql](../supabase/migrations/20261212100000_ai_ask.sql) |  |  |
 | `ai_ask_list` | [20261222090000_team_activity_ask_people.sql](../supabase/migrations/20261222090000_team_activity_ask_people.sql) |  | [ai_summary_service.dart](../lib/services/ai_summary_service.dart) |
-| `ai_summary_access` | [20261125064349_security_audit_hardening.sql](../supabase/migrations/20261125064349_security_audit_hardening.sql) |  | [ai_summary_service.dart](../lib/services/ai_summary_service.dart), [app_diagnostic_log.dart](../lib/services/app_diagnostic_log.dart) |
+| `ai_summary_access` | [20261125064349_security_audit_hardening.sql](../supabase/migrations/20261125064349_security_audit_hardening.sql) |  | [activity_log.dart](../lib/screens/settings/activity_log.dart), [account_services.dart](../lib/services/account_services.dart), [ai_summary_service.dart](../lib/services/ai_summary_service.dart), [app_diagnostic_log.dart](../lib/services/app_diagnostic_log.dart) |
 | `ai_summary_claim` | [20261118110032_manual_ai_summary.sql](../supabase/migrations/20261118110032_manual_ai_summary.sql) |  |  |
 | `ai_summary_claim_job` | [20261119102913_ai_summary_report_templates.sql](../supabase/migrations/20261119102913_ai_summary_report_templates.sql) |  |  |
 | `ai_summary_finish` | [20261119105738_ai_summary_status_audit.sql](../supabase/migrations/20261119105738_ai_summary_status_audit.sql) |  |  |
@@ -554,7 +585,8 @@ first (`p_token`) and checks access with `private.` helpers.
 | `ai_summary_read` | [20261212090000_ai_summary_students_reports.sql](../supabase/migrations/20261212090000_ai_summary_students_reports.sql) |  | [ai_summary_service.dart](../lib/services/ai_summary_service.dart) |
 | `airtable_status` | [20261211090000_sign_ins_notify_prefs_sync_health.sql](../supabase/migrations/20261211090000_sign_ins_notify_prefs_sync_health.sql) |  | [airtable_sync_service.dart](../lib/services/airtable_sync_service.dart) |
 | `airtable_sync_now` | [20261126070629_redact_airtable_diagnostics.sql](../supabase/migrations/20261126070629_redact_airtable_diagnostics.sql) |  | [airtable_sync_service.dart](../lib/services/airtable_sync_service.dart), [supabase_cloud_api.dart](../lib/services/cloud/supabase_cloud_api.dart) |
-| `audit_list` | [20261112090000_sessions_audit_errors.sql](../supabase/migrations/20261112090000_sessions_audit_errors.sql) |  | [account_services.dart](../lib/services/account_services.dart) |
+| `audit_list` | [20261112090000_sessions_audit_errors.sql](../supabase/migrations/20261112090000_sessions_audit_errors.sql) |  |  |
+| `audit_search` | [20270106090000_action_rights.sql](../supabase/migrations/20270106090000_action_rights.sql) |  | [account_services.dart](../lib/services/account_services.dart) |
 | `drive_account_get` | [20261231130000_google_drive.sql](../supabase/migrations/20261231130000_google_drive.sql) |  |  |
 | `drive_account_save` | [20261231130000_google_drive.sql](../supabase/migrations/20261231130000_google_drive.sql) |  |  |
 | `drive_folders_taken` | [20270102110000_security_sweep_review.sql](../supabase/migrations/20270102110000_security_sweep_review.sql) |  |  |
@@ -573,16 +605,25 @@ first (`p_token`) and checks access with `private.` helpers.
 | `drive_who` | [20270102100000_security_sweep.sql](../supabase/migrations/20270102100000_security_sweep.sql) |  |  |
 | `error_clear` | [20261118073655_error_clear_filter.sql](../supabase/migrations/20261118073655_error_clear_filter.sql) |  | [account_services.dart](../lib/services/account_services.dart) |
 | `error_list` | [20261112090000_sessions_audit_errors.sql](../supabase/migrations/20261112090000_sessions_audit_errors.sql) |  | [account_services.dart](../lib/services/account_services.dart) |
+| `leave_allowances` | [20270106100000_leave_calendar.sql](../supabase/migrations/20270106100000_leave_calendar.sql) |  | [activity_log.dart](../lib/screens/settings/activity_log.dart), [account_services.dart](../lib/services/account_services.dart), [leave_service.dart](../lib/services/leave_service.dart) |
+| `leave_allowances_save` | [20270106100000_leave_calendar.sql](../supabase/migrations/20270106100000_leave_calendar.sql) |  | [leave_service.dart](../lib/services/leave_service.dart) |
+| `leave_balances` | [20270106100000_leave_calendar.sql](../supabase/migrations/20270106100000_leave_calendar.sql) |  | [leave_service.dart](../lib/services/leave_service.dart) |
+| `leave_cancel` | [20270106100000_leave_calendar.sql](../supabase/migrations/20270106100000_leave_calendar.sql) |  | [leave_service.dart](../lib/services/leave_service.dart) |
+| `leave_decide` | [20270106100000_leave_calendar.sql](../supabase/migrations/20270106100000_leave_calendar.sql) |  | [leave_service.dart](../lib/services/leave_service.dart) |
+| `leave_list` | [20270106100000_leave_calendar.sql](../supabase/migrations/20270106100000_leave_calendar.sql) |  | [leave_service.dart](../lib/services/leave_service.dart) |
+| `leave_request` | [20270106100000_leave_calendar.sql](../supabase/migrations/20270106100000_leave_calendar.sql) |  | [daily_report.dart](../lib/models/daily_report.dart), [notify_settings.dart](../lib/models/notify_settings.dart), [account_services.dart](../lib/services/account_services.dart), [leave_service.dart](../lib/services/leave_service.dart) |
 | `news_ai_claim` | [20261202150000_news_ai_openrouter.sql](../supabase/migrations/20261202150000_news_ai_openrouter.sql) |  |  |
 | `news_ai_settings` | [20261202150000_news_ai_openrouter.sql](../supabase/migrations/20261202150000_news_ai_openrouter.sql) |  | [news_service.dart](../lib/services/news_service.dart) |
 | `news_article_update` | [20261130190000_news_breaking_no_usa.sql](../supabase/migrations/20261130190000_news_breaking_no_usa.sql) |  | [news_service.dart](../lib/services/news_service.dart) |
 | `news_highlights` | [20261130190000_news_breaking_no_usa.sql](../supabase/migrations/20261130190000_news_breaking_no_usa.sql) |  | [news_service.dart](../lib/services/news_service.dart) |
 | `news_store` | [20261130190000_news_breaking_no_usa.sql](../supabase/migrations/20261130190000_news_breaking_no_usa.sql) |  |  |
 | `news_today` | [20261202150000_news_ai_openrouter.sql](../supabase/migrations/20261202150000_news_ai_openrouter.sql) |  | [news_service.dart](../lib/services/news_service.dart) |
+| `onboarding_mark` | [20270106110000_staff_profiles.sql](../supabase/migrations/20270106110000_staff_profiles.sql) |  | [profile_service.dart](../lib/services/profile_service.dart) |
+| `onboarding_status` | [20270106110000_staff_profiles.sql](../supabase/migrations/20270106110000_staff_profiles.sql) |  | [profile_service.dart](../lib/services/profile_service.dart) |
 | `profile_login` | [20261121090000_review2_auth.sql](../supabase/migrations/20261121090000_review2_auth.sql) |  | [supabase_cloud_api.dart](../lib/services/cloud/supabase_cloud_api.dart) |
 | `profile_status` | [20261104090000_profiles.sql](../supabase/migrations/20261104090000_profiles.sql) |  | [supabase_cloud_api.dart](../lib/services/cloud/supabase_cloud_api.dart) |
 | `profile_versions` | [20261104110000_profile_versions.sql](../supabase/migrations/20261104110000_profile_versions.sql) |  | [supabase_cloud_api.dart](../lib/services/cloud/supabase_cloud_api.dart) |
-| `push_claim` | [20270105100000_client_timeline_expiry.sql](../supabase/migrations/20270105100000_client_timeline_expiry.sql) |  |  |
+| `push_claim` | [20270106100000_leave_calendar.sql](../supabase/migrations/20270106100000_leave_calendar.sql) |  |  |
 | `push_register` | [20261214090000_push_devices.sql](../supabase/migrations/20261214090000_push_devices.sql) |  | [desktop_alerts.dart](../lib/services/desktop_alerts.dart) |
 | `push_report` | [20261214090000_push_devices.sql](../supabase/migrations/20261214090000_push_devices.sql) |  |  |
 | `push_unregister` | [20261214090000_push_devices.sql](../supabase/migrations/20261214090000_push_devices.sql) |  | [desktop_alerts.dart](../lib/services/desktop_alerts.dart) |
@@ -594,7 +635,7 @@ first (`p_token`) and checks access with `private.` helpers.
 | `report_collaborators_set` | [20261226090000_daily_reports_fixes.sql](../supabase/migrations/20261226090000_daily_reports_fixes.sql) |  | [daily_reports_service.dart](../lib/services/daily_reports_service.dart) |
 | `report_comment_add` | [20261207150000_repeat_and_mentions.sql](../supabase/migrations/20261207150000_repeat_and_mentions.sql) | [20261226090000_daily_reports_fixes.sql](../supabase/migrations/20261226090000_daily_reports_fixes.sql) | [task_detail.dart](../lib/screens/daily_reports/task_detail.dart), [daily_reports_service.dart](../lib/services/daily_reports_service.dart), [edit_queue.dart](../lib/services/edit_queue.dart) |
 | `report_comment_delete` | [20261115090000_daily_tasks.sql](../supabase/migrations/20261115090000_daily_tasks.sql) |  | [daily_reports_service.dart](../lib/services/daily_reports_service.dart) |
-| `report_comments` | [20261115090000_daily_tasks.sql](../supabase/migrations/20261115090000_daily_tasks.sql) |  | [account_services.dart](../lib/services/account_services.dart), [app_diagnostic_log.dart](../lib/services/app_diagnostic_log.dart), [daily_reports_service.dart](../lib/services/daily_reports_service.dart) |
+| `report_comments` | [20261115090000_daily_tasks.sql](../supabase/migrations/20261115090000_daily_tasks.sql) |  | [activity_log.dart](../lib/screens/settings/activity_log.dart), [account_services.dart](../lib/services/account_services.dart), [app_diagnostic_log.dart](../lib/services/app_diagnostic_log.dart), [daily_reports_service.dart](../lib/services/daily_reports_service.dart) |
 | `report_days` | [20261230090000_tasks_reviewers_takeback.sql](../supabase/migrations/20261230090000_tasks_reviewers_takeback.sql) |  | [daily_reports_service.dart](../lib/services/daily_reports_service.dart) |
 | `report_delete` | [20261224090000_daily_reports_cancel_rule.sql](../supabase/migrations/20261224090000_daily_reports_cancel_rule.sql) |  | [daily_reports_service.dart](../lib/services/daily_reports_service.dart) |
 | `report_error` | [20261229090000_error_context.sql](../supabase/migrations/20261229090000_error_context.sql) |  | [cloud_sync.dart](../lib/state/cloud_sync.dart) |
@@ -621,9 +662,14 @@ first (`p_token`) and checks access with `private.` helpers.
 | `report_withdraw` | [20261223090000_daily_reports_roles.sql](../supabase/migrations/20261223090000_daily_reports_roles.sql) | [20261230090000_tasks_reviewers_takeback.sql](../supabase/migrations/20261230090000_tasks_reviewers_takeback.sql) | [daily_reports_service.dart](../lib/services/daily_reports_service.dart) |
 | `reports_meta` | [20261223090000_daily_reports_roles.sql](../supabase/migrations/20261223090000_daily_reports_roles.sql) | [20261226090000_daily_reports_fixes.sql](../supabase/migrations/20261226090000_daily_reports_fixes.sql) | [daily_reports_service.dart](../lib/services/daily_reports_service.dart) |
 | `revenue_task_links` | [20261231110000_staff_transactions_links.sql](../supabase/migrations/20261231110000_staff_transactions_links.sql) |  | [daily_reports_service.dart](../lib/services/daily_reports_service.dart) |
+| `staff_directory` | [20270106110000_staff_profiles.sql](../supabase/migrations/20270106110000_staff_profiles.sql) |  | [profile_service.dart](../lib/services/profile_service.dart) |
+| `staff_photo` | [20270106110000_staff_profiles.sql](../supabase/migrations/20270106110000_staff_profiles.sql) |  | [profile_service.dart](../lib/services/profile_service.dart) |
+| `staff_photo_set` | [20270106110000_staff_profiles.sql](../supabase/migrations/20270106110000_staff_profiles.sql) |  | [profile_service.dart](../lib/services/profile_service.dart) |
+| `staff_profile` | [20270106110000_staff_profiles.sql](../supabase/migrations/20270106110000_staff_profiles.sql) |  | [profile_service.dart](../lib/services/profile_service.dart) |
+| `staff_profile_save` | [20270106110000_staff_profiles.sql](../supabase/migrations/20270106110000_staff_profiles.sql) |  | [profile_service.dart](../lib/services/profile_service.dart) |
 | `student_document_delete` | [20270105100000_client_timeline_expiry.sql](../supabase/migrations/20270105100000_client_timeline_expiry.sql) |  | [student_documents.dart](../lib/services/student_documents.dart) |
 | `student_document_save` | [20270105100000_client_timeline_expiry.sql](../supabase/migrations/20270105100000_client_timeline_expiry.sql) |  | [student_documents.dart](../lib/services/student_documents.dart) |
-| `student_documents` | [20270105100000_client_timeline_expiry.sql](../supabase/migrations/20270105100000_client_timeline_expiry.sql) |  | [student_documents.dart](../lib/services/student_documents.dart) |
+| `student_documents` | [20270105100000_client_timeline_expiry.sql](../supabase/migrations/20270105100000_client_timeline_expiry.sql) |  | [activity_log.dart](../lib/screens/settings/activity_log.dart), [account_services.dart](../lib/services/account_services.dart), [student_documents.dart](../lib/services/student_documents.dart) |
 | `student_link_set` | [20261220090000_students_write_back.sql](../supabase/migrations/20261220090000_students_write_back.sql) |  | [students_service.dart](../lib/services/students_service.dart) |
 | `student_links` | [20261220090000_students_write_back.sql](../supabase/migrations/20261220090000_students_write_back.sql) |  | [students_service.dart](../lib/services/students_service.dart) |
 | `student_tasks` | [20270105100000_client_timeline_expiry.sql](../supabase/migrations/20270105100000_client_timeline_expiry.sql) |  | [student_documents.dart](../lib/services/student_documents.dart) |
@@ -642,7 +688,7 @@ first (`p_token`) and checks access with `private.` helpers.
 | `sync_read_changed` | [20270103090000_sync_read_changed.sql](../supabase/migrations/20270103090000_sync_read_changed.sql) |  | [app_diagnostic_log.dart](../lib/services/app_diagnostic_log.dart), [supabase_cloud_api.dart](../lib/services/cloud/supabase_cloud_api.dart) |
 | `sync_read_if_changed` | [20261213090000_sync_read_if_changed.sql](../supabase/migrations/20261213090000_sync_read_if_changed.sql) | [20261231110000_staff_transactions_links.sql](../supabase/migrations/20261231110000_staff_transactions_links.sql) |  |
 | `sync_snapshot` | [20261112150000_security_pages_backup.sql](../supabase/migrations/20261112150000_security_pages_backup.sql) |  |  |
-| `team_activity` | [20261222090000_team_activity_ask_people.sql](../supabase/migrations/20261222090000_team_activity_ask_people.sql) |  | [team_activity_service.dart](../lib/services/team_activity_service.dart) |
+| `team_activity` | [20261222090000_team_activity_ask_people.sql](../supabase/migrations/20261222090000_team_activity_ask_people.sql) |  | [action_rights.dart](../lib/models/action_rights.dart), [team_activity_service.dart](../lib/services/team_activity_service.dart) |
 | `todo_give` | [20261119090000_todo_more.sql](../supabase/migrations/20261119090000_todo_more.sql) |  | [todo_service.dart](../lib/services/todo_service.dart) |
 | `todo_list` | [20261118090000_personal_todos.sql](../supabase/migrations/20261118090000_personal_todos.sql) |  |  |
 | `todo_people` | [20261119090000_todo_more.sql](../supabase/migrations/20261119090000_todo_more.sql) |  | [todo_service.dart](../lib/services/todo_service.dart) |
@@ -669,7 +715,9 @@ first (`p_token`) and checks access with `private.` helpers.
 
 | Function | Last defined in | Patched later in |
 | --- | --- | --- |
+| `account_may` | [20270106090000_action_rights.sql](../supabase/migrations/20270106090000_action_rights.sql) |  |
 | `accounts_only` | [20261112150000_security_pages_backup.sql](../supabase/migrations/20261112150000_security_pages_backup.sql) |  |
+| `admin_keeps_actions` | [20270106090000_action_rights.sql](../supabase/migrations/20270106090000_action_rights.sql) |  |
 | `ai_ask_context` | [20261212100000_ai_ask.sql](../supabase/migrations/20261212100000_ai_ask.sql) |  |
 | `ai_ask_people_facts` | [20261222090000_team_activity_ask_people.sql](../supabase/migrations/20261222090000_team_activity_ask_people.sql) |  |
 | `ai_full_access` | [20261212090000_ai_summary_students_reports.sql](../supabase/migrations/20261212090000_ai_summary_students_reports.sql) |  |
@@ -698,11 +746,11 @@ first (`p_token`) and checks access with `private.` helpers.
 | `airtable_write_check` | [20261220090000_students_write_back.sql](../supabase/migrations/20261220090000_students_write_back.sql) |  |
 | `applications_apply` | [20261119105738_ai_summary_status_audit.sql](../supabase/migrations/20261119105738_ai_summary_status_audit.sql) |  |
 | `applications_next_id` | [20261110120000_airtable_sync.sql](../supabase/migrations/20261110120000_airtable_sync.sql) |  |
-| `apply_role` | [20261227090000_account_roles.sql](../supabase/migrations/20261227090000_account_roles.sql) |  |
+| `apply_role` | [20270106090000_action_rights.sql](../supabase/migrations/20270106090000_action_rights.sql) |  |
 | `audit_clean` | [20261125064349_security_audit_hardening.sql](../supabase/migrations/20261125064349_security_audit_hardening.sql) |  |
-| `audit_row` | [20261125064349_security_audit_hardening.sql](../supabase/migrations/20261125064349_security_audit_hardening.sql) |  |
+| `audit_row` | [20270106090000_action_rights.sql](../supabase/migrations/20270106090000_action_rights.sql) |  |
 | `bump_ping` | [20261104130000_secure_reads_step1.sql](../supabase/migrations/20261104130000_secure_reads_step1.sql) |  |
-| `can_assign` | [20261226090000_daily_reports_fixes.sql](../supabase/migrations/20261226090000_daily_reports_fixes.sql) |  |
+| `can_assign` | [20270106090000_action_rights.sql](../supabase/migrations/20270106090000_action_rights.sql) |  |
 | `can_change_report` | [20261109170000_team_features.sql](../supabase/migrations/20261109170000_team_features.sql) |  |
 | `can_review` | [20261230090000_tasks_reviewers_takeback.sql](../supabase/migrations/20261230090000_tasks_reviewers_takeback.sql) |  |
 | `can_see_report` | [20261109120000_daily_reports.sql](../supabase/migrations/20261109120000_daily_reports.sql) |  |
@@ -712,6 +760,7 @@ first (`p_token`) and checks access with `private.` helpers.
 | `check_reviewer` | [20261223090000_daily_reports_roles.sql](../supabase/migrations/20261223090000_daily_reports_roles.sql) |  |
 | `check_steps` | [20261223090000_daily_reports_roles.sql](../supabase/migrations/20261223090000_daily_reports_roles.sql) |  |
 | `check_token` | [20261104090000_profiles.sql](../supabase/migrations/20261104090000_profiles.sql) |  |
+| `clean_actions` | [20270106090000_action_rights.sql](../supabase/migrations/20270106090000_action_rights.sql) |  |
 | `clean_cards` | [20261227090000_account_roles.sql](../supabase/migrations/20261227090000_account_roles.sql) |  |
 | `clean_checklist` | [20270101090000_visa_tasks.sql](../supabase/migrations/20270101090000_visa_tasks.sql) |  |
 | `clean_countries` | [20261228090000_task_countries.sql](../supabase/migrations/20261228090000_task_countries.sql) |  |
@@ -724,9 +773,9 @@ first (`p_token`) and checks access with `private.` helpers.
 | `default_reviewer` | [20261223090000_daily_reports_roles.sql](../supabase/migrations/20261223090000_daily_reports_roles.sql) |  |
 | `delete_rows` | [schema.sql](../supabase/schema.sql) |  |
 | `digest_line` | [20261225090000_notification_settings.sql](../supabase/migrations/20261225090000_notification_settings.sql) | [20261230090000_tasks_reviewers_takeback.sql](../supabase/migrations/20261230090000_tasks_reviewers_takeback.sql) |
-| `digest_run` | [20261225090000_notification_settings.sql](../supabase/migrations/20261225090000_notification_settings.sql) |  |
+| `digest_run` | [20270106100000_leave_calendar.sql](../supabase/migrations/20270106100000_leave_calendar.sql) |  |
 | `drive_visa_dispatch` | [20270101090000_visa_tasks.sql](../supabase/migrations/20270101090000_visa_tasks.sql) |  |
-| `due_alerts` | [20261219090000_tasks_checklists_waiting.sql](../supabase/migrations/20261219090000_tasks_checklists_waiting.sql) |  |
+| `due_alerts` | [20270106100000_leave_calendar.sql](../supabase/migrations/20270106100000_leave_calendar.sql) |  |
 | `due_at` | [20261218090000_daily_reports_due_pins.sql](../supabase/migrations/20261218090000_daily_reports_due_pins.sql) |  |
 | `due_text` | [20261226090000_daily_reports_fixes.sql](../supabase/migrations/20261226090000_daily_reports_fixes.sql) |  |
 | `housekeeping` | [20261213100000_housekeeping_more.sql](../supabase/migrations/20261213100000_housekeeping_more.sql) |  |
@@ -736,6 +785,17 @@ first (`p_token`) and checks access with `private.` helpers.
 | `keep_step_meta` | [20270101090000_visa_tasks.sql](../supabase/migrations/20270101090000_visa_tasks.sql) |  |
 | `kenya_now_text` | [20261110120000_airtable_sync.sql](../supabase/migrations/20261110120000_airtable_sync.sql) |  |
 | `known_user` | [20261120090000_review_fixes.sql](../supabase/migrations/20261120090000_review_fixes.sql) |  |
+| `leave_allowance` | [20270106100000_leave_calendar.sql](../supabase/migrations/20270106100000_leave_calendar.sql) |  |
+| `leave_allowances_json` | [20270106100000_leave_calendar.sql](../supabase/migrations/20270106100000_leave_calendar.sql) |  |
+| `leave_approver_ok` | [20270106100000_leave_calendar.sql](../supabase/migrations/20270106100000_leave_calendar.sql) |  |
+| `leave_approvers` | [20270106100000_leave_calendar.sql](../supabase/migrations/20270106100000_leave_calendar.sql) |  |
+| `leave_balance_json` | [20270106100000_leave_calendar.sql](../supabase/migrations/20270106100000_leave_calendar.sql) |  |
+| `leave_dates_text` | [20270106100000_leave_calendar.sql](../supabase/migrations/20270106100000_leave_calendar.sql) |  |
+| `leave_days_in_year` | [20270106100000_leave_calendar.sql](../supabase/migrations/20270106100000_leave_calendar.sql) |  |
+| `leave_is_admin` | [20270106100000_leave_calendar.sql](../supabase/migrations/20270106100000_leave_calendar.sql) |  |
+| `leave_json` | [20270106100000_leave_calendar.sql](../supabase/migrations/20270106100000_leave_calendar.sql) |  |
+| `leave_type_name` | [20270106100000_leave_calendar.sql](../supabase/migrations/20270106100000_leave_calendar.sql) |  |
+| `leave_working_days` | [20270106100000_leave_calendar.sql](../supabase/migrations/20270106100000_leave_calendar.sql) |  |
 | `login_address` | [20270102100000_security_sweep.sql](../supabase/migrations/20270102100000_security_sweep.sql) |  |
 | `login_tries_reset` | [20270104090000_review_server_fixes.sql](../supabase/migrations/20270104090000_review_server_fixes.sql) |  |
 | `make_reminders` | [20261218090000_daily_reports_due_pins.sql](../supabase/migrations/20261218090000_daily_reports_due_pins.sql) |  |
@@ -748,22 +808,30 @@ first (`p_token`) and checks access with `private.` helpers.
 | `next_repeat` | [20261207150000_repeat_and_mentions.sql](../supabase/migrations/20261207150000_repeat_and_mentions.sql) |  |
 | `note_actor` | [20261112090000_sessions_audit_errors.sql](../supabase/migrations/20261112090000_sessions_audit_errors.sql) |  |
 | `notify` | [20261211090000_sign_ins_notify_prefs_sync_health.sql](../supabase/migrations/20261211090000_sign_ins_notify_prefs_sync_health.sql) |  |
-| `notify_kinds` | [20270105100000_client_timeline_expiry.sql](../supabase/migrations/20270105100000_client_timeline_expiry.sql) |  |
+| `notify_kinds` | [20270106100000_leave_calendar.sql](../supabase/migrations/20270106100000_leave_calendar.sql) |  |
 | `notify_review` | [20261230090000_tasks_reviewers_takeback.sql](../supabase/migrations/20261230090000_tasks_reviewers_takeback.sql) |  |
 | `notify_step_mentions` | [20261230090000_tasks_reviewers_takeback.sql](../supabase/migrations/20261230090000_tasks_reviewers_takeback.sql) |  |
 | `off_today` | [20261215090000_daily_reports_rules.sql](../supabase/migrations/20261215090000_daily_reports_rules.sql) |  |
+| `on_leave` | [20270106100000_leave_calendar.sql](../supabase/migrations/20270106100000_leave_calendar.sql) |  |
 | `patch_function` | [20261226090000_daily_reports_fixes.sql](../supabase/migrations/20261226090000_daily_reports_fixes.sql) |  |
-| `push_wake` | [20270105100000_client_timeline_expiry.sql](../supabase/migrations/20270105100000_client_timeline_expiry.sql) |  |
+| `push_wake` | [20270106100000_leave_calendar.sql](../supabase/migrations/20270106100000_leave_calendar.sql) |  |
 | `remap` | [20261120090000_review_fixes.sql](../supabase/migrations/20261120090000_review_fixes.sql) |  |
 | `report_deadline` | [20261223090000_daily_reports_roles.sql](../supabase/migrations/20261223090000_daily_reports_roles.sql) |  |
 | `report_file_json` | [20270105090000_drive_task_links.sql](../supabase/migrations/20270105090000_drive_task_links.sql) |  |
 | `report_json` | [20261231110000_staff_transactions_links.sql](../supabase/migrations/20261231110000_staff_transactions_links.sql) |  |
 | `report_scope` | [20261109120000_daily_reports.sql](../supabase/migrations/20261109120000_daily_reports.sql) |  |
+| `require_action` | [20270106090000_action_rights.sql](../supabase/migrations/20270106090000_action_rights.sql) |  |
 | `risky_file_name` | [20270104090000_review_server_fixes.sql](../supabase/migrations/20270104090000_review_server_fixes.sql) |  |
-| `role_json` | [20261227090000_account_roles.sql](../supabase/migrations/20261227090000_account_roles.sql) |  |
+| `role_json` | [20270106090000_action_rights.sql](../supabase/migrations/20270106090000_action_rights.sql) |  |
 | `safe_date` | [20261220090000_students_write_back.sql](../supabase/migrations/20261220090000_students_write_back.sql) |  |
 | `search_hit` | [20261112160000_search_ignores_punctuation.sql](../supabase/migrations/20261112160000_search_ignores_punctuation.sql) |  |
 | `search_key` | [20261112160000_search_ignores_punctuation.sql](../supabase/migrations/20261112160000_search_ignores_punctuation.sql) |  |
+| `staff_editor` | [20270106110000_staff_profiles.sql](../supabase/migrations/20270106110000_staff_profiles.sql) |  |
+| `staff_is_admin` | [20270106110000_staff_profiles.sql](../supabase/migrations/20270106110000_staff_profiles.sql) |  |
+| `staff_onboarding_begin` | [20270106110000_staff_profiles.sql](../supabase/migrations/20270106110000_staff_profiles.sql) |  |
+| `staff_onboarding_json` | [20270106110000_staff_profiles.sql](../supabase/migrations/20270106110000_staff_profiles.sql) |  |
+| `staff_profile_json` | [20270106110000_staff_profiles.sql](../supabase/migrations/20270106110000_staff_profiles.sql) |  |
+| `staff_sees_tasks` | [20270106110000_staff_profiles.sql](../supabase/migrations/20270106110000_staff_profiles.sql) |  |
 | `stamp_count_editor` | [20261208090000_count_editor.sql](../supabase/migrations/20261208090000_count_editor.sql) |  |
 | `student_access` | [20261206150000_student_tracker.sql](../supabase/migrations/20261206150000_student_tracker.sql) |  |
 | `student_audit` | [20261220090000_students_write_back.sql](../supabase/migrations/20261220090000_students_write_back.sql) |  |
@@ -801,7 +869,7 @@ first (`p_token`) and checks access with `private.` helpers.
 | `token_user` | [20261120090000_review_fixes.sql](../supabase/migrations/20261120090000_review_fixes.sql) |  |
 | `token_user_any` | [20261120090000_review_fixes.sql](../supabase/migrations/20261120090000_review_fixes.sql) |  |
 | `upsert_rows` | [20261125064349_security_audit_hardening.sql](../supabase/migrations/20261125064349_security_audit_hardening.sql) |  |
-| `user_json` | [20261231110000_staff_transactions_links.sql](../supabase/migrations/20261231110000_staff_transactions_links.sql) |  |
+| `user_json` | [20270106090000_action_rights.sql](../supabase/migrations/20270106090000_action_rights.sql) |  |
 | `user_sees_all_students` | [20270102100000_security_sweep.sql](../supabase/migrations/20270102100000_security_sweep.sql) |  |
 | `visa_found` | [20270101090000_visa_tasks.sql](../supabase/migrations/20270101090000_visa_tasks.sql) |  |
 | `visa_list_json` | [20270101090000_visa_tasks.sql](../supabase/migrations/20270101090000_visa_tasks.sql) |  |
@@ -830,6 +898,9 @@ first (`p_token`) and checks access with `private.` helpers.
 | `private.drive_folders` | [20261231130000_google_drive.sql](../supabase/migrations/20261231130000_google_drive.sql) |
 | `private.drive_states` | [20261231130000_google_drive.sql](../supabase/migrations/20261231130000_google_drive.sql) |
 | `private.error_reports` | [schema.sql](../supabase/schema.sql) |
+| `private.leave_allowance_defaults` | [20270106100000_leave_calendar.sql](../supabase/migrations/20270106100000_leave_calendar.sql) |
+| `private.leave_allowances` | [20270106100000_leave_calendar.sql](../supabase/migrations/20270106100000_leave_calendar.sql) |
+| `private.leave_requests` | [20270106100000_leave_calendar.sql](../supabase/migrations/20270106100000_leave_calendar.sql) |
 | `private.login_account_tries` | [20270104090000_review_server_fixes.sql](../supabase/migrations/20270104090000_review_server_fixes.sql) |
 | `private.login_addresses` | [20270102100000_security_sweep.sql](../supabase/migrations/20270102100000_security_sweep.sql) |
 | `private.login_throttle` | [schema.sql](../supabase/schema.sql) |
@@ -845,6 +916,9 @@ first (`p_token`) and checks access with `private.` helpers.
 | `private.push_devices` | [20261214090000_push_devices.sql](../supabase/migrations/20261214090000_push_devices.sql) |
 | `private.receipt_counter` | [20270105110000_visa_board_receipts.sql](../supabase/migrations/20270105110000_visa_board_receipts.sql) |
 | `private.sign_in_log` | [20261211090000_sign_ins_notify_prefs_sync_health.sql](../supabase/migrations/20261211090000_sign_ins_notify_prefs_sync_health.sql) |
+| `private.staff_onboarding` | [20270106110000_staff_profiles.sql](../supabase/migrations/20270106110000_staff_profiles.sql) |
+| `private.staff_photos` | [20270106110000_staff_profiles.sql](../supabase/migrations/20270106110000_staff_profiles.sql) |
+| `private.staff_profiles` | [20270106110000_staff_profiles.sql](../supabase/migrations/20270106110000_staff_profiles.sql) |
 | `private.student_app_links` | [20261220090000_students_write_back.sql](../supabase/migrations/20261220090000_students_write_back.sql) |
 | `private.student_config` | [20261206150000_student_tracker.sql](../supabase/migrations/20261206150000_student_tracker.sql) |
 | `private.student_contacts` | [20261206150000_student_tracker.sql](../supabase/migrations/20261206150000_student_tracker.sql) |
@@ -978,6 +1052,9 @@ first (`p_token`) and checks access with `private.` helpers.
 - [20270105090000_drive_task_links.sql](../supabase/migrations/20270105090000_drive_task_links.sql): A task's file can be a link to a file already in the office Google Drive: nothing is uploaded, and whoever can see the task opens the file from Drive.
 - [20270105100000_client_timeline_expiry.sql](../supabase/migrations/20270105100000_client_timeline_expiry.sql): Client timeline and document expiry (Student tracker). * private.student_documents: a client's passport, visa, offer letter, COE (or another document, named) and the day it expires.
 - [20270105110000_visa_board_receipts.sql](../supabase/migrations/20270105110000_visa_board_receipts.sql): The visa board and payment receipts. * visa_board: every open visa task the caller may see (the same can_see_task rule as the task lists), soonest due first (no due day last), at most 1000, so the board doesn't download…
+- [20270106090000_action_rights.sql](../supabase/migrations/20270106090000_action_rights.sql): Rights per action (Settings › Users › Roles, and per person): on top of the access level and pages, the admin can take single actions away from a role or a person:
+- [20270106100000_leave_calendar.sql](../supabase/migrations/20270106100000_leave_calendar.sql): Leave calendar: asking for leave, approving it, and yearly allowances. * private.leave_requests: someone's leave (Annual, Sick or Other), from one day to another, with a note. Pending until decided;
+- [20270106110000_staff_profiles.sql](../supabase/migrations/20270106110000_staff_profiles.sql): Staff profiles and the welcome checklist for new people. * private.staff_profiles: each account's work basics: job title, work phone, work email and start date (name and department come from the account).
 
 ## Edge functions (`supabase/functions/`)
 
@@ -1001,6 +1078,7 @@ suites: `test/cloud_sync_test.dart` (a fake online database in memory,
 
 | File | What it covers |
 | --- | --- |
+| [action_rights_test.dart](../test/action_rights_test.dart) | Rights per action (Settings › Users), previewing a role, and the searchable activity log. |
 | [ai_summary_test.dart](../test/ai_summary_test.dart) | Tests: report failures show safe actionable server messages; ${role.name}: AI summary requires explicit grant; service sends only configuration fields and keeps blank key optional |
 | [airtable_sync_test.dart](../test/airtable_sync_test.dart) | Tests: reads the online status and results; plain messages for sync problems; Sync now and the status go to the online functions |
 | [airtable_timeout_guard_test.dart](../test/airtable_timeout_guard_test.dart) | Sync now reads Airtable page by page and needs more than the database's 3-second limit for app requests; 20270102090000 gave it 80 seconds with ALTER FUNCTION. |
@@ -1055,6 +1133,7 @@ suites: `test/cloud_sync_test.dart` (a fake online database in memory,
 | [google_drive_test.dart](../test/google_drive_test.dart) | Picks [files] (name, bytes) when asked. |
 | [home_widget_test.dart](../test/home_widget_test.dart) | Android's My day widget: what the app hands it, and when. |
 | [improvements_test.dart](../test/improvements_test.dart) | The batch of fixes and features: staff joining open weeks, browsing that doesn't create weeks, shortcuts while typing, +1, saved indicator, open on today, copying time off, notes, targets, report files and backups. |
+| [leave_calendar_test.dart](../test/leave_calendar_test.dart) | The leave calendar: asking for leave, approving it, days left, the team's calendar, "Who's away" on the Overview, the Weekly tracker's "On leave" and the leave notifications. |
 | [memory_saver_test.dart](../test/memory_saver_test.dart) | A page that counts how often it's built and shows the provider's value. |
 | [mention_menu_test.dart](../test/mention_menu_test.dart) | The @mention menu in every Daily reports writing box: it opens on "@", narrows as you type, stays on screen (above the comment box at the bottom, inside a phone's width) and a tap puts the @name in and closes. |
 | [mobile_navigation_test.dart](../test/mobile_navigation_test.dart) | Tests: each role is offered its own four pages; first sign-in on a phone: choose the bottom bar, once; desktop never asks about the bottom bar |
@@ -1087,6 +1166,7 @@ suites: `test/cloud_sync_test.dart` (a fake online database in memory,
 | [search_test.dart](../test/search_test.dart) | Search ignores punctuation, and quick search finds a client from any page and opens their card. |
 | [security_sweep_test.dart](../test/security_sweep_test.dart) | Tests: programs and scripts are never attached or opened; the server’s own refusals keep their words |
 | [shell_review_fixes_test.dart](../test/shell_review_fixes_test.dart) | Tests: to-do page; keys typed in a text box are text, not page shortcuts; closing the pane keeps what was typed in it |
+| [staff_profiles_test.dart](../test/staff_profiles_test.dart) | Staff profiles (work basics, a photo, an activity summary) and the welcome checklist for new people. |
 | [staff_transactions_test.dart](../test/staff_transactions_test.dart) | Staff the admin allows see Revenue › All transactions (read only) and link transactions to tasks, from either side. |
 | [stale_applications_test.dart](../test/stale_applications_test.dart) | "No change in 14+ days" on Applications: anything the team did counts as work, so an application someone is working on is never flagged. |
 | [students_test.dart](../test/students_test.dart) | The whole notes, as students_notes sends them. |
@@ -1117,14 +1197,17 @@ suites: `test/cloud_sync_test.dart` (a fake online database in memory,
 | [perf_test.dart](../tool/perf_test.dart) | Times page switches, data refreshes and scrolling with a year of data. |
 | [screenshots_test.dart](../tool/screenshots_test.dart) | Renders the main screens to PNGs with the real fonts, for checking the |
 | [account_roles_sql_test.mjs](../tool/account_roles_sql_test.mjs) | Roles: the three to start with, giving one, changing one (and its |
+| [action_rights_sql_test.mjs](../tool/action_rights_sql_test.mjs) | Rights per action: roles and people carry the actions taken away, admins |
 | [ai_summary_sql_test.mjs](../tool/ai_summary_sql_test.mjs) | Run from the repository root: npx deno run --node-modules-dir=none --no-lock -A tool/ai_summary_sql_test.mjs |
 | [client_timeline_sql_test.mjs](../tool/client_timeline_sql_test.mjs) | Client timeline and document expiry on their own: the tables and |
 | [drive_links_sql_test.mjs](../tool/drive_links_sql_test.mjs) | Drive files linked to a task (nothing uploaded): the helpers they use |
 | [hardening_live_order_sql_test.mjs](../tool/hardening_live_order_sql_test.mjs) | The live project's order: everything before the security audit |
+| [leave_calendar_sql_test.mjs](../tool/leave_calendar_sql_test.mjs) | The leave calendar on its own: the accounts, notifications and the |
 | [manual_ai_summary_sql_test.mjs](../tool/manual_ai_summary_sql_test.mjs) | Run from the repository root: npx deno run --node-modules-dir=none --no-lock -A tool/manual_ai_summary_sql_test.mjs |
 | [news_sql_test.mjs](../tool/news_sql_test.mjs) | Run from the repository root: npx deno run --node-modules-dir=none --no-lock -A tool/news_sql_test.mjs |
 | [review_server_sql_test.mjs](../tool/review_server_sql_test.mjs) | The server fixes of the whole-app review on their own: the tables and |
 | [security_audit_sql_test.mjs](../tool/security_audit_sql_test.mjs) | Real upsert path: a fast device cannot pin subsequent edits or rewrite history. |
+| [staff_profiles_sql_test.mjs](../tool/staff_profiles_sql_test.mjs) | Staff profiles and the welcome checklist on their own: the tables and |
 | [sync_groups_sql_test.mjs](../tool/sync_groups_sql_test.mjs) | sync_read_changed on its own: sync_read and the sign-in checks are |
 | [visa_board_receipts_sql_test.mjs](../tool/visa_board_receipts_sql_test.mjs) | The visa board and receipt numbers: the helpers they use are stand-ins |
 
