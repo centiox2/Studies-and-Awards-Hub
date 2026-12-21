@@ -427,6 +427,7 @@ class FakeCloud implements CloudApi {
         'report_access': r.reportAccess.code,
         'pages': r.pages?.toList(),
         'cards': r.cards.toList(),
+        'blocked': r.blocked.toList(),
         'role_id': r.id,
       });
       if (u.role != r.base) _signOutEverywhere(id);
@@ -1764,7 +1765,15 @@ class FakeCloud implements CloudApi {
           throw CloudException('role_name_taken');
         }
         final rid = id ?? (roles.keys.fold(0, max) + 1);
-        final role = AccountRole.fromJson({...given, 'id': rid, 'name': name});
+        final role = AccountRole.fromJson({
+          ...given,
+          'id': rid,
+          'name': name,
+          // Admins keep every action; left out, a role keeps its own.
+          'blocked': given['base_role'] == 'admin'
+              ? const <String>[]
+              : given['blocked'] ?? roles[id]?.blocked.toList() ?? const [],
+        });
         roles[rid] = role;
         if (id != null) {
           _applyRole(p['p_token'] as String, role, [
@@ -1803,6 +1812,21 @@ class FakeCloud implements CloudApi {
         final next = AppUser.fromJson({
           ...who.toJson(),
           'sees_transactions': p['p_on'] == true,
+        });
+        users[who.id] = next;
+        return next.toJson();
+      case 'admin_set_user_actions':
+        _needAdmin(p['p_token'] as String);
+        final who = users[p['p_user_id'] as int];
+        if (who == null) throw CloudException('unknown_user');
+        final next = AppUser.fromJson({
+          ...who.toJson(),
+          'blocked': who.role == UserRole.admin
+              ? const <String>[]
+              : [
+                  for (final c in (p['p_blocked'] as List? ?? const []))
+                    if (ActionRight.fromCode('$c') != null) c,
+                ],
         });
         users[who.id] = next;
         return next.toJson();

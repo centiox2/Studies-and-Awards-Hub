@@ -397,12 +397,14 @@ class _PipelineForecastPanelState extends ConsumerState<PipelineForecastPanel> {
       key: const ValueKey('revenue-forecast'),
       title: 'Forecast from the pipeline',
       icon: Icons.insights_outlined,
-      trailingWidget: TextButton.icon(
-        key: const ValueKey('forecast-excel'),
-        onPressed: download,
-        icon: const Icon(Icons.download_outlined, size: 16),
-        label: Text(widget.phone ? 'Excel' : 'Download Excel'),
-      ),
+      trailingWidget: ref.watch(mayDoProvider(ActionRight.exportMoney))
+          ? TextButton.icon(
+              key: const ValueKey('forecast-excel'),
+              onPressed: download,
+              icon: const Icon(Icons.download_outlined, size: 16),
+              label: Text(widget.phone ? 'Excel' : 'Download Excel'),
+            )
+          : null,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(20, 4, 20, 16),
         child: Column(

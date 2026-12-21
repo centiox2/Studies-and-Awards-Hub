@@ -18,6 +18,7 @@ import 'screens/history/history_screen.dart';
 import 'screens/bar_actions.dart';
 import 'screens/open_link.dart';
 import 'services/app_links.dart';
+import 'widgets/role_preview_banner.dart';
 import 'widgets/detail_pane.dart';
 import 'widgets/app_layout.dart';
 import 'widgets/app_toast.dart';
@@ -51,6 +52,7 @@ import 'services/app_diagnostic_log.dart';
 import 'services/memory_saver.dart';
 import 'screens/settings/about_section.dart';
 import 'screens/settings/navigation_section.dart' show maybeAskBottomBar;
+import 'screens/people/welcome_checklist.dart' show maybeShowWelcome;
 import 'state/cloud_sync.dart';
 import 'widgets/motion.dart';
 import 'widgets/kept_pages.dart';
@@ -103,7 +105,10 @@ class ClientTrackerApp extends ConsumerWidget {
       builder: (context, child) {
         // Tablets: everything big enough for a finger.
         // Notices: a card at the top left (widgets/app_toast.dart).
-        final notices = AppToastMessenger(child: child!);
+        // An admin previewing a role: the banner with the way back.
+        final notices = AppToastMessenger(
+          child: RolePreviewBanner(child: child!),
+        );
         final app = isTouchTablet(context)
             ? Theme(data: touchTargets(Theme.of(context)), child: notices)
             : notices;
@@ -225,7 +230,11 @@ class _HomeShellState extends ConsumerState<HomeShell> {
       ErrorReporter.send = ref.read(cloudSyncProvider.notifier).reportError;
       maybeShowWhatsNew(context, ref).then((_) {
         // First sign-in on a phone: choose the bottom bar's four pages.
-        if (mounted) maybeAskBottomBar(context, ref);
+        if (!mounted) return;
+        // Then, for someone new, the welcome checklist.
+        maybeAskBottomBar(context, ref).then((_) {
+          if (mounted) maybeShowWelcome(context, ref);
+        });
       });
       // Share → S&A Hub (phones): payment photos or an M-Pesa SMS.
       listenForShares(_onShared);

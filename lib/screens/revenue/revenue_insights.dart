@@ -297,14 +297,15 @@ class _RevenueInsightsState extends ConsumerState<RevenueInsights> {
               ),
           ],
         ),
-        RevenueDownloadButton(
-          key: const ValueKey('insights-download'),
-          entries: () => data.entries,
-          from: from,
-          to: to,
-          currency: currency,
-          title: 'Revenue · $periodLabel',
-        ),
+        if (ref.watch(mayDoProvider(ActionRight.exportMoney)))
+          RevenueDownloadButton(
+            key: const ValueKey('insights-download'),
+            entries: () => data.entries,
+            from: from,
+            to: to,
+            currency: currency,
+            title: 'Revenue · $periodLabel',
+          ),
       ],
     );
 

@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
@@ -164,6 +166,12 @@ const notificationKinds = <(String, String, String)>[
     'Morning summary',
     'What’s due, overdue, to review and unread, at the time you choose',
   ),
+  (
+    'leave_request',
+    'Someone asks for leave',
+    'When you approve their leave (department heads and admins)',
+  ),
+  ('leave_decision', 'Your leave is approved or declined', ''),
 ];
 
 class NotifyPrefsService {
@@ -216,6 +224,8 @@ class AuditEntry {
     required this.action,
     required this.table,
     required this.changed,
+    this.actorId,
+    this.recordId,
     this.oldRow,
     this.newRow,
   });
@@ -223,6 +233,13 @@ class AuditEntry {
   final int id;
   final DateTime at;
   final String actor;
+
+  /// The account that made the change (null: the system, or before
+  /// accounts).
+  final int? actorId;
+
+  /// Which row: its id (or key).
+  final String? recordId;
 
   /// added / changed / deleted
   final String action;
@@ -235,6 +252,8 @@ class AuditEntry {
     id: (j['id'] as num).toInt(),
     at: _time(j['at']) ?? DateTime.now(),
     actor: (j['actor'] as String?) ?? '',
+    actorId: (j['actor_id'] as num?)?.toInt(),
+    recordId: j['record_id'] == null ? null : '${j['record_id']}',
     action: (j['action'] as String?) ?? '',
     table: (j['table_name'] as String?) ?? '',
     changed: [for (final c in (j['changed'] as List? ?? const [])) '$c'],
@@ -254,7 +273,21 @@ class AuditEntry {
     'activity_reports' => 'Daily report',
     'report_comments' => 'Comment',
     'app_users' => 'User',
-    _ => table,
+    'client_counts' => 'Client numbers',
+    'applications' => 'Application',
+    'application_imports' => 'Application import',
+    'todo_items' => 'To-do',
+    'todo_team_items' => 'Team to-do',
+    'ai_summary_config' => 'AI summary setting',
+    'ai_summary_access' => 'AI summary access',
+    'account_roles' => 'Role',
+    'student_documents' => 'Client document',
+    'payment_receipts' => 'Receipt',
+    'staff_profiles' => 'Profile',
+    'leave_requests' => 'Leave',
+    'leave_allowance_defaults' => 'Leave days a year',
+    'leave_allowances' => 'Someone’s leave days',
+    _ => table.replaceAll('_', ' '),
   };
 
   Map<String, Object?> get row => newRow ?? oldRow ?? const {};
@@ -293,36 +326,149 @@ class AuditEntry {
         return s('body') ?? '';
       case 'day_notes':
         return s('note') ?? '';
+      case 'account_roles':
+        return s('name') ?? '';
+      case 'student_documents':
+        return [s('label'), s('expires')].whereType<String>().join(' · ');
+      case 'payment_receipts':
+        final cents = (r['amount_cents'] as num?)?.toInt();
+        return [
+          'No. ${s('receipt_no') ?? '?'}',
+          if (cents != null)
+            '${s('currency') ?? currency} '
+                '${NumberFormat.decimalPattern().format(cents / 100)}',
+        ].join(' · ');
+      case 'applications':
+        return [
+          s('student'),
+          s('rto'),
+          s('status'),
+        ].whereType<String>().join(' · ');
+      case 'todo_items':
+      case 'todo_team_items':
+        return s('title') ?? '';
+      case 'staff_profiles':
+        return s('job_title') ?? '';
+      case 'leave_requests':
+        return [
+          s('type'),
+          [s('start_date'), s('end_date')].whereType<String>().join(' – '),
+          s('status'),
+        ].whereType<String>().where((x) => x.isNotEmpty).join(' · ');
+      case 'leave_allowance_defaults':
+      case 'leave_allowances':
+        return [
+          s('type'),
+          if (s('days') != null) '${s('days')} days',
+        ].whereType<String>().join(' · ');
       default:
-        return '';
+        return s('name') ?? s('title') ?? '';
     }
   }
 
   /// "amount: 5,000 → 7,000"-style lines for a change.
-  List<String> get differences => [
+  List<String> differences({String currency = 'KSh'}) => [
     for (final k in changed)
-      '${k.replaceAll('_', ' ')}: ${_show(oldRow?[k])} → ${_show(newRow?[k])}',
+      '${fieldLabel(k)}: ${_short(showValue(k, oldRow?[k], currency: currency))}'
+          ' → ${_short(showValue(k, newRow?[k], currency: currency))}',
   ];
 
-  static String _show(Object? v) {
-    if (v == null || '$v'.isEmpty) return '—';
-    final t = '$v';
-    return t.length > 60 ? '${t.substring(0, 57)}…' : t;
+  /// "amount_cents" → "amount", "due_date" → "due date".
+  static String fieldLabel(String key) =>
+      key.replaceAll(RegExp(r'_cents$'), '').replaceAll('_', ' ');
+
+  /// A value as people read it: amounts kept in cents as money.
+  static String showValue(String key, Object? v, {String currency = 'KSh'}) {
+    if (v == null || '$v'.trim().isEmpty) return '—';
+    if (key.endsWith('_cents') && v is num) {
+      return '$currency ${NumberFormat('#,##0.##').format(v / 100)}';
+    }
+    if (v is Map || v is List) return jsonEncode(v);
+    return '$v';
+  }
+
+  static String _short(String t) =>
+      t.length > 60 ? '${t.substring(0, 57)}…' : t;
+}
+
+/// What the activity log is narrowed to (Settings › About › Activity log).
+class AuditFilter {
+  const AuditFilter({
+    this.tables,
+    this.actorId,
+    this.action,
+    this.from,
+    this.to,
+    this.query = '',
+  });
+
+  /// Only these tables (null: all).
+  final List<String>? tables;
+  final int? actorId;
+
+  /// added / changed / deleted (null: any).
+  final String? action;
+
+  /// Days, inclusive (Kenya time on the server).
+  final DateTime? from;
+  final DateTime? to;
+
+  /// Words in the record, what changed or who.
+  final String query;
+
+  bool get isEmpty =>
+      tables == null &&
+      actorId == null &&
+      action == null &&
+      from == null &&
+      to == null &&
+      query.trim().isEmpty;
+
+  Map<String, Object?> toJson({int? before, int limit = 100}) {
+    String day(DateTime d) =>
+        '${d.year.toString().padLeft(4, '0')}-'
+        '${d.month.toString().padLeft(2, '0')}-'
+        '${d.day.toString().padLeft(2, '0')}';
+    return {
+      'before': ?before,
+      'limit': limit,
+      'tables': ?tables,
+      'actor_id': ?actorId,
+      'action': ?action,
+      if (from != null) 'from': day(from!),
+      if (to != null) 'to': day(to!),
+      if (query.trim().isNotEmpty) 'q': query.trim(),
+    };
   }
 }
+
+/// One page of the activity log, and whether there's more.
+typedef AuditPage = ({List<AuditEntry> entries, bool more});
 
 class AuditService {
   AuditService(this._call);
   final _Call _call;
 
-  /// Newest first; [before] continues from an earlier page.
-  Future<List<AuditEntry>> list({int? before, int limit = 100}) async => [
-    for (final e
-        in (await _call('audit_list', {'p_before': ?before, 'p_limit': limit})
-                as List? ??
-            const []))
-      AuditEntry.fromJson(_map(e)),
-  ];
+  /// Newest first, narrowed by [filter]; [before] continues from an
+  /// earlier page.
+  Future<AuditPage> search(
+    AuditFilter filter, {
+    int? before,
+    int limit = 100,
+  }) async {
+    final r = _map(
+      await _call('audit_search', {
+        'p_filter': filter.toJson(before: before, limit: limit),
+      }),
+    );
+    return (
+      entries: [
+        for (final e in (r['entries'] as List? ?? const []))
+          AuditEntry.fromJson(_map(e)),
+      ],
+      more: r['more'] == true,
+    );
+  }
 }
 
 final auditServiceProvider = Provider<AuditService>(

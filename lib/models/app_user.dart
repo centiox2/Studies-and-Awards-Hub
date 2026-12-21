@@ -1,3 +1,4 @@
+import 'action_rights.dart';
 import 'daily_report.dart';
 import 'user_role.dart';
 
@@ -21,6 +22,7 @@ class AppUser {
     this.cards = const {},
     this.roleId,
     this.seesTransactions = false,
+    this.blocked = const {},
   });
 
   final int id;
@@ -60,6 +62,14 @@ class AppUser {
   /// and link transactions to tasks, though its role doesn't see revenue.
   final bool seesTransactions;
 
+  /// The actions ([ActionRight] codes) the admin took away from this
+  /// account. Admins always keep every action.
+  final Set<String> blocked;
+
+  /// Whether this account may do [action].
+  bool may(ActionRight action) =>
+      role == UserRole.admin || !blocked.contains(action.code);
+
   /// Whether the admin's page list (if any) lets this account open [page].
   bool mayOpen(String page) => pages == null || pages!.contains(page);
 
@@ -83,6 +93,7 @@ class AppUser {
     cards: {for (final c in (json['cards'] as List? ?? const [])) '$c'},
     roleId: (json['role_id'] as num?)?.toInt(),
     seesTransactions: json['sees_transactions'] as bool? ?? false,
+    blocked: ActionRight.parse(json['blocked']),
   );
 
   Map<String, Object?> toJson() => {
@@ -101,24 +112,35 @@ class AppUser {
     'cards': cards.toList(),
     'role_id': roleId,
     'sees_transactions': seesTransactions,
+    'blocked': blocked.toList()..sort(),
   };
 
-  AppUser copyWith({bool? mustChange, DateTime? lastSignIn}) => AppUser(
+  AppUser copyWith({
+    bool? mustChange,
+    DateTime? lastSignIn,
+    UserRole? role,
+    ReportAccess? reportAccess,
+    Set<String>? Function()? pages,
+    Set<String>? cards,
+    int? Function()? roleId,
+    Set<String>? blocked,
+  }) => AppUser(
     id: id,
     username: username,
     fullName: fullName,
-    role: role,
+    role: role ?? this.role,
     staffId: staffId,
     active: active,
     mustChange: mustChange ?? this.mustChange,
     lastSignIn: lastSignIn ?? this.lastSignIn,
     locked: locked,
     departmentId: departmentId,
-    reportAccess: reportAccess,
-    pages: pages,
-    cards: cards,
-    roleId: roleId,
+    reportAccess: reportAccess ?? this.reportAccess,
+    pages: pages == null ? this.pages : pages(),
+    cards: cards ?? this.cards,
+    roleId: roleId == null ? this.roleId : roleId(),
     seesTransactions: seesTransactions,
+    blocked: blocked ?? this.blocked,
   );
 
   /// The rules the online database enforces: 3 to 32 characters, lower case

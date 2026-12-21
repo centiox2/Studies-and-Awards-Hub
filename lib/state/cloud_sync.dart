@@ -729,7 +729,8 @@ class CloudSyncController extends Notifier<CloudSyncState> {
   /// [CloudException] (wrong_password, password_too_short, same_password).
   Future<void> changeOwnPassword(String current, String next) async {
     await _needApi().userChangePassword(_needToken(), current, next);
-    final user = ref.read(currentUserProvider);
+    // Their own account, not a role they're previewing.
+    final user = ref.read(currentUserProvider.notifier).ownAccount;
     if (user != null) {
       ref
           .read(authRepositoryProvider)
@@ -867,6 +868,21 @@ class CloudSyncController extends Notifier<CloudSyncState> {
     return saved;
   }
 
+  /// Admin: the actions (their codes) taken away from account
+  /// [userId]. Admins keep every action whatever this says.
+  Future<AppUser> setUserActions(int userId, Set<String> blocked) async {
+    final saved = AppUser.fromJson(
+      Map<String, Object?>.from(
+        await callAsUser('admin_set_user_actions', {
+          'p_user_id': userId,
+          'p_blocked': blocked.toList()..sort(),
+        }) as Map,
+      ),
+    );
+    ref.read(currentUserProvider.notifier).update(saved);
+    return saved;
+  }
+
   /// Admin: the named roles (Settings › Users › Roles), by name.
   Future<List<AccountRole>> listRoles() async => [
     for (final r in (await callAsUser('admin_list_roles') as List? ?? const []))
@@ -882,6 +898,7 @@ class CloudSyncController extends Notifier<CloudSyncState> {
     required ReportAccess reportAccess,
     required Set<String>? pages,
     required Set<String> cards,
+    Set<String> blocked = const {},
   }) async => AccountRole.fromJson(
     Map<String, Object?>.from(
       await callAsUser('admin_save_role', {
@@ -892,6 +909,7 @@ class CloudSyncController extends Notifier<CloudSyncState> {
           'report_access': reportAccess.code,
           'pages': pages?.toList(),
           'cards': cards.toList(),
+          'blocked': blocked.toList(),
         },
       }) as Map,
     ),

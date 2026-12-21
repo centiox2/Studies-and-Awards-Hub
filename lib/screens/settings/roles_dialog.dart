@@ -7,6 +7,7 @@ import '../../state/app_state.dart';
 import '../../state/cloud_sync.dart';
 import '../../widgets/app_select.dart';
 import '../../widgets/motion.dart';
+import 'action_rights_field.dart';
 import 'users_section.dart'
     show describeAccountError, overviewCardChoices, pagesForRole;
 
@@ -24,6 +25,8 @@ String describeRole(AccountRole r) {
         : '${pages.length} page${pages.length == 1 ? '' : 's'}',
     for (final (id, label) in overviewCardChoices)
       if (r.cards.contains(id)) '$label card',
+    if (r.base != UserRole.admin && r.blocked.isNotEmpty)
+      ActionRight.describe(r.blocked).toLowerCase(),
   ].join(' · ');
 }
 
@@ -64,6 +67,13 @@ class _RolesDialogState extends ConsumerState<RolesDialog> {
     _changed = true;
     setState(() => _error = null);
     await _reload();
+  }
+
+  /// Closes Settings' dialogs and shows the app as [role] gives it, with
+  /// a banner to stop.
+  void _preview(AccountRole role) {
+    Navigator.of(context).popUntil((route) => route.isFirst);
+    ref.read(currentUserProvider.notifier).preview(role);
   }
 
   Future<void> _delete(AccountRole role) async {
@@ -182,6 +192,15 @@ class _RolesDialogState extends ConsumerState<RolesDialog> {
                             Text(people(r), style: muted),
                           ],
                           IconButton(
+                            key: ValueKey('preview-role-${r.id}'),
+                            tooltip: 'See the app as ${r.name}',
+                            icon: const Icon(
+                              Icons.visibility_outlined,
+                              size: 18,
+                            ),
+                            onPressed: () => _preview(r),
+                          ),
+                          IconButton(
                             key: ValueKey('delete-role-${r.id}'),
                             tooltip: 'Delete ${r.name}',
                             icon: const Icon(Icons.delete_outline, size: 18),
@@ -242,6 +261,9 @@ class _RoleEditorState extends ConsumerState<RoleEditor> {
       widget.role?.reportAccess ?? ReportAccess.employee;
   late Set<String>? _pages = widget.role?.pages;
   late Set<String> _cards = {...?widget.role?.cards};
+
+  /// The actions it takes away (none for an admin role).
+  late Set<String> _blocked = {...?widget.role?.blocked};
   bool _busy = false;
   String? _error;
 
@@ -259,6 +281,13 @@ class _RoleEditorState extends ConsumerState<RoleEditor> {
     final kept = pages.intersection(allowed);
     return kept.length == allowed.length ? null : kept;
   }
+
+  /// Only the actions shown for this level: a money action taken away
+  /// while the level had revenue goes once it no longer does.
+  Set<String> get _effectiveBlocked => {
+    for (final a in ActionRightsField.shownFor(_base))
+      if (_blocked.contains(a.code)) a.code,
+  };
 
   Future<void> _save() async {
     final name = _name.text.trim();
@@ -315,6 +344,7 @@ class _RoleEditorState extends ConsumerState<RoleEditor> {
             reportAccess: _access,
             pages: _effectivePages,
             cards: _cards,
+            blocked: _base == UserRole.admin ? const {} : _effectiveBlocked,
           );
       if (mounted) Navigator.pop(context, saved);
     } catch (e) {
@@ -449,6 +479,13 @@ class _RoleEditorState extends ConsumerState<RoleEditor> {
                             }),
                     ),
                 ],
+              ),
+              ActionRightsField(
+                key: const ValueKey('role-actions'),
+                keyPrefix: 'role-action',
+                level: _base,
+                blocked: _effectiveBlocked,
+                onChanged: _busy ? null : (v) => setState(() => _blocked = v),
               ),
               if (_error != null) ...[
                 const SizedBox(height: 10),

@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 
 import '../../design/app_theme.dart';
 import '../../services/student_documents.dart';
+import '../../state/app_state.dart';
 import '../../widgets/clarity.dart';
 import '../../widgets/motion.dart';
 
@@ -46,6 +47,8 @@ class StudentDocumentsSection extends ConsumerWidget {
     final muted = theme.textTheme.bodySmall?.copyWith(color: c.textMuted);
     final today = DateUtils.dateOnly(DateTime.now());
     final list = docs;
+    // Read only when an admin took client documents away from them.
+    final may = ref.watch(mayDoProvider(ActionRight.studentDocs));
 
     Future<void> edit([StudentDocument? d]) async {
       final saved = await showStudentDocumentEditor(
@@ -81,7 +84,7 @@ class StudentDocumentsSection extends ConsumerWidget {
                   ],
                 ),
               ),
-              if (list != null && error == null)
+              if (list != null && error == null && may)
                 TextButton.icon(
                   key: const ValueKey('student-document-add'),
                   onPressed: edit,
@@ -111,9 +114,11 @@ class StudentDocumentsSection extends ConsumerWidget {
           )
         else if (list.isEmpty)
           Text(
-            'No expiry dates yet. Add their passport, visa, offer letter or '
-            'COE: their contact person is reminded 30, 14 and 7 days before, '
-            'and on the day.',
+            may
+                ? 'No expiry dates yet. Add their passport, visa, offer letter '
+                      'or COE: their contact person is reminded 30, 14 and 7 '
+                      'days before, and on the day.'
+                : 'No expiry dates yet.',
             key: const ValueKey('student-documents-empty'),
             style: muted,
           )
@@ -128,7 +133,11 @@ class StudentDocumentsSection extends ConsumerWidget {
               children: [
                 for (final (i, d) in list.indexed) ...[
                   if (i > 0) Divider(height: 1, color: c.borderSubtle),
-                  _DocumentRow(doc: d, today: today, onTap: () => edit(d)),
+                  _DocumentRow(
+                    doc: d,
+                    today: today,
+                    onTap: may ? () => edit(d) : null,
+                  ),
                 ],
               ],
             ),
@@ -147,7 +156,9 @@ class _DocumentRow extends StatelessWidget {
 
   final StudentDocument doc;
   final DateTime today;
-  final VoidCallback onTap;
+
+  /// Null: read only.
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {

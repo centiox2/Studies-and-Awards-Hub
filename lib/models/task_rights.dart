@@ -62,14 +62,21 @@ class TaskRights {
     required this.me,
     this.canAssign = false,
     this.seesAll = false,
+    this.blocked = const {},
   }) : role = TaskRole.of(task, me);
 
-  /// For a [ReportsMeta]'s person.
-  factory TaskRights.of(ActivityReport task, ReportsMeta meta) => TaskRights(
+  /// For a [ReportsMeta]'s person, without the actions in [blocked] (codes
+  /// an admin took away from them: 'review', 'delete_tasks').
+  factory TaskRights.of(
+    ActivityReport task,
+    ReportsMeta meta, {
+    Set<String> blocked = const {},
+  }) => TaskRights(
     task,
     me: meta.myId,
     canAssign: meta.canAssign,
     seesAll: meta.scope == ReportScope.all,
+    blocked: blocked,
   );
 
   final ActivityReport task;
@@ -81,6 +88,10 @@ class TaskRights {
   /// A manager, director or admin: reviews what was sent before tasks had
   /// a reviewer, or whose reviewer has left.
   final bool seesAll;
+
+  /// Actions an admin took away from this person (the online database
+  /// refuses them too).
+  final Set<String> blocked;
   final TaskRole role;
 
   bool get _owns => role == TaskRole.own || role == TaskRole.assigner;
@@ -137,6 +148,7 @@ class TaskRights {
   bool get leaveHelping => role == TaskRole.helper && _live;
 
   bool get review =>
+      !blocked.contains('review') &&
       task.review == ReviewState.submitted &&
       task.userId != me &&
       (task.isReviewer(me) || (task.reviewerId == null && seesAll));
@@ -170,7 +182,9 @@ class TaskRights {
 
   /// Approved stays approved; only its reviewer reopens it (returns it).
   bool get reopen =>
-      task.review == ReviewState.approved && task.reviewedBy == me;
+      !blocked.contains('review') &&
+      task.review == ReviewState.approved &&
+      task.reviewedBy == me;
 
   /// The assigner nudges the person doing it.
   bool get nudge =>
@@ -180,6 +194,7 @@ class TaskRights {
       task.isSaved;
 
   bool get delete =>
+      !blocked.contains('delete_tasks') &&
       role == TaskRole.own &&
       task.review != ReviewState.submitted &&
       task.review != ReviewState.approved;
@@ -187,6 +202,7 @@ class TaskRights {
   /// The assigner cancels; the history keeps it.
   /// Not while it's sent for review: approve or return it first.
   bool get cancel =>
+      !blocked.contains('delete_tasks') &&
       role == TaskRole.assigner &&
       task.review != ReviewState.submitted &&
       task.review != ReviewState.approved;

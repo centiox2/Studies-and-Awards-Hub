@@ -49,7 +49,8 @@ Future<void> showSampleReceipt(BuildContext context, ReceiptDetails details) =>
 /// signed-in account is needed.
 bool receiptsAvailable(WidgetRef ref) =>
     ref.watch(accountsEnabledProvider) &&
-    ref.watch(currentUserProvider) != null;
+    ref.watch(currentUserProvider) != null &&
+    ref.watch(mayDoProvider(ActionRight.receipts));
 
 /// What the receipt buttons do (replaced in tests).
 class ReceiptOutput {

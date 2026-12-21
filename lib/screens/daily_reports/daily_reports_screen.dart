@@ -1129,7 +1129,13 @@ class _MyBoardState extends ConsumerState<_MyBoard> {
     ];
     final deletable = [
       for (final t in chosen)
-        if (canDeleteTask(meta, t, admin: ref.read(isAdminProvider))) t,
+        if (canDeleteTask(
+          meta,
+          t,
+          admin: ref.read(isAdminProvider),
+          blocked: ref.read(blockedActionsProvider),
+        ))
+          t,
     ];
     final allPinned =
         chosen.isNotEmpty && chosen.every((t) => t.isPinnedBy(meta.myId));
@@ -1280,7 +1286,7 @@ class _MyBoardState extends ConsumerState<_MyBoard> {
       spacing: 8,
       runSpacing: 8,
       children: [
-        if (!byWeek)
+        if (!byWeek && ref.watch(mayDoProvider(ActionRight.bulkTasks)))
           Tooltip(
             message: 'Choose several tasks',
             child: OutlinedButton.icon(
@@ -1446,8 +1452,12 @@ class _MyBoardState extends ConsumerState<_MyBoard> {
             onStatus: _setStatus,
             onDone: _done,
             onPin: _pin,
-            canDelete: (t) =>
-                canDeleteTask(meta, t, admin: ref.read(isAdminProvider)),
+            canDelete: (t) => canDeleteTask(
+              meta,
+              t,
+              admin: ref.read(isAdminProvider),
+              blocked: ref.read(blockedActionsProvider),
+            ),
             onDelete: _delete,
           ),
       ],
@@ -1870,7 +1880,13 @@ class _TeamBoardState extends ConsumerState<_TeamBoard> {
     ];
     final deletable = [
       for (final t in chosen)
-        if (canDeleteTask(meta, t, admin: admin)) t,
+        if (canDeleteTask(
+          meta,
+          t,
+          admin: admin,
+          blocked: ref.read(blockedActionsProvider),
+        ))
+          t,
     ];
     final allPinned =
         chosen.isNotEmpty && chosen.every((t) => t.isPinnedBy(meta.myId));
@@ -2065,7 +2081,11 @@ class _TeamBoardState extends ConsumerState<_TeamBoard> {
       if (!mounted || seq != _seq) return;
       setState(() {
         _columns = _arrange([...r[0], ...r[1], ...r[2]]);
-        _reviewable = meta.reviews ? {for (final t in r[3]) ?t.id} : {};
+        // Approving was taken away: nothing to review here.
+        _reviewable =
+            meta.reviews && !ref.read(blockedActionsProvider).contains('review')
+            ? {for (final t in r[3]) ?t.id}
+            : {};
         _error = null;
         _loading = false;
       });
@@ -2625,7 +2645,10 @@ class _TeamBoardState extends ConsumerState<_TeamBoard> {
         ),
     ];
     // The same button as on My week's board.
-    final select = _columns != null && _chosen == null
+    final select =
+        _columns != null &&
+            _chosen == null &&
+            ref.watch(mayDoProvider(ActionRight.bulkTasks))
         ? Tooltip(
             message: 'Choose several tasks',
             child: OutlinedButton.icon(
@@ -2749,8 +2772,12 @@ class _TeamBoardState extends ConsumerState<_TeamBoard> {
             onApprove: _approve,
             onReturn: _return,
             onPin: (t, on) => _pinTask(context, ref, t, on),
-            canDelete: (t) =>
-                canDeleteTask(meta, t, admin: ref.read(isAdminProvider)),
+            canDelete: (t) => canDeleteTask(
+              meta,
+              t,
+              admin: ref.read(isAdminProvider),
+              blocked: ref.read(blockedActionsProvider),
+            ),
             onDelete: (t) => _deleteTask(context, ref, t),
             headerActions: {
               if (waitingForMe.length > 1)

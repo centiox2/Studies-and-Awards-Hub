@@ -193,7 +193,8 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
   DateTime get _today => meta.today;
   Department? get _dept => meta.department(_task.departmentId);
   bool get _admin => ref.read(isAdminProvider);
-  TaskRights get _rights => TaskRights.of(_task, meta);
+  TaskRights get _rights =>
+      TaskRights.of(_task, meta, blocked: ref.read(blockedActionsProvider));
   bool get _mine => _task.userId == meta.myId;
 
   /// Why its fields can't be changed now.

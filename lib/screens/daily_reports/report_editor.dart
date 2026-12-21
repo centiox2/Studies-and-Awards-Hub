@@ -73,8 +73,9 @@ bool canDeleteTask(
   ReportsMeta meta,
   ActivityReport task, {
   required bool admin,
+  Set<String> blocked = const {},
 }) {
-  final r = TaskRights.of(task, meta);
+  final r = TaskRights.of(task, meta, blocked: blocked);
   return r.delete || r.cancel;
 }
 

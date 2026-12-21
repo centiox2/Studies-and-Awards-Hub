@@ -311,7 +311,9 @@ class _AllRevenueState extends ConsumerState<AllRevenue> {
               '${duplicates.length == 1 ? 'code' : 'codes'} entered twice',
             ),
           ),
-        if (!searching && entries.isNotEmpty)
+        if (!searching &&
+            entries.isNotEmpty &&
+            ref.watch(mayDoProvider(ActionRight.exportMoney)))
           RevenueDownloadButton(
             entries: () => [...entries.reversed],
             from: _month,

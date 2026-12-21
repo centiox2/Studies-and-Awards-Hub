@@ -272,6 +272,8 @@ String describeDocumentError(Object e) {
     'bad_date' => 'Choose the day it expires.',
     'too_many' => 'A client can have up to 30 documents here.',
     'not_found' => 'That document was removed meanwhile. Reopen to see.',
+    // Client documents were taken away from this account.
+    'not_allowed' => 'An admin has turned off client documents for you.',
     'no_access' =>
       'Only their contact person and those who see every client can see '
           'their documents.',

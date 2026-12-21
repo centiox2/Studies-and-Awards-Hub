@@ -16,6 +16,10 @@ import '../../state/app_state.dart';
 import '../../state/cloud_sync.dart';
 import '../../widgets/panels.dart';
 import 'departments_section.dart' show orgChangedProvider;
+import '../people/person_avatar.dart';
+import '../people/profile_sheet.dart' show showPersonProfile;
+import '../people/welcome_checklist.dart' show OnboardingProgressChip;
+import 'action_rights_field.dart';
 import 'roles_dialog.dart';
 import 'user_sign_ins.dart';
 import '../../services/search_text.dart';
@@ -628,7 +632,7 @@ class _UsersSectionState extends ConsumerState<UsersSection> {
   }
 }
 
-class _UserRow extends StatelessWidget {
+class _UserRow extends ConsumerWidget {
   const _UserRow({
     super.key,
     required this.user,
@@ -655,7 +659,7 @@ class _UserRow extends StatelessWidget {
   final VoidCallback onDelete;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final muted = theme.textTheme.bodySmall?.copyWith(
@@ -675,6 +679,10 @@ class _UserRow extends StatelessWidget {
       if (role == null)
         for (final (id, label) in overviewCardChoices)
           if (user.cards.contains(id)) '$label card',
+      if (role == null &&
+          user.role != UserRole.admin &&
+          user.blocked.isNotEmpty)
+        ActionRight.describe(user.blocked).toLowerCase(),
       last == null
           ? 'Never signed in'
           : 'Last signed in ${DateFormat('dd/MM/yyyy HH:mm').format(last)}',
@@ -697,12 +705,12 @@ class _UserRow extends StatelessWidget {
           padding: const EdgeInsets.symmetric(vertical: 6),
           child: Row(
             children: [
-              Icon(
-                user.role == UserRole.admin
-                    ? Icons.admin_panel_settings_outlined
-                    : Icons.person_outline,
-                size: 18,
-                color: scheme.onSurfaceVariant,
+              PersonAvatar(
+                userId: user.id,
+                name: user.fullName,
+                size: 32,
+                tooltip: 'Profile',
+                onTap: () => showPersonProfile(context, ref, user.id),
               ),
               const SizedBox(width: 10),
               Expanded(
@@ -726,6 +734,11 @@ class _UserRow extends StatelessWidget {
                           chip('Not signed in yet')
                         else if (user.active && user.mustChange)
                           chip('Temporary password'),
+                        // Their welcome checklist, once it's started.
+                        Padding(
+                          padding: const EdgeInsets.only(left: 6),
+                          child: OnboardingProgressChip(user.id),
+                        ),
                       ],
                     ),
                     const SizedBox(height: 2),
@@ -738,6 +751,7 @@ class _UserRow extends StatelessWidget {
                 tooltip: 'Account options',
                 onSelected: (v) => switch (v) {
                   'edit' => onEdit(),
+                  'profile' => showPersonProfile(context, ref, user.id),
                   'sign-ins' => showUserSignIns(context, user),
                   'reset' => onReset(),
                   'off' => onActive(false),
@@ -750,6 +764,11 @@ class _UserRow extends StatelessWidget {
                     height: Dt.menuRow,
                     value: 'edit',
                     child: Text('Edit'),
+                  ),
+                  const PopupMenuItem(
+                    height: Dt.menuRow,
+                    value: 'profile',
+                    child: Text('Profile'),
                   ),
                   const PopupMenuItem(
                     height: Dt.menuRow,
@@ -838,6 +857,20 @@ class _UserDialogState extends ConsumerState<_UserDialog> {
   /// that don't see revenue).
   late bool _transactions = widget.user?.seesTransactions ?? false;
 
+  /// The actions taken away from this account (none for admins).
+  late Set<String> _blocked = {...?widget.user?.blocked};
+
+  /// Only the actions shown for this level count.
+  Set<String> get _effectiveBlocked => _role == UserRole.admin
+      ? const {}
+      : {
+          for (final a in ActionRightsField.shownFor(
+            _role,
+            seesMoney: _transactions,
+          ))
+            if (_blocked.contains(a.code)) a.code,
+        };
+
   /// The named role picked (or the account's own); it only counts while
   /// the settings below are still exactly its ([_namedRole]).
   late int? _roleId = widget.user?.roleId;
@@ -855,6 +888,7 @@ class _UserDialogState extends ConsumerState<_UserDialog> {
           access: _access,
           pages: _effectivePages,
           cards: _cards,
+          blocked: _effectiveBlocked,
         )
         ? role
         : null;
@@ -867,6 +901,7 @@ class _UserDialogState extends ConsumerState<_UserDialog> {
     _access = r.reportAccess;
     _pages = r.pages == null ? null : {...r.pages!};
     _cards = {...r.cards};
+    _blocked = {...r.blocked};
   });
 
   /// The account once saved here (a later page-access step may still fail).
@@ -1044,6 +1079,23 @@ class _UserDialogState extends ConsumerState<_UserDialog> {
             _busy = false;
             _error =
                 'The account was saved, but its Overview cards weren’t '
+                '(${describeAccountError(e)}). Press Save to try again.';
+          });
+          return;
+        }
+      }
+      final blocked = _effectiveBlocked;
+      if (!_samePages(blocked, result.blocked)) {
+        try {
+          result = await ref
+              .read(cloudSyncProvider.notifier)
+              .setUserActions(saved.id, blocked);
+        } catch (e) {
+          if (!mounted) return;
+          setState(() {
+            _busy = false;
+            _error =
+                'The account was saved, but not the actions taken away '
                 '(${describeAccountError(e)}). Press Save to try again.';
           });
           return;
@@ -1316,14 +1368,22 @@ class _UserDialogState extends ConsumerState<_UserDialog> {
                   named == null
                       ? '${_role.summary}.$roleNote'
                       : '${describeRole(named)}. Changing the report access, '
-                            'pages or cards below makes these settings their '
-                            'own.$roleNote',
+                            'pages, cards or actions below makes these '
+                            'settings their own.$roleNote',
                   key: const ValueKey('user-role-note'),
                   style: muted,
                 ),
                 _pageAccess(theme, muted),
                 if (!_role.seesRevenue) _transactionsAccess(theme, muted),
                 _overviewCards(theme, muted),
+                ActionRightsField(
+                  key: const ValueKey('user-actions'),
+                  keyPrefix: 'user-action',
+                  level: _role,
+                  seesMoney: _transactions,
+                  blocked: _effectiveBlocked,
+                  onChanged: _busy ? null : (v) => setState(() => _blocked = v),
+                ),
                 if (widget.departments.isNotEmpty) ...[
                   const SizedBox(height: 14),
                   Text('DAILY REPORTS', style: microLabel(theme)),

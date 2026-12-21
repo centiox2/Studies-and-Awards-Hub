@@ -11,12 +11,14 @@ import '../../repositories/revenue_repository.dart' show formatMoney;
 import '../../repositories/week_repository.dart';
 import '../../services/todo_service.dart';
 import '../../services/ai_summary_service.dart';
+import '../../services/leave_service.dart' show leaveAvailableProvider;
 import '../../state/app_state.dart';
 import '../../state/mobile_navigation.dart';
 import '../../widgets/app_page_header.dart';
 import '../../widgets/clarity.dart';
 import '../../widgets/empty_state.dart';
 import 'people_cards.dart';
+import 'who_away_card.dart';
 import '../../widgets/panels.dart';
 import '../../widgets/card_board.dart';
 import '../ai_summary/ai_summary_screen.dart';
@@ -71,7 +73,9 @@ class DashboardScreen extends ConsumerWidget {
       if (user != null)
         const BoardCard('my-day', MyDayPanel(), label: 'My day'),
       // What changed across the team (what this person may see of it).
-      if (user != null && ref.watch(accountsEnabledProvider))
+      if (user != null &&
+          ref.watch(accountsEnabledProvider) &&
+          ref.watch(mayDoProvider(ActionRight.teamActivity)))
         const BoardCard(
           'team-activity',
           TeamActivityPanel(),
@@ -121,6 +125,14 @@ class DashboardScreen extends ConsumerWidget {
       // From what used to be Reports › Quick view.
       if (clients)
         const BoardCard('who', WhoTodayPanel(), label: 'Who’s seeing clients'),
+      // Approved leave: today and the next four weeks (personal accounts).
+      if (ref.watch(leaveAvailableProvider))
+        const BoardCard(
+          'who-away',
+          WhoAwayPanel(),
+          column: 1,
+          label: 'Who’s away',
+        ),
       if (allowed.contains(AppTab.applications))
         const BoardCard(
           'app-updates',

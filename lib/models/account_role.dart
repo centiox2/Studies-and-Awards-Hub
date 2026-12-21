@@ -1,3 +1,4 @@
+import 'action_rights.dart';
 import 'daily_report.dart';
 import 'user_role.dart';
 
@@ -14,6 +15,7 @@ class AccountRole {
     this.pages,
     this.cards = const {},
     this.members = 0,
+    this.blocked = const {},
   });
 
   final int id;
@@ -28,6 +30,10 @@ class AccountRole {
 
   /// Overview cards it gives ('department').
   final Set<String> cards;
+
+  /// The actions ([ActionRight] codes) it takes away; always none for an
+  /// admin role.
+  final Set<String> blocked;
 
   /// How many accounts have it.
   final int members;
@@ -47,6 +53,7 @@ class AccountRole {
     },
     cards: {for (final c in (json['cards'] as List? ?? const [])) '$c'},
     members: (json['members'] as num?)?.toInt() ?? 0,
+    blocked: ActionRight.parse(json['blocked']),
   );
 
   Map<String, Object?> toJson() => {
@@ -57,6 +64,7 @@ class AccountRole {
     'pages': pages?.toList(),
     'cards': cards.toList(),
     'members': members,
+    'blocked': blocked.toList()..sort(),
   };
 
   /// Whether an account with these settings has exactly this role's.
@@ -65,11 +73,13 @@ class AccountRole {
     required ReportAccess access,
     required Set<String>? pages,
     required Set<String> cards,
+    Set<String> blocked = const {},
   }) =>
       role == base &&
       access == reportAccess &&
       _same(pages, this.pages) &&
-      _same(cards, this.cards);
+      _same(cards, this.cards) &&
+      _same(role == UserRole.admin ? const {} : blocked, this.blocked);
 
   static bool _same(Set<String>? a, Set<String>? b) =>
       (a == null && b == null) ||

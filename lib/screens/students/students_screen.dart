@@ -662,28 +662,30 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
               () => _chosen = {for (final s in shown.take(100)) s.id},
             ),
             actions: [
-              BulkAction(
-                id: 'contact',
-                icon: Icons.person_outline,
-                label: 'Change contact person…',
-                hint: choosing.length > 100
-                    ? 'Up to 100 at a time'
-                    : 'Choose students first',
-                onPressed: choosing.isEmpty || choosing.length > 100
-                    ? null
-                    : () => _reassign(data, choosing),
-              ),
-              BulkAction(
-                id: 'excel',
-                icon: Icons.download_outlined,
-                label: 'Download Excel',
-                onPressed: choosing.isEmpty
-                    ? null
-                    : () => _download(data, tab, [
-                        for (final s in shown)
-                          if (choosing.contains(s.id)) s,
-                      ]),
-              ),
+              if (ref.watch(mayDoProvider(ActionRight.editStudents)))
+                BulkAction(
+                  id: 'contact',
+                  icon: Icons.person_outline,
+                  label: 'Change contact person…',
+                  hint: choosing.length > 100
+                      ? 'Up to 100 at a time'
+                      : 'Choose students first',
+                  onPressed: choosing.isEmpty || choosing.length > 100
+                      ? null
+                      : () => _reassign(data, choosing),
+                ),
+              if (ref.watch(mayDoProvider(ActionRight.exportStudents)))
+                BulkAction(
+                  id: 'excel',
+                  icon: Icons.download_outlined,
+                  label: 'Download Excel',
+                  onPressed: choosing.isEmpty
+                      ? null
+                      : () => _download(data, tab, [
+                          for (final s in shown)
+                            if (choosing.contains(s.id)) s,
+                        ]),
+                ),
             ],
           ),
         ),
@@ -954,7 +956,11 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
             onOpen: (s) => showStudentDetails(context, s, data),
           ),
         ),
-      if (data.manages && shown.isNotEmpty && _chosen == null)
+      if (data.manages &&
+          shown.isNotEmpty &&
+          _chosen == null &&
+          (ref.watch(mayDoProvider(ActionRight.editStudents)) ||
+              ref.watch(mayDoProvider(ActionRight.exportStudents))))
         (
           key: const ValueKey('students-select-mode'),
           icon: Icons.checklist_rtl,
@@ -964,7 +970,8 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
             _view = _View.list;
           }),
         ),
-      if (shown.isNotEmpty)
+      if (shown.isNotEmpty &&
+          ref.watch(mayDoProvider(ActionRight.exportStudents)))
         (
           key: const ValueKey('students-excel'),
           icon: Icons.download_outlined,
@@ -2220,6 +2227,10 @@ class _StudentDialogState extends ConsumerState<_StudentDialog> {
     // Their contact person and whoever sees every student change them;
     // the admin and managers also change who looks after them.
     final canEdit = s.full;
+    // Notes stay open; status, steps and who looks after them can be taken
+    // away by an admin.
+    final mayChange =
+        canEdit && ref.watch(mayDoProvider(ActionRight.editStudents));
     final writer = (ref.watch(currentUserProvider)?.fullName ?? '')
         .trim()
         .split(' ')
@@ -2424,7 +2435,7 @@ class _StudentDialogState extends ConsumerState<_StudentDialog> {
                   payments: byName,
                   applications: apps,
                   documents: _docs ?? const [],
-                  onEditStep: canEdit ? _editStep : null,
+                  onEditStep: mayChange ? _editStep : null,
                   onOpenDocument: _openDocument,
                   onOpenApplication: (a) =>
                       showApplicationDetails(context, ref, a),
@@ -2440,7 +2451,7 @@ class _StudentDialogState extends ConsumerState<_StudentDialog> {
                       tooltip: 'Change the status in Airtable',
                       busy: _busy == 'status',
                       onEdit:
-                          canEdit &&
+                          mayChange &&
                               (data
                                       .columnByName[Student.statusColumn]
                                       ?.choices
@@ -2479,6 +2490,7 @@ class _StudentDialogState extends ConsumerState<_StudentDialog> {
                       busy: _busy == 'contact',
                       onEdit:
                           data.manages &&
+                              mayChange &&
                               (data
                                       .columnByName[Student.contactColumn]
                                       ?.choices
@@ -2543,7 +2555,7 @@ class _StudentDialogState extends ConsumerState<_StudentDialog> {
                     student: s,
                     steps: dates,
                     busyStep: _busy,
-                    onEdit: canEdit ? _editStep : null,
+                    onEdit: mayChange ? _editStep : null,
                   ),
                 ],
                 // Passport, visa… and when each expires (kept in the app).

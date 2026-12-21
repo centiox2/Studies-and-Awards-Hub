@@ -8,11 +8,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../design/app_theme.dart';
-import '../../models/daily_report.dart' show ReportFile;
 import '../../services/drive_service.dart';
 import '../../services/file_delivery.dart';
 import '../../services/photo_text.dart' show photoDropSupported;
 import '../../services/risky_files.dart';
+import '../../state/app_state.dart';
 import '../../widgets/motion.dart';
 import '../daily_reports/file_preview.dart';
 
@@ -580,13 +580,14 @@ class _StudentDriveFilesState extends ConsumerState<StudentDriveFiles> {
                 if (v == 'unlink') _unlink();
                 if (v == 'refresh') _load();
               },
-              itemBuilder: (_) => const [
-                PopupMenuItem(value: 'refresh', child: Text('Refresh')),
-                PopupMenuItem(
-                  key: ValueKey('drive-unlink'),
-                  value: 'unlink',
-                  child: Text('Not their folder: unlink'),
-                ),
+              itemBuilder: (_) => [
+                const PopupMenuItem(value: 'refresh', child: Text('Refresh')),
+                if (ref.read(mayDoProvider(ActionRight.driveFolders)))
+                  const PopupMenuItem(
+                    key: ValueKey('drive-unlink'),
+                    value: 'unlink',
+                    child: Text('Not their folder: unlink'),
+                  ),
               ],
             ),
           ],
@@ -847,6 +848,23 @@ class _StudentDriveFilesState extends ConsumerState<StudentDriveFiles> {
     final muted = theme.textTheme.bodySmall?.copyWith(color: c.textMuted);
     final guess = d.destinations.where((x) => x.id == d.guess).firstOrNull;
     final creating = _busy.contains('create');
+    // Choosing their folder was taken away: someone else links it.
+    if (!ref.watch(mayDoProvider(ActionRight.driveFolders))) {
+      return Container(
+        key: const ValueKey('drive-no-folder'),
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          border: Border.all(color: c.borderSubtle),
+          borderRadius: BorderRadius.circular(Dt.rSm),
+        ),
+        child: Text(
+          'No Drive folder is linked to ${widget.name} yet. Ask someone who '
+          'links Drive folders to choose it.',
+          key: const ValueKey('drive-no-folder-blocked'),
+          style: muted,
+        ),
+      );
+    }
     return Container(
       key: const ValueKey('drive-no-folder'),
       padding: const EdgeInsets.all(12),

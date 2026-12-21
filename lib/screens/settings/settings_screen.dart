@@ -40,6 +40,7 @@ import 'drive_section.dart';
 import 'import_dialog.dart';
 import 'departments_section.dart';
 import 'diagnostics_section.dart';
+import '../people/profile_sheet.dart' show MyProfileCard;
 import 'users_section.dart';
 import 'navigation_section.dart';
 import 'notifications_section.dart';
@@ -448,9 +449,17 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           'you',
           'Your account',
           Icons.person_outline,
-          'Your password, where you’re signed in, and signing out.',
+          'Your profile, password, where you’re signed in, and signing '
+              'out.',
           _Group.personal,
           [
+            _Entry(
+              'profile',
+              'Your profile',
+              'profile photo picture phone email job title welcome checklist '
+                  'tour',
+              MyProfileCard(),
+            ),
             _Entry(
               'account',
               'Your account',

@@ -5,6 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../config/cloud_config.dart';
+import '../models/account_role.dart';
+import '../models/action_rights.dart';
 import '../models/app_user.dart';
 import '../models/staff.dart';
 import '../models/user_role.dart';
@@ -17,6 +19,7 @@ import '../repositories/week_repository.dart';
 import '../services/app_diagnostic_log.dart';
 import 'providers.dart';
 
+export '../models/action_rights.dart';
 export '../models/app_user.dart';
 export '../models/daily_report.dart';
 export '../models/report_days.dart';
@@ -68,9 +71,52 @@ class CurrentUserNotifier extends Notifier<AppUser?> {
     return ref.read(authRepositoryProvider).rememberedUser?.user;
   }
 
+  /// The admin's own account while they preview a role (null otherwise).
+  AppUser? _real;
+
+  /// The signed-in person's own account, also while previewing a role
+  /// (what's saved on this device).
+  AppUser? get ownAccount => _real ?? state;
+
+  /// An admin sees the app as role [r] gives it: its access level, pages,
+  /// Overview cards, report access and actions. Their sign-in, data and
+  /// what the online database lets them do stay their own. Kept in memory
+  /// only; [endPreview] (or signing out) goes back.
+  void preview(AccountRole r) {
+    final real = _real ?? state;
+    if (real == null || real.role != UserRole.admin) return;
+    _real = real;
+    ref.read(rolePreviewProvider.notifier)._set(r);
+    ref.read(navTabProvider.notifier).set(AppTab.home);
+    state = real.copyWith(
+      role: r.base,
+      reportAccess: r.reportAccess,
+      pages: () => r.pages,
+      cards: r.cards,
+      roleId: () => r.id,
+      blocked: r.base == UserRole.admin ? const {} : r.blocked,
+    );
+  }
+
+  /// Back to the admin's own view after [preview].
+  void endPreview() {
+    final real = _real;
+    if (real == null) return;
+    _real = null;
+    ref.read(rolePreviewProvider.notifier)._set(null);
+    ref.read(navTabProvider.notifier).set(AppTab.home);
+    state = real;
+  }
+
+  void _dropPreview() {
+    _real = null;
+    ref.read(rolePreviewProvider.notifier)._set(null);
+  }
+
   /// [user] signed in (their password, and any first-time new password,
   /// already done).
   void signedIn(AppUser user) {
+    _dropPreview();
     ref
         .read(navTabProvider.notifier)
         .set(
@@ -86,6 +132,11 @@ class CurrentUserNotifier extends Notifier<AppUser?> {
   /// Their latest details from the online database (a new name, say).
   /// Nothing changes (and nothing reloads) when they're the same.
   void update(AppUser user) {
+    if (_real != null) {
+      // Previewing a role: their own details wait until it ends.
+      if (_real!.id == user.id) _real = user;
+      return;
+    }
     final now = state;
     if (now?.id != user.id) return;
     if (jsonEncode(now!.toJson()) == jsonEncode(user.toJson())) return;
@@ -93,10 +144,38 @@ class CurrentUserNotifier extends Notifier<AppUser?> {
   }
 
   void signedOut() {
+    _dropPreview();
     ref.read(navTabProvider.notifier).set(AppTab.reports);
     state = null;
   }
 }
+
+/// The role an admin is previewing the app as (Settings › Users › Roles),
+/// or null. Started and ended through [CurrentUserNotifier.preview].
+final rolePreviewProvider = NotifierProvider<RolePreviewNotifier, AccountRole?>(
+  RolePreviewNotifier.new,
+);
+
+class RolePreviewNotifier extends Notifier<AccountRole?> {
+  @override
+  AccountRole? build() => null;
+
+  void _set(AccountRole? r) => state = r;
+}
+
+/// The actions (codes) an admin took away from the person signed in;
+/// none for admins and the shared profiles.
+final blockedActionsProvider = Provider<Set<String>>((ref) {
+  final user = ref.watch(currentUserProvider);
+  if (user == null || user.role == UserRole.admin) return const {};
+  return user.blocked;
+});
+
+/// Whether the person signed in may do [ActionRight] (true with the shared
+/// profiles, which have no accounts).
+final mayDoProvider = Provider.family<bool, ActionRight>(
+  (ref, action) => !ref.watch(blockedActionsProvider).contains(action.code),
+);
 
 /// The staff member the signed-in account is linked to (Settings › Users),
 /// for "your numbers" across the app; null when not linked.

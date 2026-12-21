@@ -364,7 +364,13 @@ async function linkIfAllowed(
   try {
     await link(token, rec, folder);
   } catch (e) {
-    if (!(e instanceof Refusal) || e.code !== "no_access") throw e;
+    // Not their client, or linking folders was taken away from them.
+    if (
+      !(e instanceof Refusal) ||
+      (e.code !== "no_access" && e.code !== "not_allowed")
+    ) {
+      throw e;
+    }
   }
 }
 
