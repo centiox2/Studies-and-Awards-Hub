@@ -182,7 +182,6 @@ export function decodeUpload(data: unknown): Uint8Array<ArrayBuffer> | null {
   }
 }
 
-/// What a file looks like to the app.
 /// A file's id from what was pasted: a Drive or Docs link
 /// (".../file/d/<id>/view", ".../document/d/<id>/edit", "...?id=<id>")
 /// or the id itself; null otherwise.
@@ -234,6 +233,7 @@ export function visibleInClients<T extends { id: string }>(
   return insideMine ? items : items.filter((i) => onTheWay.has(i.id));
 }
 
+/// What a file looks like to the app.
 export type Item = {
   id: string;
   name: string;

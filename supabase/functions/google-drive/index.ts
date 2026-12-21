@@ -657,7 +657,6 @@ async function callback(req: Request): Promise<Response> {
   );
 }
 
-// deno-lint-ignore no-explicit-any
 // ---- The whole office Drive, for files linked to a task ----
 
 type Node = {
@@ -945,6 +944,7 @@ async function linkToTask(
   });
 }
 
+// deno-lint-ignore no-explicit-any
 async function handle(body: any): Promise<Response> {
   const token = typeof body?.token === "string" ? body.token : "";
   if (!token) throw new Refusal("not_signed_in", 401);
