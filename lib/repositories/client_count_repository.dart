@@ -28,6 +28,17 @@ class DayWithCounts {
   /// True when [staffId] is marked off for this day.
   bool isOff(int staffId) => offStaffIds.contains(staffId);
 
+  /// The same day with [more] staff off as well: those on approved leave,
+  /// read online and shown as off without being stored as days off.
+  DayWithCounts withOff(Set<int> more) => more.every(offStaffIds.contains)
+      ? this
+      : DayWithCounts._(
+          day: day,
+          counts: counts,
+          named: named,
+          offStaffIds: {...offStaffIds, ...more},
+        );
+
   /// A holiday: every staff member on this day is marked off. Such days are
   /// also skipped by the daily averages.
   bool get isHoliday => rows.isNotEmpty && rows.every((r) => isOff(r.staffId));

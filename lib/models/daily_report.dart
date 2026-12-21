@@ -1289,7 +1289,13 @@ enum NotificationKind {
   docExpiry('doc_expiry', Icons.event_busy_outlined),
 
   /// The morning summary: what waits today, in one line.
-  digest('digest', Icons.wb_sunny_outlined);
+  digest('digest', Icons.wb_sunny_outlined),
+
+  /// Someone asks for leave that you approve (or cancels approved leave).
+  leaveRequest('leave_request', Icons.luggage_outlined),
+
+  /// Your leave is approved or declined.
+  leaveDecision('leave_decision', Icons.event_available_outlined);
 
   const NotificationKind(this.code, this.icon);
   final String code;
@@ -1362,6 +1368,14 @@ class ReportNotification {
       NotificationKind.followUp => 'Students to follow up',
       NotificationKind.docExpiry => 'A client’s document expires soon',
       NotificationKind.digest => 'Your morning summary',
+      NotificationKind.leaveRequest =>
+        body.startsWith('Cancelled: ')
+            ? '$who cancelled their leave'
+            : '$who asked for leave',
+      NotificationKind.leaveDecision =>
+        body.startsWith('Declined: ')
+            ? '$who declined your leave'
+            : '$who approved your leave',
     };
   }
 
@@ -1382,6 +1396,11 @@ class ReportNotification {
 
   /// The detail under the title: the note or comment, else the task.
   String get detail {
+    // Leave: what and when ("Annual leave, 4 Jan – 8 Jan 2027…").
+    if (kind == NotificationKind.leaveRequest ||
+        kind == NotificationKind.leaveDecision) {
+      return body.replaceFirst(RegExp(r'^(Cancelled|Approved|Declined): '), '');
+    }
     if (kind == NotificationKind.returned ||
         kind == NotificationKind.comment ||
         kind == NotificationKind.blocked ||

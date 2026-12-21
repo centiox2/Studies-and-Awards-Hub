@@ -13,6 +13,8 @@ const popUpKinds = {
   'follow_up',
   'doc_expiry',
   'digest',
+  'leave_request',
+  'leave_decision',
 };
 
 /// Your notification settings, kept for your account.

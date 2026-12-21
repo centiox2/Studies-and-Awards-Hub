@@ -6,6 +6,7 @@ import '../../design/app_theme.dart';
 import '../../models/staff.dart';
 import '../../repositories/client_count_repository.dart';
 import '../../services/export_actions.dart';
+import '../../services/leave_service.dart';
 import '../../services/print_views.dart';
 import '../../state/app_state.dart';
 import '../../widgets/app_page_header.dart';
@@ -15,6 +16,7 @@ import '../../widgets/motion.dart';
 import '../../widgets/numeric_field.dart';
 import '../../widgets/panels.dart';
 import '../history/change_history_dialog.dart';
+import '../leave/leave_screen.dart' show showLeaveDialog;
 import '../reports/reports_screen.dart' show showStaffProfile;
 import 'day_off_dialog.dart';
 import 'future_day_guard.dart';
@@ -51,7 +53,16 @@ class _WeeklyTrackerScreenState extends ConsumerState<WeeklyTrackerScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final data = ref.watch(currentWeekProvider);
+    final stored = ref.watch(currentWeekProvider);
+    // Approved leave counts as off, as a day off does (read online; not
+    // stored as days off).
+    final data = stored == null
+        ? null
+        : weekWithLeave(
+            stored,
+            ref.watch(weekLeaveProvider(stored.week.startDate)).value ??
+                const [],
+          );
 
     if (data == null) {
       return EmptyState(
@@ -101,6 +112,62 @@ Future<void> openOrOfferWeek(
   await showNewWeekDialog(context, ref, initialMonday: monday);
 }
 
+/// [data] with the staff on approved [leave] marked off on those days.
+/// Someone with numbers already on a day of leave (sick leave put in
+/// afterwards, say) keeps their cells, so the numbers stay visible and the
+/// totals still add up.
+CurrentWeekData weekWithLeave(CurrentWeekData data, List<LeaveRequest> leave) {
+  if (leave.isEmpty) return data;
+  final byDay = leaveStaffByDay(leave, data.days.map((d) => d.day.date));
+  return CurrentWeekData(
+    week: data.week,
+    days: [
+      for (final d in data.days)
+        d.withOff({
+          for (final id
+              in byDay[LeaveService.isoDay(d.day.date)] ?? const <int>{})
+            if (d.countFor(id).total == 0) id,
+        }),
+    ],
+    totals: data.totals,
+    staffTotals: data.staffTotals,
+    notes: data.notes,
+  );
+}
+
+/// Whether [staffId] is on approved leave on [day] (of the week starting
+/// [monday]).
+bool onLeaveOn(WidgetRef ref, DateTime monday, DateTime day, int staffId) =>
+    (ref.read(weekLeaveProvider(monday)).value ?? const <LeaveRequest>[]).any(
+      (r) => r.staffId == staffId && r.covers(day),
+    );
+
+/// "Leave" in the tracker's header: the team's leave calendar, asking for
+/// leave and approving it. Only with a personal account.
+class LeaveButton extends ConsumerWidget {
+  const LeaveButton({super.key, this.compact = false});
+
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (!ref.watch(leaveAvailableProvider)) return const SizedBox.shrink();
+    return compact
+        ? TextButton.icon(
+            key: const ValueKey('tracker-leave'),
+            onPressed: () => showLeaveDialog(context),
+            icon: const Icon(Icons.luggage_outlined, size: 15),
+            label: const Text('Leave'),
+          )
+        : OutlinedButton.icon(
+            key: const ValueKey('tracker-leave'),
+            onPressed: () => showLeaveDialog(context),
+            icon: const Icon(Icons.luggage_outlined, size: 16),
+            label: const Text('Leave'),
+          );
+  }
+}
+
 // ---------------------------------------------------------------- board -----
 
 /// The desktop "editorial board": compact serif header, then the full
@@ -147,8 +214,15 @@ class _EditorialBoardState extends ConsumerState<_EditorialBoard> {
     required double fieldFontSize,
   }) {
     final now = trackerClock();
+    final leaveDays = {
+      for (final d in data.days)
+        if (d.isOff(staff.staffId) &&
+            onLeaveOn(ref, data.week.startDate, d.day.date, staff.staffId))
+          d.day.id,
+    };
     final sig = StringBuffer()
       ..write(staff.staffName)
+      ..write('|leave:${leaveDays.join(',')}')
       ..write('|${data.week.id}|${ref.read(showZerosProvider)}')
       ..write('|$rowHeight|$fieldHeight|$fieldFontSize')
       ..write('|${now.year}-${now.month}-${now.day}');
@@ -169,6 +243,7 @@ class _EditorialBoardState extends ConsumerState<_EditorialBoard> {
           ValueKey('staff-${data.week.id}-${staff.staffId}'),
       data: data,
       staff: staff,
+      leaveDays: leaveDays,
       nodeFor: _nodeFor,
       nextAfter: _nextAfter,
       rowHeight: rowHeight,
@@ -213,6 +288,7 @@ class _EditorialBoardState extends ConsumerState<_EditorialBoard> {
     final now = trackerClock();
     // Rows are cached; rebuild them when zeros are shown or hidden.
     ref.watch(showZerosProvider);
+    ref.watch(weekLeaveProvider(data.week.startDate));
 
     final thisMonday = _mondayOf(now);
     final onThisWeek = data.week.startDate == thisMonday;
@@ -276,6 +352,8 @@ class _EditorialBoardState extends ConsumerState<_EditorialBoard> {
                     ),
                   ],
                   const Spacer(),
+                  const LeaveButton(),
+                  const SizedBox(width: 8),
                   const _ShowZerosToggle(),
                   _WeekMenu(week: data.week),
                 ],
@@ -1033,6 +1111,7 @@ class _BoardStaffRow extends ConsumerWidget {
     super.key,
     required this.data,
     required this.staff,
+    this.leaveDays = const {},
     required this.nodeFor,
     required this.nextAfter,
     required this.rowHeight,
@@ -1042,6 +1121,9 @@ class _BoardStaffRow extends ConsumerWidget {
 
   final CurrentWeekData data;
   final NamedClientCount staff;
+
+  /// The days (ids) this person is on approved leave.
+  final Set<int> leaveDays;
   final FocusNode Function(int, int, bool) nodeFor;
   final FocusNode Function(int, int, bool) nextAfter;
   final double rowHeight;
@@ -1147,7 +1229,10 @@ class _BoardStaffRow extends ConsumerWidget {
                       if (isOffSomewhere) ...[
                         const SizedBox(width: 6),
                         Tooltip(
-                          message: 'Off: ${offDayLabels.join(" · ")}',
+                          message: leaveDays.isEmpty
+                              ? 'Off: ${offDayLabels.join(" · ")}'
+                              : 'Off: ${offDayLabels.join(" · ")} '
+                                    '(${leaveDays.length} on leave)',
                           child: Container(
                             padding: const EdgeInsets.symmetric(
                               horizontal: 5,
@@ -1197,12 +1282,18 @@ class _BoardStaffRow extends ConsumerWidget {
                             : null,
                       ),
                       alignment: Alignment.center,
-                      child: Text(
-                        data.days[i].isHoliday ? 'Holiday' : 'Off',
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          color: Dt.textMuted(theme),
-                        ),
-                      ),
+                      child: leaveDays.contains(data.days[i].day.id)
+                          ? OnLeaveMark(
+                              key: ValueKey(
+                                'tracker-on-leave-${staff.staffId}-$i',
+                              ),
+                            )
+                          : Text(
+                              data.days[i].isHoliday ? 'Holiday' : 'Off',
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                color: Dt.textMuted(theme),
+                              ),
+                            ),
                     )
                   : _cellShell(
                       context,
@@ -1822,12 +1913,13 @@ class _MobileWeekViewState extends State<_MobileWeekView> {
                 Wrap(
                   spacing: 12,
                   crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [date, timeOff],
+                  children: [date, timeOff, const LeaveButton(compact: true)],
                 )
               else
                 Row(
                   children: [
                     Expanded(child: date),
+                    const LeaveButton(compact: true),
                     timeOff,
                   ],
                 ),
@@ -2097,6 +2189,13 @@ class _MobileStaffRow extends ConsumerWidget {
     final actions = ref.read(appActionsProvider);
     final theme = Theme.of(context);
     final isOff = day.isOff(row.staffId);
+    final monday = DateTime(
+      day.day.date.year,
+      day.day.date.month,
+      day.day.date.day - day.day.date.weekday + 1,
+    );
+    ref.watch(weekLeaveProvider(monday));
+    final onLeave = isOff && onLeaveOn(ref, monday, day.day.date, row.staffId);
     final confirmEdit = isDayGuarded(ref, day.day.id, day.day.date)
         ? () => confirmFutureDayEdit(
             context,
@@ -2141,13 +2240,15 @@ class _MobileStaffRow extends ConsumerWidget {
           width: _mobileFieldWidth * 2 + Dt.s16 + _mobileTotalWidth,
           height: 38,
           child: Center(
-            child: Text(
-              'Off this day',
-              style: theme.textTheme.bodySmall?.copyWith(
-                fontStyle: FontStyle.italic,
-                color: Dt.textMuted(theme),
-              ),
-            ),
+            child: onLeave
+                ? OnLeaveMark(key: ValueKey('tracker-on-leave-${row.staffId}'))
+                : Text(
+                    'Off this day',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      fontStyle: FontStyle.italic,
+                      color: Dt.textMuted(theme),
+                    ),
+                  ),
           ),
         )
       else ...[
@@ -2224,6 +2325,47 @@ class _MobileStaffRow extends ConsumerWidget {
                 ...counts,
               ],
             ),
+    );
+  }
+}
+
+/// "On leave" in a cell: approved leave, shown as off.
+class OnLeaveMark extends StatelessWidget {
+  const OnLeaveMark({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.clarity;
+    return Tooltip(
+      message: 'On approved leave',
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+        decoration: BoxDecoration(
+          color: c.accentSoft,
+          borderRadius: BorderRadius.circular(Dt.rTag),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.luggage_outlined, size: 11, color: c.accent),
+            const SizedBox(width: 3),
+            Flexible(
+              child: Text(
+                'On leave',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontFamily: Dt.font,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  color: c.accent,
+                  height: 1.3,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

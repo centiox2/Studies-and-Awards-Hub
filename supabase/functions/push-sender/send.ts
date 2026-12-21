@@ -65,6 +65,23 @@ export function wording(n: Waiting): { title: string; body: string } {
     case "doc_expiry":
       // "Passport for Wanjiru Kamau expires in 14 days (3 Feb 2027)."
       return { title: "A client’s document expires soon", body };
+    case "leave_request":
+      // "Annual leave, 4 Jan – 8 Jan 2027 (5 working days): Family wedding",
+      // or "Cancelled: Annual leave, 4 Jan – 8 Jan 2027."
+      return {
+        title: body.startsWith("Cancelled: ")
+          ? `${who} cancelled their leave`
+          : `${who} asked for leave`,
+        body: body.replace(/^Cancelled: /, ""),
+      };
+    case "leave_decision":
+      // "Approved: Annual leave, 4 Jan – 8 Jan 2027 – Enjoy"
+      return {
+        title: body.startsWith("Declined: ")
+          ? `${who} declined your leave`
+          : `${who} approved your leave`,
+        body: body.replace(/^(Approved|Declined): /, ""),
+      };
     default:
       return { title: "New in Daily reports", body: task || body };
   }

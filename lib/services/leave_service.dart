@@ -1,0 +1,208 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../models/leave.dart';
+import '../state/app_state.dart'
+    show accountsEnabledProvider, currentUserProvider;
+import '../state/cloud_sync.dart';
+import 'account_services.dart' show describeAccountError;
+import 'cloud/cloud_api.dart';
+import 'error_reporter.dart';
+
+export '../models/leave.dart';
+
+/// Leave, read and changed online as the signed-in person. The online
+/// database checks who may see and decide what.
+class LeaveService {
+  LeaveService(this._call);
+
+  final Future<Object?> Function(String name, [Map<String, Object?>? params])
+  _call;
+
+  static Map<String, Object?> _map(Object? j) =>
+      (j as Map? ?? const {}).cast<String, Object?>();
+
+  /// One's own requests, those waiting for one's decision, and the team's
+  /// approved leave from [from] to [to] (at most about 13 months apart).
+  Future<LeaveOverview> list({
+    required DateTime from,
+    required DateTime to,
+  }) async => LeaveOverview.fromJson(
+    _map(
+      await _call('leave_list', {'p_from': isoDay(from), 'p_to': isoDay(to)}),
+    ),
+  );
+
+  /// Asks for leave; the request back.
+  Future<LeaveRequest> request({
+    required LeaveType type,
+    required DateTime start,
+    required DateTime end,
+    String note = '',
+  }) async => LeaveRequest.fromJson(
+    _map(
+      await _call('leave_request', {
+        'p_type': type.code,
+        'p_start': isoDay(start),
+        'p_end': isoDay(end),
+        'p_note': note.trim(),
+      }),
+    ),
+  );
+
+  /// Cancels one's own leave (waiting, or approved and not begun).
+  Future<LeaveRequest> cancel(int id) async =>
+      LeaveRequest.fromJson(_map(await _call('leave_cancel', {'p_id': id})));
+
+  /// Approves or declines a waiting request.
+  Future<LeaveRequest> decide(
+    int id, {
+    required bool approve,
+    String note = '',
+  }) async => LeaveRequest.fromJson(
+    _map(
+      await _call('leave_decide', {
+        'p_id': id,
+        'p_approve': approve,
+        'p_note': note.trim(),
+      }),
+    ),
+  );
+
+  /// Someone's balances for [year] (one's own, this year, by default).
+  Future<LeaveBalances> balances({int? userId, int? year}) async =>
+      LeaveBalances.fromJson(
+        _map(await _call('leave_balances', {'p_user': userId, 'p_year': year})),
+      );
+
+  /// The defaults and everyone's own numbers (admins).
+  Future<LeaveAllowances> allowances() async =>
+      LeaveAllowances.fromJson(_map(await _call('leave_allowances')));
+
+  /// Saves the defaults and the people given: a number is their own, null
+  /// goes back to the default. Admins.
+  Future<LeaveAllowances> saveAllowances({
+    Map<LeaveType, int> defaults = const {},
+    Map<int, Map<LeaveType, int?>> people = const {},
+  }) async => LeaveAllowances.fromJson(
+    _map(
+      await _call('leave_allowances_save', {
+        'p_defaults': {for (final e in defaults.entries) e.key.code: e.value},
+        'p_people': [
+          for (final p in people.entries)
+            {
+              'user_id': p.key,
+              for (final e in p.value.entries) e.key.code: e.value,
+            },
+        ],
+      }),
+    ),
+  );
+
+  static String isoDay(DateTime d) =>
+      '${d.year.toString().padLeft(4, '0')}-'
+      '${d.month.toString().padLeft(2, '0')}-'
+      '${d.day.toString().padLeft(2, '0')}';
+}
+
+final leaveServiceProvider = Provider<LeaveService>(
+  (ref) =>
+      LeaveService(ref.read(cloudSyncProvider.notifier).callAsUserWhenReady),
+);
+
+/// Whether leave can be used here: a personal account, signed in.
+final leaveAvailableProvider = Provider<bool>(
+  (ref) =>
+      ref.watch(accountsEnabledProvider) &&
+      ref.watch(currentUserProvider.select((u) => u?.id)) != null,
+);
+
+/// Bumped after leave is asked for, cancelled or decided, so what shows it
+/// (the Weekly tracker, the Overview) reads it again.
+final leaveVersionProvider = NotifierProvider<LeaveVersion, int>(
+  LeaveVersion.new,
+);
+
+class LeaveVersion extends Notifier<int> {
+  @override
+  int build() => 0;
+
+  void bump() => state++;
+}
+
+/// The team's approved leave in the week starting [monday] (Monday to
+/// Sunday), for the Weekly tracker. Empty without a personal account, or
+/// when it can't be read (the tracker works without it).
+final weekLeaveProvider = FutureProvider.autoDispose
+    .family<List<LeaveRequest>, DateTime>((ref, monday) async {
+      ref.watch(leaveVersionProvider);
+      if (!ref.watch(leaveAvailableProvider)) return const [];
+      final sunday = DateTime(monday.year, monday.month, monday.day + 6);
+      try {
+        final o = await ref
+            .read(leaveServiceProvider)
+            .list(from: monday, to: sunday);
+        return o.team;
+      } catch (e) {
+        ErrorReporter.shown('leave', e);
+        return const [];
+      }
+    });
+
+/// The Overview's "Who's away": today and the next four weeks. Null
+/// without a personal account, or when it can't be read.
+final upcomingLeaveProvider = FutureProvider.autoDispose<LeaveOverview?>((
+  ref,
+) async {
+  ref.watch(leaveVersionProvider);
+  if (!ref.watch(leaveAvailableProvider)) return null;
+  final now = DateTime.now();
+  final today = DateTime(now.year, now.month, now.day);
+  try {
+    return await ref
+        .read(leaveServiceProvider)
+        .list(from: today, to: DateTime(now.year, now.month, now.day + 28));
+  } catch (e) {
+    ErrorReporter.shown('leave', e);
+    return null;
+  }
+});
+
+/// Tracker staff ids on approved leave, by day ("yyyy-mm-dd"), from
+/// [team] entries for the days given.
+Map<String, Set<int>> leaveStaffByDay(
+  Iterable<LeaveRequest> team,
+  Iterable<DateTime> days,
+) => {
+  for (final d in days)
+    LeaveService.isoDay(d): {
+      for (final r in team)
+        if (r.staffId != null && r.covers(d)) r.staffId!,
+    },
+};
+
+/// A short, plain message for something that didn't work.
+String describeLeaveError(Object e) {
+  final code = e is CloudException ? e.code : '$e';
+  return switch (code) {
+    'bad_type' => 'Choose the kind of leave.',
+    'bad_dates' => 'Choose the first and last day.',
+    'too_long' => 'Ask for up to 60 days at a time.',
+    'too_far' => 'Leave can be asked for up to a year ahead.',
+    'too_old' => 'That’s too long ago to add. Ask an admin.',
+    'no_working_days' => 'Those days are all weekend.',
+    'overlaps' => 'You already have leave on some of those days.',
+    'too_many' => 'You have 20 requests waiting. Wait for some answers first.',
+    'note_too_long' => 'Keep the note under 500 characters.',
+    'cannot_cancel' =>
+      'Leave that has begun or been decided can’t be '
+          'cancelled here.',
+    'already_decided' => 'Someone has already answered that request.',
+    'cancelled' => 'They cancelled that request meanwhile.',
+    'not_found' => 'That request was removed meanwhile.',
+    'no_access' => 'Only their department head or an admin can do that.',
+    'bad_allowance' => 'Use whole days from 0 to 366.',
+    'needs_update' ||
+    'PGRST202' => 'Leave needs the online database update. Ask an admin.',
+    _ => describeAccountError(e),
+  };
+}

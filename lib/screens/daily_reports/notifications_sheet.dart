@@ -7,6 +7,7 @@ import '../../services/students_service.dart'
     show StudentsFocus, studentsFocusProvider;
 import '../../state/app_state.dart';
 import '../../state/mobile_navigation.dart';
+import '../leave/leave_screen.dart' show LeaveTab, showLeaveDialog;
 import 'report_editor.dart';
 import 'report_style.dart';
 import 'report_ui.dart';
@@ -152,7 +153,12 @@ Future<ActivityReport?> notificationTask(
 }
 
 /// Which notifications the centre shows.
-enum NotificationFilter { all, unread, mentions, tasks, students }
+enum NotificationFilter { all, unread, mentions, tasks, students, leave }
+
+/// Leave asked for, cancelled, approved or declined.
+bool isLeaveNotification(ReportNotification n) =>
+    n.kind == NotificationKind.leaveRequest ||
+    n.kind == NotificationKind.leaveDecision;
 
 bool notificationShown(ReportNotification n, NotificationFilter f) =>
     switch (f) {
@@ -163,6 +169,7 @@ bool notificationShown(ReportNotification n, NotificationFilter f) =>
       NotificationFilter.students =>
         n.kind == NotificationKind.followUp ||
             n.kind == NotificationKind.docExpiry,
+      NotificationFilter.leave => isLeaveNotification(n),
     };
 
 /// "Today", "Yesterday" or "Earlier", by the day it came (on this device).
@@ -183,7 +190,8 @@ Tone notificationTone(NotificationKind k) => switch (k) {
   NotificationKind.blocked ||
   NotificationKind.overdue => Tone.red,
   NotificationKind.approved => Tone.green,
-  NotificationKind.submitted => Tone.purple,
+  NotificationKind.submitted || NotificationKind.leaveRequest => Tone.purple,
+  NotificationKind.leaveDecision => Tone.blue,
   NotificationKind.mention || NotificationKind.comment => Tone.blue,
   NotificationKind.dueToday ||
   NotificationKind.reminder ||
@@ -265,6 +273,23 @@ class _NotificationsState extends ConsumerState<_Notifications> {
       appActions.selectTab(AppTab.students);
       return;
     }
+    // Leave: the requests waiting for an answer; one's own leave once
+    // answered; the calendar when approved leave was cancelled.
+    if (isLeaveNotification(n)) {
+      final host = navigator.context;
+      navigator.pop();
+      if (host.mounted) {
+        await showLeaveDialog(
+          host,
+          tab: n.kind == NotificationKind.leaveDecision
+              ? LeaveTab.mine
+              : n.body.startsWith('Cancelled: ')
+              ? LeaveTab.calendar
+              : LeaveTab.approvals,
+        );
+      }
+      return;
+    }
     // The 4 pm reminder: straight to the add box, ready to type.
     if (n.kind == NotificationKind.reminder || id == null) {
       navigator.pop();
@@ -312,6 +337,9 @@ class _NotificationsState extends ConsumerState<_Notifications> {
     final students = ref
         .watch(availableAppTabsProvider)
         .contains(AppTab.students);
+    final leave =
+        _filter == NotificationFilter.leave ||
+        (items?.any(isLeaveNotification) ?? false);
     final shown = [
       for (final n in items ?? const <ReportNotification>[])
         if (notificationShown(n, _filter)) n,
@@ -479,6 +507,12 @@ class _NotificationsState extends ConsumerState<_Notifications> {
                           NotificationFilter.students,
                           'Students',
                           const ValueKey('notifications-filter-students'),
+                        ),
+                      if (leave)
+                        (
+                          NotificationFilter.leave,
+                          'Leave',
+                          const ValueKey('notifications-filter-leave'),
                         ),
                     ],
                     selected: _filter,
