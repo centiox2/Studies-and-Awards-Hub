@@ -8,6 +8,7 @@ import '../state/app_state.dart';
 import '../state/cloud_sync.dart';
 import 'todo_model.dart';
 import 'app_diagnostic_log.dart';
+import 'change_history.dart';
 import 'daily_reports_service.dart';
 
 export 'todo_model.dart';
@@ -592,7 +593,93 @@ class TodoListNotifier extends Notifier<List<TodoItem>> {
         if (keys.contains(t.key)) (i, t),
     ];
     edit(keys, (t) => t.copyWith(archived: true));
+    _remember(
+      'todo.archive',
+      'Cleared',
+      gone,
+      cleared: {for (final (_, t) in gone) t.key: byKey(t.key)?.changedAt},
+    );
     return gone;
+  }
+
+  /// Notes a removal in Recent changes (so it can be undone there too).
+  /// [cleared]: when each was cleared, so an undo can tell whether it was
+  /// changed after.
+  void _remember(
+    String kind,
+    String verb,
+    List<(int, TodoItem)> gone, {
+    Map<String, DateTime?> cleared = const {},
+  }) {
+    if (gone.isEmpty) return;
+    final n = gone.length;
+    try {
+      ref
+          .read(changeHistoryProvider.notifier)
+          .record(
+            area: ChangeArea.todos,
+            kind: kind,
+            title: n == 1 ? '$verb a to-do' : '$verb $n to-dos',
+            detail: [for (final (_, t) in gone.take(3)) t.title].join(' · '),
+            data: {
+              'items': [
+                for (final (i, t) in gone)
+                  {
+                    'at': i,
+                    'item': t.toJson(),
+                    if (cleared[t.key] case final c?)
+                      'cleared': c.toUtc().toIso8601String(),
+                  },
+              ],
+            },
+          );
+    } catch (_) {
+      // The history is a convenience: the change itself is saved.
+    }
+  }
+
+  /// Takes back a removal or clearing noted in Recent changes: put back
+  /// as they were, unless one of them is back already or changed since.
+  UndoOutcome undoRemoval(String kind, Map<String, Object?> data) {
+    final raw = data['items'];
+    if (raw is! List) return UndoOutcome.failed;
+    final gone = <(int, TodoItem)>[];
+    final cleared = <String, DateTime>{};
+    for (final e in raw) {
+      if (e is! Map || e['item'] is! Map) return UndoOutcome.failed;
+      final item = TodoItem.fromJson(
+        Map<String, Object?>.from(e['item'] as Map),
+      );
+      if (DateTime.tryParse('${e['cleared']}') case final c?) {
+        cleared[item.key] = c;
+      }
+      gone.add(((e['at'] as num?)?.toInt() ?? 0, item));
+    }
+    if (gone.isEmpty) return UndoOutcome.failed;
+    if (kind == 'todo.remove') {
+      // All back already: nothing to do; some back: leave them be.
+      final back = [
+        for (final (_, t) in gone)
+          if (byKey(t.key) != null) t,
+      ];
+      if (back.length == gone.length) return UndoOutcome.gone;
+      if (back.isNotEmpty) return UndoOutcome.changedSince;
+    } else {
+      for (final (_, t) in gone) {
+        final now = byKey(t.key);
+        if (now == null) return UndoOutcome.gone;
+        if (!now.archived) return UndoOutcome.gone;
+        // Brought back, changed and cleared again since: keep that.
+        final at = cleared[t.key];
+        if (at != null &&
+            now.changedAt != null &&
+            !now.changedAt!.isAtSameMomentAs(at)) {
+          return UndoOutcome.changedSince;
+        }
+      }
+    }
+    restore(gone);
+    return UndoOutcome.done;
   }
 
   /// Removes [keys]; returns what was removed (for Undo with [restore]).
@@ -611,6 +698,7 @@ class TodoListNotifier extends Notifier<List<TodoItem>> {
         [for (final (_, t) in gone) t.copyWith(deleted: true, changedAt: now)],
       );
     }
+    _remember('todo.remove', 'Deleted', gone);
     return gone;
   }
 

@@ -33,6 +33,44 @@ class RevenueEntry {
 
   bool get isRefund => amountCents < 0;
 
+  /// As noted in Recent changes (plain JSON).
+  Map<String, Object?> toJson() => {
+    'id': id,
+    'date': date.toIso8601String(),
+    'amount_cents': amountCents,
+    'note': note,
+    'created_at': createdAt.toIso8601String(),
+    'purpose': purpose,
+  };
+
+  static RevenueEntry? fromJson(Object? j) {
+    if (j is! Map) return null;
+    final date = DateTime.tryParse(j['date'] as String? ?? '');
+    final created = DateTime.tryParse(j['created_at'] as String? ?? '');
+    final id = j['id'];
+    final cents = j['amount_cents'];
+    if (date == null || created == null || id is! int || cents is! int) {
+      return null;
+    }
+    return RevenueEntry(
+      id: id,
+      date: date,
+      amountCents: cents,
+      note: j['note'] as String? ?? '',
+      createdAt: created,
+      purpose: j['purpose'] as String? ?? '',
+    );
+  }
+
+  /// The same payment, as far as a person can see.
+  bool sameAs(RevenueEntry o) =>
+      o.id == id &&
+      o.amountCents == amountCents &&
+      o.note == note &&
+      o.purpose == purpose &&
+      o.date == date &&
+      o.createdAt == createdAt;
+
   static RevenueEntry fromRow(Map<String, Object?> r) => RevenueEntry(
     id: r['id']! as int,
     date: parseStamp(r['date']! as String),
@@ -274,6 +312,27 @@ class RevenueRepository {
       }
     });
   }
+
+  /// Puts an entry back exactly as [before] was (Recent changes › Undo of
+  /// an edit): amount, note, purpose, day and time.
+  void revert(RevenueEntry before) => _db.transaction(() {
+    final current = entry(before.id);
+    if (current == null) return;
+    _db.raw.execute(
+      'UPDATE revenue_entries SET amount_cents = ?, note = ?, date = ?, '
+      'created_at = ?, purpose = ?, updated_at = ? WHERE id = ?;',
+      [
+        before.amountCents,
+        before.note,
+        _key(before.date),
+        before.createdAt.toIso8601String(),
+        before.purpose,
+        DateTime.now().toIso8601String(),
+        before.id,
+      ],
+    );
+    _log(before.id, 'edited', before: current, after: entry(before.id));
+  });
 
   /// Which of [codes] (transaction codes) are already in a saved note —
   /// so the same message can't be added twice. Letter O and zero count as

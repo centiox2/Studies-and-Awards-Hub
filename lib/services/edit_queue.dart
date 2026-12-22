@@ -11,6 +11,7 @@ import '../state/cloud_sync.dart';
 import 'cloud/cloud_api.dart';
 import 'cloud/connection_error.dart';
 import 'daily_reports_service.dart';
+import 'student_undo.dart';
 import 'students_service.dart';
 
 /// Where an edit goes.
@@ -69,7 +70,8 @@ class QueuedEdit {
 
   /// Something to show meanwhile: the comment or the note.
   String? get text => switch (rpc) {
-    'report_comment_add' => params['p_body'] as String?,
+    'report_comment_add' ||
+    'report_comment_reply' => params['p_body'] as String?,
     'students_update' => params['p_note'] as String?,
     _ => null,
   };
@@ -432,6 +434,25 @@ class EditQueueNotifier extends Notifier<List<QueuedEdit>> {
     );
   }
 
+  /// Answers comment [commentId] on [t]; its whole timeline comes back
+  /// (null: waiting on this device).
+  Future<List<ReportComment>?> reply(
+    ActivityReport t,
+    int commentId,
+    String body,
+  ) {
+    _saved(t);
+    return run(
+      area: EditArea.reports,
+      rpc: 'report_comment_reply',
+      params: {'p_comment': commentId, 'p_body': body.trim()},
+      target: '${t.id}',
+      label: 'Reply on “${_name(t)}”',
+      online: () =>
+          ref.read(dailyReportsProvider).replyComment(t.id!, commentId, body),
+    );
+  }
+
   // --------------------------------------------------------- Students ---
 
   /// Changes a student in Airtable (see [StudentsService.update]); their
@@ -445,9 +466,15 @@ class EditQueueNotifier extends Notifier<List<QueuedEdit>> {
     String? status,
     String? contact,
     Map<String, DateTime?>? steps,
+    bool remember = true,
   }) async {
     String? notes;
     var online = false;
+    // Noted in Recent changes only once saved online (one at a time: a
+    // change to many at once isn't, so it can't crowd out the rest).
+    final noteChange = remember && note == null
+        ? studentChangeNote(ref, id, name: name, status: status, steps: steps)
+        : null;
     await run(
       area: EditArea.students,
       rpc: 'students_update',
@@ -480,6 +507,7 @@ class EditQueueNotifier extends Notifier<List<QueuedEdit>> {
               steps: steps,
             );
         online = true;
+        noteChange?.call();
       },
     );
     if (!online) throw const EditWaiting();

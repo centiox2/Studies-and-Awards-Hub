@@ -14,6 +14,7 @@ import 'package:flutter/material.dart';
 
 import 'visa.dart';
 
+export 'task_template.dart';
 export 'visa.dart';
 
 /// Where the work is.
@@ -1038,6 +1039,8 @@ class ReportComment {
     this.kind = CommentKind.comment,
     this.userId,
     this.userName = '',
+    this.parentId,
+    this.reactions = const [],
   });
 
   final int id;
@@ -1047,6 +1050,20 @@ class ReportComment {
   final int? userId;
   final String userName;
 
+  /// The comment this one answers (null: not a reply). Replies are one
+  /// level deep.
+  final int? parentId;
+
+  /// Its reactions, in the set's order.
+  final List<CommentReaction> reactions;
+
+  bool get isReply => parentId != null;
+
+  /// [me] reacted with [emoji].
+  bool reacted(String emoji, int? me) => reactions.any(
+    (r) => r.emoji == emoji && me != null && r.userIds.contains(me),
+  );
+
   factory ReportComment.fromJson(Map<String, Object?> json) => ReportComment(
     id: (json['id'] as num).toInt(),
     body: json['body'] as String? ?? '',
@@ -1054,7 +1071,44 @@ class ReportComment {
     kind: CommentKind.fromCode(json['kind'] as String?),
     userId: (json['user_id'] as num?)?.toInt(),
     userName: json['user_name'] as String? ?? '',
+    parentId: (json['parent_id'] as num?)?.toInt(),
+    reactions: [
+      for (final r in (json['reactions'] as List?) ?? const [])
+        if (r is Map) CommentReaction.fromJson(r.cast<String, Object?>()),
+    ],
   );
+}
+
+/// One emoji on a comment, and who pressed it.
+class CommentReaction {
+  const CommentReaction({
+    required this.emoji,
+    this.userIds = const [],
+    this.names = const [],
+  });
+
+  /// The reactions one can add, in order.
+  static const set = ['👍', '✅', '👀', '🎉', '❤️', '🙏'];
+
+  final String emoji;
+  final List<int> userIds;
+
+  /// Their names, in the same order (blank when unknown).
+  final List<String> names;
+
+  int get count => userIds.length;
+
+  factory CommentReaction.fromJson(Map<String, Object?> json) =>
+      CommentReaction(
+        emoji: json['emoji'] as String? ?? '',
+        userIds: [
+          for (final v in (json['user_ids'] as List?) ?? const [])
+            if (v is num) v.toInt(),
+        ],
+        names: [
+          for (final v in (json['names'] as List?) ?? const []) '${v ?? ''}',
+        ],
+      );
 }
 
 /// One person in the reports, for filters, compliance and assigning.

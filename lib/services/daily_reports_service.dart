@@ -427,6 +427,74 @@ class DailyReportsService {
     return all;
   }
 
+  /// Answers comment [commentId] (one level: not a reply); returns the
+  /// task's whole timeline.
+  Future<List<ReportComment>> replyComment(
+    int reportId,
+    int commentId,
+    String body,
+  ) async {
+    final all = _comments(
+      await _call('report_comment_reply', {
+        'p_comment': commentId,
+        'p_body': body.trim(),
+      }),
+    );
+    _feed[reportId] = _keep(reportId, all);
+    onChanged?.call();
+    return all;
+  }
+
+  /// Adds [emoji] to comment [commentId] as the signed-in person, or takes
+  /// it back if it's there; returns the task's whole timeline.
+  Future<List<ReportComment>> reactComment(
+    int reportId,
+    int commentId,
+    String emoji,
+  ) async {
+    final all = _comments(
+      await _call('report_comment_react', {
+        'p_comment': commentId,
+        'p_emoji': emoji,
+      }),
+    );
+    _feed[reportId] = _keep(reportId, all);
+    return all;
+  }
+
+  // ----------------------------------------------------------- Templates ---
+
+  /// Every task template one may use (one's own, one's department's and
+  /// the office's), by name.
+  Future<TemplateList> templates() async =>
+      TemplateList.fromJson(_map(await _call('task_templates')));
+
+  /// Adds (no [id]) or changes a template. [body] left out keeps what it
+  /// has (renaming, sharing). [departmentId]: an admin sharing with a
+  /// department other than their own.
+  Future<TaskTemplate> saveTemplate({
+    int? id,
+    required String name,
+    TemplateScope scope = TemplateScope.mine,
+    int? departmentId,
+    TemplateBody? body,
+  }) async => TaskTemplate.fromJson(
+    _map(
+      await _call('task_template_save', {
+        'p_template': {
+          'id': ?id,
+          'name': name.trim(),
+          'scope': scope.code,
+          'department_id': ?departmentId,
+          if (body != null) 'body': body.toJson(),
+        },
+      }),
+    ),
+  );
+
+  Future<void> deleteTemplate(int id) =>
+      _call('task_template_delete', {'p_id': id});
+
   Future<void> deleteComment(int commentId) async {
     await _call('report_comment_delete', {'p_comment': commentId});
     onChanged?.call();
@@ -767,6 +835,8 @@ String describeReportError(Object e) {
     'waiting_required' => 'Say who or what it’s waiting on.',
     'bad_snooze' => 'Pick a day after today, within a year.',
     'too_many' => 'Too many tasks to reorder at once.',
+    'has_replies' =>
+      'Others have replied to that comment, so it stays with their replies.',
     'comment_required' =>
       'Say why you’re returning it, so they know what to fix.',
     'already_submitted' =>
@@ -824,6 +894,26 @@ String describeReportError(Object e) {
           'deleted. Switch it off instead: its history stays.',
     'unknown_department' => 'That department no longer exists.',
     'bad_name' => 'Enter a name.',
+    'template_name_required' => 'Give the template a name.',
+    'template_name_too_long' =>
+      'Keep the template’s name to ${TaskTemplate.maxName} characters.',
+    'template_name_taken' =>
+      'You already have a template with that name. Pick another name.',
+    'too_many_templates' =>
+      'You have ${TaskTemplate.maxPerPerson} templates, the most one person '
+          'keeps. Delete one you don’t use first.',
+    'unknown_template' => 'That template no longer exists.',
+    'bad_scope' =>
+      'It can’t be shared like that. Share it with your department or the '
+          'whole office, or keep it to yourself.',
+    'bad_template' =>
+      'This version of the app is out of date. Update it and try again.',
+    'unknown_comment' => 'That comment no longer exists.',
+    'reply_to_reply' =>
+      'Replies can’t be answered. Reply to the comment above it instead.',
+    'not_a_comment' => 'Only comments can be answered or reacted to.',
+    'bad_emoji' =>
+      'This version of the app is out of date. Update it and try again.',
     'not_signed_in' =>
       'Your sign-in has ended, or this needs an admin. Sign out and in '
           'again.',
@@ -1208,9 +1298,9 @@ final reportMemoProvider = Provider<Map<String, Object?>>((ref) {
   return {};
 });
 
-/// How My week is shown: the board by status (where it opens), or the
-/// week by day.
-enum MyWeekLayout { week, board }
+/// How My week is shown: the board by status (where it opens), the week
+/// by day, or the month (a calendar by due day).
+enum MyWeekLayout { week, board, month }
 
 final myWeekLayoutProvider =
     NotifierProvider<MyWeekLayoutNotifier, MyWeekLayout>(

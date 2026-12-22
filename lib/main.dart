@@ -25,6 +25,7 @@ import 'services/backup_service.dart';
 import 'services/database_key_store.dart';
 import 'services/daily_reports_service.dart';
 import 'services/desktop_alerts.dart';
+import 'services/undo_handlers.dart';
 import 'services/desktop_shell.dart';
 import 'services/memory_saver.dart';
 import 'services/home_widget.dart';
@@ -159,6 +160,7 @@ Future<void> _start() async {
     startRollingBackup(db.file, key: dbKey);
   });
 
+  registerUndoHandlers();
   runApp(
     ProviderScope(
       overrides: [

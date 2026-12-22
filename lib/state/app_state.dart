@@ -17,6 +17,7 @@ import '../database/database.dart';
 import '../database/fast_dates.dart';
 import '../repositories/week_repository.dart';
 import '../services/app_diagnostic_log.dart';
+import '../services/change_history.dart';
 import 'providers.dart';
 
 export '../models/action_rights.dart';
@@ -327,6 +328,20 @@ class NavTabNotifier extends Notifier<AppTab> {
   AppTab build() => AppTab.home;
 
   void set(AppTab tab) => state = tab;
+}
+
+/// A starred report ("students", "revenue|month") Reports should open on
+/// (set by the menu's Favourites); Reports consumes and clears it.
+final reportViewRequestProvider =
+    NotifierProvider<ReportViewRequestNotifier, String?>(
+      ReportViewRequestNotifier.new,
+    );
+
+class ReportViewRequestNotifier extends Notifier<String?> {
+  @override
+  String? build() => null;
+
+  void set(String? view) => state = view;
 }
 
 /// A day whose week Reports should open on in Details (set by History's
@@ -830,10 +845,15 @@ class AppActions {
     DateTime? at,
     String purpose = '',
   }) {
-    final id = _ref
-        .read(revenueRepositoryProvider)
-        .add(day, amountCents, note: note, at: at, purpose: purpose);
+    final repo = _ref.read(revenueRepositoryProvider);
+    final id = repo.add(day, amountCents, note: note, at: at, purpose: purpose);
     _touch('revenue_added');
+    final after = repo.entry(id);
+    if (after != null) {
+      _remember('money.add', 'Added a payment', _paymentLine(after), {
+        'after': after.toJson(),
+      });
+    }
     return id;
   }
 
@@ -853,21 +873,97 @@ class AppActions {
     DateTime? at,
     String? purpose,
   }) {
-    _ref
-        .read(revenueRepositoryProvider)
-        .update(
-          id,
-          amountCents: amountCents,
-          note: note,
-          at: at,
-          purpose: purpose,
-        );
+    final repo = _ref.read(revenueRepositoryProvider);
+    final before = repo.entry(id);
+    repo.update(
+      id,
+      amountCents: amountCents,
+      note: note,
+      at: at,
+      purpose: purpose,
+    );
     _touch('revenue_updated');
+    final after = repo.entry(id);
+    if (before != null && after != null && !before.sameAs(after)) {
+      final currency = _ref.read(currencyProvider);
+      _remember(
+        'money.edit',
+        'Edited a payment',
+        before.amountCents == after.amountCents
+            ? _paymentLine(after)
+            : '${formatMoney(before.amountCents, currency)} → '
+                  '${formatMoney(after.amountCents, currency)}',
+        {'before': before.toJson(), 'after': after.toJson()},
+      );
+    }
   }
 
   void deleteRevenue(int id) {
-    _ref.read(revenueRepositoryProvider).delete(id);
+    final repo = _ref.read(revenueRepositoryProvider);
+    final before = repo.entry(id);
+    repo.delete(id);
     _touch('revenue_deleted');
+    if (before != null) {
+      _remember('money.delete', 'Deleted a payment', _paymentLine(before), {
+        'before': before.toJson(),
+      });
+    }
+  }
+
+  /// "KES 5,000 · M-Pesa Jane W."
+  String _paymentLine(RevenueEntry e) {
+    final money = formatMoney(e.amountCents, _ref.read(currencyProvider));
+    final note = e.note.split('\n').first.trim();
+    return note.isEmpty ? money : '$money · $note';
+  }
+
+  /// Notes a money change in Recent changes (so it can be undone).
+  void _remember(
+    String kind,
+    String title,
+    String detail,
+    Map<String, Object?> data,
+  ) {
+    try {
+      _ref
+          .read(changeHistoryProvider.notifier)
+          .record(
+            area: ChangeArea.money,
+            kind: kind,
+            title: title,
+            detail: detail,
+            data: data,
+          );
+    } catch (_) {
+      // The history is a convenience: the change itself is saved.
+    }
+  }
+
+  /// Takes a money change back (Recent changes › Undo). Not noted as a
+  /// change of its own.
+  UndoOutcome undoRevenue(String kind, Map<String, Object?> data) {
+    final repo = _ref.read(revenueRepositoryProvider);
+    final before = RevenueEntry.fromJson(data['before']);
+    final after = RevenueEntry.fromJson(data['after']);
+    switch (kind) {
+      case 'money.add' when after != null:
+        final now = repo.entry(after.id);
+        if (now == null) return UndoOutcome.gone;
+        if (!now.sameAs(after)) return UndoOutcome.changedSince;
+        repo.delete(after.id);
+      case 'money.edit' when before != null && after != null:
+        final now = repo.entry(after.id);
+        if (now == null || now.sameAs(before)) return UndoOutcome.gone;
+        if (!now.sameAs(after)) return UndoOutcome.changedSince;
+        repo.revert(before);
+      case 'money.delete' when before != null:
+        if (repo.entry(before.id) != null) return UndoOutcome.gone;
+        repo.restore(before);
+      default:
+        return UndoOutcome.failed;
+    }
+    _touch('revenue_undone');
+    return UndoOutcome.done;
   }
 
   void restoreRevenue(RevenueEntry entry) {
