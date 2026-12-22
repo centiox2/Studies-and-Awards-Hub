@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../../design/app_theme.dart';
@@ -55,8 +57,9 @@ class _GridSheetState extends State<GridSheet> {
   }
 
   /// [first] stays at the left edge as the sheet scrolls across.
-  Widget _pinned(Widget first, Color colour) {
-    final edge = context.clarity.border;
+  /// [edge]: a line at its right once others pass under it.
+  Widget _pinned(Widget first, Color colour, {bool edge = true}) {
+    final line = context.clarity.border;
     return AnimatedBuilder(
       animation: _across,
       child: first,
@@ -70,7 +73,9 @@ class _GridSheetState extends State<GridSheet> {
             decoration: BoxDecoration(
               color: colour,
               border: Border(
-                right: BorderSide(color: edge.withValues(alpha: x > 0 ? 1 : 0)),
+                right: BorderSide(
+                  color: line.withValues(alpha: edge && x > 0 ? 1 : 0),
+                ),
               ),
             ),
             child: child,
@@ -101,8 +106,12 @@ class _GridSheetState extends State<GridSheet> {
     final rest = widget.columns.sublist(1);
     // Larger text gets wider columns too, so as much of it still fits.
     final grow = (scaler.scale(12) / 12).clamp(1.0, 1.6);
-    double widthOf(GridField f) =>
-        gridColumnWidth(f, name: identical(f, name)) * grow;
+    // Worked out once: a choice column's looks at all its options.
+    final widths = {
+      for (final f in widget.columns)
+        f.id: gridColumnWidth(f, name: identical(f, name)) * grow,
+    };
+    double widthOf(GridField f) => widths[f.id]!;
     final numbers = _numberWidth * grow;
     final pinnedWidth = numbers + widthOf(name);
     final width = rest.fold<double>(pinnedWidth, (s, f) => s + widthOf(f));
@@ -125,6 +134,10 @@ class _GridSheetState extends State<GridSheet> {
               child: _box(
                 widthOf(f),
                 Row(
+                  // Over their numbers.
+                  mainAxisAlignment: f.type.isNumber
+                      ? MainAxisAlignment.end
+                      : MainAxisAlignment.start,
                   children: [
                     Icon(
                       f.sensitive ? Icons.lock_outline : gridTypeIcon(f.type),
@@ -207,64 +220,61 @@ class _GridSheetState extends State<GridSheet> {
       for (final (i, r) in widget.rows.indexed) r: i + 1,
     };
 
-    Widget record(GridRow r) => Material(
+    Widget record(GridRow r) => _HoverRow(
       key: ValueKey('grid-row-${r.rec}'),
-      color: c.surface,
-      child: InkWell(
-        onTap: () => widget.onOpen(r),
-        child: Container(
-          foregroundDecoration: BoxDecoration(
-            border: Border(bottom: BorderSide(color: c.borderSubtle)),
-          ),
-          child: Stack(
-            children: [
-              Row(
-                children: [
-                  SizedBox(width: pinnedWidth),
-                  for (final f in rest)
-                    _box(
-                      widthOf(f),
-                      GridCell(field: f, value: r[f], words: widget.words),
-                      right: f.type.isNumber,
-                    ),
-                ],
-              ),
-              _pinned(
-                SizedBox(
-                  width: pinnedWidth,
-                  child: Row(
-                    children: [
-                      _box(
-                        numbers,
-                        Text(
-                          '${numberOf[r]}',
-                          maxLines: 1,
-                          style: Dt.tab(small).copyWith(color: c.textMuted),
-                        ),
-                      ),
-                      _box(
-                        widthOf(name),
-                        r[name] == null
-                            ? Text(
-                                'No name',
-                                style: theme.textTheme.bodySmall?.copyWith(
-                                  color: c.textMuted,
-                                ),
-                              )
-                            : GridCell(
-                                field: name,
-                                value: r[name],
-                                words: widget.words,
-                                name: true,
-                              ),
-                      ),
-                    ],
+      onTap: () => widget.onOpen(r),
+      builder: (colour) => Container(
+        foregroundDecoration: BoxDecoration(
+          border: Border(bottom: BorderSide(color: c.borderSubtle)),
+        ),
+        child: Stack(
+          children: [
+            Row(
+              children: [
+                SizedBox(width: pinnedWidth),
+                for (final f in rest)
+                  _box(
+                    widthOf(f),
+                    GridCell(field: f, value: r[f], words: widget.words),
+                    right: f.type.isNumber,
                   ),
+              ],
+            ),
+            _pinned(
+              SizedBox(
+                width: pinnedWidth,
+                child: Row(
+                  children: [
+                    _box(
+                      numbers,
+                      Text(
+                        '${numberOf[r]}',
+                        maxLines: 1,
+                        style: Dt.tab(small).copyWith(color: c.textMuted),
+                      ),
+                    ),
+                    _box(
+                      widthOf(name),
+                      r[name] == null
+                          ? Text(
+                              'No name',
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: c.textMuted,
+                              ),
+                            )
+                          : GridCell(
+                              field: name,
+                              value: r[name],
+                              words: widget.words,
+                              name: true,
+                            ),
+                    ),
+                  ],
                 ),
-                c.surface,
               ),
-            ],
-          ),
+              colour,
+            ),
+          ],
         ),
       ),
     );
@@ -285,11 +295,14 @@ class _GridSheetState extends State<GridSheet> {
               foregroundDecoration: BoxDecoration(
                 border: Border(bottom: BorderSide(color: c.border)),
               ),
-              child: Stack(
+              alignment: Alignment.centerLeft,
+              child: Row(
                 children: [
                   _pinned(
                     ConstrainedBox(
-                      constraints: BoxConstraints(maxWidth: 420 * grow),
+                      constraints: BoxConstraints(
+                        maxWidth: math.min(420 * grow, width),
+                      ),
                       child: Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 12),
                         child: Row(
@@ -324,6 +337,7 @@ class _GridSheetState extends State<GridSheet> {
                       ),
                     ),
                     Colors.transparent,
+                    edge: false,
                   ),
                 ],
               ),
@@ -379,6 +393,40 @@ class _GridSheetState extends State<GridSheet> {
                 ),
               ),
             ),
+    );
+  }
+}
+
+/// A record's row: one colour under the pointer, the name that stays in
+/// place included.
+class _HoverRow extends StatefulWidget {
+  const _HoverRow({super.key, required this.onTap, required this.builder});
+  final VoidCallback onTap;
+  final Widget Function(Color colour) builder;
+
+  @override
+  State<_HoverRow> createState() => _HoverRowState();
+}
+
+class _HoverRowState extends State<_HoverRow> {
+  bool _on = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.clarity;
+    final colour = _on
+        ? Color.alphaBlend(c.neutralBg.withValues(alpha: .6), c.surface)
+        : c.surface;
+    return Material(
+      color: colour,
+      child: InkWell(
+        onTap: widget.onTap,
+        onHover: (on) => setState(() => _on = on),
+        onFocusChange: (on) => setState(() => _on = on),
+        hoverColor: Colors.transparent,
+        focusColor: Colors.transparent,
+        child: widget.builder(colour),
+      ),
     );
   }
 }

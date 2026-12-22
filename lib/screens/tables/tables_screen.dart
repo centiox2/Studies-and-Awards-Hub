@@ -307,7 +307,11 @@ class _TableViewState extends ConsumerState<_TableView> {
     setState(() => _refreshing = true);
     try {
       await ref.read(gridDataProvider(_id).notifier).refresh();
-      if (mounted) setState(() => _error = null);
+      if (!mounted) return;
+      setState(() => _error = null);
+      if (widget.table.fromAirtable && ref.read(isAdminProvider)) {
+        ref.invalidate(gridImportStatusProvider);
+      }
     } catch (e) {
       if (mounted) setState(() => _error = describeGridError(e));
     } finally {
@@ -547,7 +551,7 @@ class _TableViewState extends ConsumerState<_TableView> {
   @override
   Widget build(BuildContext context) {
     final async = ref.watch(gridDataProvider(_id));
-    final data = async.value;
+    final data = gridDataShown(async);
     final pad = clarityHPad(context);
     if (data == null || data.fields.isEmpty) {
       return Column(
@@ -673,6 +677,8 @@ class _TableViewState extends ConsumerState<_TableView> {
     }
 
     final sheet = GridSheet(
+      // Grouped another way: from the top, nothing folded.
+      key: ValueKey('grid-by-${_config.group}'),
       columns: columns,
       rows: shown.rows,
       groups: shown.groups,
@@ -690,12 +696,15 @@ class _TableViewState extends ConsumerState<_TableView> {
         builder: (context, box) {
           final padding = EdgeInsets.fromLTRB(pad, 16, pad, 24);
           // Too low for the tools and a few records: the page scrolls.
-          if (box.maxHeight < 420) {
+          if (box.maxHeight < MediaQuery.textScalerOf(context).scale(420)) {
             return ListView(
               padding: padding,
               children: [
                 top,
-                SizedBox(height: 360, child: sheet),
+                SizedBox(
+                  height: math.max(320, box.maxHeight * .85),
+                  child: sheet,
+                ),
               ],
             );
           }
@@ -848,7 +857,11 @@ class _TableViewState extends ConsumerState<_TableView> {
       decoration: InputDecoration(
         isDense: true,
         hintText: 'Search this table',
+        // As high as the buttons beside it.
+        contentPadding: const EdgeInsets.symmetric(vertical: 9),
         prefixIcon: const Icon(Icons.search, size: 18),
+        prefixIconConstraints: const BoxConstraints(minWidth: 40),
+        suffixIconConstraints: const BoxConstraints(maxHeight: 36),
         suffixIcon: _search.text.isEmpty
             ? null
             : IconButton(
@@ -895,7 +908,12 @@ class _TableViewState extends ConsumerState<_TableView> {
       tool(
         key: 'grid-sort',
         icon: Icons.swap_vert,
-        label: _config.group == null ? 'Sort' : 'Sorted, grouped',
+        label: switch ((_config.sorts.isNotEmpty, _config.group != null)) {
+          (false, false) => 'Sort',
+          (true, false) => 'Sorted',
+          (false, true) => 'Grouped',
+          (true, true) => 'Sorted, grouped',
+        },
         on: _config.sorts.isNotEmpty || _config.group != null,
         onPressed: () async {
           final next = await showGridSorting(context, data, _config);

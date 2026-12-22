@@ -107,9 +107,16 @@ class _FilterDialogState extends State<_FilterDialog> {
 
   void _add() {
     final fields = widget.data.fields;
-    // What people filter by most: the first choice column.
+    // What people filter by most: the first choice column
+    // not filtered yet.
     final f =
-        fields.where((f) => f.type == GridType.choice).firstOrNull ??
+        fields
+            .where(
+              (f) =>
+                  f.type == GridType.choice &&
+                  !_drafts.any((d) => d.field == f),
+            )
+            .firstOrNull ??
         fields.first;
     _drafts.add(_Draft(f, GridOp.of(f.type).first, null));
   }

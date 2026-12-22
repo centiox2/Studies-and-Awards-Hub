@@ -119,7 +119,7 @@ class _ImportDialogState extends ConsumerState<_ImportDialog> {
             )
           : const Skeleton(lines: 4);
     } else {
-      final data = ref.watch(gridDataProvider(widget.table.id)).value;
+      final data = gridDataShown(ref.watch(gridDataProvider(widget.table.id)));
       final days = s.cleanDays.clamp(0, gridCleanDaysNeeded);
       final different = s.differences ?? 0;
       body = Column(

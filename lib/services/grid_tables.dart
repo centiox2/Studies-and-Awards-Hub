@@ -409,7 +409,10 @@ final gridServiceProvider = Provider<GridService>(
 final gridTablesProvider =
     AsyncNotifierProvider<GridTablesNotifier, List<GridTable>>(
       GridTablesNotifier.new,
-      retry: (_, _) => null,
+      // Offline at the first start: tried again, so the page still comes.
+      retry: (count, error) => error is CloudException || count >= 3
+          ? null
+          : Duration(seconds: 5 << count),
     );
 
 class GridTablesNotifier extends AsyncNotifier<List<GridTable>> {
@@ -517,6 +520,14 @@ class GridDataNotifier extends AsyncNotifier<GridData> {
     }
   }
 }
+
+/// What may be shown of a table: what was last read, also when a refresh
+/// failed, but nothing once the table was taken away from the person (an
+/// error keeps the value before it).
+GridData? gridDataShown(AsyncValue<GridData> v) => switch (v.error) {
+  CloudException(code: 'unknown_table' || 'not_signed_in') => null,
+  _ => v.value,
+};
 
 /// How the copies from Airtable are doing, by table (admins only).
 final gridImportStatusProvider =

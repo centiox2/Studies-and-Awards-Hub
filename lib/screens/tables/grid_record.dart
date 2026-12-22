@@ -68,7 +68,7 @@ class _RecordDialogState extends ConsumerState<_RecordDialog> {
     final c = context.clarity;
     final phone = MediaQuery.sizeOf(context).width < 600;
     // The newest: a refresh behind the dialog shows here too.
-    final data = ref.watch(gridDataProvider(widget.table)).value;
+    final data = gridDataShown(ref.watch(gridDataProvider(widget.table)));
     final row = data?.rowByRec[widget.rec];
 
     final Widget body;

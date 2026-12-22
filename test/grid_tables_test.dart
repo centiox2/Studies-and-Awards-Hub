@@ -357,10 +357,7 @@ void main() {
     });
 
     test('search looks at every column, tags too', () {
-      expect(
-        names(GridViewConfig.standard, search: 'hold brian').length,
-        0 + 1,
-      );
+      expect(names(GridViewConfig.standard, search: 'hold brian').length, 1);
       expect(names(GridViewConfig.standard, search: 'passport.pdf').length, 1);
       expect(names(GridViewConfig.standard, search: 'zzz'), isEmpty);
     });
@@ -781,6 +778,7 @@ void main() {
         ('grid-import-status', 'Close'),
       ]) {
         await tester.ensureVisible(find.byKey(ValueKey(open)));
+        await tester.pumpAndSettle();
         await tap(tester, open);
         await tester.tap(find.text(close).last);
         await tester.pumpAndSettle();
