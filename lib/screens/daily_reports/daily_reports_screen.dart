@@ -25,6 +25,7 @@ import 'report_editor.dart';
 import 'report_style.dart';
 import 'report_ui.dart';
 import 'insights.dart';
+import 'month_view.dart';
 import 'team_people.dart';
 import 'week_view.dart';
 import 'side_panel.dart';
@@ -338,6 +339,7 @@ class _DailyReportsScreenState extends ConsumerState<DailyReportsScreen> {
               options: const [
                 (MyWeekLayout.week, 'Week', ValueKey('layout-week')),
                 (MyWeekLayout.board, 'Board', ValueKey('layout-board')),
+                (MyWeekLayout.month, 'Month', ValueKey('layout-month')),
               ],
               selected: layout,
               onChanged: (v) => ref.read(myWeekLayoutProvider.notifier).set(v),
@@ -394,12 +396,17 @@ class _DailyReportsScreenState extends ConsumerState<DailyReportsScreen> {
           key: const ValueKey('reports-toolbar'),
           children: [
             ...views,
-            const Spacer(),
-            Wrap(
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: 6,
-              runSpacing: 6,
-              children: actions,
+            const SizedBox(width: 12),
+            // Large text on a tablet: the actions go on two lines rather
+            // than past the edge.
+            Expanded(
+              child: Wrap(
+                alignment: WrapAlignment.end,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 6,
+                runSpacing: 6,
+                children: actions,
+              ),
             ),
           ],
         );
@@ -1279,7 +1286,8 @@ class _MyBoardState extends ConsumerState<_MyBoard> {
     // A slim bar over the board: a word on who's expected to report, then
     // Wrap up my day and New task at the far end.
     final layout = ref.watch(myWeekLayoutProvider);
-    final byWeek = layout == MyWeekLayout.week;
+    // Week and Month are calendars: no selecting or wrapping up there.
+    final byWeek = layout != MyWeekLayout.board;
     final buttons = Wrap(
       alignment: WrapAlignment.end,
       crossAxisAlignment: WrapCrossAlignment.center,
@@ -1325,6 +1333,7 @@ class _MyBoardState extends ConsumerState<_MyBoard> {
               options: const [
                 (MyWeekLayout.week, 'Week', ValueKey('layout-week')),
                 (MyWeekLayout.board, 'Board', ValueKey('layout-board')),
+                (MyWeekLayout.month, 'Month', ValueKey('layout-month')),
               ],
               selected: layout,
               onChanged: (v) => ref.read(myWeekLayoutProvider.notifier).set(v),
@@ -1414,7 +1423,18 @@ class _MyBoardState extends ConsumerState<_MyBoard> {
           ),
         if (chosen != null || !byWeek || widget.phone || note != null)
           const SizedBox(height: 16),
-        if (byWeek) ...[
+        if (layout == MyWeekLayout.month) ...[
+          MonthView(
+            key: const ValueKey('month-layout'),
+            meta: meta,
+            tasks: widget.start.tasks,
+            sent: widget.start.submissions,
+            agenda: widget.phone,
+            onOpen: (t) => _openTask(context, ref, meta, t),
+            onAdd: (day) => _more('', due: day),
+          ),
+          if (report != null) ...[const SizedBox(height: 16), report],
+        ] else if (byWeek) ...[
           if (widget.phone)
             PhoneWeek(
               meta: meta,

@@ -6,6 +6,7 @@ import '../revenue/payment_links.dart' show TaskPaymentsField;
 import 'people_field.dart';
 import 'student_refs_field.dart';
 import 'task_countries.dart';
+import 'task_templates.dart';
 import 'visa_assign.dart';
 
 import 'dart:async';
@@ -17,7 +18,9 @@ import 'package:intl/intl.dart';
 
 import '../../design/app_theme.dart';
 import '../../services/daily_reports_service.dart';
+import '../../services/drafts.dart';
 import '../../services/drive_service.dart' show VisaFolder;
+import '../../widgets/draft_line.dart';
 import '../../state/app_state.dart';
 import 'report_style.dart';
 import 'report_ui.dart';
@@ -615,14 +618,167 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
     for (final i in _checklist) '${i.done}${i.text}',
   ].join('\u0000');
 
+  /// The template the form was last filled from (shown under the title).
+  String? _templateName;
+
+  /// What's typed in a new task is kept on this device until it's saved
+  /// (Assign a task and New task each have their own).
+  late final DraftKeeper? _keeper = _isNew
+      ? DraftKeeper(
+          store: ref.read(draftsProvider),
+          key: _assign ? 'task-assign' : 'task-new',
+          read: () => {
+            'title': _title.text,
+            'details': _details.text,
+            'checklist': [for (final i in _checklist) i.text].join('\n'),
+          },
+        )
+      : null;
+
+  /// The form was filled from a draft (offering Discard).
+  bool _draftRestored = false;
+
+  bool get _blank =>
+      _title.text.trim().isEmpty &&
+      _details.text.trim().isEmpty &&
+      _checklist.isEmpty;
+
+  void _typedDraft() {
+    if (!_asVisa) _keeper?.changed();
+  }
+
+  /// Brings back what was typed last time, when the form opens empty.
+  Future<void> _restoreDraft() async {
+    final keeper = _keeper;
+    if (keeper == null || !_blank) return;
+    final d = await keeper.load();
+    if (d == null || !mounted || !_blank) return;
+    setState(() {
+      _title.text = d['title'];
+      _details.text = d['details'];
+      _checklist = [
+        for (final line in d['checklist'].split('\n'))
+          if (line.trim().isNotEmpty)
+            CheckItem(id: CheckItem.newId(), text: line.trim()),
+      ];
+      _draftRestored = true;
+    });
+    keeper.filled();
+  }
+
+  void _discardDraft() {
+    setState(() {
+      _title.clear();
+      _details.clear();
+      _checklist = const [];
+      _draftRestored = false;
+    });
+    unawaited(_keeper?.discard());
+  }
+
   @override
   void initState() {
     super.initState();
     _opened;
+    _title.addListener(_typedDraft);
+    _details.addListener(_typedDraft);
+    unawaited(_restoreDraft());
+  }
+
+  // ----------------------------------------------------------- Templates ---
+
+  Future<void> _useTemplate() async {
+    final t = await showTemplatePicker(context, meta: widget.meta);
+    if (t == null || !mounted) return;
+    _applyTemplate(t);
+  }
+
+  /// Fills the form from [t]: what it has replaces what's there.
+  void _applyTemplate(TaskTemplate t) {
+    final b = t.body;
+    final meta = widget.meta;
+    setState(() {
+      _templateName = t.name;
+      _error = null;
+      if (b.title.trim().isNotEmpty) _title.text = b.title;
+      if (b.details.trim().isNotEmpty) _details.text = b.details;
+      if (b.checklist.isNotEmpty) {
+        _checklist = [
+          for (final line in b.checklist)
+            CheckItem(id: CheckItem.newId(), text: line),
+        ];
+      }
+      _urgency = b.urgency;
+      _due = b.dueOn(_today);
+      _dueMinute = _due == null ? null : b.dueMinute;
+      _weekOffset = _initialWeek();
+      _repeat = b.repeat;
+      if (b.checklist.isNotEmpty || b.repeat != null) _moreOpen = true;
+      if (_assign && b.people.isNotEmpty) {
+        final ok = {for (final p in _assignable) p.id};
+        _people
+          ..clear()
+          ..addAll(b.people.where(ok.contains));
+      }
+      if (!_assign && b.helpers.isNotEmpty) {
+        final byId = {
+          for (final p in meta.everyone(except: {meta.myId})) p.id: p,
+        };
+        _helpers = [
+          for (final id in b.helpers)
+            if (byId[id] != null) byId[id]!,
+        ];
+        _helpersOpen = _helpers.isNotEmpty;
+      }
+    });
+    _typedDraft();
+  }
+
+  /// What the form holds, as a template: the due day counted from today.
+  TemplateBody get _asTemplate => TemplateBody(
+    title: _title.text,
+    details: _details.text,
+    checklist: [
+      for (final i in _checklist)
+        if (i.text.trim().isNotEmpty) i.text.trim(),
+    ],
+    urgency: _urgency,
+    people: _assign ? [..._people] : const [],
+    helpers: _assign ? const [] : [for (final h in _helpers) h.id],
+    // Whole days, counted in UTC so a clock change can't lose one.
+    dueDays: _due == null
+        ? null
+        : DateTime.utc(_due!.year, _due!.month, _due!.day)
+              .difference(DateTime.utc(_today.year, _today.month, _today.day))
+              .inDays
+              .clamp(0, TemplateBody.maxDueDays),
+    dueMinute: _due == null ? null : _dueMinute,
+    repeat: _repeat,
+  );
+
+  Future<void> _saveTemplate() async {
+    if (_title.text.trim().isEmpty && _checklist.isEmpty) {
+      setState(
+        () => _error = 'Fill in the task first, then save it as a template.',
+      );
+      return;
+    }
+    final saved = await showSaveTemplate(
+      context,
+      meta: widget.meta,
+      body: _asTemplate,
+    );
+    if (saved == null || !mounted) return;
+    setState(() => _templateName = saved.name);
+    reportSnack(
+      ScaffoldMessenger.of(context),
+      'Saved as template “${saved.name}”.',
+    );
   }
 
   @override
   void dispose() {
+    _keeper?.dispose();
     _title.dispose();
     _details.dispose();
     _blocker.dispose();
@@ -787,6 +943,9 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
       } else {
         last = (await outbox.save(_build(), submit: _submitting)).task;
       }
+      // Saved: what was typed isn't a draft any more.
+      unawaited(_keeper?.done());
+      _draftRestored = false;
       if (!mounted) return;
       if (again && last != null) {
         setState(() {
@@ -815,6 +974,8 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
             _outputs[k] = 0;
           }
         });
+        // What's left for the next one (its steps, people) isn't a draft.
+        unawaited(_keeper?.done());
         return;
       }
       Navigator.of(context).pop(last);
@@ -1458,6 +1619,31 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
               ),
             ),
           ),
+          if (_isNew && !_asVisa) ...[
+            if (phone)
+              IconButton(
+                key: const ValueKey('template-use'),
+                tooltip: 'Use a template',
+                visualDensity: VisualDensity.compact,
+                onPressed: _busy ? null : _useTemplate,
+                icon: const Icon(Icons.bookmarks_outlined, size: 19),
+              )
+            else
+              TextButton.icon(
+                key: const ValueKey('template-use'),
+                style: TextButton.styleFrom(foregroundColor: c.textSecondary),
+                onPressed: _busy ? null : _useTemplate,
+                icon: const Icon(Icons.bookmarks_outlined, size: 17),
+                label: const Text('Use a template'),
+              ),
+            IconButton(
+              key: const ValueKey('template-save'),
+              tooltip: 'Save as template',
+              visualDensity: VisualDensity.compact,
+              onPressed: _busy ? null : _saveTemplate,
+              icon: const Icon(Icons.bookmark_add_outlined, size: 19),
+            ),
+          ],
           IconButton(
             key: const ValueKey('report-close'),
             tooltip: 'Close',
@@ -1474,6 +1660,43 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            if (_draftRestored || (_templateName != null && !_asVisa))
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: Wrap(
+                  spacing: 16,
+                  runSpacing: 6,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    if (_templateName != null && !_asVisa)
+                      Row(
+                        key: const ValueKey('template-used'),
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.bookmark_outline,
+                            size: 14,
+                            color: c.textMuted,
+                          ),
+                          const SizedBox(width: 6),
+                          Flexible(
+                            child: Text(
+                              'From template “$_templateName”',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: muted?.copyWith(fontSize: 12.5),
+                            ),
+                          ),
+                        ],
+                      ),
+                    if (_draftRestored)
+                      DraftRestoredLine(
+                        keyPrefix: 'task-draft',
+                        onDiscard: _discardDraft,
+                      ),
+                  ],
+                ),
+              ),
             if (_added.isNotEmpty)
               Container(
                 margin: const EdgeInsets.only(bottom: 10),
@@ -1772,7 +1995,10 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
                 compactHeader: true,
                 people: widget.meta.mentionable,
                 links: checklistLinks(ref, reference: _refs.text),
-                onChanged: (items) => setState(() => _checklist = items),
+                onChanged: (items) {
+                  setState(() => _checklist = items);
+                  _typedDraft();
+                },
               ),
               _sectionLabel(theme, 'Repeats'),
               Wrap(

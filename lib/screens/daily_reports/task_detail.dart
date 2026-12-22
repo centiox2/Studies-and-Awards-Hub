@@ -9,10 +9,12 @@ import 'package:intl/intl.dart';
 import '../../design/app_theme.dart';
 import '../../services/app_links.dart';
 import '../../services/daily_reports_service.dart';
+import '../../services/drafts.dart';
 import '../../services/edit_queue.dart';
 import '../../state/app_visibility.dart';
 import '../../state/app_state.dart';
 import 'checklist.dart';
+import 'comment_reactions.dart';
 import 'checklist_links.dart';
 import 'people_field.dart';
 import 'report_editor.dart';
@@ -24,6 +26,7 @@ import 'visa_panel.dart';
 import 'task_files.dart';
 import '../revenue/payment_links.dart' show TaskPaymentsField;
 import '../../widgets/app_select.dart';
+import '../../widgets/draft_line.dart';
 import '../../widgets/mentions.dart';
 import '../../services/spell_check.dart';
 
@@ -166,6 +169,14 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
   final _comment = MentionController();
   final _returnNote = TextEditingController();
 
+  /// The comment being answered (null: none), and the answer's box.
+  int? _replyTo;
+  final _reply = MentionController();
+
+  /// The comment box's text is kept on this device until it's sent.
+  DraftKeeper? _commentDraft;
+  bool _commentRestored = false;
+
   List<ReportComment>? _comments;
   List<ReportChange>? _history;
   bool _busy = false;
@@ -237,6 +248,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
       c.addListener(_typed);
     }
     _load();
+    _keepCommentDraft();
     _feedLive = Timer.periodic(feedEvery, (_) {
       if (mounted && ref.read(appVisibleProvider)) _refreshFeed();
     });
@@ -248,6 +260,8 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
     _feedSoon?.cancel();
     _feedLive?.cancel();
     _titleFocus.dispose();
+    _commentDraft?.dispose();
+    _reply.dispose();
     for (final c in [_title, _details, _blocker, _comment, _returnNote]) {
       c.dispose();
     }
@@ -803,20 +817,120 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
     Navigator.of(context).pop(_changed);
   }
 
+  /// Keeps the comment box's text as a draft, and brings back what was
+  /// left in it last time.
+  Future<void> _keepCommentDraft() async {
+    final id = _task.id;
+    if (id == null || !_task.isSaved || _task.pending) return;
+    final keeper = _commentDraft = DraftKeeper(
+      store: ref.read(draftsProvider),
+      key: 'comment-$id',
+      read: () => {'body': _comment.text},
+    );
+    _comment.addListener(keeper.changed);
+    final d = await keeper.load();
+    if (d == null || !mounted || _comment.text.trim().isNotEmpty) return;
+    final body = d['body'];
+    if (body.trim().isEmpty) return;
+    setState(() {
+      _comment.text = body;
+      _commentRestored = true;
+    });
+    keeper.filled();
+  }
+
+  void _discardCommentDraft() {
+    setState(() {
+      _comment.clear();
+      _commentRestored = false;
+    });
+    unawaited(_commentDraft?.discard());
+  }
+
+  /// Adds or takes back [emoji] on [c], shown at once.
+  Future<void> _react(ReportComment c, String emoji) async {
+    final id = _task.id;
+    final before = _comments;
+    final which = '${c.id}:$emoji';
+    if (id == null || before == null || !_reacting.add(which)) return;
+    setState(() {
+      _comments = [
+        for (final x in before)
+          x.id == c.id ? toggledReaction(x, emoji, meta.myId) : x,
+      ];
+    });
+    try {
+      final all = await ref
+          .read(dailyReportsProvider)
+          .reactComment(id, c.id, emoji);
+      if (mounted) setState(() => _comments = all);
+    } catch (e) {
+      if (!mounted) return;
+      // Only this one goes back.
+      setState(() {
+        _comments = [
+          for (final x in _comments ?? before)
+            x.id == c.id ? toggledReaction(x, emoji, meta.myId) : x,
+        ];
+      });
+      _snack(describeReportError(e));
+    } finally {
+      _reacting.remove(which);
+    }
+  }
+
+  /// Reactions on their way (comment id and emoji), so a second tap
+  /// waits for the first.
+  final _reacting = <String>{};
+
+  void _startReply(ReportComment c) {
+    setState(() {
+      if (_replyTo != c.id) _reply.clear();
+      _replyTo = c.id;
+    });
+  }
+
+  Future<void> _sendReply(ReportComment parent) async {
+    final body = _reply.text.trim();
+    if (_task.id == null || body.isEmpty || _busy) return;
+    setState(() => _busy = true);
+    try {
+      final all = await ref
+          .read(editQueueProvider.notifier)
+          .reply(_task, parent.id, body);
+      if (!mounted) return;
+      setState(() {
+        // Null: it waits on this device and shows as "Waiting to send".
+        if (all != null) _comments = all;
+        _reply.clear();
+        _replyTo = null;
+        _changed = true;
+      });
+    } catch (e) {
+      if (mounted) _snack(describeReportError(e));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   Future<void> _sendComment() async {
     final id = _task.id;
     final body = _comment.text.trim();
     if (id == null || body.isEmpty || _busy) return;
     setState(() => _busy = true);
+    // Kept to clear the draft even if this closes before the send ends.
+    final draft = _commentDraft;
     try {
       final all = await ref
           .read(editQueueProvider.notifier)
           .comment(_task, body);
+      unawaited(draft?.done());
       if (!mounted) return;
       setState(() {
         // Null: it waits on this device and shows as "Waiting to send".
         if (all != null) _comments = all;
         _comment.clear();
+        _commentRestored = false;
         _changed = true;
       });
     } catch (e) {
@@ -978,7 +1092,11 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
         body: '',
       ));
     }
-    for (final c in _comments ?? const <ReportComment>[]) {
+    final comments = _comments ?? const <ReportComment>[];
+    final ids = {for (final c in comments) c.id};
+    for (final c in comments) {
+      // Replies show under the comment they answer.
+      if (c.parentId != null && ids.contains(c.parentId)) continue;
       entries.add((
         at: c.createdAt,
         userId: c.userId,
@@ -1565,7 +1683,9 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
         else ...[
           for (final e in _timeline) _entry(theme, c, e),
           for (final q in _waiting)
-            if (q.rpc == 'report_comment_add') _queuedComment(theme, c, q),
+            if (q.rpc == 'report_comment_add' ||
+                q.rpc == 'report_comment_reply')
+              _queuedComment(theme, c, q),
           if (t.isSaved && composer) ...[
             const SizedBox(height: 12),
             _composer(theme, c),
@@ -1575,8 +1695,26 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
     );
   }
 
-  /// The comment box: the field, and a dark send button inside it.
-  Widget _composer(ThemeData theme, Clarity c) => Container(
+  /// The comment box: the field, and a dark send button inside it (with
+  /// "Draft restored" over it when what was left in it came back).
+  Widget _composer(ThemeData theme, Clarity c) => _commentRestored
+      ? Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: const EdgeInsets.only(left: 4, bottom: 6),
+              child: DraftRestoredLine(
+                keyPrefix: 'comment-draft',
+                onDiscard: _discardCommentDraft,
+              ),
+            ),
+            _commentBox(theme, c),
+          ],
+        )
+      : _commentBox(theme, c);
+
+  Widget _commentBox(ThemeData theme, Clarity c) => Container(
     key: const ValueKey('detail-composer'),
     padding: const EdgeInsets.fromLTRB(14, 4, 6, 4),
     decoration: BoxDecoration(
@@ -1968,55 +2106,213 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
   }
 
   /// Something someone wrote: yours on the right in a dark bubble, others'
-  /// on the left with their name.
+  /// on the left with their name. A comment has its reactions and Reply
+  /// under it, then its replies, indented.
   Widget _bubble(ThemeData theme, Clarity c, _Entry e, {required Key key}) {
-    final small = theme.textTheme.bodySmall?.copyWith(
+    final comment = e.comment;
+    final line = _said(
+      theme,
+      c,
+      key: key,
+      userId: e.userId,
+      who: e.who,
+      body: e.body,
+      at: e.at,
+      comment: comment,
+    );
+    if (comment == null || comment.isReply) return line;
+    final replies = [
+      for (final r in _comments ?? const <ReportComment>[])
+        if (r.parentId == comment.id) r,
+    ];
+    final replying = _replyTo == comment.id;
+    if (replies.isEmpty && !replying) return line;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        line,
+        Container(
+          key: ValueKey('replies-${comment.id}'),
+          margin: const EdgeInsets.only(left: 40, bottom: 4),
+          padding: const EdgeInsets.only(left: 12),
+          decoration: BoxDecoration(
+            border: Border(left: BorderSide(color: c.border, width: 2)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final r in replies)
+                _said(
+                  theme,
+                  c,
+                  key: ValueKey('reply-comment-${r.id}'),
+                  userId: r.userId,
+                  who: r.userId == meta.myId ? 'You' : _first(r.userName),
+                  body: r.body.trim(),
+                  at: r.createdAt,
+                  comment: r,
+                  small: true,
+                ),
+              if (replying) _replyBox(theme, c, comment),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// The box for answering [parent], under its replies.
+  Widget _replyBox(
+    ThemeData theme,
+    Clarity c,
+    ReportComment parent,
+  ) => Container(
+    key: const ValueKey('reply-box'),
+    margin: const EdgeInsets.only(top: 6, bottom: 4),
+    padding: const EdgeInsets.fromLTRB(12, 2, 4, 2),
+    decoration: BoxDecoration(
+      color: c.surface,
+      border: Border.all(color: c.border),
+      borderRadius: BorderRadius.circular(Dt.rMd),
+    ),
+    child: Row(
+      children: [
+        Expanded(
+          child: MentionAutocomplete(
+            controller: _reply,
+            people: meta.mentionable,
+            keyPrefix: 'reply-mention',
+            child: CallbackShortcuts(
+              bindings: {
+                const SingleActivator(LogicalKeyboardKey.escape): () =>
+                    setState(() => _replyTo = null),
+              },
+              child: TextField(
+                key: const ValueKey('reply-field'),
+                controller: _reply,
+                autofocus: true,
+                enabled: !_busy,
+                minLines: 1,
+                maxLines: 4,
+                maxLength: 1000,
+                textCapitalization: TextCapitalization.sentences,
+                spellCheckConfiguration: AppSpellCheck.configuration,
+                contextMenuBuilder: spellCheckMenu,
+                onSubmitted: (_) => _sendReply(parent),
+                onChanged: (_) => setState(() {}),
+                decoration: InputDecoration(
+                  counterText: '',
+                  filled: false,
+                  isDense: true,
+                  border: InputBorder.none,
+                  enabledBorder: InputBorder.none,
+                  focusedBorder: InputBorder.none,
+                  disabledBorder: InputBorder.none,
+                  hintText:
+                      'Reply to ${parent.userId == meta.myId ? 'yourself' : _first(parent.userName)}',
+                ),
+              ),
+            ),
+          ),
+        ),
+        IconButton(
+          key: const ValueKey('reply-cancel'),
+          tooltip: 'Cancel reply',
+          visualDensity: VisualDensity.compact,
+          onPressed: () => setState(() => _replyTo = null),
+          icon: Icon(Icons.close, size: 16, color: c.textMuted),
+        ),
+        IconButton.filled(
+          key: const ValueKey('reply-send'),
+          tooltip: 'Send reply',
+          style: IconButton.styleFrom(
+            backgroundColor: c.text,
+            foregroundColor: c.surface,
+            disabledBackgroundColor: c.text.withValues(alpha: 0.2),
+            disabledForegroundColor: c.surface,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(Dt.rSm),
+            ),
+            fixedSize: const Size(32, 32),
+            minimumSize: const Size(32, 32),
+          ),
+          onPressed: _busy || _reply.text.trim().isEmpty
+              ? null
+              : () => _sendReply(parent),
+          icon: const Icon(Icons.arrow_upward_rounded, size: 17),
+        ),
+      ],
+    ),
+  );
+
+  /// One bubble, with its name and time, and (a comment) its reactions.
+  Widget _said(
+    ThemeData theme,
+    Clarity c, {
+    required Key key,
+    required int? userId,
+    required String who,
+    required String body,
+    required DateTime at,
+    ReportComment? comment,
+    bool small = false,
+  }) {
+    final muted = theme.textTheme.bodySmall?.copyWith(
       color: c.textMuted,
       fontSize: 12,
     );
-    final mine = e.userId == meta.myId;
-    final canDelete = e.comment != null && (mine || _admin);
+    final mine = userId == meta.myId;
+    // A comment others answered stays, so their replies don't go with it.
+    final canDelete =
+        comment != null &&
+        (mine || _admin) &&
+        !(_comments ?? const <ReportComment>[]).any(
+          (r) => r.parentId == comment.id,
+        );
+    final live = _task.isSaved && !_task.pending;
     final bubble = Container(
-      constraints: const BoxConstraints(maxWidth: 440),
-      padding: const EdgeInsets.fromLTRB(14, 10, 14, 11),
+      constraints: BoxConstraints(maxWidth: small ? 400 : 440),
+      padding: small
+          ? const EdgeInsets.fromLTRB(12, 8, 12, 9)
+          : const EdgeInsets.fromLTRB(14, 10, 14, 11),
       decoration: BoxDecoration(
         color: mine ? c.text : c.chrome,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(small ? 12 : 14),
       ),
       child: selectableMentions(
         context,
-        e.body,
+        body,
         inverse: mine,
         style: theme.textTheme.bodyMedium?.copyWith(
           height: 1.45,
-          fontSize: 14.5,
+          fontSize: small ? 14 : 14.5,
           color: mine ? c.surface : c.text,
         ),
       ),
     );
     final delete = canDelete
         ? IconButton(
-            tooltip: 'Delete comment',
+            tooltip: comment.isReply ? 'Delete reply' : 'Delete comment',
             visualDensity: VisualDensity.compact,
-            onPressed: () => _deleteComment(e.comment!),
+            onPressed: () => _deleteComment(comment),
             icon: Icon(Icons.delete_outline, size: 15, color: c.textMuted),
           )
         : null;
     final avatar = Initial(
-      mine ? meta.nameOf(meta.myId) : e.who,
-      size: 30,
+      mine ? meta.nameOf(meta.myId) : who,
+      size: small ? 24 : 30,
       dark: mine,
     );
     return Padding(
       key: key,
-      padding: const EdgeInsets.symmetric(vertical: 6),
+      padding: EdgeInsets.symmetric(vertical: small ? 4 : 6),
       child: Row(
         mainAxisAlignment: mine
             ? MainAxisAlignment.end
             : MainAxisAlignment.start,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (!mine) ...[avatar, const SizedBox(width: 10)],
+          if (!mine) ...[avatar, SizedBox(width: small ? 8 : 10)],
           ?(mine ? delete : null),
           Flexible(
             child: Column(
@@ -2028,15 +2324,28 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
                 Padding(
                   padding: const EdgeInsets.only(top: 4, left: 2, right: 2),
                   child: Text(
-                    '${mine ? 'You' : e.who} · ${_when(e.at)}',
-                    style: small,
+                    '${mine ? 'You' : who} · ${_when(at)}',
+                    style: muted,
                   ),
                 ),
+                if (comment != null && live)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: ReactionBar(
+                      comment: comment,
+                      meta: meta,
+                      alignEnd: mine,
+                      onToggle: (emoji) => _react(comment, emoji),
+                      onReply: comment.isReply
+                          ? null
+                          : () => _startReply(comment),
+                    ),
+                  ),
               ],
             ),
           ),
           ?(mine ? null : delete),
-          if (mine) ...[const SizedBox(width: 10), avatar],
+          if (mine) ...[SizedBox(width: small ? 8 : 10), avatar],
         ],
       ),
     );

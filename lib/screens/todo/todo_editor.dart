@@ -1,4 +1,5 @@
 import '../../widgets/detail_pane.dart';
+import '../../widgets/draft_line.dart';
 import '../../widgets/motion.dart';
 
 import 'package:flutter/material.dart';
@@ -9,6 +10,7 @@ import 'package:intl/intl.dart';
 import '../../design/app_theme.dart';
 import '../../models/daily_report.dart' show OutputField;
 import '../../services/daily_reports_service.dart';
+import '../../services/drafts.dart';
 import '../../services/phone_alerts.dart';
 import '../../services/todo_service.dart';
 import '../daily_reports/report_editor.dart' show reportSnack, taskDay;
@@ -118,6 +120,23 @@ class TodoEditorState extends ConsumerState<TodoEditor> {
     return _save();
   }
 
+  /// In the dialog, what's typed is kept on this device until it's saved
+  /// (beside the list it's saved as you go). A new to-do has one draft; an
+  /// item its own.
+  late final DraftKeeper? _draft = _inPane
+      ? null
+      : DraftKeeper(
+          store: ref.read(draftsProvider),
+          key: widget.isNew ? 'todo-new' : 'todo-${t.key}',
+          read: () =>
+              _title.text.trim() == t.title && _notes.text.trim() == t.notes
+              ? const {}
+              : {'title': _title.text, 'notes': _notes.text},
+        );
+
+  /// The fields were filled from a draft (offering Discard).
+  bool _draftRestored = false;
+
   @override
   void initState() {
     super.initState();
@@ -125,6 +144,37 @@ class TodoEditorState extends ConsumerState<TodoEditor> {
       _title.addListener(_rebuild);
       _notes.addListener(_rebuild);
     }
+    final draft = _draft;
+    if (draft != null) {
+      _title.addListener(draft.changed);
+      _notes.addListener(draft.changed);
+      _restoreDraft(draft);
+    }
+  }
+
+  Future<void> _restoreDraft(DraftKeeper keeper) async {
+    // A new one opened with something in it already starts from that.
+    if (widget.isNew && (t.title.isNotEmpty || t.notes.isNotEmpty)) return;
+    final d = await keeper.load();
+    if (d == null || !mounted) return;
+    // Changed here since it opened: what's typed now wins.
+    if (_title.text != t.title || _notes.text != t.notes) return;
+    if (d['title'] == t.title && d['notes'] == t.notes) return;
+    setState(() {
+      _title.text = d['title'];
+      _notes.text = d['notes'];
+      _draftRestored = true;
+    });
+    keeper.filled();
+  }
+
+  void _discardDraft() {
+    setState(() {
+      _title.text = t.title;
+      _notes.text = t.notes;
+      _draftRestored = false;
+    });
+    _draft?.discard();
   }
 
   void _rebuild() {
@@ -166,6 +216,7 @@ class TodoEditorState extends ConsumerState<TodoEditor> {
 
   @override
   void dispose() {
+    _draft?.dispose();
     _title.dispose();
     _notes.dispose();
     _step.dispose();
@@ -317,6 +368,7 @@ class TodoEditorState extends ConsumerState<TodoEditor> {
       }
     }
     write();
+    _draft?.done();
     if (_inPane) {
       setState(() => _error = null);
     } else {
@@ -329,6 +381,7 @@ class TodoEditorState extends ConsumerState<TodoEditor> {
     final messenger = ScaffoldMessenger.of(context);
     final list = ref.read(todoListProvider.notifier);
     final gone = list.remove([t.key]);
+    _draft?.done();
     if (_inPane) {
       widget.onClose!();
     } else {
@@ -573,6 +626,17 @@ class TodoEditorState extends ConsumerState<TodoEditor> {
     );
 
     final fields = <Widget>[
+      if (_draftRestored)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: DraftRestoredLine(
+              keyPrefix: 'todo-draft',
+              onDiscard: _discardDraft,
+            ),
+          ),
+        ),
       if (t.fromName != null || t.team && t.changedBy != null)
         Padding(
           padding: const EdgeInsets.only(bottom: 8),
