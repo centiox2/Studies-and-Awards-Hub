@@ -61,6 +61,7 @@ Each `AppTab` (`lib/state/app_state.dart`) and the screen `HomeShell._page` in `
 | `revenue` | Revenue | `RevenueScreen` | [lib/screens/revenue/revenue_screen.dart](../lib/screens/revenue/revenue_screen.dart) |
 | `applications` | Applications | `ApplicationsScreen` | [lib/screens/applications/applications_screen.dart](../lib/screens/applications/applications_screen.dart) |
 | `students` | Student tracker | `StudentsScreen` | [lib/screens/students/students_screen.dart](../lib/screens/students/students_screen.dart) |
+| `tables` | Tables | `TablesScreen` | [lib/screens/tables/tables_screen.dart](../lib/screens/tables/tables_screen.dart) |
 | `history` | History | `HistoryScreen` | [lib/screens/history/history_screen.dart](../lib/screens/history/history_screen.dart) |
 | `staff` | Staff | `StaffManagementScreen` | [lib/screens/staff_management/staff_management_screen.dart](../lib/screens/staff_management/staff_management_screen.dart) |
 | `reports` | Reports | `ReportsScreen` | [lib/screens/reports/reports_screen.dart](../lib/screens/reports/reports_screen.dart) |
@@ -363,6 +364,17 @@ Reading and writing the device database.
 | [students_table.dart](../lib/screens/students/students_table.dart) | Student tracker as a grid, like Applications' Table: the students the filters above leave, every column the signed-in person may see (as arranged under Columns), sortable by any column (tap its heading), scrolling both w… | StudentsTable, studentsTableColumns() |
 | [students_tools.dart](../lib/screens/students/students_tools.dart) | Opens a student's record in Airtable. A provider so tests can see what would be opened. | studentLinkOpenerProvider, openStudentInAirtable(), showStudentWorkload(), showStudentDataCheck() |
 
+### `lib/screens/tables/`
+
+| File | What it is | Declares |
+| --- | --- | --- |
+| [grid_cells.dart](../lib/screens/tables/grid_cells.dart) | An option in its Airtable colour. | gridTypeIcon(), GridTag, gridColumnWidth(), GridCell |
+| [grid_dialogs.dart](../lib/screens/tables/grid_dialogs.dart) | The Filter dialog: which records to show. Null when cancelled. | showGridFilters(), showGridSorting(), GridViewName, showGridViewName() |
+| [grid_import_dialog.dart](../lib/screens/tables/grid_import_dialog.dart) | Admins: how [table]'s copy from Airtable is doing, and copying it again. | showGridImport(), gridWhen() |
+| [grid_record.dart](../lib/screens/tables/grid_record.dart) | Everything in one record of [table], and its history. | showGridRecord() |
+| [grid_sheet.dart](../lib/screens/tables/grid_sheet.dart) | A table as a sheet: the record's name stays in place while the other columns scroll sideways, headings sort, and records may be grouped. | GridSheet |
+| [tables_screen.dart](../lib/screens/tables/tables_screen.dart) | Tables: what used to be in Airtable, one sheet per table. A list of the tables beside the open one; on a narrow screen the list comes first. | TablesScreen |
+
 ### `lib/screens/todo/`
 
 | File | What it is | Declares |
@@ -432,6 +444,8 @@ Work that isn't UI: online calls, sync, notifications, logs, exports.
 | [file_delivery_io.dart](../lib/services/file_delivery_io.dart) | Saves [bytes] via a native save dialog. Returns the path, or null if the user cancelled. (io platforms: Windows, Android, iOS.) [fromOthers]: a file someone else sent, marked as from the internet on Windows. | saveFileBytes(), openFileBytes(), launchFileBytes(), markFromInternet() |
 | [file_delivery_stub.dart](../lib/services/file_delivery_stub.dart) | Fallback for unsupported targets; replaced by the conditional import. | saveFileBytes(), openFileBytes(), launchFileBytes() |
 | [file_delivery_web.dart](../lib/services/file_delivery_web.dart) | Saves [bytes] by triggering a browser download of [defaultName]. Returns the suggested filename (browsers don't report the chosen path), or null if the download was blocked or failed. | saveFileBytes(), openFileBytes(), launchFileBytes() |
+| [grid_tables.dart](../lib/services/grid_tables.dart) | What a column holds. The online database knows these by [code]. | GridType, GridChoice, GridField, GridRow, GridSavedView, GridTable, GridData, GridChange, GridImportStatus, GridService, gridServiceProvider, gridTablesProvider, GridTablesNotifier, gridDataProvider +4 more |
+| [grid_view_config.dart](../lib/services/grid_view_config.dart) | What a filter asks of a cell. | GridOp, GridFilter, GridSort, GridViewConfig, GridWords, gridMatches(), GridGroup |
 | [home_widget.dart](../lib/services/home_widget.dart) | Android's "My day" home-screen widget (TodayWidget.kt): the app hands over your open tasks whenever they change, and nothing (signed out) once you sign out. The widget works out "today" and "overdue" itself. | HomeWidget, homeWidgetProvider |
 | [leave_service.dart](../lib/services/leave_service.dart) | Leave, read and changed online as the signed-in person. The online database checks who may see and decide what. | LeaveService, leaveServiceProvider, leaveAvailableProvider, leaveVersionProvider, LeaveVersion, weekLeaveProvider, upcomingLeaveProvider, leaveStaffByDay(), describeLeaveError() |
 | [memory_saver.dart](../lib/services/memory_saver.dart) | The drawing engine keeps textures it may draw again. By default it may keep twelve screens' worth; on a 3000×2000 screen that's about 290 MB, which on a laptop's shared graphics memory comes out of the RAM. | dormantProvider, Dormancy, GraphicsCache |
@@ -634,13 +648,15 @@ first (`p_token`) and checks access with `private.` helpers.
 | `grid_delete` | [20270108090000_grid_tables.sql](../supabase/migrations/20270108090000_grid_tables.sql) |  |  |
 | `grid_deleted` | [20270108090000_grid_tables.sql](../supabase/migrations/20270108090000_grid_tables.sql) |  |  |
 | `grid_field_save` | [20270108090000_grid_tables.sql](../supabase/migrations/20270108090000_grid_tables.sql) |  |  |
-| `grid_list` | [20270108090000_grid_tables.sql](../supabase/migrations/20270108090000_grid_tables.sql) |  |  |
-| `grid_read` | [20270108090000_grid_tables.sql](../supabase/migrations/20270108090000_grid_tables.sql) |  |  |
-| `grid_record_history` | [20270108090000_grid_tables.sql](../supabase/migrations/20270108090000_grid_tables.sql) |  |  |
+| `grid_import_now` | [20270108100000_grid_import.sql](../supabase/migrations/20270108100000_grid_import.sql) |  | [grid_tables.dart](../lib/services/grid_tables.dart) |
+| `grid_import_status` | [20270108100000_grid_import.sql](../supabase/migrations/20270108100000_grid_import.sql) |  | [grid_tables.dart](../lib/services/grid_tables.dart) |
+| `grid_list` | [20270108090000_grid_tables.sql](../supabase/migrations/20270108090000_grid_tables.sql) |  | [grid_tables.dart](../lib/services/grid_tables.dart) |
+| `grid_read` | [20270108090000_grid_tables.sql](../supabase/migrations/20270108090000_grid_tables.sql) |  | [grid_tables.dart](../lib/services/grid_tables.dart) |
+| `grid_record_history` | [20270108090000_grid_tables.sql](../supabase/migrations/20270108090000_grid_tables.sql) |  | [grid_tables.dart](../lib/services/grid_tables.dart) |
 | `grid_save` | [20270108090000_grid_tables.sql](../supabase/migrations/20270108090000_grid_tables.sql) |  |  |
 | `grid_table_save` | [20270108090000_grid_tables.sql](../supabase/migrations/20270108090000_grid_tables.sql) |  |  |
-| `grid_view_delete` | [20270108090000_grid_tables.sql](../supabase/migrations/20270108090000_grid_tables.sql) |  |  |
-| `grid_view_save` | [20270108090000_grid_tables.sql](../supabase/migrations/20270108090000_grid_tables.sql) |  |  |
+| `grid_view_delete` | [20270108090000_grid_tables.sql](../supabase/migrations/20270108090000_grid_tables.sql) |  | [grid_tables.dart](../lib/services/grid_tables.dart) |
+| `grid_view_save` | [20270108090000_grid_tables.sql](../supabase/migrations/20270108090000_grid_tables.sql) |  | [grid_tables.dart](../lib/services/grid_tables.dart) |
 | `leave_allowances` | [20270106100000_leave_calendar.sql](../supabase/migrations/20270106100000_leave_calendar.sql) |  | [activity_log.dart](../lib/screens/settings/activity_log.dart), [account_services.dart](../lib/services/account_services.dart), [leave_service.dart](../lib/services/leave_service.dart) |
 | `leave_allowances_save` | [20270106100000_leave_calendar.sql](../supabase/migrations/20270106100000_leave_calendar.sql) |  | [leave_service.dart](../lib/services/leave_service.dart) |
 | `leave_balances` | [20270106100000_leave_calendar.sql](../supabase/migrations/20270106100000_leave_calendar.sql) |  | [leave_service.dart](../lib/services/leave_service.dart) |
@@ -821,14 +837,23 @@ first (`p_token`) and checks access with `private.` helpers.
 | `due_alerts` | [20270106100000_leave_calendar.sql](../supabase/migrations/20270106100000_leave_calendar.sql) |  |
 | `due_at` | [20261218090000_daily_reports_due_pins.sql](../supabase/migrations/20261218090000_daily_reports_due_pins.sql) |  |
 | `due_text` | [20261226090000_daily_reports_fixes.sql](../supabase/migrations/20261226090000_daily_reports_fixes.sql) |  |
+| `grid_apply_schema` | [20270108100000_grid_import.sql](../supabase/migrations/20270108100000_grid_import.sql) |  |
+| `grid_apply_staged` | [20270108100000_grid_import.sql](../supabase/migrations/20270108100000_grid_import.sql) |  |
 | `grid_bump` | [20270108090000_grid_tables.sql](../supabase/migrations/20270108090000_grid_tables.sql) |  |
 | `grid_clean` | [20270108090000_grid_tables.sql](../supabase/migrations/20270108090000_grid_tables.sql) |  |
+| `grid_from_airtable` | [20270108100000_grid_import.sql](../supabase/migrations/20270108100000_grid_import.sql) |  |
+| `grid_import` | [20270108100000_grid_import.sql](../supabase/migrations/20270108100000_grid_import.sql) |  |
+| `grid_import_next` | [20270108100000_grid_import.sql](../supabase/migrations/20270108100000_grid_import.sql) |  |
+| `grid_import_schema` | [20270108100000_grid_import.sql](../supabase/migrations/20270108100000_grid_import.sql) |  |
 | `grid_level` | [20270108090000_grid_tables.sql](../supabase/migrations/20270108090000_grid_tables.sql) |  |
 | `grid_note` | [20270108090000_grid_tables.sql](../supabase/migrations/20270108090000_grid_tables.sql) |  |
 | `grid_open` | [20270108090000_grid_tables.sql](../supabase/migrations/20270108090000_grid_tables.sql) |  |
+| `grid_options_of` | [20270108100000_grid_import.sql](../supabase/migrations/20270108100000_grid_import.sql) |  |
 | `grid_require` | [20270108090000_grid_tables.sql](../supabase/migrations/20270108090000_grid_tables.sql) |  |
 | `grid_require_admin` | [20270108090000_grid_tables.sql](../supabase/migrations/20270108090000_grid_tables.sql) |  |
 | `grid_row_json` | [20270108090000_grid_tables.sql](../supabase/migrations/20270108090000_grid_tables.sql) |  |
+| `grid_same` | [20270108100000_grid_import.sql](../supabase/migrations/20270108100000_grid_import.sql) |  |
+| `grid_type_of` | [20270108100000_grid_import.sql](../supabase/migrations/20270108100000_grid_import.sql) |  |
 | `grid_visible` | [20270108090000_grid_tables.sql](../supabase/migrations/20270108090000_grid_tables.sql) |  |
 | `housekeeping` | [20261213100000_housekeeping_more.sql](../supabase/migrations/20261213100000_housekeeping_more.sql) |  |
 | `in_quiet_hours` | [20261225090000_notification_settings.sql](../supabase/migrations/20261225090000_notification_settings.sql) |  |
@@ -956,9 +981,13 @@ first (`p_token`) and checks access with `private.` helpers.
 | `private.error_reports` | [schema.sql](../supabase/schema.sql) |
 | `private.favourites` | [20270107100000_favourites.sql](../supabase/migrations/20270107100000_favourites.sql) |
 | `private.grid_access` | [20270108090000_grid_tables.sql](../supabase/migrations/20270108090000_grid_tables.sql) |
+| `private.grid_checks` | [20270108100000_grid_import.sql](../supabase/migrations/20270108100000_grid_import.sql) |
 | `private.grid_fields` | [20270108090000_grid_tables.sql](../supabase/migrations/20270108090000_grid_tables.sql) |
 | `private.grid_history` | [20270108090000_grid_tables.sql](../supabase/migrations/20270108090000_grid_tables.sql) |
+| `private.grid_import_state` | [20270108100000_grid_import.sql](../supabase/migrations/20270108100000_grid_import.sql) |
+| `private.grid_imports` | [20270108100000_grid_import.sql](../supabase/migrations/20270108100000_grid_import.sql) |
 | `private.grid_rows` | [20270108090000_grid_tables.sql](../supabase/migrations/20270108090000_grid_tables.sql) |
+| `private.grid_staged` | [20270108100000_grid_import.sql](../supabase/migrations/20270108100000_grid_import.sql) |
 | `private.grid_tables` | [20270108090000_grid_tables.sql](../supabase/migrations/20270108090000_grid_tables.sql) |
 | `private.grid_versions` | [20270108090000_grid_tables.sql](../supabase/migrations/20270108090000_grid_tables.sql) |
 | `private.grid_views` | [20270108090000_grid_tables.sql](../supabase/migrations/20270108090000_grid_tables.sql) |
@@ -1124,6 +1153,7 @@ first (`p_token`) and checks access with `private.` helpers.
 - [20270107090000_task_templates_comments.sql](../supabase/migrations/20270107090000_task_templates_comments.sql): Task templates, and reactions and replies in a task's conversation. * private.task_templates: a task kept to start new ones from:
 - [20270107100000_favourites.sql](../supabase/migrations/20270107100000_favourites.sql): Favourites ("starred"): clients, applications, pages and reports a person stars to keep them first. Each person's own, so they follow them to every device; nobody else sees them. * private.favourites:
 - [20270108090000_grid_tables.sql](../supabase/migrations/20270108090000_grid_tables.sql): Tables in the app (docs/tables.md): general tables that take over from Airtable's, each with its own columns, records, history and access. * private.grid_tables / grid_fields / grid_rows:
+- [20270108100000_grid_import.sql](../supabase/migrations/20270108100000_grid_import.sql): Copying Airtable's tables into the app's (docs/tables.md, step T2), and checking the copies every night. * private.grid_import_schema: the columns and choices, from Airtable.
 
 ## Edge functions (`supabase/functions/`)
 
@@ -1203,6 +1233,7 @@ suites: `test/cloud_sync_test.dart` (a fake online database in memory,
 | [fast_reads_test.dart](../test/fast_reads_test.dart) | The quicker reads (History's totals in one go, the report's dates and cells) give exactly what the old, slower ones gave. |
 | [features_test.dart](../test/features_test.dart) | Future-day guard, daily summary, comparisons, staff profiles, Trends, year reports, change history, automatic backups, Excel import and the brand colours. |
 | [google_drive_test.dart](../test/google_drive_test.dart) | Picks [files] (name, bytes) when asked. |
+| [grid_tables_test.dart](../test/grid_tables_test.dart) | The Tables tab (docs/tables.md, T3): searching, filtering, sorting and grouping records, saved views, a record with its history, and how the copy from Airtable is doing. |
 | [home_widget_test.dart](../test/home_widget_test.dart) | Android's My day widget: what the app hands it, and when. |
 | [improvements_test.dart](../test/improvements_test.dart) | The batch of fixes and features: staff joining open weeks, browsing that doesn't create weeks, shortcuts while typing, +1, saved indicator, open on today, copying time off, notes, targets, report files and backups. |
 | [leave_calendar_test.dart](../test/leave_calendar_test.dart) | The leave calendar: asking for leave, approving it, days left, the team's calendar, "Who's away" on the Overview, the Weekly tracker's "On leave" and the leave notifications. |
@@ -1274,6 +1305,7 @@ suites: `test/cloud_sync_test.dart` (a fake online database in memory,
 | [client_timeline_sql_test.mjs](../tool/client_timeline_sql_test.mjs) | Client timeline and document expiry on their own: the tables and |
 | [drive_links_sql_test.mjs](../tool/drive_links_sql_test.mjs) | Drive files linked to a task (nothing uploaded): the helpers they use |
 | [favourites_sql_test.mjs](../tool/favourites_sql_test.mjs) | Favourites on their own: the accounts table and the token check are |
+| [grid_import_sql_test.mjs](../tool/grid_import_sql_test.mjs) | Copying Airtable's tables into the app's, with a stand-in for Airtable |
 | [grid_tables_sql_test.mjs](../tool/grid_tables_sql_test.mjs) | Tables in the app, on their own (the accounts, token check and activity |
 | [hardening_live_order_sql_test.mjs](../tool/hardening_live_order_sql_test.mjs) | The live project's order: everything before the security audit |
 | [leave_calendar_sql_test.mjs](../tool/leave_calendar_sql_test.mjs) | The leave calendar on its own: the accounts, notifications and the |
@@ -1295,6 +1327,7 @@ suites: `test/cloud_sync_test.dart` (a fake online database in memory,
 | [bug-sweep.yml](../.github/workflows/bug-sweep.yml) | S&A Hub – Bug sweep |
 | [checks.yml](../.github/workflows/checks.yml) | S&A Hub – Checks |
 | [perf.yml](../.github/workflows/perf.yml) | S&A Hub – Speed check |
+| [pictures.yml](../.github/workflows/pictures.yml) | S&A Hub – Pictures |
 | [windows-build.yml](../.github/workflows/windows-build.yml) | S&A Hub – Windows build |
 | [windows-ocr-check.yml](../.github/workflows/windows-ocr-check.yml) | Windows photo reading check |
 | [windows-runner-check.yml](../.github/workflows/windows-runner-check.yml) | Windows window check |

@@ -287,6 +287,9 @@ enum AppTab {
   revenue('Revenue', Icons.payments_outlined),
   applications('Applications', Icons.school_outlined, 'Apps'),
   students('Student tracker', Icons.person_search_outlined, 'Students'),
+
+  /// What used to be in Airtable (docs/tables.md).
+  tables('Tables', Icons.table_chart_outlined),
   history('History', Icons.history),
   staff('Staff', Icons.people_outline),
   reports('Reports', Icons.show_chart),

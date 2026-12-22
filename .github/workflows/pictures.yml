@@ -1,0 +1,59 @@
+name: S&A Hub – Pictures
+
+# Takes a test's pictures of its pages (made-up data only) at every screen
+# size, to check the design by eye without a computer that can compile the
+# app. Runs on a push whose message has [pictures <test file's name>] in
+# it, for example [pictures grid_tables_test], or on request.
+on:
+  workflow_dispatch:
+    inputs:
+      test:
+        description: The test file's name, without .dart
+        required: true
+  push:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  pictures:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[pictures ')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+
+      - uses: subosito/flutter-action@fd55f4c5af5b953cc57a2be44cb082c8f6635e8e # v2.21.0
+        with:
+          channel: stable
+          flutter-version: 3.47.9
+          cache: true
+
+      - name: Get packages
+        run: flutter pub get
+
+      - name: Take the pictures
+        env:
+          UI_REVIEW_CAPTURE: '1'
+          ASKED: ${{ inputs.test }}
+          MESSAGE: ${{ github.event.head_commit.message }}
+        run: |
+          name="$ASKED"
+          if [ -z "$name" ]; then
+            name=$(printf '%s' "$MESSAGE" | grep -oE '\[pictures [a-z0-9_]+\]' | head -1 | sed -E 's/\[pictures (.*)\]/\1/')
+          fi
+          [[ "$name" =~ ^[a-z0-9_]+$ ]] || { echo "Not a test's name"; exit 1; }
+          flutter test "test/$name.dart" --update-goldens --name pictures
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: pictures
+          path: tool/shots/review/
+          retention-days: 7

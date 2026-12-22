@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../services/ai_summary_service.dart';
+import '../services/grid_tables.dart';
 import 'app_state.dart';
 
 /// The same access rules drive the sidebar, bottom bar and its editor.
@@ -13,6 +14,13 @@ final availableAppTabsProvider = Provider<List<AppTab>>((ref) {
   final aiAccess =
       accounts &&
       ref.watch(aiSummaryAccessProvider.select(summaryAccessGranted));
+  final tables =
+      accounts &&
+      ref.watch(
+        gridTablesProvider.select(
+          (t) => t.value?.any((x) => !x.archived) ?? false,
+        ),
+      );
   final tabs = role?.canEdit == true
       ? AppTab.values
       : const [
@@ -24,6 +32,7 @@ final availableAppTabsProvider = Provider<List<AppTab>>((ref) {
           AppTab.revenue,
           AppTab.applications,
           AppTab.students,
+          AppTab.tables,
           AppTab.history,
           AppTab.staff,
           AppTab.aiSummary,
@@ -40,12 +49,15 @@ final availableAppTabsProvider = Provider<List<AppTab>>((ref) {
           (tab != AppTab.news || accounts) &&
           // The student tracker is read online, per person.
           (tab != AppTab.students || accounts) &&
+          // Whoever has been given a table.
+          (tab != AppTab.tables || tables) &&
           (tab != AppTab.aiSummary || aiAccess))
         tab,
   ];
   return [
     for (final tab in byRole)
       if (tab == AppTab.aiSummary ||
+          tab == AppTab.tables ||
           tab == AppTab.settings ||
           (user?.mayOpen(tab.name) ?? true) ||
           // Staff allowed to see all transactions, whatever their pages.
