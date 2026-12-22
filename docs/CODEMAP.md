@@ -628,6 +628,19 @@ first (`p_token`) and checks access with `private.` helpers.
 | `error_list` | [20261112090000_sessions_audit_errors.sql](../supabase/migrations/20261112090000_sessions_audit_errors.sql) |  | [account_services.dart](../lib/services/account_services.dart) |
 | `favourite_set` | [20270107100000_favourites.sql](../supabase/migrations/20270107100000_favourites.sql) |  | [favourites_service.dart](../lib/services/favourites_service.dart) |
 | `favourites_list` | [20270107100000_favourites.sql](../supabase/migrations/20270107100000_favourites.sql) |  | [favourites_service.dart](../lib/services/favourites_service.dart) |
+| `grid_access_list` | [20270108090000_grid_tables.sql](../supabase/migrations/20270108090000_grid_tables.sql) |  |  |
+| `grid_access_set` | [20270108090000_grid_tables.sql](../supabase/migrations/20270108090000_grid_tables.sql) |  |  |
+| `grid_add` | [20270108090000_grid_tables.sql](../supabase/migrations/20270108090000_grid_tables.sql) |  |  |
+| `grid_delete` | [20270108090000_grid_tables.sql](../supabase/migrations/20270108090000_grid_tables.sql) |  |  |
+| `grid_deleted` | [20270108090000_grid_tables.sql](../supabase/migrations/20270108090000_grid_tables.sql) |  |  |
+| `grid_field_save` | [20270108090000_grid_tables.sql](../supabase/migrations/20270108090000_grid_tables.sql) |  |  |
+| `grid_list` | [20270108090000_grid_tables.sql](../supabase/migrations/20270108090000_grid_tables.sql) |  |  |
+| `grid_read` | [20270108090000_grid_tables.sql](../supabase/migrations/20270108090000_grid_tables.sql) |  |  |
+| `grid_record_history` | [20270108090000_grid_tables.sql](../supabase/migrations/20270108090000_grid_tables.sql) |  |  |
+| `grid_save` | [20270108090000_grid_tables.sql](../supabase/migrations/20270108090000_grid_tables.sql) |  |  |
+| `grid_table_save` | [20270108090000_grid_tables.sql](../supabase/migrations/20270108090000_grid_tables.sql) |  |  |
+| `grid_view_delete` | [20270108090000_grid_tables.sql](../supabase/migrations/20270108090000_grid_tables.sql) |  |  |
+| `grid_view_save` | [20270108090000_grid_tables.sql](../supabase/migrations/20270108090000_grid_tables.sql) |  |  |
 | `leave_allowances` | [20270106100000_leave_calendar.sql](../supabase/migrations/20270106100000_leave_calendar.sql) |  | [activity_log.dart](../lib/screens/settings/activity_log.dart), [account_services.dart](../lib/services/account_services.dart), [leave_service.dart](../lib/services/leave_service.dart) |
 | `leave_allowances_save` | [20270106100000_leave_calendar.sql](../supabase/migrations/20270106100000_leave_calendar.sql) |  | [leave_service.dart](../lib/services/leave_service.dart) |
 | `leave_balances` | [20270106100000_leave_calendar.sql](../supabase/migrations/20270106100000_leave_calendar.sql) |  | [leave_service.dart](../lib/services/leave_service.dart) |
@@ -808,6 +821,15 @@ first (`p_token`) and checks access with `private.` helpers.
 | `due_alerts` | [20270106100000_leave_calendar.sql](../supabase/migrations/20270106100000_leave_calendar.sql) |  |
 | `due_at` | [20261218090000_daily_reports_due_pins.sql](../supabase/migrations/20261218090000_daily_reports_due_pins.sql) |  |
 | `due_text` | [20261226090000_daily_reports_fixes.sql](../supabase/migrations/20261226090000_daily_reports_fixes.sql) |  |
+| `grid_bump` | [20270108090000_grid_tables.sql](../supabase/migrations/20270108090000_grid_tables.sql) |  |
+| `grid_clean` | [20270108090000_grid_tables.sql](../supabase/migrations/20270108090000_grid_tables.sql) |  |
+| `grid_level` | [20270108090000_grid_tables.sql](../supabase/migrations/20270108090000_grid_tables.sql) |  |
+| `grid_note` | [20270108090000_grid_tables.sql](../supabase/migrations/20270108090000_grid_tables.sql) |  |
+| `grid_open` | [20270108090000_grid_tables.sql](../supabase/migrations/20270108090000_grid_tables.sql) |  |
+| `grid_require` | [20270108090000_grid_tables.sql](../supabase/migrations/20270108090000_grid_tables.sql) |  |
+| `grid_require_admin` | [20270108090000_grid_tables.sql](../supabase/migrations/20270108090000_grid_tables.sql) |  |
+| `grid_row_json` | [20270108090000_grid_tables.sql](../supabase/migrations/20270108090000_grid_tables.sql) |  |
+| `grid_visible` | [20270108090000_grid_tables.sql](../supabase/migrations/20270108090000_grid_tables.sql) |  |
 | `housekeeping` | [20261213100000_housekeeping_more.sql](../supabase/migrations/20261213100000_housekeeping_more.sql) |  |
 | `in_quiet_hours` | [20261225090000_notification_settings.sql](../supabase/migrations/20261225090000_notification_settings.sql) |  |
 | `is_helper` | [20261226090000_daily_reports_fixes.sql](../supabase/migrations/20261226090000_daily_reports_fixes.sql) |  |
@@ -933,6 +955,13 @@ first (`p_token`) and checks access with `private.` helpers.
 | `private.drive_states` | [20261231130000_google_drive.sql](../supabase/migrations/20261231130000_google_drive.sql) |
 | `private.error_reports` | [schema.sql](../supabase/schema.sql) |
 | `private.favourites` | [20270107100000_favourites.sql](../supabase/migrations/20270107100000_favourites.sql) |
+| `private.grid_access` | [20270108090000_grid_tables.sql](../supabase/migrations/20270108090000_grid_tables.sql) |
+| `private.grid_fields` | [20270108090000_grid_tables.sql](../supabase/migrations/20270108090000_grid_tables.sql) |
+| `private.grid_history` | [20270108090000_grid_tables.sql](../supabase/migrations/20270108090000_grid_tables.sql) |
+| `private.grid_rows` | [20270108090000_grid_tables.sql](../supabase/migrations/20270108090000_grid_tables.sql) |
+| `private.grid_tables` | [20270108090000_grid_tables.sql](../supabase/migrations/20270108090000_grid_tables.sql) |
+| `private.grid_versions` | [20270108090000_grid_tables.sql](../supabase/migrations/20270108090000_grid_tables.sql) |
+| `private.grid_views` | [20270108090000_grid_tables.sql](../supabase/migrations/20270108090000_grid_tables.sql) |
 | `private.leave_allowance_defaults` | [20270106100000_leave_calendar.sql](../supabase/migrations/20270106100000_leave_calendar.sql) |
 | `private.leave_allowances` | [20270106100000_leave_calendar.sql](../supabase/migrations/20270106100000_leave_calendar.sql) |
 | `private.leave_requests` | [20270106100000_leave_calendar.sql](../supabase/migrations/20270106100000_leave_calendar.sql) |
@@ -1094,6 +1123,7 @@ first (`p_token`) and checks access with `private.` helpers.
 - [20270106110000_staff_profiles.sql](../supabase/migrations/20270106110000_staff_profiles.sql): Staff profiles and the welcome checklist for new people. * private.staff_profiles: each account's work basics: job title, work phone, work email and start date (name and department come from the account).
 - [20270107090000_task_templates_comments.sql](../supabase/migrations/20270107090000_task_templates_comments.sql): Task templates, and reactions and replies in a task's conversation. * private.task_templates: a task kept to start new ones from:
 - [20270107100000_favourites.sql](../supabase/migrations/20270107100000_favourites.sql): Favourites ("starred"): clients, applications, pages and reports a person stars to keep them first. Each person's own, so they follow them to every device; nobody else sees them. * private.favourites:
+- [20270108090000_grid_tables.sql](../supabase/migrations/20270108090000_grid_tables.sql): Tables in the app (docs/tables.md): general tables that take over from Airtable's, each with its own columns, records, history and access. * private.grid_tables / grid_fields / grid_rows:
 
 ## Edge functions (`supabase/functions/`)
 
@@ -1244,6 +1274,7 @@ suites: `test/cloud_sync_test.dart` (a fake online database in memory,
 | [client_timeline_sql_test.mjs](../tool/client_timeline_sql_test.mjs) | Client timeline and document expiry on their own: the tables and |
 | [drive_links_sql_test.mjs](../tool/drive_links_sql_test.mjs) | Drive files linked to a task (nothing uploaded): the helpers they use |
 | [favourites_sql_test.mjs](../tool/favourites_sql_test.mjs) | Favourites on their own: the accounts table and the token check are |
+| [grid_tables_sql_test.mjs](../tool/grid_tables_sql_test.mjs) | Tables in the app, on their own (the accounts, token check and activity |
 | [hardening_live_order_sql_test.mjs](../tool/hardening_live_order_sql_test.mjs) | The live project's order: everything before the security audit |
 | [leave_calendar_sql_test.mjs](../tool/leave_calendar_sql_test.mjs) | The leave calendar on its own: the accounts, notifications and the |
 | [manual_ai_summary_sql_test.mjs](../tool/manual_ai_summary_sql_test.mjs) | Run from the repository root: npx deno run --node-modules-dir=none --no-lock -A tool/manual_ai_summary_sql_test.mjs |
@@ -1275,3 +1306,4 @@ suites: `test/cloud_sync_test.dart` (a fake online database in memory,
 - [daily-reports-review-2026-12.md](../docs/daily-reports-review-2026-12.md): Daily reports: review for staff and managers (December 2026)
 - [daily-reports.md](../docs/daily-reports.md): Daily reports
 - [push-notifications.md](../docs/push-notifications.md): Notifications on Windows and Android
+- [tables.md](../docs/tables.md): Tables in the app (replacing Airtable)

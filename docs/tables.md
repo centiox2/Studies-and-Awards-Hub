@@ -1,0 +1,108 @@
+# Tables in the app (replacing Airtable)
+
+Status: being built (T1). Decided 2026-12-22: all of the Airtable
+base's tables move into the app except Password Manager (33 of 34).
+
+## What it has to hold
+
+33 tables, about 390 fields: short and long text, dates (with or without a
+time), money, numbers, tick boxes, one or several choices, email, phone,
+people, attachments (18 fields) and links to other tables (6). There are no
+formulas, lookups or roll-ups. The 6 AI summary fields come over as plain
+text and no longer update.
+
+## How it is kept
+
+One general set of tables on the server, not one per Airtable table, so a new
+table or column never needs an app release.
+
+| Table | One row per | Holds |
+|---|---|---|
+| `private.grid_tables` | table | name, group, icon, order, who is in charge (`airtable` or `app`), Airtable table id |
+| `private.grid_fields` | column | name, type, choices and colours, order, Airtable field id, whether it is sensitive |
+| `private.grid_rows` | record | record id, cells (JSON by field id), who changed it and when, deleted at |
+| `private.grid_history` | change | record, who, when, the cells before and after |
+| `private.grid_access` | rule | table, person / role / department, level |
+| `private.grid_views` | saved view | filters, sorting, grouping, hidden columns; personal or shared |
+
+- **Record ids:** an imported record keeps its Airtable id (`rec…`). Student
+  documents, visa tasks, favourites and timelines already point at those ids.
+  New records get an id of the same shape.
+- **Cells are keyed by field id**, so renaming a column loses nothing.
+- **Choices are kept by id** with a name and colour, for the same reason.
+- **Links** are kept on one side only; the other side is worked out.
+- **Deleting** a record, column or table hides it. An admin can put it back.
+
+## Where it is
+
+Its own **Tables** tab in the menu, beside Applications and Student tracker:
+the tables by group on the left (a list first on phones), the chosen one's
+grid on the right. The tab shows for admins and for anyone given at least one
+table, so there is no separate page right to keep in step.
+
+## Who may do what
+
+Nobody sees a table until they are given it; admins see all of them.
+
+| Level | May |
+|---|---|
+| View | read, search, copy if they may export |
+| Edit | also add, change and delete records |
+| Manage | also change columns, choices, shared views and access |
+
+Columns marked sensitive (bank account numbers, balances) are left out of what
+the server sends to anyone without Manage, not just hidden on screen. The 14
+money tables start with admins only.
+
+## Two people editing at once
+
+A change sends only the cells that changed, each with the value the person
+saw. If one of them has changed since, that cell is refused and both values
+are shown. Changes to different cells of the same record both go through.
+Offline changes wait on the device, as student edits do today.
+
+## Files
+
+Airtable's file links expire after a few hours, so files are copied, not
+linked: into one folder per table in the office Google Drive, with the record
+keeping the Drive file id. A file that fails to copy is listed and tried
+again; a table cannot be switched over while any are missing.
+
+## Moving a table over
+
+1. **Copy.** Columns, choices, records and files are copied. Airtable stays in
+   charge and the app's table is read-only, refreshed on the present schedule.
+2. **Compare.** Every night the two are compared record by record and cell by
+   cell. Differences are listed for admins.
+3. **Try.** Staff practise on a separate test copy that never reaches Airtable.
+4. **Switch.** After 7 nights with no differences, an admin puts the app in
+   charge. Changes go back to Airtable for one month, so switching back stays
+   possible. Someone still typing in Airtable shows up in the nightly compare.
+5. **Finish.** Final export of everything, Airtable made read-only, sync
+   removed, plan cancelled.
+
+Order: Applications, Student tracker, visa and compliance, institutions and
+onboarding, then the money tables.
+
+The Applications and Student tracker pages stay. They read from the new tables
+once those are in charge.
+
+## Before the first switch
+
+- Nightly and off-site backups running, and one restore tested.
+- The Airtable forms, automations and interfaces in use, listed by the office:
+  the API does not show them.
+- The overlapping bank statement and welfare tables reviewed: which to move,
+  merge or only archive.
+
+## Building it
+
+| Step | Result |
+|---|---|
+| T1 | Server tables, rights, history, and SQL tests |
+| T2 | Import and nightly compare, with Applications copied read-only |
+| T3 | The grid: view, search, filter, sort, saved views; phone layout |
+| T4 | Editing, adding, history and restore, offline changes |
+| T5 | Files to Drive, links between tables, calendar view |
+| T6 | Columns, choices and access managed in the app |
+| T7 | Writing back to Airtable, and the switch itself |
