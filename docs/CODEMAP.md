@@ -120,7 +120,7 @@ Plain data classes and the rules on them (no Flutter UI).
 | [account_role.dart](../lib/models/account_role.dart) | A role the admin names and gives out (Settings › Users › Roles): an access level the server enforces ([base]), with the report access, pages and Overview cards that go with it. | AccountRole |
 | [action_rights.dart](../lib/models/action_rights.dart) | The groups [ActionRight]s are shown in. | ActionGroup, ActionRight |
 | [app_user.dart](../lib/models/app_user.dart) | One person's account: they sign in with [username] and their own password. Accounts live in the online database; only an admin creates them, resets passwords and gives out roles. | AppUser |
-| [daily_report.dart](../lib/models/daily_report.dart) | Where the work is. | ReportStatus, TaskRepeat, MentionPerson, CheckItem, TaskUrgency, ReviewState, ReportScope, ReportAccess, OutputField, Department, nairobiNow(), nairobiToday(), dateKey(), cleanCountries() +17 more |
+| [daily_report.dart](../lib/models/daily_report.dart) | Where the work is. | ReportStatus, TaskRepeat, MentionPerson, CheckItem, TaskUrgency, ReviewState, ReportScope, ReportAccess, OutputField, Department, nairobiNow(), nairobiToday(), dateKey(), cleanCountries() +18 more |
 | [leave.dart](../lib/models/leave.dart) | The kinds of leave. | LeaveType, LeaveStatus, leaveWorkingDays(), leaveWorkingDaysIn(), leaveDates(), workingDaysText(), daysText(), leaveAfterText(), LeaveRequest, LeaveBalance, LeaveBalances, LeaveOverview, PersonAllowance, LeaveAllowances |
 | [models.dart](../lib/models/models.dart) | Exports staff.dart, app_user.dart, user_role.dart, daily_report.dart. |  |
 | [notify_settings.dart](../lib/models/notify_settings.dart) | Your notification settings, kept for your account. | NotifySettings |
@@ -128,6 +128,7 @@ Plain data classes and the rules on them (no Flutter UI).
 | [staff.dart](../lib/models/staff.dart) | A staff member. Rows are never hard-coded; they live in the `staff` table. | Staff, Week, WorkDay, ClientCount |
 | [staff_profile.dart](../lib/models/staff_profile.dart) | A person's profile, as the signed-in person sees it. | personInitials(), StaffPerson, ProfileTask, StaffProfile, OnboardingStep, OnboardingStatus |
 | [task_rights.dart](../lib/models/task_rights.dart) | Who may do what on a task, one rule each, as agreed: \| Can they… \| Assigner \| Reviewer \| Doer \| Own task \| Helper \| \|-------------------------\|-----------------\|----------\|---------------\|-------------------\|--------\| \|… | TaskRole, TaskRights |
+| [task_template.dart](../lib/models/task_template.dart) | Who a template is shared with. | TemplateScope, TemplateBody, TaskTemplate, TemplateList |
 | [text_clip.dart](../lib/models/text_clip.dart) | [text] cut to at most [max] UTF-16 units, never splitting an emoji or other character stored as a surrogate pair (that would leave a broken half behind). | clipText() |
 | [user_role.dart](../lib/models/user_role.dart) | Who is using the app, chosen on the profile screen at launch. | UserRole |
 | [visa.dart](../lib/models/visa.dart) | What makes a task a visa task (Assign a task › Visa): the client, the visa, and the client's Google Drive folder that the checklist's documents are looked for in. | TaskVisa, VisaItem, VisaList, parseMatchWords(), defaultMatchWords() |
@@ -174,7 +175,7 @@ Reading and writing the device database.
 | [application_parts.dart](../lib/screens/applications/application_parts.dart) | How long an offer letter has been awaited, in the same words and colour everywhere: amber past a week, red past three. | OfferWaitPill, ApplicationTags, applicationNameStyle(), InstitutionTimeline, institutionTimelines(), InstitutionTimelinePanel, studentsForApplication(), applicationsForStudent(), sameStudentName(), StudentLinkSection, StudentApplicationsSection |
 | [applications_quick_view.dart](../lib/screens/applications/applications_quick_view.dart) | Applications at a glance, for the boss: what happened today (milestones, notes the team dated today, changes in today's uploads), the week day by day, what needs attention, who is handling what, this month against last,… | ApplicationsQuickView, FirstFew, showHandling(), MonthlyByAssignee |
 | [applications_screen.dart](../lib/screens/applications/applications_screen.dart) | Applications: the Airtable "Applications Tracker", uploaded as its CSV export. Shows where every application stands, grouped by status as in Airtable, and what changed since the previous upload. [canUpload]: | ApplicationsScreen, applicationMilestone(), ApplicationRow, ApplicationUpdateRow, describeApplicationChange(), showApplicationDetails(), OfferReminderBox |
-| [applications_table.dart](../lib/screens/applications/applications_table.dart) | Every application with every column, like the Airtable grid: sortable by any column (tap its heading), scrolling sideways for the wide columns. Tap a row for the details and history. | ApplicationsTable |
+| [applications_table.dart](../lib/screens/applications/applications_table.dart) | Every application with every column, like the Airtable grid: sortable by any column (tap its heading), scrolling sideways for the wide columns, the columns shown and their order as arranged under Columns. | ApplicationsTable, applicationsTableColumns(), applicationsAirtableOrder() |
 | [conversion_panel.dart](../lib/screens/applications/conversion_panel.dart) | The Applications quick view's Conversion card: the last 3, 6 or 12 months of applications as a funnel, with each person's rates. | Conversion, hasOffer(), hasCoe(), conversionOf(), ConversionPanel |
 
 ### `lib/screens/auth/`
@@ -192,11 +193,13 @@ Reading and writing the device database.
 | [bulk_bar.dart](../lib/screens/daily_reports/bulk_bar.dart) | The bar over the board while choosing cards: how many are chosen, what can be done with them, and Done. Esc leaves it too. | BulkAction, BulkBar, pickPerson() |
 | [checklist.dart](../lib/screens/daily_reports/checklist.dart) | A task's checklist: a progress line, each item with its box (tap the text to change it, drag the handle to move it, × to remove it), and a field to add the next. Every change goes to [onChanged] at once. | ChecklistEditor, showMatchWordsDialog() |
 | [checklist_links.dart](../lib/screens/daily_reports/checklist_links.dart) | What a checklist needs to link students and payments to its steps. | ChecklistLinks, checklistLinks() |
+| [comment_reactions.dart](../lib/screens/daily_reports/comment_reactions.dart) | A comment's reactions as small pills (emoji and count, yours outlined; who reacted on hover or a long press), then a button to add one, and Reply when it can be answered. | toggledReaction(), reactedBy(), ReactionBar |
 | [daily_reports_screen.dart](../lib/screens/daily_reports/daily_reports_screen.dart) | Daily reports, as tasks on boards. - My board: add work; your tasks in To do, In review and Approved. Drag a card onto In review to send it (or Wrap up my day), back to take it back. | DailyReportsScreen |
 | [drive_link_picker.dart](../lib/screens/daily_reports/drive_link_picker.dart) | Search the office Drive (or paste a Drive link), or go through its folders; tick files and link them. | pickDriveFiles(), DriveLinkPicker |
 | [file_preview.dart](../lib/screens/daily_reports/file_preview.dart) | What a file can be looked at as, inside the app. | PreviewKind, previewKindOf(), showFilePreview() |
 | [insights.dart](../lib/screens/daily_reports/insights.dart) | Insights: how reporting went over a week or a month: the figures, who reported each day, and how each department kept to the deadline. | InsightPeriod, ReportInsights |
 | [lines_formatter.dart](../lib/screens/daily_reports/lines_formatter.dart) | Enter (a newline typed) adds; a pasted list of lines adds one item per line. The line never keeps a newline itself. | LinesFormatter |
+| [month_view.dart](../lib/screens/daily_reports/month_view.dart) | Your month: a calendar of tasks by the day they're due, Monday first, with today outlined. Tap a task to open it, a day for its tasks. On a phone ([agenda]), the month's days with tasks as a list instead. | monthGridDays(), tasksByDay(), MonthView |
 | [notifications_sheet.dart](../lib/screens/daily_reports/notifications_sheet.dart) | The bell: the number of unread notifications. Opens the list. [labelled]: a "Notifications" button with the count beside it (the page header on desktop); otherwise an icon with a badge. | ReportBell, showReportNotifications(), notificationTask(), NotificationFilter, isLeaveNotification(), notificationShown(), notificationGroup(), notificationTone() |
 | [people_field.dart](../lib/screens/daily_reports/people_field.dart) | People chosen for something (helpers on a task): a chip for each, and a field that suggests names as you type. | PeopleField, refreshAutocomplete() |
 | [report_editor.dart](../lib/screens/daily_reports/report_editor.dart) | The new / edit task form (showReportEditor) and helpers the task pages share: dates, status colours, Undo for task actions. | taskDay(), taskStamp(), submittedLabel(), statusColor(), reviewColor(), canReviewTask(), canDeleteTask(), reportSnack(), savedMessage(), TaskActions, finishTask(), TaskPill, UrgencyPill, TaskMode +4 more |
@@ -208,6 +211,7 @@ Reading and writing the device database.
 | [task_countries.dart](../lib/screens/daily_reports/task_countries.dart) | A task's flags in a row (nothing when it has none); pointing at them names the countries. | taskCountry(), countryNames(), TaskFlags, CountryPicker, CountryMenu |
 | [task_detail.dart](../lib/screens/daily_reports/task_detail.dart) | A task in full: what it is, its steps, files and conversation, and on the right its status, due day, urgency, who it's for and who reviews it. | showReportDetails() |
 | [task_files.dart](../lib/screens/daily_reports/task_files.dart) | A task's files: each with its size, who added it and when; Open hands it to the app the computer uses for that kind of file (a phone or the browser saves a copy instead). Attach adds files (10 MB each); | TaskFiles |
+| [task_templates.dart](../lib/screens/daily_reports/task_templates.dart) | A template's name, who sees it and what it fills in: for a new one (Save as template) or one being changed ([existing]). | templateSummary(), showTemplatePicker(), showSaveTemplate(), TemplateEditor |
 | [team_people.dart](../lib/screens/daily_reports/team_people.dart) | Team › People: who has reported today, how yesterday went, what's waiting for you, and each person's week. | previousWorkday(), TeamPeople |
 | [visa_assign.dart](../lib/screens/daily_reports/visa_assign.dart) | Where finding the client's Drive folder got to. | visaListsProvider, VisaClient, VisaFolderState, VisaController, visaCountryName(), countryOfDepartment(), VisaFields |
 | [visa_panel.dart](../lib/screens/daily_reports/visa_panel.dart) | A visa task's client, visa and Drive folder, in its panel: open the folder, see when Drive was last checked, check it now, and (whoever gave it) choose another folder. | VisaPanel |
@@ -222,6 +226,7 @@ Reading and writing the device database.
 | [dashboard_screen.dart](../lib/screens/dashboard/dashboard_screen.dart) | The Overview: the week's clients beside the money that came in, then a board of cards (pipeline, client trend, AI summary, today) that can be rearranged by press and hold. | DashboardScreen |
 | [overview_cards.dart](../lib/screens/dashboard/overview_cards.dart) | "View all" in a card's header: opens the page the card summarises. | OverviewViewAll, overviewApplicationsProvider, rankCounts(), destinationCountry(), TopStaffPanel, DestinationsPanel, WorkloadPanel, NewsHeadlinesPanel |
 | [people_cards.dart](../lib/screens/dashboard/people_cards.dart) | "My day" (on everyone's Overview, hidden from Cards): the person's tasks due, their students who need a follow-up, and their to-dos for today. | overviewStudentsProvider, myDayTaskDue(), myDayTodoDue(), MyDayPanel, StudentsOverviewPanel, departmentTodayProvider, DepartmentPanel |
+| [starred_card.dart](../lib/screens/dashboard/starred_card.dart) | The clients and applications the person starred, to open in one tap. | starredCardShownProvider, StarredClientsPanel |
 | [team_activity.dart](../lib/screens/dashboard/team_activity.dart) | "Team today": what changed across the team (tasks finished, sent for review, approved, client numbers, payments, application milestones, student notes), newest first, for today or a day this week. | TeamActivityPanel, TeamEventLine, openTeamEvent(), showTeamActivity() |
 | [who_away_card.dart](../lib/screens/dashboard/who_away_card.dart) | "Who's away" on the Overview: who is on approved leave today, then who is away over the next four weeks. Opens the Leave page. | WhoAwayPanel |
 
@@ -278,6 +283,12 @@ Reading and writing the device database.
 | [quick_search_dialog.dart](../lib/screens/quick_search/quick_search_dialog.dart) | Opens the Ctrl+K quick search: find a client (and open their card), a student, a Daily reports task, a staff member's record, a week, a payment or a page. | showQuickSearch(), viewedAgo() |
 | [shortcuts_dialog.dart](../lib/screens/quick_search/shortcuts_dialog.dart) | The "?" help sheet: every keyboard shortcut the app supports. | showShortcutsDialog() |
 
+### `lib/screens/recent_changes/`
+
+| File | What it is | Declares |
+| --- | --- | --- |
+| [recent_changes_dialog.dart](../lib/screens/recent_changes/recent_changes_dialog.dart) | Recent changes: what the person signed in changed on this device, newest first, each with Undo. | showRecentChanges(), undoLatestChange(), areaIcon(), RecentChangesDialog |
+
 ### `lib/screens/reports/`
 
 | File | What it is | Declares |
@@ -288,7 +299,7 @@ Reading and writing the device database.
 | [quick_view.dart](../lib/screens/reports/quick_view.dart) | "What's going on right now", at the top of the Overview: the live line, the day's note, then today, this week and this month against last week (with the money for those who see it) and the application pipeline. | QuickSummary, WhoTodayPanel, LatestUpdatesPanel, ApplicationUpdatesPanel |
 | [report_charts.dart](../lib/screens/reports/report_charts.dart) | "▲ 4 (20%) vs last week" in muted ink — colour stays reserved for the New/Existing data pair. |  |
 | [report_trends.dart](../lib/screens/reports/report_trends.dart) | Whether the month (or the week, when [start] isn't the 1st) beginning at [start] is still running on [today]. | bucketRunning() |
-| [reports_screen.dart](../lib/screens/reports/reports_screen.dart) | Who saw how many clients, for a day, a week or a month. Open to anyone without signing in (read-only); the admin also gets "Edit in tracker". | ReportPeriod, ReportsScreen, moneyEnd() |
+| [reports_screen.dart](../lib/screens/reports/reports_screen.dart) | Who saw how many clients, for a day, a week or a month. Open to anyone without signing in (read-only); the admin also gets "Edit in tracker". | ReportPeriod, reportFavouriteLabel(), ReportsScreen, moneyEnd() |
 | [staff_profile.dart](../lib/screens/reports/staff_profile.dart) | One staff member's record: totals, average per day worked, best day, week by week, which weekdays they're busiest and their latest days. | showStaffProfile() |
 | [staff_work.dart](../lib/screens/reports/staff_work.dart) | A staff member's work beside their numbers: open tasks, the students they look after, and (on your own profile) your to-dos. Each part shows only when the signed-in person has that page. | staffOpenTasksProvider, StaffWorkPanel |
 | [students_report.dart](../lib/screens/reports/students_report.dart) | Loads Student tracker for the report when it isn't loaded yet (the same list the Student tracker page keeps). |  |
@@ -349,7 +360,7 @@ Reading and writing the device database.
 | [student_edit.dart](../lib/screens/students/student_edit.dart) | A value that can be changed: the tag with a small pencil, as one button. Plain tag when it can't be changed. | pickStudentChoice(), EditableTag, StepPick, StepDay, StepCleared, pickStepDay(), StudentTimeline, StudentNoteComposer |
 | [students_quick_view.dart](../lib/screens/students/students_quick_view.dart) | The Student tracker at a glance, for whoever follows up: who needs a call (no note for a month), the latest updates (dated notes and steps, with View all), the steps reached this week and this month (from the tracker's d… | StudentsQuickView |
 | [students_screen.dart](../lib/screens/students/students_screen.dart) | Student tracker: the students in Airtable's STUDENT TRACKER, laid out like Applications: My students / All students, four counts that filter the list, the filters, then the students (grouped by status). | StudentsScreen, showStudentDetails() |
-| [students_table.dart](../lib/screens/students/students_table.dart) | Student tracker as a grid, like Applications' Table: the students the filters above leave, every column the signed-in person may see, sortable by any column (tap its heading), scrolling both ways. | StudentsTable |
+| [students_table.dart](../lib/screens/students/students_table.dart) | Student tracker as a grid, like Applications' Table: the students the filters above leave, every column the signed-in person may see (as arranged under Columns), sortable by any column (tap its heading), scrolling both w… | StudentsTable, studentsTableColumns() |
 | [students_tools.dart](../lib/screens/students/students_tools.dart) | Opens a student's record in Airtable. A provider so tests can see what would be opened. | studentLinkOpenerProvider, openStudentInAirtable(), showStudentWorkload(), showStudentDataCheck() |
 
 ### `lib/screens/todo/`
@@ -400,6 +411,7 @@ Work that isn't UI: online calls, sync, notifications, logs, exports.
 | [auto_backup_types.dart](../lib/services/auto_backup_types.dart) | One automatic backup. | AutoBackupEntry, AutoBackupStore, DisabledAutoBackupStore |
 | [backup_crypto.dart](../lib/services/backup_crypto.dart) | Encrypted backups. With a backup password, every backup is sealed with ML-KEM-768 (FIPS 203): | BackupCrypto, BackupLock, SealedBackup, BackupCryptoException |
 | [backup_service.dart](../lib/services/backup_service.dart) | Creates and restores backups of all staff, weeks, counts, revenue, applications and settings: one file that can be moved to another computer. Backups are encrypted. | BackupResult, BackupService |
+| [change_history.dart](../lib/services/change_history.dart) | The part of the app a change was made in (for the icon and the filter in Recent changes). | ChangeArea, UndoOutcome, UndoHandler, RecentChange, changeHistoryProvider, ChangeHistory, undoMessage() |
 | [daily_report_export.dart](../lib/services/daily_report_export.dart) | One exported operations report: the period, the filters it was made with, the dashboard's figures and every entry. Every figure comes from submitted reports; nothing is estimated. | OperationsReport, operationsReportToExcel(), operationsReportToPdf() |
 | [daily_reports_service.dart](../lib/services/daily_reports_service.dart) | Daily reports, read and written online as the signed-in person. The online database decides what each person may see and change. | ReportsStart, DailyReportsService, dailyReportsProvider, reportsChangedProvider, ReportsChangedNotifier, reportStartProvider, ReportStartNotifier, reportBadgeProvider, ReportBadgeNotifier, reportNotificationsProvider, ReportNotificationsLoader, describeReportError(), QueuedTask, newClientOp() +19 more |
 | [database_key_store.dart](../lib/services/database_key_store.dart) | This device's database key: 32 random bytes (as 64 hex digits) kept in the system's secure storage (on Windows, protected by DPAPI for this Windows user; on Android, by a key in the Android Keystore). | DatabaseKeyStore |
@@ -408,12 +420,14 @@ Work that isn't UI: online calls, sync, notifications, logs, exports.
 | [desktop_toast_io.dart](../lib/services/desktop_toast_io.dart) | Windows: notifications in the corner of the screen (and the Action Centre). Null elsewhere, or when Windows refuses them. |  |
 | [desktop_toast_stub.dart](../lib/services/desktop_toast_stub.dart) | Browsers: no desktop notifications. |  |
 | [diagnostic_trail.dart](../lib/services/diagnostic_trail.dart) | What someone did just before a problem, kept in the diagnostic log: | DiagnosticTrail, DiagnosticRouteObserver |
+| [drafts.dart](../lib/services/drafts.dart) | Unfinished text, kept on this device until it's sent or saved: the new-task form, a task's comment box, the to-do editor. | DraftStore, Draft, draftsProvider, DraftKeeper |
 | [drive_service.dart](../lib/services/drive_service.dart) | The office Google Drive, through the google-drive server function. The server holds Google's keys and checks each person's sign-in. | DriveStatus, DriveItem, DriveBrowse, DriveFolder, StudentDrive, DriveService, VisaFolder, driveProvider, driveStatusProvider, describeDriveError() |
 | [edit_queue.dart](../lib/services/edit_queue.dart) | A small change made while offline, kept on this device and sent when the connection is back. Bigger things (a whole task) have their own queue ([reportOutboxProvider]); | EditArea, QueuedEdit, editsSentProvider, EditsSentNotifier, editQueueProvider, EditQueueNotifier, EditWaiting, withQueuedEdits() |
 | [error_reporter.dart](../lib/services/error_reporter.dart) | Catches unexpected errors anywhere in the app and sends them online (Settings › Problems), so they're seen before anyone has to report them. The same error isn't sent twice in a session, and at most 20 a session. | ErrorReporter |
 | [excel_import.dart](../lib/services/excel_import.dart) | Thrown when the file can't be read as a workbook at all. | ImportEntry, ImportDay, ExcelImport, ExcelImportException, parseExcelImport(), ImportTarget, MatchStaff, AddFormerStaff, SkipName, suggestTarget(), ImportOutcome, applyExcelImport() |
 | [export_actions.dart](../lib/services/export_actions.dart) | Saves [bytes] as [fileName] (save dialog on desktop, download on the web) and reports the outcome in a snackbar. True when it was saved. | deliverFile(), backupToFile(), onlinePartOf(), exportWeekToFile() |
 | [export_service.dart](../lib/services/export_service.dart) | Exports a week to `.xlsx`, generated from database data (no template). Layout mirrors the user's original spreadsheet: | ExportResult, ExportService |
+| [favourites_service.dart](../lib/services/favourites_service.dart) | The signed-in person's favourites online (they follow them to every device). | FavouriteKind, Favourite, FavouritesService, favouritesServiceProvider, favouritesAvailableProvider, favouritesProvider, FavouritesNotifier, favouriteRefsProvider, describeFavouriteError() |
 | [file_delivery.dart](../lib/services/file_delivery.dart) | Exports file_delivery_stub.dart. |  |
 | [file_delivery_io.dart](../lib/services/file_delivery_io.dart) | Saves [bytes] via a native save dialog. Returns the path, or null if the user cancelled. (io platforms: Windows, Android, iOS.) [fromOthers]: a file someone else sent, marked as from the internet on Windows. | saveFileBytes(), openFileBytes(), launchFileBytes(), markFromInternet() |
 | [file_delivery_stub.dart](../lib/services/file_delivery_stub.dart) | Fallback for unsupported targets; replaced by the conditional import. | saveFileBytes(), openFileBytes(), launchFileBytes() |
@@ -452,13 +466,16 @@ Work that isn't UI: online calls, sync, notifications, logs, exports.
 | [statistics_service.dart](../lib/services/statistics_service.dart) | Facade over the repositories for all statistics. Every number is derived from the underlying client-count rows at call time — the app never stores calculated totals as a source of truth. | StatisticsService |
 | [student_documents.dart](../lib/services/student_documents.dart) | A client's documents and tasks, read online as the signed-in person. The online database checks they may see the client. | DocKind, ExpiryLevel, StudentDocument, ClientTask, StudentDocumentsService, studentDocumentsProvider, expiringDocumentsProvider, ExpiringDocuments, documentsByClient(), describeDocumentError() |
 | [student_history.dart](../lib/services/student_history.dart) | How many students were at each stage on one day, as recorded by the server each time it reads Student tracker from Airtable. Airtable keeps only the current status, so the history starts when recording began. | StudentStageDay, studentStageHistoryProvider, stageHistoryPoints() |
+| [student_undo.dart](../lib/services/student_undo.dart) | Puts a client's status or step days back, after checking Airtable still has what this change set (fresh, not the list on screen). | undoStudentChange() |
 | [students_checks.dart](../lib/services/students_checks.dart) | One contact person's students, by stage. | StudentWorkload, studentWorkload(), StudentIssueKind, StudentIssue, looksAlike(), studentDataIssues() |
 | [students_export.dart](../lib/services/students_export.dart) | The columns a student list is exported with: the basics, then every other column the signed-in person may see of at least one of them. | studentExportColumns(), studentsToExcel() |
 | [students_service.dart](../lib/services/students_service.dart) | The Airtable student tracker, read online as the signed-in person. The online database decides what each person may see. | StudentColumn, StudentStage, Student, StudentUpdate, dayKey(), dayOf(), studentUpdates(), needsFollowUp(), StudentViewer, StudentContact, StudentsAccess, StudentsData, StudentsService, describeStudentsError() +8 more |
+| [table_copy.dart](../lib/services/table_copy.dart) | Rows of a table as tab-separated text with a heading row: what Excel and Google Sheets paste as cells. | tableToTsv(), tsvCell(), copyTable(), copiedRows() |
 | [table_export.dart](../lib/services/table_export.dart) | Any table on screen, ready for Excel: what it is, which filters were applied (so the file says what it holds), the column names and rows. | ExportTable, tableToExcel(), saveTableAsExcel() |
 | [team_activity_service.dart](../lib/services/team_activity_service.dart) | What kind of change a [TeamEvent] is. | TeamEventKind, TeamEventGroup, TeamEvent, TeamDay, teamActivityServiceProvider, TeamActivityService, teamActivityProvider |
 | [todo_model.dart](../lib/services/todo_model.dart) | How an item comes back once it's done. | dateOnly(), todoToday(), TodoRepeat, TodoStep, TodoItem, TodoDraft, parseTodoLine() |
 | [todo_service.dart](../lib/services/todo_service.dart) | The To-do list: kept on the device and synced online (todo_sync), sent items following their tasks, and its preferences. | TodoSync, TodoPerson, todoListProvider, TodoListNotifier, TodoPrefs, todoPrefsProvider, TodoPrefsNotifier, todoNoticeProvider, TodoNotice, todoSendRequestProvider, TodoSendRequest, todoOpenRequestProvider, TodoOpenRequest, dueReminders() +2 more |
+| [undo_handlers.dart](../lib/services/undo_handlers.dart) | Teaches Recent changes how to take back each kind of change. Called once at start-up (and by tests). | registerUndoHandlers() |
 | [update_check.dart](../lib/services/update_check.dart) | A newer version is out: which, and where this device downloads it. | AvailableUpdate, releaseNameReaderProvider, versionIn(), isNewer(), updateCheckProvider, UpdateCheckNotifier |
 | [windows_ocr.dart](../lib/services/windows_ocr.dart) | Thrown when Windows can't read the photo; [message] is for the user. | WindowsOcrException, WindowsOcrResult, readTextOnWindows(), readTextsOnWindows() |
 
@@ -488,7 +505,7 @@ App-wide Riverpod providers.
 
 | File | What it is | Declares |
 | --- | --- | --- |
-| [app_state.dart](../lib/state/app_state.dart) | App-wide providers: the open page (AppTab, navTabProvider), the session and role, data version, staff list. | dataVersionProvider, DataVersionNotifier, newPaymentRequestProvider, staffListProvider, accountsEnabledProvider, currentUserProvider, CurrentUserNotifier, rolePreviewProvider, RolePreviewNotifier, blockedActionsProvider, mayDoProvider, linkedStaffProvider, signInNoticeProvider, SignInNoticeNotifier +56 more |
+| [app_state.dart](../lib/state/app_state.dart) | App-wide providers: the open page (AppTab, navTabProvider), the session and role, data version, staff list. | dataVersionProvider, DataVersionNotifier, newPaymentRequestProvider, staffListProvider, accountsEnabledProvider, currentUserProvider, CurrentUserNotifier, rolePreviewProvider, RolePreviewNotifier, blockedActionsProvider, mayDoProvider, linkedStaffProvider, signInNoticeProvider, SignInNoticeNotifier +58 more |
 | [app_visibility.dart](../lib/state/app_visibility.dart) | Whether the app's window can be seen: false while it is minimised or hidden (or the phone app is in the background). | appVisibleProvider, AppVisibility |
 | [cloud_sync.dart](../lib/state/cloud_sync.dart) | The connection to the online database: signing in, syncing the device data, and calling online functions as the signed-in person (CloudSyncController.callAsUser). | SyncPhase, CloudLink, CloudSyncState, cloudApiFactoryProvider, cloudSyncProvider, CloudSyncController |
 | [mobile_navigation.dart](../lib/state/mobile_navigation.dart) | The same access rules drive the sidebar, bottom bar and its editor. | availableAppTabsProvider, mobileNavigationProvider, MobileNavigationNotifier, mobileBarTabsProvider, suggestedMobileBarTabs(), mobileNavigationAskedProvider, markMobileNavigationAsked(), defaultMobileBarTabs() |
@@ -505,12 +522,14 @@ Shared widgets used across pages.
 | [app_select.dart](../lib/widgets/app_select.dart) | A choice from a list, opening the app's own menu (raised, bordered, compact rows, a tick by the chosen one) just under the field, the same as every other menu, instead of Flutter's older dropdown list. | AppSelect |
 | [app_toast.dart](../lib/widgets/app_toast.dart) | Every notice in the app (what pages show with `showSnackBar`) as a card in the app's style that slides in at the top left, with a ✕ to close it. | AppToastMessenger, ToastSnackBar, AppNotice |
 | [attention_line.dart](../lib/widgets/attention_line.dart) | One line above the page when something needs attention; nothing otherwise. | Attention, settingsCategoryRequestProvider, SettingsCategoryRequest, attentionProvider, AttentionLine |
+| [bulk_progress.dart](../lib/widgets/bulk_progress.dart) | How a change made to many rows at once went. | BulkOutcome, confirmBulk(), CopyRowsShortcut |
 | [card_board.dart](../lib/widgets/card_board.dart) | One card on a [CardBoard]. | BoardCard, hiddenBoardCards(), BoardExtra, boardHidden(), boardLayout(), saveBoardLayout(), boardOrder(), setBoardOrder(), showBoardCardPicker(), CardBoard, touchLayout(), holdToMove() |
 | [chart_tip.dart](../lib/widgets/chart_tip.dart) | The value behind a bar, a cell or a point of a chart, the same way on every chart: on a computer it shows as soon as the pointer rests on it (and a click does what the bar does, [onTap]); | ChartTip |
 | [clarity.dart](../lib/widgets/clarity.dart) | A bordered Clarity surface, optionally with a keyboard-accessible action. | clarityHPad(), clarityPagePadding(), PageHeader, ClarityCard, DeltaTone, KpiCard, KpiGrid, KpiGroupCell, MainAndSide, PillTone, StatusPill, StatusChip, SplitMeter, Meter +6 more |
 | [copy_link_button.dart](../lib/widgets/copy_link_button.dart) | Copies a sahub:// link to what's open (a task, student, client), to paste in a chat: it opens the same thing in S&A Hub on Windows or Android. | CopyLinkButton |
 | [detail_pane.dart](../lib/widgets/detail_pane.dart) | Set by main() on Android and iPhone/iPad builds (tests turn it on themselves): this device has a touch screen. | TouchScreen, isTouchTablet(), usesDetailPane(), detailPaneWidthProvider, DetailPaneWidth |
 | [dispose_with.dart](../lib/widgets/dispose_with.dart) | Disposes [notifier] (e.g. a dialog's text controller) when [child] leaves the screen: after a dialog has finished closing, not when its answer arrives (the closing dialog still shows the text field then). | DisposeWith |
+| [draft_line.dart](../lib/widgets/draft_line.dart) | "Draft restored · Discard": a quiet line over a form that was filled from text kept on this device. Discard empties it. | DraftRestoredLine |
 | [empty_state.dart](../lib/widgets/empty_state.dart) | Quiet empty state: faint icon in a hairline-bordered tile, short title, single primary action. | EmptyState, InlineEmpty, PanelEmpty |
 | [kept_pages.dart](../lib/widgets/kept_pages.dart) | Shows one page at a time, and keeps the last few visited pages alive (hidden, not painted, not focusable, animations stopped), so going back to one is instant and keeps its scroll position, filters and loaded data. | PageActivity, KeptPages |
 | [mentions.dart](../lib/widgets/mentions.dart) | Text with its @mentions highlighted, anywhere in the app. | mentionStyle(), mentionSpans(), MentionText, MentionController, mentionMatches(), insertMention(), MentionAutocomplete, selectableMentions() |
@@ -522,7 +541,9 @@ Shared widgets used across pages.
 | [queued_edits.dart](../lib/widgets/queued_edits.dart) | Edits made offline to one task or student, waiting to be sent: what each is, when it was made, and Try again / Discard. Nothing when none wait. | QueuedEditsBox, QueuedEditRow, showQueuedEdits() |
 | [role_preview_banner.dart](../lib/widgets/role_preview_banner.dart) | Above the whole app while an admin previews a role: which one, what it means, and the way back. | RolePreviewBanner |
 | [section_header.dart](../lib/widgets/section_header.dart) | Uppercase micro-label section header (e.g. "TODAY", "THIS WEEK") with an optional trailing widget. Pure typography — no decorative bars. | SectionHeader |
+| [star_button.dart](../lib/widgets/star_button.dart) | The star that keeps a client, an application (or a page) first, as on To-do's rows: filled and amber when starred. Nothing shows when stars can't be kept (nobody signed in with a personal account). | StarButton, toggleStar() |
 | [sync_status.dart](../lib/widgets/sync_status.dart) | "Synced 10:42" / "Offline" / "3 waiting" — the online sync at a glance, in the top bar. Hidden when sync is off. | SyncStatusBadge |
+| [table_columns.dart](../lib/widgets/table_columns.dart) | Which columns of a table show and in what order, as someone arranged them (Columns). Empty: the table's own order, everything shown. Columns are named by their heading. | ColumnLayout, columnLayoutProvider, ColumnLayoutNotifier, ColumnsButton, showColumnChooser(), TableOrder |
 | [today_reports_panel.dart](../lib/widgets/today_reports_panel.dart) | Today's daily reports for everyone this account sees: who has reported, what is open or overdue. On Overview and in Reports. Who has recorded their daily report today (online). | todayReportsProvider, TodayReportsPanel |
 | [undo_snack.dart](../lib/widgets/undo_snack.dart) | "Removed X · Undo", the card shown after a delete. It goes away by itself. | showUndoSnack() |
 | [unmeasured.dart](../lib/widgets/unmeasured.dart) | Lets a shrink-wrapped list sit inside a dialog that measures its content before laying it out: asked for a size it hasn't got, it says nothing (zero) rather than failing, and its parent's real constraints decide. | Unmeasured, RenderUnmeasured |
@@ -605,6 +626,8 @@ first (`p_token`) and checks access with `private.` helpers.
 | `drive_who` | [20270102100000_security_sweep.sql](../supabase/migrations/20270102100000_security_sweep.sql) |  |  |
 | `error_clear` | [20261118073655_error_clear_filter.sql](../supabase/migrations/20261118073655_error_clear_filter.sql) |  | [account_services.dart](../lib/services/account_services.dart) |
 | `error_list` | [20261112090000_sessions_audit_errors.sql](../supabase/migrations/20261112090000_sessions_audit_errors.sql) |  | [account_services.dart](../lib/services/account_services.dart) |
+| `favourite_set` | [20270107100000_favourites.sql](../supabase/migrations/20270107100000_favourites.sql) |  | [favourites_service.dart](../lib/services/favourites_service.dart) |
+| `favourites_list` | [20270107100000_favourites.sql](../supabase/migrations/20270107100000_favourites.sql) |  | [favourites_service.dart](../lib/services/favourites_service.dart) |
 | `leave_allowances` | [20270106100000_leave_calendar.sql](../supabase/migrations/20270106100000_leave_calendar.sql) |  | [activity_log.dart](../lib/screens/settings/activity_log.dart), [account_services.dart](../lib/services/account_services.dart), [leave_service.dart](../lib/services/leave_service.dart) |
 | `leave_allowances_save` | [20270106100000_leave_calendar.sql](../supabase/migrations/20270106100000_leave_calendar.sql) |  | [leave_service.dart](../lib/services/leave_service.dart) |
 | `leave_balances` | [20270106100000_leave_calendar.sql](../supabase/migrations/20270106100000_leave_calendar.sql) |  | [leave_service.dart](../lib/services/leave_service.dart) |
@@ -634,8 +657,10 @@ first (`p_token`) and checks access with `private.` helpers.
 | `report_checklist` | [20261223090000_daily_reports_roles.sql](../supabase/migrations/20261223090000_daily_reports_roles.sql) | [20261226090000_daily_reports_fixes.sql](../supabase/migrations/20261226090000_daily_reports_fixes.sql), [20261230090000_tasks_reviewers_takeback.sql](../supabase/migrations/20261230090000_tasks_reviewers_takeback.sql), [20270101090000_visa_tasks.sql](../supabase/migrations/20270101090000_visa_tasks.sql) | [daily_reports_service.dart](../lib/services/daily_reports_service.dart), [edit_queue.dart](../lib/services/edit_queue.dart) |
 | `report_collaborators_set` | [20261226090000_daily_reports_fixes.sql](../supabase/migrations/20261226090000_daily_reports_fixes.sql) |  | [daily_reports_service.dart](../lib/services/daily_reports_service.dart) |
 | `report_comment_add` | [20261207150000_repeat_and_mentions.sql](../supabase/migrations/20261207150000_repeat_and_mentions.sql) | [20261226090000_daily_reports_fixes.sql](../supabase/migrations/20261226090000_daily_reports_fixes.sql) | [task_detail.dart](../lib/screens/daily_reports/task_detail.dart), [daily_reports_service.dart](../lib/services/daily_reports_service.dart), [edit_queue.dart](../lib/services/edit_queue.dart) |
-| `report_comment_delete` | [20261115090000_daily_tasks.sql](../supabase/migrations/20261115090000_daily_tasks.sql) |  | [daily_reports_service.dart](../lib/services/daily_reports_service.dart) |
-| `report_comments` | [20261115090000_daily_tasks.sql](../supabase/migrations/20261115090000_daily_tasks.sql) |  | [activity_log.dart](../lib/screens/settings/activity_log.dart), [account_services.dart](../lib/services/account_services.dart), [app_diagnostic_log.dart](../lib/services/app_diagnostic_log.dart), [daily_reports_service.dart](../lib/services/daily_reports_service.dart) |
+| `report_comment_delete` | [20261115090000_daily_tasks.sql](../supabase/migrations/20261115090000_daily_tasks.sql) | [20270107090000_task_templates_comments.sql](../supabase/migrations/20270107090000_task_templates_comments.sql) | [daily_reports_service.dart](../lib/services/daily_reports_service.dart) |
+| `report_comment_react` | [20270107090000_task_templates_comments.sql](../supabase/migrations/20270107090000_task_templates_comments.sql) |  | [daily_reports_service.dart](../lib/services/daily_reports_service.dart) |
+| `report_comment_reply` | [20270107090000_task_templates_comments.sql](../supabase/migrations/20270107090000_task_templates_comments.sql) |  | [task_detail.dart](../lib/screens/daily_reports/task_detail.dart), [daily_reports_service.dart](../lib/services/daily_reports_service.dart), [edit_queue.dart](../lib/services/edit_queue.dart) |
+| `report_comments` | [20261115090000_daily_tasks.sql](../supabase/migrations/20261115090000_daily_tasks.sql) | [20270107090000_task_templates_comments.sql](../supabase/migrations/20270107090000_task_templates_comments.sql) | [activity_log.dart](../lib/screens/settings/activity_log.dart), [account_services.dart](../lib/services/account_services.dart), [app_diagnostic_log.dart](../lib/services/app_diagnostic_log.dart), [daily_reports_service.dart](../lib/services/daily_reports_service.dart) |
 | `report_days` | [20261230090000_tasks_reviewers_takeback.sql](../supabase/migrations/20261230090000_tasks_reviewers_takeback.sql) |  | [daily_reports_service.dart](../lib/services/daily_reports_service.dart) |
 | `report_delete` | [20261224090000_daily_reports_cancel_rule.sql](../supabase/migrations/20261224090000_daily_reports_cancel_rule.sql) |  | [daily_reports_service.dart](../lib/services/daily_reports_service.dart) |
 | `report_error` | [20261229090000_error_context.sql](../supabase/migrations/20261229090000_error_context.sql) |  | [cloud_sync.dart](../lib/state/cloud_sync.dart) |
@@ -688,6 +713,9 @@ first (`p_token`) and checks access with `private.` helpers.
 | `sync_read_changed` | [20270103090000_sync_read_changed.sql](../supabase/migrations/20270103090000_sync_read_changed.sql) |  | [app_diagnostic_log.dart](../lib/services/app_diagnostic_log.dart), [supabase_cloud_api.dart](../lib/services/cloud/supabase_cloud_api.dart) |
 | `sync_read_if_changed` | [20261213090000_sync_read_if_changed.sql](../supabase/migrations/20261213090000_sync_read_if_changed.sql) | [20261231110000_staff_transactions_links.sql](../supabase/migrations/20261231110000_staff_transactions_links.sql) |  |
 | `sync_snapshot` | [20261112150000_security_pages_backup.sql](../supabase/migrations/20261112150000_security_pages_backup.sql) |  |  |
+| `task_template_delete` | [20270107090000_task_templates_comments.sql](../supabase/migrations/20270107090000_task_templates_comments.sql) |  | [daily_reports_service.dart](../lib/services/daily_reports_service.dart) |
+| `task_template_save` | [20270107090000_task_templates_comments.sql](../supabase/migrations/20270107090000_task_templates_comments.sql) |  | [daily_reports_service.dart](../lib/services/daily_reports_service.dart) |
+| `task_templates` | [20270107090000_task_templates_comments.sql](../supabase/migrations/20270107090000_task_templates_comments.sql) |  | [daily_reports_service.dart](../lib/services/daily_reports_service.dart) |
 | `team_activity` | [20261222090000_team_activity_ask_people.sql](../supabase/migrations/20261222090000_team_activity_ask_people.sql) |  | [action_rights.dart](../lib/models/action_rights.dart), [team_activity_service.dart](../lib/services/team_activity_service.dart) |
 | `todo_give` | [20261119090000_todo_more.sql](../supabase/migrations/20261119090000_todo_more.sql) |  | [todo_service.dart](../lib/services/todo_service.dart) |
 | `todo_list` | [20261118090000_personal_todos.sql](../supabase/migrations/20261118090000_personal_todos.sql) |  |  |
@@ -767,9 +795,11 @@ first (`p_token`) and checks access with `private.` helpers.
 | `clean_match` | [20270101090000_visa_tasks.sql](../supabase/migrations/20270101090000_visa_tasks.sql) |  |
 | `clean_outputs` | [20261109140000_review_fixes.sql](../supabase/migrations/20261109140000_review_fixes.sql) |  |
 | `clean_pages` | [20261227090000_account_roles.sql](../supabase/migrations/20261227090000_account_roles.sql) |  |
+| `clean_template_body` | [20270107090000_task_templates_comments.sql](../supabase/migrations/20270107090000_task_templates_comments.sql) |  |
 | `clean_username` | [20261109090000_user_accounts.sql](../supabase/migrations/20261109090000_user_accounts.sql) |  |
 | `clean_visa` | [20270101090000_visa_tasks.sql](../supabase/migrations/20270101090000_visa_tasks.sql) |  |
 | `clean_visa_items` | [20270101090000_visa_tasks.sql](../supabase/migrations/20270101090000_visa_tasks.sql) |  |
+| `comment_reactions_json` | [20270107090000_task_templates_comments.sql](../supabase/migrations/20270107090000_task_templates_comments.sql) |  |
 | `default_reviewer` | [20261223090000_daily_reports_roles.sql](../supabase/migrations/20261223090000_daily_reports_roles.sql) |  |
 | `delete_rows` | [schema.sql](../supabase/schema.sql) |  |
 | `digest_line` | [20261225090000_notification_settings.sql](../supabase/migrations/20261225090000_notification_settings.sql) | [20261230090000_tasks_reviewers_takeback.sql](../supabase/migrations/20261230090000_tasks_reviewers_takeback.sql) |
@@ -858,6 +888,10 @@ first (`p_token`) and checks access with `private.` helpers.
 | `sync_group_tables` | [20270103090000_sync_read_changed.sql](../supabase/migrations/20270103090000_sync_read_changed.sql) |  |
 | `table_pages` | [20261120090000_review_fixes.sql](../supabase/migrations/20261120090000_review_fixes.sql) |  |
 | `task_role` | [20261230090000_tasks_reviewers_takeback.sql](../supabase/migrations/20261230090000_tasks_reviewers_takeback.sql) |  |
+| `task_template_json` | [20270107090000_task_templates_comments.sql](../supabase/migrations/20270107090000_task_templates_comments.sql) |  |
+| `template_is_admin` | [20270107090000_task_templates_comments.sql](../supabase/migrations/20270107090000_task_templates_comments.sql) |  |
+| `template_is_head` | [20270107090000_task_templates_comments.sql](../supabase/migrations/20270107090000_task_templates_comments.sql) |  |
+| `template_people` | [20270107090000_task_templates_comments.sql](../supabase/migrations/20270107090000_task_templates_comments.sql) |  |
 | `throttle_check` | [20261121090000_review2_auth.sql](../supabase/migrations/20261121090000_review2_auth.sql) |  |
 | `throttle_fail` | [20261121090000_review2_auth.sql](../supabase/migrations/20261121090000_review2_auth.sql) |  |
 | `throttle_ok` | [20261121090000_review2_auth.sql](../supabase/migrations/20261121090000_review2_auth.sql) |  |
@@ -898,6 +932,7 @@ first (`p_token`) and checks access with `private.` helpers.
 | `private.drive_folders` | [20261231130000_google_drive.sql](../supabase/migrations/20261231130000_google_drive.sql) |
 | `private.drive_states` | [20261231130000_google_drive.sql](../supabase/migrations/20261231130000_google_drive.sql) |
 | `private.error_reports` | [schema.sql](../supabase/schema.sql) |
+| `private.favourites` | [20270107100000_favourites.sql](../supabase/migrations/20270107100000_favourites.sql) |
 | `private.leave_allowance_defaults` | [20270106100000_leave_calendar.sql](../supabase/migrations/20270106100000_leave_calendar.sql) |
 | `private.leave_allowances` | [20270106100000_leave_calendar.sql](../supabase/migrations/20270106100000_leave_calendar.sql) |
 | `private.leave_requests` | [20270106100000_leave_calendar.sql](../supabase/migrations/20270106100000_leave_calendar.sql) |
@@ -915,6 +950,7 @@ first (`p_token`) and checks access with `private.` helpers.
 | `private.push_config` | [20261214090000_push_devices.sql](../supabase/migrations/20261214090000_push_devices.sql) |
 | `private.push_devices` | [20261214090000_push_devices.sql](../supabase/migrations/20261214090000_push_devices.sql) |
 | `private.receipt_counter` | [20270105110000_visa_board_receipts.sql](../supabase/migrations/20270105110000_visa_board_receipts.sql) |
+| `private.report_comment_reactions` | [20270107090000_task_templates_comments.sql](../supabase/migrations/20270107090000_task_templates_comments.sql) |
 | `private.sign_in_log` | [20261211090000_sign_ins_notify_prefs_sync_health.sql](../supabase/migrations/20261211090000_sign_ins_notify_prefs_sync_health.sql) |
 | `private.staff_onboarding` | [20270106110000_staff_profiles.sql](../supabase/migrations/20270106110000_staff_profiles.sql) |
 | `private.staff_photos` | [20270106110000_staff_profiles.sql](../supabase/migrations/20270106110000_staff_profiles.sql) |
@@ -928,6 +964,7 @@ first (`p_token`) and checks access with `private.` helpers.
 | `private.student_stage_days` | [20261210090000_student_stage_history.sql](../supabase/migrations/20261210090000_student_stage_history.sql) |
 | `private.student_state` | [20261206150000_student_tracker.sql](../supabase/migrations/20261206150000_student_tracker.sql) |
 | `private.students` | [20261206150000_student_tracker.sql](../supabase/migrations/20261206150000_student_tracker.sql) |
+| `private.task_templates` | [20270107090000_task_templates_comments.sql](../supabase/migrations/20270107090000_task_templates_comments.sql) |
 | `private.visa_lists` | [20270101090000_visa_tasks.sql](../supabase/migrations/20270101090000_visa_tasks.sql) |
 | `public.activity_changes` | [schema.sql](../supabase/schema.sql) |
 | `public.activity_collaborators` | [20261226090000_daily_reports_fixes.sql](../supabase/migrations/20261226090000_daily_reports_fixes.sql) |
@@ -1055,6 +1092,8 @@ first (`p_token`) and checks access with `private.` helpers.
 - [20270106090000_action_rights.sql](../supabase/migrations/20270106090000_action_rights.sql): Rights per action (Settings › Users › Roles, and per person): on top of the access level and pages, the admin can take single actions away from a role or a person:
 - [20270106100000_leave_calendar.sql](../supabase/migrations/20270106100000_leave_calendar.sql): Leave calendar: asking for leave, approving it, and yearly allowances. * private.leave_requests: someone's leave (Annual, Sick or Other), from one day to another, with a note. Pending until decided;
 - [20270106110000_staff_profiles.sql](../supabase/migrations/20270106110000_staff_profiles.sql): Staff profiles and the welcome checklist for new people. * private.staff_profiles: each account's work basics: job title, work phone, work email and start date (name and department come from the account).
+- [20270107090000_task_templates_comments.sql](../supabase/migrations/20270107090000_task_templates_comments.sql): Task templates, and reactions and replies in a task's conversation. * private.task_templates: a task kept to start new ones from:
+- [20270107100000_favourites.sql](../supabase/migrations/20270107100000_favourites.sql): Favourites ("starred"): clients, applications, pages and reports a person stars to keep them first. Each person's own, so they follow them to every device; nobody else sees them. * private.favourites:
 
 ## Edge functions (`supabase/functions/`)
 
@@ -1108,9 +1147,12 @@ suites: `test/cloud_sync_test.dart` (a fake online database in memory,
 | [batch_360_test.dart](../test/batch_360_test.dart) | 3.6.0: Overview and reports — tap-for-numbers charts, Compare, the pipeline forecast, Excel with filters, Customise, My day and Team activity. |
 | [batch_d_notifications_test.dart](../test/batch_d_notifications_test.dart) | Batch D, notifications: the centre (filters, days, read one or all), settings per kind (bell and pop-up), quiet hours and the morning summary, and this device's pop-ups following them. |
 | [batch_e_test.dart](../test/batch_e_test.dart) | Batch E: sahub:// links, Recently viewed and search. |
+| [batch_j_tables_test.dart](../test/batch_j_tables_test.dart) | Batch J: the tables' Columns, changing many students at once, Copy as a table, and stars (favourites) on clients and applications. |
+| [batch_j_tasks_test.dart](../test/batch_j_tasks_test.dart) | Batch J for tasks: templates (use one, save one, manage them), the Month layout (grid, navigation, a day's tasks, the phone's list), reactions and replies in a task's conversation, and drafts kept on this device until th… |
 | [bug_report_fixes_test.dart](../test/bug_report_fixes_test.dart) | Regression tests for the S&A Hub bug report (12 issues). Each group is |
 | [bug_sweep_test.dart](../test/bug_sweep_test.dart) | The bug sweep (item 85): on every page, at phone and desktop size, with |
 | [bugfixes_test.dart](../test/bugfixes_test.dart) | Tests: migration adds show-zeros column to an existing weeks table; week containment; midnight timestamps of the end date are inside the week |
+| [change_history_test.dart](../test/change_history_test.dart) | Recent changes: the person's own last changes on this device, each with Undo, refused when someone changed it again since. |
 | [check_public_cloud_config_test.dart](../test/check_public_cloud_config_test.dart) | Tests: builds accept only Supabase client keys |
 | [clarity_test.dart](../test/clarity_test.dart) | A page's entry in the sidebar (the page's name can also appear on the Overview, e.g. at the start of a week). |
 | [client_timeline_test.dart](../test/client_timeline_test.dart) | Batch H: a client's timeline, their documents' expiry dates (with the "Expiring soon" filter) and files dropped on their Drive folder. |
@@ -1201,6 +1243,7 @@ suites: `test/cloud_sync_test.dart` (a fake online database in memory,
 | [ai_summary_sql_test.mjs](../tool/ai_summary_sql_test.mjs) | Run from the repository root: npx deno run --node-modules-dir=none --no-lock -A tool/ai_summary_sql_test.mjs |
 | [client_timeline_sql_test.mjs](../tool/client_timeline_sql_test.mjs) | Client timeline and document expiry on their own: the tables and |
 | [drive_links_sql_test.mjs](../tool/drive_links_sql_test.mjs) | Drive files linked to a task (nothing uploaded): the helpers they use |
+| [favourites_sql_test.mjs](../tool/favourites_sql_test.mjs) | Favourites on their own: the accounts table and the token check are |
 | [hardening_live_order_sql_test.mjs](../tool/hardening_live_order_sql_test.mjs) | The live project's order: everything before the security audit |
 | [leave_calendar_sql_test.mjs](../tool/leave_calendar_sql_test.mjs) | The leave calendar on its own: the accounts, notifications and the |
 | [manual_ai_summary_sql_test.mjs](../tool/manual_ai_summary_sql_test.mjs) | Run from the repository root: npx deno run --node-modules-dir=none --no-lock -A tool/manual_ai_summary_sql_test.mjs |
@@ -1209,6 +1252,7 @@ suites: `test/cloud_sync_test.dart` (a fake online database in memory,
 | [security_audit_sql_test.mjs](../tool/security_audit_sql_test.mjs) | Real upsert path: a fast device cannot pin subsequent edits or rewrite history. |
 | [staff_profiles_sql_test.mjs](../tool/staff_profiles_sql_test.mjs) | Staff profiles and the welcome checklist on their own: the tables and |
 | [sync_groups_sql_test.mjs](../tool/sync_groups_sql_test.mjs) | sync_read_changed on its own: sync_read and the sign-in checks are |
+| [task_templates_sql_test.mjs](../tool/task_templates_sql_test.mjs) | Task templates, and reactions and replies on comments, on their own: the |
 | [visa_board_receipts_sql_test.mjs](../tool/visa_board_receipts_sql_test.mjs) | The visa board and receipt numbers: the helpers they use are stand-ins |
 
 ## CI (`.github/workflows/`)

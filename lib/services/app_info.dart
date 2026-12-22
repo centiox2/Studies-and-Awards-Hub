@@ -7,7 +7,7 @@ import 'package:flutter/foundation.dart'
 /// pubspec.yaml (a test checks), so Settings, the "What's new" window and
 /// the installers all say the same.
 abstract final class AppInfo {
-  static const version = '3.24.0';
+  static const version = '3.25.0';
 
   /// Show "What's new" after an update (the real app only; tests leave it
   /// off so it never covers the screen under test).
@@ -39,6 +39,16 @@ abstract final class AppInfo {
 
   /// Newest first.
   static const releases = <Release>[
+    Release('3.25.0', 'December 2026', [
+      'Task templates: start a task from a saved template. Keep your own, or share them with the team.',
+      'Tasks has a Month view: a calendar of the month, and tap a day to see its tasks.',
+      'Comments on tasks can get replies and emoji reactions.',
+      'Drafts: a task or to-do you were writing is kept on this device until you save it or throw it away.',
+      'Recent changes (account menu, or Ctrl+Z): see the payments, to-dos and client status or step dates you changed, and undo any of them. Nothing is undone if someone changed it again since.',
+      'Favourites: star clients, applications, pages and reports. They show at the top of the menu, in search and on a Starred card on the Overview.',
+      'Student tracker and Applications: choose which columns show, and copy the rows you see as a table to paste into Excel or Sheets.',
+      'Student tracker: select several clients and change their status, a step date or contact person in one go, with progress as each is saved.',
+    ]),
     Release('3.24.0', 'December 2026', [
       'Leave: ask for annual, sick or other leave and see who’s away on a calendar. Your department head approves it (an admin when there isn’t one), and you see the days you have left each year.',
       'Approved leave shows in the Weekly tracker as On leave, on the Overview (Who’s away) and on profiles. Nobody on leave gets due-time alerts or the morning summary.',
