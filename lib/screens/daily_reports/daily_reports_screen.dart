@@ -1328,17 +1328,27 @@ class _MyBoardState extends ConsumerState<_MyBoard> {
         if (note != null) ...[note, const SizedBox(height: 8)],
         Row(
           children: [
-            SoftSegments<MyWeekLayout>(
-              key: const ValueKey('layout-switch'),
-              options: const [
-                (MyWeekLayout.week, 'Week', ValueKey('layout-week')),
-                (MyWeekLayout.board, 'Board', ValueKey('layout-board')),
-                (MyWeekLayout.month, 'Month', ValueKey('layout-month')),
-              ],
-              selected: layout,
-              onChanged: (v) => ref.read(myWeekLayoutProvider.notifier).set(v),
+            // Very large text: the switch shrinks to fit beside ⋯.
+            Expanded(
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: SoftSegments<MyWeekLayout>(
+                    key: const ValueKey('layout-switch'),
+                    options: const [
+                      (MyWeekLayout.week, 'Week', ValueKey('layout-week')),
+                      (MyWeekLayout.board, 'Board', ValueKey('layout-board')),
+                      (MyWeekLayout.month, 'Month', ValueKey('layout-month')),
+                    ],
+                    selected: layout,
+                    onChanged: (v) =>
+                        ref.read(myWeekLayoutProvider.notifier).set(v),
+                  ),
+                ),
+              ),
             ),
-            const Spacer(),
+            const SizedBox(width: 8),
             PhoneMoreMenu(
               key: const ValueKey('board-more'),
               tooltip: 'More task actions',

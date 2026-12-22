@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../design/app_theme.dart';
 import '../../services/daily_reports_service.dart';
 import '../../state/app_state.dart';
+import '../../widgets/app_select.dart';
 import '../../widgets/motion.dart';
 import 'report_style.dart';
 import 'report_ui.dart';
@@ -712,9 +713,9 @@ class _TemplateEditorState extends ConsumerState<TemplateEditor> {
               if (_scope == TemplateScope.department && _admin)
                 Padding(
                   padding: const EdgeInsets.only(top: 10),
-                  child: DropdownButtonFormField<int>(
+                  child: AppSelect<int>(
                     key: const ValueKey('template-department'),
-                    initialValue: departments.any((d) => d.id == _department)
+                    value: departments.any((d) => d.id == _department)
                         ? _department
                         : null,
                     isExpanded: true,

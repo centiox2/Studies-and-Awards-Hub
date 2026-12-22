@@ -565,7 +565,7 @@ class _QuickSearchDialogState extends ConsumerState<_QuickSearchDialog> {
             shortcut: 'Ctrl Z',
             run: (context, _) => showRecentChanges(context),
           ),
-          'recent changes undo history revert',
+          'recent changes undo revert',
         ),
       (
         _Result(
