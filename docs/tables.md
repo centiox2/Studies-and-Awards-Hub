@@ -2,7 +2,8 @@
 
 Status: T1 and T2 are live since 2026-12-22, with Applications copied
 (537 records, 9,129 cells, no differences). Decided 2026-12-22: all of the Airtable
-base's tables move into the app except Password Manager (33 of 34).
+base's tables move into the app except Password Manager (33 of 34). T3 (the Tables
+tab, view only) is built and not released yet.
 
 ## What it has to hold
 

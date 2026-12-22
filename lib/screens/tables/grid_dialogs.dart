@@ -605,7 +605,9 @@ class _SortDialogState extends State<_SortDialog> {
               ),
               const SizedBox(height: 8),
               Text(
-                'Each group gets a heading you can fold away.',
+                phone
+                    ? 'Each group gets its own heading.'
+                    : 'Each group gets a heading you can fold away.',
                 style: theme.textTheme.bodySmall?.copyWith(color: c.textMuted),
               ),
             ],
