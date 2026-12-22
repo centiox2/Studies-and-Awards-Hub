@@ -1,6 +1,6 @@
 # Tables in the app (replacing Airtable)
 
-Status: being built (T1). Decided 2026-12-22: all of the Airtable
+Status: T1 and T2 written and tested, not yet on the live server. Decided 2026-12-22: all of the Airtable
 base's tables move into the app except Password Manager (33 of 34).
 
 ## What it has to hold
