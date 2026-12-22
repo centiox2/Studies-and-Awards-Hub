@@ -409,14 +409,19 @@ final gridServiceProvider = Provider<GridService>(
 final gridTablesProvider =
     AsyncNotifierProvider<GridTablesNotifier, List<GridTable>>(
       GridTablesNotifier.new,
-      // Offline at the first start: tried again, so the page still comes.
-      retry: (count, error) => error is CloudException || count >= 3
+      // Offline at the first start: tried again, so the page still comes. Not
+      // after the server's answer, nor while syncing is off (StateError).
+      retry: (count, error) =>
+          error is CloudException || error is StateError || count >= 3
           ? null
           : Duration(seconds: 5 << count),
     );
 
 class GridTablesNotifier extends AsyncNotifier<List<GridTable>> {
   int? _me;
+
+  /// The last read didn't work: read again once back online.
+  bool _failed = false;
 
   static String _cacheKey(int me) => 'tables.list.user.$me';
 
@@ -425,6 +430,9 @@ class GridTablesNotifier extends AsyncNotifier<List<GridTable>> {
     final me = ref.watch(currentUserProvider.select((u) => u?.id));
     _me = me;
     if (!ref.watch(accountsEnabledProvider) || me == null) return const [];
+    ref.listen(cloudSyncProvider.select((s) => s.phase), (before, now) {
+      if (before != now && now == SyncPhase.live && _failed) refresh();
+    });
     final cached = _readCache(me);
     if (cached == null) return _fetch(me);
     unawaited(refresh());
@@ -432,9 +440,15 @@ class GridTablesNotifier extends AsyncNotifier<List<GridTable>> {
   }
 
   Future<List<GridTable>> _fetch(int me) async {
-    final list = await ref.read(gridServiceProvider).tables();
-    if (ref.mounted) _writeCache(me, list);
-    return list;
+    try {
+      final list = await ref.read(gridServiceProvider).tables();
+      _failed = false;
+      if (ref.mounted) _writeCache(me, list);
+      return list;
+    } catch (_) {
+      _failed = true;
+      rethrow;
+    }
   }
 
   /// Reads the list again; offline, the one here stays.

@@ -8,6 +8,7 @@ import 'package:client_tracker/services/cloud/cloud_api.dart';
 import 'package:client_tracker/services/grid_tables.dart';
 import 'package:client_tracker/services/grid_view_config.dart';
 import 'package:client_tracker/state/app_state.dart';
+import 'package:client_tracker/state/cloud_sync.dart';
 import 'package:client_tracker/state/mobile_navigation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -56,6 +57,14 @@ Map<String, Object?> _choice(String id, String name, String color) => {
   'name': name,
   'color': color,
 };
+
+/// Syncing, offline until told otherwise.
+class _Sync extends CloudSyncController {
+  @override
+  CloudSyncState build() => const CloudSyncState(phase: SyncPhase.offline);
+
+  void live() => state = const CloudSyncState(phase: SyncPhase.live);
+}
 
 /// The online tables, kept here.
 class _Cloud {
@@ -565,6 +574,29 @@ void main() {
     expect(d.read(availableAppTabsProvider), contains(AppTab.tables));
   });
 
+  test('the first start offline: the tab comes once back online', () async {
+    final cloud = _Cloud()..fail = CloudException('unreachable');
+    final sync = _Sync();
+    final c = ProviderContainer(
+      overrides: [
+        databaseProvider.overrideWithValue(db),
+        accountsEnabledProvider.overrideWithValue(true),
+        sessionProvider.overrideWith(() => _Role(UserRole.team)),
+        currentUserProvider.overrideWith(() => _Me(_user(UserRole.team))),
+        cloudSyncProvider.overrideWith(() => sync),
+        gridServiceProvider.overrideWithValue(GridService(cloud.call)),
+      ],
+    );
+    addTearDown(c.dispose);
+    c.listen(gridTablesProvider, (_, _) {});
+    await pumpEventQueue();
+    expect(c.read(gridTablesProvider).hasError, isTrue);
+    cloud.fail = null;
+    sync.live();
+    await pumpEventQueue();
+    expect(c.read(gridTablesProvider).value, isNotEmpty);
+  });
+
   testWidgets('a table: sorting by a heading, search, a filter, a record '
       'and its history', (tester) async {
     final cloud = _Cloud();
@@ -701,7 +733,7 @@ void main() {
       ]
       ..gone = ['rec00000000000000'];
     await tap(tester, 'grid-refresh');
-    expect(cloud.calls.last.$2['p_since'], 5);
+    expect(cloud.calls.lastWhere((c) => c.$1 == 'grid_read').$2['p_since'], 5);
     expect(find.text('Brian Renamed'), findsOneWidget);
     expect(countText(tester), '39 records');
 
@@ -780,6 +812,22 @@ void main() {
         await tester.ensureVisible(find.byKey(ValueKey(open)));
         await tester.pumpAndSettle();
         await tap(tester, open);
+        // As full as each gets: two filters, and a column with its order.
+        if (open == 'grid-filter') {
+          await tester.ensureVisible(
+            find.byKey(const ValueKey('grid-filter-add')),
+          );
+          await tester.pumpAndSettle();
+          await tap(tester, 'grid-filter-add');
+          expect(find.byKey(const ValueKey('grid-filter-any')), findsOneWidget);
+        }
+        if (open == 'grid-sort') {
+          await tap(tester, 'grid-sort-field-0');
+          await tester.tap(find.text('Student name').last);
+          await tester.pumpAndSettle();
+          expect(find.byKey(const ValueKey('grid-sort-up-0')), findsOneWidget);
+        }
+        expect(tester.takeException(), isNull, reason: open);
         await tester.tap(find.text(close).last);
         await tester.pumpAndSettle();
       }

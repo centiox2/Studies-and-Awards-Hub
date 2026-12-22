@@ -132,27 +132,41 @@ class _ImportDialogState extends ConsumerState<_ImportDialog> {
             style: theme.textTheme.bodyMedium,
           ),
           const SizedBox(height: 14),
-          ListRows(
-            rows: [
+          for (final (i, (label, value)) in [
+            (
+              'Last copied',
+              s.copiedAt == null ? 'Not yet' : gridWhen(s.copiedAt!),
+            ),
+            if (s.records != null)
+              ('Records compared', number.format(s.records)),
+            if (s.cells != null) ('Cells compared', number.format(s.cells)),
+            if (s.differences != null)
               (
-                'Last copied',
-                null,
-                s.copiedAt == null ? 'Not yet' : gridWhen(s.copiedAt!),
-                null,
+                'Differences',
+                different == 0 ? 'None' : number.format(different),
               ),
-              if (s.records != null)
-                ('Records compared', null, number.format(s.records), null),
-              if (s.cells != null)
-                ('Cells compared', null, number.format(s.cells), null),
-              if (s.differences != null)
-                (
-                  'Differences',
-                  null,
-                  different == 0 ? 'None' : number.format(different),
-                  null,
-                ),
-            ],
-          ),
+          ].indexed)
+            Container(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              decoration: BoxDecoration(
+                border: i == 0
+                    ? null
+                    : Border(top: BorderSide(color: c.borderSubtle)),
+              ),
+              // Large text on a small phone: the value under its label.
+              child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                spacing: 8,
+                children: [
+                  Text(label, style: theme.textTheme.bodyMedium),
+                  Text(
+                    value,
+                    style: Dt.tab(theme.textTheme.bodyMedium!)
+                        .copyWith(fontWeight: FontWeight.w600),
+                  ),
+                ],
+              ),
+            ),
           const SizedBox(height: 14),
           Row(
             children: [

@@ -310,13 +310,16 @@ class _FilterDialogState extends State<_FilterDialog> {
               if (_drafts.length > 1) ...[
                 Align(
                   alignment: Alignment.centerLeft,
-                  child: SoftSegments<bool>(
-                    selected: _any,
-                    options: const [
-                      (false, 'Match all', ValueKey('grid-filter-all')),
-                      (true, 'Match any', ValueKey('grid-filter-any')),
-                    ],
-                    onChanged: (v) => setState(() => _any = v),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: SoftSegments<bool>(
+                      selected: _any,
+                      options: const [
+                        (false, 'Match all', ValueKey('grid-filter-all')),
+                        (true, 'Match any', ValueKey('grid-filter-any')),
+                      ],
+                      onChanged: (v) => setState(() => _any = v),
+                    ),
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -527,14 +530,19 @@ class _SortDialogState extends State<_SortDialog> {
       final ways = f == null ? null : _ways(f);
       final way = ways == null
           ? null
-          : SoftSegments<bool>(
-              selected: s!.descending,
-              options: [
-                (false, ways.$1, ValueKey('grid-sort-up-$i')),
-                (true, ways.$2, ValueKey('grid-sort-down-$i')),
-              ],
-              onChanged: (v) =>
-                  setState(() => _sorts[i] = GridSort(s.field, descending: v)),
+          : FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: SoftSegments<bool>(
+                selected: s!.descending,
+                options: [
+                  (false, ways.$1, ValueKey('grid-sort-up-$i')),
+                  (true, ways.$2, ValueKey('grid-sort-down-$i')),
+                ],
+                onChanged: (v) => setState(
+                  () => _sorts[i] = GridSort(s.field, descending: v),
+                ),
+              ),
             );
       return Padding(
         // The next line's select starts afresh when one is taken out.
@@ -552,16 +560,7 @@ class _SortDialogState extends State<_SortDialog> {
                 children: [
                   Expanded(child: column),
                   const SizedBox(width: 10),
-                  SizedBox(
-                    width: 230,
-                    child: way == null
-                        ? null
-                        : FittedBox(
-                            fit: BoxFit.scaleDown,
-                            alignment: Alignment.centerLeft,
-                            child: way,
-                          ),
-                  ),
+                  SizedBox(width: 230, child: way),
                 ],
               ),
       );
