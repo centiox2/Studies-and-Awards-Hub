@@ -7,7 +7,7 @@ import 'package:flutter/foundation.dart'
 /// pubspec.yaml (a test checks), so Settings, the "What's new" window and
 /// the installers all say the same.
 abstract final class AppInfo {
-  static const version = '3.25.0';
+  static const version = '3.26.0';
 
   /// Show "What's new" after an update (the real app only; tests leave it
   /// off so it never covers the screen under test).
@@ -39,6 +39,12 @@ abstract final class AppInfo {
 
   /// Newest first.
   static const releases = <Release>[
+    Release('3.26.0', 'December 2026', [
+      'Tables: a new page that shows Airtable tables inside the app, for admins and whoever is given a table. Applications comes first. It is view only for now: keep making changes in Airtable, and they are copied over every night.',
+      'Search, filter, sort and group a table, choose its columns, and save it as a view for yourself or for everyone. Open a record for all its details and history.',
+      'Copy the records you see, or download them as Excel (for those who may export).',
+      'Admins can see how the nightly copy from Airtable is doing, and ask for it again at any time.',
+    ]),
     Release('3.25.0', 'December 2026', [
       'Task templates: start a task from a saved template. Keep your own, or share them with the team.',
       'Tasks has a Month view: a calendar of the month, and tap a day to see its tasks.',
