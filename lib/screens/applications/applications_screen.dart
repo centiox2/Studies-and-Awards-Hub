@@ -17,6 +17,12 @@ import '../../widgets/copy_link_button.dart';
 import '../../widgets/detail_pane.dart';
 import '../../services/table_export.dart';
 import '../../services/airtable_sync_service.dart';
+import '../../services/favourites_service.dart';
+import '../../services/table_copy.dart';
+import '../../widgets/bulk_progress.dart';
+import '../../widgets/star_button.dart';
+import '../../widgets/table_columns.dart';
+import '../daily_reports/bulk_bar.dart' show BulkAction, BulkBar;
 import '../../services/file_delivery.dart';
 import '../../services/photo_text.dart' show photoDropSupported;
 import '../../services/print_views.dart';
@@ -55,6 +61,28 @@ class _ApplicationsScreenState extends ConsumerState<ApplicationsScreen> {
   String? _rto;
   bool _inProgressOnly = false;
   bool _offerOverdueOnly = false;
+
+  /// Only the starred applications.
+  bool _starredOnly = false;
+
+  /// Starred applications first (on unless turned off; on this device).
+  late bool _starredFirstSaved =
+      ref.read(uiPrefProvider).get('applications.starredFirst') != 'off';
+  bool get _starredFirst => _starredFirstSaved;
+  set _starredFirst(bool v) {
+    _starredFirstSaved = v;
+    ref.read(uiPrefProvider).set('applications.starredFirst', v ? 'on' : 'off');
+  }
+
+  /// Applications chosen in the table (by key; null: not choosing).
+  Set<String>? _chosen;
+  bool _bulkBusy = false;
+
+  /// The table, to ask for its rows in the order shown.
+  final _tableOrder = TableOrder<Application>();
+
+  /// Where Columns keeps the table's layout.
+  static const _columnsKey = 'applications';
   // Remembered on this device (Settings-free): the page reopens as left.
   late _AppSort _sortSaved = ref
       .read(uiPrefProvider)
@@ -86,6 +114,8 @@ class _ApplicationsScreenState extends ConsumerState<ApplicationsScreen> {
       : _viewSaved;
   set _view(_View v) {
     _viewSaved = v;
+    // Choosing is the table's: leaving it stops.
+    _chosen = null;
     ref.read(uiPrefProvider).set('applications.view', v.name);
   }
 
@@ -504,45 +534,89 @@ class _ApplicationsScreenState extends ConsumerState<ApplicationsScreen> {
     final phone = viewport.maxWidth < 600;
     final pad = clarityHPad(context);
     if (apps.isNotEmpty && _view == _View.table) {
+      final shown = _filter(apps);
+      final layout = ref.watch(columnLayoutProvider(_columnsKey));
+      final stars = ref.watch(favouritesAvailableProvider);
+      final chosen = _chosen;
       final table = ApplicationsTable(
-        apps: _filter(apps),
+        order: _tableOrder,
+        apps: shown,
         total: apps.length,
         onOpen: (a) => showApplicationDetails(context, ref, a),
+        layout: layout,
+        stars: stars,
+        starred: ref.watch(favouriteRefsProvider(FavouriteKind.application)),
+        starredFirst: _starredFirst,
+        chosen: chosen,
+        onChoose: (a) => setState(() {
+          final c = _chosen!;
+          c.contains(a.key) ? c.remove(a.key) : c.add(a.key);
+        }),
+        tools: [
+          ColumnsButton(
+            key: const ValueKey('applications-columns'),
+            changed: !layout.isStandard,
+            onPressed: _chooseColumns,
+          ),
+          if (chosen == null && shown.isNotEmpty)
+            OutlinedButton.icon(
+              key: const ValueKey('applications-select-mode'),
+              onPressed: () => setState(() => _chosen = {}),
+              icon: const Icon(Icons.checklist_rtl, size: 16),
+              label: const Text('Select'),
+            ),
+        ],
       );
-      // The same filters as the list's, above the table.
-      final filters = _filterBar(context, apps, phone, table: true);
+      // The same filters as the list's, above the table; the bar for the
+      // chosen ones over them while choosing.
+      final filters = Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (chosen != null) ...[
+            _bulkBar(shown, chosen),
+            const SizedBox(height: 10),
+          ],
+          _filterBar(context, apps, phone, table: true),
+        ],
+      );
       // Let the controls scroll when the keyboard, a short window, a
       // phone (the filters take room) or larger text leaves too little
       // room for the table.
       final textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
       if (phone || viewport.maxHeight < 640 * textScale) {
-        return ListView(
-          padding: EdgeInsets.fromLTRB(pad, 16, pad, 28),
-          children: [
-            _header(context, imports, phone),
-            const SizedBox(height: 14),
-            filters,
-            const SizedBox(height: 10),
-            SizedBox(height: 420, child: table),
-          ],
+        return CopyRowsShortcut(
+          onCopy: () => _copyChosen(shown),
+          child: ListView(
+            padding: EdgeInsets.fromLTRB(pad, 16, pad, 28),
+            children: [
+              _header(context, imports, phone),
+              const SizedBox(height: 14),
+              filters,
+              const SizedBox(height: 10),
+              SizedBox(height: 420, child: table),
+            ],
+          ),
         );
       }
       // The table scrolls by itself, both ways. Same width and place as
       // the other views, so the tabs don't jump when switching.
-      return Padding(
-        padding: EdgeInsets.fromLTRB(pad, 16, pad, 12),
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: Dt.contentMaxWidth),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _header(context, imports, phone),
-                const SizedBox(height: 14),
-                filters,
-                const SizedBox(height: 10),
-                Expanded(child: table),
-              ],
+      return CopyRowsShortcut(
+        onCopy: () => _copyChosen(shown),
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(pad, 16, pad, 12),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: Dt.contentMaxWidth),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _header(context, imports, phone),
+                  const SizedBox(height: 14),
+                  filters,
+                  const SizedBox(height: 10),
+                  Expanded(child: table),
+                ],
+              ),
             ),
           ),
         ),
@@ -931,9 +1005,173 @@ class _ApplicationsScreenState extends ConsumerState<ApplicationsScreen> {
     );
   }
 
+  // ---- Choosing many (the table) --------------------------------------------
+
+  static String _many(int n) => '$n ${n == 1 ? 'application' : 'applications'}';
+
+  /// [shown] in the order the table shows them.
+  List<Application> _inOrder(List<Application> shown) {
+    final table = _tableOrder();
+    if (table != null && table.length == shown.length) return table;
+    return applicationsAirtableOrder(shown);
+  }
+
+  List<Application> _chosenOf(List<Application> shown, Set<String> chosen) => [
+    for (final a in _inOrder(shown))
+      if (chosen.contains(a.key)) a,
+  ];
+
+  /// What Ctrl+C copies now (null: nothing chosen).
+  VoidCallback? _copyChosen(List<Application> shown) {
+    final chosen = _chosen;
+    if (chosen == null || chosen.isEmpty) return null;
+    return () => _copy(_chosenOf(shown, chosen));
+  }
+
+  /// The bar over the table while choosing applications. Applications are
+  /// read from Airtable (changed there), so they're starred, copied or
+  /// downloaded here, not changed.
+  Widget _bulkBar(List<Application> shown, Set<String> chosenKeys) {
+    final chosen = _chosenOf(shown, chosenKeys);
+    final stars = ref.watch(favouritesAvailableProvider);
+    final starred = ref.watch(favouriteRefsProvider(FavouriteKind.application));
+    final allStarred =
+        chosen.isNotEmpty && chosen.every((a) => starred.contains(a.key));
+    return BulkBar(
+      key: const ValueKey('applications-bulk'),
+      count: chosen.length,
+      busy: _bulkBusy,
+      onDone: () => setState(() => _chosen = null),
+      onAll: () => setState(() => _chosen = {for (final a in shown) a.key}),
+      actions: [
+        if (stars)
+          BulkAction(
+            id: 'star',
+            icon: allStarred ? Icons.star : Icons.star_border,
+            label: allStarred ? 'Unstar' : 'Star',
+            hint: 'Choose applications first',
+            onPressed: chosen.isEmpty
+                ? null
+                : () => _bulkStar(chosen, !allStarred),
+          ),
+        BulkAction(
+          id: 'copy',
+          icon: Icons.copy_all_outlined,
+          label: 'Copy',
+          hint: 'Choose applications first',
+          onPressed: chosen.isEmpty ? null : () => _copy(chosen),
+        ),
+        BulkAction(
+          id: 'excel',
+          icon: Icons.download_outlined,
+          label: 'Download Excel',
+          hint: 'Choose applications first',
+          onPressed: chosen.isEmpty ? null : () => _downloadChosen(chosen),
+        ),
+      ],
+    );
+  }
+
+  /// [chosen] on the clipboard as a table, the columns as the table shows
+  /// them.
+  Future<void> _copy(List<Application> chosen) async {
+    if (chosen.isEmpty) return;
+    final messenger = ScaffoldMessenger.of(context);
+    final t = applicationsTableCopy(
+      chosen,
+      layout: ref.read(columnLayoutProvider(_columnsKey)),
+    );
+    await copyTable(t.headers, t.rows);
+    // Said at once, not after notices still showing.
+    messenger.hideCurrentSnackBar();
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(copiedRows(chosen.length)),
+        duration: const Duration(seconds: 2),
+      ),
+    );
+  }
+
+  /// Stars (or unstars) every one of [chosen].
+  Future<void> _bulkStar(List<Application> chosen, bool on) async {
+    final favs = ref.read(favouritesProvider.notifier);
+    final todo = [
+      for (final a in chosen)
+        if (favs.isStarred(FavouriteKind.application, a.key) != on) a,
+    ];
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _bulkBusy = true);
+    final outcome = await runBulk<Application>(
+      todo,
+      apply: (a) => favs.set(FavouriteKind.application, a.key, on),
+      describe: describeFavouriteError,
+    );
+    if (!mounted) return;
+    setState(() => _bulkBusy = false);
+    if (outcome.failed.isEmpty) {
+      messenger.hideCurrentSnackBar();
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            '${on ? 'Starred' : 'Unstarred'} ${_many(todo.length)}',
+          ),
+        ),
+      );
+    } else {
+      await showBulkProblems(context, outcome, (a) => a.student);
+    }
+  }
+
+  /// Show, hide and reorder the table's columns.
+  Future<void> _chooseColumns() async {
+    final next = await showColumnChooser(
+      context,
+      title: 'Table columns',
+      columns: applicationsTableColumns(),
+      pinned: applicationsNameColumn,
+      layout: ref.read(columnLayoutProvider(_columnsKey)),
+    );
+    if (next != null) {
+      ref.read(columnLayoutProvider(_columnsKey).notifier).set(next);
+    }
+  }
+
+  /// Starred only, and starred first.
+  List<Widget> _starChips(List<Application> apps) {
+    if (!ref.watch(favouritesAvailableProvider)) return const [];
+    final starred = ref.watch(favouriteRefsProvider(FavouriteKind.application));
+    final count = apps.where((a) => starred.contains(a.key)).length;
+    final c = context.clarity;
+    return [
+      FilterChip(
+        key: const ValueKey('applications-starred'),
+        avatar: Icon(
+          _starredOnly ? Icons.star : Icons.star_border,
+          size: 16,
+          color: c.warningFg,
+        ),
+        label: Text('Starred ($count)'),
+        tooltip: 'Only the applications you starred',
+        selected: _starredOnly,
+        onSelected: (v) => setState(() => _starredOnly = v),
+      ),
+      if (count > 0 && !_starredOnly)
+        FilterChip(
+          key: const ValueKey('applications-starred-first'),
+          label: const Text('Starred first'),
+          tooltip: 'Show your starred applications at the top',
+          selected: _starredFirst,
+          onSelected: (v) => setState(() => _starredFirst = v),
+        ),
+    ];
+  }
+
   // ---- Filters (the list and the table share them) -------------------------
 
-  bool get _isFiltered =>
+  bool get _isFiltered => _savable || _starredOnly;
+
+  /// Filters that can be saved by name (Starred is the person's own).
+  bool get _savable =>
       _status != null ||
       _country != null ||
       _assignee != null ||
@@ -987,20 +1225,37 @@ class _ApplicationsScreenState extends ConsumerState<ApplicationsScreen> {
     if (_rto != null) 'School: $_rto',
     if (_inProgressOnly) 'In progress only',
     if (_offerOverdueOnly) 'Offer overdue only',
+    if (_starredOnly) 'Starred only',
     if (_search.text.trim().isNotEmpty) 'Search: ${_search.text.trim()}',
   ];
 
   /// The applications on screen (with the filters applied), as Excel.
-  Future<void> _download(List<Application> apps) async {
+  Future<void> _download(List<Application> apps) {
     final shown = _ordered(_filter(apps));
+    return _excel(
+      shown,
+      title: _isFiltered
+          ? 'Applications · ${shown.length} of ${apps.length}'
+          : 'Applications · all ${apps.length}',
+      filters: _filterWords,
+    );
+  }
+
+  /// The applications chosen in the table, as Excel.
+  Future<void> _downloadChosen(List<Application> chosen) =>
+      _excel(chosen, title: 'Applications · ${_many(chosen.length)} chosen');
+
+  Future<void> _excel(
+    List<Application> shown, {
+    required String title,
+    List<String> filters = const [],
+  }) async {
     final now = DateTime.now();
     await saveTableAsExcel(
       context,
       ExportTable(
-        title: _isFiltered
-            ? 'Applications · ${shown.length} of ${apps.length}'
-            : 'Applications · all ${apps.length}',
-        filters: _filterWords,
+        title: title,
+        filters: filters,
         sheet: 'Applications',
         headers: const [
           'Student',
@@ -1043,9 +1298,13 @@ class _ApplicationsScreenState extends ConsumerState<ApplicationsScreen> {
   List<Application> _filter(List<Application> apps) {
     final q = TextSearch(_search.text);
     final now = DateTime.now();
+    final starred = _starredOnly
+        ? ref.read(favouriteRefsProvider(FavouriteKind.application))
+        : const <String>{};
     return [
       for (final a in apps)
-        if ((_status == null ||
+        if ((!_starredOnly || starred.contains(a.key)) &&
+            (_status == null ||
                 (a.status.isEmpty ? 'No status' : a.status) == _status) &&
             (_country == null || a.country == _country) &&
             (_assignee == null ||
@@ -1091,7 +1350,7 @@ class _ApplicationsScreenState extends ConsumerState<ApplicationsScreen> {
 
   void _clearFilters() => setState(() {
     _status = _country = _assignee = _rto = null;
-    _inProgressOnly = _offerOverdueOnly = false;
+    _inProgressOnly = _offerOverdueOnly = _starredOnly = false;
     _search.clear();
   });
 
@@ -1251,6 +1510,7 @@ class _ApplicationsScreenState extends ConsumerState<ApplicationsScreen> {
           selected: _offerOverdueOnly,
           onSelected: (v) => setState(() => _offerOverdueOnly = v),
         ),
+        ..._starChips(apps),
       ],
     );
 
@@ -1310,7 +1570,7 @@ class _ApplicationsScreenState extends ConsumerState<ApplicationsScreen> {
               setState(() {});
             },
           ),
-        if (_isFiltered && !saved.any((f) => f.sameAs(current)))
+        if (_savable && !saved.any((f) => f.sameAs(current)))
           TextButton.icon(
             key: const ValueKey('applications-save-filter'),
             onPressed: _saveCurrent,
@@ -1368,7 +1628,20 @@ class _ApplicationsScreenState extends ConsumerState<ApplicationsScreen> {
                 .compareTo(ApplicationRepository.statusRank(b)),
       );
     // Any sort but "Stage" shows one flat list (each row with its status).
-    final flat = _ordered(shown);
+    final starred = ref.watch(favouriteRefsProvider(FavouriteKind.application));
+    final star = _starredFirst ? starred : const <String>{};
+    final stars = ref.watch(favouritesAvailableProvider);
+    final flat = starredFirst(_ordered(shown), star, (a) => a.key);
+    for (final k in groups.keys) {
+      groups[k] = starredFirst(groups[k]!, star, (a) => a.key);
+    }
+    Widget? starOf(Application a) => stars
+        ? StarButton(
+            kind: FavouriteKind.application,
+            id: a.key,
+            what: a.student,
+          )
+        : null;
 
     final filtered = _isFiltered;
     return [
@@ -1408,6 +1681,7 @@ class _ApplicationsScreenState extends ConsumerState<ApplicationsScreen> {
             showStatus: true,
             first: i == 0,
             last: i == flat.length - 1,
+            star: starOf(a),
             onTap: () => showApplicationDetails(context, ref, a),
           ),
       ] else
@@ -1431,6 +1705,7 @@ class _ApplicationsScreenState extends ConsumerState<ApplicationsScreen> {
               phone: phone,
               first: i == 0,
               last: i == groups[s]!.length - 1,
+              star: starOf(a),
               onTap: () => showApplicationDetails(context, ref, a),
             ),
         ],
@@ -1460,7 +1735,11 @@ class ApplicationRow extends StatelessWidget {
     this.showStatus = false,
     this.first = true,
     this.last = true,
+    this.star,
   });
+
+  /// The star that keeps it first (null: none).
+  final Widget? star;
 
   final Application app;
   final bool phone;
@@ -1542,6 +1821,10 @@ class ApplicationRow extends StatelessWidget {
                               color: muted,
                             ),
                           ),
+                        if (star != null) ...[
+                          const SizedBox(width: 4),
+                          SizedBox(height: 22, child: star),
+                        ],
                       ],
                     ),
                     const SizedBox(height: 4),
@@ -1570,6 +1853,10 @@ class ApplicationRow extends StatelessWidget {
                     ),
                     const SizedBox(width: 12),
                     Expanded(child: note ?? const SizedBox()),
+                    if (star != null) ...[
+                      const SizedBox(width: 8),
+                      SizedBox(height: 22, child: star),
+                    ],
                   ],
                 ),
         ),
@@ -1768,6 +2055,13 @@ Future<void> showApplicationDetails(
         title: Row(
           children: [
             Expanded(child: Text(a.student)),
+            StarButton(
+              kind: FavouriteKind.application,
+              id: a.key,
+              what: a.student,
+              size: 20,
+              compact: false,
+            ),
             CopyLinkButton(
               AppLink(LinkKind.client, a.key),
               what: 'this application',

@@ -13,6 +13,11 @@ import '../../services/app_links.dart';
 import '../../widgets/copy_link_button.dart';
 import '../../widgets/detail_pane.dart';
 import '../../services/edit_queue.dart';
+import '../../services/favourites_service.dart';
+import '../../services/table_copy.dart';
+import '../../widgets/bulk_progress.dart';
+import '../../widgets/star_button.dart';
+import '../../widgets/table_columns.dart';
 import '../../services/students_service.dart';
 import '../../widgets/queued_edits.dart';
 import '../../state/app_state.dart';
@@ -206,6 +211,18 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
 
   /// Students marked "No further tracking needed" show only when asked.
   bool _finished = false;
+
+  /// Only the starred students.
+  bool _starredOnly = false;
+
+  /// Starred students first (on unless turned off; on this device).
+  late bool _starredFirstSaved =
+      ref.read(uiPrefProvider).get('students.starredFirst') != 'off';
+  bool get _starredFirst => _starredFirstSaved;
+  set _starredFirst(bool v) {
+    _starredFirstSaved = v;
+    ref.read(uiPrefProvider).set('students.starredFirst', v ? 'on' : 'off');
+  }
 
   /// Phones: the dropdowns fold away under a Filters button.
   bool _moreFilters = false;
@@ -402,6 +419,7 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
     _finished = false;
     _quiet = false;
     _expiring = false;
+    _starredOnly = false;
   });
 
   bool get _filtered =>
@@ -412,6 +430,7 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
       _status != null ||
       _department != null ||
       _contact != null ||
+      _starredOnly ||
       _finished;
 
   void _showFinished(bool on, StudentsData data) {
@@ -474,14 +493,17 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
           Dt.contentMaxWidth,
           math.max(0.0, viewport.maxWidth - pad * 2),
         );
-        return RefreshIndicator(
-          onRefresh: _load,
-          child: ListView.builder(
-            key: const ValueKey('students-list'),
-            padding: EdgeInsets.fromLTRB(pad, 16, pad, 28),
-            itemCount: items.length,
-            itemBuilder: (context, i) => Center(
-              child: SizedBox(width: width, child: items[i]),
+        return CopyRowsShortcut(
+          onCopy: () => _copyChosen,
+          child: RefreshIndicator(
+            onRefresh: _load,
+            child: ListView.builder(
+              key: const ValueKey('students-list'),
+              padding: EdgeInsets.fromLTRB(pad, 16, pad, 28),
+              itemCount: items.length,
+              itemBuilder: (context, i) => Center(
+                child: SizedBox(width: width, child: items[i]),
+              ),
             ),
           ),
         );
@@ -491,6 +513,7 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
 
   List<Widget> _content(BuildContext context, StudentsData data, bool phone) {
     final tab = _tabSaved ?? (data.mine.isEmpty ? _Tab.all : _Tab.mine);
+    _copyChosen = null;
     final header = _header(context, data, tab, phone);
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
@@ -568,9 +591,11 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
         .split(RegExp(r'\s+'))
         .where((t) => t.isNotEmpty)
         .toList();
+    final starred = ref.watch(favouriteRefsProvider(FavouriteKind.client));
     final pool = [
       for (final s in scope)
         if (s.finished == _finished &&
+            (!_starredOnly || starred.contains(s.id)) &&
             (_department == null || s.department == _department) &&
             (_contact == null || s.contactName.toLowerCase() == _contact) &&
             terms.every(s.searchText.contains))
@@ -647,47 +672,28 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
     ];
 
     final choosing = _chosen;
+    if (choosing != null &&
+        choosing.isNotEmpty &&
+        ref.watch(mayDoProvider(ActionRight.exportStudents))) {
+      _copyChosen = () {
+        final ordered = _inOrder(
+          data,
+          shown,
+          ref.read(favouriteRefsProvider(FavouriteKind.client)),
+        );
+        _copy(data, tab, shown, [
+          for (final s in ordered)
+            if (choosing.contains(s.id)) s,
+        ]);
+      };
+    }
     return [
       header,
       const SizedBox(height: 14),
       if (choosing != null) ...[
         AnimatedSwitcher(
           duration: Motion.fast,
-          child: BulkBar(
-            key: const ValueKey('students-bulk'),
-            count: choosing.length,
-            busy: _bulkBusy,
-            onDone: () => setState(() => _chosen = null),
-            onAll: () => setState(
-              () => _chosen = {for (final s in shown.take(100)) s.id},
-            ),
-            actions: [
-              if (ref.watch(mayDoProvider(ActionRight.editStudents)))
-                BulkAction(
-                  id: 'contact',
-                  icon: Icons.person_outline,
-                  label: 'Change contact person…',
-                  hint: choosing.length > 100
-                      ? 'Up to 100 at a time'
-                      : 'Choose students first',
-                  onPressed: choosing.isEmpty || choosing.length > 100
-                      ? null
-                      : () => _reassign(data, choosing),
-                ),
-              if (ref.watch(mayDoProvider(ActionRight.exportStudents)))
-                BulkAction(
-                  id: 'excel',
-                  icon: Icons.download_outlined,
-                  label: 'Download Excel',
-                  onPressed: choosing.isEmpty
-                      ? null
-                      : () => _download(data, tab, [
-                          for (final s in shown)
-                            if (choosing.contains(s.id)) s,
-                        ]),
-                ),
-            ],
-          ),
+          child: _bulkBar(data, tab, shown, choosing),
         ),
         const SizedBox(height: 12),
       ],
@@ -956,19 +962,19 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
             onOpen: (s) => showStudentDetails(context, s, data),
           ),
         ),
-      if (data.manages &&
-          shown.isNotEmpty &&
+      // Choosing many: to change them (their own students, or anyone's
+      // for those who see every student), star, copy or download them.
+      if (shown.isNotEmpty &&
           _chosen == null &&
-          (ref.watch(mayDoProvider(ActionRight.editStudents)) ||
-              ref.watch(mayDoProvider(ActionRight.exportStudents))))
+          ((ref.watch(mayDoProvider(ActionRight.editStudents)) &&
+                  (data.manages || shown.any((s) => s.full))) ||
+              ref.watch(mayDoProvider(ActionRight.exportStudents)) ||
+              ref.watch(favouritesAvailableProvider)))
         (
           key: const ValueKey('students-select-mode'),
           icon: Icons.checklist_rtl,
           label: 'Select',
-          onTap: () => setState(() {
-            _chosen = {};
-            _view = _View.list;
-          }),
+          onTap: () => setState(() => _chosen = {}),
         ),
       if (shown.isNotEmpty &&
           ref.watch(mayDoProvider(ActionRight.exportStudents)))
@@ -979,13 +985,49 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
           onTap: () => _download(data, tab, shown),
         ),
     ];
+    final columnsLayout = ref.watch(columnLayoutProvider(_columnsKey));
     final tools = <Widget>[
+      if (!phone && _view == _View.table && shown.isNotEmpty)
+        ColumnsButton(
+          key: const ValueKey('students-columns'),
+          changed: !columnsLayout.isStandard,
+          onPressed: () => _chooseColumns(data, tab, shown),
+        ),
       for (final a in actions)
         OutlinedButton.icon(
           key: a.key,
           onPressed: a.onTap,
           icon: Icon(a.icon, size: 16),
           label: Text(a.label),
+        ),
+    ];
+    // Stars: only the starred ones, and starred first.
+    final stars = ref.watch(favouritesAvailableProvider);
+    final starredIds = ref.watch(favouriteRefsProvider(FavouriteKind.client));
+    final starredCount = scope
+        .where((s) => s.finished == _finished && starredIds.contains(s.id))
+        .length;
+    final starChips = <Widget>[
+      if (stars)
+        FilterChip(
+          key: const ValueKey('students-starred'),
+          avatar: Icon(
+            _starredOnly ? Icons.star : Icons.star_border,
+            size: 16,
+            color: c.warningFg,
+          ),
+          label: Text('Starred ($starredCount)'),
+          tooltip: 'Only the students you starred',
+          selected: _starredOnly,
+          onSelected: (v) => setState(() => _starredOnly = v),
+        ),
+      if (stars && starredCount > 0 && !_starredOnly)
+        FilterChip(
+          key: const ValueKey('students-starred-first'),
+          label: const Text('Starred first'),
+          tooltip: 'Show your starred students at the top',
+          selected: _starredFirst,
+          onSelected: (v) => setState(() => _starredFirst = v),
         ),
     ];
     final filters = Wrap(
@@ -1100,6 +1142,7 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
             selected: _finished,
             onSelected: (v) => _showFinished(v, data),
           ),
+        ...starChips,
       ],
     );
 
@@ -1274,6 +1317,434 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
     );
   }
 
+  // ---- Choosing many ---------------------------------------------------------
+
+  static String _many(int n) => '$n ${n == 1 ? 'student' : 'students'}';
+
+  /// The bar over the list while choosing students: what may be done with
+  /// them (each as the person's rights allow).
+  Widget _bulkBar(
+    StudentsData data,
+    _Tab tab,
+    List<Student> shown,
+    Set<String> choosing,
+  ) {
+    final edit = ref.watch(mayDoProvider(ActionRight.editStudents));
+    final export = ref.watch(mayDoProvider(ActionRight.exportStudents));
+    final stars = ref.watch(favouritesAvailableProvider);
+    final starred = ref.watch(favouriteRefsProvider(FavouriteKind.client));
+    final ordered = _inOrder(data, shown, starred);
+    final chosen = [
+      for (final s in ordered)
+        if (choosing.contains(s.id)) s,
+    ];
+    // Only their contact person and those who see every student change a
+    // student (the online database checks too).
+    final changeable = chosen.any((s) => s.full);
+    final hint = chosen.isEmpty
+        ? 'Choose students first'
+        : 'You can change only the students you look after';
+    final steps = [
+      for (final c in data.columns)
+        if (c.isDate) c,
+    ];
+    final allStarred =
+        chosen.isNotEmpty && chosen.every((s) => starred.contains(s.id));
+    return BulkBar(
+      key: const ValueKey('students-bulk'),
+      // Those chosen that are still listed: every action works on these.
+      count: chosen.length,
+      busy: _bulkBusy,
+      onDone: () => setState(() => _chosen = null),
+      onAll: () =>
+          setState(() => _chosen = {for (final s in ordered.take(100)) s.id}),
+      actions: [
+        if (edit &&
+            (data.columnByName[Student.statusColumn]?.choices.isNotEmpty ??
+                false))
+          BulkAction(
+            id: 'status',
+            icon: Icons.label_outline,
+            label: 'Status…',
+            hint: hint,
+            onPressed: changeable ? () => _bulkStatus(data, chosen) : null,
+          ),
+        if (edit && steps.isNotEmpty)
+          BulkAction(
+            id: 'step',
+            icon: Icons.flag_outlined,
+            label: 'Step date…',
+            hint: hint,
+            onPressed: changeable ? () => _bulkStep(data, chosen, steps) : null,
+          ),
+        if (edit && data.manages)
+          BulkAction(
+            id: 'contact',
+            icon: Icons.person_outline,
+            label: 'Contact person…',
+            hint: chosen.length > 100
+                ? 'Up to 100 at a time'
+                : 'Choose students first',
+            onPressed: chosen.isEmpty || chosen.length > 100
+                ? null
+                : () => _reassign(data, {for (final s in chosen) s.id}),
+          ),
+        if (stars)
+          BulkAction(
+            id: 'star',
+            icon: allStarred ? Icons.star : Icons.star_border,
+            label: allStarred ? 'Unstar' : 'Star',
+            hint: 'Choose students first',
+            onPressed: chosen.isEmpty
+                ? null
+                : () => _bulkStar(chosen, !allStarred),
+          ),
+        if (export)
+          BulkAction(
+            id: 'copy',
+            icon: Icons.copy_all_outlined,
+            label: 'Copy',
+            hint: 'Choose students first',
+            onPressed: chosen.isEmpty
+                ? null
+                : () => _copy(data, tab, shown, chosen),
+          ),
+        if (export)
+          BulkAction(
+            id: 'excel',
+            icon: Icons.download_outlined,
+            label: 'Download Excel',
+            onPressed: chosen.isEmpty
+                ? null
+                : () => _download(data, tab, chosen),
+          ),
+      ],
+    );
+  }
+
+  /// Ctrl+C while choosing: what copies the chosen students now (null:
+  /// nothing to copy, or not allowed). Set as the page is built.
+  VoidCallback? _copyChosen;
+
+  /// [chosen] on the clipboard as a table: the columns the table shows,
+  /// in its order, so it pastes into Excel or Google Sheets.
+  Future<void> _copy(
+    StudentsData data,
+    _Tab tab,
+    List<Student> shown,
+    List<Student> chosen,
+  ) async {
+    if (chosen.isEmpty) return;
+    final messenger = ScaffoldMessenger.of(context);
+    final t = studentsTableCopy(
+      data,
+      shown: shown,
+      chosen: chosen,
+      showContact: tab == _Tab.all,
+      layout: ref.read(columnLayoutProvider(_columnsKey)),
+    );
+    await copyTable(t.headers, t.rows);
+    // Said at once, not after notices still showing.
+    messenger.hideCurrentSnackBar();
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(copiedRows(chosen.length)),
+        duration: const Duration(seconds: 2),
+      ),
+    );
+  }
+
+  /// Stars (or unstars) every one of [chosen].
+  Future<void> _bulkStar(List<Student> chosen, bool on) async {
+    final favs = ref.read(favouritesProvider.notifier);
+    final todo = [
+      for (final s in chosen)
+        if (favs.isStarred(FavouriteKind.client, s.id) != on) s,
+    ];
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _bulkBusy = true);
+    final outcome = await runBulk<Student>(
+      todo,
+      apply: (s) => favs.set(FavouriteKind.client, s.id, on),
+      describe: describeFavouriteError,
+    );
+    if (!mounted) return;
+    setState(() => _bulkBusy = false);
+    if (outcome.failed.isEmpty) {
+      messenger.hideCurrentSnackBar();
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            '${on ? 'Starred' : 'Unstarred'} ${_many(todo.length)}',
+          ),
+        ),
+      );
+    } else {
+      await showBulkProblems(context, outcome, (s) => s.name);
+    }
+  }
+
+  /// A new status for the chosen students the person may change.
+  Future<void> _bulkStatus(StudentsData data, List<Student> chosen) async {
+    final col = data.columnByName[Student.statusColumn];
+    if (col == null) return;
+    final can = [
+      for (final s in chosen)
+        if (s.full) s,
+    ];
+    final v = await pickStudentChoice(
+      context,
+      title: 'Status for ${_many(can.length)}',
+      column: col,
+      current: '',
+      hint: 'Search statuses',
+    );
+    if (v == null || !mounted) return;
+    final todo = [
+      for (final s in can)
+        if (s.status != v) s,
+    ];
+    await _bulkChange(
+      title: 'Change status for ${_many(todo.length)}?',
+      message: '${_many(todo.length)} will have the status “$v” in Airtable.',
+      skipped: chosen.length - can.length,
+      already: can.length - todo.length,
+      action: 'Change status',
+      progress: 'Changing status',
+      items: todo,
+      apply: (q, s) => q.student(
+        s.id,
+        name: s.name,
+        what: 'Status: $v',
+        status: v,
+        remember: false,
+      ),
+      done: (n) => 'Status changed to $v for ${_many(n)} in Airtable',
+    );
+  }
+
+  /// A step's date for the chosen students the person may change.
+  Future<void> _bulkStep(
+    StudentsData data,
+    List<Student> chosen,
+    List<StudentColumn> steps,
+  ) async {
+    final can = [
+      for (final s in chosen)
+        if (s.full) s,
+    ];
+    final step = await showAppDialog<StudentColumn>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        key: const ValueKey('students-bulk-step'),
+        title: Text('Which step, for ${_many(can.length)}?'),
+        children: [
+          for (final c in steps)
+            SimpleDialogOption(
+              key: ValueKey('bulk-step-${c.name}'),
+              onPressed: () => Navigator.pop(context, c),
+              child: Text(c.name),
+            ),
+        ],
+      ),
+    );
+    if (step == null || !mounted) return;
+    final pick = await pickStepDay(context, step: step.name);
+    if (pick is! StepDay || !mounted) return;
+    final day = pick.day;
+    final when = DateFormat('d MMM y').format(day);
+    final todo = [
+      for (final s in can)
+        if (s.date(step.name) != day) s,
+    ];
+    final replaced = todo.where((s) => s.date(step.name) != null).length;
+    await _bulkChange(
+      title: 'Set ${step.name} for ${_many(todo.length)}?',
+      message:
+          '${step.name} will be $when for ${_many(todo.length)} in Airtable.'
+          '${replaced > 0 ? ' $replaced already ${replaced == 1 ? 'has' : 'have'} another date: it’s replaced.' : ''}',
+      skipped: chosen.length - can.length,
+      already: can.length - todo.length,
+      action: 'Set date',
+      progress: 'Setting ${step.name}',
+      items: todo,
+      apply: (q, s) => q.student(
+        s.id,
+        name: s.name,
+        what: '${step.name}: $when',
+        steps: {step.name: day},
+        remember: false,
+      ),
+      done: (n) => '${step.name} set to $when for ${_many(n)}',
+    );
+  }
+
+  /// Asks, then changes [items] one by one through the queue (so changes
+  /// made offline wait on this device), showing how far it got; then says
+  /// how it went (and which didn't work, and why). Those that didn't stay
+  /// chosen, to try again.
+  Future<void> _bulkChange({
+    required String title,
+    required String message,
+    required int skipped,
+    required int already,
+    required String action,
+    required String progress,
+    required List<Student> items,
+    required Future<String?> Function(EditQueueNotifier, Student) apply,
+    required String Function(int) done,
+  }) async {
+    final messenger = ScaffoldMessenger.of(context);
+    if (items.isEmpty) {
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text('Nothing to change: they have it already.'),
+        ),
+      );
+      return;
+    }
+    final note = [
+      if (skipped > 0)
+        '${_many(skipped)} you don’t look after ${skipped == 1 ? 'is' : 'are'} '
+            'left out.',
+      if (already > 0)
+        '${_many(already)} already ${already == 1 ? 'has' : 'have'} it.',
+    ].join(' ');
+    final ok = await confirmBulk(
+      context,
+      title: title,
+      message: message,
+      note: note.isEmpty ? null : note,
+      action: action,
+    );
+    if (!ok || !mounted) return;
+    setState(() => _bulkBusy = true);
+    final queue = ref.read(editQueueProvider.notifier);
+    final outcome = await runBulkWithProgress<Student>(
+      context,
+      title: '$progress…',
+      items: items,
+      apply: (s) => apply(queue, s),
+      describe: describeStudentsError,
+    );
+    if (!mounted) return;
+    setState(() {
+      _bulkBusy = false;
+      _chosen = outcome.failed.isEmpty
+          ? null
+          : {for (final (s, _) in outcome.failed) s.id};
+    });
+    if (outcome.allDone) {
+      messenger.showSnackBar(SnackBar(content: Text(done(outcome.done))));
+    } else {
+      await showBulkProblems(context, outcome, (s) => s.name);
+    }
+    if (outcome.done > 0 && mounted) await _load();
+  }
+
+  /// Where Columns keeps this table's layout.
+  static const _columnsKey = 'students';
+
+  /// Show, hide and reorder the table's columns.
+  Future<void> _chooseColumns(
+    StudentsData data,
+    _Tab tab,
+    List<Student> shown,
+  ) async {
+    final layout = ref.read(columnLayoutProvider(_columnsKey));
+    final next = await showColumnChooser(
+      context,
+      title: 'Table columns',
+      columns: studentsTableColumns(data, shown, showContact: tab == _Tab.all),
+      pinned: studentsNameColumn,
+      layout: layout,
+    );
+    if (next != null) {
+      ref.read(columnLayoutProvider(_columnsKey).notifier).set(next);
+    }
+  }
+
+  /// The table, to ask for its rows in the order shown.
+  final _tableOrder = TableOrder<Student>();
+
+  /// [shown] as listed now: as the table shows them (by the heading
+  /// chosen) when it's there, else [_ordered].
+  List<Student> _inOrder(
+    StudentsData data,
+    List<Student> shown,
+    Set<String> starred,
+  ) {
+    final table = _tableOrder();
+    if (table != null && table.length == shown.length) return table;
+    return _ordered(data, shown, starred);
+  }
+
+  /// [shown] in the page's order: the Sort by choice (by status: the
+  /// groups in order), starred first when asked.
+  List<Student> _ordered(
+    StudentsData data,
+    List<Student> shown,
+    Set<String> starred,
+  ) {
+    final star = _starredFirst ? starred : const <String>{};
+    if (_sort == _Sort.status) {
+      final groups = _byStatus(shown);
+      return [
+        for (final g in groups.values) ...starredFirst(g, star, (s) => s.id),
+      ];
+    }
+    int byDate(DateTime? x, DateTime? y) {
+      if (x == null && y == null) return 0;
+      if (x == null) return 1; // undated last
+      if (y == null) return -1;
+      return y.compareTo(x);
+    }
+
+    final flat = [...shown];
+    switch (_sort) {
+      case _Sort.name:
+        flat.sort(
+          (a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()),
+        );
+      case _Sort.note:
+        flat.sort((a, b) => byDate(a.noteDate, b.noteDate));
+      case _Sort.step:
+        final steps = {
+          for (final s in shown) s.id: latestStudentStep(s, data.columns),
+        };
+        flat.sort((a, b) => byDate(steps[a.id]?.$2, steps[b.id]?.$2));
+      case _Sort.department:
+        flat.sort((a, b) {
+          if (a.department.isEmpty != b.department.isEmpty) {
+            return a.department.isEmpty ? 1 : -1;
+          }
+          return a.department.toLowerCase().compareTo(
+            b.department.toLowerCase(),
+          );
+        });
+      case _Sort.airtable || _Sort.status:
+        break;
+    }
+    return starredFirst(flat, star, (s) => s.id);
+  }
+
+  /// [shown] by status, the groups in their stage's order (biggest first
+  /// within a stage).
+  static Map<String, List<Student>> _byStatus(List<Student> shown) {
+    final groups = <String, List<Student>>{};
+    for (final s in shown) {
+      groups
+          .putIfAbsent(s.status.isEmpty ? _noStatus : s.status, () => [])
+          .add(s);
+    }
+    final order = groups.keys.toList()
+      ..sort((a, b) {
+        final g = StudentStage.of(a).index.compareTo(StudentStage.of(b).index);
+        return g != 0 ? g : groups[b]!.length.compareTo(groups[a]!.length);
+      });
+    return {for (final k in order) k: groups[k]!};
+  }
+
   /// The admin and managers: a new contact person for the chosen students,
   /// written to Airtable.
   Future<void> _reassign(StudentsData data, Set<String> ids) async {
@@ -1352,6 +1823,7 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
     );
     final theme = Theme.of(context);
     final muted = context.clarity.textMuted;
+    final stars = ref.watch(favouritesAvailableProvider);
     final steps = {
       for (final s in shown)
         if (s.full || data.shared.isNotEmpty)
@@ -1376,6 +1848,9 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
       first: first,
       last: last,
       selected: _chosen?.contains(s.id),
+      star: stars && _chosen == null
+          ? StarButton(kind: FavouriteKind.client, id: s.id, what: s.name)
+          : null,
       onTap: _chosen == null
           ? () => showStudentDetails(context, s, data)
           : () => setState(() {
@@ -1384,26 +1859,18 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
             }),
     );
 
-    final table = !phone && _view == _View.table && _chosen == null;
+    final starred = ref.watch(favouriteRefsProvider(FavouriteKind.client));
+    final table = !phone && _view == _View.table;
+    if (table) return _table(data, tab, _ordered(data, shown, starred));
     if (_sort == _Sort.status) {
-      final groups = <String, List<Student>>{};
-      for (final s in shown) {
-        groups
-            .putIfAbsent(s.status.isEmpty ? _noStatus : s.status, () => [])
-            .add(s);
-      }
-      final order = groups.keys.toList()
-        ..sort((a, b) {
-          final g = StudentStage.of(a).index
-              .compareTo(StudentStage.of(b).index);
-          return g != 0 ? g : groups[b]!.length.compareTo(groups[a]!.length);
-        });
-      if (table) {
-        return _table(data, tab, [for (final st in order) ...groups[st]!]);
-      }
+      final star = _starredFirst ? starred : const <String>{};
+      final groups = {
+        for (final e in _byStatus(shown).entries)
+          e.key: starredFirst(e.value, star, (s) => s.id),
+      };
       final statusColors = data.columnByName[Student.statusColumn]?.choices;
       return [
-        for (final st in order) ...[
+        for (final st in groups.keys) ...[
           Padding(
             padding: const EdgeInsets.fromLTRB(4, 14, 4, 6),
             child: Row(
@@ -1430,36 +1897,7 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
       ];
     }
 
-    int byDate(DateTime? x, DateTime? y) {
-      if (x == null && y == null) return 0;
-      if (x == null) return 1; // undated last
-      if (y == null) return -1;
-      return y.compareTo(x);
-    }
-
-    final flat = [...shown];
-    switch (_sort) {
-      case _Sort.name:
-        flat.sort(
-          (a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()),
-        );
-      case _Sort.note:
-        flat.sort((a, b) => byDate(a.noteDate, b.noteDate));
-      case _Sort.step:
-        flat.sort((a, b) => byDate(steps[a.id]?.$2, steps[b.id]?.$2));
-      case _Sort.department:
-        flat.sort((a, b) {
-          if (a.department.isEmpty != b.department.isEmpty) {
-            return a.department.isEmpty ? 1 : -1;
-          }
-          return a.department.toLowerCase().compareTo(
-            b.department.toLowerCase(),
-          );
-        });
-      case _Sort.airtable || _Sort.status:
-        break;
-    }
-    if (table) return _table(data, tab, flat);
+    final flat = _ordered(data, shown, starred);
     return [
       const SizedBox(height: 10),
       for (final (i, s) in flat.indexed)
@@ -1467,7 +1905,6 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
     ];
   }
 
-  /// The table: as tall as the page allows, scrolling by itself.
   /// The table: as tall as its rows, up to the page's height (then it
   /// scrolls by itself).
   List<Widget> _table(StudentsData data, _Tab tab, List<Student> ordered) => [
@@ -1478,10 +1915,21 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
         StudentsTable.heightFor(context, ordered.length),
       ),
       child: StudentsTable(
+        order: _tableOrder,
         students: ordered,
         data: data,
         showContact: tab == _Tab.all,
         onOpen: (s) => showStudentDetails(context, s, data),
+        layout: ref.watch(columnLayoutProvider(_columnsKey)),
+        chosen: _chosen,
+        onChoose: (s) => setState(() {
+          final c = _chosen!;
+          c.contains(s.id) ? c.remove(s.id) : c.add(s.id);
+        }),
+        stars: ref.watch(favouritesAvailableProvider),
+        starred: ref.watch(favouriteRefsProvider(FavouriteKind.client)),
+        // Already in the page's order (starred first when asked).
+        starredFirst: _starredFirst,
       ),
     ),
   ];
@@ -1692,7 +2140,11 @@ class _StudentRow extends StatelessWidget {
     required this.last,
     required this.onTap,
     this.selected,
+    this.star,
   });
+
+  /// The star that keeps them first (null: none, as while choosing).
+  final Widget? star;
 
   /// Their soonest document expiring (within 30 days, or lately expired).
   final StudentDocument? expiry;
@@ -1788,10 +2240,17 @@ class _StudentRow extends StatelessWidget {
                 ? Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        s.name,
-                        style: theme.textTheme.titleSmall,
-                        overflow: TextOverflow.ellipsis,
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              s.name,
+                              style: theme.textTheme.titleSmall,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          if (star != null) SizedBox(height: 22, child: star),
+                        ],
                       ),
                       if (tags.children.isNotEmpty) ...[
                         const SizedBox(height: 4),
@@ -1843,6 +2302,10 @@ class _StudentRow extends StatelessWidget {
                       ),
                       const SizedBox(width: 12),
                       Expanded(child: note ?? const SizedBox()),
+                      if (star != null) ...[
+                        const SizedBox(width: 8),
+                        SizedBox(height: 22, child: star),
+                      ],
                     ],
                   ),
           ),
@@ -2380,6 +2843,13 @@ class _StudentDialogState extends ConsumerState<_StudentDialog> {
       title: Row(
         children: [
           Expanded(child: Text(s.name)),
+          StarButton(
+            kind: FavouriteKind.client,
+            id: s.id,
+            what: s.name,
+            size: 20,
+            compact: false,
+          ),
           CopyLinkButton(AppLink(LinkKind.student, s.id), what: 'this student'),
         ],
       ),

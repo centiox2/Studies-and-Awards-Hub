@@ -408,9 +408,16 @@ void main() {
       expect(find.byKey(const ValueKey('students-bulk')), findsNothing);
     });
 
-    testWidgets('not for those who don\'t manage', (tester) async {
+    testWidgets('those who don\'t manage choose too, but don\'t give '
+        'students to others', (tester) async {
       await pump(tester, _Calls());
-      expect(find.byKey(const ValueKey('students-select-mode')), findsNothing);
+      // (3.25: choosing also copies, stars and changes their own
+      // students' status.)
+      await tester.tap(find.byKey(const ValueKey('students-select-mode')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('students-bulk')), findsOneWidget);
+      expect(find.byKey(const ValueKey('bulk-contact')), findsNothing);
+      expect(find.byKey(const ValueKey('bulk-copy')), findsOneWidget);
     });
   });
 

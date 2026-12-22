@@ -35,6 +35,8 @@ import '../../services/students_service.dart';
 import '../dashboard/overview_cards.dart' show rankCounts, destinationCountry;
 import '../news/country_flag.dart';
 import 'staff_work.dart';
+import '../../services/favourites_service.dart';
+import '../../widgets/star_button.dart';
 
 part 'quick_view.dart';
 part 'report_charts.dart';
@@ -47,6 +49,20 @@ part 'trend_outlook.dart';
 part 'students_report.dart';
 
 enum ReportPeriod { day, week, month, year, custom }
+
+/// A starred report, for the menu: "Students report", "Revenue · Month".
+/// Null for one this version doesn't know.
+String? reportFavouriteLabel(String ref) {
+  final parts = ref.split('|');
+  final view = _View.values.where((v) => v.name == parts.first).firstOrNull;
+  if (view == null) return null;
+  final period = parts.length > 1
+      ? ReportPeriod.values.where((p) => p.name == parts[1]).firstOrNull
+      : null;
+  if (period == null) return '${view.label} report';
+  final p = period.name;
+  return '${view.label} · ${p[0].toUpperCase()}${p.substring(1)}';
+}
 
 /// What Reports covers: clients (the period report), applications,
 /// revenue, longer-term trends and the AI summary. "What's going on now"
@@ -163,6 +179,23 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
     // Opened from History's "View report": show that week in Details.
     final requested = ref.read(reportWeekRequestProvider);
     if (requested != null) _openWeek(requested);
+    final starred = ref.read(reportViewRequestProvider);
+    if (starred != null) _openStarred(starred);
+  }
+
+  /// Opens a starred report (its part and, for those with one, period).
+  void _openStarred(String starred) {
+    final parts = starred.split('|');
+    final view = _View.values.where((v) => v.name == parts.first).firstOrNull;
+    if (view != null) _view = view;
+    if (parts.length > 1) {
+      final p = ReportPeriod.values.where((p) => p.name == parts[1]);
+      if (p.isNotEmpty && p.first != ReportPeriod.custom) _period = p.first;
+    }
+    // Cleared after the build, so the request is only acted on once.
+    Future.microtask(() {
+      if (mounted) ref.read(reportViewRequestProvider.notifier).set(null);
+    });
   }
 
   void _openWeek(DateTime day) {
@@ -299,11 +332,21 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
       if (ref.watch(aiSummaryAccessProvider.select(summaryAccessGranted)))
         _View.aiSummary,
     ];
+    // Reports already open: a starred one picked from the menu.
+    ref.listen(reportViewRequestProvider, (_, next) {
+      if (next != null) setState(() => _openStarred(next));
+    });
     final view = views.contains(_view) ? _view : _View.details;
     final periodic =
         view == _View.details ||
         view == _View.applications ||
         view == _View.revenue;
+    // What a star here keeps: the part, and its period (not custom dates).
+    final starRef = !periodic
+        ? view.name
+        : _period == ReportPeriod.custom
+        ? null
+        : '${view.name}|${_period.name}';
 
     return LayoutBuilder(
       builder: (context, viewport) {
@@ -387,7 +430,19 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    tabs,
+                    Row(
+                      children: [
+                        Expanded(child: tabs),
+                        if (starRef != null) ...[
+                          const SizedBox(width: 8),
+                          StarButton(
+                            kind: FavouriteKind.report,
+                            id: starRef,
+                            what: 'this report (it shows in the menu)',
+                          ),
+                        ],
+                      ],
+                    ),
                     const SizedBox(height: 16),
                     if (periodic) ...[toolbar, const SizedBox(height: 14)],
                     if (view == _View.students)

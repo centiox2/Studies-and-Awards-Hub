@@ -19,6 +19,7 @@ import '../../widgets/clarity.dart';
 import '../../widgets/empty_state.dart';
 import 'people_cards.dart';
 import 'who_away_card.dart';
+import 'starred_card.dart';
 import '../../widgets/panels.dart';
 import '../../widgets/card_board.dart';
 import '../ai_summary/ai_summary_screen.dart';
@@ -122,6 +123,14 @@ class DashboardScreen extends ConsumerWidget {
         ),
       if (allowed.contains(AppTab.students) && user != null)
         const BoardCard('students', StudentsOverviewPanel(), label: 'Students'),
+      // What the person starred (only once they have).
+      if (ref.watch(starredCardShownProvider))
+        const BoardCard(
+          'starred',
+          StarredClientsPanel(),
+          column: 1,
+          label: 'Starred clients',
+        ),
       // From what used to be Reports › Quick view.
       if (clients)
         const BoardCard('who', WhoTodayPanel(), label: 'Who’s seeing clients'),

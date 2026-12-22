@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../recent_changes/recent_changes_dialog.dart' show showRecentChanges;
+
 import 'dart:async';
 
 import '../../design/app_theme.dart';
@@ -28,7 +30,9 @@ import 'package:intl/intl.dart';
 import '../../repositories/revenue_repository.dart' show formatMoney;
 import '../../services/search_text.dart';
 import '../applications/applications_screen.dart' show showApplicationDetails;
-import '../reports/reports_screen.dart' show showStaffProfile;
+import '../reports/reports_screen.dart'
+    show reportFavouriteLabel, showStaffProfile;
+import '../../services/favourites_service.dart';
 
 /// Opens the Ctrl+K quick search: find a client (and open their card), a
 /// student, a Daily reports task, a staff member's record, a week, a
@@ -166,8 +170,41 @@ class _QuickSearchDialogState extends ConsumerState<_QuickSearchDialog> {
         ),
       );
     }
-    // With nothing typed: what you opened lately, then the commands.
+    // With nothing typed: starred pages and reports, what you opened
+    // lately, then the commands.
     if (query.isEmpty) {
+      final allowedTabs = ref.watch(availableAppTabsProvider);
+      final pages = ref.watch(favouriteRefsProvider(FavouriteKind.page));
+      for (final t in allowedTabs) {
+        if (t == AppTab.settings || !pages.contains(t.name)) continue;
+        results.add(
+          _Result(
+            group: 'Favourites',
+            icon: t.icon,
+            title: t.label,
+            run: (_, ref) => ref.read(appActionsProvider).selectTab(t),
+          ),
+        );
+      }
+      if (allowedTabs.contains(AppTab.reports)) {
+        for (final r in ref.watch(
+          favouriteRefsProvider(FavouriteKind.report),
+        )) {
+          final label = reportFavouriteLabel(r);
+          if (label == null) continue;
+          results.add(
+            _Result(
+              group: 'Favourites',
+              icon: Icons.insights_outlined,
+              title: label,
+              run: (_, ref) {
+                ref.read(reportViewRequestProvider.notifier).set(r);
+                ref.read(appActionsProvider).selectTab(AppTab.reports);
+              },
+            ),
+          );
+        }
+      }
       for (final r in ref.watch(recentlyViewedProvider).take(6)) {
         results.add(
           _Result(
@@ -518,6 +555,18 @@ class _QuickSearchDialogState extends ConsumerState<_QuickSearchDialog> {
         ),
         'theme dark light mode appearance',
       ),
+      if (!accounts || user != null)
+        (
+          _Result(
+            group: 'Commands',
+            icon: Icons.history_toggle_off,
+            title: 'Recent changes',
+            subtitle: 'Your last changes on this device, with Undo',
+            shortcut: 'Ctrl Z',
+            run: (context, _) => showRecentChanges(context),
+          ),
+          'recent changes undo history revert',
+        ),
       (
         _Result(
           group: 'Commands',

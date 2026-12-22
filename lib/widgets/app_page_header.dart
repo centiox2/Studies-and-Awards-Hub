@@ -6,9 +6,11 @@ import 'package:intl/intl.dart';
 
 import '../screens/weekly_tracker/new_week_dialog.dart';
 import '../state/app_state.dart';
+import '../services/favourites_service.dart';
 import '../state/cloud_sync.dart';
 import 'clarity.dart';
 import 'app_layout.dart';
+import 'star_button.dart';
 import 'sync_status.dart';
 import 'week_label.dart';
 
@@ -80,7 +82,16 @@ class _AppPageHeaderState extends ConsumerState<AppPageHeader> {
     return PageHeader(
       subtitle: date,
       title: widget.title ?? widget.tab.label,
-      actions: [if (sync) const SyncStatusBadge(), ...widget.actions],
+      actions: [
+        if (widget.tab != AppTab.settings)
+          StarButton(
+            kind: FavouriteKind.page,
+            id: widget.tab.name,
+            what: '${widget.tab.label} (it shows under Favourites in the menu)',
+          ),
+        if (sync) const SyncStatusBadge(),
+        ...widget.actions,
+      ],
     );
   }
 }

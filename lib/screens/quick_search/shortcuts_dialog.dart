@@ -24,7 +24,10 @@ const _shortcuts = <(String, String)>[
         'reports: new task',
   ),
   ('Ctrl N', 'New week'),
-  ('Ctrl Z', 'Undo the last number you changed'),
+  (
+    'Ctrl Z',
+    'Undo: the last tracker number, else your newest recent change (last 10 minutes)',
+  ),
   ('Ctrl V', 'Revenue: read a pasted screenshot or payment message'),
   ('T', 'Add a to-do from any page'),
   ('?', 'This list of shortcuts'),

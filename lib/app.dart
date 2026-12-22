@@ -61,6 +61,9 @@ import 'widgets/numeric_field.dart';
 import 'widgets/app_page_header.dart';
 import 'widgets/clarity.dart';
 import 'services/export_actions.dart';
+import 'services/change_history.dart';
+import 'services/favourites_service.dart';
+import 'screens/recent_changes/recent_changes_dialog.dart';
 
 /// The app's own navigator: dialogs and pages opened over the home screen.
 final _rootNavigator = GlobalKey<NavigatorState>();
@@ -490,6 +493,16 @@ class _HomeShellState extends ConsumerState<HomeShell> {
       }
       // Done here: a tracker cell's own undo would change it again.
       if (undone != null) return KeyEventResult.handled;
+    }
+    // Ctrl+Z anywhere else: the person's newest recent change, if made in
+    // the last few minutes (not in a tracker cell or under a dialog).
+    if (event.logicalKey == LogicalKeyboardKey.keyZ &&
+        !HardwareKeyboard.instance.isShiftPressed &&
+        !_inAnyTextField &&
+        ModalRoute.of(context)?.isCurrent != false &&
+        ref.read(changeHistoryProvider.notifier).latest != null) {
+      undoLatestChange(context, ref);
+      return KeyEventResult.handled;
     }
     final keys = <LogicalKeyboardKey>[
       LogicalKeyboardKey.digit1,
@@ -1413,6 +1426,89 @@ class _AppSidebar extends ConsumerWidget {
     ),
   );
 
+  /// Starred pages and reports, above the rest of the menu (nothing when
+  /// none are starred).
+  Widget _favourites(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final c = context.clarity;
+    final pages = ref.watch(favouriteRefsProvider(FavouriteKind.page));
+    final reports = ref.watch(favouriteRefsProvider(FavouriteKind.report));
+    final starredTabs = [
+      for (final t in tabs)
+        if (t != AppTab.settings && pages.contains(t.name)) t,
+    ];
+    final starredReports = [
+      if (tabs.contains(AppTab.reports))
+        for (final r in reports)
+          if (reportFavouriteLabel(r) case final label?) (r, label),
+    ];
+    if (starredTabs.isEmpty && starredReports.isEmpty) {
+      return const SizedBox.shrink();
+    }
+    return Padding(
+      key: const ValueKey('menu-favourites'),
+      padding: const EdgeInsets.only(bottom: 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 0, 12, 6),
+            child: Text('FAVOURITES', style: microLabel(theme)),
+          ),
+          for (final t in starredTabs) _navItem(context, t),
+          for (final (r, label) in starredReports)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 1),
+              child: Material(
+                color: Colors.transparent,
+                borderRadius: BorderRadius.circular(Dt.rSm),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  key: ValueKey('favourite-report-$r'),
+                  borderRadius: BorderRadius.circular(Dt.rSm),
+                  hoverColor: c.text.withValues(alpha: 0.05),
+                  onTap: () {
+                    ref.read(reportViewRequestProvider.notifier).set(r);
+                    onSelect(AppTab.reports);
+                  },
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                      minHeight:
+                          MediaQuery.textScalerOf(context).scale(13) + 21,
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.insights_outlined,
+                            size: 18,
+                            color: c.textMuted,
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Text(
+                              label,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.labelMedium?.copyWith(
+                                fontWeight: FontWeight.w500,
+                                color: c.textSecondary,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
   Widget _full(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final c = context.clarity;
@@ -1439,6 +1535,7 @@ class _AppSidebar extends ConsumerWidget {
             _SearchBox(onTap: onSearch!),
             const SizedBox(height: 18),
           ],
+          _favourites(context, ref),
           Padding(
             padding: const EdgeInsets.fromLTRB(12, 0, 12, 6),
             child: Text(
@@ -1713,6 +1810,13 @@ class _UserRow extends ConsumerWidget {
             child: const Text('Your sessions'),
           ),
         ],
+        if (user != null || !ref.watch(accountsEnabledProvider))
+          MenuItemButton(
+            key: const ValueKey('menu-recent-changes'),
+            leadingIcon: const Icon(Icons.history_toggle_off, size: 16),
+            onPressed: () => showRecentChanges(context),
+            child: const Text('Recent changes'),
+          ),
         MenuItemButton(
           key: const ValueKey('menu-text-size'),
           leadingIcon: const Icon(Icons.format_size, size: 16),
@@ -2145,6 +2249,12 @@ void _showAccountSheet(BuildContext context, WidgetRef ref) {
                   Icons.devices_outlined,
                   'Your sessions',
                   () => showSessions(context),
+                ),
+                row(
+                  'account-recent-changes',
+                  Icons.history_toggle_off,
+                  'Recent changes',
+                  () => showRecentChanges(context),
                 ),
               ],
               row(
