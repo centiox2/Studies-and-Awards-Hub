@@ -24,9 +24,12 @@ import 'grid_dialogs.dart';
 import 'grid_import_dialog.dart';
 import 'grid_record.dart';
 import 'grid_sheet.dart';
+import 'grid_tabs.dart';
 
-/// Tables: what used to be in Airtable, one sheet per table. A list of the
-/// tables beside the open one; on a narrow screen the list comes first.
+/// Tables: what used to be in Airtable, one sheet per table, laid out as
+/// people know it from there: the tables as tabs along the top, then the
+/// view with its buttons, then the sheet. On a phone a list of the tables
+/// comes first.
 class TablesScreen extends ConsumerStatefulWidget {
   const TablesScreen({super.key});
 
@@ -84,10 +87,9 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
       builder: (context, box) {
         final pad = clarityHPad(context);
         final phone = box.maxWidth < 600;
-        final beside = box.maxWidth >= 900 && tables.length > 1;
         // One table: there's nothing to choose.
-        final list = tables.length > 1 && !beside;
-        final open = beside || !list || (_opened && current != null);
+        final list = phone && tables.length > 1;
+        final open = !list || (_opened && current != null);
         final table = current ?? tables.first;
         final page = !open
             ? RefreshIndicator(
@@ -96,7 +98,7 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
                   key: const ValueKey('tables-list'),
                   physics: const AlwaysScrollableScrollPhysics(),
                   padding: EdgeInsets.fromLTRB(pad, 12, pad, 28),
-                  children: _list(tables, null),
+                  children: _list(tables),
                 ),
               )
             : _TableView(
@@ -110,19 +112,12 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
           onPopInvokedWithResult: (didPop, _) {
             if (!didPop) setState(() => _opened = false);
           },
-          child: !beside
+          child: phone
               ? page
-              : Row(
+              : Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    SizedBox(
-                      width: 228 + pad,
-                      child: ListView(
-                        key: const ValueKey('tables-list'),
-                        padding: EdgeInsets.fromLTRB(pad, 16, 0, 28),
-                        children: _list(tables, table.id),
-                      ),
-                    ),
+                    GridTabs(tables: tables, open: table, onOpen: _open),
                     Expanded(child: page),
                   ],
                 ),
@@ -132,7 +127,7 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
   }
 
   /// The tables by group.
-  List<Widget> _list(List<GridTable> tables, int? selected) {
+  List<Widget> _list(List<GridTable> tables) {
     final groups = <String, List<GridTable>>{};
     for (final t in tables) {
       groups.putIfAbsent(t.group, () => []).add(t);
@@ -154,28 +149,27 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
           ),
         for (final t in list)
           Semantics(
-            selected: t.id == selected,
             button: true,
             child: Padding(
               padding: const EdgeInsets.only(bottom: 2),
               child: Material(
                 key: ValueKey('tables-item-${t.id}'),
-                color: t.id == selected ? c.accentSoft : Colors.transparent,
+                color: Colors.transparent,
                 borderRadius: BorderRadius.circular(Dt.rMd),
                 clipBehavior: Clip.antiAlias,
                 child: InkWell(
                   onTap: () => _open(t),
                   child: Padding(
-                    padding: EdgeInsets.symmetric(
+                    padding: const EdgeInsets.symmetric(
                       horizontal: 12,
-                      vertical: selected == null ? 14 : 9,
+                      vertical: 14,
                     ),
                     child: Row(
                       children: [
                         Icon(
                           Icons.table_chart_outlined,
                           size: 18,
-                          color: t.id == selected ? c.accent : c.textMuted,
+                          color: c.textMuted,
                         ),
                         const SizedBox(width: 10),
                         Expanded(
@@ -183,11 +177,7 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
                             t.name,
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.bodyMedium?.copyWith(
-                              fontWeight: t.id == selected
-                                  ? FontWeight.w600
-                                  : null,
-                            ),
+                            style: theme.textTheme.bodyMedium,
                           ),
                         ),
                         const SizedBox(width: 8),
@@ -196,12 +186,7 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
                           style: Dt.tab(theme.textTheme.bodySmall!)
                               .copyWith(color: c.textMuted),
                         ),
-                        if (selected == null)
-                          Icon(
-                            Icons.chevron_right,
-                            size: 20,
-                            color: c.textMuted,
-                          ),
+                        Icon(Icons.chevron_right, size: 20, color: c.textMuted),
                       ],
                     ),
                   ),
@@ -241,6 +226,9 @@ class _TableViewState extends ConsumerState<_TableView> {
   /// changed since the view was saved).
   int? _view;
   GridViewConfig _config = GridViewConfig.standard;
+
+  /// The search box is open (it stays open on phones).
+  bool _searching = false;
 
   bool _refreshing = false;
   String? _error;
@@ -516,7 +504,7 @@ class _TableViewState extends ConsumerState<_TableView> {
     final nameOf = {for (final e in byName.entries) e.value.id: e.key};
     final picked = await showColumnChooser(
       context,
-      title: 'Columns',
+      title: 'Hide fields',
       columns: byName.keys.toList(),
       pinned: byName.keys.first,
       layout: ColumnLayout(
@@ -533,19 +521,88 @@ class _TableViewState extends ConsumerState<_TableView> {
     );
   }
 
-  /// A heading: up, then down, then the table's own order.
-  void _sortBy(GridField f) {
-    final now = _config.sorts.where((s) => s.field == f.id).firstOrNull;
-    _show(
-      _config.copyWith(
-        sorts: [
-          if (now == null)
-            GridSort(f.id)
-          else if (!now.descending)
-            GridSort(f.id, descending: true),
+  Future<void> _filter(GridData data, {GridField? add}) async {
+    final next = await showGridFilters(context, data, _config, add: add);
+    if (next != null && mounted) _show(next);
+  }
+
+  /// What a column's heading offers, as in Airtable.
+  List<PopupMenuEntry<VoidCallback>> _headingMenu(GridData data, GridField f) {
+    final c = context.clarity;
+    final (up, down) = gridSortWays(f);
+    final sort = _config.sorts.where((s) => s.field == f.id).firstOrNull;
+    final grouped = _config.group == f.id;
+    PopupMenuItem<VoidCallback> item(
+      String key,
+      IconData icon,
+      String label,
+      VoidCallback run, {
+      bool on = false,
+    }) => PopupMenuItem(
+      key: ValueKey(key),
+      value: run,
+      height: Dt.menuRow,
+      child: Row(
+        children: [
+          Icon(icon, size: 16, color: c.textMuted),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
+          ),
+          if (on) Icon(Icons.check, size: 16, color: c.accent),
         ],
       ),
     );
+    void sortBy(bool descending) {
+      final on = sort != null && sort.descending == descending;
+      _show(
+        _config.copyWith(
+          // Again: the table's own order.
+          sorts: [if (!on) GridSort(f.id, descending: descending)],
+        ),
+      );
+    }
+
+    return [
+      item(
+        'grid-menu-up',
+        Icons.arrow_upward,
+        'Sort $up',
+        () => sortBy(false),
+        on: sort != null && !sort.descending,
+      ),
+      item(
+        'grid-menu-down',
+        Icons.arrow_downward,
+        'Sort $down',
+        () => sortBy(true),
+        on: sort?.descending ?? false,
+      ),
+      const PopupMenuDivider(),
+      item(
+        'grid-menu-filter',
+        Icons.filter_list,
+        'Filter by this field',
+        () => _filter(data, add: f),
+      ),
+      if (gridCanGroup(f))
+        item(
+          'grid-menu-group',
+          Icons.splitscreen_outlined,
+          grouped ? 'Don’t group by this field' : 'Group by this field',
+          () => _show(_config.copyWith(group: () => grouped ? null : f.id)),
+        ),
+      // The record's name always shows.
+      if (f != data.fields.first) ...[
+        const PopupMenuDivider(),
+        item(
+          'grid-menu-hide',
+          Icons.visibility_off_outlined,
+          'Hide field',
+          () => _show(_config.copyWith(hidden: {..._config.hidden, f.id})),
+        ),
+      ],
+    ];
   }
 
   @override
@@ -557,10 +614,11 @@ class _TableViewState extends ConsumerState<_TableView> {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Padding(
-            padding: EdgeInsets.fromLTRB(pad, 16, pad, 0),
-            child: _title(null),
-          ),
+          if (widget.phone)
+            Padding(
+              padding: EdgeInsets.fromLTRB(pad, 16, pad, 0),
+              child: _title(null),
+            ),
           Expanded(
             child: async.hasError
                 ? Center(
@@ -621,15 +679,9 @@ class _TableViewState extends ConsumerState<_TableView> {
             icon: Icons.table_rows_outlined,
             title: 'No records yet',
           );
-    final top = Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        _title(data),
-        const SizedBox(height: 12),
-        _tools(data, words, columns, shown.rows),
-        if (_error != null)
-          Padding(
+    final error = _error == null
+        ? null
+        : Padding(
             padding: const EdgeInsets.only(top: 8),
             child: Text(
               'Couldn’t refresh: $_error',
@@ -637,12 +689,32 @@ class _TableViewState extends ConsumerState<_TableView> {
               style: Theme.of(context).textTheme.bodySmall
                   ?.copyWith(color: context.clarity.negativeFg),
             ),
-          ),
-        const SizedBox(height: 12),
-      ],
-    );
+          );
 
     if (widget.phone) {
+      final top = Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _title(data),
+          const SizedBox(height: 12),
+          _searchBox(),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              _viewMenu(data),
+              ..._tools(data, words, columns, shown.rows),
+            ],
+          ),
+          const SizedBox(height: 10),
+          _count(data, shown.rows),
+          ?error,
+          const SizedBox(height: 12),
+        ],
+      );
       final cards = <Object>[
         if (shown.groups case final groups?)
           for (final g in groups) ...[g, ...g.rows]
@@ -676,49 +748,97 @@ class _TableViewState extends ConsumerState<_TableView> {
       );
     }
 
+    final top = Padding(
+      padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 16,
+            runSpacing: 6,
+            children: [
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [_viewMenu(data), if (data.fromAirtable) _viewOnly],
+              ),
+              Wrap(
+                spacing: 4,
+                runSpacing: 6,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  ..._tools(data, words, columns, shown.rows),
+                  if (_searching || _search.text.isNotEmpty)
+                    SizedBox(width: 230, child: _searchBox())
+                  else
+                    IconButton(
+                      key: const ValueKey('grid-search-open'),
+                      tooltip: 'Search this table',
+                      onPressed: () => setState(() => _searching = true),
+                      icon: const Icon(Icons.search, size: 19),
+                    ),
+                ],
+              ),
+            ],
+          ),
+          ?error,
+        ],
+      ),
+    );
     final sheet = GridSheet(
       // Grouped another way: from the top, nothing folded.
       key: ValueKey('grid-by-${_config.group}'),
       columns: columns,
       rows: shown.rows,
       groups: shown.groups,
-      sorts: _config.sorts,
+      config: _config,
       words: words,
-      onSort: _sortBy,
+      headingMenu: (f) => _headingMenu(data, f),
+      onWidth: (f, w) =>
+          _show(_config.copyWith(widths: {..._config.widths, f.id: w})),
       onOpen: open,
       empty: empty,
+      footer: Row(
+        children: [
+          Expanded(child: _count(data, shown.rows)),
+          if (_source(data) case final source?) Flexible(child: source),
+          _refreshButton(data),
+        ],
+      ),
     );
     return RefreshIndicator(
       onRefresh: _refresh,
       // The records, whatever they sit in; not the sheet moving sideways.
       notificationPredicate: (n) => n.metrics.axis == Axis.vertical,
-      child: LayoutBuilder(
-        builder: (context, box) {
-          final padding = EdgeInsets.fromLTRB(pad, 16, pad, 24);
-          // Too low for the tools and a few records: the page scrolls.
-          if (box.maxHeight < MediaQuery.textScalerOf(context).scale(420)) {
-            return ListView(
-              padding: padding,
-              children: [
-                top,
-                SizedBox(
-                  height: math.max(320, box.maxHeight * .85),
-                  child: sheet,
-                ),
-              ],
-            );
-          }
-          return Padding(
-            padding: padding,
-            child: Column(
+      child: ColoredBox(
+        color: context.clarity.surface,
+        child: LayoutBuilder(
+          builder: (context, box) {
+            // Too low for the tools and a few records: the page scrolls.
+            if (box.maxHeight < MediaQuery.textScalerOf(context).scale(420)) {
+              return ListView(
+                children: [
+                  top,
+                  SizedBox(
+                    height: math.max(320, box.maxHeight * .85),
+                    child: sheet,
+                  ),
+                ],
+              );
+            }
+            return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 top,
                 Expanded(child: sheet),
               ],
-            ),
-          );
-        },
+            );
+          },
+        ),
       ),
     );
   }
@@ -747,184 +867,245 @@ class _TableViewState extends ConsumerState<_TableView> {
     ),
   );
 
-  /// The table's name, whether it can be changed here, and refreshing it.
-  Widget _title(GridData? data) {
-    final theme = Theme.of(context);
+  static const _viewOnly = Tooltip(
+    message:
+        'Airtable is still in charge: change this table there. '
+        'It is copied here every night.',
+    child: StatusPill('View only'),
+  );
+
+  /// Admins: when it was copied from Airtable, and how that is going.
+  Widget? _source(GridData? data) {
     final c = context.clarity;
     final airtable = data?.fromAirtable ?? widget.table.fromAirtable;
-    final admin = ref.watch(isAdminProvider);
-    final status = airtable && admin
-        ? (ref.watch(gridImportStatusProvider).value ?? const {})[_id]
-        : null;
+    if (!airtable || !ref.watch(isAdminProvider)) return null;
+    final status = (ref.watch(gridImportStatusProvider).value ?? const {})[_id];
     final wrong =
         status != null &&
         (status.error != null || (status.differences ?? 0) > 0);
-    final Widget? source = !airtable
-        ? null
-        : admin
-        ? Tooltip(
-            message: 'How the copy from Airtable is doing',
-            child: TextButton.icon(
-              key: const ValueKey('grid-import-status'),
-              onPressed: () =>
-                  showGridImport(context, widget.table, const GridWords()),
-              icon: Icon(
-                wrong ? Icons.warning_amber_rounded : Icons.sync,
-                size: 16,
-                color: wrong ? c.warningFg : c.textMuted,
-              ),
-              label: Text(
-                wrong
-                    ? 'Check the copy'
-                    : status?.copiedAt == null
-                    ? 'From Airtable'
-                    : 'Copied ${gridWhen(status!.copiedAt!)}',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(color: wrong ? c.warningFg : c.textMuted),
-              ),
-            ),
-          )
-        : null;
-    return Row(
-      children: [
-        if (widget.onBack != null) ...[
-          IconButton(
-            key: const ValueKey('tables-back'),
-            tooltip: 'All tables',
-            onPressed: widget.onBack,
-            icon: const Icon(Icons.arrow_back, size: 20),
-          ),
-          const SizedBox(width: 4),
-        ],
-        Expanded(
-          child: Wrap(
-            spacing: 10,
-            runSpacing: 4,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              Text(
-                widget.table.name,
-                key: const ValueKey('grid-title'),
-                style: theme.textTheme.titleLarge,
-              ),
-              if (airtable)
-                const Tooltip(
-                  message:
-                      'Airtable is still in charge: change this table there. '
-                      'It is copied here every night.',
-                  child: StatusPill('View only'),
-                ),
-              if (widget.phone) ?source,
-            ],
-          ),
+    return Tooltip(
+      message: 'How the copy from Airtable is doing',
+      child: TextButton.icon(
+        key: const ValueKey('grid-import-status'),
+        onPressed: () =>
+            showGridImport(context, widget.table, const GridWords()),
+        icon: Icon(
+          wrong ? Icons.warning_amber_rounded : Icons.sync,
+          size: 16,
+          color: wrong ? c.warningFg : c.textMuted,
         ),
-        if (!widget.phone) ?source,
-        IconButton(
-          key: const ValueKey('grid-refresh'),
-          tooltip: 'Refresh',
-          onPressed: _refreshing || data == null ? null : _refresh,
-          icon: _refreshing
-              ? const SizedBox.square(
-                  dimension: 16,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              : const Icon(Icons.refresh, size: 20),
+        label: Text(
+          wrong
+              ? 'Check the copy'
+              : status?.copiedAt == null
+              ? 'From Airtable'
+              : 'Copied ${gridWhen(status!.copiedAt!)}',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(color: wrong ? c.warningFg : c.textMuted),
         ),
-      ],
+      ),
     );
   }
 
-  Widget _tools(
+  Widget _refreshButton(GridData? data) => IconButton(
+    key: const ValueKey('grid-refresh'),
+    tooltip: 'Refresh',
+    onPressed: _refreshing || data == null ? null : _refresh,
+    icon: _refreshing
+        ? const SizedBox.square(
+            dimension: 16,
+            child: CircularProgressIndicator(strokeWidth: 2),
+          )
+        : const Icon(Icons.refresh, size: 20),
+  );
+
+  /// Phones: the table's name, whether it can be changed here, and
+  /// refreshing it.
+  Widget _title(GridData? data) => Row(
+    children: [
+      if (widget.onBack != null) ...[
+        IconButton(
+          key: const ValueKey('tables-back'),
+          tooltip: 'All tables',
+          onPressed: widget.onBack,
+          icon: const Icon(Icons.arrow_back, size: 20),
+        ),
+        const SizedBox(width: 4),
+      ],
+      Expanded(
+        child: Wrap(
+          spacing: 10,
+          runSpacing: 4,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Text(
+              widget.table.name,
+              key: const ValueKey('grid-title'),
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
+            if (data?.fromAirtable ?? widget.table.fromAirtable) _viewOnly,
+            ?_source(data),
+          ],
+        ),
+      ),
+      _refreshButton(data),
+    ],
+  );
+
+  Widget _searchBox() => TextField(
+    key: const ValueKey('grid-search'),
+    controller: _search,
+    autofocus: _searching && !widget.phone,
+    onChanged: (_) => setState(() {}),
+    decoration: InputDecoration(
+      isDense: true,
+      hintText: 'Search this table',
+      // As high as the buttons beside it.
+      contentPadding: const EdgeInsets.symmetric(vertical: 9),
+      prefixIcon: const Icon(Icons.search, size: 18),
+      prefixIconConstraints: const BoxConstraints(minWidth: 40),
+      suffixIconConstraints: const BoxConstraints(maxHeight: 36),
+      suffixIcon: _search.text.isEmpty && widget.phone
+          ? null
+          : IconButton(
+              key: const ValueKey('grid-search-clear'),
+              tooltip: 'Clear',
+              onPressed: () => setState(() {
+                _search.clear();
+                _searching = false;
+              }),
+              icon: const Icon(Icons.close, size: 16),
+            ),
+    ),
+  );
+
+  Widget _count(GridData data, List<GridRow> rows) {
+    final number = NumberFormat.decimalPattern('en');
+    return Text(
+      rows.length == data.rows.length
+          ? '${number.format(rows.length)} '
+                '${rows.length == 1 ? 'record' : 'records'}'
+          : '${number.format(rows.length)} of '
+                '${number.format(data.rows.length)} records',
+      key: const ValueKey('grid-count'),
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: Theme.of(context).textTheme.bodySmall
+          ?.copyWith(color: context.clarity.textMuted),
+    );
+  }
+
+  /// The buttons in Airtable's order and words, each in its colour while
+  /// it is doing something.
+  List<Widget> _tools(
     GridData data,
     GridWords words,
     List<GridField> columns,
     List<GridRow> rows,
   ) {
-    final theme = Theme.of(context);
     final c = context.clarity;
-    final view = data.views.where((v) => v.id == _view).firstOrNull;
-    final changed = _config != (view?.config ?? GridViewConfig.standard);
-    final filters = [
+    int known(Iterable<int> ids) =>
+        ids.toSet().where(data.fieldById.containsKey).length;
+    String fields(int n) => n == 1 ? '1 field' : '$n fields';
+    final hidden = known(_config.hidden);
+    final filters = known([
       for (final f in _config.filters)
-        if (data.fieldById.containsKey(f.field)) f,
-    ].length;
-    final number = NumberFormat.decimalPattern('en');
-    final search = TextField(
-      key: const ValueKey('grid-search'),
-      controller: _search,
-      onChanged: (_) => setState(() {}),
-      decoration: InputDecoration(
-        isDense: true,
-        hintText: 'Search this table',
-        // As high as the buttons beside it.
-        contentPadding: const EdgeInsets.symmetric(vertical: 9),
-        prefixIcon: const Icon(Icons.search, size: 18),
-        prefixIconConstraints: const BoxConstraints(minWidth: 40),
-        suffixIconConstraints: const BoxConstraints(maxHeight: 36),
-        suffixIcon: _search.text.isEmpty
-            ? null
-            : IconButton(
-                key: const ValueKey('grid-search-clear'),
-                tooltip: 'Clear',
-                onPressed: () => setState(_search.clear),
-                icon: const Icon(Icons.close, size: 16),
-              ),
-      ),
-    );
+        if (f.complete) f.field,
+    ]);
+    final group = known([?_config.group]);
+    final sorts = known([for (final s in _config.sorts) s.field]);
+
     Widget tool({
       required String key,
       required IconData icon,
       required String label,
-      required bool on,
+      required GridUse? use,
       required VoidCallback onPressed,
-    }) => OutlinedButton.icon(
+    }) => TextButton.icon(
       key: ValueKey(key),
       onPressed: onPressed,
-      style: on
-          ? OutlinedButton.styleFrom(
-              foregroundColor: c.accent,
-              backgroundColor: c.accentSoft,
-              side: BorderSide(color: c.accent.withValues(alpha: .4)),
-            )
-          : null,
+      style: TextButton.styleFrom(
+        foregroundColor: use == null ? c.textSecondary : c.text,
+        backgroundColor: use == null ? null : gridUseFill(context, use),
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 8),
+        minimumSize: const Size(0, 34),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(Dt.rSm),
+        ),
+        textStyle: Theme.of(context).textTheme.labelLarge
+            ?.copyWith(fontSize: 13, fontWeight: FontWeight.w500),
+      ),
       icon: Icon(icon, size: 16),
       label: Text(label),
     );
-    final arranged = _config.order.isNotEmpty || _config.hidden.isNotEmpty;
     final may = ref.watch(mayDoProvider(ActionRight.exportStudents));
-    final tools = <Widget>[
-      _viewMenu(data, view, changed),
+    return [
+      tool(
+        key: 'grid-columns',
+        icon: Icons.visibility_off_outlined,
+        label: hidden == 0
+            ? 'Hide fields'
+            : hidden == 1
+            ? '1 hidden field'
+            : '$hidden hidden fields',
+        use: hidden == 0 ? null : GridUse.hidden,
+        onPressed: () => _columns(data),
+      ),
       tool(
         key: 'grid-filter',
         icon: Icons.filter_list,
-        label: filters == 0 ? 'Filter' : 'Filter · $filters',
-        on: filters > 0,
+        label: filters == 0 ? 'Filter' : 'Filtered by ${fields(filters)}',
+        use: filters == 0 ? null : GridUse.filtered,
+        onPressed: () => _filter(data),
+      ),
+      tool(
+        key: 'grid-group',
+        icon: Icons.splitscreen_outlined,
+        label: group == 0 ? 'Group' : 'Grouped by ${fields(group)}',
+        use: group == 0 ? null : GridUse.grouped,
         onPressed: () async {
-          final next = await showGridFilters(context, data, _config);
+          final next = await showGridGrouping(context, data, _config);
           if (next != null && mounted) _show(next);
         },
       ),
       tool(
         key: 'grid-sort',
         icon: Icons.swap_vert,
-        label: switch ((_config.sorts.isNotEmpty, _config.group != null)) {
-          (false, false) => 'Sort',
-          (true, false) => 'Sorted',
-          (false, true) => 'Grouped',
-          (true, true) => 'Sorted, grouped',
-        },
-        on: _config.sorts.isNotEmpty || _config.group != null,
+        label: sorts == 0 ? 'Sort' : 'Sorted by ${fields(sorts)}',
+        use: sorts == 0 ? null : GridUse.sorted,
         onPressed: () async {
           final next = await showGridSorting(context, data, _config);
           if (next != null && mounted) _show(next);
         },
       ),
-      ColumnsButton(
-        key: const ValueKey('grid-columns'),
-        changed: arranged,
-        onPressed: () => _columns(data),
-      ),
+      if (!widget.phone)
+        PopupMenuButton<GridRowHeight>(
+          key: const ValueKey('grid-height'),
+          tooltip: 'Row height',
+          position: PopupMenuPosition.under,
+          icon: const Icon(Icons.format_line_spacing, size: 18),
+          onSelected: (h) => _show(_config.copyWith(height: h)),
+          itemBuilder: (_) => [
+            for (final h in GridRowHeight.values)
+              PopupMenuItem(
+                key: ValueKey('grid-height-${h.name}'),
+                value: h,
+                height: Dt.menuRow,
+                child: Row(
+                  children: [
+                    SizedBox(
+                      width: 26,
+                      child: h == _config.height
+                          ? Icon(Icons.check, size: 16, color: c.accent)
+                          : null,
+                    ),
+                    Text(h.label),
+                  ],
+                ),
+              ),
+          ],
+        ),
       if (may && rows.isNotEmpty)
         PhoneMoreMenu(
           key: const ValueKey('grid-more'),
@@ -944,46 +1125,12 @@ class _TableViewState extends ConsumerState<_TableView> {
           ],
         ),
     ];
-    final count = Text(
-      rows.length == data.rows.length
-          ? '${number.format(rows.length)} '
-                '${rows.length == 1 ? 'record' : 'records'}'
-          : '${number.format(rows.length)} of '
-                '${number.format(data.rows.length)} records',
-      key: const ValueKey('grid-count'),
-      style: theme.textTheme.bodySmall?.copyWith(color: c.textMuted),
-    );
-    if (widget.phone) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          search,
-          const SizedBox(height: 10),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: tools,
-          ),
-          const SizedBox(height: 10),
-          count,
-        ],
-      );
-    }
-    return Wrap(
-      spacing: 8,
-      runSpacing: 10,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      children: [
-        SizedBox(width: 260, child: search),
-        ...tools,
-        Padding(padding: const EdgeInsets.only(left: 4), child: count),
-      ],
-    );
   }
 
   /// The view open, the others, and saving or removing them.
-  Widget _viewMenu(GridData data, GridSavedView? view, bool changed) {
+  Widget _viewMenu(GridData data) {
+    final view = data.views.where((v) => v.id == _view).firstOrNull;
+    final changed = _config != (view?.config ?? GridViewConfig.standard);
     final theme = Theme.of(context);
     final c = context.clarity;
     final mine = [
@@ -1042,7 +1189,7 @@ class _TableViewState extends ConsumerState<_TableView> {
         item(
           'grid-view-all',
           view == null ? Icons.check : null,
-          'All records',
+          'Grid view',
           () => _show(GridViewConfig.standard, view: () => null),
         ),
         if (shared.isNotEmpty) ...[
@@ -1094,18 +1241,14 @@ class _TableViewState extends ConsumerState<_TableView> {
         child: Container(
           constraints: const BoxConstraints(minHeight: 36, maxWidth: 240),
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-          decoration: BoxDecoration(
-            border: Border.all(color: c.border),
-            borderRadius: BorderRadius.circular(Dt.rSm),
-          ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Icons.table_rows_outlined, size: 16, color: c.textMuted),
+              const Icon(Icons.grid_on, size: 16, color: Color(0xFF166EE1)),
               const SizedBox(width: 8),
               Flexible(
                 child: Text(
-                  view?.name ?? 'All records',
+                  view?.name ?? 'Grid view',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.labelLarge,

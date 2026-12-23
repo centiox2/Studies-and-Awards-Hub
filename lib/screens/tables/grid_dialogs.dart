@@ -9,17 +9,19 @@ import '../../widgets/motion.dart';
 import '../daily_reports/report_style.dart' show SoftSegments;
 import 'grid_cells.dart';
 
-/// The Filter dialog: which records to show. Null when cancelled.
+/// The Filter dialog: which records to show, with a new filter on [add]
+/// started. Null when cancelled.
 Future<GridViewConfig?> showGridFilters(
   BuildContext context,
   GridData data,
-  GridViewConfig config,
-) => showAppDialog<GridViewConfig>(
+  GridViewConfig config, {
+  GridField? add,
+}) => showAppDialog<GridViewConfig>(
   context: context,
-  builder: (_) => _FilterDialog(data: data, config: config),
+  builder: (_) => _FilterDialog(data: data, config: config, add: add),
 );
 
-/// The Sort dialog: the order, and what to group by. Null when cancelled.
+/// The Sort dialog: the order of the records. Null when cancelled.
 Future<GridViewConfig?> showGridSorting(
   BuildContext context,
   GridData data,
@@ -28,6 +30,34 @@ Future<GridViewConfig?> showGridSorting(
   context: context,
   builder: (_) => _SortDialog(data: data, config: config),
 );
+
+/// The Group dialog: what to group the records by. Null when cancelled.
+Future<GridViewConfig?> showGridGrouping(
+  BuildContext context,
+  GridData data,
+  GridViewConfig config,
+) => showAppDialog<GridViewConfig>(
+  context: context,
+  builder: (_) => _GroupDialog(data: data, config: config),
+);
+
+/// Whether records can be grouped by [f].
+bool gridCanGroup(GridField f) => switch (f.type) {
+  GridType.longText || GridType.files || GridType.links => false,
+  _ => true,
+};
+
+/// The two orders of a column, in Airtable's words.
+(String, String) gridSortWays(GridField f) => switch (f.type) {
+  GridType.number ||
+  GridType.money ||
+  GridType.date ||
+  GridType.datetime => ('1 → 9', '9 → 1'),
+  GridType.checkbox => ('Unticked first', 'Ticked first'),
+  GridType.choice || GridType.choices => ('First → Last', 'Last → First'),
+  GridType.files || GridType.links => ('Fewest first', 'Most first'),
+  _ => ('A → Z', 'Z → A'),
+};
 
 /// A column, for an [AppSelect].
 DropdownMenuItem<int?> _fieldItem(BuildContext context, GridField f) =>
@@ -71,9 +101,10 @@ class _Draft {
 }
 
 class _FilterDialog extends StatefulWidget {
-  const _FilterDialog({required this.data, required this.config});
+  const _FilterDialog({required this.data, required this.config, this.add});
   final GridData data;
   final GridViewConfig config;
+  final GridField? add;
 
   @override
   State<_FilterDialog> createState() => _FilterDialogState();
@@ -94,6 +125,9 @@ class _FilterDialogState extends State<_FilterDialog> {
   @override
   void initState() {
     super.initState();
+    if (widget.add case final f? when _drafts.length < 20) {
+      _drafts.add(_Draft(f, GridOp.of(f.type).first, null));
+    }
     if (_drafts.isEmpty) _add();
   }
 
@@ -169,7 +203,7 @@ class _FilterDialogState extends State<_FilterDialog> {
           style: OutlinedButton.styleFrom(alignment: Alignment.centerLeft),
           icon: const Icon(Icons.calendar_today_outlined, size: 15),
           label: Text(
-            day == null ? 'Choose a day…' : DateFormat('d MMM y').format(day),
+            day == null ? 'Choose a day…' : DateFormat('MMMM d, y').format(day),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           ),
@@ -464,36 +498,17 @@ class _SortDialog extends StatefulWidget {
 }
 
 class _SortDialogState extends State<_SortDialog> {
-  static const _most = 3;
+  static const _most = 5;
 
-  late int? _group = widget.data.fieldById.containsKey(widget.config.group)
-      ? widget.config.group
-      : null;
   late final List<GridSort> _sorts = [
     for (final s in widget.config.sorts)
       if (widget.data.fieldById.containsKey(s.field)) s,
   ];
 
-  (String, String) _ways(GridField f) => switch (f.type) {
-    GridType.number || GridType.money => ('Lowest first', 'Highest first'),
-    GridType.date || GridType.datetime => ('Oldest first', 'Newest first'),
-    GridType.checkbox ||
-    GridType.choice ||
-    GridType.choices => ('In order', 'Reversed'),
-    GridType.files || GridType.links => ('Fewest first', 'Most first'),
-    _ => ('A to Z', 'Z to A'),
-  };
-
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final c = context.clarity;
     final fields = widget.data.fields;
     final phone = MediaQuery.sizeOf(context).width < 600;
-    Widget title(String t) => Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: Text(t, style: theme.textTheme.titleSmall),
-    );
 
     Widget row(int i) {
       final s = i < _sorts.length ? _sorts[i] : null;
@@ -527,7 +542,7 @@ class _SortDialogState extends State<_SortDialog> {
           }
         }),
       );
-      final ways = f == null ? null : _ways(f);
+      final ways = f == null ? null : gridSortWays(f);
       final way = ways == null
           ? null
           : FittedBox(
@@ -568,7 +583,7 @@ class _SortDialogState extends State<_SortDialog> {
 
     return AlertDialog(
       key: const ValueKey('grid-sort-dialog'),
-      title: const Text('Sort and group'),
+      title: const Text('Sort'),
       content: SizedBox(
         width: 520,
         child: SingleChildScrollView(
@@ -576,10 +591,61 @@ class _SortDialogState extends State<_SortDialog> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              title('Order'),
-              for (var i = 0; i <= _sorts.length && i < _most; i++) row(i),
+              // Room for the label on the box's edge.
               const SizedBox(height: 6),
-              title('Groups'),
+              for (var i = 0; i <= _sorts.length && i < _most; i++) row(i),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          key: const ValueKey('grid-sort-apply'),
+          onPressed: () => Navigator.pop(
+            context,
+            widget.config.copyWith(sorts: [..._sorts]),
+          ),
+          child: const Text('Apply'),
+        ),
+      ],
+    );
+  }
+}
+
+class _GroupDialog extends StatefulWidget {
+  const _GroupDialog({required this.data, required this.config});
+  final GridData data;
+  final GridViewConfig config;
+
+  @override
+  State<_GroupDialog> createState() => _GroupDialogState();
+}
+
+class _GroupDialogState extends State<_GroupDialog> {
+  late int? _group = widget.data.fieldById.containsKey(widget.config.group)
+      ? widget.config.group
+      : null;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final phone = MediaQuery.sizeOf(context).width < 600;
+    return AlertDialog(
+      key: const ValueKey('grid-group-dialog'),
+      title: const Text('Group'),
+      content: SizedBox(
+        width: 420,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // Room for the label on the box's edge.
+              const SizedBox(height: 6),
               AppSelect<int?>(
                 key: const ValueKey('grid-group-field'),
                 value: _group,
@@ -595,11 +661,8 @@ class _SortDialogState extends State<_SortDialog> {
                     value: null,
                     child: Text('No groups'),
                   ),
-                  for (final f in fields)
-                    if (f.type != GridType.longText &&
-                        f.type != GridType.files &&
-                        f.type != GridType.links)
-                      _fieldItem(context, f),
+                  for (final f in widget.data.fields)
+                    if (gridCanGroup(f)) _fieldItem(context, f),
                 ],
                 onChanged: (id) => setState(() => _group = id),
               ),
@@ -608,7 +671,9 @@ class _SortDialogState extends State<_SortDialog> {
                 phone
                     ? 'Each group gets its own heading.'
                     : 'Each group gets a heading you can fold away.',
-                style: theme.textTheme.bodySmall?.copyWith(color: c.textMuted),
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: context.clarity.textMuted,
+                ),
               ),
             ],
           ),
@@ -620,10 +685,10 @@ class _SortDialogState extends State<_SortDialog> {
           child: const Text('Cancel'),
         ),
         FilledButton(
-          key: const ValueKey('grid-sort-apply'),
+          key: const ValueKey('grid-group-apply'),
           onPressed: () => Navigator.pop(
             context,
-            widget.config.copyWith(sorts: [..._sorts], group: () => _group),
+            widget.config.copyWith(group: () => _group),
           ),
           child: const Text('Apply'),
         ),

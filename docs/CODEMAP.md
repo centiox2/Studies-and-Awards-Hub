@@ -368,12 +368,13 @@ Reading and writing the device database.
 
 | File | What it is | Declares |
 | --- | --- | --- |
-| [grid_cells.dart](../lib/screens/tables/grid_cells.dart) | An option in its Airtable colour. | gridTypeIcon(), GridTag, gridColumnWidth(), GridCell |
-| [grid_dialogs.dart](../lib/screens/tables/grid_dialogs.dart) | The Filter dialog: which records to show. Null when cancelled. | showGridFilters(), showGridSorting(), GridViewName, showGridViewName() |
+| [grid_cells.dart](../lib/screens/tables/grid_cells.dart) | An option exactly as Airtable shows it. | gridTypeIcon(), GridTag, GridUse, gridUseFill(), gridUseTint(), gridColumnWidth(), GridCell |
+| [grid_dialogs.dart](../lib/screens/tables/grid_dialogs.dart) | The Filter dialog: which records to show, with a new filter on [add] started. Null when cancelled. | showGridFilters(), showGridSorting(), showGridGrouping(), gridCanGroup(), GridViewName, showGridViewName() |
 | [grid_import_dialog.dart](../lib/screens/tables/grid_import_dialog.dart) | Admins: how [table]'s copy from Airtable is doing, and copying it again. | showGridImport(), gridWhen() |
 | [grid_record.dart](../lib/screens/tables/grid_record.dart) | Everything in one record of [table], and its history. | showGridRecord() |
-| [grid_sheet.dart](../lib/screens/tables/grid_sheet.dart) | A table as a sheet: the record's name stays in place while the other columns scroll sideways, headings sort, and records may be grouped. | GridSheet |
-| [tables_screen.dart](../lib/screens/tables/tables_screen.dart) | Tables: what used to be in Airtable, one sheet per table. A list of the tables beside the open one; on a narrow screen the list comes first. | TablesScreen |
+| [grid_sheet.dart](../lib/screens/tables/grid_sheet.dart) | A table as a sheet, laid out as in Airtable: the record's name stays in place while the other columns scroll sideways, each heading has a menu, the columns sorted, grouped or filtered by are tinted, and the number of rec… | GridSheet |
+| [grid_tabs.dart](../lib/screens/tables/grid_tabs.dart) | The tables as tabs along the top, as in Airtable, with a list of them all at the end once there are several. | GridTabs |
+| [tables_screen.dart](../lib/screens/tables/tables_screen.dart) | Tables: what used to be in Airtable, one sheet per table, laid out as people know it from there: the tables as tabs along the top, then the view with its buttons, then the sheet. | TablesScreen |
 
 ### `lib/screens/todo/`
 
@@ -445,7 +446,7 @@ Work that isn't UI: online calls, sync, notifications, logs, exports.
 | [file_delivery_stub.dart](../lib/services/file_delivery_stub.dart) | Fallback for unsupported targets; replaced by the conditional import. | saveFileBytes(), openFileBytes(), launchFileBytes() |
 | [file_delivery_web.dart](../lib/services/file_delivery_web.dart) | Saves [bytes] by triggering a browser download of [defaultName]. Returns the suggested filename (browsers don't report the chosen path), or null if the download was blocked or failed. | saveFileBytes(), openFileBytes(), launchFileBytes() |
 | [grid_tables.dart](../lib/services/grid_tables.dart) | What a column holds. The online database knows these by [code]. | GridType, GridChoice, GridField, GridRow, GridSavedView, GridTable, GridData, GridChange, GridImportStatus, GridService, gridServiceProvider, gridTablesProvider, GridTablesNotifier, gridDataProvider +5 more |
-| [grid_view_config.dart](../lib/services/grid_view_config.dart) | What a filter asks of a cell. | GridOp, GridFilter, GridSort, GridViewConfig, GridWords, gridMatches(), GridGroup |
+| [grid_view_config.dart](../lib/services/grid_view_config.dart) | What a filter asks of a cell. | GridOp, GridFilter, GridSort, GridRowHeight, GridViewConfig, GridWords, gridMatches(), GridGroup |
 | [home_widget.dart](../lib/services/home_widget.dart) | Android's "My day" home-screen widget (TodayWidget.kt): the app hands over your open tasks whenever they change, and nothing (signed out) once you sign out. The widget works out "today" and "overdue" itself. | HomeWidget, homeWidgetProvider |
 | [leave_service.dart](../lib/services/leave_service.dart) | Leave, read and changed online as the signed-in person. The online database checks who may see and decide what. | LeaveService, leaveServiceProvider, leaveAvailableProvider, leaveVersionProvider, LeaveVersion, weekLeaveProvider, upcomingLeaveProvider, leaveStaffByDay(), describeLeaveError() |
 | [memory_saver.dart](../lib/services/memory_saver.dart) | The drawing engine keeps textures it may draw again. By default it may keep twelve screens' worth; on a 3000×2000 screen that's about 290 MB, which on a laptop's shared graphics memory comes out of the RAM. | dormantProvider, Dormancy, GraphicsCache |

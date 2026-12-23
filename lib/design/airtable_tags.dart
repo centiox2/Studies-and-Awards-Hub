@@ -50,6 +50,61 @@ class AirtableTags {
     'grayDark1': Color(0xFF3F434B),
   };
 
+  /// Airtable's tags exactly as it shows them today, for the Tables tab:
+  /// a table there looks the same here.
+  static const _exact = <String, Color>{
+    'blueLight2': Color(0xFFD1E2FF),
+    'cyanLight2': Color(0xFFC4ECFF),
+    'tealLight2': Color(0xFFC1F5F0),
+    'greenLight2': Color(0xFFCFF5D1),
+    'yellowLight2': Color(0xFFFFEAB6),
+    'orangeLight2': Color(0xFFFFE0CC),
+    'redLight2': Color(0xFFFFD4E0),
+    'pinkLight2': Color(0xFFFAD2FC),
+    'purpleLight2': Color(0xFFE0DAFD),
+    'grayLight2': Color(0xFFE5E9F0),
+    'blueLight1': Color(0xFFA0C6FF),
+    'cyanLight1': Color(0xFF88DBFF),
+    'tealLight1': Color(0xFF75EBE1),
+    'greenLight1': Color(0xFF9AE095),
+    'yellowLight1': Color(0xFFFFD66E),
+    'orangeLight1': Color(0xFFFFB68F),
+    'redLight1': Color(0xFFFFA4C0),
+    'pinkLight1': Color(0xFFF797EF),
+    'purpleLight1': Color(0xFFBFAEFC),
+    'grayLight1': Color(0xFFC4C7CD),
+    'blueBright': Color(0xFF166EE1),
+    'cyanBright': Color(0xFF39CAFF),
+    'tealBright': Color(0xFF01DDD5),
+    'greenBright': Color(0xFF048A0E),
+    'yellowBright': Color(0xFFFFBA05),
+    'orangeBright': Color(0xFFD54401),
+    'redBright': Color(0xFFDC043B),
+    'pinkBright': Color(0xFFDD04A8),
+    'purpleBright': Color(0xFF7C37EF),
+    'grayBright': Color(0xFF616670),
+    'blueDark1': Color(0xFF0D52AC),
+    'cyanDark1': Color(0xFF0F68A2),
+    'tealDark1': Color(0xFF017976),
+    'greenDark1': Color(0xFF006400),
+    'yellowDark1': Color(0xFFAF6002),
+    'orangeDark1': Color(0xFFAA2D00),
+    'redDark1': Color(0xFFB10F41),
+    'pinkDark1': Color(0xFFAB0A83),
+    'purpleDark1': Color(0xFF6231AE),
+    'grayDark1': Color(0xFF41454D),
+  };
+
+  /// The fill and text of a tag as Airtable shows it; one without a colour
+  /// is grey, as there.
+  static (Color, Color) exact(String? color) {
+    final name = _exact.containsKey(color) ? color! : 'grayLight2';
+    final dark =
+        name.contains('Light') ||
+        const {'cyanBright', 'tealBright', 'yellowBright'}.contains(name);
+    return (_exact[name]!, dark ? const Color(0xFF1D1F25) : Colors.white);
+  }
+
   /// The Applications Tracker's Status options.
   static const _status = {
     'compliance and verification ongoing': 'tealLight2',

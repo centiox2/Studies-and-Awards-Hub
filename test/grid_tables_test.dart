@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:ui' show PointerDeviceKind;
 
 import 'package:client_tracker/database/database.dart';
+import 'package:client_tracker/design/airtable_tags.dart';
 import 'package:client_tracker/design/app_theme.dart';
 import 'package:client_tracker/screens/tables/tables_screen.dart';
 import 'package:client_tracker/services/cloud/cloud_api.dart';
@@ -371,16 +372,16 @@ void main() {
       expect(names(GridViewConfig.standard, search: 'zzz'), isEmpty);
     });
 
-    test('sorting keeps empty cells last both ways, choices in their own '
-        'order, and ties as they were', () {
+    test('sorting as Airtable does: empty cells first, or last the other way '
+        'round; choices in their own order; ties as they were', () {
       GridViewConfig by(int f, [bool down = false]) =>
           GridViewConfig(sorts: [GridSort(f, descending: down)]);
       List<Object?> cells(GridViewConfig c, String k) => [
         for (final r in gridShown(data, c, today: today).rows) r.cells[k],
       ];
       final up = cells(by(15), '15'), down = cells(by(15, true), '15');
-      expect(up.first, 50000);
-      expect(up.sublist(20), everyElement(isNull));
+      expect(up.sublist(0, 20), everyElement(isNull));
+      expect(up[20], 50000);
       expect(down.first, 50000 + 38 * 1250);
       expect(down.sublist(20), everyElement(isNull));
       expect(cells(by(12), '12').first, 's1');
@@ -396,14 +397,14 @@ void main() {
       expect(two.first.cells['15'], 50000 + 36 * 1250);
     });
 
-    test('groups in the choices’ order, the empty one last', () {
+    test('groups in the choices’ order, the empty one first', () {
       final g = gridShown(data, const GridViewConfig(group: 13)).groups!;
       expect(
         [for (final x in g) x.label],
-        ['UK', 'Australia', 'Canada', 'No country'],
+        ['(Empty)', 'UK', 'Australia', 'Canada'],
       );
       expect(g.fold<int>(0, (n, x) => n + x.rows.length), 40);
-      expect(g.last.rows.length, 10);
+      expect(g.first.rows.length, 10);
     });
 
     test('cells as words', () {
@@ -419,7 +420,7 @@ void main() {
       expect(w.text(money, -1234.5), r'−$1,234.50');
       expect(w.text(f('number'), 1234567), '1,234,567');
       expect(w.text(f('number', {'precision': 1}), 2), '2.0');
-      expect(w.text(f('date'), '2026-12-05'), '5 Dec 2026');
+      expect(w.text(f('date'), '2026-12-05'), 'December 5, 2026');
       expect(w.text(f('people'), [4, 9]), 'Tina Wambui, Someone who left');
       expect(w.text(f('links'), ['a']), '1 linked record');
       expect(w.text(f('something new'), 'as it is'), 'as it is');
@@ -439,6 +440,8 @@ void main() {
       group: 13,
       order: [15, 12],
       hidden: {17},
+      widths: {14: 210, 11: 300},
+      height: GridRowHeight.tall,
     );
     expect(GridViewConfig.fromJson(c.toJson()), c);
     expect(c == GridViewConfig.standard, isFalse);
@@ -451,9 +454,12 @@ void main() {
         'sorts': 4,
         'group': 'x',
         'hidden': [null, 3],
+        'widths': {'x': 5, '4': 'wide', '7': 99999},
+        'height': 'enormous',
       }).toJson(),
       {
         'hidden': [3],
+        'widths': {'7': gridMaxWidth.round()},
       },
     );
     // Columns: the name first whatever was saved, a new one in its place.
@@ -604,18 +610,22 @@ void main() {
     expect(countText(tester), '40 records');
     expect(find.text('View only'), findsOneWidget);
 
-    // Up, down, back to the table's order.
+    // From a heading: up, down, back to the table's order.
     String first() => tester
         .widgetList<Text>(find.textContaining(RegExp('Hassan|Bungei|Mwangi')))
         .first
         .data!;
     expect(first(), 'Amina Hassan');
     await tap(tester, 'grid-heading-11');
-    await tap(tester, 'grid-heading-11');
+    await tap(tester, 'grid-menu-down');
     expect(first(), contains('Mwangi'));
+    expect(find.text('Sorted by 1 field'), findsOneWidget);
     await tap(tester, 'grid-heading-11');
+    await tap(tester, 'grid-menu-down');
     expect(first(), 'Amina Hassan');
+    expect(find.text('Sort'), findsOneWidget);
 
+    await tap(tester, 'grid-search-open');
     await tester.enterText(find.byKey(const ValueKey('grid-search')), 'amina');
     await tester.pumpAndSettle();
     expect(countText(tester), '4 of 40 records');
@@ -627,7 +637,7 @@ void main() {
     await tap(tester, 'grid-choices-done');
     await tap(tester, 'grid-filter-apply');
     expect(countText(tester), '13 of 40 records');
-    expect(find.text('Filter · 1'), findsOneWidget);
+    expect(find.text('Filtered by 1 field'), findsOneWidget);
 
     await tap(tester, 'grid-view-menu');
     await tap(tester, 'grid-view-undo');
@@ -646,6 +656,104 @@ void main() {
       find.textContaining('Interview done: empty  →  ticked'),
       findsOneWidget,
     );
+  });
+
+  testWidgets('from a heading: group, fold, filter, hide; and the row height', (
+    tester,
+  ) async {
+    await pump(tester, _Cloud());
+    await tap(tester, 'grid-heading-13');
+    await tap(tester, 'grid-menu-group');
+    expect(find.text('Grouped by 1 field'), findsOneWidget);
+    expect(find.text('COUNTRY'), findsWidgets);
+    final row = find.byKey(const ValueKey('grid-row-rec00000000000003'));
+    expect(row, findsOneWidget);
+    final low = tester.getSize(row).height;
+    await tap(tester, 'grid-height');
+    await tap(tester, 'grid-height-tall');
+    expect(tester.getSize(row).height, greaterThan(low * 1.5));
+    // The empty group comes first.
+    await tap(tester, 'grid-group-');
+    expect(row, findsNothing);
+
+    await tap(tester, 'grid-heading-13');
+    await tap(tester, 'grid-menu-group');
+    expect(find.text('Group'), findsOneWidget);
+
+    await tap(tester, 'grid-heading-12');
+    await tap(tester, 'grid-menu-filter');
+    await tap(tester, 'grid-filter-choices');
+    await tap(tester, 'grid-choice-s2');
+    await tap(tester, 'grid-choices-done');
+    await tap(tester, 'grid-filter-apply');
+    expect(countText(tester), '13 of 40 records');
+
+    await tap(tester, 'grid-heading-12');
+    await tap(tester, 'grid-menu-hide');
+    expect(find.byKey(const ValueKey('grid-heading-12')), findsNothing);
+    expect(find.text('1 hidden field'), findsOneWidget);
+    // The name can't be hidden.
+    await tap(tester, 'grid-heading-11');
+    expect(find.byKey(const ValueKey('grid-menu-hide')), findsNothing);
+  });
+
+  testWidgets('a column made wider by its edge stays so', (tester) async {
+    final cloud = _Cloud();
+    await pump(tester, cloud);
+    final heading = find.byKey(const ValueKey('grid-heading-12'));
+    final before = tester.getSize(heading).width;
+    await tester.drag(
+      find.byKey(const ValueKey('grid-width-12')),
+      const Offset(80, 0),
+      kind: PointerDeviceKind.mouse,
+    );
+    await tester.pumpAndSettle();
+    final after = tester.getSize(heading).width;
+    expect(after, greaterThan(before + 40));
+    await tester.pumpWidget(const SizedBox());
+    await pump(tester, cloud);
+    expect(tester.getSize(heading).width, closeTo(after, 1));
+  });
+
+  testWidgets('tables as tabs along the top, and a list of them all', (
+    tester,
+  ) async {
+    final cloud = _Cloud();
+    await pump(tester, cloud);
+    int? read() =>
+        cloud.calls.lastWhere((c) => c.$1 == 'grid_read').$2['p_table'] as int?;
+    expect(read(), 1);
+    await tap(tester, 'tables-item-2');
+    expect(read(), 2);
+    await tap(tester, 'tables-all');
+    await tap(tester, 'tables-all-3');
+    expect(read(), 3);
+    await tester.pumpWidget(const SizedBox());
+    await pump(tester, cloud);
+    expect(read(), 3);
+  });
+
+  test('tags have Airtable’s own colours, readable on each', () {
+    for (final shade in ['Light2', 'Light1', 'Bright', 'Dark1']) {
+      for (final hue in [
+        'blue',
+        'cyan',
+        'teal',
+        'green',
+        'yellow',
+        'orange',
+        'red',
+        'pink',
+        'purple',
+        'gray',
+      ]) {
+        final (fill, text) = AirtableTags.exact('$hue$shade');
+        final a = fill.computeLuminance(), b = text.computeLuminance();
+        final contrast = a > b ? (a + .05) / (b + .05) : (b + .05) / (a + .05);
+        expect(contrast, greaterThan(4), reason: '$hue$shade');
+      }
+    }
+    expect(AirtableTags.exact(null), AirtableTags.exact('grayLight2'));
   });
 
   testWidgets('the name stays put while the sheet moves sideways, and still '
@@ -673,6 +781,7 @@ void main() {
     await tap(tester, 'grid-view-1');
     expect(countText(tester), '14 of 40 records');
     await tap(tester, 'grid-heading-14');
+    await tap(tester, 'grid-menu-up');
     await tap(tester, 'grid-view-menu');
     await tap(tester, 'grid-view-update');
     final sent = cloud.calls.lastWhere((c) => c.$1 == 'grid_view_save').$2;
@@ -712,6 +821,7 @@ void main() {
     await tap(tester, 'grid-view-menu');
     await tap(tester, 'grid-view-1');
     await tap(tester, 'grid-heading-14');
+    await tap(tester, 'grid-menu-up');
     await tap(tester, 'grid-view-menu');
     expect(find.byKey(const ValueKey('grid-view-update')), findsNothing);
     expect(find.byKey(const ValueKey('grid-view-remove')), findsNothing);
@@ -801,11 +911,12 @@ void main() {
   ]) {
     testWidgets('nothing is cut off with large text on $name', (tester) async {
       await pump(tester, _Cloud(), size: size, text: text);
-      if (find.byKey(const ValueKey('grid-title')).evaluate().isEmpty) {
+      if (find.byKey(const ValueKey('tables-list')).evaluate().isNotEmpty) {
         await tap(tester, 'tables-item-1');
       }
       for (final (open, close) in [
         ('grid-filter', 'Cancel'),
+        ('grid-group', 'Cancel'),
         ('grid-sort', 'Cancel'),
         ('grid-import-status', 'Close'),
       ]) {
@@ -856,7 +967,7 @@ void main() {
         ratio: ratio,
         brightness: brightness,
       );
-      if (find.byKey(const ValueKey('grid-title')).evaluate().isEmpty) {
+      if (find.byKey(const ValueKey('tables-list')).evaluate().isNotEmpty) {
         await shot('list');
         await tap(tester, 'tables-item-1');
       }
@@ -872,12 +983,28 @@ void main() {
       await tap(tester, 'grid-view-menu');
       await tap(tester, 'grid-view-all');
       await tap(tester, 'grid-sort');
-      await tap(tester, 'grid-group-field');
-      await tester.tap(find.text('Country').last);
+      await tap(tester, 'grid-sort-field-0');
+      await tester.tap(find.text('Status').last);
       await tester.pumpAndSettle();
       await shot('sort');
       await tap(tester, 'grid-sort-apply');
+      await tap(tester, 'grid-group');
+      await tap(tester, 'grid-group-field');
+      await tester.tap(find.text('Country').last);
+      await tester.pumpAndSettle();
+      await shot('group');
+      await tap(tester, 'grid-group-apply');
       if (size.width >= 600) {
+        await shot('grouped-left');
+        await tap(tester, 'grid-heading-12');
+        await shot('heading');
+        await tester.tapAt(Offset.zero);
+        await tester.pumpAndSettle();
+        await tap(tester, 'grid-height');
+        await tap(tester, 'grid-height-tall');
+        await shot('tall');
+        await tap(tester, 'grid-height');
+        await tap(tester, 'grid-height-short');
         await tester.drag(
           find.byKey(const ValueKey('grid-across')),
           const Offset(-260, 0),

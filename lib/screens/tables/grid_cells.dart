@@ -23,31 +23,69 @@ IconData gridTypeIcon(GridType t) => switch (t) {
   GridType.links => Icons.link,
 };
 
-/// An option in its Airtable colour.
+/// An option exactly as Airtable shows it.
 class GridTag extends StatelessWidget {
   const GridTag(this.choice, {super.key, this.wrap = false});
   final GridChoice choice;
   final bool wrap;
 
   @override
-  Widget build(BuildContext context) => TagChip(
-    choice.name,
-    AirtableTags.named(choice.color, choice.name),
-    dense: true,
-    wrap: wrap,
-  );
+  Widget build(BuildContext context) {
+    final (fill, text) = AirtableTags.exact(choice.color);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 2),
+      decoration: BoxDecoration(
+        color: fill,
+        borderRadius: BorderRadius.circular(wrap ? 11 : 99),
+      ),
+      child: Text(
+        choice.name.trim(),
+        maxLines: wrap ? null : 1,
+        overflow: wrap ? null : TextOverflow.ellipsis,
+        style: TextStyle(
+          color: text,
+          fontFamily: Dt.font,
+          fontSize: 13,
+          fontWeight: FontWeight.w400,
+          height: 1.35,
+        ),
+      ),
+    );
+  }
+}
+
+/// What a column is being used for, shown as Airtable does: a tint down the
+/// whole column, and the button in that colour.
+enum GridUse { filtered, grouped, sorted, hidden }
+
+/// The colour of a button whose [use] is on.
+Color gridUseFill(BuildContext context, GridUse use) {
+  final dark = Theme.of(context).brightness == Brightness.dark;
+  return switch (use) {
+    GridUse.filtered => Color(dark ? 0xFF1C3B20 : 0xFFCFF5D1),
+    GridUse.grouped => Color(dark ? 0xFF332A57 : 0xFFE0DAFD),
+    GridUse.sorted => Color(dark ? 0xFF4A2B1B : 0xFFFFE0CC),
+    GridUse.hidden => Color(dark ? 0xFF17364A : 0xFFC4ECFF),
+  };
+}
+
+/// The tint of a column in [use], over [base].
+Color gridUseTint(BuildContext context, GridUse use, Color base) {
+  final dark = Theme.of(context).brightness == Brightness.dark;
+  final fill = gridUseFill(context, use);
+  return Color.alphaBlend(fill.withValues(alpha: dark ? .5 : .4), base);
 }
 
 /// How wide a column is: room for its usual contents.
 double gridColumnWidth(GridField f, {bool name = false}) {
-  if (name) return 220;
+  if (name) return 250;
   return switch (f.type) {
     GridType.longText => 300,
     GridType.text => 200,
     GridType.number || GridType.money => 120,
-    GridType.date => 124,
-    GridType.datetime => 172,
-    GridType.checkbox => 96,
+    GridType.date => 150,
+    GridType.datetime => 210,
+    GridType.checkbox => 116,
     // The longest option, within reason.
     GridType.choice =>
       (f.choices.values.fold<int>(
@@ -55,8 +93,8 @@ double gridColumnWidth(GridField f, {bool name = false}) {
                     (n, c) => c.name.length > n ? c.name.length : n,
                   ) *
                   7.0 +
-              36)
-          .clamp(130.0, 250.0),
+              40)
+          .clamp(120.0, 210.0),
     GridType.choices => 240,
     GridType.email => 220,
     GridType.phone => 150,
@@ -66,7 +104,7 @@ double gridColumnWidth(GridField f, {bool name = false}) {
   };
 }
 
-/// A cell in the grid: one line (text may take two).
+/// A cell in the grid, [lines] high.
 class GridCell extends StatelessWidget {
   const GridCell({
     super.key,
@@ -74,6 +112,7 @@ class GridCell extends StatelessWidget {
     required this.value,
     required this.words,
     this.name = false,
+    this.lines = 1,
   });
 
   final GridField field;
@@ -82,6 +121,8 @@ class GridCell extends StatelessWidget {
 
   /// The record's name: stands out.
   final bool name;
+
+  final int lines;
 
   @override
   Widget build(BuildContext context) {
@@ -92,6 +133,14 @@ class GridCell extends StatelessWidget {
     if (field.type.isChoice) {
       final tags = GridWords.choicesOf(field, v);
       if (tags.length == 1) return GridTag(tags.single);
+      if (lines > 1) {
+        return Wrap(
+          spacing: 4,
+          runSpacing: 4,
+          clipBehavior: Clip.hardEdge,
+          children: [for (final t in tags) GridTag(t)],
+        );
+      }
       return Row(
         children: [
           for (final t in tags.take(2))
@@ -111,16 +160,16 @@ class GridCell extends StatelessWidget {
     }
     if (field.type == GridType.checkbox) {
       return Icon(
-        Icons.check_box,
-        size: 17,
-        color: c.positiveFg,
-        semanticLabel: 'Yes',
+        Icons.check,
+        size: 19,
+        color: Theme.of(context).brightness == Brightness.dark
+            ? const Color(0xFF5BD15F)
+            : const Color(0xFF048A0E),
+        semanticLabel: 'Ticked',
       );
     }
-    final text = words
-        .text(field, v)
-        .trim()
-        .replaceAll(RegExp(r'\s*\n\s*'), ' · ');
+    var text = words.text(field, v).trim();
+    if (lines == 1) text = text.replaceAll(RegExp(r'\s*\n\s*'), ' ');
     if (field.type == GridType.files) {
       return Row(
         children: [
@@ -129,9 +178,12 @@ class GridCell extends StatelessWidget {
           Expanded(
             child: Text(
               text,
-              maxLines: 1,
+              maxLines: lines,
               overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.bodySmall?.copyWith(color: c.text),
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: c.text,
+                fontSize: 13,
+              ),
             ),
           ),
         ],
@@ -140,11 +192,13 @@ class GridCell extends StatelessWidget {
     final number = field.type.isNumber;
     final base = theme.textTheme.bodySmall!.copyWith(
       color: field.type == GridType.links ? c.textMuted : c.text,
-      fontWeight: name ? FontWeight.w600 : null,
+      fontSize: 13,
+      fontWeight: name ? FontWeight.w500 : null,
+      height: 1.35,
     );
     return Text(
       text,
-      maxLines: number || field.type.isDate ? 1 : 2,
+      maxLines: number || field.type.isDate ? 1 : lines,
       overflow: TextOverflow.ellipsis,
       textAlign: number ? TextAlign.right : null,
       style: number || field.type.isDate ? Dt.tab(base) : base,

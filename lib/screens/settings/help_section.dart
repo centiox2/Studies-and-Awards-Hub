@@ -42,7 +42,8 @@ const pageHowTos = <AppTab, List<String>>{
     'Table, Workload (students per contact person) and Check data (likely mistakes) are along the top.',
   ],
   AppTab.tables: [
-    'The office’s tables, one sheet each. Press a heading to sort; Filter, Sort and Columns decide what shows.',
+    'The office’s tables, laid out as in Airtable: tables along the top, then Hide fields, Filter, Group and Sort.',
+    'Press a heading to sort, filter, group or hide by it. With a mouse, drag its right edge to change the width.',
     'Save how you set a table up as a view, and come back to it with a tap.',
     'Open a record for all its columns and its history. A table marked View only is still changed in Airtable.',
   ],

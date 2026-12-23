@@ -118,6 +118,20 @@ class GridSort {
       : null;
 }
 
+/// How high the rows are, with Airtable's names for them.
+enum GridRowHeight {
+  short('Short', 1),
+  medium('Medium', 2),
+  tall('Tall', 4),
+  extra('Extra tall', 6);
+
+  const GridRowHeight(this.label, this.lines);
+  final String label;
+
+  /// Lines of text that fit.
+  final int lines;
+}
+
 class GridViewConfig {
   const GridViewConfig({
     this.filters = const [],
@@ -126,6 +140,8 @@ class GridViewConfig {
     this.group,
     this.order = const [],
     this.hidden = const {},
+    this.widths = const {},
+    this.height = GridRowHeight.short,
   });
 
   static const standard = GridViewConfig();
@@ -143,6 +159,10 @@ class GridViewConfig {
   final List<int> order;
   final Set<int> hidden;
 
+  /// The columns someone made wider or narrower.
+  final Map<int, double> widths;
+  final GridRowHeight height;
+
   GridViewConfig copyWith({
     List<GridFilter>? filters,
     bool? matchAny,
@@ -150,6 +170,8 @@ class GridViewConfig {
     int? Function()? group,
     List<int>? order,
     Set<int>? hidden,
+    Map<int, double>? widths,
+    GridRowHeight? height,
   }) => GridViewConfig(
     filters: filters ?? this.filters,
     matchAny: matchAny ?? this.matchAny,
@@ -157,6 +179,8 @@ class GridViewConfig {
     group: group == null ? this.group : group(),
     order: order ?? this.order,
     hidden: hidden ?? this.hidden,
+    widths: widths ?? this.widths,
+    height: height ?? this.height,
   );
 
   Map<String, Object?> toJson() => {
@@ -166,6 +190,12 @@ class GridViewConfig {
     'group': ?group,
     if (order.isNotEmpty) 'order': order,
     if (hidden.isNotEmpty) 'hidden': hidden.toList()..sort(),
+    if (widths.isNotEmpty)
+      'widths': {
+        for (final id in widths.keys.toList()..sort())
+          '$id': widths[id]!.round(),
+      },
+    if (height != GridRowHeight.short) 'height': height.name,
   };
 
   factory GridViewConfig.fromJson(Map<String, Object?> j) {
@@ -183,6 +213,16 @@ class GridViewConfig {
         for (final h in list('hidden'))
           if (h is num) h.toInt(),
       },
+      widths: {
+        if (j['widths'] case final Map w)
+          for (final MapEntry(:key, :value) in w.entries)
+            if ((int.tryParse('$key'), value) case (final int id, final num n))
+              id: n.toDouble().clamp(gridMinWidth, gridMaxWidth),
+      },
+      height: GridRowHeight.values.firstWhere(
+        (h) => h.name == j['height'],
+        orElse: () => GridRowHeight.short,
+      ),
     );
   }
 
@@ -226,6 +266,10 @@ class GridViewConfig {
   }
 }
 
+/// How narrow and wide a column can be made.
+const gridMinWidth = 60.0;
+const gridMaxWidth = 900.0;
+
 // ---- Cells as words ---------------------------------------------------------
 
 /// Turns a table's cells into words. [people]: names by account.
@@ -233,8 +277,9 @@ class GridWords {
   const GridWords({this.people = const {}});
   final Map<int, String> people;
 
-  static final _day = DateFormat('d MMM y');
-  static final _time = DateFormat('d MMM y, h:mm a');
+  // As the office's tables read in Airtable.
+  static final _day = DateFormat('MMMM d, y');
+  static final _time = DateFormat('MMMM d, y h:mm a');
 
   /// [v] of column [f] as it reads on screen ('' for an empty cell).
   String text(GridField f, Object? v) {
@@ -396,7 +441,7 @@ bool gridMatches(
 num? _num(Object? v) =>
     v is num ? v : num.tryParse('$v'.replaceAll(',', '').trim());
 
-/// What a cell sorts by (null: empty, always last).
+/// What a cell sorts by (null: empty, which comes first, as in Airtable).
 Comparable<Object>? _sortKey(GridField f, Object? v, GridWords words) {
   if (v == null) return null;
   switch (f.type) {
@@ -474,9 +519,11 @@ class GridGroup {
       for (final (i, (_, descending)) in sorts.indexed) {
         final x = a.$3[i], y = b.$3[i];
         if (x == null && y == null) continue;
-        if (x == null) return 1;
-        if (y == null) return -1;
-        final c = x.compareTo(y);
+        final c = x == null
+            ? -1
+            : y == null
+            ? 1
+            : x.compareTo(y);
         if (c != 0) return descending ? -c : c;
       }
       return a.$1.compareTo(b.$1);
@@ -496,9 +543,7 @@ class GridGroup {
         _sortKey(groupBy, list.first[groupBy], words),
         GridGroup(
           key,
-          key.isEmpty
-              ? 'No ${groupBy.name.toLowerCase()}'
-              : words.text(groupBy, list.first[groupBy]),
+          key.isEmpty ? '(Empty)' : words.text(groupBy, list.first[groupBy]),
           groupBy.type == GridType.choice
               ? GridWords.choicesOf(groupBy, list.first[groupBy]).firstOrNull
               : null,
@@ -510,8 +555,8 @@ class GridGroup {
     ..sort((a, b) {
       final x = a.$2.$1, y = b.$2.$1;
       if (x == null && y == null) return a.$1.compareTo(b.$1);
-      if (x == null) return 1;
-      if (y == null) return -1;
+      if (x == null) return -1;
+      if (y == null) return 1;
       final c = x.compareTo(y);
       return c != 0 ? c : a.$1.compareTo(b.$1);
     });
