@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../design/app_theme.dart';
+import '../../services/cloud/cloud_api.dart' show CloudException;
 import '../../services/grid_edits.dart';
 import '../../services/grid_tables.dart';
 import '../../services/grid_view_config.dart';
@@ -251,6 +252,29 @@ class GridEditing {
     }
   }
 
+  /// Adds [name] to what [f] can be, or brings back the one called that.
+  /// Throws when it can't.
+  Future<GridChoice> addChoice(GridField f, String name) async {
+    GridChoice? named(GridField? f) => f?.choices.values
+        .where(
+          (o) => !o.gone && o.name.trim().toLowerCase() == name.toLowerCase(),
+        )
+        .firstOrNull;
+    final now = _now?.fieldById[f.id] ?? f;
+    await _ref.read(gridServiceProvider).saveField(table, {
+      'id': f.id,
+      ...gridChoicesJson(now, [
+        for (final o in now.choices.values)
+          if (!o.gone) (id: o.id, name: o.name, color: o.color),
+        (id: null, name: name, color: gridNextColour(now.choices.length)),
+      ]),
+    });
+    await _data.refreshAfter();
+    final added = named(_now?.fieldById[f.id]);
+    if (added == null) throw CloudException('unknown_choice');
+    return added;
+  }
+
   /// Changes a cell that isn't typed in place: ticks a box, or asks (by
   /// the cell at [near], on a computer).
   Future<void> ask(
@@ -264,7 +288,13 @@ class GridEditing {
       case GridType.checkbox:
         await save(row, {f: v == true ? null : true});
       case GridType.choice || GridType.choices:
-        final picked = await showGridPick(context, f, v, near: near);
+        final picked = await showGridPick(
+          context,
+          f,
+          v,
+          near: near,
+          onAdd: _now?.mayManage ?? false ? (name) => addChoice(f, name) : null,
+        );
         if (picked != null) await save(row, {f: picked.value});
       case GridType.date || GridType.datetime:
         final old = DateTime.tryParse('${v ?? ''}')?.toLocal();
@@ -317,12 +347,14 @@ class GridEditing {
 typedef _Picked = ({Object? value});
 
 /// The options of [f], to pick from: by the cell at [near], or a dialog of
-/// its own. Null when closed without picking.
+/// its own. Null when closed without picking. [onAdd] adds an option that
+/// isn't there yet (managers).
 Future<({Object? value})?> showGridPick(
   BuildContext context,
   GridField f,
   Object? value, {
   Rect? near,
+  Future<GridChoice> Function(String name)? onAdd,
 }) {
   if (near == null) {
     return showAppDialog<_Picked>(
@@ -332,7 +364,7 @@ Future<({Object? value})?> showGridPick(
         contentPadding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
         content: SizedBox(
           width: 380,
-          child: _PickList(field: f, value: value),
+          child: _PickList(field: f, value: value, onAdd: onAdd),
         ),
       ),
     );
@@ -360,7 +392,7 @@ Future<({Object? value})?> showGridPick(
           ),
           child: Padding(
             padding: const EdgeInsets.all(8),
-            child: _PickList(field: f, value: value),
+            child: _PickList(field: f, value: value, onAdd: onAdd),
           ),
         ),
       );
@@ -408,9 +440,10 @@ class _Near extends SingleChildLayoutDelegate {
 }
 
 class _PickList extends StatefulWidget {
-  const _PickList({required this.field, required this.value});
+  const _PickList({required this.field, required this.value, this.onAdd});
   final GridField field;
   final Object? value;
+  final Future<GridChoice> Function(String name)? onAdd;
 
   @override
   State<_PickList> createState() => _PickListState();
@@ -430,10 +463,34 @@ class _PickListState extends State<_PickList> {
       '$v',
   ];
 
+  /// Added from here.
+  final _added = <GridChoice>[];
+  bool _adding = false;
+  String? _error;
+
   @override
   void dispose() {
     _find.dispose();
     super.dispose();
+  }
+
+  Future<void> _add(String name) async {
+    if (_adding) return;
+    setState(() {
+      _adding = true;
+      _error = null;
+    });
+    try {
+      final o = await widget.onAdd!(name);
+      if (!mounted) return;
+      setState(() => _added.add(o));
+      _find.clear();
+      _pick(o);
+    } catch (e) {
+      if (mounted) setState(() => _error = describeGridError(e));
+    } finally {
+      if (mounted) setState(() => _adding = false);
+    }
   }
 
   void _close(Object? value) => Navigator.pop<_Picked>(context, (value: value));
@@ -452,7 +509,14 @@ class _PickListState extends State<_PickList> {
     final all = [
       for (final o in widget.field.choices.values)
         if (!o.gone || _chosen.contains(o.id)) o,
+      ..._added,
     ];
+    final typed = _find.text.trim();
+    final mayAdd =
+        widget.onAdd != null &&
+        typed.isNotEmpty &&
+        typed.length <= 200 &&
+        !all.any((o) => o.name.trim().toLowerCase() == find);
     final shown = [
       for (final o in all)
         if (o.name.toLowerCase().contains(find)) o,
@@ -463,25 +527,29 @@ class _PickListState extends State<_PickList> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         // A short list on a phone needs no keyboard over it.
-        if (all.length > 8 || !gridTouch) ...[
+        if (all.length > 8 || !gridTouch || widget.onAdd != null) ...[
           TextField(
             key: const ValueKey('grid-pick-find'),
             controller: _find,
-            autofocus: true,
-            onChanged: (_) => setState(() {}),
+            autofocus: all.length > 8 || !gridTouch,
+            onChanged: (_) => setState(() => _error = null),
             onSubmitted: (_) {
               // Enter takes the first one found.
               if (find.isNotEmpty && shown.isNotEmpty) {
                 _pick(shown.first);
                 _find.clear();
+              } else if (mayAdd) {
+                _add(typed);
               } else if (_many) {
                 _close([..._chosen]);
               }
             },
-            decoration: const InputDecoration(
+            decoration: InputDecoration(
               isDense: true,
-              hintText: 'Find an option',
-              prefixIcon: Icon(Icons.search, size: 18),
+              hintText: widget.onAdd == null
+                  ? 'Find an option'
+                  : 'Find or add an option',
+              prefixIcon: const Icon(Icons.search, size: 18),
             ),
           ),
           const SizedBox(height: 6),
@@ -532,6 +600,29 @@ class _PickListState extends State<_PickList> {
                   },
                 ),
         ),
+        if (mayAdd)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              key: const ValueKey('grid-pick-add'),
+              onPressed: _adding ? null : () => _add(typed),
+              icon: const Icon(Icons.add, size: 16),
+              label: Text(
+                'Add “$typed”',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ),
+        if (_error != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(8, 4, 8, 4),
+            child: Text(
+              _error!,
+              style: Theme.of(context).textTheme.bodySmall
+                  ?.copyWith(color: c.negativeFg),
+            ),
+          ),
         if (_many || widget.value != null) ...[
           const SizedBox(height: 6),
           Wrap(

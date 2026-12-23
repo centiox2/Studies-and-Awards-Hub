@@ -247,6 +247,10 @@ class GridData {
   /// Whether the person may change its records here.
   bool get mayEdit => level >= 2 && !fromAirtable;
 
+  /// Whether they may change its columns and choices here. Of a table
+  /// Airtable is in charge of, only who sees a column ([level] 3).
+  bool get mayManage => level >= 3 && !fromAirtable;
+
   GridData withRows(List<GridRow> rows) => GridData(
     version: version,
     stamp: stamp,
@@ -349,6 +353,126 @@ class GridChange {
   );
 }
 
+/// Who a table is given to: one person, role or department, or everyone.
+enum GridAccessKind { everyone, department, role, person }
+
+/// Someone a table can be given to. [id] is 0 for everyone.
+typedef GridAccessWho = ({GridAccessKind kind, int id});
+
+/// A person, as far as giving them a table goes. Admins aren't among them:
+/// they manage every table.
+class GridAccessPerson {
+  const GridAccessPerson({
+    required this.id,
+    required this.name,
+    this.director = false,
+    this.roleId,
+    this.departmentId,
+  });
+  final int id;
+  final String name;
+
+  /// Only ever sees, whatever they are given.
+  final bool director;
+  final int? roleId;
+  final int? departmentId;
+
+  factory GridAccessPerson.fromJson(Map<String, Object?> j) => GridAccessPerson(
+    id: (j['id'] as num).toInt(),
+    name: '${j['name'] ?? ''}',
+    director: j['role'] == 'director',
+    roleId: (j['role_id'] as num?)?.toInt(),
+    departmentId: (j['department_id'] as num?)?.toInt(),
+  );
+}
+
+/// Who has a table (level 1 see, 2 edit, 3 manage), and everyone it can be
+/// given to.
+class GridAccess {
+  const GridAccess({
+    required this.rules,
+    required this.people,
+    required this.roles,
+    required this.departments,
+  });
+
+  final Map<GridAccessWho, int> rules;
+  final List<GridAccessPerson> people;
+
+  /// Names by id, in order.
+  final Map<int, String> roles;
+  final Map<int, String> departments;
+
+  static const everyone = (kind: GridAccessKind.everyone, id: 0);
+
+  /// What [p] may do with [rules]: the most any of them gives (0 nothing).
+  static int levelOf(GridAccessPerson p, Map<GridAccessWho, int> rules) {
+    var most = 0;
+    for (final MapEntry(key: who, :value) in rules.entries) {
+      final theirs = switch (who.kind) {
+        GridAccessKind.everyone => true,
+        GridAccessKind.department => who.id == p.departmentId,
+        GridAccessKind.role => who.id == p.roleId,
+        GridAccessKind.person => who.id == p.id,
+      };
+      if (theirs && value > most) most = value;
+    }
+    return p.director && most > 1 ? 1 : most;
+  }
+
+  static List<Map<String, Object?>> rulesJson(Map<GridAccessWho, int> rules) =>
+      [
+        for (final MapEntry(key: who, :value) in rules.entries)
+          {
+            switch (who.kind) {
+              GridAccessKind.everyone => 'everyone',
+              GridAccessKind.department => 'department',
+              GridAccessKind.role => 'role',
+              GridAccessKind.person => 'user',
+            }: who.kind == GridAccessKind.everyone
+                ? true
+                : who.id,
+            'level': value,
+          },
+      ];
+
+  factory GridAccess.fromJson(Map<String, Object?> j) {
+    List<Map<String, Object?>> list(String k) => [
+      for (final x in (j[k] as List? ?? const []))
+        (x as Map).cast<String, Object?>(),
+    ];
+    Map<int, String> names(String k) => {
+      for (final x in list(k)) (x['id'] as num).toInt(): '${x['name'] ?? ''}',
+    };
+    GridAccessWho who(Map<String, Object?> r) {
+      for (final (key, kind) in [
+        ('user', GridAccessKind.person),
+        ('role', GridAccessKind.role),
+        ('department', GridAccessKind.department),
+      ]) {
+        if (r[key] case final num id) return (kind: kind, id: id.toInt());
+      }
+      return everyone;
+    }
+
+    final rules = <GridAccessWho, int>{};
+    for (final r in list('rules')) {
+      final level = (r['level'] as num).toInt();
+      // Given twice: the most counts.
+      rules.update(who(r), (v) => v > level ? v : level, ifAbsent: () => level);
+    }
+    return GridAccess(
+      rules: rules,
+      people: [for (final p in list('people')) GridAccessPerson.fromJson(p)],
+      roles: names('roles'),
+      departments: names('departments'),
+    );
+  }
+}
+
+/// A column that was taken away, which can be put back.
+typedef GridDeletedField = ({GridField field, int records, DateTime at});
+
 /// How a table's copy from Airtable is doing (admins).
 class GridImportStatus {
   const GridImportStatus({
@@ -446,6 +570,39 @@ class GridService {
 
   Future<void> removePractice(int table) =>
       _call('grid_practice_remove', {'p_table': table});
+
+  /// Adds a column (no 'id' in [p]) or changes one: only what [p] names.
+  /// Its id comes back.
+  Future<int> saveField(int table, Map<String, Object?> p) async =>
+      (await _call('grid_field_save', {'p_table': table, 'p': p}) as num)
+          .toInt();
+
+  /// Puts the columns in the order of [ids]; the first one stays first.
+  Future<void> orderFields(int table, List<int> ids) =>
+      _call('grid_fields_order', {'p_table': table, 'p_ids': ids});
+
+  /// The columns taken away, the latest first.
+  Future<List<GridDeletedField>> deletedFields(int table) async => [
+    for (final f in _list(
+      await _call('grid_fields_deleted', {'p_table': table}),
+    ))
+      (
+        field: GridField.fromJson(f),
+        records: (f['records'] as num?)?.toInt() ?? 0,
+        at: DateTime.parse('${f['deleted_at']}').toLocal(),
+      ),
+  ];
+
+  /// Who has [table], and who it can be given to (admins).
+  Future<GridAccess> access(int table) async => GridAccess.fromJson(
+    (await _call('grid_access_read', {'p_table': table}) as Map).cast(),
+  );
+
+  /// Gives [table] to exactly these.
+  Future<void> setAccess(int table, Map<GridAccessWho, int> rules) => _call(
+    'grid_access_set',
+    {'p_table': table, 'p_rules': GridAccess.rulesJson(rules)},
+  );
 
   /// Saves a view (a new one without [id]) and returns its id.
   Future<int> saveView(
@@ -638,6 +795,17 @@ class GridDataNotifier extends AsyncNotifier<GridData> {
   /// table the person may no longer see goes at once.
   Future<void> refresh() =>
       _refreshing ??= _refresh().whenComplete(() => _refreshing = null);
+
+  /// Reads what changed, from now on: one already being read may have been
+  /// answered before what was just saved.
+  Future<void> refreshAfter() async {
+    try {
+      await _refreshing;
+    } catch (_) {
+      // Tried again below.
+    }
+    await refresh();
+  }
 
   Future<void> _refresh() async {
     final old = _base;
@@ -838,26 +1006,32 @@ final gridImportStatusProvider =
     );
 
 /// A short, plain message for something that went wrong with a table.
-String describeGridError(Object e) =>
-    switch (e is CloudException ? e.code : '') {
-      'unknown_table' => 'This table isn’t open to you any more.',
-      'not_allowed' => 'You can’t do that in this table.',
-      'table_read_only' =>
-        'Airtable is still in charge of this table: change it there.',
-      'unknown_record' => 'That record was deleted.',
-      'unknown_column' => 'That column was changed. Refresh and try again.',
-      'unknown_choice' => 'That choice was taken away. Pick another.',
-      'grid_conflict' =>
-        'Someone else changed it meanwhile. Try again puts yours in its place.',
-      'too_long' => 'That is too long for one cell.',
-      'bad_value' => 'That doesn’t fit this column.',
-      'unknown_view' => 'That view was removed.',
-      'too_many_views' => 'There can be up to 50 views. Remove one first.',
-      'bad_name' => 'Give it a name of up to 80 letters.',
-      'needs_update' ||
-      'PGRST202' => 'Tables need the online database update. Ask an admin.',
-      _ => describeAccountError(e),
-    };
+String describeGridError(Object e) => switch (e is CloudException
+    ? e.code
+    : '') {
+  'unknown_table' => 'This table isn’t open to you any more.',
+  'not_allowed' => 'You can’t do that in this table.',
+  'table_read_only' =>
+    'Airtable is still in charge of this table: change it there.',
+  'unknown_record' => 'That record was deleted.',
+  'unknown_column' => 'That column was changed. Refresh and try again.',
+  'unknown_choice' => 'That choice was taken away. Pick another.',
+  'grid_conflict' =>
+    'Someone else changed it meanwhile. Try again puts yours in its place.',
+  'too_long' => 'That is too long for one cell.',
+  'bad_value' => 'That doesn’t fit this column.',
+  'unknown_view' => 'That view was removed.',
+  'too_many_views' => 'There can be up to 50 views. Remove one first.',
+  'bad_name' => 'Give it a name of up to 80 letters.',
+  'name_taken' => 'There is already a field with that name.',
+  'first_column' => 'The first field names the records, so it always stays.',
+  'too_many_columns' => 'A table can have up to 200 fields.',
+  'bad_choices' => 'Give every option a name, up to 200 letters.',
+  'bad_access' => 'Someone in the list is gone. Open it again and retry.',
+  'needs_update' ||
+  'PGRST202' => 'Tables need the online database update. Ask an admin.',
+  _ => describeAccountError(e),
+};
 
 /// What stopped a copy from Airtable, in words.
 String describeGridImportError(String code) => switch (code) {

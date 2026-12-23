@@ -5,7 +5,8 @@ Status: T1 and T2 are live since 2026-12-22. All 33 tables are copied since
 only. Decided 2026-12-22: all of the Airtable base's tables move into the app except
 Password Manager (33 of 34). T3 (the Tables tab, view only) is in 3.26.0, and laid out
 like Airtable in 3.27.0. T4 (changing records) is in 3.28.0, in practice copies until
-a table moves over.
+a table moves over. T6 (fields, options and access) is in 3.29.0, ahead of T5 so
+staff can be given practice copies.
 
 ## What it has to hold
 
@@ -54,7 +55,15 @@ Nobody sees a table until they are given it; admins see all of them.
 |---|---|
 | View | read, search, copy if they may export |
 | Edit | also add, change and delete records |
-| Manage | also change columns, choices, shared views and access |
+| Manage | also change columns, choices and shared views |
+
+Only admins give a table to anyone (`grid_access_set`): someone who manages it can't
+pass it on. A director only views, whatever they are given.
+
+The first column names the records: it can't be deleted, moved or marked sensitive. A
+column's kind is fixed once it's added. A choice that is taken away is marked gone and
+stays on the records that have it. While Airtable is in charge of a table, only who sees
+a column can be changed here (the import leaves that alone).
 
 Columns marked sensitive (bank account numbers, balances) are left out of what
 the server sends to anyone without Manage, not just hidden on screen. The 14
@@ -84,7 +93,7 @@ again; a table cannot be switched over while any are missing.
    cell. Differences are listed for admins.
 3. **Try.** Staff practise on a separate test copy that never reaches Airtable
    (`grid_tables.practice_of`; admins make, renew and remove it from the table's
-   ⋯ menu). Admins only until access is managed in the app (T6).
+   ⋯ menu). Admins only until they give it to others (Who has access).
 4. **Switch.** After 7 nights with no differences, an admin puts the app in
    charge. Changes go back to Airtable for one month, so switching back stays
    possible. Someone still typing in Airtable shows up in the nightly compare.

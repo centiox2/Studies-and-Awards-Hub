@@ -95,6 +95,25 @@ class AirtableTags {
     'grayDark1': Color(0xFF41454D),
   };
 
+  /// The colours a tag can have, in Airtable's order: pale, light, bright,
+  /// dark.
+  static final List<String> colours = List.unmodifiable(_exact.keys);
+
+  /// "Pale blue", for [colour] ("blueLight2").
+  static String colourName(String colour) {
+    for (final (end, word) in const [
+      ('Light2', 'Pale'),
+      ('Light1', 'Light'),
+      ('Bright', 'Bright'),
+      ('Dark1', 'Dark'),
+    ]) {
+      if (colour.endsWith(end)) {
+        return '$word ${colour.substring(0, colour.length - end.length)}';
+      }
+    }
+    return 'Pale gray';
+  }
+
   /// The fill and text of a tag as Airtable shows it; one without a colour
   /// is grey, as there.
   static (Color, Color) exact(String? color) {

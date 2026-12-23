@@ -3,6 +3,7 @@ import 'dart:math';
 
 import 'package:intl/intl.dart';
 
+import '../design/airtable_tags.dart';
 import 'edit_queue.dart' show QueuedEdit, EditArea;
 import 'grid_tables.dart';
 
@@ -212,4 +213,44 @@ GridData gridWithEdits(GridData data, List<GridEdit> edits) {
     }
   }
   return data.withRows(rows.values.toList());
+}
+
+// ---- Columns and choices (T6) --------------------------------------------------
+
+/// An option as someone left it; one without an [id] is new.
+typedef GridChoiceDraft = ({String? id, String name, String color});
+
+/// The colour the [n]th option gets, as Airtable gives them.
+String gridNextColour(int n) {
+  final pale = [
+    for (final c in AirtableTags.colours)
+      if (c.endsWith('Light2')) c,
+  ];
+  return pale[n % pale.length];
+}
+
+/// What tells the online database that the options of [f] (none: a new
+/// column) are now [drafts]. A new one called as one taken away before
+/// brings that one back, with the records that still have it. One added by
+/// someone else since [f] was read stays.
+Map<String, Object?> gridChoicesJson(
+  GridField? f,
+  List<GridChoiceDraft> drafts,
+) {
+  String same(String name) => name.trim().toLowerCase();
+  final gone = {
+    for (final o in f?.choices.values ?? const <GridChoice>[])
+      if (o.gone) same(o.name): o.id,
+  };
+  return {
+    'choices': [
+      for (final d in drafts)
+        {
+          'id': ?(d.id ?? gone.remove(same(d.name))),
+          'name': d.name.trim(),
+          'color': d.color,
+        },
+    ],
+    if (f != null) 'seen': f.choices.keys.toList(),
+  };
 }

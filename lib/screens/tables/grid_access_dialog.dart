@@ -1,0 +1,491 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../design/app_theme.dart';
+import '../../services/grid_tables.dart';
+import '../../widgets/app_select.dart';
+import '../../widgets/empty_state.dart';
+import '../../widgets/motion.dart';
+import '../people/person_avatar.dart';
+
+/// Who has a table, and what each may do with it (admins only: someone
+/// given a table to manage can't pass it on). True when it was saved.
+Future<bool> showGridAccess(BuildContext context, GridTable table) async =>
+    await showAppDialog<bool>(
+      context: context,
+      // A slip outside it doesn't lose what was chosen.
+      barrierDismissible: false,
+      builder: (_) => _AccessDialog(table: table),
+    ) ??
+    false;
+
+const _levels = {1: 'Can view', 2: 'Can edit', 3: 'Can manage'};
+
+IconData _icon(GridAccessKind k) => switch (k) {
+  GridAccessKind.everyone => Icons.public,
+  GridAccessKind.department => Icons.groups_outlined,
+  GridAccessKind.role => Icons.badge_outlined,
+  GridAccessKind.person => Icons.person_outline,
+};
+
+/// Someone's name, and what they are.
+(String, String) _words(GridAccess access, GridAccessWho who) {
+  switch (who.kind) {
+    case GridAccessKind.everyone:
+      return ('Everyone', 'All staff with an account');
+    case GridAccessKind.department:
+      return (
+        access.departments[who.id] ?? 'A department that is gone',
+        'Department',
+      );
+    case GridAccessKind.role:
+      return (access.roles[who.id] ?? 'A role that is gone', 'Role');
+    case GridAccessKind.person:
+      final p = access.people.where((p) => p.id == who.id).firstOrNull;
+      if (p == null) return ('Someone else', 'Closed account, or an admin');
+      final department = access.departments[p.departmentId] ?? '';
+      return (
+        p.name,
+        p.director
+            ? 'Director: can only view'
+            : department.isEmpty
+            ? 'Person'
+            : department,
+      );
+  }
+}
+
+Widget _face(BuildContext context, GridAccess access, GridAccessWho who) =>
+    who.kind == GridAccessKind.person
+    ? PersonAvatar(userId: who.id, name: _words(access, who).$1, size: 32)
+    : Container(
+        width: 32,
+        height: 32,
+        decoration: BoxDecoration(
+          color: context.clarity.neutralBg,
+          shape: BoxShape.circle,
+        ),
+        child: Icon(
+          _icon(who.kind),
+          size: 17,
+          color: context.clarity.textSecondary,
+        ),
+      );
+
+class _AccessDialog extends ConsumerStatefulWidget {
+  const _AccessDialog({required this.table});
+  final GridTable table;
+
+  @override
+  ConsumerState<_AccessDialog> createState() => _AccessDialogState();
+}
+
+class _AccessDialogState extends ConsumerState<_AccessDialog> {
+  GridAccess? _access;
+  Object? _error;
+  Map<GridAccessWho, int> _rules = {};
+  bool _busy = false;
+  String? _failed;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    if (_error != null) setState(() => _error = null);
+    try {
+      final access = await ref.read(gridServiceProvider).access(_id);
+      if (!mounted) return;
+      setState(() {
+        _access = access;
+        _rules = {...access.rules};
+      });
+    } catch (e) {
+      if (mounted) setState(() => _error = e);
+    }
+  }
+
+  int get _id => widget.table.id;
+
+  bool get _changed {
+    final was = _access?.rules ?? const {};
+    return was.length != _rules.length ||
+        _rules.entries.any((e) => was[e.key] != e.value);
+  }
+
+  Future<void> _add() async {
+    final picked = await showAppDialog<Set<GridAccessWho>>(
+      context: context,
+      builder: (_) => _WhoDialog(access: _access!, taken: _rules.keys.toSet()),
+    );
+    if (picked == null || !mounted) return;
+    setState(() {
+      for (final who in picked) {
+        _rules[who] = widget.table.fromAirtable ? 1 : 2;
+      }
+    });
+  }
+
+  Future<void> _save() async {
+    setState(() {
+      _busy = true;
+      _failed = null;
+    });
+    try {
+      await ref.read(gridServiceProvider).setAccess(_id, _rules);
+      if (mounted) Navigator.pop(context, true);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _failed = describeGridError(e);
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final c = context.clarity;
+    final access = _access;
+    final muted = theme.textTheme.bodySmall?.copyWith(color: c.textMuted);
+    final phone = MediaQuery.sizeOf(context).width < 600;
+
+    Widget rule(GridAccessWho who, int level) {
+      final (name, sub) = _words(access!, who);
+      final words = Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            name,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.bodyMedium,
+          ),
+          Text(sub, style: muted),
+        ],
+      );
+      final select = AppSelect<int>(
+        key: ValueKey('grid-access-level-${who.kind.name}-${who.id}'),
+        value: level,
+        isExpanded: true,
+        isDense: true,
+        decoration: const InputDecoration(isDense: true),
+        items: [
+          for (final MapEntry(:key, :value) in _levels.entries)
+            DropdownMenuItem(value: key, child: Text(value)),
+        ],
+        onChanged: (v) => setState(() => _rules[who] = v!),
+      );
+      return Container(
+        key: ValueKey('grid-access-${who.kind.name}-${who.id}'),
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        decoration: BoxDecoration(
+          border: Border(bottom: BorderSide(color: c.borderSubtle)),
+        ),
+        child: Row(
+          children: [
+            _face(context, access, who),
+            const SizedBox(width: 12),
+            Expanded(
+              child: phone
+                  ? Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [words, const SizedBox(height: 6), select],
+                    )
+                  : words,
+            ),
+            if (!phone) ...[
+              const SizedBox(width: 12),
+              SizedBox(
+                width: MediaQuery.textScalerOf(context)
+                    .scale(150)
+                    .clamp(150, 210),
+                child: select,
+              ),
+            ],
+            IconButton(
+              key: ValueKey('grid-access-remove-${who.kind.name}-${who.id}'),
+              tooltip: 'Take it away from $name',
+              onPressed: () => setState(() => _rules.remove(who)),
+              icon: Icon(Icons.close, size: 18, color: c.textMuted),
+            ),
+          ],
+        ),
+      );
+    }
+
+    Widget list(GridAccess access) {
+      final rules = _rules.entries.toList()
+        ..sort((a, b) {
+          final kind = a.key.kind.index.compareTo(b.key.kind.index);
+          return kind != 0
+              ? kind
+              : _words(access, a.key).$1.toLowerCase().compareTo(
+                  _words(access, b.key).$1.toLowerCase(),
+                );
+        });
+      final n = access.people
+          .where((p) => GridAccess.levelOf(p, _rules) > 0)
+          .length;
+      final hidden = [
+        for (final f
+            in gridDataShown(ref.watch(gridDataProvider(_id)))?.fields ??
+                const <GridField>[])
+          if (f.sensitive) f.name,
+      ];
+      return SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              rules.isEmpty
+                  ? 'Only admins see this table now.'
+                  : 'Admins manage every table. Besides them, '
+                        '${n == 1 ? '1 person sees' : '$n people see'} this '
+                        'one.',
+              key: const ValueKey('grid-access-count'),
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: c.textSecondary,
+              ),
+            ),
+            const SizedBox(height: 6),
+            for (final r in rules) rule(r.key, r.value),
+            const SizedBox(height: 8),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                key: const ValueKey('grid-access-add'),
+                onPressed: _add,
+                icon: const Icon(Icons.person_add_alt, size: 17),
+                label: const Text('Give access'),
+              ),
+            ),
+            if (rules.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Text(
+                widget.table.fromAirtable
+                    ? 'Airtable is still in charge of this table, so for now '
+                          'records can’t be changed here by anyone.'
+                    : 'Edit is adding, changing and deleting records. Manage '
+                          'is also changing fields, their options and shared '
+                          'views. When more than one line fits someone, the '
+                          'most counts.',
+                style: muted,
+              ),
+              const SizedBox(height: 6),
+              Text(
+                hidden.isEmpty
+                    ? 'Everyone here sees every field. To keep one to '
+                          'managers, open Fields.'
+                    : 'Only managers see: ${hidden.join(', ')}.',
+                key: const ValueKey('grid-access-hidden'),
+                style: muted,
+              ),
+            ],
+          ],
+        ),
+      );
+    }
+
+    return AlertDialog(
+      key: const ValueKey('grid-access-dialog'),
+      title: Text('Who has “${widget.table.name}”'),
+      content: SizedBox(
+        width: 520,
+        child: _error != null
+            ? PanelEmpty(
+                icon: Icons.cloud_off_outlined,
+                title: 'Couldn’t read who has it',
+                message: describeGridError(_error!),
+                actions: [('Try again', _load)],
+              )
+            : access == null
+            ? const Skeleton(lines: 5)
+            : Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Flexible(child: list(access)),
+                  if (_failed != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 10),
+                      child: Text(
+                        _failed!,
+                        key: const ValueKey('grid-manage-error'),
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: c.negativeFg,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          key: const ValueKey('grid-access-save'),
+          onPressed: access == null || _busy || !_changed ? null : _save,
+          child: const Text('Save'),
+        ),
+      ],
+    );
+  }
+}
+
+/// Who to give it to: everyone, departments, roles and people, found by
+/// name.
+class _WhoDialog extends StatefulWidget {
+  const _WhoDialog({required this.access, required this.taken});
+  final GridAccess access;
+  final Set<GridAccessWho> taken;
+
+  @override
+  State<_WhoDialog> createState() => _WhoDialogState();
+}
+
+class _WhoDialogState extends State<_WhoDialog> {
+  final _find = TextEditingController();
+  final _chosen = <GridAccessWho>{};
+
+  late final _all = <GridAccessWho>[
+    for (final who in [
+      GridAccess.everyone,
+      for (final id in widget.access.departments.keys)
+        (kind: GridAccessKind.department, id: id),
+      for (final id in widget.access.roles.keys)
+        (kind: GridAccessKind.role, id: id),
+      for (final p in widget.access.people)
+        (kind: GridAccessKind.person, id: p.id),
+    ])
+      if (!widget.taken.contains(who)) who,
+  ];
+
+  @override
+  void dispose() {
+    _find.dispose();
+    super.dispose();
+  }
+
+  void _toggle(GridAccessWho who) => setState(
+    () => _chosen.contains(who) ? _chosen.remove(who) : _chosen.add(who),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final c = context.clarity;
+    final find = _find.text.trim().toLowerCase();
+    final shown = [
+      for (final who in _all)
+        if (_words(widget.access, who) case (final name, final sub)
+            when name.toLowerCase().contains(find) ||
+                who.kind == GridAccessKind.person &&
+                    find.isNotEmpty &&
+                    sub.toLowerCase().contains(find))
+          who,
+    ];
+    return AlertDialog(
+      key: const ValueKey('grid-who-dialog'),
+      title: const Text('Give access'),
+      content: SizedBox(
+        width: 420,
+        height: (MediaQuery.sizeOf(context).height * .58).clamp(220.0, 520.0),
+        child: Column(
+          children: [
+            TextField(
+              key: const ValueKey('grid-who-find'),
+              controller: _find,
+              onChanged: (_) => setState(() {}),
+              decoration: const InputDecoration(
+                isDense: true,
+                hintText: 'Find a person, department or role',
+                prefixIcon: Icon(Icons.search, size: 18),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Expanded(
+              child: shown.isEmpty
+                  ? Center(
+                      child: Text(
+                        'Nobody by that name',
+                        style: TextStyle(color: c.textMuted),
+                      ),
+                    )
+                  : ListView.builder(
+                      itemCount: shown.length,
+                      itemBuilder: (context, i) {
+                        final who = shown[i];
+                        final (name, sub) = _words(widget.access, who);
+                        return InkWell(
+                          key: ValueKey('grid-who-${who.kind.name}-${who.id}'),
+                          borderRadius: BorderRadius.circular(Dt.rSm),
+                          onTap: () => _toggle(who),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 6,
+                            ),
+                            child: Row(
+                              children: [
+                                _face(context, widget.access, who),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        name,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: theme.textTheme.bodyMedium,
+                                      ),
+                                      Text(
+                                        sub,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: theme.textTheme.bodySmall
+                                            ?.copyWith(color: c.textMuted),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                ExcludeFocus(
+                                  child: Checkbox(
+                                    value: _chosen.contains(who),
+                                    onChanged: (_) => _toggle(who),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          key: const ValueKey('grid-who-done'),
+          onPressed: _chosen.isEmpty
+              ? null
+              : () => Navigator.pop(context, _chosen),
+          child: Text(_chosen.isEmpty ? 'Add' : 'Add ${_chosen.length}'),
+        ),
+      ],
+    );
+  }
+}

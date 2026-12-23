@@ -20,10 +20,12 @@ import '../../widgets/kept_pages.dart';
 import '../../widgets/motion.dart';
 import '../../widgets/phone_bits.dart';
 import '../../widgets/table_columns.dart';
+import 'grid_access_dialog.dart';
 import 'grid_cells.dart';
 import 'grid_dialogs.dart';
 import 'grid_editing.dart';
 import 'grid_import_dialog.dart';
+import 'grid_manage.dart';
 import 'grid_record.dart';
 import 'grid_sheet.dart';
 import 'grid_tabs.dart';
@@ -379,7 +381,7 @@ class _TableViewState extends ConsumerState<_TableView> {
             'Make a practice copy?',
             'A copy of “${widget.table.name}” to try adding and changing '
                 'records in. Nothing done in it reaches Airtable or the real '
-                'table. Only admins see it.',
+                'table. Only admins see it until you give it to others.',
             'Make a copy',
           );
     if (!yes || !mounted || _busy) return;
@@ -400,6 +402,11 @@ class _TableViewState extends ConsumerState<_TableView> {
     } finally {
       _busy = false;
     }
+  }
+
+  Future<void> _access() async {
+    final saved = await showGridAccess(context, widget.table);
+    if (saved && mounted) _say('Access saved');
   }
 
   Future<void> _removePractice() async {
@@ -746,6 +753,30 @@ class _TableViewState extends ConsumerState<_TableView> {
           () => _show(_config.copyWith(hidden: {..._config.hidden, f.id})),
         ),
       ],
+      if (data.mayManage) ...[
+        const PopupMenuDivider(),
+        item(
+          'grid-menu-edit',
+          Icons.edit_outlined,
+          'Edit field…',
+          () => showGridField(context, _id, field: f),
+        ),
+        if (f != data.fields.first)
+          item(
+            'grid-menu-delete',
+            Icons.delete_outline,
+            'Delete field…',
+            () => deleteGridField(context, ref, _id, f),
+          ),
+      ] else if (data.level >= 3 && f != data.fields.first) ...[
+        const PopupMenuDivider(),
+        item(
+          'grid-menu-edit',
+          Icons.lock_outline,
+          'Who sees this field…',
+          () => showGridField(context, _id, field: f),
+        ),
+      ],
     ];
   }
 
@@ -968,6 +999,7 @@ class _TableViewState extends ConsumerState<_TableView> {
       onOpen: open,
       editing: editable ? _editing : null,
       onAdd: editable ? (g) => _add(data, g) : null,
+      onAddField: data.mayManage ? () => showGridField(context, _id) : null,
       empty: empty,
       footer: LayoutBuilder(
         builder: (context, box) => Row(
@@ -1248,6 +1280,20 @@ class _TableViewState extends ConsumerState<_TableView> {
           icon: Icons.restore_from_trash_outlined,
           label: 'Recently deleted',
           onTap: () => showGridDeleted(context, data, _editing),
+        ),
+      if (data.level >= 3)
+        (
+          key: const ValueKey('grid-fields'),
+          icon: Icons.view_column_outlined,
+          label: 'Fields',
+          onTap: () => showGridFields(context, _id),
+        ),
+      if (admin)
+        (
+          key: const ValueKey('grid-access'),
+          icon: Icons.group_outlined,
+          label: 'Who has access',
+          onTap: _access,
         ),
       if (admin && widget.table.practiceOf != null) ...[
         (

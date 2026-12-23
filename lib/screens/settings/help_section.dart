@@ -47,6 +47,8 @@ const pageHowTos = <AppTab, List<String>>{
     'Save how you set a table up as a view, and come back to it with a tap.',
     'Open a record for all its columns and its history. A table marked View only is still changed in Airtable.',
     'In a table you may change: click a cell, then click again or type. Enter saves and goes down, Tab goes right, Delete empties, Ctrl+Z undoes and Space opens the record.',
+    'Managers: Fields (the ⋯ menu) adds, changes, orders and deletes fields and their options, and keeps a field to managers only.',
+    'Admins: Who has access (the ⋯ menu) gives a table to people, roles, departments or everyone.',
     'Admins: Make a practice copy (the ⋯ menu) to try changes that reach neither Airtable nor the real table.',
   ],
   AppTab.history: [

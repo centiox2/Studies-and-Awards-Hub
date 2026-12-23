@@ -34,6 +34,7 @@ class GridSheet extends StatefulWidget {
     required this.footer,
     this.editing,
     this.onAdd,
+    this.onAddField,
   });
 
   /// The columns shown, the record's name first.
@@ -62,6 +63,9 @@ class GridSheet extends StatefulWidget {
   /// Adds a record (in a group) and returns its id, or null when it was
   /// opened by itself.
   final String? Function(GridGroup?)? onAdd;
+
+  /// Adds a column: a + after the last heading.
+  final VoidCallback? onAddField;
 
   @override
   State<GridSheet> createState() => _GridSheetState();
@@ -449,7 +453,11 @@ class _GridSheetState extends State<GridSheet> {
     double widthOf(GridField f) => widths[f.id]!;
     final numbers = _numberWidth * grow;
     final pinnedWidth = numbers + widthOf(name);
-    final width = rest.fold<double>(pinnedWidth, (s, f) => s + widthOf(f));
+    final plus = widget.onAddField == null ? 0.0 : 48 * grow;
+    final width = rest.fold<double>(
+      pinnedWidth + plus,
+      (s, f) => s + widthOf(f),
+    );
     final small = theme.textTheme.labelSmall!;
 
     final lines = config.height.lines;
@@ -660,6 +668,19 @@ class _GridSheetState extends State<GridSheet> {
               children: [
                 SizedBox(width: pinnedWidth),
                 for (final f in rest) heading(f),
+                if (widget.onAddField case final add?)
+                  SizedBox(
+                    width: plus,
+                    height: double.infinity,
+                    child: Tooltip(
+                      message: 'Add a field',
+                      child: InkWell(
+                        key: const ValueKey('grid-add-field'),
+                        onTap: add,
+                        child: Icon(Icons.add, size: 18, color: c.textMuted),
+                      ),
+                    ),
+                  ),
               ],
             ),
             _pinned(

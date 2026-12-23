@@ -173,6 +173,65 @@ class _Cloud {
 
   final rows = [for (var i = 0; i < 40; i++) row(i)];
 
+  /// The columns now; [schema] goes up with each change to them.
+  late final columns = [...fields];
+  int schema = 1;
+  final goneColumns = <Map<String, Object?>>[];
+
+  var rules = <Map<String, Object?>>[
+    {'department': 1, 'level': 2},
+    {'user': 5, 'level': 3},
+  ];
+
+  int _saveField(Map<String, Object?> p) {
+    schema++;
+    version++;
+    if (p['deleted'] == false) {
+      final f = goneColumns.firstWhere((f) => f['id'] == p['id']);
+      goneColumns.remove(f);
+      columns.add(f);
+      return f['id']! as int;
+    }
+    final at = columns.indexWhere((f) => f['id'] == p['id']);
+    if (p['deleted'] == true) {
+      goneColumns.add(columns.removeAt(at));
+      return p['id']! as int;
+    }
+    final old = at < 0
+        ? <String, Object?>{
+            'id': 100 + schema,
+            'type': p['type'],
+            'options': <String, Object?>{},
+          }
+        : columns[at];
+    final options = {...old['options']! as Map};
+    for (final k in ['currency', 'precision']) {
+      if (p.containsKey(k)) options[k] = p[k];
+    }
+    if (p['choices'] case final List to) {
+      final kept = {for (final c in to) (c as Map)['id']};
+      options['choices'] = [
+        for (final (i, c) in to.indexed)
+          {...c as Map, 'id': c['id'] ?? 'new$schema-$i'},
+        for (final c in options['choices'] as List? ?? const [])
+          if (!kept.contains((c as Map)['id']))
+            {
+              ...c,
+              if ((p['seen'] as List? ?? const []).contains(c['id']))
+                'gone': true,
+            },
+      ];
+    }
+    final f = {
+      ...old,
+      'name': p['name'] ?? old['name'],
+      'sensitive': p['sensitive'] ?? old['sensitive'] ?? false,
+      'options': options,
+    };
+    at < 0 ? columns.add(f) : columns[at] = f;
+    return f['id']! as int;
+  }
+
   /// The app's own table: its records can be changed.
   bool app = false;
   bool practice = false;
@@ -257,15 +316,16 @@ class _Cloud {
             t(9, 'Practice: Applications Tracker', 'Applications', 40),
         ];
       case 'grid_read':
-        final since = p!['p_since'];
+        final stamp = '$schema:$level';
+        final since = p!['p_stamp'] == stamp ? p['p_since'] : null;
         return {
           'version': version,
-          'stamp': '1:$level',
+          'stamp': stamp,
           'level': level,
           'full': since == null,
           'source': app || p['p_table'] == 9 ? 'app' : 'airtable',
           'fields': [
-            for (final f in fields)
+            for (final f in columns)
               if (level == 3 || f['sensitive'] != true) f,
           ],
           'views': views,
@@ -294,6 +354,50 @@ class _Cloud {
         return _write(name, p!);
       case 'grid_deleted':
         return [...deleted];
+      case 'grid_field_save':
+        return _saveField((p!['p'] as Map).cast());
+      case 'grid_fields_order':
+        final ids = p!['p_ids']! as List;
+        columns.sort((a, b) {
+          int at(Map<String, Object?> f) =>
+              f == columns.first ? -1 : ids.indexOf(f['id']);
+          return at(a).compareTo(at(b));
+        });
+        schema++;
+        return null;
+      case 'grid_fields_deleted':
+        return [
+          for (final f in goneColumns)
+            {...f, 'deleted_at': '2026-12-23T08:00:00Z', 'records': 27},
+        ];
+      case 'grid_access_read':
+        return {
+          'rules': rules,
+          'people': [
+            for (final (i, n) in _people.indexed)
+              {
+                'id': i + 2,
+                'name': n,
+                'role': i == 3 ? 'director' : 'team',
+                'role_id': i == 6 ? 1 : null,
+                'department_id': i % 3 + 1,
+              },
+          ],
+          'roles': [
+            {'id': 1, 'name': 'Visa desk'},
+          ],
+          'departments': [
+            {'id': 1, 'name': 'Admissions'},
+            {'id': 2, 'name': 'Finance'},
+            {'id': 3, 'name': 'Marketing'},
+          ],
+        };
+      case 'grid_access_set':
+        rules = [
+          for (final r in p!['p_rules']! as List)
+            (r as Map).cast<String, Object?>(),
+        ];
+        return null;
       case 'grid_practice_make':
         practice = true;
         return 9;
@@ -1451,6 +1555,386 @@ void main() {
     });
   }
 
+  // ---- Columns, choices and access (T6) ----------------------------------------
+
+  test('options as they are sent: new ones, one that comes back, and what '
+      'was seen', () {
+    final f = GridField(
+      id: 1,
+      name: 'Status',
+      type: GridType.choice,
+      options: {
+        'choices': [
+          _choice('a', 'Open', 'blueLight2'),
+          {..._choice('b', 'Done', ''), 'gone': true},
+        ],
+      },
+    );
+    expect(
+      gridChoicesJson(f, [
+        (id: 'a', name: ' Active ', color: 'blueBright'),
+        (id: null, name: 'done', color: 'redBright'),
+        (id: null, name: 'New', color: ''),
+      ]),
+      {
+        'choices': [
+          {'id': 'a', 'name': 'Active', 'color': 'blueBright'},
+          {'id': 'b', 'name': 'done', 'color': 'redBright'},
+          {'name': 'New', 'color': ''},
+        ],
+        'seen': ['a', 'b'],
+      },
+    );
+    expect(gridChoicesJson(null, const []), {'choices': <Object>[]});
+    expect(AirtableTags.colours, hasLength(40));
+    expect(AirtableTags.colourName('blueLight2'), 'Pale blue');
+    expect(AirtableTags.colourName(''), 'Pale gray');
+    expect(gridNextColour(0), 'blueLight2');
+    expect(gridNextColour(10), gridNextColour(0));
+  });
+
+  test('what someone may do is the most any line gives; a director only '
+      'sees', () {
+    const eve = GridAccessPerson(id: 2, name: 'Eve', departmentId: 1);
+    const dee = GridAccessPerson(id: 3, name: 'Dee', director: true);
+    final access = GridAccess.fromJson({
+      'rules': [
+        {'department': 1, 'level': 1},
+        {'user': 2, 'level': 2},
+        {'user': 2, 'level': 1},
+        {'user': 3, 'level': 3},
+        {'role': 9, 'level': 3},
+      ],
+    });
+    expect(GridAccess.levelOf(eve, access.rules), 2);
+    expect(GridAccess.levelOf(dee, access.rules), 1);
+    expect(GridAccess.levelOf(eve, const {}), 0);
+    expect(GridAccess.levelOf(eve, const {GridAccess.everyone: 3}), 3);
+    expect(GridAccess.rulesJson(const {GridAccess.everyone: 1}), [
+      {'everyone': true, 'level': 1},
+    ]);
+    expect(GridAccess.rulesJson(access.rules), [
+      {'department': 1, 'level': 1},
+      {'user': 2, 'level': 2},
+      {'user': 3, 'level': 3},
+      {'role': 9, 'level': 3},
+    ]);
+  });
+
+  group('managing fields', () {
+    Future<_Cloud> open(WidgetTester tester, {int level = 3}) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      final cloud = _Cloud(level: level)..app = true;
+      await pump(tester, cloud);
+      return cloud;
+    }
+
+    Future<void> type(WidgetTester tester, String key, String text) async {
+      await tester.enterText(find.byKey(ValueKey(key)), text);
+      await tester.pumpAndSettle();
+    }
+
+    Map<String, Object?> sent(_Cloud cloud) =>
+        (cloud.calls.lastWhere((c) => c.$1 == 'grid_field_save').$2['p']!
+                as Map)
+            .cast();
+
+    testWidgets('adding one with options, from the menu', (tester) async {
+      final cloud = await open(tester);
+      await tap(tester, 'grid-more');
+      await tap(tester, 'grid-fields');
+      await tap(tester, 'grid-fields-add');
+      await tap(tester, 'grid-field-save');
+      expect(find.text('Give the field a name.'), findsOneWidget);
+      await type(tester, 'grid-field-name', 'Intake');
+      await tap(tester, 'grid-field-type');
+      await tester.tap(find.text('Single select').last);
+      await tester.pumpAndSettle();
+      await tap(tester, 'grid-option-add');
+      await type(tester, 'grid-option-0', 'September');
+      // Enter goes on to the next.
+      await tester.testTextInput.receiveAction(TextInputAction.next);
+      await tester.pumpAndSettle();
+      await type(tester, 'grid-option-1', 'september');
+      await tap(tester, 'grid-field-save');
+      expect(
+        find.text('There are two options called “september”.'),
+        findsOneWidget,
+      );
+      await type(tester, 'grid-option-1', 'January');
+      await tap(tester, 'grid-option-sort');
+      await tap(tester, 'grid-option-colour-0');
+      await tap(tester, 'grid-colour-redBright');
+      await tap(tester, 'grid-field-sensitive');
+      await tap(tester, 'grid-field-save');
+      expect(find.byKey(const ValueKey('grid-field-dialog')), findsNothing);
+      expect(sent(cloud), {
+        'type': 'choice',
+        'name': 'Intake',
+        'choices': [
+          {'name': 'January', 'color': 'redBright'},
+          {'name': 'September', 'color': 'blueLight2'},
+        ],
+        'sensitive': true,
+      });
+      expect(find.text('Intake'), findsWidgets);
+      debugDefaultTargetPlatformOverride = null;
+    });
+
+    testWidgets('the + after the last heading adds one too', (tester) async {
+      final cloud = await open(tester);
+      await tester.drag(
+        find.byKey(const ValueKey('grid-across')),
+        const Offset(-3000, 0),
+        kind: PointerDeviceKind.touch,
+      );
+      await tester.pumpAndSettle();
+      await tap(tester, 'grid-add-field');
+      await type(tester, 'grid-field-name', 'Deposit');
+      await tap(tester, 'grid-field-type');
+      await tester.tap(find.text('Money').last);
+      await tester.pumpAndSettle();
+      await tap(tester, 'grid-field-decimals');
+      await tester.tap(find.text('1.00').last);
+      await tester.pumpAndSettle();
+      await tap(tester, 'grid-field-save');
+      expect(sent(cloud), {
+        'type': 'money',
+        'name': 'Deposit',
+        'precision': 2,
+        'currency': 'KSh',
+      });
+      debugDefaultTargetPlatformOverride = null;
+    });
+
+    testWidgets('renaming, taking an option away, deleting and putting back', (
+      tester,
+    ) async {
+      final cloud = await open(tester);
+      await tap(tester, 'grid-heading-12');
+      await tap(tester, 'grid-menu-edit');
+      // As it was: nothing is sent.
+      await tap(tester, 'grid-field-save');
+      expect(cloud.calls.any((c) => c.$1 == 'grid_field_save'), isFalse);
+
+      await tap(tester, 'grid-heading-12');
+      await tap(tester, 'grid-menu-edit');
+      await type(tester, 'grid-field-name', 'Stage');
+      await tap(tester, 'grid-option-remove-2');
+      // It can't be saved: what was filled in stays.
+      cloud.fail = CloudException('name_taken');
+      await tap(tester, 'grid-field-save');
+      expect(
+        find.text('There is already a field with that name.'),
+        findsOneWidget,
+      );
+      cloud.fail = null;
+      await tap(tester, 'grid-field-save');
+      expect(sent(cloud)['name'], 'Stage');
+      expect(sent(cloud)['seen'], ['s1', 's2', 's3']);
+      expect((sent(cloud)['choices']! as List).map((c) => (c as Map)['id']), [
+        's1',
+        's2',
+      ]);
+      // Records that have it keep it, and it can't be picked any more.
+      expect(find.text('On hold'), findsWidgets);
+      await tap(tester, 'grid-cell-${rec(0)}-12');
+      await tap(tester, 'grid-cell-${rec(0)}-12');
+      expect(find.byKey(const ValueKey('grid-pick-s3')), findsNothing);
+      await tester.tapAt(const Offset(5, 5));
+      await tester.pumpAndSettle();
+
+      await tap(tester, 'grid-heading-13');
+      await tap(tester, 'grid-menu-delete');
+      expect(find.textContaining('30 records have'), findsOneWidget);
+      await tap(tester, 'grid-field-delete-yes');
+      expect(find.byKey(const ValueKey('grid-heading-13')), findsNothing);
+      await tap(tester, 'grid-more');
+      await tap(tester, 'grid-fields');
+      await tap(tester, 'grid-fields-deleted');
+      await tap(tester, 'grid-field-back-13');
+      expect(find.text('Nothing deleted'), findsOneWidget);
+      await tester.tap(find.text('Close').last);
+      await tester.pumpAndSettle();
+      expect(cloud.columns.last['id'], 13);
+      debugDefaultTargetPlatformOverride = null;
+    });
+
+    testWidgets('the first field stays, and the others are dragged into '
+        'order', (tester) async {
+      final cloud = await open(tester);
+      await tap(tester, 'grid-heading-11');
+      expect(find.byKey(const ValueKey('grid-menu-delete')), findsNothing);
+      await tap(tester, 'grid-menu-edit');
+      expect(find.byKey(const ValueKey('grid-field-delete')), findsNothing);
+      expect(find.byKey(const ValueKey('grid-field-sensitive')), findsNothing);
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      await tap(tester, 'grid-more');
+      await tap(tester, 'grid-fields');
+      expect(find.byKey(const ValueKey('grid-field-drag-11')), findsNothing);
+      final drag = await tester.startGesture(
+        tester.getCenter(find.byKey(const ValueKey('grid-field-drag-13'))),
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+      for (var i = 0; i < 4; i++) {
+        await drag.moveBy(const Offset(0, -20));
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      await drag.up();
+      await tester.pumpAndSettle();
+      final ids =
+          cloud.calls.lastWhere((c) => c.$1 == 'grid_fields_order').$2['p_ids']!
+              as List;
+      expect(ids.take(3), [13, 12, 14]);
+      expect(cloud.columns.take(3).map((f) => f['id']), [11, 13, 12]);
+      debugDefaultTargetPlatformOverride = null;
+    });
+
+    testWidgets('an option that isn’t there is added while picking', (
+      tester,
+    ) async {
+      final cloud = await open(tester);
+      await tap(tester, 'grid-cell-${rec(0)}-13');
+      await tap(tester, 'grid-cell-${rec(0)}-13');
+      await type(tester, 'grid-pick-find', 'uk');
+      expect(find.byKey(const ValueKey('grid-pick-add')), findsNothing);
+      await type(tester, 'grid-pick-find', 'Germany');
+      cloud.fail = CloudException('unreachable');
+      await tap(tester, 'grid-pick-add');
+      expect(find.byKey(const ValueKey('grid-pick')), findsOneWidget);
+      cloud.fail = null;
+      await tap(tester, 'grid-pick-add');
+      expect(find.byKey(const ValueKey('grid-pick')), findsNothing);
+      expect(find.text('Germany'), findsOneWidget);
+      expect('${cloud.cellsOf(0)['13']}', startsWith('new'));
+      debugDefaultTargetPlatformOverride = null;
+    });
+
+    testWidgets('someone who only edits can’t change fields or access', (
+      tester,
+    ) async {
+      await open(tester, level: 2);
+      expect(find.byKey(const ValueKey('grid-add-field')), findsNothing);
+      await tap(tester, 'grid-heading-12');
+      expect(find.byKey(const ValueKey('grid-menu-edit')), findsNothing);
+      await tester.tapAt(Offset.zero);
+      await tester.pumpAndSettle();
+      await tap(tester, 'grid-more');
+      expect(find.byKey(const ValueKey('grid-fields')), findsNothing);
+      await tester.tapAt(Offset.zero);
+      await tester.pumpAndSettle();
+      await tap(tester, 'grid-cell-${rec(0)}-13');
+      await tap(tester, 'grid-cell-${rec(0)}-13');
+      await type(tester, 'grid-pick-find', 'Germany');
+      expect(find.byKey(const ValueKey('grid-pick-add')), findsNothing);
+      debugDefaultTargetPlatformOverride = null;
+    });
+  });
+
+  testWidgets('while Airtable is in charge: only who sees a field', (
+    tester,
+  ) async {
+    final cloud = _Cloud();
+    await pump(tester, cloud);
+    await tap(tester, 'grid-more');
+    await tap(tester, 'grid-fields');
+    expect(find.byKey(const ValueKey('grid-fields-add')), findsNothing);
+    expect(find.byKey(const ValueKey('grid-field-drag-12')), findsNothing);
+    await tap(tester, 'grid-field-edit-12');
+    expect(find.byKey(const ValueKey('grid-field-name')), findsNothing);
+    expect(find.byKey(const ValueKey('grid-field-delete')), findsNothing);
+    await tap(tester, 'grid-field-sensitive');
+    await tap(tester, 'grid-field-save');
+    expect(cloud.calls.lastWhere((c) => c.$1 == 'grid_field_save').$2['p'], {
+      'id': 12,
+      'sensitive': true,
+    });
+  });
+
+  testWidgets('admins give a table to people, and take it away', (
+    tester,
+  ) async {
+    final cloud = _Cloud()..app = true;
+    await pump(tester, cloud);
+    await tap(tester, 'grid-more');
+    await tap(tester, 'grid-access');
+    // Admissions has 4 people, and Dennis (given it by name) is one.
+    expect(find.textContaining('4 people see'), findsOneWidget);
+    expect(find.textContaining('Account number'), findsOneWidget);
+    await tap(tester, 'grid-access-add');
+    expect(find.byKey(const ValueKey('grid-who-department-1')), findsNothing);
+    await tester.enterText(
+      find.byKey(const ValueKey('grid-who-find')),
+      'finance',
+    );
+    await tester.pumpAndSettle();
+    await tap(tester, 'grid-who-department-2');
+    await tap(tester, 'grid-who-done');
+    await tap(tester, 'grid-access-remove-department-1');
+    await tap(tester, 'grid-access-level-department-2');
+    await tester.tap(find.text('Can view').last);
+    await tester.pumpAndSettle();
+    cloud.fail = CloudException('unreachable');
+    await tap(tester, 'grid-access-save');
+    expect(find.byKey(const ValueKey('grid-manage-error')), findsOneWidget);
+    cloud.fail = null;
+    await tap(tester, 'grid-access-save');
+    expect(find.text('Access saved'), findsOneWidget);
+    expect(cloud.rules, [
+      {'user': 5, 'level': 3},
+      {'department': 2, 'level': 1},
+    ]);
+  });
+
+  testWidgets('managers who aren’t admins don’t give access', (tester) async {
+    await pump(tester, _Cloud()..app = true, role: UserRole.team);
+    await tap(tester, 'grid-more');
+    expect(find.byKey(const ValueKey('grid-fields')), findsOneWidget);
+    expect(find.byKey(const ValueKey('grid-access')), findsNothing);
+  });
+
+  for (final (name, size, text) in [
+    ('a small phone', const Size(320, 568), 2.0),
+    ('a tablet', const Size(720, 1152), 1.6),
+    ('a computer', const Size(1100, 700), 2.0),
+  ]) {
+    testWidgets('managing a table with large text on $name', (tester) async {
+      final cloud = _Cloud()
+        ..app = true
+        ..only = true;
+      await pump(tester, cloud, size: size, text: text);
+      Future<void> see(String key) async {
+        await tester.ensureVisible(find.byKey(ValueKey(key)));
+        await tester.pumpAndSettle();
+        await tap(tester, key);
+        expect(tester.takeException(), isNull, reason: key);
+      }
+
+      await see('grid-more');
+      await see('grid-fields');
+      await see('grid-field-edit-12');
+      await see('grid-option-colour-0');
+      await see('grid-colour-blueDark1');
+      await tester.tap(find.text('Cancel').last);
+      await tester.pumpAndSettle();
+      await see('grid-fields-add');
+      await see('grid-field-type');
+      await tester.tap(find.text('Money').last);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      await tester.tap(find.text('Cancel').last);
+      await tester.pumpAndSettle();
+      await see('grid-fields-close');
+      await see('grid-more');
+      await see('grid-access');
+      await see('grid-access-add');
+      await see('grid-who-person-2');
+      await see('grid-who-done');
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   // UI_REVIEW_CAPTURE=1: pictures of the page.
   for (final (mode, size, text, ratio, brightness) in [
     ('desktop', const Size(1440, 900), 1.0, 1.0, Brightness.light),
@@ -1522,6 +2006,76 @@ void main() {
       }
       await tap(tester, 'grid-more');
       await shot('menu');
+      debugDefaultTargetPlatformOverride = null;
+    });
+
+    testWidgets('pictures of managing at $mode', skip: !capture, (
+      tester,
+    ) async {
+      if (size.width > 1000) {
+        debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      }
+      Future<void> shot(String name) => expectLater(
+        find.byType(MaterialApp),
+        matchesGoldenFile('../tool/shots/review/$mode-manage-$name.png'),
+      );
+      final cloud = _Cloud()
+        ..app = true
+        ..only = true;
+      await pump(
+        tester,
+        cloud,
+        size: size,
+        text: text,
+        ratio: ratio,
+        brightness: brightness,
+      );
+      if (size.width >= 600) {
+        await tap(tester, 'grid-heading-12');
+        await shot('heading');
+        await tester.tapAt(Offset.zero);
+        await tester.pumpAndSettle();
+      }
+      await tap(tester, 'grid-more');
+      await shot('menu');
+      await tap(tester, 'grid-fields');
+      await shot('fields');
+      await tap(tester, 'grid-field-edit-12');
+      await shot('field');
+      await tap(tester, 'grid-option-colour-1');
+      await shot('colours');
+      await tap(tester, 'grid-colour-greenBright');
+      await tester.tap(find.text('Cancel').last);
+      await tester.pumpAndSettle();
+      await tap(tester, 'grid-fields-add');
+      await tap(tester, 'grid-field-type');
+      await shot('types');
+      await tester.tap(find.text('Money').last);
+      await tester.pumpAndSettle();
+      await shot('add');
+      await tester.tap(find.text('Cancel').last);
+      await tester.pumpAndSettle();
+      await tap(tester, 'grid-fields-close');
+      await tap(tester, 'grid-more');
+      await tap(tester, 'grid-access');
+      await shot('access');
+      await tap(tester, 'grid-access-add');
+      await tap(tester, 'grid-who-department-2');
+      await tap(tester, 'grid-who-person-2');
+      await shot('who');
+      await tap(tester, 'grid-who-done');
+      await shot('access-added');
+      await tester.tap(find.text('Cancel').last);
+      await tester.pumpAndSettle();
+      if (size.width >= 600) {
+        await tester.drag(
+          find.byKey(const ValueKey('grid-across')),
+          const Offset(-3000, 0),
+          kind: PointerDeviceKind.touch,
+        );
+        await tester.pumpAndSettle();
+        await shot('end');
+      }
       debugDefaultTargetPlatformOverride = null;
     });
 

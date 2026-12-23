@@ -7,7 +7,7 @@ import 'package:flutter/foundation.dart'
 /// pubspec.yaml (a test checks), so Settings, the "What's new" window and
 /// the installers all say the same.
 abstract final class AppInfo {
-  static const version = '3.28.0';
+  static const version = '3.29.0';
 
   /// Show "What's new" after an update (the real app only; tests leave it
   /// off so it never covers the screen under test).
@@ -39,6 +39,12 @@ abstract final class AppInfo {
 
   /// Newest first.
   static const releases = <Release>[
+    Release('3.29.0', 'December 2026', [
+      'Tables: admins choose who has each table, by person, role, department or everyone, and whether they can view, edit or manage it. It is in the table’s ⋯ menu, under Who has access.',
+      'In tables the app is in charge of (practice copies for now), managers add, rename, order and delete fields from a heading or from Fields in the ⋯ menu. A deleted field can be put back with what was in it.',
+      'Change a field’s options and their colours, put them in order, or add a missing one while picking. Records keep an option that is taken away.',
+      'A field can be kept to managers only, also in tables still copied from Airtable. Nobody else is sent it.',
+    ]),
     Release('3.28.0', 'December 2026', [
       'Tables can be changed: click a cell and type, pick from its choices or a calendar, move with the arrows and Tab, and copy, paste and undo with the keyboard. On a phone or tablet, open a record and change it there.',
       'Add records from the end of a table or of a group, and delete them from the record. Recently deleted puts them back, and a record’s history can put back what a cell was.',

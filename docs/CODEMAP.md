@@ -368,10 +368,12 @@ Reading and writing the device database.
 
 | File | What it is | Declares |
 | --- | --- | --- |
+| [grid_access_dialog.dart](../lib/screens/tables/grid_access_dialog.dart) | Who has a table, and what each may do with it (admins only: someone given a table to manage can't pass it on). True when it was saved. | showGridAccess() |
 | [grid_cells.dart](../lib/screens/tables/grid_cells.dart) | An option exactly as Airtable shows it. | gridTypeIcon(), GridTag, GridUse, gridUseFill(), gridUseTint(), gridColumnWidth(), GridCell |
 | [grid_dialogs.dart](../lib/screens/tables/grid_dialogs.dart) | The Filter dialog: which records to show, with a new filter on [add] started. Null when cancelled. | showGridFilters(), showGridSorting(), showGridGrouping(), gridCanGroup(), GridViewName, showGridViewName() |
 | [grid_editing.dart](../lib/screens/tables/grid_editing.dart) | Changing the records of one table: asks for a value where one isn't typed, saves it, says what went wrong, and undoes the last change. Shared by the sheet, the cards and the record. | GridEditing, showGridPick(), gridKeyboard(), GridTextBox, showGridDeleted() |
 | [grid_import_dialog.dart](../lib/screens/tables/grid_import_dialog.dart) | Admins: how [table]'s copy from Airtable is doing, and copying it again. | showGridImport(), gridWhen() |
+| [grid_manage.dart](../lib/screens/tables/grid_manage.dart) | A kind of field, in Airtable's words. | gridTypeName(), showGridFields(), showGridField(), deleteGridField() |
 | [grid_record.dart](../lib/screens/tables/grid_record.dart) | Everything in one record of [table], and its history; changed here too with [editing]. | showGridRecord() |
 | [grid_sheet.dart](../lib/screens/tables/grid_sheet.dart) | A table as a sheet, laid out as in Airtable: the record's name stays in place while the other columns scroll sideways, each heading has a menu, the columns sorted, grouped or filtered by are tinted, and the number of rec… | GridSheet |
 | [grid_tabs.dart](../lib/screens/tables/grid_tabs.dart) | The tables as tabs along the top, as in Airtable, with a list of them all at the end once there are several. | GridTabs |
@@ -446,8 +448,8 @@ Work that isn't UI: online calls, sync, notifications, logs, exports.
 | [file_delivery_io.dart](../lib/services/file_delivery_io.dart) | Saves [bytes] via a native save dialog. Returns the path, or null if the user cancelled. (io platforms: Windows, Android, iOS.) [fromOthers]: a file someone else sent, marked as from the internet on Windows. | saveFileBytes(), openFileBytes(), launchFileBytes(), markFromInternet() |
 | [file_delivery_stub.dart](../lib/services/file_delivery_stub.dart) | Fallback for unsupported targets; replaced by the conditional import. | saveFileBytes(), openFileBytes(), launchFileBytes() |
 | [file_delivery_web.dart](../lib/services/file_delivery_web.dart) | Saves [bytes] by triggering a browser download of [defaultName]. Returns the suggested filename (browsers don't report the chosen path), or null if the download was blocked or failed. | saveFileBytes(), openFileBytes(), launchFileBytes() |
-| [grid_edits.dart](../lib/services/grid_edits.dart) | A change on its way to the online database, or waiting on this device. | gridCanEdit(), gridTyped(), gridEditText(), gridNewRecord(), gridDayCell(), gridTimeCell(), gridParse(), gridSameCell(), GridEdit, gridWithEdits() |
-| [grid_tables.dart](../lib/services/grid_tables.dart) | What a column holds. The online database knows these by [code]. | GridType, GridChoice, GridField, GridRow, GridSavedView, GridTable, GridData, GridChange, GridImportStatus, GridService, gridServiceProvider, gridTablesProvider, GridTablesNotifier, gridDataProvider +6 more |
+| [grid_edits.dart](../lib/services/grid_edits.dart) | A change on its way to the online database, or waiting on this device. | gridCanEdit(), gridTyped(), gridEditText(), gridNewRecord(), gridDayCell(), gridTimeCell(), gridParse(), gridSameCell(), GridEdit, gridWithEdits(), GridChoiceDraft, gridNextColour(), gridChoicesJson() |
+| [grid_tables.dart](../lib/services/grid_tables.dart) | What a column holds. The online database knows these by [code]. | GridType, GridChoice, GridField, GridRow, GridSavedView, GridTable, GridData, GridChange, GridAccessKind, GridAccessWho, GridAccessPerson, GridAccess, GridDeletedField, GridImportStatus +11 more |
 | [grid_view_config.dart](../lib/services/grid_view_config.dart) | What a filter asks of a cell. | GridOp, GridFilter, GridSort, GridRowHeight, GridViewConfig, GridWords, gridMatches(), GridGroup |
 | [home_widget.dart](../lib/services/home_widget.dart) | Android's "My day" home-screen widget (TodayWidget.kt): the app hands over your open tasks whenever they change, and nothing (signed out) once you sign out. The widget works out "today" and "overdue" itself. | HomeWidget, homeWidgetProvider |
 | [leave_service.dart](../lib/services/leave_service.dart) | Leave, read and changed online as the signed-in person. The online database checks who may see and decide what. | LeaveService, leaveServiceProvider, leaveAvailableProvider, leaveVersionProvider, LeaveVersion, weekLeaveProvider, upcomingLeaveProvider, leaveStaffByDay(), describeLeaveError() |
@@ -646,11 +648,14 @@ first (`p_token`) and checks access with `private.` helpers.
 | `favourite_set` | [20270107100000_favourites.sql](../supabase/migrations/20270107100000_favourites.sql) |  | [favourites_service.dart](../lib/services/favourites_service.dart) |
 | `favourites_list` | [20270107100000_favourites.sql](../supabase/migrations/20270107100000_favourites.sql) |  | [favourites_service.dart](../lib/services/favourites_service.dart) |
 | `grid_access_list` | [20270108090000_grid_tables.sql](../supabase/migrations/20270108090000_grid_tables.sql) |  |  |
-| `grid_access_set` | [20270108090000_grid_tables.sql](../supabase/migrations/20270108090000_grid_tables.sql) |  |  |
+| `grid_access_read` | [20270110090000_grid_manage.sql](../supabase/migrations/20270110090000_grid_manage.sql) |  | [grid_tables.dart](../lib/services/grid_tables.dart) |
+| `grid_access_set` | [20270108090000_grid_tables.sql](../supabase/migrations/20270108090000_grid_tables.sql) |  | [grid_tables.dart](../lib/services/grid_tables.dart) |
 | `grid_add` | [20270108090000_grid_tables.sql](../supabase/migrations/20270108090000_grid_tables.sql) |  | [grid_edits.dart](../lib/services/grid_edits.dart), [grid_tables.dart](../lib/services/grid_tables.dart) |
 | `grid_delete` | [20270108090000_grid_tables.sql](../supabase/migrations/20270108090000_grid_tables.sql) |  | [grid_edits.dart](../lib/services/grid_edits.dart), [grid_tables.dart](../lib/services/grid_tables.dart) |
 | `grid_deleted` | [20270108090000_grid_tables.sql](../supabase/migrations/20270108090000_grid_tables.sql) |  | [grid_tables.dart](../lib/services/grid_tables.dart) |
-| `grid_field_save` | [20270108090000_grid_tables.sql](../supabase/migrations/20270108090000_grid_tables.sql) |  |  |
+| `grid_field_save` | [20270110090000_grid_manage.sql](../supabase/migrations/20270110090000_grid_manage.sql) |  | [grid_tables.dart](../lib/services/grid_tables.dart) |
+| `grid_fields_deleted` | [20270110090000_grid_manage.sql](../supabase/migrations/20270110090000_grid_manage.sql) |  | [grid_tables.dart](../lib/services/grid_tables.dart) |
+| `grid_fields_order` | [20270110090000_grid_manage.sql](../supabase/migrations/20270110090000_grid_manage.sql) |  | [grid_tables.dart](../lib/services/grid_tables.dart) |
 | `grid_import_now` | [20270108100000_grid_import.sql](../supabase/migrations/20270108100000_grid_import.sql) |  | [grid_tables.dart](../lib/services/grid_tables.dart) |
 | `grid_import_status` | [20270108100000_grid_import.sql](../supabase/migrations/20270108100000_grid_import.sql) |  | [grid_tables.dart](../lib/services/grid_tables.dart) |
 | `grid_list` | [20270109090000_grid_practice.sql](../supabase/migrations/20270109090000_grid_practice.sql) |  | [grid_tables.dart](../lib/services/grid_tables.dart) |
@@ -1160,6 +1165,7 @@ first (`p_token`) and checks access with `private.` helpers.
 - [20270108090000_grid_tables.sql](../supabase/migrations/20270108090000_grid_tables.sql): Tables in the app (docs/tables.md): general tables that take over from Airtable's, each with its own columns, records, history and access. * private.grid_tables / grid_fields / grid_rows:
 - [20270108100000_grid_import.sql](../supabase/migrations/20270108100000_grid_import.sql): Copying Airtable's tables into the app's (docs/tables.md, step T2), and checking the copies every night. * private.grid_import_schema: the columns and choices, from Airtable.
 - [20270109090000_grid_practice.sql](../supabase/migrations/20270109090000_grid_practice.sql): Practice copies (docs/tables.md, "Try"): a table's columns and records, copied into a table of the app's own, so changing records can be tried before the app takes over from Airtable.
+- [20270110090000_grid_manage.sql](../supabase/migrations/20270110090000_grid_manage.sql): Columns, choices and access managed in the app (docs/tables.md, T6). * grid_field_save:
 
 ## Edge functions (`supabase/functions/`)
 
@@ -1312,6 +1318,7 @@ suites: `test/cloud_sync_test.dart` (a fake online database in memory,
 | [drive_links_sql_test.mjs](../tool/drive_links_sql_test.mjs) | Drive files linked to a task (nothing uploaded): the helpers they use |
 | [favourites_sql_test.mjs](../tool/favourites_sql_test.mjs) | Favourites on their own: the accounts table and the token check are |
 | [grid_import_sql_test.mjs](../tool/grid_import_sql_test.mjs) | Copying Airtable's tables into the app's, with a stand-in for Airtable |
+| [grid_manage_sql_test.mjs](../tool/grid_manage_sql_test.mjs) | Managing the app's tables: the first column always stays, names aren't |
 | [grid_practice_sql_test.mjs](../tool/grid_practice_sql_test.mjs) | Practice copies of the app's tables: every column, choice and record |
 | [grid_tables_sql_test.mjs](../tool/grid_tables_sql_test.mjs) | Tables in the app, on their own (the accounts, token check and activity |
 | [hardening_live_order_sql_test.mjs](../tool/hardening_live_order_sql_test.mjs) | The live project's order: everything before the security audit |
