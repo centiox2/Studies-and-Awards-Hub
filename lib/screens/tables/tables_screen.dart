@@ -802,18 +802,17 @@ class _TableViewState extends ConsumerState<_TableView> {
           _show(_config.copyWith(widths: {..._config.widths, f.id: w})),
       onOpen: open,
       empty: empty,
-      footer: Row(
-        children: [
-          Flexible(child: _count(data, shown.rows)),
-          Expanded(
-            flex: 3,
-            child: Align(
-              alignment: Alignment.centerRight,
+      footer: LayoutBuilder(
+        builder: (context, box) => Row(
+          children: [
+            Expanded(child: _count(data, shown.rows)),
+            ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: box.maxWidth * .6),
               child: _source(data),
             ),
-          ),
-          _refreshButton(data),
-        ],
+            _refreshButton(data),
+          ],
+        ),
       ),
     );
     return RefreshIndicator(
