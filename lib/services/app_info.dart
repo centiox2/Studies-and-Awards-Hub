@@ -7,7 +7,7 @@ import 'package:flutter/foundation.dart'
 /// pubspec.yaml (a test checks), so Settings, the "What's new" window and
 /// the installers all say the same.
 abstract final class AppInfo {
-  static const version = '3.26.0';
+  static const version = '3.27.0';
 
   /// Show "What's new" after an update (the real app only; tests leave it
   /// off so it never covers the screen under test).
@@ -39,6 +39,11 @@ abstract final class AppInfo {
 
   /// Newest first.
   static const releases = <Release>[
+    Release('3.27.0', 'December 2026', [
+      'Tables now looks like Airtable: the tables as tabs along the top, then Hide fields, Filter, Group, Sort and row height, with the same tag colours and dates in words.',
+      'Press a column’s heading to sort, filter, group or hide by it. With a mouse, drag the heading’s right edge to make the column wider or narrower.',
+      'Empty cells come first when sorting, as in Airtable, so the order is the same in both.',
+    ]),
     Release('3.26.0', 'December 2026', [
       'Tables: a new page that shows Airtable tables inside the app, for admins and whoever is given a table. Applications comes first. It is view only for now: keep making changes in Airtable, and they are copied over every night.',
       'Search, filter, sort and group a table, choose its columns, and save it as a view for yourself or for everyone. Open a record for all its details and history.',
