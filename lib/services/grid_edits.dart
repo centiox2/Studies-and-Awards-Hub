@@ -5,7 +5,6 @@ import 'package:intl/intl.dart';
 
 import 'edit_queue.dart' show QueuedEdit, EditArea;
 import 'grid_tables.dart';
-import 'grid_view_config.dart';
 
 /// Changing records (docs/tables.md, T4): what may be changed, reading what
 /// was typed, and laying changes not yet online over the table.
@@ -203,8 +202,7 @@ GridData gridWithEdits(GridData data, List<GridEdit> edits) {
         rec: e.rec,
         position: last + 1,
         cells: {
-          for (final MapEntry(:key, :value) in e.cells.entries)
-            if (value != null) key: value,
+          for (final MapEntry(:key, :value) in e.cells.entries) key: ?value,
         },
       );
     } else if (!e.added) {

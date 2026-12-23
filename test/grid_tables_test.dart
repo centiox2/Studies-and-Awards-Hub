@@ -1088,7 +1088,8 @@ void main() {
       expect(shown(0)!.cells['11'], 'Amina H');
       expect(cloud.cellsOf(0)['11'], 'Amina Hassan');
       final saved = await done;
-      expect((saved.waiting, saved.clashes), (false, isEmpty));
+      expect(saved.waiting, isFalse);
+      expect(saved.clashes, isEmpty);
       expect(cloud.cellsOf(0)['11'], 'Amina H');
       expect(shown(0)!.version, cloud.version);
     });
@@ -1477,7 +1478,13 @@ void main() {
         ratio: ratio,
         brightness: brightness,
       );
-      await tap(tester, 'tables-item-9');
+      if (size.width >= 600 && size.width < 1000) {
+        // Past the edge: from the list of them all.
+        await tap(tester, 'tables-all');
+        await tap(tester, 'tables-all-9');
+      } else {
+        await tap(tester, 'tables-item-9');
+      }
       await shot('table');
       if (size.width >= 600) {
         await tap(tester, 'grid-cell-${rec(1)}-12');

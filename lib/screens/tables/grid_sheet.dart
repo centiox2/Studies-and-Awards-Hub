@@ -495,7 +495,14 @@ class _GridSheetState extends State<GridSheet> {
           ),
           // Picked in full, or not (typed over), as it was opened.
           selectAllOnFocus: false,
-          decoration: const InputDecoration.collapsed(hintText: null),
+          // The cell's own outline is enough.
+          decoration: const InputDecoration(
+            isCollapsed: true,
+            filled: false,
+            border: InputBorder.none,
+            enabledBorder: InputBorder.none,
+            focusedBorder: InputBorder.none,
+          ),
           onSubmitted: (_) => _finish(stay: true),
         );
       } else if (wide && editing != null && r[f] == null) {

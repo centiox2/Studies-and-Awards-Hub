@@ -215,8 +215,7 @@ class GridEditing {
     unawaited(
       _data
           .add(rec, {
-            for (final MapEntry(key: f, :value) in cells.entries)
-              if (value != null) f.key: value,
+            for (final MapEntry(key: f, :value) in cells.entries) f.key: ?value,
           }, label: 'New record')
           .then<void>((_) {}, onError: _failed),
     );

@@ -100,17 +100,21 @@ class _RecordDialogState extends ConsumerState<_RecordDialog> {
           ),
           Align(
             alignment: Alignment.centerLeft,
-            child: SoftSegments<bool>(
-              selected: _history,
-              options: const [
-                (false, 'Details', ValueKey('grid-record-details')),
-                (true, 'History', ValueKey('grid-record-history')),
-              ],
-              onChanged: (v) {
-                setState(() => _history = v);
-                // Again each time: something may have been changed here.
-                if (v) _load();
-              },
+            // Smaller rather than cut off, with large text on a small phone.
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: SoftSegments<bool>(
+                selected: _history,
+                options: const [
+                  (false, 'Details', ValueKey('grid-record-details')),
+                  (true, 'History', ValueKey('grid-record-history')),
+                ],
+                onChanged: (v) {
+                  setState(() => _history = v);
+                  // Again each time: something may have been changed here.
+                  if (v) _load();
+                },
+              ),
             ),
           ),
           const SizedBox(height: 14),
