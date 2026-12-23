@@ -141,7 +141,12 @@ class _AccessDialogState extends ConsumerState<_AccessDialog> {
       _failed = null;
     });
     try {
-      await ref.read(gridServiceProvider).setAccess(_id, _rules);
+      // What's shown: a director given more would have it all the day they
+      // stop being one.
+      await ref.read(gridServiceProvider).setAccess(_id, {
+        for (final MapEntry(key: who, :value) in _rules.entries)
+          who: _onlyViews(_access!, who) ? 1 : value,
+      });
       if (mounted) Navigator.pop(context, true);
     } catch (e) {
       if (!mounted) return;

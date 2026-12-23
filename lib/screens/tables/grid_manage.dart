@@ -879,7 +879,8 @@ class _FieldDialogState extends ConsumerState<_FieldDialog> {
       ],
     );
 
-    final height = MediaQuery.sizeOf(context).height;
+    final Size(:width, :height) = MediaQuery.sizeOf(context);
+    final phone = width < 600;
     return AlertDialog(
       key: const ValueKey('grid-field-dialog'),
       title: Text(
@@ -894,7 +895,8 @@ class _FieldDialogState extends ConsumerState<_FieldDialog> {
         height: options
             ? math.min(
                 height * .62,
-                MediaQuery.textScalerOf(context).scale(265) +
+                // A phone's lines wrap: the switch at the end stays in view.
+                MediaQuery.textScalerOf(context).scale(phone ? 390 : 265) +
                     _options.length * 48,
               )
             : null,

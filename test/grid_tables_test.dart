@@ -1879,7 +1879,7 @@ void main() {
     // A director only views, whatever they were given.
     await tap(tester, 'grid-access-level-person-5');
     expect(find.text('Can manage'), findsNothing);
-    await tester.tap(find.text('Can view').last);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
     await tap(tester, 'grid-access-level-department-2');
     await tester.tap(find.text('Can view').last);
