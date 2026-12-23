@@ -498,6 +498,7 @@ class _GridSheetState extends State<GridSheet> {
           // The cell's own outline is enough.
           decoration: const InputDecoration(
             isCollapsed: true,
+            contentPadding: EdgeInsets.zero,
             filled: false,
             border: InputBorder.none,
             enabledBorder: InputBorder.none,
