@@ -11,6 +11,7 @@ import 'package:client_tracker/services/grid_view_config.dart';
 import 'package:client_tracker/state/app_state.dart';
 import 'package:client_tracker/state/cloud_sync.dart';
 import 'package:client_tracker/state/mobile_navigation.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -955,6 +956,11 @@ void main() {
     ('hi-res', const Size(3000, 2000), 1.0, 2.0, Brightness.light),
   ]) {
     testWidgets('pictures at $mode', skip: !capture, (tester) async {
+      final phone = size.width < 600;
+      // A computer's tighter rows.
+      if (size.width > 1000) {
+        debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      }
       Future<void> shot(String name) => expectLater(
         find.byType(MaterialApp),
         matchesGoldenFile('../tool/shots/review/$mode-grid-$name.png'),
@@ -1013,7 +1019,8 @@ void main() {
         await tester.pumpAndSettle();
       }
       await shot('grouped');
-      final amina = find.text('Amina Hassan').first;
+      // Those with no country come first: on a phone, they fill the screen.
+      final amina = find.text(phone ? 'Dennis Kiprop' : 'Amina Hassan').first;
       await tester.tap(amina);
       await tester.pumpAndSettle();
       await shot('record');
@@ -1021,8 +1028,12 @@ void main() {
       await shot('history');
       await tester.tap(find.text('Close').last);
       await tester.pumpAndSettle();
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('grid-import-status')),
+      );
       await tap(tester, 'grid-import-status');
       await shot('copy');
+      debugDefaultTargetPlatformOverride = null;
     });
   }
 }

@@ -38,8 +38,10 @@ table or column never needs an app release.
 ## Where it is
 
 Its own **Tables** tab in the menu, beside Applications and Student tracker:
-the tables by group on the left (a list first on phones), the chosen one's
-grid on the right. The tab shows for admins and for anyone given at least one
+laid out as people know it from Airtable (asked 2026-12-22): the tables as tabs
+along the top, then the view with Hide fields, Filter, Group, Sort and row height,
+then the sheet edge to edge, with Airtable's tag colours, words and sorting (empty
+cells first). Phones get a list first, then cards. The tab shows for admins and for anyone given at least one
 table, so there is no separate page right to keep in step.
 
 ## Who may do what

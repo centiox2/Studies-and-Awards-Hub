@@ -804,8 +804,14 @@ class _TableViewState extends ConsumerState<_TableView> {
       empty: empty,
       footer: Row(
         children: [
-          Expanded(child: _count(data, shown.rows)),
-          if (_source(data) case final source?) Flexible(child: source),
+          Flexible(child: _count(data, shown.rows)),
+          Expanded(
+            flex: 3,
+            child: Align(
+              alignment: Alignment.centerRight,
+              child: _source(data),
+            ),
+          ),
           _refreshButton(data),
         ],
       ),
@@ -1109,6 +1115,7 @@ class _TableViewState extends ConsumerState<_TableView> {
       if (may && rows.isNotEmpty)
         PhoneMoreMenu(
           key: const ValueKey('grid-more'),
+          outlined: widget.phone,
           items: [
             (
               key: const ValueKey('grid-copy'),

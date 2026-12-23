@@ -73,10 +73,14 @@ class PhoneMoreMenu extends StatelessWidget {
     super.key,
     required this.items,
     this.tooltip = 'More actions',
+    this.outlined = true,
   });
 
   final List<PhoneMenuItem> items;
   final String tooltip;
+
+  /// A ring round it; without, it sits among plain icon buttons.
+  final bool outlined;
 
   @override
   Widget build(BuildContext context) {
@@ -100,7 +104,7 @@ class PhoneMoreMenu extends StatelessWidget {
         alignment: Alignment.center,
         decoration: BoxDecoration(
           shape: BoxShape.circle,
-          border: Border.all(color: c.border),
+          border: outlined ? Border.all(color: c.border) : null,
         ),
         child: Icon(Icons.more_horiz, size: 20, color: c.text),
       ),

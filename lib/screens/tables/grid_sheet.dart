@@ -142,7 +142,7 @@ class _GridSheetState extends State<GridSheet> {
       // A finger needs more than a pointer.
       touch ? 42.0 : 0.0,
     );
-    final groupHeight = scaler.scale(34) + 14;
+    final groupHeight = scaler.scale(34) + 17;
     const gap = 8.0;
 
     final groupColour = dark ? c.neutralBg : const Color(0xFFF6F8FC);
@@ -491,6 +491,7 @@ class _GridSheetState extends State<GridSheet> {
                                         letterSpacing: .4,
                                       ),
                                     ),
+                                  const SizedBox(height: 2),
                                   Flexible(
                                     child: g.choice != null
                                         ? GridTag(g.choice!)
