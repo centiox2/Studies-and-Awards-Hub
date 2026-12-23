@@ -47,13 +47,18 @@ IconData _icon(GridAccessKind k) => switch (k) {
       return (
         p.name,
         p.director
-            ? 'Director: can only view'
+            ? 'Director'
             : department.isEmpty
             ? 'Person'
             : department,
       );
   }
 }
+
+/// A director only ever views, whatever they are given.
+bool _onlyViews(GridAccess access, GridAccessWho who) =>
+    who.kind == GridAccessKind.person &&
+    access.people.any((p) => p.id == who.id && p.director);
 
 Widget _face(BuildContext context, GridAccess access, GridAccessWho who) =>
     who.kind == GridAccessKind.person
@@ -123,7 +128,9 @@ class _AccessDialogState extends ConsumerState<_AccessDialog> {
     if (picked == null || !mounted) return;
     setState(() {
       for (final who in picked) {
-        _rules[who] = widget.table.fromAirtable ? 1 : 2;
+        _rules[who] = widget.table.fromAirtable || _onlyViews(_access!, who)
+            ? 1
+            : 2;
       }
     });
   }
@@ -167,15 +174,17 @@ class _AccessDialogState extends ConsumerState<_AccessDialog> {
           Text(sub, style: muted),
         ],
       );
+      final views = _onlyViews(access, who);
       final select = AppSelect<int>(
         key: ValueKey('grid-access-level-${who.kind.name}-${who.id}'),
-        value: level,
+        value: views ? 1 : level,
         isExpanded: true,
         isDense: true,
         decoration: const InputDecoration(isDense: true),
         items: [
           for (final MapEntry(:key, :value) in _levels.entries)
-            DropdownMenuItem(value: key, child: Text(value)),
+            if (!views || key == 1)
+              DropdownMenuItem(value: key, child: Text(value)),
         ],
         onChanged: (v) => setState(() => _rules[who] = v!),
       );

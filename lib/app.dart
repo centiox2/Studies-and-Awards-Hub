@@ -64,6 +64,7 @@ import 'widgets/clarity.dart';
 import 'services/export_actions.dart';
 import 'services/change_history.dart';
 import 'services/favourites_service.dart';
+import 'services/grid_tables.dart' show gridTablesProvider;
 import 'screens/recent_changes/recent_changes_dialog.dart';
 
 /// The app's own navigator: dialogs and pages opened over the home screen.
@@ -200,6 +201,8 @@ class _HomeShellState extends ConsumerState<HomeShell> {
       // Not while the window is hidden: it catches up when it's back.
       if (++_ticks % 2 == 0 && ref.read(appVisibleProvider)) {
         ref.read(todoListProvider.notifier).refresh();
+        // A table given to them (or taken away): Tables comes or goes.
+        if (_ticks % 10 == 0) ref.read(gridTablesProvider.notifier).refresh();
       }
       final now = _dateOnly(DateTime.now());
       if (now != _today) {
@@ -218,6 +221,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
     ref.listenManual(appVisibleProvider, (before, visible) {
       if (visible && before == false) {
         ref.read(todoListProvider.notifier).refresh();
+        ref.read(gridTablesProvider.notifier).refresh();
       }
     });
     WidgetsBinding.instance.addPostFrameCallback((_) {

@@ -318,7 +318,7 @@ class _FieldsDialogState extends ConsumerState<_FieldsDialog> {
     return AlertDialog(
       key: const ValueKey('grid-fields-dialog'),
       title: const Text('Fields'),
-      contentPadding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+      contentPadding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
       content: SizedBox(
         width: 460,
         height: (height * .62).clamp(240.0, 600.0),
@@ -635,6 +635,7 @@ class _FieldDialogState extends ConsumerState<_FieldDialog> {
   Widget _option(int i) {
     final c = context.clarity;
     final o = _options[i];
+    final phone = MediaQuery.sizeOf(context).width < 600;
     return Padding(
       key: ObjectKey(o),
       padding: const EdgeInsets.only(bottom: 6),
@@ -673,7 +674,11 @@ class _FieldDialogState extends ConsumerState<_FieldDialog> {
               decoration: InputDecoration(
                 isDense: true,
                 hintText: 'Option',
-                suffixText: o.records == 0 ? null : '${o.records}',
+                // A phone needs the room for the name.
+                contentPadding: phone
+                    ? const EdgeInsets.symmetric(horizontal: 10, vertical: 12)
+                    : null,
+                suffixText: o.records == 0 || phone ? null : '${o.records}',
                 suffixStyle: TextStyle(color: c.textMuted),
               ),
               // Enter: on to the next one, as in Airtable.
@@ -737,6 +742,7 @@ class _FieldDialogState extends ConsumerState<_FieldDialog> {
               key: const ValueKey('grid-field-type'),
               value: _type,
               isExpanded: true,
+              isDense: true,
               menuMaxHeight: 420,
               decoration: const InputDecoration(labelText: 'What it holds'),
               items: [
@@ -796,6 +802,7 @@ class _FieldDialogState extends ConsumerState<_FieldDialog> {
                   key: const ValueKey('grid-field-decimals'),
                   value: _precision,
                   isExpanded: true,
+                  isDense: true,
                   decoration: const InputDecoration(labelText: 'Decimals'),
                   items: [
                     // As it came: however many each number has.
@@ -821,8 +828,10 @@ class _FieldDialogState extends ConsumerState<_FieldDialog> {
           Text('Options', style: theme.textTheme.titleSmall),
           if (_options.any((o) => o.records > 0))
             Text(
-              'The number is how many records have it. They keep an option '
-              'that is taken away.',
+              MediaQuery.sizeOf(context).width < 600
+                  ? 'Records keep an option that is taken away.'
+                  : 'The number is how many records have it. They keep an '
+                        'option that is taken away.',
               style: muted,
             ),
           const SizedBox(height: 8),
@@ -885,7 +894,7 @@ class _FieldDialogState extends ConsumerState<_FieldDialog> {
         height: options
             ? math.min(
                 height * .62,
-                MediaQuery.textScalerOf(context).scale(330) +
+                MediaQuery.textScalerOf(context).scale(265) +
                     _options.length * 48,
               )
             : null,

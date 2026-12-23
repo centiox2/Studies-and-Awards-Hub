@@ -11,6 +11,8 @@ import 'package:client_tracker/services/edit_queue.dart';
 import 'package:client_tracker/services/grid_edits.dart';
 import 'package:client_tracker/services/grid_tables.dart';
 import 'package:client_tracker/services/grid_view_config.dart';
+import 'package:client_tracker/services/profile_service.dart'
+    show staffDirectoryProvider;
 import 'package:client_tracker/state/app_state.dart';
 import 'package:client_tracker/state/cloud_sync.dart';
 import 'package:client_tracker/state/mobile_navigation.dart';
@@ -707,6 +709,8 @@ void main() {
         sessionProvider.overrideWith(() => _Role(role)),
         currentUserProvider.overrideWith(() => _Me(_user(role))),
         gridServiceProvider.overrideWithValue(GridService(cloud.call)),
+        // No photos to read.
+        staffDirectoryProvider.overrideWith((ref) async => const []),
       ],
     );
     addTearDown(container.dispose);
@@ -1861,7 +1865,7 @@ void main() {
     await tap(tester, 'grid-access');
     // Admissions has 4 people, and Dennis (given it by name) is one.
     expect(find.textContaining('4 people see'), findsOneWidget);
-    expect(find.textContaining('Account number'), findsOneWidget);
+    expect(find.text('Only managers see: Account number.'), findsOneWidget);
     await tap(tester, 'grid-access-add');
     expect(find.byKey(const ValueKey('grid-who-department-1')), findsNothing);
     await tester.enterText(
@@ -1872,6 +1876,11 @@ void main() {
     await tap(tester, 'grid-who-department-2');
     await tap(tester, 'grid-who-done');
     await tap(tester, 'grid-access-remove-department-1');
+    // A director only views, whatever they were given.
+    await tap(tester, 'grid-access-level-person-5');
+    expect(find.text('Can manage'), findsNothing);
+    await tester.tap(find.text('Can view').last);
+    await tester.pumpAndSettle();
     await tap(tester, 'grid-access-level-department-2');
     await tester.tap(find.text('Can view').last);
     await tester.pumpAndSettle();
@@ -1882,7 +1891,7 @@ void main() {
     await tap(tester, 'grid-access-save');
     expect(find.text('Access saved'), findsOneWidget);
     expect(cloud.rules, [
-      {'user': 5, 'level': 3},
+      {'user': 5, 'level': 1},
       {'department': 2, 'level': 1},
     ]);
   });
@@ -1905,6 +1914,15 @@ void main() {
         ..only = true;
       await pump(tester, cloud, size: size, text: text);
       Future<void> see(String key) async {
+        // A long list only has the rows in view.
+        for (var i = 0; i < 40; i++) {
+          if (find.byKey(ValueKey(key)).evaluate().isNotEmpty) break;
+          await tester.dragFrom(
+            tester.getCenter(find.byType(AlertDialog).last),
+            const Offset(0, -60),
+          );
+          await tester.pumpAndSettle();
+        }
         await tester.ensureVisible(find.byKey(ValueKey(key)));
         await tester.pumpAndSettle();
         await tap(tester, key);
