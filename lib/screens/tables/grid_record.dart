@@ -3,23 +3,30 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../design/app_theme.dart';
+import '../../services/edit_queue.dart';
+import '../../services/grid_edits.dart';
 import '../../services/grid_tables.dart';
 import '../../services/grid_view_config.dart';
 import '../../widgets/detail_pane.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/motion.dart';
+import '../../widgets/queued_edits.dart';
 import '../daily_reports/report_style.dart' show SoftSegments;
 import 'grid_cells.dart';
+import 'grid_editing.dart';
 
-/// Everything in one record of [table], and its history.
+/// Everything in one record of [table], and its history; changed here too
+/// with [editing].
 Future<void> showGridRecord(
   BuildContext context, {
   required int table,
   required String rec,
   required GridWords words,
+  GridEditing? editing,
 }) => showDetails<void>(
   context: context,
-  builder: (_) => _RecordDialog(table: table, rec: rec, words: words),
+  builder: (_) =>
+      _RecordDialog(table: table, rec: rec, words: words, editing: editing),
 );
 
 class _RecordDialog extends ConsumerStatefulWidget {
@@ -27,10 +34,12 @@ class _RecordDialog extends ConsumerStatefulWidget {
     required this.table,
     required this.rec,
     required this.words,
+    this.editing,
   });
   final int table;
   final String rec;
   final GridWords words;
+  final GridEditing? editing;
 
   @override
   ConsumerState<_RecordDialog> createState() => _RecordDialogState();
@@ -70,6 +79,8 @@ class _RecordDialogState extends ConsumerState<_RecordDialog> {
     // The newest: a refresh behind the dialog shows here too.
     final data = gridDataShown(ref.watch(gridDataProvider(widget.table)));
     final row = data?.rowByRec[widget.rec];
+    // Looked at each time: the right to change it may have gone.
+    final editing = data?.mayEdit ?? false ? widget.editing : null;
 
     final Widget body;
     if (data == null || row == null) {
@@ -83,6 +94,10 @@ class _RecordDialogState extends ConsumerState<_RecordDialog> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
+          QueuedEditsBox(
+            area: EditArea.grid,
+            target: '${widget.table}/${widget.rec}',
+          ),
           Align(
             alignment: Alignment.centerLeft,
             child: SoftSegments<bool>(
@@ -93,15 +108,16 @@ class _RecordDialogState extends ConsumerState<_RecordDialog> {
               ],
               onChanged: (v) {
                 setState(() => _history = v);
-                if (v && _changes == null) _load();
+                // Again each time: something may have been changed here.
+                if (v) _load();
               },
             ),
           ),
           const SizedBox(height: 14),
           if (_history)
-            _historyList(theme, c, data)
+            _historyList(theme, c, data, row, editing)
           else
-            ..._details(theme, c, data, row, phone),
+            ..._details(theme, c, data, row, phone, editing),
         ],
       );
     }
@@ -115,6 +131,17 @@ class _RecordDialogState extends ConsumerState<_RecordDialog> {
           : null,
       content: SizedBox(width: 560, child: SingleChildScrollView(child: body)),
       actions: [
+        if (editing != null && row != null)
+          TextButton.icon(
+            key: const ValueKey('grid-record-delete'),
+            style: TextButton.styleFrom(foregroundColor: c.negativeFg),
+            onPressed: () {
+              Navigator.pop(context);
+              editing.delete(row);
+            },
+            icon: const Icon(Icons.delete_outline, size: 18),
+            label: const Text('Delete'),
+          ),
         TextButton(
           onPressed: () => Navigator.pop(context),
           child: const Text('Close'),
@@ -129,7 +156,22 @@ class _RecordDialogState extends ConsumerState<_RecordDialog> {
     GridData data,
     GridRow row,
     bool phone,
+    GridEditing? editing,
   ) {
+    if (editing != null) {
+      // Everything, empty or not: that's where it's filled in.
+      return [
+        for (final f in data.fields)
+          _field(
+            theme,
+            c,
+            f,
+            row[f],
+            phone,
+            edit: gridCanEdit(f) ? _editor(theme, c, f, row, editing) : null,
+          ),
+      ];
+    }
     // The name is the title.
     final fields = data.fields.skip(1).toList();
     final filled = [
@@ -161,8 +203,9 @@ class _RecordDialogState extends ConsumerState<_RecordDialog> {
     Clarity c,
     GridField f,
     Object? v,
-    bool phone,
-  ) {
+    bool phone, {
+    Widget? edit,
+  }) {
     final label = Row(
       children: [
         Icon(
@@ -179,11 +222,11 @@ class _RecordDialogState extends ConsumerState<_RecordDialog> {
         ),
       ],
     );
-    final value = _value(theme, c, f, v);
+    final value = edit ?? _value(theme, c, f, v);
     final stacked = phone || f.type == GridType.longText;
     return Container(
       key: ValueKey('grid-record-field-${f.id}'),
-      padding: const EdgeInsets.symmetric(vertical: 9),
+      padding: EdgeInsets.symmetric(vertical: edit == null ? 9 : 6),
       decoration: BoxDecoration(
         border: Border(bottom: BorderSide(color: c.borderSubtle)),
       ),
@@ -197,7 +240,9 @@ class _RecordDialogState extends ConsumerState<_RecordDialog> {
               ],
             )
           : Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: edit == null
+                  ? CrossAxisAlignment.start
+                  : CrossAxisAlignment.center,
               children: [
                 Expanded(flex: 2, child: label),
                 const SizedBox(width: 12),
@@ -209,6 +254,115 @@ class _RecordDialogState extends ConsumerState<_RecordDialog> {
             ),
     );
   }
+
+  /// Column [f] of [row], to change.
+  Widget _editor(
+    ThemeData theme,
+    Clarity c,
+    GridField f,
+    GridRow row,
+    GridEditing editing,
+  ) {
+    final v = row[f];
+    void save(Object? to) => editing.save(row, {f: to});
+    if (gridTyped(f)) {
+      return GridTextBox(
+        key: ValueKey('grid-edit-${f.id}'),
+        field: f,
+        value: v,
+        onSave: (to, from) => editing.save(row, {f: to}, seen: {f: from}),
+        say: editing.say,
+      );
+    }
+    if (f.type == GridType.checkbox) {
+      return Checkbox(
+        key: ValueKey('grid-edit-${f.id}'),
+        value: v == true,
+        onChanged: (on) => save(on == true ? true : null),
+        semanticLabel: f.name,
+      );
+    }
+    return Builder(
+      builder: (context) => InkWell(
+        key: ValueKey('grid-edit-${f.id}'),
+        borderRadius: BorderRadius.circular(Dt.rSm),
+        onTap: () {
+          final box = context.findRenderObject()! as RenderBox;
+          editing.ask(
+            context,
+            row,
+            f,
+            near: gridTouch ? null : box.localToGlobal(Offset.zero) & box.size,
+          );
+        },
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 40),
+          padding: const EdgeInsets.fromLTRB(12, 6, 6, 6),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(Dt.rSm),
+            border: Border.all(color: c.border),
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: v == null
+                    ? Text(
+                        f.type.isDate ? 'Pick a date' : 'Choose',
+                        style: TextStyle(color: c.textMuted),
+                      )
+                    : f.type.isDate
+                    ? Text(
+                        widget.words.text(f, v),
+                        style: theme.textTheme.bodyMedium,
+                      )
+                    : _value(theme, c, f, v),
+              ),
+              if (f.type.isDate && v != null)
+                IconButton(
+                  key: ValueKey('grid-clear-${f.id}'),
+                  tooltip: 'Clear',
+                  visualDensity: VisualDensity.compact,
+                  onPressed: () => save(null),
+                  icon: const Icon(Icons.close, size: 16),
+                )
+              else
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                  child: Icon(
+                    f.type.isDate ? gridTypeIcon(f.type) : Icons.expand_more,
+                    size: 16,
+                    color: c.textMuted,
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Puts back what [h] changed.
+  Future<void> _putBack(
+    GridData data,
+    GridRow row,
+    GridChange h,
+    GridEditing editing,
+  ) async {
+    await editing.save(row, {
+      for (final f in _backable(data, row, h)) f: h.before[f.key],
+    });
+    if (mounted && _history) await _load();
+  }
+
+  /// The columns of [h] that can still be put back, and aren't already.
+  static List<GridField> _backable(GridData data, GridRow row, GridChange h) =>
+      [
+        for (final f in data.fields)
+          if (gridCanEdit(f) &&
+              (h.before.containsKey(f.key) || h.after.containsKey(f.key)) &&
+              !gridSameCell(row[f], h.before[f.key]))
+            f,
+      ];
 
   Widget _value(ThemeData theme, Clarity c, GridField f, Object? v) {
     if (v == null) {
@@ -250,7 +404,13 @@ class _RecordDialogState extends ConsumerState<_RecordDialog> {
     return SelectableText(text, style: theme.textTheme.bodyMedium);
   }
 
-  Widget _historyList(ThemeData theme, Clarity c, GridData data) {
+  Widget _historyList(
+    ThemeData theme,
+    Clarity c,
+    GridData data,
+    GridRow row,
+    GridEditing? editing,
+  ) {
     final list = _changes;
     if (list == null) {
       return _error == null
@@ -311,6 +471,17 @@ class _RecordDialogState extends ConsumerState<_RecordDialog> {
                         padding: const EdgeInsets.only(top: 6),
                         child: _change(theme, c, f, h),
                       ),
+                if (editing != null &&
+                    h.action == 'changed' &&
+                    _backable(data, row, h).isNotEmpty)
+                  TextButton.icon(
+                    key: ValueKey(
+                      'grid-put-back-${h.at.microsecondsSinceEpoch}',
+                    ),
+                    onPressed: () => _putBack(data, row, h, editing),
+                    icon: const Icon(Icons.undo, size: 16),
+                    label: const Text('Put back what it was'),
+                  ),
               ],
             ),
           ),

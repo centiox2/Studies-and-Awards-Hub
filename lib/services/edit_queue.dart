@@ -11,6 +11,7 @@ import '../state/cloud_sync.dart';
 import 'cloud/cloud_api.dart';
 import 'cloud/connection_error.dart';
 import 'daily_reports_service.dart';
+import 'grid_tables.dart' show describeGridError, gridServiceProvider;
 import 'student_undo.dart';
 import 'students_service.dart';
 
@@ -21,10 +22,13 @@ enum EditArea {
 
   /// Student tracker (Airtable): a note, a status, a contact person or a
   /// step's day.
-  students;
+  students,
+
+  /// Tables: a record's cells, a new record, or deleting one.
+  grid;
 
   static EditArea fromCode(String? code) =>
-      code == 'students' ? students : reports;
+      values.firstWhere((a) => a.name == code, orElse: () => reports);
 }
 
 /// A small change made while offline, kept on this device and sent when
@@ -76,17 +80,18 @@ class QueuedEdit {
     _ => null,
   };
 
-  QueuedEdit withError(String? why) => QueuedEdit(
-    id: id,
-    area: area,
-    rpc: rpc,
-    params: params,
-    key: key,
-    target: target,
-    label: label,
-    at: at,
-    error: why,
-  );
+  QueuedEdit withError(String? why, {Map<String, Object?>? params}) =>
+      QueuedEdit(
+        id: id,
+        area: area,
+        rpc: rpc,
+        params: params ?? this.params,
+        key: key,
+        target: target,
+        label: label,
+        at: at,
+        error: why,
+      );
 
   factory QueuedEdit.fromJson(Map<String, Object?> j) => QueuedEdit(
     id: j['id'] as String,
@@ -232,7 +237,51 @@ class EditQueueNotifier extends Notifier<List<QueuedEdit>> {
   Future<Object?> _call(QueuedEdit q) => switch (q.area) {
     EditArea.reports => ref.read(dailyReportsProvider).call(q.rpc, q.params),
     EditArea.students => ref.read(studentsProvider).call(q.rpc, q.params),
+    EditArea.grid => _callGrid(q),
   };
+
+  /// Tables that are open, told what a change of theirs came to. (They
+  /// watch this queue, so it can't read them.)
+  final gridSaved =
+      <
+        int,
+        void Function(
+          String rpc,
+          Map<String, Object?> params,
+          Map<String, Object?> answer,
+        )
+      >{};
+
+  Future<Object?> _callGrid(QueuedEdit q) async {
+    final answer = await ref.read(gridServiceProvider).call(q.rpc, q.params);
+    if (answer is! Map) return answer;
+    gridSaved[q.params['p_table']]?.call(q.rpc, q.params, answer.cast());
+    final clash = answer['conflicts'];
+    if (clash is Map && clash.isNotEmpty) {
+      // Someone changed the cell meanwhile. Trying again puts this one in
+      // place of what is there now, not of what it was then.
+      final params = {
+        ...q.params,
+        'p_changes': {
+          for (final MapEntry(:key, :value)
+              in (q.params['p_changes'] as Map).entries)
+            if (clash.containsKey(key))
+              '$key': {'from': clash[key], 'to': (value as Map)['to']},
+        },
+      };
+      _set([
+        for (final x in state)
+          x.id == q.id ? x.withError(null, params: params) : x,
+      ]);
+      throw CloudException('grid_conflict');
+    }
+    return answer;
+  }
+
+  /// Whether later edits of the same thing wait behind [q]. A cell someone
+  /// else changed doesn't hold up the record's other cells.
+  static bool _holds(QueuedEdit q) =>
+      q.error == null || q.area != EditArea.grid || q.rpc != 'grid_save';
 
   /// Waiting for [area] and [target] (a task's id, a student's id).
   List<QueuedEdit> waitingFor(EditArea area, String target) => [
@@ -242,7 +291,8 @@ class EditQueueNotifier extends Notifier<List<QueuedEdit>> {
 
   /// Makes an edit: sent now with [online] if it can be, else kept here
   /// and sent later (null comes back then). The online database's own
-  /// refusals (not allowed, too long…) are thrown as usual.
+  /// refusals (not allowed, too long…) are thrown as usual. [fresh] works
+  /// [params] out again once the older edits have gone.
   Future<R?> run<R>({
     required EditArea area,
     required String rpc,
@@ -251,6 +301,7 @@ class EditQueueNotifier extends Notifier<List<QueuedEdit>> {
     required String label,
     required Future<R> Function() online,
     String? key,
+    Map<String, Object?> Function()? fresh,
   }) async {
     await _loading;
     // Older edits go first, so they arrive in the order they were made.
@@ -259,13 +310,13 @@ class EditQueueNotifier extends Notifier<List<QueuedEdit>> {
       id: _newId(),
       area: area,
       rpc: rpc,
-      params: params,
+      params: fresh?.call() ?? params,
       key: key ?? '${area.name}:$rpc:${_newId()}',
       target: target,
       label: label,
       at: DateTime.now(),
     );
-    if (waitingFor(area, target).isNotEmpty) {
+    if (waitingFor(area, target).any(_holds)) {
       _add(edit);
       return null;
     }
@@ -316,7 +367,7 @@ class EditQueueNotifier extends Notifier<List<QueuedEdit>> {
     for (final q in [...state]) {
       final where = '${q.area.name}:${q.target}';
       if (q.error != null || blocked.contains(where)) {
-        blocked.add(where);
+        if (_holds(q)) blocked.add(where);
         continue;
       }
       if (!state.any((x) => x.id == q.id)) continue; // discarded meanwhile
@@ -327,8 +378,9 @@ class EditQueueNotifier extends Notifier<List<QueuedEdit>> {
         final why = switch (q.area) {
           EditArea.reports => describeReportError(e),
           EditArea.students => describeStudentsError(e),
+          EditArea.grid => describeGridError(e),
         };
-        blocked.add(where);
+        if (_holds(q.withError(why))) blocked.add(where);
         _set([for (final x in state) x.id == q.id ? x.withError(why) : x]);
         continue;
       } catch (_) {

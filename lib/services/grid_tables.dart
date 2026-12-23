@@ -7,6 +7,8 @@ import '../screens/settings/users_section.dart' show describeAccountError;
 import '../state/app_state.dart';
 import '../state/cloud_sync.dart';
 import 'cloud/cloud_api.dart';
+import 'edit_queue.dart';
+import 'grid_edits.dart';
 import 'grid_view_config.dart';
 
 /// The tables that take over from Airtable (docs/tables.md): what they
@@ -109,6 +111,7 @@ class GridRow {
     required this.position,
     required this.cells,
     this.updatedAt,
+    this.version = 0,
   });
 
   /// The record's id ("rec…"), the same as in Airtable.
@@ -119,6 +122,17 @@ class GridRow {
   final Map<String, Object?> cells;
   final DateTime? updatedAt;
 
+  /// The table's version when it last changed (0: not online yet).
+  final int version;
+
+  GridRow withCells(Map<String, Object?> cells) => GridRow(
+    rec: rec,
+    position: position,
+    cells: cells,
+    updatedAt: updatedAt,
+    version: version,
+  );
+
   Object? operator [](GridField f) => cells[f.key];
 
   factory GridRow.fromJson(Map<String, Object?> j) => GridRow(
@@ -126,6 +140,7 @@ class GridRow {
     position: (j['pos'] as num?)?.toDouble() ?? 0,
     cells: (j['cells'] as Map? ?? const {}).cast<String, Object?>(),
     updatedAt: DateTime.tryParse('${j['updated_at'] ?? ''}')?.toLocal(),
+    version: (j['v'] as num?)?.toInt() ?? 0,
   );
 }
 
@@ -164,6 +179,7 @@ class GridTable {
     this.level = 1,
     this.archived = false,
     this.records = 0,
+    this.practiceOf,
   });
 
   final int id;
@@ -178,6 +194,9 @@ class GridTable {
   final bool archived;
   final int records;
 
+  /// The table this is a practice copy of.
+  final int? practiceOf;
+
   factory GridTable.fromJson(Map<String, Object?> j) => GridTable(
     id: (j['id'] as num).toInt(),
     name: '${j['name'] ?? ''}',
@@ -186,6 +205,7 @@ class GridTable {
     level: (j['level'] as num?)?.toInt() ?? 1,
     archived: j['archived'] == true,
     records: (j['records'] as num?)?.toInt() ?? 0,
+    practiceOf: (j['practice_of'] as num?)?.toInt(),
   );
 
   Map<String, Object?> toJson() => {
@@ -196,6 +216,7 @@ class GridTable {
     'level': level,
     'archived': archived,
     'records': records,
+    'practice_of': practiceOf,
   };
 }
 
@@ -223,6 +244,41 @@ class GridData {
   /// In the table's own order.
   final List<GridRow> rows;
 
+  /// Whether the person may change its records here.
+  bool get mayEdit => level >= 2 && !fromAirtable;
+
+  GridData withRows(List<GridRow> rows) => GridData(
+    version: version,
+    stamp: stamp,
+    level: level,
+    fromAirtable: fromAirtable,
+    fields: fields,
+    views: views,
+    rows: rows,
+  );
+
+  /// With [row] as the online database just gave it (or without it).
+  GridData withRow(GridRow row, {bool gone = false}) {
+    final old = rowByRec[row.rec];
+    if (old != null && old.version > row.version) return this;
+    return withRows(
+      _inOrder([
+        for (final r in rows)
+          if (r.rec != row.rec) r,
+        if (!gone) row,
+      ]),
+    );
+  }
+
+  static List<GridRow> _inOrder(Iterable<GridRow> rows) {
+    final indexed = rows.indexed.toList()
+      ..sort((a, b) {
+        final c = a.$2.position.compareTo(b.$2.position);
+        return c != 0 ? c : a.$1.compareTo(b.$1);
+      });
+    return [for (final (_, r) in indexed) r];
+  }
+
   /// The first column: the record's name.
   GridField? get nameField => fields.firstOrNull;
 
@@ -237,6 +293,7 @@ class GridData {
     ];
     final sent = [for (final r in list('rows')) GridRow.fromJson(r)];
     var rows = sent;
+    final version = (j['version'] as num?)?.toInt() ?? 0;
     if (j['full'] != true && old != null) {
       final gone = {for (final g in (j['gone'] as List? ?? const [])) '$g'};
       if (sent.isEmpty && gone.isEmpty) {
@@ -245,18 +302,15 @@ class GridData {
         final byRec = {for (final r in old.rows) r.rec: r};
         gone.forEach(byRec.remove);
         for (final r in sent) {
+          // One saved from here since it was read is newer.
+          if (r.version < (byRec[r.rec]?.version ?? 0)) continue;
           byRec[r.rec] = r;
         }
-        final indexed = byRec.values.indexed.toList()
-          ..sort((a, b) {
-            final c = a.$2.position.compareTo(b.$2.position);
-            return c != 0 ? c : a.$1.compareTo(b.$1);
-          });
-        rows = [for (final (_, r) in indexed) r];
+        rows = _inOrder(byRec.values);
       }
     }
     return GridData(
-      version: (j['version'] as num?)?.toInt() ?? 0,
+      version: version,
       stamp: '${j['stamp'] ?? ''}',
       level: (j['level'] as num?)?.toInt() ?? 1,
       fromAirtable: j['source'] == 'airtable',
@@ -348,6 +402,10 @@ class GridService {
   final Future<Object?> Function(String name, [Map<String, Object?>? params])
   _call;
 
+  /// Any of the tables' online functions.
+  Future<Object?> call(String name, Map<String, Object?> params) =>
+      _call(name, params);
+
   static List<Map<String, Object?>> _list(Object? v) => [
     for (final x in (v as List? ?? const []))
       (x as Map).cast<String, Object?>(),
@@ -358,13 +416,15 @@ class GridService {
   ];
 
   /// All of [table], or what changed since [old].
-  Future<GridData> read(int table, [GridData? old]) async {
-    final j = await _call('grid_read', {
-      'p_table': table,
-      if (old != null) ...{'p_since': old.version, 'p_stamp': old.stamp},
-    });
-    return GridData.fromJson((j as Map).cast<String, Object?>(), old);
-  }
+  Future<GridData> read(int table, [GridData? old]) async =>
+      GridData.fromJson(await changes(table, old), old);
+
+  /// What the online database answers to [read], as it came.
+  Future<Map<String, Object?>> changes(int table, [GridData? old]) async =>
+      (await _call('grid_read', {
+        'p_table': table,
+        if (old != null) ...{'p_since': old.version, 'p_stamp': old.stamp},
+      }) as Map).cast<String, Object?>();
 
   Future<List<GridChange>> history(int table, String rec) async => [
     for (final h in _list(
@@ -372,6 +432,20 @@ class GridService {
     ))
       GridChange.fromJson(h),
   ];
+
+  /// Deleted records, the latest first (200 at most).
+  Future<List<(GridRow, DateTime)>> deleted(int table) async => [
+    for (final r in _list(await _call('grid_deleted', {'p_table': table})))
+      (GridRow.fromJson(r), DateTime.parse('${r['deleted_at']}').toLocal()),
+  ];
+
+  /// Makes a practice copy of [table], or starts the one there is again.
+  /// Its id comes back.
+  Future<int> makePractice(int table) async =>
+      (await _call('grid_practice_make', {'p_table': table}) as num).toInt();
+
+  Future<void> removePractice(int table) =>
+      _call('grid_practice_remove', {'p_table': table});
 
   /// Saves a view (a new one without [id]) and returns its id.
   Future<int> saveView(
@@ -494,18 +568,70 @@ final gridDataProvider =
       retry: (_, _) => null,
     );
 
+/// What saving came to: [waiting] on this device for the connection, and
+/// [clashes], what the cells someone else changed meanwhile hold now (by
+/// the column's key); those weren't saved.
+typedef GridSaved = ({bool waiting, Map<String, Object?> clashes});
+
 class GridDataNotifier extends AsyncNotifier<GridData> {
   GridDataNotifier(this.table);
   final int table;
 
   Future<void>? _refreshing;
 
+  /// What the online database last said. What shows is this with the
+  /// changes on their way and those waiting laid over it.
+  GridData? _base;
+
+  /// Changes being sent now, oldest first.
+  final _sending = <GridEdit>[];
+
+  /// One at a time, so they arrive in the order they were made.
+  Future<void> _line = Future.value();
+
   @override
-  Future<GridData> build() {
+  Future<GridData> build() async {
     // Another person starts afresh: they may see less.
     final me = ref.watch(currentUserProvider.select((u) => u?.id));
     if (me == null) throw CloudException('not_signed_in');
-    return ref.read(gridServiceProvider).read(table);
+    final queue = ref.read(editQueueProvider.notifier);
+    queue.gridSaved[table] = _took;
+    ref.onDispose(() {
+      if (queue.gridSaved[table] == _took) queue.gridSaved.remove(table);
+    });
+    ref.listen(editQueueProvider, (_, _) => _show());
+    final read = await ref.read(gridServiceProvider).read(table);
+    _base = read;
+    return _laidOver(read);
+  }
+
+  GridData _laidOver(GridData base) => gridWithEdits(base, [
+    for (final q in ref.read(editQueueProvider)) ?GridEdit.of(q, table),
+    ..._sending,
+  ]);
+
+  void _show() {
+    final base = _base;
+    if (base != null && ref.mounted && !state.hasError) {
+      state = AsyncData(_laidOver(base));
+    }
+  }
+
+  /// What the online database answered to a change.
+  void _took(
+    String rpc,
+    Map<String, Object?> params,
+    Map<String, Object?> answer,
+  ) {
+    final base = _base;
+    if (base == null) return;
+    final row = rpc == 'grid_save' ? answer['row'] : answer;
+    if (row is! Map) return;
+    final j = row.cast<String, Object?>();
+    _base = base.withRow(
+      GridRow.fromJson(j),
+      gone: rpc == 'grid_delete' && params['p_on'] == true,
+    );
   }
 
   /// Reads what changed. Throws when it can't, keeping what's shown; a
@@ -514,17 +640,19 @@ class GridDataNotifier extends AsyncNotifier<GridData> {
       _refreshing ??= _refresh().whenComplete(() => _refreshing = null);
 
   Future<void> _refresh() async {
-    final old = state.value;
-    if (old == null) {
+    final old = _base;
+    if (old == null || !state.hasValue) {
       ref.invalidateSelf();
       await future;
       return;
     }
     final me = ref.read(currentUserProvider)?.id;
     try {
-      final next = await ref.read(gridServiceProvider).read(table, old);
+      final j = await ref.read(gridServiceProvider).changes(table, old);
       if (!ref.mounted || ref.read(currentUserProvider)?.id != me) return;
-      state = AsyncData(next);
+      // On top of what's here now: a change may have been saved meanwhile.
+      final next = _base = GridData.fromJson(j, _base);
+      state = AsyncData(_laidOver(next));
     } catch (e, s) {
       if (ref.mounted && e is CloudException && e.code == 'unknown_table') {
         state = AsyncError(e, s);
@@ -533,6 +661,162 @@ class GridDataNotifier extends AsyncNotifier<GridData> {
       rethrow;
     }
   }
+
+  // ---- Changing records --------------------------------------------------------
+
+  String _target(String rec) => '$table/$rec';
+
+  /// Shows [edit] at once and sends it after those before it.
+  Future<bool> _send(
+    GridEdit edit, {
+    required String rpc,
+    required Map<String, Object?> Function() params,
+    required String label,
+    String? Function()? key,
+    void Function(Map<String, Object?> answer)? took,
+  }) async {
+    final queue = ref.read(editQueueProvider.notifier);
+    final service = ref.read(gridServiceProvider);
+    _sending.add(edit);
+    _show();
+    final turn = _line.then((_) async {
+      // The key first: what the cell held may come from the one it replaces.
+      final as = key?.call();
+      var sent = params();
+      final answer = await queue.run<Map<String, Object?>>(
+        area: EditArea.grid,
+        rpc: rpc,
+        params: sent,
+        fresh: () => sent = params(),
+        key: as,
+        target: _target(edit.rec),
+        label: label,
+        online: () async =>
+            (await service.call(rpc, sent) as Map).cast<String, Object?>(),
+      );
+      if (answer == null) return true;
+      _took(rpc, sent, answer);
+      took?.call(answer);
+      return false;
+    });
+    _line = turn.then<void>((_) {}, onError: (_) {});
+    try {
+      return await turn;
+    } finally {
+      _sending.remove(edit);
+      _show();
+    }
+  }
+
+  /// Puts [to] (by the column's key; null empties) in the cells of [rec].
+  /// A cell someone else changed since it was shown here is left alone:
+  /// [shown] is what the cells held when the person started, if that may
+  /// not be what's here now.
+  Future<GridSaved> change(
+    String rec,
+    Map<String, Object?> to, {
+    required String label,
+    Map<String, Object?> shown = const {},
+  }) async {
+    final cells = {
+      for (final MapEntry(:key, :value) in to.entries)
+        key: value == false ? null : value,
+    };
+    // What the person saw, unless it was a change of their own that is
+    // still on its way: then what's there once that has arrived.
+    final queue = ref.read(editQueueProvider.notifier);
+    final mine = {
+      for (final e in [
+        for (final q in queue.waitingFor(EditArea.grid, _target(rec)))
+          ?GridEdit.of(q, table),
+        ..._sending,
+      ])
+        if (e.rec == rec) ...e.cells.keys,
+    };
+    final seen = {
+      for (final k in cells.keys)
+        if (!mine.contains(k))
+          k: shown.containsKey(k) ? shown[k] : _base?.rowByRec[rec]?.cells[k],
+    };
+    final columns = (cells.keys.toList()..sort()).join(',');
+    // Replaces one of the same cells that waits, if nothing came after it.
+    QueuedEdit? last() {
+      final q = queue.waitingFor(EditArea.grid, _target(rec)).lastOrNull;
+      return q != null && q.key.startsWith('grid:$table:$rec:$columns:')
+          ? q
+          : null;
+    }
+
+    late String key;
+    var clashes = const <String, Object?>{};
+    final waiting = await _send(
+      GridEdit.save(rec, cells),
+      rpc: 'grid_save',
+      label: label,
+      key: () {
+        final waits = last();
+        // Refused, and now changed again: this one takes its place.
+        if (waits?.error != null) queue.discard(waits!.id);
+        return key = waits != null && waits.error == null
+            ? waits.key
+            : 'grid:$table:$rec:$columns:${gridNewRecord()}';
+      },
+      params: () => {
+        'p_table': table,
+        'p_rec': rec,
+        'p_changes': {
+          for (final MapEntry(key: k, :value) in cells.entries)
+            k: {'from': _before(queue, rec, k, seen, () => key), 'to': value},
+        },
+      },
+      took: (answer) =>
+          clashes = (answer['conflicts'] as Map? ?? const {}).cast(),
+    );
+    return (waiting: waiting, clashes: clashes);
+  }
+
+  /// What the cell will hold when a change to it arrives, as far as this
+  /// device knows: after the ones still waiting, or what was [seen].
+  Object? _before(
+    EditQueueNotifier queue,
+    String rec,
+    String k,
+    Map<String, Object?> seen,
+    String Function() key,
+  ) {
+    for (final q in queue.waitingFor(EditArea.grid, _target(rec)).reversed) {
+      if (q.error != null) continue;
+      if (q.rpc == 'grid_save') {
+        final c = (q.params['p_changes'] as Map)[k];
+        if (c is Map) return q.key == key() ? c['from'] : c['to'];
+      } else if (q.rpc == 'grid_add') {
+        return (q.params['p_cells'] as Map)[k];
+      }
+    }
+    return seen.containsKey(k) ? seen[k] : _base?.rowByRec[rec]?.cells[k];
+  }
+
+  /// Adds a record called [rec] ([gridNewRecord]). True: it waits on this
+  /// device.
+  Future<bool> add(
+    String rec,
+    Map<String, Object?> cells, {
+    required String label,
+  }) => _send(
+    GridEdit.add(rec, cells),
+    rpc: 'grid_add',
+    label: label,
+    params: () => {'p_table': table, 'p_rec': rec, 'p_cells': cells},
+  );
+
+  /// Deletes [rec], or puts it back. True: it waits on this device.
+  Future<bool> delete(String rec, {required String label, bool on = true}) =>
+      _send(
+        on ? GridEdit.delete(rec) : GridEdit.save(rec, const {}),
+        rpc: 'grid_delete',
+        label: label,
+        params: () => {'p_table': table, 'p_rec': rec, 'p_on': on},
+      );
 }
 
 /// What may be shown of a table: what was last read, also when a refresh
@@ -558,6 +842,15 @@ String describeGridError(Object e) =>
     switch (e is CloudException ? e.code : '') {
       'unknown_table' => 'This table isn’t open to you any more.',
       'not_allowed' => 'You can’t do that in this table.',
+      'table_read_only' =>
+        'Airtable is still in charge of this table: change it there.',
+      'unknown_record' => 'That record was deleted.',
+      'unknown_column' => 'That column was changed. Refresh and try again.',
+      'unknown_choice' => 'That choice was taken away. Pick another.',
+      'grid_conflict' =>
+        'Someone else changed it meanwhile. Try again puts yours in its place.',
+      'too_long' => 'That is too long for one cell.',
+      'bad_value' => 'That doesn’t fit this column.',
       'unknown_view' => 'That view was removed.',
       'too_many_views' => 'There can be up to 50 views. Remove one first.',
       'bad_name' => 'Give it a name of up to 80 letters.',

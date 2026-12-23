@@ -46,6 +46,8 @@ const pageHowTos = <AppTab, List<String>>{
     'Press a heading to sort, filter, group or hide by it. With a mouse, drag its right edge to change the width.',
     'Save how you set a table up as a view, and come back to it with a tap.',
     'Open a record for all its columns and its history. A table marked View only is still changed in Airtable.',
+    'In a table you may change: click a cell, then click again or type. Enter saves and goes down, Tab goes right, Delete empties, Ctrl+Z undoes and Space opens the record.',
+    'Admins: Make a practice copy (the ⋯ menu) to try changes that reach neither Airtable nor the real table.',
   ],
   AppTab.history: [
     'Every week by month, with each month’s total. Open a week to see or correct it.',

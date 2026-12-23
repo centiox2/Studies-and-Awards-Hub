@@ -4,7 +4,8 @@ Status: T1 and T2 are live since 2026-12-22. All 33 tables are copied since
 2026-12-23 (4,500 records, 75,365 cells, no differences), view only and for admins
 only. Decided 2026-12-22: all of the Airtable base's tables move into the app except
 Password Manager (33 of 34). T3 (the Tables tab, view only) is in 3.26.0, and laid out
-like Airtable in 3.27.0.
+like Airtable in 3.27.0. T4 (changing records) is in 3.28.0, in practice copies until
+a table moves over.
 
 ## What it has to hold
 
@@ -64,7 +65,9 @@ money tables start with admins only.
 A change sends only the cells that changed, each with the value the person
 saw. If one of them has changed since, that cell is refused and both values
 are shown. Changes to different cells of the same record both go through.
-Offline changes wait on the device, as student edits do today.
+Offline changes wait on the device, as student edits do today: in the same queue
+(`edit_queue.dart`), for the tables opened since the app started. One that clashes
+when it is sent stays there, and Try again puts it in place of the other.
 
 ## Files
 
@@ -79,7 +82,9 @@ again; a table cannot be switched over while any are missing.
    charge and the app's table is read-only, refreshed on the present schedule.
 2. **Compare.** Every night the two are compared record by record and cell by
    cell. Differences are listed for admins.
-3. **Try.** Staff practise on a separate test copy that never reaches Airtable.
+3. **Try.** Staff practise on a separate test copy that never reaches Airtable
+   (`grid_tables.practice_of`; admins make, renew and remove it from the table's
+   ⋯ menu). Admins only until access is managed in the app (T6).
 4. **Switch.** After 7 nights with no differences, an admin puts the app in
    charge. Changes go back to Airtable for one month, so switching back stays
    possible. Someone still typing in Airtable shows up in the nightly compare.

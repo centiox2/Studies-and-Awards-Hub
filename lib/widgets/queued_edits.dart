@@ -6,7 +6,7 @@ import '../design/app_theme.dart';
 import '../services/edit_queue.dart';
 import 'motion.dart';
 
-/// Edits made offline to one task or student, waiting to be sent: what
+/// Edits made offline to one task, student or record of a table, waiting to be sent: what
 /// each is, when it was made, and Try again / Discard. Nothing when none
 /// wait.
 class QueuedEditsBox extends ConsumerWidget {
@@ -74,7 +74,7 @@ class QueuedEditRow extends ConsumerWidget {
     final q = edit;
     final refused = q.error != null;
     var label = q.label;
-    if (!showTarget && q.area == EditArea.students) {
+    if (!showTarget && q.area != EditArea.reports) {
       // "Status: Enrolled · Ana Silva" → "Status: Enrolled".
       final at = label.lastIndexOf(' · ');
       if (at > 0) label = label.substring(0, at);

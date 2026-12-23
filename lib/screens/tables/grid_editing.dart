@@ -1,0 +1,892 @@
+import 'dart:async';
+import 'dart:math' as math;
+
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../design/app_theme.dart';
+import '../../services/grid_edits.dart';
+import '../../services/grid_tables.dart';
+import '../../services/grid_view_config.dart';
+import '../../widgets/empty_state.dart';
+import '../../widgets/motion.dart';
+import '../../widgets/undo_snack.dart';
+import 'grid_cells.dart';
+import 'grid_import_dialog.dart' show gridWhen;
+
+/// Changing the records of one table: asks for a value where one isn't
+/// typed, saves it, says what went wrong, and undoes the last change.
+/// Shared by the sheet, the cards and the record.
+class GridEditing {
+  GridEditing(this._state, this._ref, this.table);
+
+  /// The page of the table: messages and questions show over it.
+  final State _state;
+  final WidgetRef _ref;
+  final int table;
+
+  GridWords words = const GridWords();
+
+  /// What to put back, the last change last.
+  final _undo = <({String rec, Map<String, Object?> cells, String label})>[];
+
+  GridDataNotifier get _data => _ref.read(gridDataProvider(table).notifier);
+  GridData? get _now => gridDataShown(_ref.read(gridDataProvider(table)));
+
+  void say(String text) {
+    if (!_state.mounted) return;
+    ScaffoldMessenger.of(_state.context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(text)));
+  }
+
+  void _failed(Object e) {
+    if (!_state.mounted) return;
+    say(describeGridError(e));
+    // What's there now: the record or a column may be gone.
+    _data.refresh().ignore();
+  }
+
+  String _label(GridData data, GridRow row, Iterable<GridField> fields) {
+    final names = fields.map((f) => f.name).toList();
+    final what = names.length > 2
+        ? '${names.length} cells'
+        : names.join(' and ');
+    return '$what · ${words.name(data, row)}';
+  }
+
+  /// Puts [to] in the cells of [row]; an empty cell is null. [row] is the
+  /// record as the person saw it when they started (or [seen], for the
+  /// cells in it), so what someone else changed since isn't lost.
+  Future<void> save(
+    GridRow row,
+    Map<GridField, Object?> to, {
+    Map<GridField, Object?> seen = const {},
+    bool undoable = true,
+  }) async {
+    final data = _state.mounted ? _now : null;
+    final now = data?.rowByRec[row.rec];
+    // Closed, or the record has just been deleted.
+    if (data == null || now == null) return;
+    final changed = {
+      for (final MapEntry(key: f, :value) in to.entries)
+        if (!gridSameCell(now[f], value)) f: value,
+    };
+    if (changed.isEmpty) return;
+    final label = _label(data, now, changed.keys);
+    final back = (
+      rec: row.rec,
+      cells: {for (final f in changed.keys) f.key: now[f]},
+      label: label,
+    );
+    if (undoable) {
+      _undo.add(back);
+      if (_undo.length > 50) _undo.removeAt(0);
+    }
+    try {
+      final saved = await _data.change(
+        row.rec,
+        {for (final MapEntry(key: f, :value) in changed.entries) f.key: value},
+        label: label,
+        shown: {
+          for (final f in changed.keys)
+            f.key: seen.containsKey(f) ? seen[f] : row[f],
+        },
+      );
+      if (saved.clashes.isEmpty) return;
+      _undo.remove(back);
+      if (_state.mounted) await _clash(row, changed, saved.clashes);
+    } catch (e) {
+      _undo.remove(back);
+      _failed(e);
+    }
+  }
+
+  /// Someone else changed the same cells first: which to keep.
+  Future<void> _clash(
+    GridRow row,
+    Map<GridField, Object?> mine,
+    Map<String, Object?> theirs,
+  ) async {
+    final fields = [
+      for (final f in mine.keys)
+        if (theirs.containsKey(f.key)) f,
+    ];
+    if (fields.isEmpty) return;
+    final use = await showAppDialog<bool>(
+      context: _state.context,
+      builder: (context) {
+        final theme = Theme.of(context);
+        final c = context.clarity;
+        String say(GridField f, Object? v) {
+          final t = f.type == GridType.checkbox
+              ? (v == true ? 'Ticked' : 'Not ticked')
+              : words.text(f, v).trim();
+          return t.isEmpty ? 'Empty' : t;
+        }
+
+        return AlertDialog(
+          key: const ValueKey('grid-clash'),
+          title: const Text('Someone else changed this'),
+          content: SizedBox(
+            width: 420,
+            child: SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    'It was changed while you were working on it, so yours '
+                    'hasn’t been saved yet.',
+                    style: TextStyle(color: c.textSecondary),
+                  ),
+                  for (final f in fields) ...[
+                    const SizedBox(height: 14),
+                    Text(f.name, style: theme.textTheme.titleSmall),
+                    for (final (who, v) in [
+                      ('Theirs', theirs[f.key]),
+                      ('Yours', mine[f]),
+                    ])
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: Text.rich(
+                          TextSpan(
+                            text: '$who  ',
+                            style: TextStyle(color: c.textMuted),
+                            children: [
+                              TextSpan(
+                                text: say(f, v),
+                                style: TextStyle(color: c.text),
+                              ),
+                            ],
+                          ),
+                          maxLines: 6,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodyMedium,
+                        ),
+                      ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              key: const ValueKey('grid-clash-theirs'),
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Keep theirs'),
+            ),
+            FilledButton(
+              key: const ValueKey('grid-clash-mine'),
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Use mine'),
+            ),
+          ],
+        );
+      },
+    );
+    if (use != true) return;
+    await save(
+      row,
+      {for (final f in fields) f: mine[f]},
+      seen: {for (final f in fields) f: theirs[f.key]},
+    );
+  }
+
+  /// Puts the last change back.
+  Future<void> undo() async {
+    if (_undo.isEmpty) return say('Nothing to undo');
+    final last = _undo.removeLast();
+    final data = _now;
+    final row = data?.rowByRec[last.rec];
+    if (data == null || row == null) return say('That record is gone');
+    final to = {
+      for (final f in data.fields)
+        if (last.cells.containsKey(f.key)) f: last.cells[f.key],
+    };
+    await save(row, to, undoable: false);
+  }
+
+  /// Adds a record holding [cells] and returns its id: it shows at once.
+  String add([Map<GridField, Object?> cells = const {}]) {
+    final rec = gridNewRecord();
+    unawaited(
+      _data
+          .add(rec, {
+            for (final MapEntry(key: f, :value) in cells.entries)
+              if (value != null) f.key: value,
+          }, label: 'New record')
+          .then<void>((_) {}, onError: _failed),
+    );
+    return rec;
+  }
+
+  Future<void> delete(GridRow row) async {
+    final data = _now;
+    if (data == null) return;
+    final name = words.name(data, row);
+    // Shown first: it goes from the table at once too.
+    showUndoSnack(
+      _state.context,
+      'Deleted “$name”',
+      () => unawaited(restore(row.rec, name)),
+    );
+    try {
+      await _data.delete(row.rec, label: 'Delete · $name');
+    } catch (e) {
+      _failed(e);
+    }
+  }
+
+  /// Puts a deleted record back. False: it couldn't be.
+  Future<bool> restore(String rec, String name) async {
+    if (!_state.mounted) return false;
+    try {
+      await _data.delete(rec, label: 'Put back · $name', on: false);
+      return true;
+    } catch (e) {
+      _failed(e);
+      return false;
+    }
+  }
+
+  /// Changes a cell that isn't typed in place: ticks a box, or asks (by
+  /// the cell at [near], on a computer).
+  Future<void> ask(
+    BuildContext context,
+    GridRow row,
+    GridField f, {
+    Rect? near,
+  }) async {
+    final v = row[f];
+    switch (f.type) {
+      case GridType.checkbox:
+        await save(row, {f: v == true ? null : true});
+      case GridType.choice || GridType.choices:
+        final picked = await showGridPick(context, f, v, near: near);
+        if (picked != null) await save(row, {f: picked.value});
+      case GridType.date || GridType.datetime:
+        final old = DateTime.tryParse('${v ?? ''}')?.toLocal();
+        final now = DateTime.now();
+        final first = DateTime(1900), last = DateTime(2200);
+        final start = old == null || old.isBefore(first) || old.isAfter(last)
+            ? now
+            : old;
+        final day = await showDatePicker(
+          context: context,
+          initialDate: start,
+          firstDate: first,
+          lastDate: last,
+          helpText: f.name,
+        );
+        if (day == null) return;
+        if (f.type == GridType.date) {
+          await save(row, {f: gridDayCell(day)});
+          return;
+        }
+        if (!context.mounted) return;
+        final time = await showTimePicker(
+          context: context,
+          initialTime: TimeOfDay.fromDateTime(old ?? DateTime(2000, 1, 1, 9)),
+          helpText: f.name,
+        );
+        if (time == null) return;
+        await save(row, {
+          f: gridTimeCell(
+            DateTime(day.year, day.month, day.day, time.hour, time.minute),
+          ),
+        });
+      case GridType.files:
+        say('Files can’t be added here yet.');
+      case GridType.links || GridType.people:
+        say('This can’t be changed here yet.');
+      default:
+        final typed = await showAppDialog<_Picked>(
+          context: context,
+          // A slip outside it doesn't lose what was written.
+          barrierDismissible: false,
+          builder: (_) => _TextDialog(field: f, value: v),
+        );
+        if (typed != null) await save(row, {f: typed.value});
+    }
+  }
+}
+
+/// An answer, which may be "empty".
+typedef _Picked = ({Object? value});
+
+/// The options of [f], to pick from: by the cell at [near], or a dialog of
+/// its own. Null when closed without picking.
+Future<({Object? value})?> showGridPick(
+  BuildContext context,
+  GridField f,
+  Object? value, {
+  Rect? near,
+}) {
+  if (near == null) {
+    return showAppDialog<_Picked>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(f.name),
+        contentPadding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+        content: SizedBox(
+          width: 380,
+          child: _PickList(field: f, value: value),
+        ),
+      ),
+    );
+  }
+  // The dialog is laid out inside the status bar and such.
+  final inset = MediaQueryData.fromView(View.of(context)).padding;
+  final cell = near.shift(-Offset(inset.left, inset.top));
+  return showAppDialog<_Picked>(
+    context: context,
+    barrierColor: Colors.transparent,
+    builder: (context) {
+      final c = context.clarity;
+      final theme = Theme.of(context);
+      return CustomSingleChildLayout(
+        delegate: _Near(cell, MediaQuery.viewInsetsOf(context).bottom),
+        child: Material(
+          color: c.surfaceRaised,
+          elevation: theme.popupMenuTheme.elevation ?? 8,
+          shadowColor: theme.popupMenuTheme.shadowColor,
+          surfaceTintColor: Colors.transparent,
+          clipBehavior: Clip.antiAlias,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(Dt.rMd),
+            side: BorderSide(color: c.border),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(8),
+            child: _PickList(field: f, value: value),
+          ),
+        ),
+      );
+    },
+  );
+}
+
+/// Just under [cell], or over it when there's more room there.
+class _Near extends SingleChildLayoutDelegate {
+  const _Near(this.cell, this.keyboard);
+  final Rect cell;
+  final double keyboard;
+
+  static const _edge = 8.0;
+
+  bool _under(Size size) {
+    final below = size.height - keyboard - cell.bottom;
+    return below >= 280 || below >= cell.top;
+  }
+
+  @override
+  BoxConstraints getConstraintsForChild(BoxConstraints constraints) {
+    final size = constraints.biggest;
+    final room = _under(size) ? size.height - keyboard - cell.bottom : cell.top;
+    return BoxConstraints.loose(
+      Size(
+        math.min(math.max(cell.width, 280), size.width - _edge * 2),
+        math.min(380, math.max(120, room - _edge)),
+      ),
+    );
+  }
+
+  @override
+  Offset getPositionForChild(Size size, Size child) => Offset(
+    cell.left.clamp(_edge, math.max(_edge, size.width - child.width - _edge)),
+    (_under(size) ? cell.bottom + 2 : cell.top - child.height - 2).clamp(
+      0.0,
+      math.max(0.0, size.height - child.height),
+    ),
+  );
+
+  @override
+  bool shouldRelayout(_Near old) =>
+      old.cell != cell || old.keyboard != keyboard;
+}
+
+class _PickList extends StatefulWidget {
+  const _PickList({required this.field, required this.value});
+  final GridField field;
+  final Object? value;
+
+  @override
+  State<_PickList> createState() => _PickListState();
+}
+
+class _PickListState extends State<_PickList> {
+  final _find = TextEditingController();
+  late final bool _many = widget.field.type == GridType.choices;
+
+  /// In the order they were picked, as Airtable keeps them.
+  late final List<String> _chosen = [
+    for (final v in switch (widget.value) {
+      null => const [],
+      final List l => l,
+      final v => [v],
+    })
+      '$v',
+  ];
+
+  @override
+  void dispose() {
+    _find.dispose();
+    super.dispose();
+  }
+
+  void _close(Object? value) => Navigator.pop<_Picked>(context, (value: value));
+
+  void _pick(GridChoice o) {
+    if (!_many) return _close(o.id);
+    setState(
+      () => _chosen.contains(o.id) ? _chosen.remove(o.id) : _chosen.add(o.id),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.clarity;
+    final find = _find.text.trim().toLowerCase();
+    final all = [
+      for (final o in widget.field.choices.values)
+        if (!o.gone || _chosen.contains(o.id)) o,
+    ];
+    final shown = [
+      for (final o in all)
+        if (o.name.toLowerCase().contains(find)) o,
+    ];
+    return Column(
+      key: const ValueKey('grid-pick'),
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // A short list on a phone needs no keyboard over it.
+        if (all.length > 8 || !gridTouch) ...[
+          TextField(
+            key: const ValueKey('grid-pick-find'),
+            controller: _find,
+            autofocus: true,
+            onChanged: (_) => setState(() {}),
+            onSubmitted: (_) {
+              // Enter takes the first one found.
+              if (find.isNotEmpty && shown.isNotEmpty) {
+                _pick(shown.first);
+                _find.clear();
+              } else if (_many) {
+                _close([..._chosen]);
+              }
+            },
+            decoration: const InputDecoration(
+              isDense: true,
+              hintText: 'Find an option',
+              prefixIcon: Icon(Icons.search, size: 18),
+            ),
+          ),
+          const SizedBox(height: 6),
+        ],
+        Flexible(
+          child: shown.isEmpty
+              ? Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Text(
+                    all.isEmpty ? 'No options yet' : 'No option like that',
+                    style: TextStyle(color: c.textMuted),
+                  ),
+                )
+              : ListView.builder(
+                  shrinkWrap: true,
+                  itemCount: shown.length,
+                  itemBuilder: (context, i) {
+                    final o = shown[i];
+                    final on = _chosen.contains(o.id);
+                    return InkWell(
+                      key: ValueKey('grid-pick-${o.id}'),
+                      borderRadius: BorderRadius.circular(Dt.rSm),
+                      onTap: () => _pick(o),
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(
+                          minHeight: Dt.menuRow,
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 4,
+                          ),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Align(
+                                  alignment: Alignment.centerLeft,
+                                  child: GridTag(o),
+                                ),
+                              ),
+                              if (on)
+                                Icon(Icons.check, size: 16, color: c.accent),
+                            ],
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+        ),
+        if (_many || widget.value != null) ...[
+          const SizedBox(height: 6),
+          Wrap(
+            alignment: WrapAlignment.end,
+            spacing: 6,
+            children: [
+              if (_chosen.isNotEmpty)
+                TextButton(
+                  key: const ValueKey('grid-pick-clear'),
+                  onPressed: () =>
+                      _many ? setState(_chosen.clear) : _close(null),
+                  child: const Text('Clear'),
+                ),
+              if (_many)
+                FilledButton(
+                  key: const ValueKey('grid-pick-done'),
+                  onPressed: () =>
+                      _close(_chosen.isEmpty ? null : [..._chosen]),
+                  child: const Text('Done'),
+                ),
+            ],
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// Typing a cell in a window of its own: long text, and any text on a
+/// touch screen, where the keyboard would cover the sheet.
+class _TextDialog extends StatefulWidget {
+  const _TextDialog({required this.field, required this.value});
+  final GridField field;
+  final Object? value;
+
+  @override
+  State<_TextDialog> createState() => _TextDialogState();
+}
+
+class _TextDialogState extends State<_TextDialog> {
+  late final _text = TextEditingController(
+    text: gridEditText(widget.field, widget.value),
+  );
+  String? _error;
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
+
+  void _save() {
+    try {
+      final v = gridParse(widget.field, _text.text);
+      Navigator.pop<_Picked>(context, (value: v));
+    } on FormatException catch (e) {
+      setState(() => _error = e.message);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final long = widget.field.type == GridType.longText;
+    return AlertDialog(
+      key: const ValueKey('grid-text-dialog'),
+      title: Text(widget.field.name),
+      content: SizedBox(
+        width: long ? 520 : 380,
+        child: CallbackShortcuts(
+          bindings: {
+            const SingleActivator(LogicalKeyboardKey.enter, control: true):
+                _save,
+          },
+          child: TextField(
+            key: const ValueKey('grid-text'),
+            controller: _text,
+            autofocus: true,
+            minLines: long ? 6 : 1,
+            maxLines: long ? 14 : 1,
+            keyboardType: gridKeyboard(widget.field),
+            onSubmitted: long ? null : (_) => _save(),
+            decoration: InputDecoration(errorText: _error, errorMaxLines: 3),
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          key: const ValueKey('grid-text-save'),
+          onPressed: _save,
+          child: const Text('Save'),
+        ),
+      ],
+    );
+  }
+}
+
+/// Fingers, not a pointer and a keyboard.
+bool get gridTouch =>
+    defaultTargetPlatform == TargetPlatform.android ||
+    defaultTargetPlatform == TargetPlatform.iOS;
+
+/// The keyboard a phone shows for [f].
+TextInputType gridKeyboard(GridField f) => switch (f.type) {
+  GridType.longText => TextInputType.multiline,
+  GridType.number || GridType.money => const TextInputType.numberWithOptions(
+    signed: true,
+    decimal: true,
+  ),
+  GridType.email => TextInputType.emailAddress,
+  GridType.phone => TextInputType.phone,
+  _ => TextInputType.text,
+};
+
+/// A cell typed in place on a record: saved when it's left, by Enter, or
+/// with the record closing.
+class GridTextBox extends StatefulWidget {
+  const GridTextBox({
+    super.key,
+    required this.field,
+    required this.value,
+    required this.onSave,
+    required this.say,
+  });
+
+  final GridField field;
+  final Object? value;
+
+  /// The new value, and what the cell held when it was started on.
+  final void Function(Object? value, Object? from) onSave;
+
+  /// Says that what was typed doesn't fit.
+  final ValueChanged<String> say;
+
+  @override
+  State<GridTextBox> createState() => _GridTextBoxState();
+}
+
+class _GridTextBoxState extends State<GridTextBox> {
+  /// What the box started with, to know whether it was changed.
+  late String _was = gridEditText(widget.field, widget.value);
+  late Object? _from = widget.value;
+  late final _text = TextEditingController(text: _was);
+  final _focus = FocusNode();
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _focus.addListener(() {
+      if (!_focus.hasFocus) _save();
+    });
+  }
+
+  @override
+  void didUpdateWidget(GridTextBox old) {
+    super.didUpdateWidget(old);
+    final now = gridEditText(widget.field, widget.value);
+    // Changed elsewhere: shown, unless this is being typed in.
+    if (now != _was && (_text.text == _was || !_focus.hasFocus)) {
+      _was = now;
+      _from = widget.value;
+      _text.text = now;
+      _error = null;
+    }
+  }
+
+  void _save() {
+    if (_text.text == _was) return;
+    try {
+      final v = gridParse(widget.field, _text.text);
+      widget.onSave(v, _from);
+      _was = _text.text;
+      _from = v;
+      if (mounted) setState(() => _error = null);
+    } on FormatException catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    }
+  }
+
+  @override
+  void dispose() {
+    final typed = _text.text, field = widget.field, from = _from;
+    final save = widget.onSave, say = widget.say;
+    if (typed != _was) {
+      // Closed while typing: saved all the same, once it's closed.
+      scheduleMicrotask(() {
+        try {
+          save(gridParse(field, typed), from);
+        } on FormatException catch (e) {
+          say('${field.name} wasn’t saved: ${e.message}');
+        }
+      });
+    }
+    _focus.dispose();
+    _text.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final long = widget.field.type == GridType.longText;
+    return TextField(
+      controller: _text,
+      focusNode: _focus,
+      minLines: long ? 2 : 1,
+      maxLines: long ? 12 : 1,
+      keyboardType: gridKeyboard(widget.field),
+      onSubmitted: long ? null : (_) => _save(),
+      decoration: InputDecoration(
+        isDense: true,
+        errorText: _error,
+        errorMaxLines: 3,
+      ),
+    );
+  }
+}
+
+/// Records deleted from a table, to put back.
+Future<void> showGridDeleted(
+  BuildContext context,
+  GridData data,
+  GridEditing editing,
+) => showAppDialog<void>(
+  context: context,
+  builder: (_) => _DeletedDialog(data: data, editing: editing),
+);
+
+class _DeletedDialog extends ConsumerStatefulWidget {
+  const _DeletedDialog({required this.data, required this.editing});
+  final GridData data;
+  final GridEditing editing;
+
+  @override
+  ConsumerState<_DeletedDialog> createState() => _DeletedDialogState();
+}
+
+class _DeletedDialogState extends ConsumerState<_DeletedDialog> {
+  List<(GridRow, DateTime)>? _rows;
+  Object? _error;
+  final _busy = <String>{};
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    if (_error != null) setState(() => _error = null);
+    try {
+      final rows = await ref
+          .read(gridServiceProvider)
+          .deleted(widget.editing.table);
+      if (mounted) setState(() => _rows = rows);
+    } catch (e) {
+      if (mounted) setState(() => _error = e);
+    }
+  }
+
+  Future<void> _back(GridRow r) async {
+    setState(() => _busy.add(r.rec));
+    final done = await widget.editing.restore(
+      r.rec,
+      widget.editing.words.name(widget.data, r),
+    );
+    if (!mounted) return;
+    setState(() {
+      _busy.remove(r.rec);
+      if (done) _rows?.removeWhere((x) => x.$1.rec == r.rec);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final c = context.clarity;
+    final rows = _rows;
+    return AlertDialog(
+      key: const ValueKey('grid-deleted-dialog'),
+      title: const Text('Recently deleted'),
+      content: SizedBox(
+        width: 440,
+        child: _error != null
+            ? PanelEmpty(
+                icon: Icons.cloud_off_outlined,
+                title: 'Couldn’t read the deleted records',
+                message: describeGridError(_error!),
+                actions: [('Try again', _load)],
+              )
+            : rows == null
+            ? const Skeleton(lines: 4)
+            : rows.isEmpty
+            ? const PanelEmpty(
+                icon: Icons.delete_outline,
+                title: 'Nothing deleted',
+                message: 'Records deleted from this table show here.',
+              )
+            : ListView.builder(
+                shrinkWrap: true,
+                itemCount: rows.length,
+                itemBuilder: (context, i) {
+                  final (r, at) = rows[i];
+                  return Container(
+                    padding: const EdgeInsets.symmetric(vertical: 6),
+                    decoration: BoxDecoration(
+                      border: i == 0
+                          ? null
+                          : Border(top: BorderSide(color: c.borderSubtle)),
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                widget.editing.words.name(widget.data, r),
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.bodyMedium,
+                              ),
+                              Text(
+                                gridWhen(at),
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: c.textMuted,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        TextButton(
+                          key: ValueKey('grid-restore-${r.rec}'),
+                          onPressed: _busy.contains(r.rec)
+                              ? null
+                              : () => _back(r),
+                          child: const Text('Put back'),
+                        ),
+                      ],
+                    ),
+                  );
+                },
+              ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Close'),
+        ),
+      ],
+    );
+  }
+}

@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../design/app_theme.dart';
+import '../../services/grid_edits.dart';
 import '../../services/grid_tables.dart';
 import '../../services/grid_view_config.dart';
 import '../../services/profile_service.dart' show staffDirectoryProvider;
@@ -21,6 +22,7 @@ import '../../widgets/phone_bits.dart';
 import '../../widgets/table_columns.dart';
 import 'grid_cells.dart';
 import 'grid_dialogs.dart';
+import 'grid_editing.dart';
 import 'grid_import_dialog.dart';
 import 'grid_record.dart';
 import 'grid_sheet.dart';
@@ -60,12 +62,14 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
     _active = active;
   }
 
-  void _open(GridTable t) {
+  void _open(GridTable t) => _show(t.id);
+
+  void _show(int table) {
     setState(() {
-      _table = t.id;
+      _table = table;
       _opened = true;
     });
-    ref.read(uiPrefProvider).set(_openKey, '${t.id}');
+    ref.read(uiPrefProvider).set(_openKey, '$table');
   }
 
   @override
@@ -105,6 +109,10 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
                 key: ValueKey('table-${table.id}'),
                 table: table,
                 phone: phone,
+                practice: tables
+                    .where((t) => t.practiceOf == table.id)
+                    .firstOrNull,
+                onOpen: _show,
                 onBack: list ? () => setState(() => _opened = false) : null,
               );
         return PopScope(
@@ -206,11 +214,19 @@ class _TableView extends ConsumerStatefulWidget {
     super.key,
     required this.table,
     required this.phone,
+    required this.onOpen,
+    this.practice,
     this.onBack,
   });
 
   final GridTable table;
   final bool phone;
+
+  /// Opens another table, by its id.
+  final ValueChanged<int> onOpen;
+
+  /// The practice copy of this table, if there is one.
+  final GridTable? practice;
 
   /// To the list of tables (narrow screens).
   final VoidCallback? onBack;
@@ -241,12 +257,28 @@ class _TableViewState extends ConsumerState<_TableView> {
 
   int get _id => widget.table.id;
 
+  late final _editing = GridEditing(this, ref, _id);
+
+  /// Others change this table too: what they did is brought in now and then.
+  Timer? _look;
+  static const _lookEvery = Duration(seconds: 20);
+
   String get _prefKey =>
       'tables.view.$_id.user.${ref.read(currentUserProvider)?.id}';
 
   @override
   void initState() {
     super.initState();
+    if (!widget.table.fromAirtable) {
+      _look = Timer.periodic(_lookEvery, (_) {
+        final app = WidgetsBinding.instance.lifecycleState;
+        if (_active &&
+            (app == null || app == AppLifecycleState.resumed) &&
+            ref.read(gridDataProvider(_id)).hasValue) {
+          ref.read(gridDataProvider(_id).notifier).refresh().ignore();
+        }
+      });
+    }
     try {
       final raw = ref.read(uiPrefProvider).get(_prefKey);
       if (raw != null) {
@@ -276,8 +308,120 @@ class _TableViewState extends ConsumerState<_TableView> {
 
   @override
   void dispose() {
+    _look?.cancel();
     _search.dispose();
     super.dispose();
+  }
+
+  // ---- Adding, and practice copies ---------------------------------------------
+
+  /// Adds a record, in [group] with that group's value. Its id, or null
+  /// when it's opened to fill in: sorted or filtered, it could be anywhere.
+  String? _add(GridData data, GridGroup? group) {
+    final by = data.fieldById[_config.group];
+    final rec = _editing.add({
+      if (group != null && by != null && gridCanEdit(by))
+        by: group.rows.first[by],
+    });
+    final anywhere =
+        widget.phone ||
+        _search.text.trim().isNotEmpty ||
+        _config.filters.any((f) => f.complete) ||
+        _config.sorts.isNotEmpty;
+    if (!anywhere) return rec;
+    _openRecord(rec);
+    return null;
+  }
+
+  void _openRecord(String rec) => showGridRecord(
+    context,
+    table: _id,
+    rec: rec,
+    words: _editing.words,
+    editing: _editing,
+  );
+
+  bool _busy = false;
+
+  Future<bool> _sure(String title, String text, String yes) async =>
+      await showAppDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          key: const ValueKey('grid-practice-dialog'),
+          title: Text(title),
+          content: SizedBox(width: 420, child: Text(text)),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              key: const ValueKey('grid-practice-yes'),
+              onPressed: () => Navigator.pop(context, true),
+              child: Text(yes),
+            ),
+          ],
+        ),
+      ) ??
+      false;
+
+  /// A copy to try changes in, or the one there is, started again.
+  Future<void> _practice({bool again = false}) async {
+    final of = widget.table.practiceOf ?? _id;
+    final yes = again
+        ? await _sure(
+            'Start this practice copy again?',
+            'Everything tried in it is lost, and it is filled again with the '
+                'records as they are now. The real table isn’t touched.',
+            'Start again',
+          )
+        : await _sure(
+            'Make a practice copy?',
+            'A copy of “${widget.table.name}” to try adding and changing '
+                'records in. Nothing done in it reaches Airtable or the real '
+                'table. Only admins see it.',
+            'Make a copy',
+          );
+    if (!yes || !mounted || _busy) return;
+    _busy = true;
+    try {
+      final id = await ref.read(gridServiceProvider).makePractice(of);
+      if (!mounted) return;
+      await ref.read(gridTablesProvider.notifier).refresh();
+      if (!mounted) return;
+      if (again) {
+        await _refresh();
+        if (mounted) _say('Practice copy started again');
+      } else {
+        widget.onOpen(id);
+      }
+    } catch (e) {
+      if (mounted) _say(describeGridError(e));
+    } finally {
+      _busy = false;
+    }
+  }
+
+  Future<void> _removePractice() async {
+    final yes = await _sure(
+      'Remove this practice copy?',
+      'Everything tried in it is lost. The real table isn’t touched.',
+      'Remove',
+    );
+    if (!yes || !mounted || _busy) return;
+    _busy = true;
+    try {
+      await ref.read(gridServiceProvider).removePractice(_id);
+      if (!mounted) return;
+      _say('Practice copy removed');
+      final of = widget.table.practiceOf;
+      if (of != null) widget.onOpen(of);
+      await ref.read(gridTablesProvider.notifier).refresh();
+    } catch (e) {
+      if (mounted) _say(describeGridError(e));
+    } finally {
+      _busy = false;
+    }
   }
 
   void _show(GridViewConfig config, {int? Function()? view}) {
@@ -656,8 +800,15 @@ class _TableViewState extends ConsumerState<_TableView> {
     );
     final shown = _shown(data, words, names);
     final columns = _config.columns(data.fields);
-    void open(GridRow r) =>
-        showGridRecord(context, table: _id, rec: r.rec, words: words);
+    _editing.words = words;
+    final editable = data.mayEdit;
+    void open(GridRow r) => showGridRecord(
+      context,
+      table: _id,
+      rec: r.rec,
+      words: words,
+      editing: editable ? _editing : null,
+    );
     final narrowed =
         _search.text.trim().isNotEmpty || _config.filters.isNotEmpty;
     final empty = narrowed
@@ -675,9 +826,12 @@ class _TableViewState extends ConsumerState<_TableView> {
               ),
             ],
           )
-        : const PanelEmpty(
+        : PanelEmpty(
             icon: Icons.table_rows_outlined,
             title: 'No records yet',
+            actions: [
+              if (editable) ('Add a record', () => _openRecord(_editing.add())),
+            ],
           );
     final error = _error == null
         ? null
@@ -705,6 +859,13 @@ class _TableViewState extends ConsumerState<_TableView> {
             runSpacing: 6,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
+              if (editable)
+                FilledButton.icon(
+                  key: const ValueKey('grid-add'),
+                  onPressed: () => _add(data, null),
+                  icon: const Icon(Icons.add, size: 18),
+                  label: const Text('Add record'),
+                ),
               _viewMenu(data),
               ..._tools(data, words, columns, shown.rows),
             ],
@@ -764,7 +925,11 @@ class _TableViewState extends ConsumerState<_TableView> {
                 spacing: 8,
                 runSpacing: 6,
                 crossAxisAlignment: WrapCrossAlignment.center,
-                children: [_viewMenu(data), if (data.fromAirtable) _viewOnly],
+                children: [
+                  _viewMenu(data),
+                  if (data.fromAirtable) _viewOnly,
+                  if (widget.table.practiceOf != null) _practicePill,
+                ],
               ),
               Wrap(
                 spacing: 4,
@@ -801,10 +966,19 @@ class _TableViewState extends ConsumerState<_TableView> {
       onWidth: (f, w) =>
           _show(_config.copyWith(widths: {..._config.widths, f.id: w})),
       onOpen: open,
+      editing: editable ? _editing : null,
+      onAdd: editable ? (g) => _add(data, g) : null,
       empty: empty,
       footer: LayoutBuilder(
         builder: (context, box) => Row(
           children: [
+            if (editable)
+              IconButton(
+                key: const ValueKey('grid-add'),
+                tooltip: 'Add a record',
+                onPressed: () => _openRecord(_editing.add()),
+                icon: const Icon(Icons.add, size: 20),
+              ),
             Expanded(child: _count(data, shown.rows)),
             ConstrainedBox(
               constraints: BoxConstraints(maxWidth: box.maxWidth * .6),
@@ -879,6 +1053,11 @@ class _TableViewState extends ConsumerState<_TableView> {
     child: StatusPill('View only'),
   );
 
+  static const _practicePill = Tooltip(
+    message: 'Try anything here. It never reaches Airtable or the real table.',
+    child: StatusPill('Practice copy', tone: PillTone.accent),
+  );
+
   /// Admins: when it was copied from Airtable, and how that is going.
   Widget? _source(GridData? data) {
     final c = context.clarity;
@@ -950,6 +1129,7 @@ class _TableViewState extends ConsumerState<_TableView> {
               style: Theme.of(context).textTheme.titleLarge,
             ),
             if (data?.fromAirtable ?? widget.table.fromAirtable) _viewOnly,
+            if (widget.table.practiceOf != null) _practicePill,
             ?_source(data),
           ],
         ),
@@ -1045,6 +1225,58 @@ class _TableViewState extends ConsumerState<_TableView> {
       label: Text(label),
     );
     final may = ref.watch(mayDoProvider(ActionRight.exportStudents));
+    final admin = ref.watch(isAdminProvider);
+    final practice = widget.practice;
+    final more = <PhoneMenuItem>[
+      if (may && rows.isNotEmpty) ...[
+        (
+          key: const ValueKey('grid-copy'),
+          icon: Icons.copy_outlined,
+          label: 'Copy these records',
+          onTap: () => _copyRows(columns, rows, words),
+        ),
+        (
+          key: const ValueKey('grid-excel'),
+          icon: Icons.download_outlined,
+          label: 'Download Excel',
+          onTap: () => _download(data, columns, rows, words),
+        ),
+      ],
+      if (data.mayEdit)
+        (
+          key: const ValueKey('grid-deleted'),
+          icon: Icons.restore_from_trash_outlined,
+          label: 'Recently deleted',
+          onTap: () => showGridDeleted(context, data, _editing),
+        ),
+      if (admin && widget.table.practiceOf != null) ...[
+        (
+          key: const ValueKey('grid-practice-again'),
+          icon: Icons.restart_alt,
+          label: 'Start practice again',
+          onTap: () => _practice(again: true),
+        ),
+        (
+          key: const ValueKey('grid-practice-remove'),
+          icon: Icons.delete_outline,
+          label: 'Remove practice copy',
+          onTap: _removePractice,
+        ),
+      ] else if (admin && practice != null)
+        (
+          key: const ValueKey('grid-practice-open'),
+          icon: Icons.edit_note,
+          label: 'Open practice copy',
+          onTap: () => widget.onOpen(practice.id),
+        )
+      else if (admin)
+        (
+          key: const ValueKey('grid-practice'),
+          icon: Icons.edit_note,
+          label: 'Make a practice copy',
+          onTap: _practice,
+        ),
+    ];
     return [
       tool(
         key: 'grid-columns',
@@ -1111,24 +1343,11 @@ class _TableViewState extends ConsumerState<_TableView> {
               ),
           ],
         ),
-      if (may && rows.isNotEmpty)
+      if (more.isNotEmpty)
         PhoneMoreMenu(
           key: const ValueKey('grid-more'),
           outlined: widget.phone,
-          items: [
-            (
-              key: const ValueKey('grid-copy'),
-              icon: Icons.copy_outlined,
-              label: 'Copy these records',
-              onTap: () => _copyRows(columns, rows, words),
-            ),
-            (
-              key: const ValueKey('grid-excel'),
-              icon: Icons.download_outlined,
-              label: 'Download Excel',
-              onTap: () => _download(data, columns, rows, words),
-            ),
-          ],
+          items: more,
         ),
     ];
   }

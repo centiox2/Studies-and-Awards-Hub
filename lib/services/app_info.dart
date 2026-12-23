@@ -39,6 +39,12 @@ abstract final class AppInfo {
 
   /// Newest first.
   static const releases = <Release>[
+    Release('3.28.0', 'December 2026', [
+      'Tables can be changed: click a cell and type, pick from its choices or a calendar, move with the arrows and Tab, and copy, paste and undo with the keyboard. On a phone or tablet, open a record and change it there.',
+      'Add records from the end of a table or of a group, and delete them from the record. Recently deleted puts them back, and a record’s history can put back what a cell was.',
+      'If someone else changed the same cell first, you see both and choose. Changes made offline in a table you have open are sent when the connection is back.',
+      'For now this works in practice copies: an admin makes one from a table’s ⋯ menu to try everything safely. The real tables are still changed in Airtable.',
+    ]),
     Release('3.27.0', 'December 2026', [
       'Tables now looks like Airtable: the tables as tabs along the top, then Hide fields, Filter, Group, Sort and row height, with the same tag colours and dates in words.',
       'Press a column’s heading to sort, filter, group or hide by it. With a mouse, drag the heading’s right edge to make the column wider or narrower.',

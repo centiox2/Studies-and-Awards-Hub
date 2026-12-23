@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:ui' show PointerDeviceKind;
 
@@ -6,6 +7,8 @@ import 'package:client_tracker/design/airtable_tags.dart';
 import 'package:client_tracker/design/app_theme.dart';
 import 'package:client_tracker/screens/tables/tables_screen.dart';
 import 'package:client_tracker/services/cloud/cloud_api.dart';
+import 'package:client_tracker/services/edit_queue.dart';
+import 'package:client_tracker/services/grid_edits.dart';
 import 'package:client_tracker/services/grid_tables.dart';
 import 'package:client_tracker/services/grid_view_config.dart';
 import 'package:client_tracker/state/app_state.dart';
@@ -170,6 +173,65 @@ class _Cloud {
 
   final rows = [for (var i = 0; i < 40; i++) row(i)];
 
+  /// The app's own table: its records can be changed.
+  bool app = false;
+  bool practice = false;
+  final deleted = <Map<String, Object?>>[];
+
+  Map<String, Object?> cellsOf(int i) =>
+      (rows.firstWhere((r) => r['rec'] == row(i)['rec'])['cells']! as Map)
+          .cast();
+
+  /// As if someone else did it.
+  void set(int i, String key, Object? v) {
+    final r = rows.firstWhere((r) => r['rec'] == row(i)['rec']);
+    r['cells'] = {...r['cells']! as Map, key: v};
+    r['v'] = ++version;
+  }
+
+  Object? _write(String name, Map<String, Object?> p) {
+    final at = rows.indexWhere((r) => r['rec'] == p['p_rec']);
+    switch (name) {
+      case 'grid_save':
+        if (at < 0) throw CloudException('unknown_record');
+        final cells = {...rows[at]['cells']! as Map};
+        final conflicts = <String, Object?>{};
+        for (final MapEntry(:key, value: c)
+            in (p['p_changes']! as Map).entries) {
+          final now = cells[key];
+          if (gridSameCell(now, (c as Map)['to'])) continue;
+          if (!gridSameCell(now, c['from'])) {
+            conflicts['$key'] = now;
+          } else if (c['to'] == null) {
+            cells.remove(key);
+          } else {
+            cells[key] = c['to'];
+          }
+        }
+        rows[at] = {...rows[at], 'cells': cells, 'v': ++version};
+        return {'row': rows[at], 'conflicts': conflicts};
+      case 'grid_add':
+        if (at >= 0) return rows[at];
+        rows.add({
+          'rec': p['p_rec'],
+          'v': ++version,
+          'pos': rows.length,
+          'cells': p['p_cells'],
+        });
+        return rows.last;
+      default:
+        if (p['p_on'] == true) {
+          final r = {...rows.removeAt(at), 'v': ++version};
+          deleted.add({...r, 'deleted_at': '2026-12-23T08:00:00Z'});
+          return r;
+        }
+        final r = deleted.firstWhere((r) => r['rec'] == p['p_rec']);
+        deleted.remove(r);
+        rows.insert(0, {...r, 'v': ++version});
+        return rows.first;
+    }
+  }
+
   Future<Object?> call(String name, [Map<String, Object?>? p]) async {
     calls.add((name, p ?? const {}));
     if (fail != null) throw fail!;
@@ -179,10 +241,11 @@ class _Cloud {
           'id': id,
           'name': name,
           'group': g,
-          'source': 'airtable',
+          'source': app || id == 9 ? 'app' : 'airtable',
           'level': level,
           'archived': false,
           'records': n,
+          'practice_of': id == 9 ? 1 : null,
         };
         return [
           t(1, 'Applications Tracker', 'Applications', rows.length),
@@ -190,6 +253,8 @@ class _Cloud {
             t(2, 'GSR and SOP tracker', 'Applications', 212),
             t(3, 'Compliance and verification', 'Visa', 1204),
           ],
+          if (practice)
+            t(9, 'Practice: Applications Tracker', 'Applications', 40),
         ];
       case 'grid_read':
         final since = p!['p_since'];
@@ -198,13 +263,20 @@ class _Cloud {
           'stamp': '1:$level',
           'level': level,
           'full': since == null,
-          'source': 'airtable',
+          'source': app || p['p_table'] == 9 ? 'app' : 'airtable',
           'fields': [
             for (final f in fields)
               if (level == 3 || f['sensitive'] != true) f,
           ],
           'views': views,
-          'rows': since == null ? rows : changed,
+          'rows': since == null
+              ? [...rows]
+              : app
+              ? [
+                  for (final r in rows)
+                    if ((r['v']! as int) > (since as int)) r,
+                ]
+              : changed,
           'gone': since == null ? <String>[] : gone,
         };
       case 'grid_record_history':
@@ -218,6 +290,16 @@ class _Cloud {
             'after': {'12': 's1', '16': true},
           },
         ];
+      case 'grid_save' || 'grid_add' || 'grid_delete':
+        return _write(name, p!);
+      case 'grid_deleted':
+        return [...deleted];
+      case 'grid_practice_make':
+        practice = true;
+        return 9;
+      case 'grid_practice_remove':
+        practice = false;
+        return null;
       case 'grid_view_save':
         final v = (p!['p'] as Map).cast<String, Object?>();
         final id = v['id'] ?? 50;
@@ -487,6 +569,7 @@ void main() {
       'rows': [
         {
           'rec': 'rec00000000000002',
+          'v': 9,
           'pos': 2,
           'cells': {'11': 'Carol Changed'},
         },
@@ -947,6 +1030,426 @@ void main() {
     });
   }
 
+  // ---- Changing records (T4) ---------------------------------------------------
+
+  GridField field(int id) => _data().fieldById[id]!;
+
+  test('what is typed or pasted becomes what the cell keeps', () {
+    expect(gridParse(field(15), 'KSh 1,250.50'), 1250.5);
+    expect(gridParse(field(15), '−300'), -300);
+    for (final bad in ['abc', 'NaN', 'Infinity', '1.2.3']) {
+      expect(() => gridParse(field(15), bad), throwsFormatException);
+    }
+    expect(gridParse(field(11), '  '), isNull);
+    expect(gridParse(field(12), 'cas RECEIVED'), 's2');
+    expect(() => gridParse(field(12), 'Nope'), throwsFormatException);
+    expect(gridParse(field(16), 'Yes'), true);
+    expect(gridParse(field(16), 'no'), isNull);
+    for (final day in [
+      '2026-12-22',
+      'December 22, 2026',
+      '22/12/2026',
+      '22 Dec 2026',
+    ]) {
+      expect(gridParse(field(14), day), '2026-12-22', reason: day);
+    }
+    expect(() => gridParse(field(14), '32/12/2026'), throwsFormatException);
+    expect(() => gridParse(field(14), '22/12/26'), throwsFormatException);
+    // What a cell shows can be pasted into another.
+    final time = GridField(id: 1, name: 'At', type: GridType.datetime);
+    expect(
+      gridParse(time, const GridWords().text(time, '2026-12-22T07:30:00Z')),
+      '2026-12-22T07:30:00Z',
+    );
+    expect(gridEditText(field(15), 50000.0), '50000');
+    expect(gridNewRecord(), matches(RegExp(r'^rec[A-Za-z0-9]{14}$')));
+  });
+
+  String rec(int i) => _Cloud.row(i)['rec']! as String;
+
+  group('saving', () {
+    late _Cloud cloud;
+    late ProviderContainer c;
+    late GridDataNotifier table;
+    GridRow? shown(int i) =>
+        c.read(gridDataProvider(1)).value!.rowByRec[rec(i)];
+    List<QueuedEdit> waiting() => c.read(editQueueProvider);
+
+    setUp(() async {
+      cloud = _Cloud()..app = true;
+      c = make(cloud);
+      c.listen(gridDataProvider(1), (_, _) {});
+      await c.read(gridDataProvider(1).future);
+      table = c.read(gridDataProvider(1).notifier);
+    });
+
+    test('shows at once, then as the online database has it', () async {
+      final done = table.change(rec(0), {'11': 'Amina H'}, label: 'Name');
+      expect(shown(0)!.cells['11'], 'Amina H');
+      expect(cloud.cellsOf(0)['11'], 'Amina Hassan');
+      final saved = await done;
+      expect((saved.waiting, saved.clashes), (false, isEmpty));
+      expect(cloud.cellsOf(0)['11'], 'Amina H');
+      expect(shown(0)!.version, cloud.version);
+    });
+
+    test('two quick changes of one cell go in order and don’t clash', () async {
+      final a = table.change(rec(0), {'12': 's2'}, label: 'Status');
+      final b = table.change(rec(0), {'12': 's3'}, label: 'Status');
+      expect(shown(0)!.cells['12'], 's3');
+      expect((await a).clashes, isEmpty);
+      expect((await b).clashes, isEmpty);
+      expect(cloud.cellsOf(0)['12'], 's3');
+    });
+
+    test('a cell someone else changed is left alone, the others are '
+        'saved', () async {
+      cloud.set(0, '12', 's3');
+      final saved = await table.change(rec(0), {
+        '12': 's2',
+        '16': null,
+      }, label: 'x');
+      expect(saved.clashes, {'12': 's3'});
+      expect(shown(0)!.cells['12'], 's3');
+      expect(cloud.cellsOf(0).containsKey('16'), isFalse);
+      // Seen before a refresh brought theirs: still a clash.
+      cloud.set(1, '11', 'Theirs');
+      await table.refresh();
+      final late = await table.change(
+        rec(1),
+        {'11': 'Mine'},
+        label: 'x',
+        shown: {'11': 'Brian Otieno'},
+      );
+      expect(late.clashes, {'11': 'Theirs'});
+    });
+
+    test('refused: back as it was', () async {
+      cloud.fail = CloudException('too_long');
+      await expectLater(
+        table.change(rec(0), {'11': 'x'}, label: 'x'),
+        throwsA(isA<CloudException>()),
+      );
+      expect(shown(0)!.cells['11'], 'Amina Hassan');
+      expect(waiting(), isEmpty);
+    });
+
+    test('offline: a new record and changes wait, show, and arrive in '
+        'order', () async {
+      cloud.fail = TimeoutException('offline');
+      final id = gridNewRecord();
+      expect(await table.add(id, {'12': 's1'}, label: 'New record'), isTrue);
+      await table.change(id, {'11': 'Zed'}, label: 'x');
+      await table.change(rec(0), {'11': 'One'}, label: 'x');
+      await table.change(rec(0), {'11': 'Two'}, label: 'x');
+      await table.delete(rec(2), label: 'x');
+      expect(waiting().length, 4, reason: 'the newer name replaces the older');
+      final now = c.read(gridDataProvider(1)).value!;
+      expect(now.rowByRec[id]!.cells, {'12': 's1', '11': 'Zed'});
+      expect(now.rowByRec[rec(0)]!.cells['11'], 'Two');
+      expect(now.rowByRec[rec(2)], isNull);
+
+      cloud.fail = null;
+      await c.read(editQueueProvider.notifier).flush();
+      expect(waiting(), isEmpty);
+      expect(cloud.rows.last['cells'], {'12': 's1', '11': 'Zed'});
+      expect(cloud.cellsOf(0)['11'], 'Two');
+      expect(cloud.rows.any((r) => r['rec'] == rec(2)), isFalse);
+      final after = c.read(gridDataProvider(1)).value!;
+      expect(after.rowByRec[id]!.version, greaterThan(0));
+      expect(after.rowByRec[rec(2)], isNull);
+      // Changed again after it went: from what is there now.
+      final again = await table.change(rec(0), {'11': 'Three'}, label: 'x');
+      expect(again.clashes, isEmpty);
+    });
+
+    test('offline, changed by someone else meanwhile: kept with why, theirs '
+        'shows, and Try again uses mine', () async {
+      cloud.fail = TimeoutException('offline');
+      await table.change(rec(0), {'12': 's2'}, label: 'x');
+      cloud
+        ..fail = null
+        ..set(0, '12', 's3');
+      final queue = c.read(editQueueProvider.notifier);
+      await queue.flush();
+      expect(waiting().single.error, contains('Someone else'));
+      expect(shown(0)!.cells['12'], 's3');
+      // The record's other cells aren't held up.
+      await table.change(rec(0), {'11': 'Other'}, label: 'x');
+      expect(cloud.cellsOf(0)['11'], 'Other');
+      await queue.retry(waiting().single.id);
+      expect(waiting(), isEmpty);
+      expect(cloud.cellsOf(0)['12'], 's2');
+      expect(shown(0)!.cells['12'], 's2');
+    });
+
+    test('a refresh read before a change was saved doesn’t undo it', () {
+      final data = _data().withRow(
+        GridRow.fromJson({
+          ..._Cloud.row(0),
+          'v': 9,
+          'cells': {'11': 'New'},
+        }),
+      );
+      final next = GridData.fromJson({
+        'version': 8,
+        'stamp': '1:3',
+        'full': false,
+        'fields': _Cloud.fields,
+        'rows': [_Cloud.row(0)],
+        'gone': const [],
+      }, data);
+      expect(next.rowByRec[rec(0)]!.cells['11'], 'New');
+    });
+  });
+
+  group('changing the sheet', () {
+    Future<_Cloud> open(WidgetTester tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      final cloud = _Cloud()..app = true;
+      await pump(tester, cloud);
+      return cloud;
+    }
+
+    Future<void> press(WidgetTester tester, LogicalKeyboardKey key) async {
+      await tester.sendKeyEvent(key);
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> ctrl(WidgetTester tester, LogicalKeyboardKey key) async {
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await tester.sendKeyEvent(key);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('typing in a cell, moving with the keyboard, emptying and '
+        'undoing', (tester) async {
+      final cloud = await open(tester);
+      expect(find.text('View only'), findsNothing);
+      final typing = find.byKey(const ValueKey('grid-cell-text'));
+      await tap(tester, 'grid-cell-${rec(0)}-11');
+      expect(typing, findsNothing);
+      expect(find.byKey(const ValueKey('grid-record-dialog')), findsNothing);
+      await tap(tester, 'grid-cell-${rec(0)}-11');
+      await tester.enterText(typing, 'Amina Changed');
+      await press(tester, LogicalKeyboardKey.enter);
+      expect(cloud.cellsOf(0)['11'], 'Amina Changed');
+      // One down: escape leaves it as it was.
+      await press(tester, LogicalKeyboardKey.enter);
+      await tester.enterText(typing, 'Not this');
+      await press(tester, LogicalKeyboardKey.escape);
+      expect(typing, findsNothing);
+      expect(cloud.cellsOf(1)['11'], 'Brian Otieno');
+      await press(tester, LogicalKeyboardKey.delete);
+      expect(cloud.cellsOf(1).containsKey('11'), isFalse);
+      await ctrl(tester, LogicalKeyboardKey.keyZ);
+      expect(cloud.cellsOf(1)['11'], 'Brian Otieno');
+      await ctrl(tester, LogicalKeyboardKey.keyZ);
+      expect(cloud.cellsOf(0)['11'], 'Amina Hassan');
+
+      // A number that isn't one stays open.
+      await tap(tester, 'grid-cell-${rec(0)}-15');
+      await press(tester, LogicalKeyboardKey.enter);
+      await tester.enterText(typing, 'lots');
+      await press(tester, LogicalKeyboardKey.enter);
+      expect(typing, findsOneWidget);
+      expect(find.textContaining('isn’t a number'), findsOneWidget);
+      await tester.enterText(typing, '1,000');
+      await press(tester, LogicalKeyboardKey.tab);
+      expect(cloud.cellsOf(0)['15'], 1000);
+      // Tab went to the tick box.
+      await press(tester, LogicalKeyboardKey.enter);
+      expect(cloud.cellsOf(0).containsKey('16'), isFalse);
+      // Left by a click elsewhere: saved.
+      await tap(tester, 'grid-cell-${rec(2)}-11');
+      await tap(tester, 'grid-cell-${rec(2)}-11');
+      await tester.enterText(typing, 'Carol Clicked');
+      await tap(tester, 'grid-cell-${rec(4)}-11');
+      expect(cloud.cellsOf(2)['11'], 'Carol Clicked');
+      await press(tester, LogicalKeyboardKey.space);
+      expect(find.byKey(const ValueKey('grid-record-dialog')), findsOneWidget);
+      debugDefaultTargetPlatformOverride = null;
+    });
+
+    testWidgets('choices are picked by the cell, and a clash asks', (
+      tester,
+    ) async {
+      final cloud = await open(tester);
+      await tap(tester, 'grid-cell-${rec(0)}-12');
+      await tap(tester, 'grid-cell-${rec(0)}-12');
+      expect(find.byKey(const ValueKey('grid-pick')), findsOneWidget);
+      await tester.enterText(
+        find.byKey(const ValueKey('grid-pick-find')),
+        'cas',
+      );
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('grid-pick-s3')), findsNothing);
+      await tap(tester, 'grid-pick-s2');
+      expect(cloud.cellsOf(0)['12'], 's2');
+
+      cloud.set(0, '12', 's1');
+      await tap(tester, 'grid-cell-${rec(0)}-12');
+      await tap(tester, 'grid-pick-s3');
+      expect(find.byKey(const ValueKey('grid-clash')), findsOneWidget);
+      expect(cloud.cellsOf(0)['12'], 's1');
+      await tap(tester, 'grid-clash-mine');
+      expect(cloud.cellsOf(0)['12'], 's3');
+      expect(find.byKey(const ValueKey('grid-clash')), findsNothing);
+      debugDefaultTargetPlatformOverride = null;
+    });
+
+    testWidgets('adding in a group takes its value; deleting can be undone '
+        'or put back later', (tester) async {
+      final cloud = await open(tester);
+      await tap(tester, 'grid-heading-12');
+      await tap(tester, 'grid-menu-group');
+      final add = find.byKey(const ValueKey('grid-add-"s1"'));
+      await tester.scrollUntilVisible(
+        add,
+        200,
+        scrollable: find
+            .descendant(
+              of: find.byKey(const ValueKey('grid-rows')),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(add);
+      await tester.pumpAndSettle();
+      expect(cloud.rows.last['cells'], {'12': 's1'});
+      // Its name is being typed.
+      await tester.enterText(
+        find.byKey(const ValueKey('grid-cell-text')),
+        'New student',
+      );
+      await press(tester, LogicalKeyboardKey.enter);
+      expect((cloud.rows.last['cells']! as Map)['11'], 'New student');
+      expect(countText(tester), '41 records');
+
+      final id = '${cloud.rows.last['rec']}';
+      await tap(tester, 'grid-open-$id');
+      await tap(tester, 'grid-record-delete');
+      expect(countText(tester), '40 records');
+      expect(cloud.deleted.length, 1);
+      await tester.tap(find.text('Undo'));
+      await tester.pumpAndSettle();
+      expect(countText(tester), '41 records');
+
+      await tap(tester, 'grid-open-$id');
+      await tap(tester, 'grid-record-delete');
+      await tap(tester, 'grid-more');
+      await tap(tester, 'grid-deleted');
+      await tap(tester, 'grid-restore-$id');
+      expect(find.text('Nothing deleted'), findsOneWidget);
+      expect(countText(tester), '41 records');
+      debugDefaultTargetPlatformOverride = null;
+    });
+
+    testWidgets('what someone else does is brought in by itself', (
+      tester,
+    ) async {
+      final cloud = await open(tester);
+      cloud.set(0, '11', 'Changed elsewhere');
+      await tester.pump(const Duration(seconds: 21));
+      await tester.pumpAndSettle();
+      expect(find.text('Changed elsewhere'), findsOneWidget);
+      debugDefaultTargetPlatformOverride = null;
+    });
+
+    testWidgets('only seeing a table, nothing in it can be changed', (
+      tester,
+    ) async {
+      final cloud = _Cloud(level: 1)..app = true;
+      await pump(tester, cloud, role: UserRole.team);
+      expect(find.byKey(const ValueKey('grid-add')), findsNothing);
+      await tap(tester, 'grid-row-${rec(0)}');
+      expect(find.byKey(const ValueKey('grid-record-dialog')), findsOneWidget);
+      expect(find.byKey(const ValueKey('grid-record-delete')), findsNothing);
+      expect(find.byKey(const ValueKey('grid-edit-11')), findsNothing);
+    });
+  });
+
+  testWidgets('phones: a record added and filled in on its page; what is '
+      'being typed is saved when it closes', (tester) async {
+    final cloud = _Cloud()
+      ..app = true
+      ..only = true;
+    await pump(tester, cloud, size: const Size(390, 844));
+    await tap(tester, 'grid-add');
+    expect(cloud.rows.length, 41);
+    await tester.enterText(
+      find.byKey(const ValueKey('grid-edit-11')),
+      'Zawadi',
+    );
+    await tap(tester, 'grid-edit-12');
+    await tap(tester, 'grid-pick-s2');
+    Map<Object?, Object?> cells() => cloud.rows.last['cells']! as Map;
+    expect(cells(), {'11': 'Zawadi', '12': 's2'});
+    await tester.ensureVisible(find.byKey(const ValueKey('grid-edit-15')));
+    await tester.enterText(find.byKey(const ValueKey('grid-edit-15')), '700');
+    await tester.tap(find.text('Close').last);
+    await tester.pumpAndSettle();
+    expect(cells()['15'], 700);
+    expect(find.byKey(const ValueKey('grid-record-dialog')), findsNothing);
+  });
+
+  testWidgets('history puts back what a cell was', (tester) async {
+    final cloud = _Cloud()
+      ..app = true
+      ..only = true;
+    await pump(tester, cloud, size: const Size(390, 844));
+    await tester.tap(find.text('Amina Hassan').first);
+    await tester.pumpAndSettle();
+    await tap(tester, 'grid-record-history');
+    await tester.tap(find.text('Put back what it was'));
+    await tester.pumpAndSettle();
+    expect(cloud.cellsOf(0)['12'], 's3');
+    expect(cloud.cellsOf(0).containsKey('16'), isFalse);
+    expect(find.text('Put back what it was'), findsNothing);
+  });
+
+  testWidgets('admins make a practice copy, and remove it', (tester) async {
+    final cloud = _Cloud();
+    await pump(tester, cloud);
+    await tap(tester, 'grid-more');
+    await tap(tester, 'grid-practice');
+    await tap(tester, 'grid-practice-yes');
+    expect(find.text('Practice copy'), findsOneWidget);
+    expect(find.byKey(const ValueKey('grid-add')), findsOneWidget);
+    await tap(tester, 'grid-more');
+    await tap(tester, 'grid-practice-remove');
+    await tap(tester, 'grid-practice-yes');
+    expect(find.text('View only'), findsOneWidget);
+    expect(cloud.practice, isFalse);
+  });
+
+  for (final (name, size, text) in [
+    ('a small phone', const Size(320, 568), 2.0),
+    ('a tablet', const Size(720, 1152), 1.6),
+    ('a computer', const Size(1100, 700), 2.0),
+  ]) {
+    testWidgets('changing a record with large text on $name', (tester) async {
+      final cloud = _Cloud()
+        ..app = true
+        ..only = true;
+      await pump(tester, cloud, size: size, text: text);
+      await tester.ensureVisible(find.byKey(const ValueKey('grid-add')));
+      await tester.pumpAndSettle();
+      await tap(tester, 'grid-add');
+      await tester.ensureVisible(find.byKey(const ValueKey('grid-edit-12')));
+      await tester.pumpAndSettle();
+      await tap(tester, 'grid-edit-12');
+      expect(tester.takeException(), isNull);
+      await tap(tester, 'grid-pick-s2');
+      await tester.ensureVisible(find.byKey(const ValueKey('grid-edit-14')));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect((cloud.rows.last['cells']! as Map)['12'], 's2');
+    });
+  }
+
   // UI_REVIEW_CAPTURE=1: pictures of the page.
   for (final (mode, size, text, ratio, brightness) in [
     ('desktop', const Size(1440, 900), 1.0, 1.0, Brightness.light),
@@ -955,6 +1458,66 @@ void main() {
     ('phone', const Size(390, 844), 1.0, 1.0, Brightness.light),
     ('hi-res', const Size(3000, 2000), 1.0, 2.0, Brightness.light),
   ]) {
+    testWidgets('pictures of changing at $mode', skip: !capture, (
+      tester,
+    ) async {
+      if (size.width > 1000) {
+        debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      }
+      Future<void> shot(String name) => expectLater(
+        find.byType(MaterialApp),
+        matchesGoldenFile('../tool/shots/review/$mode-edit-$name.png'),
+      );
+      final cloud = _Cloud()..practice = true;
+      await pump(
+        tester,
+        cloud,
+        size: size,
+        text: text,
+        ratio: ratio,
+        brightness: brightness,
+      );
+      await tap(tester, 'tables-item-9');
+      await shot('table');
+      if (size.width >= 600) {
+        await tap(tester, 'grid-cell-${rec(1)}-12');
+        await shot('picked');
+        await tap(tester, 'grid-cell-${rec(1)}-12');
+        await shot('choices');
+        await tap(tester, 'grid-pick-s3');
+        await tap(tester, 'grid-cell-${rec(2)}-11');
+        await tap(tester, 'grid-cell-${rec(2)}-11');
+        await shot('typing');
+        if (size.width > 1000) {
+          await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+          await tester.pumpAndSettle();
+        } else {
+          await tester.tap(find.text('Cancel'));
+          await tester.pumpAndSettle();
+        }
+        await tap(tester, 'grid-open-${rec(0)}');
+      } else {
+        await tester.tap(find.text('Amina Hassan').first);
+        await tester.pumpAndSettle();
+      }
+      await shot('record');
+      await tap(tester, 'grid-record-history');
+      await shot('history');
+      await tester.tap(find.text('Close').last);
+      await tester.pumpAndSettle();
+      cloud.set(0, '12', 's2');
+      if (size.width >= 600) {
+        await tap(tester, 'grid-cell-${rec(0)}-12');
+        await tap(tester, 'grid-cell-${rec(0)}-12');
+        await tap(tester, 'grid-pick-s3');
+        await shot('clash');
+        await tap(tester, 'grid-clash-theirs');
+      }
+      await tap(tester, 'grid-more');
+      await shot('menu');
+      debugDefaultTargetPlatformOverride = null;
+    });
+
     testWidgets('pictures at $mode', skip: !capture, (tester) async {
       final phone = size.width < 600;
       // A computer's tighter rows.
