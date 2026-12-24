@@ -46,6 +46,6 @@ abstract final class TypedText {
               .findAncestorWidgetOfExactType<InputDecorator>()
               ?.decoration
               .hintText
-              ?.startsWith('Search') ??
+              ?.startsWith(RegExp('Search|Find')) ??
           false);
 }

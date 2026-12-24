@@ -584,7 +584,7 @@ void main() {
       final sent = Uploads.track(() => sending.future);
       await tester.tap(restart);
       await tester.pump();
-      expect(find.textContaining('still uploading'), findsOneWidget);
+      expect(find.textContaining('still being saved'), findsOneWidget);
       expect(installer.did, ['download 99.0.0']);
       sending.complete();
       await sent;

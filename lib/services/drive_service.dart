@@ -404,12 +404,14 @@ class DriveService {
     required Uint8List bytes,
     String mime = '',
   }) async =>
-      ((await _json('grid_add', {
-                ..._cell(table, rec, column),
-                'name': name,
-                'mime': mime,
-                'data': base64Encode(bytes),
-              }, const Duration(seconds: 120)))['row']
+      ((await Uploads.track(
+                () => _json('grid_add', {
+                  ..._cell(table, rec, column),
+                  'name': name,
+                  'mime': mime,
+                  'data': base64Encode(bytes),
+                }, const Duration(seconds: 120)),
+              ))['row']
               as Map)
           .cast();
 

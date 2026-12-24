@@ -10,6 +10,7 @@ import 'cloud/cloud_api.dart';
 import 'edit_queue.dart';
 import 'grid_edits.dart';
 import 'grid_view_config.dart';
+import 'uploads.dart';
 
 /// The tables that take over from Airtable (docs/tables.md): what they
 /// hold, and reading them from the online database.
@@ -950,7 +951,7 @@ class GridDataNotifier extends AsyncNotifier<GridData> {
     });
     _line = turn.then<void>((_) {}, onError: (_) {});
     try {
-      return await turn;
+      return await Uploads.track(() => turn);
     } finally {
       _sending.remove(edit);
       _thought.remove(edit);
@@ -1096,11 +1097,14 @@ class GridDataNotifier extends AsyncNotifier<GridData> {
   /// Adds a record to a table that's in Airtable too, which gives it its
   /// id. Only while online: it can't wait on this device.
   Future<String> addOnline(Map<String, Object?> cells) async {
-    final row = (await ref.read(gridServiceProvider).call('grid_add', {
-      'p_table': table,
-      'p_rec': gridNewRecord(),
-      'p_cells': cells,
-    }) as Map).cast<String, Object?>();
+    final service = ref.read(gridServiceProvider);
+    final row = (await Uploads.track(
+      () => service.call('grid_add', {
+        'p_table': table,
+        'p_rec': gridNewRecord(),
+        'p_cells': cells,
+      }),
+    ) as Map).cast<String, Object?>();
     if (ref.mounted) took(row);
     return '${row['rec']}';
   }

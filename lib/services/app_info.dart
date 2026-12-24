@@ -48,6 +48,7 @@ abstract final class AppInfo {
       'Tick records by their number to copy or delete them together, and right-click a record to duplicate, expand or delete it. An open record has arrows to go to the next one.',
       'Hide fields, Filter, Group and Sort open under their button and change the table as you use them. Drag a heading to move a field, and pick a sum, average or count under any field.',
       'The menu button beside a view’s name lists all the views down the side. In a calendar, weeks start on Sunday and records can be dragged to another day.',
+      'On Windows, new versions now download by themselves. When one is ready, choose Restart: the app closes, updates and opens again. Settings › Help › About has Check for updates. This version needs installing by hand one last time.',
       'Tables say what went wrong in plain words, such as a record that was deleted meanwhile.',
     ]),
     Release('3.30.0', 'December 2026', [

@@ -11,14 +11,16 @@ import 'motion.dart';
 import 'typed_text.dart';
 
 /// "Restart": installs the version that's ready. Asks first only if
-/// something typed may not be saved; waits for files still uploading.
+/// something typed may not be saved; waits for what's still being sent.
 /// Everything else (drafts, changes made offline) is already kept on this
 /// device and is there when the app opens again.
 Future<void> restartToUpdate(BuildContext context, WidgetRef ref) async {
   if (Uploads.busy) {
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
-        content: Text('A file is still uploading. Restart once it’s done.'),
+        content: Text(
+          'Something is still being saved online. Restart in a moment.',
+        ),
       ),
     );
     return;
