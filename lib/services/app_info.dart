@@ -7,7 +7,7 @@ import 'package:flutter/foundation.dart'
 /// pubspec.yaml (a test checks), so Settings, the "What's new" window and
 /// the installers all say the same.
 abstract final class AppInfo {
-  static const version = '3.31.1';
+  static const version = '3.32.0';
 
   /// Show "What's new" after an update (the real app only; tests leave it
   /// off so it never covers the screen under test).
@@ -39,6 +39,18 @@ abstract final class AppInfo {
 
   /// Newest first.
   static const releases = <Release>[
+    Release('3.32.0', 'December 2026', [
+      'On Android, new versions now come inside the app. It downloads one by itself on Wi-Fi, then tap Install; Android asks you to confirm. This version needs installing by hand one last time. The app is about a quarter of its former download size and needs a 64-bit phone or tablet.',
+      'Tables: Undo and Redo buttons under the sheet (Ctrl+Z, Ctrl+Y; on a phone, in the ⋯ menu). They cover new and deleted records too, and are kept when you open another table.',
+      'Tick several records and choose Change a field to give them all the same value.',
+      'On a phone or tablet, press and hold a cell or record for its menu: copy, paste, clear, duplicate and more. It is the right click on a computer.',
+      'Call, WhatsApp, email or open a link straight from a record. Dates open a small calendar with Today and Clear, and you can type 22/12/26, today or tomorrow.',
+      'Ctrl+F searches the table and marks what matches; it also says when a match is in a hidden field. The buttons name the field a table is filtered, grouped or sorted by, and Clear all removes the filters or the sorting.',
+      'An open record can be duplicated or copied as text, and one you just added has Add another. A link field can add a record that isn’t in the other table yet.',
+      'Double-click the edge of a heading to fit the field to what it holds, collapse or expand all groups together, and find a table by name in the list of all tables or with Ctrl+K.',
+      'More keys in tables: Home, End, Page Up and Down, Ctrl+A, Ctrl+X, Ctrl+D to fill down, Shift+Space to tick and Shift+Enter to add. They are listed in the ⋯ menu, under Keyboard shortcuts.',
+      'Letters typed on a picked cell no longer open a to-do or the search, and Ctrl+Z in a table no longer undoes something on another page.',
+    ]),
     Release('3.31.1', 'December 2026', [
       'Tables with few columns start at the left, with the scrollbar at the edge of the page and an Add record line of normal height.',
       'Cells show whole tags and then how many more there are. The headings stay when a search finds nothing, and a very wide first column leaves room for the others.',

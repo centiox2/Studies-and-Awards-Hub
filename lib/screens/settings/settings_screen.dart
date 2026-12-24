@@ -787,8 +787,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           // Behind another page, "back" is that one's.
           canPop: !(_phoneOpen && PageActivity.of(context)),
           onPopInvokedWithResult: (didPop, _) {
-            if (!didPop && PageActivity.read(context))
+            if (!didPop && PageActivity.read(context)) {
               setState(() => _phoneOpen = false);
+            }
           },
           child: Scrollbar(
             controller: _scroll,

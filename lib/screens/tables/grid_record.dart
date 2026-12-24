@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -379,7 +377,8 @@ class _RecordDialogState extends ConsumerState<_RecordDialog> {
     );
     final actions = gridActions(f, row[f]);
     final plain = edit ?? _value(theme, c, f, row);
-    final value = actions.isEmpty
+    // The same shape with or without them: a box being typed in stays.
+    final value = !gridTyped(f) || f.type.isNumber
         ? plain
         : Row(
             children: [

@@ -136,10 +136,9 @@ that day (its data side; the base has no automations or published forms and inte
   pages only). WhatsApp takes a number without a country as Kenya's.
 - **Searching** tints what matches and says how many were found by a hidden field.
 
-Left out: groups within groups, searching every table at once, opening a record in Airtable,
- conditions within conditions, comments on a record,
-dragging records into another order, a week in the calendar, and a view's description
-and printing.
+Left out: groups within groups, conditions within conditions, comments on a record,
+dragging records into another order, a week in the calendar, a view's description and
+printing. For later: searching every table at once, and opening a record in Airtable.
 
 ## Calendar
 
