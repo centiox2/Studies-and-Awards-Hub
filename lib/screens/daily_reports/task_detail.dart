@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../design/app_theme.dart';
+import '../../services/app_diagnostic_log.dart';
 import '../../services/app_links.dart';
 import '../../services/daily_reports_service.dart';
 import '../../services/drafts.dart';
@@ -317,6 +318,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
     final id = _task.id;
     if (id == null || !_task.isSaved || _task.pending) return;
     final service = ref.read(dailyReportsProvider);
+    final before = _comments;
     try {
       final (comments, history) = await (
         service.comments(id),
@@ -324,7 +326,9 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
       ).wait;
       if (!mounted || _task.id != id) return;
       setState(() {
-        _comments = comments;
+        // One sent (or a reaction) meanwhile may not be in what was read:
+        // what's shown stays until the next time.
+        if (identical(_comments, before)) _comments = comments;
         _history = history;
       });
     } catch (_) {
@@ -341,10 +345,15 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
   void _snack(String text) => reportSnack(ScaffoldMessenger.of(context), text);
 
   Future<void> _close() async {
+    // Counts can be changed by whoever does it, who may not edit the rest:
+    // one just pressed is still to be saved.
+    final counting = _typing?.isActive ?? false;
     _typing?.cancel();
     // What's typed isn't saved (or saving it just failed): asked first,
     // so it isn't lost without a word.
-    if (_rights.editContent && !await _autosave()) {
+    if (_rights.editContent
+        ? !await _autosave()
+        : counting && !await _save(_edited, quiet: true)) {
       if (!mounted || !await _askLeaveUnsaved()) return;
     }
     if (mounted) Navigator.of(context).pop(_changed);
@@ -413,37 +422,89 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
     _typing = Timer(const Duration(milliseconds: 900), _autosave);
   }
 
-  /// The task with what's typed here.
-  ActivityReport _edited([ActivityReport? base]) => (base ?? _task).copyWith(
-    description: _title.text.trim(),
-    details: _details.text,
-    reference: _reference,
-    outputs: _outputs,
-  );
+  /// The task with what's typed (and counted) here.
+  ActivityReport _edited() => !(mounted ? _rights.editContent : _mayEdit)
+      ? _task.copyWith(outputs: _outputs)
+      : _task.copyWith(
+          description: _title.text.trim(),
+          details: _details.text,
+          reference: _reference,
+          outputs: _outputs,
+        );
 
   /// Saves what's typed (after a pause in typing). False when it
   /// couldn't be saved (the reason is shown).
   Future<bool> _autosave() async {
+    // One on its way may be saving just this.
+    await _sending;
     if (!mounted || !_typedChanges || _busy) return true;
     if (_title.text.trim().isEmpty) {
       setState(() => _error = 'Give the task a title.');
       return false;
     }
-    return _save(_edited(), quiet: true);
+    return _save(_edited, quiet: true);
   }
 
-  /// Saves [next]; the fields keep what's typed since.
-  Future<bool> _save(ActivityReport next, {bool quiet = false}) async {
+  /// The save on its way.
+  Future<bool>? _sending;
+
+  /// Whether its fields may be changed, for a save that goes after closing.
+  bool _mayEdit = false;
+
+  /// Saves what [next] gives; the fields keep what's typed since. One at a
+  /// time, each starting from what the one before it saved: a save sends the
+  /// whole task, so two at once would undo each other's change.
+  Future<bool> _save(
+    ActivityReport Function() next, {
+    bool quiet = false,
+  }) async {
+    final outbox = ref.read(reportOutboxProvider.notifier);
+    _mayEdit = _rights.editContent;
+    while (_sending != null) {
+      await _sending;
+    }
+    final run = _sending = _saveNow(outbox, next, quiet: quiet);
+    try {
+      return await run;
+    } finally {
+      _sending = null;
+    }
+  }
+
+  Future<bool> _saveNow(
+    ReportOutboxNotifier outbox,
+    ActivityReport Function() make, {
+    required bool quiet,
+  }) async {
+    // Closed while it waited for the one before: still saved.
+    if (!mounted) {
+      try {
+        await outbox.save(make());
+        return true;
+      } catch (e, s) {
+        AppDiagnosticLog.noteHandled('Task not saved after closing', e, s);
+        return false;
+      }
+    }
+    final next = make();
     setState(() {
       _saving = _Saving.saving;
       _error = null;
     });
     try {
-      final outcome = await ref.read(reportOutboxProvider.notifier).save(next);
-      if (!mounted) return true;
-      setState(() {
+      final outcome = await outbox.save(next);
+      if (!mounted) {
         _task = outcome.task;
-        _counts = {...outcome.task.outputs};
+        return true;
+      }
+      setState(() {
+        // A count pressed again meanwhile stays (it's saved next).
+        final counted = !mapEquals(_outputs, {
+          for (final e in next.outputs.entries)
+            if (e.value > 0) e.key: e.value,
+        });
+        _task = outcome.task;
+        if (!counted) _counts = {...outcome.task.outputs};
         _changed = true;
         _edits = true;
         _saving = _Saving.saved;
@@ -464,8 +525,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
   /// A picker changed: saved at once, with anything typed.
   Future<void> _set(ActivityReport Function(ActivityReport t) change) async {
     _typing?.cancel();
-    final base = _rights.editContent ? _edited() : _task;
-    await _save(change(base));
+    await _save(() => change(_edited()));
   }
 
   int _checklistSeq = 0;
@@ -481,7 +541,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
     // Only on this device so far: the steps go with the task when it's
     // sent.
     if (_task.pending) {
-      await _save(_task);
+      await _save(() => _task);
       return;
     }
     try {
@@ -532,6 +592,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
       _error = null;
     });
     try {
+      await _sending;
       _took(await work());
       return true;
     } catch (e) {
@@ -568,7 +629,9 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
       );
       return;
     }
-    if (await _save(_task.copyWith(status: s, blocker: why))) {
+    _typing?.cancel();
+    if (await _save(() => _edited().copyWith(status: s, blocker: why)) &&
+        mounted) {
       setState(() => _blocking = null);
     }
   }
@@ -612,10 +675,9 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
     final outbox = ref.read(reportOutboxProvider.notifier);
     SaveOutcome? outcome;
     const send = true;
-    final base = _rights.editContent ? _edited() : _task;
     final ok = await _run(() async {
       outcome = await outbox.save(
-        base.copyWith(status: ReportStatus.done),
+        _edited().copyWith(status: ReportStatus.done),
         submit: send,
       );
       return outcome!.task;
@@ -801,10 +863,10 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
         setState(() => _error = 'Give the task a title.');
         return;
       }
-      if (!await _save(_edited(), quiet: true)) return;
+      if (!await _save(_edited, quiet: true)) return;
     } else if (!mapEquals(_outputs, _task.outputs)) {
       // A count changed and its save hadn't started yet.
-      if (!await _save(_task.copyWith(outputs: _outputs), quiet: true)) return;
+      if (!await _save(_edited, quiet: true)) return;
     } else if (_saving == _Saving.failed) {
       return;
     }
@@ -943,6 +1005,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
   Future<void> _deleteComment(ReportComment c) async {
     try {
       await ref.read(dailyReportsProvider).deleteComment(c.id);
+      if (!mounted) return;
       _changed = true;
       _load();
     } catch (e) {
@@ -3184,7 +3247,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
               _typing?.cancel();
               _typing = Timer(
                 const Duration(milliseconds: 900),
-                () => _save(_edited(), quiet: true),
+                () => _save(_edited, quiet: true),
               );
             },
           )

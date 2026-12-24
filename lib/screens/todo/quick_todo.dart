@@ -81,7 +81,7 @@ class _QuickTodoState extends ConsumerState<_QuickTodo> {
     final item = list.add(
       TodoItem(
         id: 0,
-        title: d.title.length > 300 ? d.title.substring(0, 300) : d.title,
+        title: cutText(d.title, 300),
         team: d.team,
         day: d.later ? null : (d.day ?? todoToday()),
         later: d.later,

@@ -328,7 +328,7 @@ class TodoEditorState extends ConsumerState<TodoEditor> {
     final list = ref.read(todoListProvider.notifier);
     TodoItem apply(TodoItem x) {
       return x.copyWith(
-        title: title.length > 300 ? title.substring(0, 300) : title,
+        title: cutText(title, 300),
         notes: notes,
         day: day,
         later: later,

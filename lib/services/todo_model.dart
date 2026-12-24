@@ -19,6 +19,14 @@ String _hm(DateTime d) =>
     '${d.hour.toString().padLeft(2, '0')}:'
     '${d.minute.toString().padLeft(2, '0')}';
 
+/// The first [max] of [text], never half an emoji: the online database
+/// refuses one, and the whole list with it.
+String cutText(String text, int max) {
+  if (text.length <= max) return text;
+  final half = (text.codeUnitAt(max - 1) & 0xFC00) == 0xD800;
+  return text.substring(0, half ? max - 1 : max);
+}
+
 /// How an item comes back once it's done.
 enum TodoRepeat {
   none('Never'),

@@ -368,6 +368,69 @@ void main() {
     expect(c.read(editQueueProvider).single.label, 'theirs');
   });
 
+  test('someone else signing in while a task is on its way', () async {
+    String kept(String title) => jsonEncode([
+      QueuedTask(
+        report: ActivityReport(id: -1, description: title, pending: true),
+        payload: {'description': title, 'op': title},
+        submit: false,
+      ).toJson(),
+    ]);
+    SharedPreferences.setMockInitialValues({
+      'daily_reports_outbox_5': kept('Mine'),
+      'daily_reports_outbox_6': kept('Theirs'),
+    });
+    final prefs = await SharedPreferences.getInstance();
+    var answer = Completer<Object?>();
+    final asked = <Object?>[];
+    final c = ProviderContainer(
+      overrides: [
+        currentUserProvider.overrideWith(_Someone.new),
+        accountsEnabledProvider.overrideWithValue(false),
+        dailyReportsProvider.overrideWithValue(
+          DailyReportsService((name, [p]) {
+            if (name != 'report_save') return Future.value();
+            asked.add((p!['p_report']! as Map)['description']);
+            return answer.future;
+          }),
+        ),
+      ],
+    );
+    addTearDown(c.dispose);
+    c.listen(reportOutboxProvider, (_, _) {});
+    final outbox = c.read(reportOutboxProvider.notifier);
+    final me = c.read(currentUserProvider.notifier) as _Someone;
+
+    // Sent: not kept to be sent again, and theirs stays waiting.
+    final sending = outbox.flush();
+    await pumpEventQueue();
+    expect(asked, ['Mine']);
+    me.become(6);
+    c.read(reportOutboxProvider);
+    answer.complete({'id': 40, 'description': 'Mine'});
+    await sending;
+    await pumpEventQueue();
+    expect(prefs.getString('daily_reports_outbox_5'), isNull);
+    expect(prefs.getString('daily_reports_outbox_6'), contains('Theirs'));
+    expect(c.read(reportOutboxProvider).single.report.description, 'Theirs');
+    expect(asked, ['Mine']);
+
+    // No connection after all: kept for the one who wrote it.
+    me.become(7);
+    c.read(reportOutboxProvider);
+    await pumpEventQueue();
+    answer = Completer();
+    final saving = outbox.save(const ActivityReport(description: 'From 7'));
+    await pumpEventQueue();
+    me.become(6);
+    c.read(reportOutboxProvider);
+    answer.completeError(const SocketException('gone'));
+    expect((await saving).queued, isTrue);
+    await pumpEventQueue();
+    expect(prefs.getString('daily_reports_outbox_7'), contains('From 7'));
+    expect(c.read(reportOutboxProvider).single.report.description, 'Theirs');
+  });
+
   test('waiting steps, snoozes and pins show on the task meanwhile', () {
     QueuedEdit edit(String rpc, Map<String, Object?> p) => QueuedEdit(
       id: rpc,

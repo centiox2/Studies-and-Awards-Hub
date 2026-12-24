@@ -67,14 +67,19 @@ class TodoListNotifier extends Notifier<List<TodoItem>> {
 
   @override
   List<TodoItem> build() {
-    final user = ref.watch(currentUserProvider);
-    _owner = user?.id;
+    // Only what matters here: their record read again mustn't start the
+    // list over.
+    final (id, may) = ref.watch(
+      currentUserProvider.select(
+        (u) => (u?.id, u != null && u.mayOpen('todo')),
+      ),
+    );
+    _owner = id;
     // Without the To-do page the online database refuses the list (and
     // would every two minutes): it stays on this device.
-    _online =
-        user != null &&
-        user.mayOpen('todo') &&
-        ref.watch(accountsEnabledProvider);
+    _online = may && ref.watch(accountsEnabledProvider);
+    // One still running is the last person's.
+    _syncing = null;
     _sync = _online ? TodoSync.saved : TodoSync.device;
     _loaded = false;
     _teamName = null;
@@ -137,16 +142,15 @@ class TodoListNotifier extends Notifier<List<TodoItem>> {
 
   Future<void> _store() async {
     final owner = _owner;
+    // As it is now: someone else may sign in before it's written.
+    final list = jsonEncode({
+      'items': [for (final t in state) t.toJson()],
+      'dirty': [for (final t in _dirty.values) t.toJson()],
+      'team': _teamName,
+      'team_id': _teamId,
+    });
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(
-      _key(owner),
-      jsonEncode({
-        'items': [for (final t in state) t.toJson()],
-        'dirty': [for (final t in _dirty.values) t.toJson()],
-        'team': _teamName,
-        'team_id': _teamId,
-      }),
-    );
+    await prefs.setString(_key(owner), list);
   }
 
   /// Reads each item on its own: one that can't be read is skipped, the
@@ -226,7 +230,12 @@ class TodoListNotifier extends Notifier<List<TodoItem>> {
   /// Sends what changed here and takes in changes from other devices.
   Future<void> refresh() {
     if (!_online) return Future.value();
-    return _syncing ??= _refresh().whenComplete(() => _syncing = null);
+    if (_syncing case final running?) return running;
+    late final Future<void> run;
+    run = _refresh().whenComplete(() {
+      if (identical(_syncing, run)) _syncing = null;
+    });
+    return _syncing = run;
   }
 
   Future<void> _refresh() async {
@@ -347,7 +356,7 @@ class TodoListNotifier extends Notifier<List<TodoItem>> {
       if (line.isEmpty) continue;
       final d = parseTodoLine(line, allowTeam: _teamName != null);
       var title = d.title;
-      if (title.length > 300) title = title.substring(0, 300);
+      title = cutText(title, 300);
       final item = TodoItem(
         id: _nextId(added.length),
         title: title,
@@ -502,8 +511,12 @@ class TodoListNotifier extends Notifier<List<TodoItem>> {
       );
       if (done && t.repeat != TodoRepeat.none && t.spawned == null) {
         final base = t.planned ?? todoToday();
-        final from = base.isBefore(todoToday()) ? todoToday() : base;
-        final day = t.repeat.next(from);
+        // Done late: the next one still to come, on its own day of the week
+        // or month ("every Friday" ticked on Monday is Friday again).
+        var day = t.repeat.next(base);
+        while (!day.isAfter(todoToday())) {
+          day = t.repeat.next(day);
+        }
         final shift = day.difference(dateOnly(base));
         final copy = TodoItem(
           id: _nextId(spawn.length + 1),
@@ -541,12 +554,7 @@ class TodoListNotifier extends Notifier<List<TodoItem>> {
   void rename(String key, String title) {
     final clean = title.trim();
     if (clean.isEmpty) return;
-    edit(
-      [key],
-      (t) => t.copyWith(
-        title: clean.length > 300 ? clean.substring(0, 300) : clean,
-      ),
-    );
+    edit([key], (t) => t.copyWith(title: cutText(clean, 300)));
   }
 
   void star(String key) => edit([key], (t) => t.copyWith(starred: !t.starred));

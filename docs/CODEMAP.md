@@ -502,7 +502,7 @@ Work that isn't UI: online calls, sync, notifications, logs, exports.
 | [table_copy.dart](../lib/services/table_copy.dart) | Rows of a table as tab-separated text with a heading row: what Excel and Google Sheets paste as cells. | tableToTsv(), tsvCell(), copyTable(), copiedRows() |
 | [table_export.dart](../lib/services/table_export.dart) | Any table on screen, ready for Excel: what it is, which filters were applied (so the file says what it holds), the column names and rows. | ExportTable, tableToExcel(), saveTableAsExcel() |
 | [team_activity_service.dart](../lib/services/team_activity_service.dart) | What kind of change a [TeamEvent] is. | TeamEventKind, TeamEventGroup, TeamEvent, TeamDay, teamActivityServiceProvider, TeamActivityService, teamActivityProvider |
-| [todo_model.dart](../lib/services/todo_model.dart) | How an item comes back once it's done. | dateOnly(), todoToday(), TodoRepeat, TodoStep, TodoItem, TodoDraft, parseTodoLine() |
+| [todo_model.dart](../lib/services/todo_model.dart) | How an item comes back once it's done. | dateOnly(), todoToday(), cutText(), TodoRepeat, TodoStep, TodoItem, TodoDraft, parseTodoLine() |
 | [todo_service.dart](../lib/services/todo_service.dart) | The To-do list: kept on the device and synced online (todo_sync), sent items following their tasks, and its preferences. | TodoSync, TodoPerson, todoListProvider, TodoListNotifier, TodoPrefs, todoPrefsProvider, TodoPrefsNotifier, todoNoticeProvider, TodoNotice, todoSendRequestProvider, TodoSendRequest, todoOpenRequestProvider, TodoOpenRequest, dueReminders() +2 more |
 | [undo_handlers.dart](../lib/services/undo_handlers.dart) | Teaches Recent changes how to take back each kind of change. Called once at start-up (and by tests). | registerUndoHandlers() |
 | [update_check.dart](../lib/services/update_check.dart) | Whether a newer version is out, downloading it quietly (Windows), and installing it when asked. | releaseReaderProvider, updateInstallerProvider, UpdatePhase, UpdateProblem, UpdateState, updateCheckProvider, UpdateCheckNotifier |
@@ -752,7 +752,7 @@ first (`p_token`) and checks access with `private.` helpers.
 | `revenue_task_links` | [20261231110000_staff_transactions_links.sql](../supabase/migrations/20261231110000_staff_transactions_links.sql) |  | [daily_reports_service.dart](../lib/services/daily_reports_service.dart) |
 | `staff_directory` | [20270106110000_staff_profiles.sql](../supabase/migrations/20270106110000_staff_profiles.sql) |  | [profile_service.dart](../lib/services/profile_service.dart) |
 | `staff_photo` | [20270106110000_staff_profiles.sql](../supabase/migrations/20270106110000_staff_profiles.sql) |  | [profile_service.dart](../lib/services/profile_service.dart) |
-| `staff_photo_set` | [20270106110000_staff_profiles.sql](../supabase/migrations/20270106110000_staff_profiles.sql) |  | [profile_service.dart](../lib/services/profile_service.dart) |
+| `staff_photo_set` | [20270113090000_staff_photo_version.sql](../supabase/migrations/20270113090000_staff_photo_version.sql) |  | [profile_service.dart](../lib/services/profile_service.dart) |
 | `staff_profile` | [20270106110000_staff_profiles.sql](../supabase/migrations/20270106110000_staff_profiles.sql) |  | [profile_service.dart](../lib/services/profile_service.dart) |
 | `staff_profile_save` | [20270106110000_staff_profiles.sql](../supabase/migrations/20270106110000_staff_profiles.sql) |  | [profile_service.dart](../lib/services/profile_service.dart) |
 | `student_document_delete` | [20270105100000_client_timeline_expiry.sql](../supabase/migrations/20270105100000_client_timeline_expiry.sql) |  | [student_documents.dart](../lib/services/student_documents.dart) |
@@ -1218,6 +1218,7 @@ first (`p_token`) and checks access with `private.` helpers.
 - [20270111090000_grid_links_files.sql](../supabase/migrations/20270111090000_grid_links_files.sql): Links between tables, and files (docs/tables.md, T5). Links * Both tables of a link show it. Changing it in one changes the other with it (private.grid_link_back), when the app is in charge of both.
 - [20270112090000_grid_row_order.sql](../supabase/migrations/20270112090000_grid_row_order.sql): The records of a copied table in the order people see them in Airtable (docs/tables.md). Without a view, Airtable gives them in no particular order; so the order is read from the table's first grid view.
 - [20270112100000_grid_write_back.sql](../supabase/migrations/20270112100000_grid_write_back.sql): Tables Airtable is in charge of can be changed in the app too (docs/tables.md). Asked 2026-12-24: both stay in use. * A change goes to Airtable first, and only what Airtable then says is kept here.
+- [20270113090000_staff_photo_version.sql](../supabase/migrations/20270113090000_staff_photo_version.sql): A staff photo's version starts from the time it was added, not from 1. Devices keep a photo under its version.
 
 ## Edge functions (`supabase/functions/`)
 
