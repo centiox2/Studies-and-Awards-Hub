@@ -39,6 +39,32 @@ void SetStartWithWindows(bool on) {
                     static_cast<DWORD>((command.size() + 1) * sizeof(wchar_t)));
 }
 
+// Whether this program runs from the folder S&A Hub's installer put it in
+// for this person (the AppId in installer/client_tracker.iss).
+bool IsInstalledCopy() {
+  wchar_t path[MAX_PATH];
+  const DWORD length = ::GetModuleFileNameW(nullptr, path, MAX_PATH);
+  if (length == 0 || length == MAX_PATH) {
+    return false;
+  }
+  wchar_t folder[MAX_PATH] = {};
+  DWORD size = sizeof(folder);
+  if (::RegGetValueW(HKEY_CURRENT_USER,
+                     L"Software\\Microsoft\\Windows\\CurrentVersion\\"
+                     L"Uninstall\\{5B7E2C64-8F3A-4C2D-9E1B-6A4D0C3F7A21}_is1",
+                     L"InstallLocation", RRF_RT_REG_SZ, nullptr, folder,
+                     &size) != ERROR_SUCCESS) {
+    return false;
+  }
+  std::wstring installed(folder);
+  while (!installed.empty() && installed.back() == L'\\') {
+    installed.pop_back();
+  }
+  std::wstring here(path, length);
+  here.resize(here.find_last_of(L'\\'));
+  return !installed.empty() && ::_wcsicmp(installed.c_str(), here.c_str()) == 0;
+}
+
 std::optional<bool> BoolArgument(const flutter::EncodableValue* arguments,
                                  const char* name) {
   const auto* map = std::get_if<flutter::EncodableMap>(arguments);
@@ -138,6 +164,12 @@ void FlutterWindow::SetUpChannel() {
           result->Success();
         } else if (method == "show") {
           ShowFromTray();
+          result->Success();
+        } else if (method == "isInstalledCopy") {
+          result->Success(flutter::EncodableValue(IsInstalledCopy()));
+        } else if (method == "quit") {
+          // Restarting to update (lib/services/update_check.dart).
+          Quit();
           result->Success();
         } else if (method == "trimMemory") {
           // In the tray: hands memory the app isn't touching back to

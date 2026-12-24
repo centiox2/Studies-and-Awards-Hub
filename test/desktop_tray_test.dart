@@ -61,6 +61,8 @@ void main() {
     DesktopShell.enabled = false;
     await DesktopShell.configure(prefs, release: true);
     await DesktopShell.show();
+    await DesktopShell.quit();
+    expect(await DesktopShell.isInstalledCopy(), isFalse);
     expect(calls, hasLength(3));
   });
 
