@@ -82,8 +82,7 @@ void main() {
         'https://github.com/centiox2/Studies-and-Awards-Hub/releases/download/'
         'android-latest/SAHub.apk',
       );
-      bool offered() =>
-          container.read(attentionProvider).any((a) => a.id == 'update');
+      bool offered() => container.read(updateCheckProvider).offered;
       expect(offered(), isTrue);
       container.read(updateCheckProvider.notifier).later();
       expect(offered(), isFalse);

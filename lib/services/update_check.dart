@@ -117,6 +117,10 @@ class UpdateState {
   /// "Not now" was chosen for this version: Settings still offers it.
   final bool hidden;
 
+  /// Said in the line above the page. A check or download that failed isn't.
+  bool get offered =>
+      !hidden && (phase == UpdatePhase.available || phase == UpdatePhase.ready);
+
   UpdateState copyWith({
     UpdatePhase? phase,
     String? version,

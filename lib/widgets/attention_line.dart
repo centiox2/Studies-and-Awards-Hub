@@ -150,7 +150,7 @@ final attentionProvider = Provider<List<Attention>>((ref) {
       ),
     // Windows: downloaded already, so one click installs it. Restarts only
     // when asked to.
-    if (update.phase == UpdatePhase.ready && !update.hidden)
+    if (update.offered && update.phase == UpdatePhase.ready)
       Attention(
         id: 'update',
         icon: Icons.restart_alt,
@@ -162,7 +162,7 @@ final attentionProvider = Provider<List<Attention>>((ref) {
         onAction: restartToUpdate,
         onDismiss: (ref) => ref.read(updateCheckProvider.notifier).later(),
       ),
-    if (update.phase == UpdatePhase.available && !update.hidden)
+    if (update.offered && update.phase == UpdatePhase.available)
       Attention(
         id: 'update',
         icon: Icons.system_update_alt,

@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:client_tracker/app.dart';
 import 'package:client_tracker/database/database.dart';
@@ -343,14 +342,14 @@ void main() {
       await n.check();
       expect(c.read(updateCheckProvider).phase, UpdatePhase.none);
       expect(c.read(updateCheckProvider).problem, UpdateProblem.check);
-      expect(c.read(attentionProvider).where((a) => a.id == 'update'), isEmpty);
+      expect(c.read(updateCheckProvider).offered, isFalse);
 
       answer = _release('99.0.0');
       installer.downloadError = const SocketException('offline');
       await n.check();
       expect(c.read(updateCheckProvider).phase, UpdatePhase.none);
       expect(c.read(updateCheckProvider).problem, UpdateProblem.download);
-      expect(c.read(attentionProvider).where((a) => a.id == 'update'), isEmpty);
+      expect(c.read(updateCheckProvider).offered, isFalse);
 
       installer.downloadError = null;
       await n.check();
@@ -428,7 +427,7 @@ void main() {
     test('Not now: that version stays in Settings only', () async {
       final c = open();
       await c.read(updateCheckProvider.notifier).check();
-      bool said() => c.read(attentionProvider).any((a) => a.id == 'update');
+      bool said() => c.read(updateCheckProvider).offered;
       expect(said(), isTrue);
       c.read(updateCheckProvider.notifier).later();
       expect(said(), isFalse);
@@ -617,6 +616,7 @@ void main() {
     ('hi-res', const Size(3000, 2000), 2.0, 1.0, Brightness.light),
   ]) {
     testWidgets('pictures at $mode', skip: !reviewCapture, (tester) async {
+      SharedPreferences.setMockInitialValues({});
       final db = openWorkspaceTestDatabase();
       addTearDown(db.close);
       tester.view.physicalSize = size;

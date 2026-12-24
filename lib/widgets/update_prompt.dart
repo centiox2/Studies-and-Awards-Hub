@@ -7,7 +7,6 @@ import '../design/app_theme.dart';
 import '../services/app_info.dart';
 import '../services/update_check.dart';
 import '../services/uploads.dart';
-import 'clarity.dart';
 import 'motion.dart';
 import 'typed_text.dart';
 
