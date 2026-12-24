@@ -124,12 +124,14 @@ begin
   if v_resp#>>'{body,id}' is null then
     raise exception 'airtable_unsure' using errcode = 'P0001';
   end if;
+  -- What it leaves out is as it was asked for.
+  v_field := v_field || jsonb_strip_nulls(v_resp->'body');
   -- A read of the columns that came in between may have it already.
   insert into private.grid_fields as f
       (table_id, airtable_id, name, type, options, position, sensitive)
-    values (p_table, v_resp#>>'{body,id}', left(v_resp#>>'{body,name}', 200),
-      private.grid_type_of(v_resp#>>'{body,type}'),
-      private.grid_options_of(v_resp->'body')
+    values (p_table, v_field->>'id', left(v_field->>'name', 200),
+      private.grid_type_of(v_field->>'type'),
+      private.grid_options_of(v_field)
         || case when p->>'type' = 'links' then jsonb_build_object('table', (p->>'table')::bigint)
                 else '{}'::jsonb end,
       coalesce((select max(position) from private.grid_fields where table_id = p_table), 0) + 1,
