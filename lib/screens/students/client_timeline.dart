@@ -75,8 +75,14 @@ List<(DateTime, String)> datedNotes(String notes) {
 
   for (final raw in notes.split(RegExp(r'\r?\n'))) {
     final line = raw.trimRight();
-    final head = line.length > 30 ? line.substring(0, 30) : line;
-    final m = _dmy.firstMatch(head) ?? _iso.firstMatch(head);
+    // Near its start: within the first 30 letters, the whole date (cut
+    // short, "2026" would read as "20").
+    RegExpMatch? near(RegExp date) {
+      final m = date.firstMatch(line);
+      return m != null && m.end <= 30 ? m : null;
+    }
+
+    final m = near(_dmy) ?? near(_iso);
     DateTime? found;
     if (m != null) {
       int y, mo, d;
