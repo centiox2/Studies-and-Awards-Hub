@@ -951,6 +951,9 @@ class _TableViewState extends ConsumerState<_TableView> {
         ? ''
         : days
         ? ' $v days'
+        : f.type == GridType.datetime
+        // A day is asked for, whatever the column keeps.
+        ? ' ${words.text(GridField(id: f.id, name: f.name, type: GridType.date), v)}'
         : ' ${f.type.isChoice || f.type.isDate ? words.text(f, v) : '$v'}';
     return '${f.name} ${filter.op.label}$value';
   }

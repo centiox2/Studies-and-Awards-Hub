@@ -172,6 +172,14 @@ class _GridFilesBoxState extends ConsumerState<GridFilesBox> {
       }
     }
     if (!mounted) return;
+    if (_sending != null) {
+      setState(
+        () => _error =
+            'Wait until the files being added are done, then drop these '
+            'again.',
+      );
+      return;
+    }
     if (files.isEmpty) {
       setState(() => _error = 'Only files can be dropped here, not folders.');
       return;

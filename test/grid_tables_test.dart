@@ -1526,6 +1526,19 @@ void main() {
       gridParse(time, const GridWords().text(time, '2026-12-22T07:30:00Z')),
       '2026-12-22T07:30:00Z',
     );
+    // A date and time in a column of days: its day here.
+    final at = DateTime(2026, 12, 22, 9, 5);
+    for (final typed in [
+      gridTimeCell(at),
+      const GridWords().text(time, gridTimeCell(at)),
+      '2026-12-22 09:05',
+    ]) {
+      expect(gridParse(field(14), typed), '2026-12-22', reason: typed);
+    }
+    for (final bad in ['2026-02-31', '2026-02-31 10:00', '2026-13-45']) {
+      expect(() => gridParse(field(14), bad), throwsFormatException);
+      expect(() => gridParse(time, bad), throwsFormatException);
+    }
     expect(gridEditText(field(15), 50000.0), '50000');
     expect(gridNewRecord(), matches(RegExp(r'^rec[A-Za-z0-9]{14}$')));
   });

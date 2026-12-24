@@ -683,7 +683,11 @@ class GridEditing {
     }
     return gridParse(
       f,
-      f.type.isNumber || f.type.isDate ? '$v' : words.text(of, v),
+      // Days and numbers as they're kept; anything else as it reads (a
+      // choice is kept by its id).
+      (f.type.isNumber || f.type.isDate) && (of.type.isNumber || of.type.isDate)
+          ? '$v'
+          : words.text(of, v),
     );
   }
 
@@ -699,6 +703,7 @@ class GridEditing {
     final rec = gridNewRecord();
     final step = GridAddedStep(rec);
     final history = this.history..add(step, GridDid.now);
+    final tell = _speaker();
     unawaited(
       _data
           .add(rec, values, label: 'New record')
@@ -706,6 +711,9 @@ class GridEditing {
             (_) {},
             onError: (Object e) {
               history.forget(step);
+              if (!_state.mounted) {
+                return tell('New record: ${describeGridError(e)}');
+              }
               _failed(e);
             },
           ),
@@ -810,6 +818,7 @@ class GridEditing {
     final data = _state.mounted ? _now : null;
     if (yes != true || data == null) return false;
     Object? wrong;
+    final tell = _speaker();
     final history = this.history;
     final names = {for (final r in rows) r.rec: words.name(data, r)};
     final gone = <String, String>{};
@@ -823,7 +832,10 @@ class GridEditing {
             ),
     ]);
     if (gone.isNotEmpty) history.add(GridDeletedStep(gone), GridDid.now);
-    if (!_state.mounted) return true;
+    if (!_state.mounted) {
+      if (wrong case final e?) tell('Not deleted: ${describeGridError(e)}');
+      return true;
+    }
     if (wrong case final e?) {
       _failed(e);
     } else {
@@ -844,10 +856,14 @@ class GridEditing {
       if (!_state.mounted || !history.forget(step)) return;
       unawaited(_deleted(step, step.names, on: false, did: GridDid.undone));
     }, margin: _aboveFooter(_state.context));
+    final tell = _speaker();
     try {
       await _data.delete(row.rec, label: 'Delete · $name');
     } catch (e) {
       history.forget(step);
+      if (!_state.mounted) {
+        return tell('“$name” wasn’t deleted: ${describeGridError(e)}');
+      }
       _failed(e);
     }
   }
@@ -1195,7 +1211,9 @@ class _PickListState extends State<_PickList> {
     final find = _find.text.trim().toLowerCase();
     final all = [
       for (final o in widget.field.choices.values)
-        if (!o.gone || _chosen.contains(o.id)) o,
+        if ((!o.gone || _chosen.contains(o.id)) &&
+            !_added.any((a) => a.id == o.id))
+          o,
       ..._added,
     ];
     final typed = _find.text.trim();

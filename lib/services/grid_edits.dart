@@ -77,18 +77,12 @@ Object? gridParse(GridField f, String typed) {
         _ => throw FormatException('“$t” isn’t yes or no.'),
       };
     case GridType.date:
-      final d = _day(t);
+      // With a time (copied from a date and time): its day here.
+      final d = _day(t) ?? _moment(t);
       if (d == null) throw FormatException('“$t” isn’t a date.');
       return gridDayCell(d);
     case GridType.datetime:
-      DateTime? d = RegExp(r'^\d{4}-\d{2}-\d{2}').hasMatch(t)
-          ? DateTime.tryParse(t)
-          : null;
-      try {
-        d ??= DateFormat('MMMM d, y h:mm a').parseLoose(t);
-      } on FormatException {
-        d = _day(t);
-      }
+      final d = _day(t) ?? _moment(t);
       if (d == null) throw FormatException('“$t” isn’t a date and time.');
       return gridTimeCell(d);
     case GridType.choice:
@@ -108,6 +102,22 @@ Object? gridParse(GridField f, String typed) {
       throw const FormatException('This can’t be typed in.');
     default:
       return typed;
+  }
+}
+
+/// A day with a time, "2026-12-22T21:00:00Z" or "December 22, 2026 9:00 PM",
+/// in this device's time.
+DateTime? _moment(String t) {
+  if (RegExp(r'^\d{4}-\d{2}-\d{2}[Tt ]\d').hasMatch(t)) {
+    // There is no 2026-02-31, whatever the time.
+    return _day(t.substring(0, 10)) == null
+        ? null
+        : DateTime.tryParse(t)?.toLocal();
+  }
+  try {
+    return DateFormat('MMMM d, y h:mm a').parseLoose(t);
+  } on FormatException {
+    return null;
   }
 }
 
