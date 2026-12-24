@@ -368,14 +368,31 @@ class EditQueueNotifier extends Notifier<List<QueuedEdit>> {
   /// and the later edits for the same task or student wait behind it.
   Future<void> flush() {
     final running = _flushing;
-    if (running != null) return running;
+    if (running != null) {
+      // One that came (or was put right) since it began: once more after.
+      if (state.every((q) => q.error != null || _trying.contains(q.id))) {
+        return running;
+      }
+      return _again ??= running.catchError((_) {}).then((_) async {
+        _again = null;
+        if (ref.mounted) await flush();
+      });
+    }
     final next = _flush().whenComplete(() => _flushing = null);
     _flushing = next;
     return next;
   }
 
+  /// What the sending under way goes through, and the one after it.
+  Set<String> _trying = const {};
+  Future<void>? _again;
+
   Future<void> _flush() async {
     await _loading;
+    _trying = {
+      for (final q in state)
+        if (q.error == null) q.id,
+    };
     final sent = <EditArea>{};
     final blocked = <String>{};
     final later = <EditArea>{};
