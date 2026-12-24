@@ -474,6 +474,12 @@ abstract final class AppDiagnosticLog {
     }
   }
 
+  /// How long everyday entries wait to be saved together: each save writes
+  /// all of the settings file again (Windows), so not with every tap.
+  /// Problems are saved at once, and so is the rest when the app is hidden
+  /// or closed.
+  static const _writeEvery = Duration(seconds: 3);
+
   static void _append(DiagnosticEvent event, String detail) {
     if (!_enabled) return;
     // A problem: what the routine checks did up to now goes first.
@@ -498,7 +504,7 @@ abstract final class AppDiagnosticLog {
     if (event.error || event == DiagnosticEvent.startup) {
       unawaited(flush());
     } else {
-      _writeTimer ??= Timer(const Duration(milliseconds: 350), flush);
+      _writeTimer ??= Timer(_writeEvery, flush);
     }
   }
 
