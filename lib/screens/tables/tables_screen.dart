@@ -774,6 +774,7 @@ class _TableViewState extends ConsumerState<_TableView> {
         _config.columns(data.fields),
         gridSearchTerms(_search.text),
         words,
+        data: data,
       );
     }
     return _shownNow!;

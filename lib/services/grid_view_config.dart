@@ -388,8 +388,11 @@ class GridWords {
     }
   }
 
-  static String _number(GridField f, num v) {
-    final digits = f.precision;
+  /// By how many decimals they show: making one is slow, and every number
+  /// on screen needs one.
+  static final _numbers = <int?, NumberFormat>{};
+
+  static NumberFormat _numberFormat(int? digits) {
     final format = NumberFormat.decimalPattern('en');
     if (digits == null) {
       format.maximumFractionDigits = 6;
@@ -398,19 +401,27 @@ class GridWords {
         ..minimumFractionDigits = digits
         ..maximumFractionDigits = digits;
     }
-    return format.format(v);
+    return format;
   }
+
+  static String _number(GridField f, num v) =>
+      (_numbers[f.precision] ??= _numberFormat(f.precision)).format(v);
 
   /// The options a cell holds (one it no longer knows is left out).
   static List<GridChoice> choicesOf(GridField f, Object? v) => [
     for (final id in v is List ? v : [v]) ?f.choices['$id'],
   ];
 
+  static final _lineBreak = RegExp(r'\s*\n\s*');
+
+  /// [text] on one line.
+  static String oneLine(String text) => text.replaceAll(_lineBreak, ' ');
+
   /// The record's name.
   String name(GridData data, GridRow r) {
     final f = data.nameField;
     final t = f == null ? '' : text(f, r[f]).trim();
-    return t.isEmpty ? 'No name' : t.replaceAll(RegExp(r'\s*\n\s*'), ' ');
+    return t.isEmpty ? 'No name' : oneLine(t);
   }
 }
 
@@ -557,6 +568,7 @@ class GridGroup {
           if (GridOp.of(field.type).contains(f.op)) (field, f),
   ];
   final terms = gridSearchTerms(search);
+  if (terms.isEmpty) _searched[data] = null;
   var rows = [
     for (final r in data.rows)
       if (filters.isEmpty ||
@@ -645,22 +657,43 @@ int gridFoundHidden(
   List<GridRow> rows,
   List<GridField> shown,
   List<String> terms,
-  GridWords words,
-) => terms.isEmpty
-    ? 0
-    : rows
-          .where(
-            (r) => !terms.every(
-              (t) => shown.any((f) => gridCellHas(f, r[f], [t], words)),
-            ),
-          )
-          .length;
+  GridWords words, {
+  required GridData data,
+}) {
+  if (terms.isEmpty) return 0;
+  final ids = {for (final f in shown) f.id};
+  final at = [
+    for (final (i, f) in data.fields.indexed)
+      if (ids.contains(f.id)) i,
+  ];
+  return rows.where((r) {
+    final texts = _searchable(data, r, words);
+    return !terms.every((t) => at.any((i) => texts[i].contains(t)));
+  }).length;
+}
+
+/// What the cells of the tables searched now say, so each letter typed
+/// doesn't make the words of every cell again. Gone with the search, or
+/// with the table.
+final _searched = Expando<(GridWords, Map<GridRow, List<String>>)>();
+
+/// The words of [r]'s cells in small letters, in the order of the columns
+/// ('' for what isn't searched).
+List<String> _searchable(GridData data, GridRow r, GridWords words) {
+  var kept = _searched[data];
+  if (kept == null || !identical(kept.$1, words)) {
+    _searched[data] = kept = (words, Map.identity());
+  }
+  return kept.$2[r] ??= [
+    for (final f in data.fields)
+      if (r[f] case final v? when f.type != GridType.checkbox)
+        words.text(f, v).toLowerCase()
+      else
+        '',
+  ];
+}
 
 bool _hasAll(GridData data, GridRow r, List<String> terms, GridWords words) {
-  final all = [
-    for (final f in data.fields)
-      if (r[f] case final v?)
-        if (f.type != GridType.checkbox) words.text(f, v).toLowerCase(),
-  ].join('\n');
-  return terms.every(all.contains);
+  final texts = _searchable(data, r, words);
+  return terms.every((t) => texts.any((x) => x.contains(t)));
 }
