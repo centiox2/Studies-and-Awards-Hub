@@ -1115,9 +1115,11 @@ String describeGridError(Object e) => switch (e is CloudException
     'Airtable didn’t answer, so nothing was saved. Try again in a moment.',
   'airtable_limit' =>
     'Airtable is busy, so nothing was saved. Try again in half a minute.',
-  'airtable_write_denied' || 'airtable_token_rejected' =>
-    'Airtable didn’t let the app change this. An admin can check the app’s '
-        'key in Settings.',
+  'airtable_write_denied' =>
+    'Airtable didn’t allow the change, so nothing was saved: the app’s '
+        'Airtable token may only read. An admin can add the '
+        'data.records:write scope to it in Airtable (Builder hub → Personal '
+        'access tokens).',
   'airtable_bad_value' =>
     'Airtable didn’t accept that, so nothing was saved. Refresh and try '
         'again.',

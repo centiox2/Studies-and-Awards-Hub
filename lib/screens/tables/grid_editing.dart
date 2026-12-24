@@ -46,8 +46,9 @@ class GridEditing {
 
   void say(String text) {
     if (!_state.mounted) return;
+    // What was said before, and what still waited to be: no longer so.
     ScaffoldMessenger.of(_state.context)
-      ..hideCurrentSnackBar()
+      ..clearSnackBars()
       ..showSnackBar(SnackBar(content: Text(text)));
   }
 
@@ -256,7 +257,7 @@ class GridEditing {
     try {
       final rec = await _data.addOnline(values);
       if (!_state.mounted) return null;
-      ScaffoldMessenger.of(_state.context).hideCurrentSnackBar();
+      ScaffoldMessenger.of(_state.context).clearSnackBars();
       return rec;
     } catch (e) {
       if (isConnectionError(e)) {

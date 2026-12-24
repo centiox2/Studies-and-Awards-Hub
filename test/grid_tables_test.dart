@@ -1788,6 +1788,9 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.delete);
       await tester.pumpAndSettle();
       expect(cloud.cellsOf(0)['15'], isNotNull);
+      // Until what was said is gone from over the button.
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
 
       await tap(tester, 'grid-add');
       expect(cloud.rows.length, 41);
@@ -2999,8 +3002,12 @@ void main() {
       await shot('grouped');
       // Those with no country come first: on a phone, they fill the screen.
       final amina = find.text(phone ? 'Dennis Kiprop' : 'Amina Hassan').first;
-      await tester.tap(amina);
-      await tester.pumpAndSettle();
+      if (size.width < 600) {
+        await tester.tap(amina);
+        await tester.pumpAndSettle();
+      } else {
+        await tap(tester, 'grid-open-${rec(0)}');
+      }
       await shot('record');
       await tap(tester, 'grid-record-history');
       await shot('history');
