@@ -193,6 +193,8 @@ void main() {
         await tester.pump(const Duration(milliseconds: 16));
       }
     }, reportKey: 'table-nothing-new');
+    await tester.tap(find.byKey(const ValueKey('grid-search-open')));
+    await settle();
     await binding.traceAction(() async {
       const typed = 'transcripts';
       for (var i = 1; i <= typed.length; i++) {
