@@ -1674,38 +1674,6 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    testWidgets('a table with few columns: at the left, its scrollbar at the '
-        'edge of the page, and a line of its own to add a record', (
-      tester,
-    ) async {
-      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
-      final cloud = _Cloud()..app = true;
-      cloud.small();
-      await pump(tester, cloud);
-      await tap(tester, 'grid-view-menu');
-      await tap(tester, 'grid-view-7');
-      Rect at(String key) => tester.getRect(find.byKey(ValueKey(key)));
-      final page = at('grid-down-bar');
-      expect(at('grid-row-${rec(0)}').left, page.left);
-      expect(page.right, tester.getRect(find.byType(TablesScreen)).right);
-      // Headings, records and the end of the row in one line.
-      expect(at('grid-heading-17').left, at('grid-cell-${rec(0)}-17').left);
-      expect(at('grid-row-${rec(0)}').right, lessThan(page.right - 200));
-      expect(at('grid-row-${rec(0)}').height, greaterThan(100));
-      expect(at('grid-add-end').height, lessThan(50));
-      expect(at('grid-add-end').top, at('grid-row-${rec(3)}').bottom);
-      // Dragged over the empty side, it takes the last column.
-      await dragMouse(
-        tester,
-        middle(tester, 'grid-cell-${rec(0)}-12'),
-        Offset(page.right - 50, middle(tester, 'grid-row-${rec(1)}').dy),
-      );
-      await ctrl(tester, LogicalKeyboardKey.keyC);
-      expect(clip!.split('\n').first, startsWith('Awaiting offer letter\t'));
-      expect(tester.takeException(), isNull);
-      debugDefaultTargetPlatformOverride = null;
-    });
-
     testWidgets('typing in a cell, moving with the keyboard, emptying and '
         'undoing', (tester) async {
       final cloud = await open(tester);
@@ -1773,6 +1741,38 @@ void main() {
       () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(SystemChannels.platform, null),
     );
+
+    testWidgets('a table with few columns: at the left, its scrollbar at the '
+        'edge of the page, and a line of its own to add a record', (
+      tester,
+    ) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      final cloud = _Cloud()..app = true;
+      cloud.small();
+      await pump(tester, cloud);
+      await tap(tester, 'grid-view-menu');
+      await tap(tester, 'grid-view-7');
+      Rect at(String key) => tester.getRect(find.byKey(ValueKey(key)));
+      final page = at('grid-down-bar');
+      expect(at('grid-row-${rec(0)}').left, page.left);
+      expect(page.right, tester.getRect(find.byType(TablesScreen)).right);
+      // Headings, records and the end of the row in one line.
+      expect(at('grid-heading-17').left, at('grid-cell-${rec(0)}-17').left);
+      expect(at('grid-row-${rec(0)}').right, lessThan(page.right - 200));
+      expect(at('grid-row-${rec(0)}').height, greaterThan(100));
+      expect(at('grid-add-end').height, lessThan(50));
+      expect(at('grid-add-end').top, at('grid-row-${rec(3)}').bottom);
+      // Dragged over the empty side, it takes the last column.
+      await dragMouse(
+        tester,
+        middle(tester, 'grid-cell-${rec(0)}-12'),
+        Offset(page.right - 50, middle(tester, 'grid-row-${rec(1)}').dy),
+      );
+      await ctrl(tester, LogicalKeyboardKey.keyC);
+      expect(clip!.split('\n').first, startsWith('Awaiting offer letter\t'));
+      expect(tester.takeException(), isNull);
+      debugDefaultTargetPlatformOverride = null;
+    });
 
     Future<void> shift(WidgetTester tester, Future<void> Function() run) async {
       await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
