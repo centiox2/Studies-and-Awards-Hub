@@ -6,10 +6,14 @@
 //     --target integration_test/perf_test.dart
 import 'package:client_tracker/app.dart';
 import 'package:client_tracker/database/app_database_io.dart';
+import 'package:client_tracker/design/app_theme.dart';
+import 'package:client_tracker/screens/tables/tables_screen.dart';
 import 'package:client_tracker/services/daily_reports_service.dart';
+import 'package:client_tracker/services/grid_tables.dart';
 import 'package:client_tracker/state/app_state.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
@@ -119,6 +123,105 @@ void main() {
         }, reportKey: 'type-comment');
       }
     }
+
+    // A big table by itself: opening it, scrolling both ways, going about
+    // with the arrows, searching, and looking for changes when there are
+    // none.
+    await tester.pumpWidget(const SizedBox());
+    final tables = ProviderContainer(
+      overrides: [
+        databaseProvider.overrideWithValue(db),
+        accountsEnabledProvider.overrideWithValue(true),
+        adminSessionProvider.overrideWith(SignedInSession.new),
+        currentUserProvider.overrideWith(_Somebody.new),
+        gridServiceProvider.overrideWithValue(GridService(bigTableCalls)),
+      ],
+    );
+    tables
+        .read(uiPrefProvider)
+        .set(
+          'tables.view.1.user.1',
+          '{"config":{"summary":{"14":"sum","13":"latest","11":"filled"}}}',
+        );
+    await binding.traceAction(() async {
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: tables,
+          child: MaterialApp(
+            theme: buildAppTheme(Brightness.light),
+            home: const Scaffold(body: TablesScreen()),
+          ),
+        ),
+      );
+      await settle();
+    }, reportKey: 'table-open');
+    final rows = find.byKey(const ValueKey('grid-rows'));
+    expect(rows, findsOneWidget);
+    Future<void> drag(Offset by, int times) async {
+      for (var i = 0; i < times; i++) {
+        final g = await tester.startGesture(
+          tester.getCenter(find.byType(TablesScreen)),
+        );
+        for (var n = 0; n < 6; n++) {
+          await g.moveBy(by / 6);
+          await tester.pump(const Duration(milliseconds: 16));
+        }
+        await g.up();
+      }
+    }
+
+    await binding.traceAction(
+      () => drag(const Offset(0, -500), 15),
+      reportKey: 'table-scroll-down',
+    );
+    await settle();
+    await binding.traceAction(() async {
+      await drag(const Offset(-500, 0), 8);
+      await drag(const Offset(500, 0), 10);
+    }, reportKey: 'table-scroll-across');
+    await settle();
+    await tester.tapAt(tester.getCenter(find.byType(TablesScreen)));
+    await settle();
+    await binding.traceAction(() async {
+      for (var i = 0; i < 30; i++) {
+        await tester.sendKeyEvent(
+          i.isEven
+              ? LogicalKeyboardKey.arrowDown
+              : LogicalKeyboardKey.arrowRight,
+        );
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+    }, reportKey: 'table-arrows');
+    await binding.traceAction(() async {
+      for (var i = 0; i < 6; i++) {
+        await tables.read(gridDataProvider(1).notifier).refresh();
+        await tables.read(gridTablesProvider.notifier).refresh();
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+    }, reportKey: 'table-nothing-new');
+    await binding.traceAction(() async {
+      const typed = 'transcripts';
+      for (var i = 1; i <= typed.length; i++) {
+        await tester.enterText(
+          find.byKey(const ValueKey('grid-search')),
+          typed.substring(0, i),
+        );
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+    }, reportKey: 'table-search');
+    await settle();
+    await tester.pumpWidget(const SizedBox());
+    tables.dispose();
     db.close();
   });
+}
+
+class _Somebody extends CurrentUserNotifier {
+  @override
+  AppUser? build() => const AppUser(
+    id: 1,
+    username: 'somebody',
+    fullName: 'Somebody',
+    role: UserRole.admin,
+  );
 }
