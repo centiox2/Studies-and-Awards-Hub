@@ -125,6 +125,9 @@ void main() {
 
     // A big table by itself: opening it, scrolling both ways, picking
     // cells, searching, and looking for changes when there are none.
+    // Timed by its frames alone: there are too many builds for a timeline.
+    debugProfileBuildsEnabled = false;
+    debugProfileLayoutsEnabled = false;
     await tester.pumpWidget(const SizedBox());
     final tables = ProviderContainer(
       overrides: [
@@ -141,7 +144,7 @@ void main() {
           'tables.view.1.user.1',
           '{"config":{"summary":{"14":"sum","13":"latest","11":"filled"}}}',
         );
-    await binding.traceAction(() async {
+    await binding.watchPerformance(() async {
       await tester.pumpWidget(
         UncontrolledProviderScope(
           container: tables,
@@ -168,36 +171,34 @@ void main() {
       }
     }
 
-    await binding.traceAction(
+    await binding.watchPerformance(
       () => drag(const Offset(0, -500), 15),
       reportKey: 'table-scroll-down',
     );
     await settle();
-    await binding.traceAction(() async {
+    await binding.watchPerformance(() async {
       await drag(const Offset(-500, 0), 8);
       await drag(const Offset(500, 0), 10);
     }, reportKey: 'table-scroll-across');
     await settle();
     // Each a cell not picked just before (that would open it).
-    await binding.traceAction(() async {
+    await binding.watchPerformance(() async {
       final middle = tester.getCenter(find.byType(TablesScreen));
       for (var i = 0; i < 30; i++) {
         await tester.tapAt(middle + Offset(i % 3 * 200 - 200, i % 7 * 36));
         await tester.pump(const Duration(milliseconds: 16));
       }
-      await settle();
     }, reportKey: 'table-pick');
-    await binding.traceAction(() async {
+    await binding.watchPerformance(() async {
       for (var i = 0; i < 6; i++) {
         await tables.read(gridDataProvider(1).notifier).refresh();
         await tables.read(gridTablesProvider.notifier).refresh();
         await tester.pump(const Duration(milliseconds: 16));
       }
-      await settle();
     }, reportKey: 'table-nothing-new');
     await tester.tap(find.byKey(const ValueKey('grid-search-open')));
     await settle();
-    await binding.traceAction(() async {
+    await binding.watchPerformance(() async {
       const typed = 'transcripts';
       for (var i = 1; i <= typed.length; i++) {
         await tester.enterText(
@@ -206,7 +207,6 @@ void main() {
         );
         await tester.pump(const Duration(milliseconds: 16));
       }
-      await settle();
     }, reportKey: 'table-search');
     await settle();
     await tester.pumpWidget(const SizedBox());
