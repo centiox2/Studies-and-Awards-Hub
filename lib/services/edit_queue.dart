@@ -305,7 +305,12 @@ class EditQueueNotifier extends Notifier<List<QueuedEdit>> {
   }) async {
     await _loading;
     // Older edits go first, so they arrive in the order they were made.
-    if (state.isNotEmpty) await flush();
+    if (state.any((q) => q.area == area)) {
+      await flush();
+    } else if (state.isNotEmpty) {
+      // Of something else: no need to wait for those.
+      flush().ignore();
+    }
     final edit = QueuedEdit(
       id: _newId(),
       area: area,
@@ -347,11 +352,15 @@ class EditQueueNotifier extends Notifier<List<QueuedEdit>> {
 
   /// Refusals about the connection or the sign-in, not the edit:
   /// everything waits and is sent again later.
-  static const _tryLater = {
-    'not_signed_in',
-    'needs_update',
+  static const _tryLater = {'not_signed_in', 'needs_update'};
+
+  /// Trouble of the one area: its edits wait, the others go on.
+  static const _areaLater = {
+    'busy',
+    'slow',
     'airtable_limit',
     'airtable_unreachable',
+    'airtable_unsure',
   };
 
   /// Sends what waits (not what was refused), oldest first, stopping when
@@ -369,7 +378,9 @@ class EditQueueNotifier extends Notifier<List<QueuedEdit>> {
     await _loading;
     final sent = <EditArea>{};
     final blocked = <String>{};
+    final later = <EditArea>{};
     for (final q in [...state]) {
+      if (later.contains(q.area)) continue;
       final where = '${q.area.name}:${q.target}';
       if (q.error != null || blocked.contains(where)) {
         if (_holds(q)) blocked.add(where);
@@ -380,6 +391,10 @@ class EditQueueNotifier extends Notifier<List<QueuedEdit>> {
         await _call(q);
       } on CloudException catch (e) {
         if (_tryLater.contains(e.code)) break;
+        if (_areaLater.contains(e.code)) {
+          later.add(q.area);
+          continue;
+        }
         final why = switch (q.area) {
           EditArea.reports => describeReportError(e),
           EditArea.students => describeStudentsError(e),

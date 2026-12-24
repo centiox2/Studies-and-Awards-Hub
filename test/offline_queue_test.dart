@@ -265,6 +265,23 @@ void main() {
     expect(waiting().single.error, isNull);
   });
 
+  test('trouble with one kind of edit doesn’t hold up the others', () async {
+    container.listen(editQueueProvider, (_, _) {});
+    await expectLater(
+      queue().student('recA', name: 'A', what: 'Note', note: 'n'),
+      throwsA(isA<EditWaiting>()),
+    );
+    expect(await queue().comment(_task, 'Called'), isNull);
+    online.up = true;
+    for (final code in ['airtable_unsure', 'slow', 'busy']) {
+      online.refuse['students_update'] = code;
+      await queue().flush();
+      expect(waiting().single.area, EditArea.students, reason: code);
+      expect(waiting().single.error, isNull);
+    }
+    expect(online.sent.single.$1, 'report_comment_add');
+  });
+
   test('waiting steps, snoozes and pins show on the task meanwhile', () {
     QueuedEdit edit(String rpc, Map<String, Object?> p) => QueuedEdit(
       id: rpc,

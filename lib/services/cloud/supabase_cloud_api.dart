@@ -118,8 +118,10 @@ class SupabaseCloudApi implements CloudApi {
     // Tables, and what Airtable says to a change.
     'airtable_bad_value',
     'airtable_columns',
+    'airtable_gone',
     'airtable_only',
     'airtable_unreachable',
+    'airtable_unsure',
     'airtable_write_denied',
     'bad_choices',
     'bad_value',
@@ -192,6 +194,8 @@ class SupabaseCloudApi implements CloudApi {
   static String errorCode(String? serverCode, String message) {
     if (serverCode == 'PGRST202') return 'needs_update';
     if (busyCodes.contains(serverCode)) return 'busy';
+    // It took longer than the database allows.
+    if (serverCode == '57014') return 'slow';
     return codeOf(message);
   }
 

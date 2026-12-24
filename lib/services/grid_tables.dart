@@ -798,8 +798,13 @@ final gridDataProvider =
 
 /// What saving came to: [waiting] on this device for the connection, and
 /// [clashes], what the cells someone else changed meanwhile hold now (by
-/// the column's key); those weren't saved.
-typedef GridSaved = ({bool waiting, Map<String, Object?> clashes});
+/// the column's key); those weren't saved. [cells]: the record as it was
+/// kept (null while it waits).
+typedef GridSaved = ({
+  bool waiting,
+  Map<String, Object?> clashes,
+  Map<String, Object?>? cells,
+});
 
 class GridDataNotifier extends AsyncNotifier<GridData> {
   GridDataNotifier(this.table);
@@ -813,6 +818,11 @@ class GridDataNotifier extends AsyncNotifier<GridData> {
 
   /// Changes being sent now, oldest first.
   final _sending = <GridEdit>[];
+
+  /// Cells of a change still to go whose change before was refused, as
+  /// someone else changed them first: what the person thought they held, so
+  /// this one is checked against that too.
+  final _thought = <GridEdit, Map<String, Object?>>{};
 
   /// One at a time, so they arrive in the order they were made.
   Future<void> _line = Future.value();
@@ -943,6 +953,7 @@ class GridDataNotifier extends AsyncNotifier<GridData> {
       return await turn;
     } finally {
       _sending.remove(edit);
+      _thought.remove(edit);
       _show();
     }
   }
@@ -986,10 +997,12 @@ class GridDataNotifier extends AsyncNotifier<GridData> {
           : null;
     }
 
+    final edit = GridEdit.save(rec, cells);
     late String key;
     var clashes = const <String, Object?>{};
+    Map<String, Object?>? kept;
     final waiting = await _send(
-      GridEdit.save(rec, cells),
+      edit,
       rpc: 'grid_save',
       label: label,
       key: () {
@@ -1005,13 +1018,33 @@ class GridDataNotifier extends AsyncNotifier<GridData> {
         'p_rec': rec,
         'p_changes': {
           for (final MapEntry(key: k, :value) in cells.entries)
-            k: {'from': _before(queue, rec, k, seen, () => key), 'to': value},
+            k: {
+              'from': _thought[edit]?.containsKey(k) ?? false
+                  ? _thought[edit]![k]
+                  : _before(queue, rec, k, seen, () => key),
+              'to': value,
+            },
         },
       },
-      took: (answer) =>
-          clashes = (answer['conflicts'] as Map? ?? const {}).cast(),
+      took: (answer) {
+        clashes = (answer['conflicts'] as Map? ?? const {}).cast();
+        kept = ((answer['row'] as Map?)?['cells'] as Map?)?.cast();
+        for (final later in _sending.skip(_sending.indexOf(edit) + 1)) {
+          if (later.rec != rec) continue;
+          for (final k in clashes.keys) {
+            // Only the next change of the cell: those after it follow that.
+            final taken = _sending
+                .skip(_sending.indexOf(edit) + 1)
+                .takeWhile((e) => !identical(e, later))
+                .any((e) => e.rec == rec && e.cells.containsKey(k));
+            if (later.cells.containsKey(k) && !taken) {
+              (_thought[later] ??= {})[k] = cells[k];
+            }
+          }
+        }
+      },
     );
-    return (waiting: waiting, clashes: clashes);
+    return (waiting: waiting, clashes: clashes, cells: kept);
   }
 
   /// What the cell will hold when a change to it arrives, as far as this
@@ -1113,6 +1146,12 @@ String describeGridError(Object e) => switch (e is CloudException
         'try again.',
   'airtable_unreachable' =>
     'Airtable didn’t answer, so nothing was saved. Try again in a moment.',
+  'airtable_unsure' || 'slow' =>
+    'Airtable took too long to answer, so this may or may not be saved. '
+        'Look again in two minutes before you try again.',
+  'airtable_gone' =>
+    'That record isn’t in Airtable any more, or the app may no longer read '
+        'this table there.',
   'airtable_limit' =>
     'Airtable is busy, so nothing was saved. Try again in half a minute.',
   'airtable_write_denied' =>
