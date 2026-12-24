@@ -280,4 +280,19 @@ const logged = (await db.query("select distinct table_name from private.audit_se
 assert.ok(logged.includes("staff_profiles"), "staff_profiles is logged");
 assert.ok(!logged.includes("staff_photos"), "photos are not logged");
 
+// Removed and added again: never a version a device may still have kept.
+await db.exec(
+  readFileSync("supabase/migrations/20270113090000_staff_photo_version.sql", "utf8"),
+);
+v = await scalar("select public.staff_photo_set('t1', 1, $1)", [jpeg(4000)]);
+const before = v.version;
+assert.ok(before > 2, "a photo already there goes on from its version");
+v = await scalar("select public.staff_photo_set('t1', 1, $1)", [jpeg(4100)]);
+assert.ok(v.version > before);
+await scalar("select public.staff_photo_set('t2', 2, $1)", [jpeg(4000)]);
+await scalar("select public.staff_photo_set('t2', 2, null)");
+v = await scalar("select public.staff_photo_set('t2', 2, $1)", [jpeg(5000)]);
+assert.ok(v.version > 1000, "not 1 again");
+assert.equal(await scalar("select has_function_privilege('anon', 'public.staff_photo_set(text, bigint, text)', 'execute')"), true);
+
 console.log("staff profiles SQL test passed");
