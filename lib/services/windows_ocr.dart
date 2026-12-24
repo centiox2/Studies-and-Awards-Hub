@@ -93,6 +93,16 @@ for ($i = 0; $i -lt $paths.Count; $i++) {
 }
 ''';
 
+/// Windows' own PowerShell, by its full path: a bare name is also looked
+/// for in the folder the app happens to be in (a file dialog changes it).
+String windowsPowerShell(Map<String, String> environment) {
+  final root = environment['SystemRoot'] ?? environment['SYSTEMROOT'];
+  final windows = root != null && RegExp(r'^[A-Za-z]:\\').hasMatch(root)
+      ? root.replaceFirst(RegExp(r'\\+$'), '')
+      : r'C:\Windows';
+  return '$windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe';
+}
+
 /// The text read from one photo, or why it couldn't be read.
 class WindowsOcrResult {
   const WindowsOcrResult(this.path, {this.text, this.error});
@@ -127,7 +137,7 @@ Future<List<WindowsOcrResult>> readTextsOnWindows(
   final Process process;
   try {
     process = await Process.start(
-      'powershell.exe',
+      windowsPowerShell(Platform.environment),
       [
         // The app has no console of its own; keep PowerShell's hidden.
         '-WindowStyle',

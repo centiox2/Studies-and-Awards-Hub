@@ -145,7 +145,9 @@ const riskyEndings = new Set([
   "ppsm", "sldm", "html", "htm", "xhtml", "shtml", "mht", "mhtml", "svg",
   "svgz", "xla", "xlm", "msh", "msh1", "msh2", "mshxml", "appinstaller",
   "wsb", "diagcab", "jnlp", "py", "pyw", "pyc", "pyz", "mdb", "mde", "accdb",
-  "accde", "accdr", "ade", "adp",
+  "accde", "accdr", "ade", "adp", "rdp", "iqy", "oqy", "dqy", "rqy", "slk",
+  "theme", "themepack", "cab", "sct", "website", "searchconnector-ms",
+  "contact", "hlp", "wll", "vsto", "xbap", "diagpkg", "pyzw",
 ]);
 
 /// A program or script rather than a document: never stored. Trailing dots
