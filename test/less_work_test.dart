@@ -3,6 +3,7 @@ import 'package:client_tracker/screens/tables/tables_screen.dart';
 import 'package:client_tracker/services/grid_tables.dart';
 import 'package:client_tracker/services/grid_view_config.dart';
 import 'package:client_tracker/state/app_state.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -236,5 +237,5 @@ void main() {
     expect(cell(13), findsNothing);
     expect(typing, findsOneWidget);
     expect(find.text('Half a w'), findsOneWidget);
-  });
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 }
