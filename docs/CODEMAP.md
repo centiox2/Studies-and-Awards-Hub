@@ -883,6 +883,7 @@ first (`p_token`) and checks access with `private.` helpers.
 | `grid_changes_next` | [20270112100000_grid_write_back.sql](../supabase/migrations/20270112100000_grid_write_back.sql) |  |
 | `grid_clean` | [20270108090000_grid_tables.sql](../supabase/migrations/20270108090000_grid_tables.sql) |  |
 | `grid_clean_beside` | [20270112100000_grid_write_back.sql](../supabase/migrations/20270112100000_grid_write_back.sql) |  |
+| `grid_field_expected` | [20270113090000_grid_field_add.sql](../supabase/migrations/20270113090000_grid_field_add.sql) |  |
 | `grid_field_for_airtable` | [20270113090000_grid_field_add.sql](../supabase/migrations/20270113090000_grid_field_add.sql) |  |
 | `grid_file_cell` | [20270111090000_grid_links_files.sql](../supabase/migrations/20270111090000_grid_links_files.sql) |  |
 | `grid_file_urls` | [20270111090000_grid_links_files.sql](../supabase/migrations/20270111090000_grid_links_files.sql) |  |
@@ -1043,6 +1044,7 @@ first (`p_token`) and checks access with `private.` helpers.
 | `private.grid_access` | [20270108090000_grid_tables.sql](../supabase/migrations/20270108090000_grid_tables.sql) |
 | `private.grid_checks` | [20270108100000_grid_import.sql](../supabase/migrations/20270108100000_grid_import.sql) |
 | `private.grid_fields` | [20270108090000_grid_tables.sql](../supabase/migrations/20270108090000_grid_tables.sql) |
+| `private.grid_fields_expected` | [20270113090000_grid_field_add.sql](../supabase/migrations/20270113090000_grid_field_add.sql) |
 | `private.grid_files` | [20270111090000_grid_links_files.sql](../supabase/migrations/20270111090000_grid_links_files.sql) |
 | `private.grid_history` | [20270108090000_grid_tables.sql](../supabase/migrations/20270108090000_grid_tables.sql) |
 | `private.grid_import_state` | [20270108100000_grid_import.sql](../supabase/migrations/20270108100000_grid_import.sql) |
