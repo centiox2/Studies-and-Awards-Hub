@@ -608,15 +608,15 @@ void main() {
   });
 
   // UI_REVIEW_CAPTURE=1: pictures of the line, the window and Settings.
-  for (final (mode, size, ratio, scale, brightness) in [
-    ('desktop-light', const Size(1440, 900), 1.0, 1.0, Brightness.light),
-    ('desktop-dark', const Size(1440, 900), 1.0, 1.0, Brightness.dark),
-    ('tablet-dark', const Size(720, 1152), 1.0, 1.15, Brightness.dark),
-    ('phone', const Size(390, 844), 1.0, 1.0, Brightness.light),
-    ('hi-res', const Size(3000, 2000), 2.0, 1.0, Brightness.light),
+  for (final (mode, size, ratio, scale, theme) in [
+    ('desktop-light', const Size(1440, 900), 1.0, 1.0, ThemeMode.light),
+    ('desktop-dark', const Size(1440, 900), 1.0, 1.0, ThemeMode.dark),
+    ('tablet-dark', const Size(720, 1152), 1.0, 1.15, ThemeMode.dark),
+    ('phone', const Size(390, 844), 1.0, 1.0, ThemeMode.light),
+    ('hi-res', const Size(3000, 2000), 2.0, 1.0, ThemeMode.light),
   ]) {
     testWidgets('pictures at $mode', skip: !reviewCapture, (tester) async {
-      SharedPreferences.setMockInitialValues({});
+      SharedPreferences.setMockInitialValues({'themeMode': theme.index});
       final db = openWorkspaceTestDatabase();
       addTearDown(db.close);
       tester.view.physicalSize = size;
@@ -624,8 +624,6 @@ void main() {
       addTearDown(tester.view.reset);
       tester.platformDispatcher.textScaleFactorTestValue = scale;
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-      tester.platformDispatcher.platformBrightnessTestValue = brightness;
-      addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
       final phone = mode == 'phone';
       final state = UpdateState(
         phase: phone ? UpdatePhase.available : UpdatePhase.ready,
