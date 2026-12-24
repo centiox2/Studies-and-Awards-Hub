@@ -2116,6 +2116,16 @@ void main() {
         '${'$d'.padLeft(2, '0')}';
   }
 
+  /// By its number: the records in it open themselves.
+  Future<void> openDay(WidgetTester tester, int d) async {
+    final at = find.byKey(ValueKey('grid-cal-${day(d)}'));
+    await tester.ensureVisible(at);
+    await tester.pumpAndSettle();
+    await tester.tapAt(tester.getTopLeft(at) + const Offset(14, 14));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  }
+
   group('links', () {
     test('read as names, found by them, and left out once deleted', () {
       final f = GridField.fromJson({
@@ -2261,6 +2271,8 @@ void main() {
         'Visa file',
       );
       await tap(tester, 'grid-field-type');
+      await tester.ensureVisible(find.text('Linked records').last);
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Linked records').last);
       await tester.pumpAndSettle();
       await tap(tester, 'grid-field-save');
@@ -2445,8 +2457,8 @@ void main() {
         find.byKey(const ValueKey('grid-view-name')),
         'Submissions',
       );
-      await tester.tap(find.text('Save').last);
       await tester.pumpAndSettle();
+      await tap(tester, 'grid-view-save');
       expect((cloud.views.last['config']! as Map)['calendar'], 14);
       await tap(tester, 'grid-view-menu');
       await tap(tester, 'grid-view-sheet');
@@ -2502,7 +2514,7 @@ void main() {
       }
       await see(tester, 'grid-view-menu');
       await see(tester, 'grid-view-calendar');
-      await see(tester, 'grid-cal-${day(15)}');
+      await openDay(tester, 15);
       // A list under the month, or in a window.
       await see(tester, 'grid-day-${rec(0)}');
       await see(tester, 'grid-link-add-20');
@@ -2654,7 +2666,7 @@ void main() {
       await shot('views');
       await tap(tester, 'grid-view-calendar');
       await shot('calendar');
-      await see(tester, 'grid-cal-${day(15)}');
+      await openDay(tester, 15);
       await shot('day');
       debugDefaultTargetPlatformOverride = null;
     });

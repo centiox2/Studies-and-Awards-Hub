@@ -117,7 +117,19 @@ class _GridFilesBoxState extends ConsumerState<GridFilesBox> {
         context,
         _drive,
         DriveItem(id: f.id, name: f.name, mime: f.mime, size: f.size),
-        load: () => _drive.gridOpen(widget.table, widget.rec, _column, f.id),
+        load: () async {
+          try {
+            return await _drive.gridOpen(
+              widget.table,
+              widget.rec,
+              _column,
+              f.id,
+            );
+          } finally {
+            // Read: a preview may stay open over this.
+            if (mounted) setState(() => _opening = null);
+          }
+        },
         describe: describeGridFileError,
       );
     } catch (e) {
@@ -166,16 +178,15 @@ class _GridFilesBoxState extends ConsumerState<GridFilesBox> {
     await _addAll(files);
   }
 
-  /// Sends each of [files]; every one that couldn't be is said afterwards.
   Future<void> _addAll(List<(String, Uint8List)> files) => _each([
     for (final (name, bytes) in files)
       (
         name,
-        () => riskyFileName(name)
+        (drive) => riskyFileName(name)
             ? throw CloudException('blocked_file_type')
             : bytes.length > _maxBytes
             ? throw CloudException('file_too_big')
-            : _drive.gridAdd(
+            : drive.gridAdd(
                 widget.table,
                 widget.rec,
                 _column,
@@ -197,26 +208,29 @@ class _GridFilesBoxState extends ConsumerState<GridFilesBox> {
       for (final f in picked)
         (
           f.name,
-          () => _drive.gridLink(widget.table, widget.rec, _column, f.id),
+          (drive) => drive.gridLink(widget.table, widget.rec, _column, f.id),
         ),
     ]);
   }
 
+  /// Sends each of [all], also when this is closed meanwhile; the ones that
+  /// couldn't be sent are said afterwards.
   Future<void> _each(
-    List<(String, Future<Map<String, Object?>> Function())> all,
+    List<(String, Future<Map<String, Object?>> Function(DriveService))> all,
   ) async {
     if (all.isEmpty || _sending != null) return;
     final data = ref.read(gridDataProvider(widget.table).notifier);
+    final drive = _drive;
+    final editing = widget.editing;
     final wrong = <String>[];
     setState(() => _error = null);
     try {
       for (final (name, send) in all) {
-        if (!mounted) return;
-        setState(() => _sending = name);
+        if (mounted) setState(() => _sending = name);
         try {
           // A record just added has to be there first.
           await data.arrived;
-          data.took(await send());
+          data.took(await send(drive));
         } catch (e) {
           final why = describeGridFileError(e);
           wrong.add(all.length > 1 ? '$name: $why' : why);
@@ -228,6 +242,10 @@ class _GridFilesBoxState extends ConsumerState<GridFilesBox> {
           _sending = null;
           _error = wrong.isEmpty ? null : wrong.join('\n');
         });
+      } else if (wrong.isNotEmpty) {
+        editing?.say(
+          all.length > 1 ? 'Not added: ${wrong.join('\n')}' : wrong.single,
+        );
       }
     }
   }

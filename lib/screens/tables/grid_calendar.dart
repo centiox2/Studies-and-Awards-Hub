@@ -336,7 +336,10 @@ class _GridCalendarState extends State<GridCalendar> {
             if (none.isNotEmpty)
               TextButton(
                 key: const ValueKey('grid-cal-none'),
-                style: TextButton.styleFrom(foregroundColor: c.textMuted),
+                style: TextButton.styleFrom(
+                  foregroundColor: c.textSecondary,
+                  textStyle: theme.textTheme.bodySmall,
+                ),
                 onPressed: () => _showDay(null, none),
                 child: Text('$count without a date'),
               ),
@@ -485,22 +488,25 @@ class _GridCalendarState extends State<GridCalendar> {
     return Container(
       constraints: BoxConstraints(minWidth: size, minHeight: size),
       padding: const EdgeInsets.symmetric(horizontal: 6),
-      alignment: Alignment.center,
       decoration: today
           ? BoxDecoration(
               color: Dt.brandGold,
               borderRadius: BorderRadius.circular(size),
             )
           : null,
-      child: Text(
-        '${d.day}',
-        style: Theme.of(context).textTheme.labelLarge?.copyWith(
-          fontWeight: today ? FontWeight.w800 : FontWeight.w600,
-          color: today
-              ? const Color(0xFF1B1B1D)
-              : d.month == _month.month
-              ? c.text
-              : c.textMuted.withValues(alpha: .6),
+      // As wide as the number, not as the day.
+      child: Center(
+        widthFactor: 1,
+        child: Text(
+          '${d.day}',
+          style: Theme.of(context).textTheme.labelLarge?.copyWith(
+            fontWeight: today ? FontWeight.w800 : FontWeight.w600,
+            color: today
+                ? const Color(0xFF1B1B1D)
+                : d.month == _month.month
+                ? c.text
+                : c.textMuted.withValues(alpha: .6),
+          ),
         ),
       ),
     );
