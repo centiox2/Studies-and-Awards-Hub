@@ -260,9 +260,45 @@ class _GridSheetState extends State<GridSheet> {
     return _sums[(sum, f, rows)] ??= gridSummary(sum, f, rows, widget.words);
   }
 
+  /// The page is this wide, as last laid out.
+  double _room = 0;
+
+  /// The columns (past the name) the rows were last made with, and what
+  /// tells them that others came in sight.
+  (int, int) _seen = (0, -1);
+  final _seenChanged = _Bell();
+
+  /// Made a little before they come in sight.
+  static const _ahead = 400.0;
+
+  /// The columns past the name that are in sight sideways: the rows only
+  /// make these. Tables have up to thirty, and the page has room for ten.
+  (int, int) _inSight() {
+    final x = _across.hasClients ? math.max(0.0, _across.position.pixels) : 0.0;
+    var first = -1, last = -1;
+    var left = _pinnedWidth;
+    for (final (i, f) in widget.columns.skip(1).indexed) {
+      final right = left + (_widths[f.id] ?? 0);
+      if (right >= x + _pinnedWidth - _ahead && left <= x + _room + _ahead) {
+        if (first < 0) first = i;
+        last = i;
+      }
+      left = right;
+    }
+    return (math.max(first, 0), last);
+  }
+
+  void _lookAcross() {
+    final now = _inSight();
+    if (now == _seen) return;
+    _seen = now;
+    _seenChanged.ring();
+  }
+
   @override
   void initState() {
     super.initState();
+    _across.addListener(_lookAcross);
     _textFocus.addListener(() {
       // Left by a click elsewhere: saved.
       if (!_textFocus.hasFocus && _typing != null && !gridAway) _finish();
@@ -1366,6 +1402,7 @@ class _GridSheetState extends State<GridSheet> {
     _text.dispose();
     _textFocus.dispose();
     _keys.dispose();
+    _seenChanged.dispose();
     _across.dispose();
     _down.dispose();
     super.dispose();
@@ -1525,6 +1562,12 @@ class _GridSheetState extends State<GridSheet> {
     _widths = widths;
     _pinnedWidth = pinnedWidth;
     _numbers = numbers;
+    _room = room;
+    _seen = _inSight();
+    // A narrower sheet may have moved back by itself.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _lookAcross();
+    });
     final before = _pickedNow(_range), was = _range;
     _layOut();
     final items = _items;
@@ -1942,27 +1985,48 @@ class _GridSheetState extends State<GridSheet> {
             y <= range.bottom &&
             range.left == 0 &&
             range.right == 0;
+        // Kept: a column coming in sight leaves the others as they are.
+        final made = List<Widget?>.filled(rest.length, null);
+        Widget at(int i) => made[i] ??= cell(
+          rest[i],
+          r,
+          GridCell(
+            field: rest[i],
+            value: r[rest[i]],
+            words: widget.words,
+            lines: lines,
+          ),
+          colour: colour(rest[i]),
+          over: over,
+        );
+        // The picked cell is always there: it may be being typed in.
+        final kept = _at?.$1 == r.rec ? (columnOf[_at!.$2] ?? 0) - 1 : -1;
         return Stack(
           children: [
-            Row(
-              children: [
-                SizedBox(width: pinnedWidth),
-                for (final f in rest)
-                  cell(
-                    f,
-                    r,
-                    GridCell(
-                      field: f,
-                      value: r[f],
-                      words: widget.words,
-                      lines: lines,
-                    ),
-                    colour: colour(f),
-                    over: over,
-                  ),
-                if (plus > 0)
-                  Container(width: plus, foregroundDecoration: under),
-              ],
+            ListenableBuilder(
+              listenable: _seenChanged,
+              builder: (context, _) {
+                final (first, last) = _inSight();
+                final cells = <Widget>[];
+                var space = pinnedWidth;
+                for (final (i, f) in rest.indexed) {
+                  if (i >= first && i <= last || i == kept) {
+                    if (space > 0) cells.add(SizedBox(width: space));
+                    cells.add(at(i));
+                    space = 0;
+                  } else {
+                    space += widthOf(f);
+                  }
+                }
+                return Row(
+                  children: [
+                    ...cells,
+                    SizedBox(width: space),
+                    if (plus > 0)
+                      Container(width: plus, foregroundDecoration: under),
+                  ],
+                );
+              },
             ),
             _pinned(
               SizedBox(
@@ -2471,6 +2535,10 @@ class _GridSheetState extends State<GridSheet> {
       ),
     );
   }
+}
+
+class _Bell extends ChangeNotifier {
+  void ring() => notifyListeners();
 }
 
 /// A record's row: shaded under the pointer, the name that stays in place
