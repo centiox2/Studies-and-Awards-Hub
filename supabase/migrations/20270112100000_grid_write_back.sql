@@ -31,11 +31,13 @@ create index if not exists airtable_calls_month_idx on private.airtable_calls (m
 alter table private.airtable_calls enable row level security;
 revoke all on private.airtable_calls from public, anon, authenticated;
 
+-- Counted by their numbers, not their lines: a refusal takes its line back,
+-- though Airtable was asked.
 create or replace function private.airtable_calls_this_month()
 returns integer language sql stable security definer set search_path = '' as $$
   select coalesce((select calls from private.airtable_usage
     where month = date_trunc('month', now() at time zone 'Africa/Nairobi')::date), 0)
-    + (select count(*)::int from private.airtable_calls
+    + (select coalesce(max(id) - min(id) + 1, 0)::int from private.airtable_calls
         where month = date_trunc('month', now() at time zone 'Africa/Nairobi')::date);
 $$;
 
@@ -67,12 +69,15 @@ begin
     return jsonb_build_object('status', v_resp.status,
       'body', case when coalesce(v_resp.content, '') <> '' then v_resp.content::jsonb end);
   exception when others then
-    raise exception 'airtable_unreachable' using errcode = 'P0001';
+    -- No answer to a change: it may have been made all the same.
+    raise exception '%', case p_method when 'GET' then 'airtable_unreachable'
+      else 'airtable_unsure' end using errcode = 'P0001';
   end;
 end $$;
 
 -- What a refusal means, as an error the app explains.
-create or replace function private.grid_call_check(p_resp jsonb)
+drop function if exists private.grid_call_check(jsonb);
+create or replace function private.grid_call_check(p_resp jsonb, p_wrote boolean default false)
 returns void language plpgsql immutable set search_path = '' as $$
 declare st int := (p_resp->>'status')::int;
 begin
@@ -82,6 +87,7 @@ begin
       when st = 404 then 'unknown_record'
       when st = 422 then 'airtable_bad_value'
       when st = 429 then 'airtable_limit'
+      when p_wrote then 'airtable_unsure'
       else 'airtable_unreachable' end using errcode = 'P0001';
 end $$;
 
@@ -116,17 +122,18 @@ returns jsonb language sql stable set search_path = '' as $$
         '[]'::jsonb))
       else '{}'::jsonb end end
   -- What Airtable works out itself, or keeps in a way the app doesn't.
-  || case when p_field->>'type' in ('singleLineText', 'multilineText', 'richText',
+  || jsonb_build_object('locked', p_field->>'type' not in ('singleLineText', 'multilineText', 'richText',
        'number', 'currency', 'date', 'dateTime', 'checkbox', 'singleSelect',
        'multipleSelects', 'email', 'phoneNumber', 'url', 'multipleRecordLinks',
-       'multipleAttachments') then '{}'::jsonb else '{"locked": true}' end;
+       'multipleAttachments'));
 $$;
 
--- Whether cells of [f] can only be changed in Airtable.
+-- Whether cells of [f] can only be changed in Airtable. Columns read before
+-- this was noted don't say: not until they're read again.
 create or replace function private.grid_locked(f private.grid_fields)
 returns boolean language sql immutable set search_path = '' as $$
   select f.airtable_id is null or f.type in ('files', 'people')
-      or coalesce(f.options->'locked' = 'true', false);
+      or coalesce(f.options->'locked' <> 'false', true);
 $$;
 
 -- [p], a cell of column [f], as Airtable takes it.
@@ -269,6 +276,23 @@ end $$;
 
 -- ---- 4. Changing and adding ------------------------------------------------
 
+-- grid_clean, but the links a cell has already ([p_had]) aren't questioned:
+-- one may lead to a record that was added in Airtable since the last copy.
+create or replace function private.grid_clean_beside(
+  f private.grid_fields, p jsonb, p_had jsonb)
+returns jsonb language plpgsql stable security definer set search_path = '' as $$
+begin
+  if f.type <> 'links' or jsonb_typeof(p) is distinct from 'array' then
+    return private.grid_clean(f, p);
+  end if;
+  perform private.grid_clean(f, (
+    select coalesce(jsonb_agg(e), '[]') from jsonb_array_elements(p) e
+     where not coalesce(p_had, '[]') @> jsonb_build_array(e)));
+  return (select jsonb_agg(e order by n)
+    from (select e, min(n) n from jsonb_array_elements(p) with ordinality x(e, n)
+           group by e) y);
+end $$;
+
 -- Column [p_key] of [p_table], for someone who wants to change it to [p].
 create or replace function private.grid_airtable_field(
   p_user bigint, p_level int, p_table bigint, p_key text)
@@ -310,28 +334,32 @@ declare
   v_conflicts jsonb := '{}';
 begin
   perform pg_advisory_xact_lock(hashtextextended('grid_send:' || p_rec, 0));
-  if not exists (select 1 from private.grid_rows
-                  where table_id = p_table and rec = p_rec and deleted_at is null) then
+  select * into r from private.grid_rows
+   where table_id = p_table and rec = p_rec and deleted_at is null;
+  if r.id is null then
     raise exception 'unknown_record' using errcode = '22023';
   end if;
   -- What can't be is refused before Airtable is asked.
   for k, c in select * from jsonb_each(p_changes) loop
-    perform private.grid_clean(private.grid_airtable_field(p_user, p_level, p_table, k), c->'to');
+    perform private.grid_clean_beside(
+      private.grid_airtable_field(p_user, p_level, p_table, k), c->'to', r.cells->k);
   end loop;
   perform private.grid_call_may();
   select a.base_id || '/' || t.airtable_id || '/' || p_rec into v_path
     from private.airtable_config a, private.grid_tables t where a.id = 1 and t.id = p_table;
   v_resp := private.grid_call('GET', v_path || '?returnFieldsByFieldId=true');
-  -- Airtable says this too of a record that was deleted.
+  -- Airtable says this of a record that was deleted, and of a table the
+  -- token may no longer read.
   if v_resp->>'status' = '403' then
-    raise exception 'unknown_record' using errcode = '22023';
+    raise exception 'airtable_gone' using errcode = '22023';
   end if;
   perform private.grid_call_check(v_resp);
   v_raw := coalesce(v_resp#>'{body,fields}', '{}');
   for k, c in select * from jsonb_each(p_changes) loop
     f := private.grid_airtable_field(p_user, p_level, p_table, k);
-    v_to := private.grid_clean(f, c->'to');
     v_now := private.grid_from_airtable(f, v_raw->f.airtable_id);
+    v_to := private.grid_clean_beside(f, c->'to',
+      coalesce(r.cells->k, '[]') || case f.type when 'links' then coalesce(v_now, '[]') else '[]' end);
     if private.grid_same(f, v_raw->f.airtable_id, v_now) is not true then
       raise exception 'airtable_columns' using errcode = 'P0001';
     end if;
@@ -346,7 +374,7 @@ begin
   if v_fields <> '{}' then
     v_resp := private.grid_call('PATCH', v_path,
       jsonb_build_object('fields', v_fields, 'returnFieldsByFieldId', true));
-    perform private.grid_call_check(v_resp);
+    perform private.grid_call_check(v_resp, true);
     v_raw := coalesce(v_resp#>'{body,fields}', '{}');
   end if;
   perform 1 from private.grid_tables where id = p_table for share;
@@ -382,7 +410,7 @@ begin
            jsonb_build_object('fields', v_fields, 'returnFieldsByFieldId', true))
     into v_resp
     from private.airtable_config a, private.grid_tables t where a.id = 1 and t.id = p_table;
-  perform private.grid_call_check(v_resp);
+  perform private.grid_call_check(v_resp, true);
   perform 1 from private.grid_tables where id = p_table for share;
   r := private.grid_take(p_table, v_resp#>>'{body,id}',
          coalesce(v_resp#>'{body,fields}', '{}'),
@@ -535,6 +563,20 @@ end $$;
 
 -- ---- 5. What changed in Airtable -------------------------------------------
 
+-- A view without what it asks of columns [p_level] may not see: the words
+-- it looks for there are as secret as the cells.
+create or replace function private.grid_view_visible(p_table bigint, p_config jsonb, p_level int)
+returns jsonb language sql stable security definer set search_path = '' as $$
+  select case when p_level = 3 or jsonb_typeof(p_config->'filters') is distinct from 'array'
+    then p_config
+    else p_config || jsonb_build_object('filters', coalesce((
+      select jsonb_agg(x order by n)
+        from jsonb_array_elements(p_config->'filters') with ordinality e(x, n)
+       where not exists (select 1 from private.grid_fields f
+                          where f.table_id = p_table and f.sensitive
+                            and f.id::text = x->>'field')), '[]'::jsonb)) end;
+$$;
+
 -- As before, and notes that someone looks at the table.
 create or replace function public.grid_read(
   p_token text, p_table bigint, p_since bigint default null, p_stamp text default null)
@@ -546,15 +588,16 @@ declare
   v_stamp text;
   v_since bigint;
 begin
+  -- Waits for a change being saved, so its version isn't skipped.
+  select * into g from private.grid_versions where table_id = p_table for share;
   -- Airtable's changes are read while someone looks (grid_changes_next).
+  -- After the version, as a copy takes them.
   update private.grid_imports i set seen_at = now()
     from (select x.table_id from private.grid_imports x
            where x.table_id = p_table
              and (x.seen_at is null or x.seen_at < now() - interval '30 seconds')
              for update skip locked) y
    where i.table_id = y.table_id;
-  -- Waits for a change being saved, so its version isn't skipped.
-  select * into g from private.grid_versions where table_id = p_table for share;
   v_stamp := coalesce(g.schema_version, 0) || ':' || v_level;
   v_since := case when p_stamp = v_stamp and p_since <= g.version then p_since end;
   return jsonb_build_object(
@@ -570,7 +613,8 @@ begin
          and (v_level = 3 or not f.sensitive)), '[]'::jsonb),
     'views', coalesce((
       select jsonb_agg(jsonb_build_object('id', w.id, 'name', w.name,
-          'shared', w.user_id is null, 'config', w.config)
+          'shared', w.user_id is null,
+          'config', private.grid_view_visible(p_table, w.config, v_level))
           order by w.user_id is not null, w.position, lower(w.name), w.id)
         from private.grid_views w
        where w.table_id = p_table and (w.user_id is null or w.user_id = me)), '[]'::jsonb),
@@ -599,11 +643,13 @@ declare
   v_resp jsonb;
   v_got jsonb := '[]';
   v_start timestamptz;
+  v_schema timestamptz;
   v_n int := 0;
 begin
   if v_used >= coalesce((v_budget->>'stop_changes')::int, 85000)
      -- A copy that was asked for goes first; two don't go on at once.
-     or exists (select 1 from private.grid_imports where wanted_at is not null)
+     or exists (select 1 from private.grid_imports i join private.grid_tables g on g.id = i.table_id
+                 where i.wanted_at is not null and g.source = 'airtable' and g.archived_at is null)
      or not pg_try_advisory_xact_lock(hashtext('grid_import')) then
     return 0;
   end if;
@@ -640,10 +686,11 @@ begin
     v_got := v_got || jsonb_build_object('table', t.id, 'at', v_start,
                                          'records', v_resp#>'{body,records}');
   end loop;
-  -- An option or a column that's new in Airtable: read those first.
-  if coalesce((select schema_at from private.grid_import_state where id = 1), '-infinity')
-       < now() - interval '10 minutes'
-     and exists (
+  -- An option or a column that's new in Airtable: read those first. One
+  -- that was only renamed doesn't show: they're read each hour too.
+  v_schema := coalesce((select schema_at from private.grid_import_state where id = 1), '-infinity');
+  if v_got <> '[]' and v_schema < now() - interval '1 hour'
+     or v_schema < now() - interval '10 minutes' and exists (
        select 1 from jsonb_array_elements(v_got) g, jsonb_array_elements(g->'records') e,
               jsonb_each(e->'fields') c(k, v)
          left join private.grid_fields f on f.airtable_id = c.k and f.deleted_at is null
@@ -671,7 +718,13 @@ begin
       perform private.grid_take(t.id, x.rec, x.raw, x.created);
       v_n := v_n + 1;
     end loop;
-    update private.grid_imports set changes_from = t.at where table_id = t.id;
+    -- A cell that couldn't be read is read again next time.
+    update private.grid_imports set changes_from = t.at where table_id = t.id
+       and not exists (
+         select 1 from jsonb_array_elements(t.records) e, jsonb_each(e->'fields') c(k, v)
+           left join private.grid_fields f on f.airtable_id = c.k and f.deleted_at is null
+          where f.id is null
+             or private.grid_same(f, c.v, private.grid_from_airtable(f, c.v)) is not true);
   end loop;
   return v_n;
 end $$;
@@ -814,7 +867,8 @@ begin
              from pg_proc p join pg_namespace n on n.oid = p.pronamespace
             where n.nspname = 'private' and p.proname in ('grid_call', 'grid_call_check',
                     'grid_call_may', 'grid_options_of', 'grid_locked', 'grid_to_airtable',
-                    'grid_link_back', 'grid_take', 'grid_airtable_field', 'grid_save_airtable',
+                    'grid_link_back', 'grid_take', 'grid_clean_beside', 'grid_view_visible',
+                    'grid_airtable_field', 'grid_save_airtable',
                     'grid_add_airtable', 'grid_changes_next', 'grid_apply_staged',
                     'airtable_calls_this_month')
                or n.nspname = 'public' and p.proname in ('grid_save', 'grid_add', 'grid_read')

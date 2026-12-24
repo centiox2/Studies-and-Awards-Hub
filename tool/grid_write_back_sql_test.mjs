@@ -32,7 +32,7 @@ create table private.meta(body jsonb);
 create table private.air(tbl text, id text, fields jsonb, at timestamptz default clock_timestamp(),
   n int generated always as identity, primary key (tbl, id));
 create table private.said(n serial, method text, path text, body jsonb);
-create table private.trouble(status int);
+create table private.trouble(status int, method text);
 create table vault.decrypted_secrets(name text, decrypted_secret text);
 create table private.drive_account(id boolean primary key default true, secret_id uuid);
 create function net.http_post(url text, headers jsonb, body jsonb, timeout_milliseconds int) returns bigint
@@ -45,7 +45,7 @@ declare
   v_out jsonb;
 begin
   insert into private.said(method, path, body) values (p_method, p_path, p_body);
-  if exists (select 1 from private.trouble) then
+  if exists (select 1 from private.trouble where coalesce(method, p_method) = p_method) then
     return jsonb_build_object('status', (select status from private.trouble limit 1));
   end if;
   if p_path like 'meta/%' then
@@ -223,12 +223,47 @@ assert.equal(await scalar("select count(*)::int from private.air where tbl = 'tb
 
 // ---- Refusals and trouble: said, and nothing changes here
 const before = await cells(a, 2);
-for (const [status, code] of [[429, "airtable_limit"], [500, "airtable_unreachable"], [401, "airtable_write_denied"], [403, "unknown_record"]]) {
+for (const [status, code] of [[429, "airtable_limit"], [500, "airtable_unreachable"], [401, "airtable_write_denied"], [403, "airtable_gone"]]) {
   await db.query("insert into private.trouble values ($1)", [status]);
   await fails(put("t1", 2, "fName", "No"), code);
   await db.exec("delete from private.trouble");
 }
+// A change that got no proper answer may have been made: that's said.
+await db.exec("insert into private.trouble values (500, 'PATCH'), (500, 'POST')");
+await fails(put("t1", 2, "fName", "No"), "airtable_unsure");
+await fails(call("grid_add", "t1", a, rec(96), {}), "airtable_unsure");
+await db.exec("delete from private.trouble");
 assert.deepEqual(await cells(a, 2), before);
+// Refused ones were asked too, and count: their lines were taken back.
+const counted = await scalar("select private.airtable_calls_this_month()");
+for (let i = 0; i < 3; i++) {
+  await fails(db.query("select private.grid_call('PATCH', 'appX/tblA/x', '{}'), 1 / 0"), "division");
+}
+await put("t1", 2, "fPaid", true);
+assert.ok(await scalar("select private.airtable_calls_this_month()") >= counted + 4);
+await said();
+// Columns read before the app knew which are Airtable's own: not yet.
+await db.query("update private.grid_fields set options = options - 'locked' where airtable_id in ('fWho', 'fName')");
+await fails(put("t1", 2, "fWho", null, "x"), "airtable_only");
+await fails(put("t1", 2, "fName", "x"), "airtable_only");
+await scalar("select private.grid_import_schema(array['tblA', 'tblB'])");
+await fails(put("t1", 2, "fWho", null, "x"), "airtable_only");
+// A link to a record that isn't here yet stays while another is added.
+await airPut("tblA", 2, { fSchool: ["recNOTHEREYET0001"] });
+await db.query("update private.grid_rows set cells = cells || $2 where table_id = $1 and rec = $3",
+  [a, JSON.stringify({ [F.fSchool]: ["recNOTHEREYET0001"] }), rec(2)]);
+await put("t1", 2, "fSchool", ["recNOTHEREYET0001", rec(11)]);
+assert.deepEqual((await air("tblA", 2)).fSchool, ["recNOTHEREYET0001", rec(11)]);
+await fails(put("t1", 2, "fSchool", ["recNOTHEREYET0001", "recNOTHEREYET0002"]), "unknown_record");
+await put("t1", 2, "fSchool", null);
+// A view's filter on a hidden column isn't told.
+await db.query("insert into private.grid_views(table_id, name, config) values ($1, 'By account', $2)", [a, JSON.stringify(
+  { filters: [{ field: +F.fSecret, op: "equals", value: "ACC-7" }, { field: +F.fName, op: "contains", value: "a" }] })]);
+await db.query("update private.grid_fields set sensitive = true where airtable_id = 'fSecret'");
+assert.ok(!JSON.stringify((await call("grid_read", "t2", a)).views).includes("ACC-7"));
+assert.equal((await call("grid_read", "t2", a)).views[0].config.filters.length, 1);
+assert.ok(JSON.stringify((await call("grid_read", "t1", a)).views).includes("ACC-7"));
+await db.exec("delete from private.grid_views");
 await db.exec(`update private.limits set b = b || '{"students_manual": 1}'`);
 await fails(put("t1", 2, "fName", "No"), "airtable_budget");
 await db.exec(`update private.limits set b = b || '{"students_manual": 1000}'`);
@@ -268,6 +303,13 @@ assert.ok(after > v);
 await again();
 await look();
 assert.equal(await scalar("select version from private.grid_versions where table_id = $1", [a]), after); // Nothing new: nothing sent.
+// A cell that can't be read yet is asked for again, not passed over.
+await again();
+const from = () => scalar("select changes_from from private.grid_imports where table_id = $1", [a]);
+const was = await from();
+await airPut("tblA", 3, { fStatus: "Brand new" });
+await look();
+assert.deepEqual(await from(), was);
 // A new option comes with its column.
 await db.query("update private.meta set body = $1", [meta("New", "On hold", "Brand new")]);
 await db.exec("update private.grid_import_state set schema_at = now() - interval '1 hour'");
@@ -275,6 +317,21 @@ await again();
 await airPut("tblA", 3, { fPaid: true });
 await look();
 assert.equal((await cells(a, 3))[F.fStatus], "selBrandnew");
+assert.notDeepEqual(await from(), was);
+// One only renamed: within the hour.
+await db.query("update private.meta set body = $1", [meta("New", "Paused", "Brand new")]);
+await db.exec("update private.grid_import_state set schema_at = now() - interval '2 hours'");
+await again();
+await look();
+assert.match(JSON.stringify(await scalar("select options from private.grid_fields where airtable_id = 'fStatus'")), /Paused/);
+// One that was archived while a copy was wanted holds nobody up.
+await db.query("update private.grid_imports set wanted_at = now() where table_id = $1", [b]);
+await db.query("update private.grid_tables set archived_at = now() where id = $1", [b]);
+await again();
+await airPut("tblA", 3, { fSum: 5 });
+assert.ok(await look() > 0);
+await db.query("update private.grid_tables set archived_at = null where id = $1", [b]);
+await db.exec("update private.grid_imports set wanted_at = null");
 // A copy that's wanted goes first; a busy Airtable is tried again later.
 await db.query("update private.grid_imports set wanted_at = now() where table_id = $1", [a]);
 await again();
