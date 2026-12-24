@@ -511,7 +511,7 @@ Work that isn't UI: online calls, sync, notifications, logs, exports.
 | [update_installer_stub.dart](../lib/services/update_installer_stub.dart) | Browsers always have the latest version: nothing to install. | platformUpdateInstaller() |
 | [update_package.dart](../lib/services/update_package.dart) | What a release offers this device, and the rules for running it: its address, size and SHA-256. | versionIn(), isNewer(), releaseDownload(), UpdatePackage, isUpdateAddress(), installerArguments() |
 | [uploads.dart](../lib/services/uploads.dart) | Files, and changes to tables, on their way online. They aren't kept on the device until the connection is found to be gone, so restarting to update waits for them. | Uploads |
-| [windows_ocr.dart](../lib/services/windows_ocr.dart) | Thrown when Windows can't read the photo; [message] is for the user. | WindowsOcrException, WindowsOcrResult, readTextOnWindows(), readTextsOnWindows() |
+| [windows_ocr.dart](../lib/services/windows_ocr.dart) | Thrown when Windows can't read the photo; [message] is for the user. | WindowsOcrException, windowsPowerShell(), WindowsOcrResult, readTextOnWindows(), readTextsOnWindows() |
 
 ### `lib/services/cloud/`
 
@@ -666,7 +666,7 @@ first (`p_token`) and checks access with `private.` helpers.
 | `drive_visa_apply` | [20270101090000_visa_tasks.sql](../supabase/migrations/20270101090000_visa_tasks.sql) |  |  |
 | `drive_visa_due` | [20270101090000_visa_tasks.sql](../supabase/migrations/20270101090000_visa_tasks.sql) |  |  |
 | `drive_visa_task` | [20270101090000_visa_tasks.sql](../supabase/migrations/20270101090000_visa_tasks.sql) |  |  |
-| `drive_who` | [20270102100000_security_sweep.sql](../supabase/migrations/20270102100000_security_sweep.sql) |  |  |
+| `drive_who` | [20270113090100_drive_who_may_link.sql](../supabase/migrations/20270113090100_drive_who_may_link.sql) |  |  |
 | `error_clear` | [20261118073655_error_clear_filter.sql](../supabase/migrations/20261118073655_error_clear_filter.sql) |  | [account_services.dart](../lib/services/account_services.dart) |
 | `error_list` | [20261112090000_sessions_audit_errors.sql](../supabase/migrations/20261112090000_sessions_audit_errors.sql) |  | [account_services.dart](../lib/services/account_services.dart) |
 | `favourite_set` | [20270107100000_favourites.sql](../supabase/migrations/20270107100000_favourites.sql) |  | [favourites_service.dart](../lib/services/favourites_service.dart) |
@@ -742,7 +742,7 @@ first (`p_token`) and checks access with `private.` helpers.
 | `report_remind` | [20261215090000_daily_reports_rules.sql](../supabase/migrations/20261215090000_daily_reports_rules.sql) |  | [daily_reports_service.dart](../lib/services/daily_reports_service.dart) |
 | `report_reorder` | [20261219090000_tasks_checklists_waiting.sql](../supabase/migrations/20261219090000_tasks_checklists_waiting.sql) |  | [daily_reports_service.dart](../lib/services/daily_reports_service.dart) |
 | `report_review` | [20261117090000_returned_not_counted.sql](../supabase/migrations/20261117090000_returned_not_counted.sql) | [20261231100000_review_note_mentions.sql](../supabase/migrations/20261231100000_review_note_mentions.sql) | [daily_reports_service.dart](../lib/services/daily_reports_service.dart), [todo_model.dart](../lib/services/todo_model.dart) |
-| `report_save` | [20261223090000_daily_reports_roles.sql](../supabase/migrations/20261223090000_daily_reports_roles.sql) | [20261226090000_daily_reports_fixes.sql](../supabase/migrations/20261226090000_daily_reports_fixes.sql), [20261228090000_task_countries.sql](../supabase/migrations/20261228090000_task_countries.sql), [20261230090000_tasks_reviewers_takeback.sql](../supabase/migrations/20261230090000_tasks_reviewers_takeback.sql), [20261231090000_report_save_helpers_alias.sql](../supabase/migrations/20261231090000_report_save_helpers_alias.sql), [20261231120000_task_payments_and_step_links.sql](../supabase/migrations/20261231120000_task_payments_and_step_links.sql), [20270101090000_visa_tasks.sql](../supabase/migrations/20270101090000_visa_tasks.sql) | [daily_reports_service.dart](../lib/services/daily_reports_service.dart) |
+| `report_save` | [20261223090000_daily_reports_roles.sql](../supabase/migrations/20261223090000_daily_reports_roles.sql) | [20261226090000_daily_reports_fixes.sql](../supabase/migrations/20261226090000_daily_reports_fixes.sql), [20261228090000_task_countries.sql](../supabase/migrations/20261228090000_task_countries.sql), [20261230090000_tasks_reviewers_takeback.sql](../supabase/migrations/20261230090000_tasks_reviewers_takeback.sql), [20261231090000_report_save_helpers_alias.sql](../supabase/migrations/20261231090000_report_save_helpers_alias.sql), [20261231120000_task_payments_and_step_links.sql](../supabase/migrations/20261231120000_task_payments_and_step_links.sql), [20270101090000_visa_tasks.sql](../supabase/migrations/20270101090000_visa_tasks.sql), [20270113090200_task_students_kept.sql](../supabase/migrations/20270113090200_task_students_kept.sql) | [daily_reports_service.dart](../lib/services/daily_reports_service.dart) |
 | `report_snooze` | [20261219090000_tasks_checklists_waiting.sql](../supabase/migrations/20261219090000_tasks_checklists_waiting.sql) | [20261226090000_daily_reports_fixes.sql](../supabase/migrations/20261226090000_daily_reports_fixes.sql) | [daily_reports_service.dart](../lib/services/daily_reports_service.dart), [edit_queue.dart](../lib/services/edit_queue.dart) |
 | `report_start` | [20261115090000_daily_tasks.sql](../supabase/migrations/20261115090000_daily_tasks.sql) | [20261226090000_daily_reports_fixes.sql](../supabase/migrations/20261226090000_daily_reports_fixes.sql) | [daily_reports_service.dart](../lib/services/daily_reports_service.dart) |
 | `report_summary` | [20261215090000_daily_reports_rules.sql](../supabase/migrations/20261215090000_daily_reports_rules.sql) |  | [daily_reports_service.dart](../lib/services/daily_reports_service.dart) |
@@ -955,7 +955,7 @@ first (`p_token`) and checks access with `private.` helpers.
 | `report_json` | [20261231110000_staff_transactions_links.sql](../supabase/migrations/20261231110000_staff_transactions_links.sql) |  |
 | `report_scope` | [20261109120000_daily_reports.sql](../supabase/migrations/20261109120000_daily_reports.sql) |  |
 | `require_action` | [20270106090000_action_rights.sql](../supabase/migrations/20270106090000_action_rights.sql) |  |
-| `risky_file_name` | [20270104090000_review_server_fixes.sql](../supabase/migrations/20270104090000_review_server_fixes.sql) |  |
+| `risky_file_name` | [20270113090000_file_types.sql](../supabase/migrations/20270113090000_file_types.sql) |  |
 | `role_json` | [20270106090000_action_rights.sql](../supabase/migrations/20270106090000_action_rights.sql) |  |
 | `safe_date` | [20261220090000_students_write_back.sql](../supabase/migrations/20261220090000_students_write_back.sql) |  |
 | `search_hit` | [20261112160000_search_ignores_punctuation.sql](../supabase/migrations/20261112160000_search_ignores_punctuation.sql) |  |
@@ -1218,6 +1218,9 @@ first (`p_token`) and checks access with `private.` helpers.
 - [20270111090000_grid_links_files.sql](../supabase/migrations/20270111090000_grid_links_files.sql): Links between tables, and files (docs/tables.md, T5). Links * Both tables of a link show it. Changing it in one changes the other with it (private.grid_link_back), when the app is in charge of both.
 - [20270112090000_grid_row_order.sql](../supabase/migrations/20270112090000_grid_row_order.sql): The records of a copied table in the order people see them in Airtable (docs/tables.md). Without a view, Airtable gives them in no particular order; so the order is read from the table's first grid view.
 - [20270112100000_grid_write_back.sql](../supabase/migrations/20270112100000_grid_write_back.sql): Tables Airtable is in charge of can be changed in the app too (docs/tables.md). Asked 2026-12-24: both stay in use. * A change goes to Airtable first, and only what Airtable then says is kept here.
+- [20270113090000_file_types.sql](../supabase/migrations/20270113090000_file_types.sql): More kinds of file that aren't documents, so aren't attached: the same list as the app's (lib/services/risky_files.dart) and the Drive function's (drive.ts). Files already there stay.
+- [20270113090100_drive_who_may_link.sql](../supabase/migrations/20270113090100_drive_who_may_link.sql): What the Drive function knows of the person also says whether they may link clients' folders, so it can say no before it makes one. An older function ignores it.
+- [20270113090200_task_students_kept.sql](../supabase/migrations/20270113090200_task_students_kept.sql): The students on a task given by someone else stay as that person set them when whoever does it saves it, as the app already shows them (locked). Kept rather than refused, so every app version still saves.
 
 ## Edge functions (`supabase/functions/`)
 
@@ -1225,8 +1228,8 @@ first (`p_token`) and checks access with `private.` helpers.
 | --- | --- | --- |
 | [daily-ai-summary](../supabase/functions/daily-ai-summary/index.ts) | Answers an admin's or manager's question about the business from figures only. The database already leaves out every list that names someone (and revenue for those who may not see it); | ask.ts, ask_test.ts, generate.ts, generate_test.ts, index.ts, report_template.ts, report_template_test.ts, summary.ts, summary_test.ts |
 | [google-drive](../supabase/functions/google-drive/index.ts) | google-drive: the office's Google Drive, for the app. An admin connects the office Google account once (Settings › Google Drive); Google's key stays in the database vault and never reaches the app. | drive.ts, drive_test.ts, index.ts |
-| [news-ai](../supabase/functions/news-ai/index.ts) | The News AI. Called by the database (twice a day, or an admin's "Research now") with the job token; never by the app. The token is checked against Vault by news_ai_claim. | check.ts, generate.ts, index.ts, openrouter.ts, openrouter_test.ts, research.ts, research_test.ts |
-| [news-collector](../supabase/functions/news-collector/index.ts) | The News Centre collector. Called by the database (pg_cron hourly, or an admin's "Collect now") with the job secret; never by the app. | classify.ts, collect.ts, collector_test.ts, feed.ts, index.ts, page.ts |
+| [news-ai](../supabase/functions/news-ai/index.ts) | The News AI. Called by the database (twice a day, or an admin's "Research now") with the job token; never by the app. The token is checked against Vault by news_ai_claim. | check.ts, generate.ts, index.ts, openrouter.ts, openrouter_test.ts, public_fetch.ts, research.ts, research_test.ts |
+| [news-collector](../supabase/functions/news-collector/index.ts) | The News Centre collector. Called by the database (pg_cron hourly, or an admin's "Collect now") with the job secret; never by the app. | classify.ts, collect.ts, collector_test.ts, feed.ts, index.ts, page.ts, public_fetch.ts |
 | [push-sender](../supabase/functions/push-sender/index.ts) | push-sender: woken by the database when a notification that pops up is added (private.push_wake). Takes what's waiting (push_claim) and sends it to the phones with Firebase Cloud Messaging. | index.ts, send.ts, send_test.ts |
 
 ## Tests
@@ -1331,7 +1334,7 @@ suites: `test/cloud_sync_test.dart` (a fake online database in memory,
 | [review_fixes_test.dart](../test/review_fixes_test.dart) | Fixes from the security and bug review. |
 | [round2_test.dart](../test/round2_test.dart) | Tests: figures count up; a figure with one number in it is read with its words; it counts with its commas and ends on the exact text |
 | [search_test.dart](../test/search_test.dart) | Search ignores punctuation, and quick search finds a client from any page and opens their card. |
-| [security_sweep_test.dart](../test/security_sweep_test.dart) | Tests: programs and scripts are never attached or opened; the server’s own refusals keep their words |
+| [security_sweep_test.dart](../test/security_sweep_test.dart) | Tests: programs and scripts are never attached or opened; PowerShell is started by its full path; the server’s own refusals keep their words |
 | [shell_review_fixes_test.dart](../test/shell_review_fixes_test.dart) | Tests: to-do page; keys typed in a text box are text, not page shortcuts; closing the pane keeps what was typed in it |
 | [staff_profiles_test.dart](../test/staff_profiles_test.dart) | Staff profiles (work basics, a photo, an activity summary) and the welcome checklist for new people. |
 | [staff_transactions_test.dart](../test/staff_transactions_test.dart) | Staff the admin allows see Revenue › All transactions (read only) and link transactions to tasks, from either side. |
@@ -1369,6 +1372,7 @@ suites: `test/cloud_sync_test.dart` (a fake online database in memory,
 | [ai_summary_sql_test.mjs](../tool/ai_summary_sql_test.mjs) | Run from the repository root: npx deno run --node-modules-dir=none --no-lock -A tool/ai_summary_sql_test.mjs |
 | [client_timeline_sql_test.mjs](../tool/client_timeline_sql_test.mjs) | Client timeline and document expiry on their own: the tables and |
 | [drive_links_sql_test.mjs](../tool/drive_links_sql_test.mjs) | Drive files linked to a task (nothing uploaded): the helpers they use |
+| [drive_task_rights_sql_test.mjs](../tool/drive_task_rights_sql_test.mjs) | What Drive knows of the person, and whose word the students on a task |
 | [favourites_sql_test.mjs](../tool/favourites_sql_test.mjs) | Favourites on their own: the accounts table and the token check are |
 | [grid_import_sql_test.mjs](../tool/grid_import_sql_test.mjs) | Copying Airtable's tables into the app's, with a stand-in for Airtable |
 | [grid_links_files_sql_test.mjs](../tool/grid_links_files_sql_test.mjs) | Links between tables (both ends change together, only where the app is |
