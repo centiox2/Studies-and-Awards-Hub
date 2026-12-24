@@ -128,9 +128,7 @@ class _AccessDialogState extends ConsumerState<_AccessDialog> {
     if (picked == null || !mounted) return;
     setState(() {
       for (final who in picked) {
-        _rules[who] = widget.table.fromAirtable || _onlyViews(_access!, who)
-            ? 1
-            : 2;
+        _rules[who] = _onlyViews(_access!, who) ? 1 : 2;
       }
     });
   }
@@ -282,8 +280,10 @@ class _AccessDialogState extends ConsumerState<_AccessDialog> {
               const SizedBox(height: 8),
               Text(
                 widget.table.fromAirtable
-                    ? 'Airtable is still in charge of this table, so for now '
-                          'records can’t be changed here by anyone.'
+                    ? 'Edit is adding and changing records, here and in '
+                          'Airtable. Manage also sees the fields kept from '
+                          'others and changes shared views. When more than '
+                          'one line fits someone, the most counts.'
                     : 'Edit is adding, changing and deleting records. Manage '
                           'is also changing fields, their options and shared '
                           'views. When more than one line fits someone, the '

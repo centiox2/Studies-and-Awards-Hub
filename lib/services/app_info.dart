@@ -43,6 +43,8 @@ abstract final class AppInfo {
       'Tables open the way they do in Airtable: its views are here, with their filter, groups, sorting, row height, colors and calendars. They are in the menu with the table’s views, and All records shows everything.',
       'Color the records by one of a table’s choice fields, with Color beside Sort. Groups can also run from last to first.',
       'Records come in the order they have in Airtable.',
+      'Tables can be changed here now. A change goes to Airtable straight away, and one made there shows here within minutes while the table is open. If someone changed the same cell in Airtable first, you choose which to keep. Deleting records, files, fields and options stay in Airtable for now.',
+      'Tables say what went wrong in plain words, such as a record that was deleted meanwhile.',
     ]),
     Release('3.30.0', 'December 2026', [
       'Tables: linked records show by name. Open a record to go to the ones it is linked to, or to link and unlink them. The record at the other end changes too.',

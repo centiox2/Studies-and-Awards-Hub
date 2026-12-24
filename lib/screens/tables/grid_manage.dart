@@ -340,8 +340,8 @@ class _FieldsDialogState extends ConsumerState<_FieldsDialog> {
                           ? 'Press a field to change it, and drag its handle '
                                 'to move it. This is the table’s own order: a '
                                 'view arranged another way stays as it is.'
-                          : 'Airtable is still in charge of this table, so its '
-                                'fields are changed there. Here you choose '
+                          : 'This table is in Airtable too, so its fields and '
+                                'options are changed there. Here you choose '
                                 'which ones only managers see.',
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: c.textMuted,

@@ -89,6 +89,7 @@ class GridField {
     required this.type,
     this.options = const {},
     this.sensitive = false,
+    this.locked = false,
   });
 
   final int id;
@@ -98,6 +99,10 @@ class GridField {
 
   /// Only sent to those who manage the table.
   final bool sensitive;
+
+  /// Its cells are changed in Airtable only: files, and what Airtable
+  /// fills in itself.
+  final bool locked;
 
   /// The cells' key.
   late final String key = '$id';
@@ -129,13 +134,19 @@ class GridField {
   /// A link column meant for one record at a time.
   bool get single => options['single'] == true;
 
-  factory GridField.fromJson(Map<String, Object?> j) => GridField(
-    id: (j['id'] as num).toInt(),
-    name: '${j['name'] ?? ''}',
-    type: GridType.fromCode(j['type']),
-    options: (j['options'] as Map? ?? const {}).cast<String, Object?>(),
-    sensitive: j['sensitive'] == true,
-  );
+  /// [airtable]: of a table Airtable is in charge of.
+  factory GridField.fromJson(Map<String, Object?> j, {bool airtable = false}) {
+    final type = GridType.fromCode(j['type']);
+    final options = (j['options'] as Map? ?? const {}).cast<String, Object?>();
+    return GridField(
+      id: (j['id'] as num).toInt(),
+      name: '${j['name'] ?? ''}',
+      type: type,
+      options: options,
+      sensitive: j['sensitive'] == true,
+      locked: airtable && (options['locked'] == true || type == GridType.files),
+    );
+  }
 }
 
 class GridRow {
@@ -219,7 +230,7 @@ class GridTable {
   final String name;
   final String group;
 
-  /// Airtable is still in charge: read-only here.
+  /// In Airtable too: what's changed here is changed there.
   final bool fromAirtable;
 
   /// What the person may do: 1 see, 2 edit, 3 manage.
@@ -277,8 +288,11 @@ class GridData {
   /// In the table's own order.
   final List<GridRow> rows;
 
-  /// Whether the person may change its records here.
-  bool get mayEdit => level >= 2 && !fromAirtable;
+  /// Whether the person may add and change its records.
+  bool get mayEdit => level >= 2;
+
+  /// Whether they may delete them, and put them back. Never in Airtable.
+  bool get mayDelete => level >= 2 && !fromAirtable;
 
   /// Whether they may change its columns and choices here. Of a table
   /// Airtable is in charge of, only who sees a column ([level] 3).
@@ -351,7 +365,10 @@ class GridData {
       stamp: '${j['stamp'] ?? ''}',
       level: (j['level'] as num?)?.toInt() ?? 1,
       fromAirtable: j['source'] == 'airtable',
-      fields: [for (final f in list('fields')) GridField.fromJson(f)],
+      fields: [
+        for (final f in list('fields'))
+          GridField.fromJson(f, airtable: j['source'] == 'airtable'),
+      ],
       views: [for (final v in list('views')) GridSavedView.fromJson(v)],
       rows: rows,
     );
@@ -1043,6 +1060,18 @@ class GridDataNotifier extends AsyncNotifier<GridData> {
     params: () => {'p_table': table, 'p_rec': rec, 'p_cells': cells},
   );
 
+  /// Adds a record to a table that's in Airtable too, which gives it its
+  /// id. Only while online: it can't wait on this device.
+  Future<String> addOnline(Map<String, Object?> cells) async {
+    final row = (await ref.read(gridServiceProvider).call('grid_add', {
+      'p_table': table,
+      'p_rec': gridNewRecord(),
+      'p_cells': cells,
+    }) as Map).cast<String, Object?>();
+    if (ref.mounted) took(row);
+    return '${row['rec']}';
+  }
+
   /// Deletes [rec], or puts it back. True: it waits on this device.
   Future<bool> delete(String rec, {required String label, bool on = true}) =>
       _send(
@@ -1077,8 +1106,23 @@ String describeGridError(Object e) => switch (e is CloudException
     : '') {
   'unknown_table' => 'This table isn’t open to you any more.',
   'not_allowed' => 'You can’t do that in this table.',
-  'table_read_only' =>
-    'Airtable is still in charge of this table: change it there.',
+  'table_read_only' => 'That can only be done in Airtable for this table.',
+  'airtable_only' => 'That field can only be changed in Airtable.',
+  'airtable_columns' =>
+    'This field was changed in Airtable a moment ago. Wait two minutes and '
+        'try again.',
+  'airtable_unreachable' =>
+    'Airtable didn’t answer, so nothing was saved. Try again in a moment.',
+  'airtable_limit' =>
+    'Airtable is busy, so nothing was saved. Try again in half a minute.',
+  'airtable_write_denied' || 'airtable_token_rejected' =>
+    'Airtable didn’t let the app change this. An admin can check the app’s '
+        'key in Settings.',
+  'airtable_bad_value' =>
+    'Airtable didn’t accept that, so nothing was saved. Refresh and try '
+        'again.',
+  'airtable_budget' =>
+    'This month’s Airtable calls are nearly used up. Change it in Airtable.',
   'unknown_record' => 'That record was deleted.',
   'unknown_column' => 'That column was changed. Refresh and try again.',
   'link_not_allowed' =>

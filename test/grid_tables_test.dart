@@ -9,6 +9,7 @@ import 'package:client_tracker/design/app_theme.dart';
 import 'package:client_tracker/screens/tables/grid_calendar.dart';
 import 'package:client_tracker/screens/tables/tables_screen.dart';
 import 'package:client_tracker/services/cloud/cloud_api.dart';
+import 'package:client_tracker/services/cloud/supabase_cloud_api.dart';
 import 'package:client_tracker/services/drive_service.dart';
 import 'package:client_tracker/services/edit_queue.dart';
 import 'package:client_tracker/services/grid_edits.dart';
@@ -416,7 +417,10 @@ class _Cloud {
       case 'grid_add':
         if (at >= 0) return rows[at];
         rows.add({
-          'rec': p['p_rec'],
+          // Airtable gives a record its own id.
+          'rec': app || p['p_table'] == 9
+              ? p['p_rec']
+              : 'recAIRTABLE${'$version'.padLeft(6, '0')}',
           'v': ++version,
           'pos': rows.length,
           'cells': p['p_cells'],
@@ -978,7 +982,7 @@ void main() {
     final cloud = _Cloud();
     await pump(tester, cloud);
     expect(countText(tester), '40 records');
-    expect(find.text('View only'), findsOneWidget);
+    expect(find.text('In Airtable too'), findsOneWidget);
 
     // From a heading: up, down, back to the table's order.
     String first() => tester
@@ -1013,7 +1017,7 @@ void main() {
     await tap(tester, 'grid-view-undo');
     expect(countText(tester), '40 records');
 
-    await tap(tester, 'grid-row-rec00000000000000');
+    await tap(tester, 'grid-open-rec00000000000000');
     expect(find.byKey(const ValueKey('grid-record-dialog')), findsOneWidget);
     expect(find.text('KSh 50,000'), findsWidgets);
     expect(find.text('passport.pdf'), findsWidgets);
@@ -1128,7 +1132,7 @@ void main() {
 
   testWidgets('the name stays put while the sheet moves sideways, and still '
       'opens the record', (tester) async {
-    await pump(tester, _Cloud(), size: const Size(1000, 800));
+    await pump(tester, _Cloud(level: 1), size: const Size(1000, 800));
     final name = find.text('Brian Otieno');
     final x = tester.getTopLeft(name).dx;
     await tester.drag(
@@ -1753,6 +1757,102 @@ void main() {
     expect(find.text('Put back what it was'), findsNothing);
   });
 
+  group('in Airtable too', () {
+    testWidgets('cells are changed and records added, with the id Airtable '
+        'gives; its own fields aren’t, and nothing is deleted', (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      final cloud = _Cloud();
+      final at = cloud.columns.indexWhere((f) => f['id'] == 15);
+      cloud.columns[at] = {
+        ...cloud.columns[at],
+        'options': {...?(cloud.columns[at]['options'] as Map?), 'locked': true},
+      };
+      await pump(tester, cloud);
+      expect(find.text('In Airtable too'), findsOneWidget);
+      final typing = find.byKey(const ValueKey('grid-cell-text'));
+      await tap(tester, 'grid-cell-${rec(0)}-11');
+      await tap(tester, 'grid-cell-${rec(0)}-11');
+      await tester.enterText(typing, 'Amina Changed');
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(cloud.cellsOf(0)['11'], 'Amina Changed');
+
+      // What Airtable fills in: said, and left alone.
+      await tap(tester, 'grid-cell-${rec(0)}-15');
+      await tap(tester, 'grid-cell-${rec(0)}-15');
+      expect(typing, findsNothing);
+      expect(
+        find.text('That field can only be changed in Airtable.'),
+        findsOneWidget,
+      );
+      await tester.sendKeyEvent(LogicalKeyboardKey.delete);
+      await tester.pumpAndSettle();
+      expect(cloud.cellsOf(0)['15'], isNotNull);
+
+      await tap(tester, 'grid-add');
+      expect(cloud.rows.length, 41);
+      expect('${cloud.rows.last['rec']}', startsWith('recAIRTABLE'));
+      expect(find.byKey(const ValueKey('grid-record-dialog')), findsOneWidget);
+      expect(find.byKey(const ValueKey('grid-edit-11')), findsOneWidget);
+      expect(find.byKey(const ValueKey('grid-edit-15')), findsNothing);
+      expect(find.byKey(const ValueKey('grid-record-delete')), findsNothing);
+      expect(countText(tester), '41 records');
+      await tester.tap(find.text('Close').last);
+      await tester.pumpAndSettle();
+      await tap(tester, 'grid-more');
+      expect(find.byKey(const ValueKey('grid-deleted')), findsNothing);
+      debugDefaultTargetPlatformOverride = null;
+    });
+
+    testWidgets('a record can’t be added without the internet, nor when '
+        'Airtable is busy; nothing opens', (tester) async {
+      final cloud = _Cloud()..only = true;
+      await pump(tester, cloud, size: const Size(390, 844));
+      for (final (error, words) in [
+        (TimeoutException('gone'), 'that needs the internet'),
+        (CloudException('airtable_limit'), 'Airtable is busy'),
+      ]) {
+        cloud.fail = error;
+        await tap(tester, 'grid-add');
+        expect(find.textContaining(words), findsOneWidget);
+        expect(find.byKey(const ValueKey('grid-record-dialog')), findsNothing);
+      }
+      cloud.fail = null;
+      expect(cloud.rows.length, 40);
+      expect(cloud.calls.where((c) => c.$1 == 'grid_add'), hasLength(2));
+    });
+
+    test('the online database’s refusals reach the person in words', () {
+      final other = describeGridError(CloudException('other'));
+      for (final code in [
+        'airtable_bad_value',
+        'airtable_budget',
+        'airtable_columns',
+        'airtable_limit',
+        'airtable_only',
+        'airtable_unreachable',
+        'airtable_write_denied',
+        'bad_choices',
+        'bad_value',
+        'first_column',
+        'link_not_allowed',
+        'table_read_only',
+        'too_long',
+        'too_many_columns',
+        'too_many_views',
+        'unknown_choice',
+        'unknown_column',
+        'unknown_file',
+        'unknown_record',
+        'unknown_table',
+        'unknown_view',
+      ]) {
+        expect(SupabaseCloudApi.codeOf(code), code);
+        expect(describeGridError(CloudException(code)), isNot(other));
+      }
+    });
+  });
+
   testWidgets('admins make a practice copy, and remove it', (tester) async {
     final cloud = _Cloud();
     await pump(tester, cloud);
@@ -1764,7 +1864,7 @@ void main() {
     await tap(tester, 'grid-more');
     await tap(tester, 'grid-practice-remove');
     await tap(tester, 'grid-practice-yes');
-    expect(find.text('View only'), findsOneWidget);
+    expect(find.text('In Airtable too'), findsOneWidget);
     expect(cloud.practice, isFalse);
   });
 
@@ -2559,7 +2659,7 @@ void main() {
     testWidgets('phones: a small month, and the picked day’s records', (
       tester,
     ) async {
-      final cloud = _Cloud()
+      final cloud = _Cloud(level: 1)
         ..only = true
         ..dated(2, day(15));
       await pump(tester, cloud, size: const Size(390, 844));

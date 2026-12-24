@@ -7,7 +7,8 @@ Password Manager (33 of 34). T3 (the Tables tab, view only) is in 3.26.0, and la
 like Airtable in 3.27.0. T4 (changing records) is in 3.28.0, in practice copies until
 a table moves over. T6 (fields, options and access) is in 3.29.0, ahead of T5 so
 staff can be given practice copies. T5 (files, links and the calendar) is in 3.30.0.
-Airtable's own views, row colours and row order are in 3.31.0.
+Airtable's own views, row colours and row order are in 3.31.0, and so is changing
+Airtable's tables in the app (asked 2026-12-24: all 33, both stay in use).
 
 ## What it has to hold
 
@@ -105,6 +106,25 @@ A view can show any table by one of its date columns (`calendar` in the view's
 settings). Search and filters stay; grouping, sorting and columns are the sheet's. A
 record takes the colour of its first single-choice column.
 
+## Changing a table that is in Airtable too
+
+Until a table is switched over it can be changed in both (`grid_write_back`):
+
+- **From the app:** `grid_save` reads the record from Airtable, refuses a cell that was
+  changed there meanwhile (both values are shown), sends the rest, and keeps what
+  Airtable answers. `grid_add` makes the record in Airtable, which gives it its id; so
+  adding needs the internet, while changes wait on the device as usual.
+- **From Airtable:** while someone has the table open, what changed is read about every
+  2 minutes (`grid_changes_next`; 10 when the month's calls run high). A record deleted
+  in Airtable is found by the nightly copy.
+- **Only in Airtable:** deleting records, files, fields and options, and fields Airtable
+  fills in itself or keeps by its own people (`locked` in the field's options). The app
+  has no way to ask Airtable to delete anything.
+- **Calls:** 2 for each change, 1 for a record, 1 for each open table every 2 minutes.
+  They are counted one line each in `airtable_calls`, so a person saving never waits for
+  a copy that holds the month's total.
+- A record sent while a copy is being read is left alone by that copy (`sent_at`).
+
 ## Views from Airtable
 
 A table opens on its first shared view until someone shows it another way on their
@@ -120,7 +140,7 @@ records there are always comes from the table itself.
 ## Moving a table over
 
 1. **Copy.** Columns, choices, records and files are copied. Airtable stays in
-   charge and the app's table is read-only, refreshed on the present schedule.
+   charge, and the table can be changed in both (above).
 2. **Compare.** Every night the two are compared record by record and cell by
    cell. Differences are listed for admins.
 3. **Try.** Staff practise on a separate test copy that never reaches Airtable

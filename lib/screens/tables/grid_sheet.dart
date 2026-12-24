@@ -66,7 +66,7 @@ class GridSheet extends StatefulWidget {
 
   /// Adds a record (in a group) and returns its id, or null when it was
   /// opened by itself.
-  final String? Function(GridGroup?)? onAdd;
+  final Future<String?> Function(GridGroup?)? onAdd;
 
   /// Adds a column: a + after the last heading.
   final VoidCallback? onAddField;
@@ -155,7 +155,10 @@ class _GridSheetState extends State<GridSheet> {
   Future<void> _change(GridRow r, GridField f, {String? typed}) async {
     final editing = widget.editing;
     if (editing == null) return;
-    if (gridTyped(f) && f.type != GridType.longText && !gridTouch) {
+    if (gridTyped(f) &&
+        gridCanEdit(f) &&
+        f.type != GridType.longText &&
+        !gridTouch) {
       _text.text = typed ?? gridEditText(f, r[f]);
       _text.selection = TextSelection(
         baseOffset: typed == null ? 0 : _text.text.length,
@@ -293,6 +296,7 @@ class _GridSheetState extends State<GridSheet> {
             typed.isEmpty ||
             typed.codeUnitAt(0) < 0x20 ||
             !gridTyped(field) ||
+            !gridCanEdit(field) ||
             field.type == GridType.longText) {
           return KeyEventResult.ignored;
         }
@@ -378,10 +382,10 @@ class _GridSheetState extends State<GridSheet> {
   }
 
   /// Adds a record and starts on its name.
-  void _addTo(GridGroup? group) {
-    final rec = widget.onAdd?.call(group);
-    if (rec == null) return;
-    if (group != null) _folded.remove(group.key);
+  Future<void> _addTo(GridGroup? group) async {
+    final rec = await widget.onAdd?.call(group);
+    if (rec == null || !mounted) return;
+    if (group != null) setState(() => _folded.remove(group.key));
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final row = _row(rec);
@@ -389,7 +393,9 @@ class _GridSheetState extends State<GridSheet> {
       final name = widget.columns.first;
       _pick(row, name);
       _reveal();
-      if (gridTyped(name) && !gridTouch) _change(row, name);
+      if (gridTyped(name) && gridCanEdit(name) && !gridTouch) {
+        _change(row, name);
+      }
     });
   }
 
@@ -518,7 +524,7 @@ class _GridSheetState extends State<GridSheet> {
           ),
           onSubmitted: (_) => _finish(stay: true),
         );
-      } else if (wide && editing != null && r[f] == null) {
+      } else if (wide && editing != null && gridCanEdit(f) && r[f] == null) {
         child = Icon(
           Icons.check_box_outline_blank,
           size: 17,

@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../design/app_theme.dart';
 import '../../services/cloud/cloud_api.dart' show CloudException;
 import '../../services/drive_service.dart';
+import '../../services/grid_edits.dart';
 import '../../services/grid_tables.dart';
 import '../../services/photo_text.dart' show photoDropSupported;
 import '../../services/risky_files.dart';
@@ -296,7 +297,10 @@ class _GridFilesBoxState extends ConsumerState<GridFilesBox> {
     final data = gridDataShown(ref.watch(gridDataProvider(widget.table)));
     final row = data?.rowByRec[widget.rec];
     final files = GridFile.of(row?[widget.field]);
-    final edit = widget.editing != null && (data?.mayEdit ?? false);
+    final edit =
+        widget.editing != null &&
+        (data?.mayEdit ?? false) &&
+        gridCanEdit(data?.fieldById[widget.field.id] ?? widget.field);
     final drive = edit ? ref.watch(driveStatusProvider) : null;
     final connected = drive?.value?.connected ?? false;
     final may = edit && connected && row != null;

@@ -12,7 +12,7 @@ import 'grid_tables.dart';
 
 /// Whether cells of [f] can be changed in the app. People come with
 /// columns made in the app.
-bool gridCanEdit(GridField f) => f.type != GridType.people;
+bool gridCanEdit(GridField f) => f.type != GridType.people && !f.locked;
 
 /// Whether [f] is changed by typing.
 bool gridTyped(GridField f) => switch (f.type) {

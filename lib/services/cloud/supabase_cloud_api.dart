@@ -115,6 +115,26 @@ class SupabaseCloudApi implements CloudApi {
     'visa_list_exists',
     'visa_type_required',
     'waiting_required',
+    // Tables, and what Airtable says to a change.
+    'airtable_bad_value',
+    'airtable_columns',
+    'airtable_only',
+    'airtable_unreachable',
+    'airtable_write_denied',
+    'bad_choices',
+    'bad_value',
+    'first_column',
+    'link_not_allowed',
+    'table_read_only',
+    'too_long',
+    'too_many_columns',
+    'too_many_views',
+    'unknown_choice',
+    'unknown_column',
+    'unknown_file',
+    'unknown_record',
+    'unknown_table',
+    'unknown_view',
   };
 
   /// How long one call may take before it counts as no connection. The

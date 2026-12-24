@@ -276,16 +276,15 @@ class _TableViewState extends ConsumerState<_TableView> {
   @override
   void initState() {
     super.initState();
-    if (!widget.table.fromAirtable) {
-      _look = Timer.periodic(_lookEvery, (_) {
-        final app = WidgetsBinding.instance.lifecycleState;
-        if (_active &&
-            (app == null || app == AppLifecycleState.resumed) &&
-            ref.read(gridDataProvider(_id)).hasValue) {
-          ref.read(gridDataProvider(_id).notifier).refresh().ignore();
-        }
-      });
-    }
+    // One that's in Airtable too: this also has the server ask there.
+    _look = Timer.periodic(_lookEvery, (_) {
+      final app = WidgetsBinding.instance.lifecycleState;
+      if (_active &&
+          (app == null || app == AppLifecycleState.resumed) &&
+          ref.read(gridDataProvider(_id)).hasValue) {
+        ref.read(gridDataProvider(_id).notifier).refresh().ignore();
+      }
+    });
     try {
       final raw = ref.read(uiPrefProvider).get(_prefKey);
       if (raw != null) {
@@ -325,12 +324,13 @@ class _TableViewState extends ConsumerState<_TableView> {
 
   /// Adds a record, in [group] with that group's value. Its id, or null
   /// when it's opened to fill in: sorted or filtered, it could be anywhere.
-  String? _add(GridData data, GridGroup? group) {
+  Future<String?> _add(GridData data, GridGroup? group) async {
     final by = data.fieldById[_config.group];
-    final rec = _editing.add({
+    final rec = await _editing.add({
       if (group != null && by != null && gridCanEdit(by))
         by: group.rows.first[by],
     });
+    if (rec == null || !mounted) return null;
     final anywhere =
         widget.phone ||
         _search.text.trim().isNotEmpty ||
@@ -370,11 +370,16 @@ class _TableViewState extends ConsumerState<_TableView> {
     phone: widget.phone,
     onBy: (f) => _show(_config.copyWith(calendar: () => f.id)),
     onOpen: open,
-    onAdd: data.mayEdit
-        ? (d) => _openRecord(_editing.add({by: gridOnDay(by, d)}))
+    onAdd: data.mayEdit && gridCanEdit(by)
+        ? (d) => _addAndOpen({by: gridOnDay(by, d)})
         : null,
     footer: footer,
   );
+
+  Future<void> _addAndOpen([Map<GridField, Object?> cells = const {}]) async {
+    final rec = await _editing.add(cells);
+    if (rec != null && mounted) _openRecord(rec);
+  }
 
   void _openRecord(String rec) =>
       showGridRecord(context, table: _id, rec: rec, editing: _editing);
@@ -908,9 +913,7 @@ class _TableViewState extends ConsumerState<_TableView> {
         : PanelEmpty(
             icon: Icons.table_rows_outlined,
             title: 'No records yet',
-            actions: [
-              if (editable) ('Add a record', () => _openRecord(_editing.add())),
-            ],
+            actions: [if (editable) ('Add a record', _addAndOpen)],
           );
     final error = _error == null
         ? null
@@ -1021,7 +1024,7 @@ class _TableViewState extends ConsumerState<_TableView> {
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   _viewMenu(data),
-                  if (data.fromAirtable) _viewOnly,
+                  if (data.fromAirtable) _airtablePill(data.mayEdit),
                   if (widget.table.practiceOf != null) _practicePill,
                 ],
               ),
@@ -1055,7 +1058,7 @@ class _TableViewState extends ConsumerState<_TableView> {
             IconButton(
               key: const ValueKey('grid-add'),
               tooltip: 'Add a record',
-              onPressed: () => _openRecord(_editing.add()),
+              onPressed: _addAndOpen,
               icon: const Icon(Icons.add, size: 20),
             ),
           Expanded(child: _count(data, shown.rows)),
@@ -1149,11 +1152,15 @@ class _TableViewState extends ConsumerState<_TableView> {
     ),
   );
 
-  static const _viewOnly = Tooltip(
-    message:
-        'Airtable is still in charge: change this table there. '
-        'It is copied here every night.',
-    child: StatusPill('View only'),
+  static Widget _airtablePill(bool edit) => Tooltip(
+    message: edit
+        ? 'What you change here is changed in Airtable straight away, and '
+              'what is changed there shows here within minutes. Deleting '
+              'records, files, fields and options stay in Airtable.'
+        : 'You can look at this table. An admin can let you change it.',
+    child: edit
+        ? const StatusPill('In Airtable too', tone: PillTone.accent)
+        : const StatusPill('View only'),
   );
 
   static const _practicePill = Tooltip(
@@ -1230,7 +1237,8 @@ class _TableViewState extends ConsumerState<_TableView> {
               key: const ValueKey('grid-title'),
               style: Theme.of(context).textTheme.titleLarge,
             ),
-            if (data?.fromAirtable ?? widget.table.fromAirtable) _viewOnly,
+            if (data?.fromAirtable ?? widget.table.fromAirtable)
+              _airtablePill(data?.mayEdit ?? widget.table.level >= 2),
             if (widget.table.practiceOf != null) _practicePill,
             ?_source(data),
           ],
@@ -1344,7 +1352,7 @@ class _TableViewState extends ConsumerState<_TableView> {
           onTap: () => _download(data, columns, rows, words),
         ),
       ],
-      if (data.mayEdit)
+      if (data.mayDelete)
         (
           key: const ValueKey('grid-deleted'),
           icon: Icons.restore_from_trash_outlined,

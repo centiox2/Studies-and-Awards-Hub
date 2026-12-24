@@ -135,7 +135,7 @@ class _RecordDialogState extends ConsumerState<_RecordDialog> {
           : null,
       content: SizedBox(width: 560, child: SingleChildScrollView(child: body)),
       actions: [
-        if (editing != null && row != null)
+        if (editing != null && row != null && data!.mayDelete)
           TextButton.icon(
             key: const ValueKey('grid-record-delete'),
             style: TextButton.styleFrom(foregroundColor: c.negativeFg),

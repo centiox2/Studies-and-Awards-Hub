@@ -133,8 +133,9 @@ class _ImportDialogState extends ConsumerState<_ImportDialog> {
         mainAxisSize: MainAxisSize.min,
         children: [
           Text(
-            'Airtable is in charge of this table. It is copied into the app '
-            'every night and the two are compared, cell by cell.',
+            'This table is in Airtable and here. What is changed in one goes '
+            'to the other. Every night all of it is copied again and '
+            'compared, cell by cell.',
             style: theme.textTheme.bodyMedium,
           ),
           const SizedBox(height: 14),

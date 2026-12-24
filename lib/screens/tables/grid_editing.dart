@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../design/app_theme.dart';
 import '../../services/cloud/cloud_api.dart' show CloudException;
+import '../../services/cloud/connection_error.dart';
 import '../../services/grid_edits.dart';
 import '../../services/grid_tables.dart';
 import '../../services/grid_view_config.dart';
@@ -229,17 +230,47 @@ class GridEditing {
     await save(row, to, undoable: false);
   }
 
+  bool _adding = false;
+
   /// Adds a record holding [cells] and returns its id: it shows at once.
-  String add([Map<GridField, Object?> cells = const {}]) {
+  /// One that goes to Airtable is made there first; null: it couldn't be.
+  Future<String?> add([Map<GridField, Object?> cells = const {}]) async {
+    final values = {
+      for (final MapEntry(key: f, :value) in cells.entries) f.key: ?value,
+    };
+    if (_now?.fromAirtable ?? false) return _addInAirtable(values);
     final rec = gridNewRecord();
     unawaited(
       _data
-          .add(rec, {
-            for (final MapEntry(key: f, :value) in cells.entries) f.key: ?value,
-          }, label: 'New record')
+          .add(rec, values, label: 'New record')
           .then<void>((_) {}, onError: _failed),
     );
     return rec;
+  }
+
+  Future<String?> _addInAirtable(Map<String, Object?> values) async {
+    // Pressed twice: one record.
+    if (_adding) return null;
+    _adding = true;
+    say('Adding a record in Airtable…');
+    try {
+      final rec = await _data.addOnline(values);
+      if (!_state.mounted) return null;
+      ScaffoldMessenger.of(_state.context).hideCurrentSnackBar();
+      return rec;
+    } catch (e) {
+      if (isConnectionError(e)) {
+        say(
+          'No answer. A record is added in Airtable too, so that needs the '
+          'internet. Refresh before you try again.',
+        );
+      } else {
+        _failed(e);
+      }
+      return null;
+    } finally {
+      _adding = false;
+    }
   }
 
   Future<void> delete(GridRow row) async {
@@ -303,6 +334,10 @@ class GridEditing {
     Rect? near,
   }) async {
     final v = row[f];
+    if (f.locked && f.type != GridType.files) {
+      say(describeGridError(CloudException('airtable_only')));
+      return;
+    }
     switch (f.type) {
       case GridType.checkbox:
         await save(row, {f: v == true ? null : true});
