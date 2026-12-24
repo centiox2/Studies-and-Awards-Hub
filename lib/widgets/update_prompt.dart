@@ -33,6 +33,10 @@ Future<void> restartToUpdate(BuildContext context, WidgetRef ref) async {
   // Leaving a field saves it, where the page saves as you go.
   FocusManager.instance.primaryFocus?.unfocus();
   await Future<void>.delayed(Duration.zero);
+  // What that began to save gets there first (or is kept for later).
+  for (var i = 0; i < 100 && Uploads.busy; i++) {
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+  }
   if (!context.mounted) return;
   if (TypedText.waiting) {
     final go = await showAppDialog<bool>(
