@@ -13,7 +13,6 @@ import 'package:client_tracker/services/grid_tables.dart';
 import 'package:client_tracker/state/app_state.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
@@ -124,9 +123,8 @@ void main() {
       }
     }
 
-    // A big table by itself: opening it, scrolling both ways, going about
-    // with the arrows, searching, and looking for changes when there are
-    // none.
+    // A big table by itself: opening it, scrolling both ways, picking
+    // cells, searching, and looking for changes when there are none.
     await tester.pumpWidget(const SizedBox());
     final tables = ProviderContainer(
       overrides: [
@@ -180,18 +178,14 @@ void main() {
       await drag(const Offset(500, 0), 10);
     }, reportKey: 'table-scroll-across');
     await settle();
-    await tester.tapAt(tester.getCenter(find.byType(TablesScreen)));
-    await settle();
+    // Each a cell not picked just before (that would open it).
     await binding.traceAction(() async {
+      final middle = tester.getCenter(find.byType(TablesScreen));
       for (var i = 0; i < 30; i++) {
-        await tester.sendKeyEvent(
-          i.isEven
-              ? LogicalKeyboardKey.arrowDown
-              : LogicalKeyboardKey.arrowRight,
-        );
+        await tester.tapAt(middle + Offset(i % 3 * 200 - 200, i % 7 * 36));
         await tester.pump(const Duration(milliseconds: 16));
       }
-    }, reportKey: 'table-arrows');
+    }, reportKey: 'table-pick');
     await binding.traceAction(() async {
       for (var i = 0; i < 6; i++) {
         await tables.read(gridDataProvider(1).notifier).refresh();
