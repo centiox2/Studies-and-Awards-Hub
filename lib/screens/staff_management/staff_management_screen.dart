@@ -327,6 +327,8 @@ class _StaffTable extends ConsumerWidget {
     WidgetRef ref,
     Staff member,
   ) async {
+    // Undo may be pressed after this page has gone.
+    final container = ProviderScope.containerOf(context, listen: false);
     final confirmed = await showAppDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -353,8 +355,6 @@ class _StaffTable extends ConsumerWidget {
       ),
     );
     if (confirmed == true) {
-      // Undo may be pressed after this page has gone.
-      final container = ProviderScope.containerOf(context, listen: false);
       final removed = ref.read(staffRepositoryProvider).delete(member.id);
       ref.read(dataVersionProvider.notifier).bump();
       if (!context.mounted) return;

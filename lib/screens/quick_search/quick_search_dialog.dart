@@ -333,11 +333,13 @@ class _QuickSearchDialogState extends ConsumerState<_QuickSearchDialog> {
             ].join(' · '),
             run: (context, ref) async {
               final meta = ref.read(reportStartProvider)?.meta;
-              if (meta == null) {
+              final id = t.id;
+              if (meta == null && id != null) {
                 // Reads what it needs first, and says so when it can't.
-                await openAppLink(context, ref, AppLink.task(t.id));
+                await openAppLink(context, ref, AppLink.task(id));
                 return;
               }
+              if (meta == null) return;
               await showReportDetails(context, meta: meta, report: t);
             },
           ),
