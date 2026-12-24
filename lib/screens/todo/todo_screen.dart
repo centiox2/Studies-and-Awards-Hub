@@ -347,7 +347,14 @@ class _TodoScreenState extends ConsumerState<TodoScreen> {
     if (focused?.findAncestorWidgetOfExactType<EditableText>() != null) {
       return KeyEventResult.ignored;
     }
+    // History has no box and no cursor: a key would act on something unseen.
+    if (_history) return KeyEventResult.ignored;
     final k = e.logicalKey;
+    // A button or box reached with Tab takes its own Space and Enter.
+    if ((k == LogicalKeyboardKey.space || k == LogicalKeyboardKey.enter) &&
+        !_pageFocus.hasPrimaryFocus) {
+      return KeyEventResult.ignored;
+    }
     if (k == LogicalKeyboardKey.keyN || k == LogicalKeyboardKey.slash) {
       _inputFocus.requestFocus();
       return KeyEventResult.handled;
