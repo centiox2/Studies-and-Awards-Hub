@@ -1320,6 +1320,20 @@ class ReportBadge {
     'submitted_today': submittedToday,
     'needs_report': needsReport,
   };
+
+  /// The same counts are the same badge: checked every minute, it only
+  /// redraws the menu when one changed.
+  @override
+  bool operator ==(Object other) =>
+      other is ReportBadge &&
+      other.unread == unread &&
+      other.toReview == toReview &&
+      other.submittedToday == submittedToday &&
+      other.needsReport == needsReport;
+
+  @override
+  int get hashCode =>
+      Object.hash(unread, toReview, submittedToday, needsReport);
 }
 
 /// What a notification is about.
