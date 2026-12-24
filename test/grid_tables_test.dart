@@ -166,6 +166,20 @@ class _Cloud {
   List<Map<String, Object?>> changed = [];
   List<String> gone = [];
 
+  /// Four records, and a view with three columns and extra tall records.
+  void small() {
+    rows.removeRange(4, rows.length);
+    views.add({
+      'id': 7,
+      'name': 'Few columns',
+      'shared': true,
+      'config': {
+        'hidden': [13, 14, 15, 16, 18, 19, 20],
+        'height': 'extra',
+      },
+    });
+  }
+
   final views = <Map<String, Object?>>[
     {
       'id': 1,
@@ -1659,6 +1673,38 @@ void main() {
       await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
       await tester.pumpAndSettle();
     }
+
+    testWidgets('a table with few columns: at the left, its scrollbar at the '
+        'edge of the page, and a line of its own to add a record', (
+      tester,
+    ) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      final cloud = _Cloud()..app = true;
+      cloud.small();
+      await pump(tester, cloud);
+      await tap(tester, 'grid-view-menu');
+      await tap(tester, 'grid-view-7');
+      Rect at(String key) => tester.getRect(find.byKey(ValueKey(key)));
+      final page = at('grid-down-bar');
+      expect(at('grid-row-${rec(0)}').left, page.left);
+      expect(page.right, tester.getRect(find.byType(TablesScreen)).right);
+      // Headings, records and the end of the row in one line.
+      expect(at('grid-heading-17').left, at('grid-cell-${rec(0)}-17').left);
+      expect(at('grid-row-${rec(0)}').right, lessThan(page.right - 200));
+      expect(at('grid-row-${rec(0)}').height, greaterThan(100));
+      expect(at('grid-add-end').height, lessThan(50));
+      expect(at('grid-add-end').top, at('grid-row-${rec(3)}').bottom);
+      // Dragged over the empty side, it takes the last column.
+      await dragMouse(
+        tester,
+        middle(tester, 'grid-cell-${rec(0)}-12'),
+        Offset(page.right - 50, middle(tester, 'grid-row-${rec(1)}').dy),
+      );
+      await ctrl(tester, LogicalKeyboardKey.keyC);
+      expect(clip!.split('\n').first, startsWith('Awaiting offer letter\t'));
+      expect(tester.takeException(), isNull);
+      debugDefaultTargetPlatformOverride = null;
+    });
 
     testWidgets('typing in a cell, moving with the keyboard, emptying and '
         'undoing', (tester) async {
@@ -3220,6 +3266,34 @@ void main() {
         await tester.pumpAndSettle();
         await shot('right-click');
       }
+      debugDefaultTargetPlatformOverride = null;
+    });
+
+    testWidgets('pictures of a small table at $mode', skip: !capture, (
+      tester,
+    ) async {
+      if (size.width > 1000) {
+        debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      }
+      final cloud = _Cloud()..app = true;
+      cloud.small();
+      await pump(
+        tester,
+        cloud,
+        size: size,
+        text: text,
+        ratio: ratio,
+        brightness: brightness,
+      );
+      if (find.byKey(const ValueKey('tables-list')).evaluate().isNotEmpty) {
+        await tap(tester, 'tables-item-1');
+      }
+      await tap(tester, 'grid-view-menu');
+      await tap(tester, 'grid-view-7');
+      await expectLater(
+        find.byType(MaterialApp),
+        matchesGoldenFile('../tool/shots/review/$mode-small-table.png'),
+      );
       debugDefaultTargetPlatformOverride = null;
     });
 

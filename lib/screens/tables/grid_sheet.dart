@@ -1044,6 +1044,45 @@ class _GridSheetState extends State<GridSheet> {
     );
   }
 
+  /// The sheet, [width] wide or as wide as the page if that's more, with
+  /// the scrollbar for its records at the page's right edge, between the
+  /// headings ([top]) and the summaries ([bottom]).
+  Widget _scrolls({
+    required double top,
+    required double bottom,
+    required double width,
+    required Widget Function(double page) builder,
+  }) {
+    final media = MediaQuery.of(context);
+    return LayoutBuilder(
+      builder: (context, box) => MediaQuery(
+        // What a scrollbar keeps clear of.
+        data: media.copyWith(
+          padding: EdgeInsets.only(top: top, bottom: bottom),
+        ),
+        child: Scrollbar(
+          key: const ValueKey('grid-down-bar'),
+          controller: _down,
+          thumbVisibility: true,
+          // The records' list, inside what scrolls sideways.
+          notificationPredicate: (n) =>
+              n.depth == 1 && n.metrics.axis == Axis.vertical,
+          child: MediaQuery(
+            data: media,
+            child: ScrollConfiguration(
+              behavior: ScrollConfiguration.of(context)
+                  .copyWith(scrollbars: false),
+              // The last column can be moved clear of the scrollbar.
+              child: builder(math.max(box.maxWidth, width + _barRoom)),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  static const _barRoom = 12.0;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -1083,6 +1122,8 @@ class _GridSheetState extends State<GridSheet> {
       gridTouch ? 42.0 : 0.0,
     );
     final groupHeight = scaler.scale(34) + 17;
+    // One line, however tall the records are.
+    final addHeight = math.max(scaler.scale(18) + 14, gridTouch ? 42.0 : 0.0);
     const gap = 8.0;
 
     final groupColour = dark ? c.neutralBg : const Color(0xFFF6F8FC);
@@ -1115,6 +1156,7 @@ class _GridSheetState extends State<GridSheet> {
     double heightOf(Object item) => switch (item) {
       GridGroup() => groupHeight,
       _Gap() => gap,
+      _Add() => addHeight,
       _ => rowHeight,
     };
     _items = items;
@@ -1408,10 +1450,15 @@ class _GridSheetState extends State<GridSheet> {
       );
     }
 
+    final headerHeight = scaler.scale(32) + 12;
+    // The sideways scrollbar runs under it.
+    final summaryHeight = widget.onSummary == null
+        ? 0.0
+        : scaler.scale(18) + 24;
     final header = Material(
       color: c.surface,
       child: Container(
-        height: scaler.scale(32) + 12,
+        height: headerHeight,
         foregroundDecoration: BoxDecoration(border: Border(bottom: line)),
         child: Stack(
           children: [
@@ -1874,96 +1921,113 @@ class _GridSheetState extends State<GridSheet> {
           Expanded(
             child: widget.rows.isEmpty
                 ? Center(child: SingleChildScrollView(child: widget.empty))
-                : Scrollbar(
-                    controller: _across,
-                    thumbVisibility: true,
-                    notificationPredicate: (n) => n.depth == 0,
-                    child: SingleChildScrollView(
-                      key: const ValueKey('grid-across'),
+                : _scrolls(
+                    top: headerHeight,
+                    bottom: summaryHeight,
+                    width: width,
+                    builder: (page) => Scrollbar(
                       controller: _across,
-                      scrollDirection: Axis.horizontal,
-                      child: SizedBox(
-                        width: width,
-                        child: Column(
-                          children: [
-                            header,
-                            Expanded(
-                              child: Focus(
-                                focusNode: _keys,
-                                canRequestFocus: editing != null,
-                                onKeyEvent: _sheetKey,
-                                child: Listener(
-                                  onPointerDown: _pointerDown,
-                                  onPointerMove: _pointerMove,
-                                  onPointerUp: _pointerUp,
-                                  onPointerCancel: _pointerUp,
-                                  child: ListView.builder(
-                                    key: const ValueKey('grid-rows'),
-                                    controller: _down,
-                                    physics:
-                                        const AlwaysScrollableScrollPhysics(),
-                                    itemExtentBuilder: (i, _) =>
-                                        i >= items.length
-                                        ? null
-                                        : heightOf(items[i]),
-                                    // Clear of the sideways scrollbar.
-                                    padding: EdgeInsets.only(
-                                      bottom: widget.onSummary == null ? 14 : 0,
-                                    ),
-                                    itemCount: items.length,
-                                    itemBuilder: (context, i) =>
-                                        switch (items[i]) {
-                                          final GridGroup g => group(g),
-                                          final GridRow r => record(r),
-                                          final _Add a => addRow(a),
-                                          _ => Container(
-                                            decoration: BoxDecoration(
-                                              color: groupColour,
-                                              border: Border(bottom: line),
+                      thumbVisibility: true,
+                      notificationPredicate: (n) => n.depth == 0,
+                      child: SingleChildScrollView(
+                        key: const ValueKey('grid-across'),
+                        controller: _across,
+                        scrollDirection: Axis.horizontal,
+                        child: SizedBox(
+                          width: page,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              header,
+                              Expanded(
+                                child: Focus(
+                                  focusNode: _keys,
+                                  canRequestFocus: editing != null,
+                                  onKeyEvent: _sheetKey,
+                                  child: Listener(
+                                    onPointerDown: _pointerDown,
+                                    onPointerMove: _pointerMove,
+                                    onPointerUp: _pointerUp,
+                                    onPointerCancel: _pointerUp,
+                                    child: ListView.builder(
+                                      key: const ValueKey('grid-rows'),
+                                      controller: _down,
+                                      physics:
+                                          const AlwaysScrollableScrollPhysics(),
+                                      itemExtentBuilder: (i, _) =>
+                                          i >= items.length
+                                          ? null
+                                          : heightOf(items[i]),
+                                      // Clear of the sideways scrollbar.
+                                      padding: EdgeInsets.only(
+                                        bottom: widget.onSummary == null
+                                            ? 14
+                                            : 0,
+                                      ),
+                                      itemCount: items.length,
+                                      itemBuilder: (context, i) =>
+                                          // Its lines end with the columns.
+                                          Align(
+                                            alignment: Alignment.centerLeft,
+                                            child: SizedBox(
+                                              width: width,
+                                              height: double.infinity,
+                                              child: switch (items[i]) {
+                                                final GridGroup g => group(g),
+                                                final GridRow r => record(r),
+                                                final _Add a => addRow(a),
+                                                _ => Container(
+                                                  decoration: BoxDecoration(
+                                                    color: groupColour,
+                                                    border: Border(
+                                                      bottom: line,
+                                                    ),
+                                                  ),
+                                                ),
+                                              },
                                             ),
                                           ),
-                                        },
+                                    ),
                                   ),
                                 ),
                               ),
-                            ),
-                            if (widget.onSummary != null)
-                              Container(
-                                key: const ValueKey('grid-summary'),
-                                // The sideways scrollbar runs under it.
-                                height: scaler.scale(18) + 24,
-                                padding: const EdgeInsets.only(bottom: 12),
-                                decoration: BoxDecoration(
-                                  color: c.surface,
-                                  border: Border(top: line),
-                                ),
-                                child: Stack(
-                                  children: [
-                                    Row(
-                                      children: [
-                                        SizedBox(width: pinnedWidth),
-                                        for (final f in rest) summary(f),
-                                      ],
-                                    ),
-                                    _pinned(
-                                      Material(
-                                        color: c.surface,
-                                        child: SizedBox(
-                                          width: pinnedWidth,
-                                          child: Row(
-                                            children: [
-                                              SizedBox(width: numbers),
-                                              summary(name),
-                                            ],
+                              if (widget.onSummary != null)
+                                Container(
+                                  key: const ValueKey('grid-summary'),
+                                  height: summaryHeight,
+                                  padding: const EdgeInsets.only(bottom: 12),
+                                  decoration: BoxDecoration(
+                                    color: c.surface,
+                                    border: Border(top: line),
+                                  ),
+                                  child: Stack(
+                                    children: [
+                                      Row(
+                                        children: [
+                                          SizedBox(width: pinnedWidth),
+                                          for (final f in rest) summary(f),
+                                        ],
+                                      ),
+                                      _pinned(
+                                        Material(
+                                          color: c.surface,
+                                          child: SizedBox(
+                                            width: pinnedWidth,
+                                            child: Row(
+                                              children: [
+                                                SizedBox(width: numbers),
+                                                summary(name),
+                                              ],
+                                            ),
                                           ),
                                         ),
+                                        c.surface,
                                       ),
-                                      c.surface,
-                                    ),
-                                  ],
+                                    ],
+                                  ),
                                 ),
-                              ),
-                          ],
+                            ],
+                          ),
                         ),
                       ),
                     ),
