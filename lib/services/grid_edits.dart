@@ -140,6 +140,64 @@ DateTime? _day(String t) {
   return null;
 }
 
+final _formula = RegExp(r'^\s*[=+@-]');
+final _plainNumber = RegExp(r'^\s*[+-][\d\s().,-]*$');
+
+/// Cells as text that Excel, Sheets and Airtable paste as cells. One that
+/// would start a formula there gets a ' in front, as in the app's other
+/// copies (a phone number or an amount doesn't).
+String gridTsv(List<List<String>> rows) => [
+  for (final r in rows) [for (final cell in r) _tsvCell(cell)].join('\t'),
+].join('\n');
+
+String _tsvCell(String cell) {
+  final t = _formula.hasMatch(cell) && !_plainNumber.hasMatch(cell)
+      ? "'$cell"
+      : cell;
+  return t.contains(RegExp(r'[\t\n\r]')) || t.startsWith('"')
+      ? '"${t.replaceAll('"', '""')}"'
+      : t;
+}
+
+/// The cells in text copied from a table: a line per row, tabs between, a
+/// cell with line breaks in quotes.
+List<List<String>> gridFromTsv(String text) {
+  final rows = <List<String>>[[]];
+  final cell = StringBuffer();
+  var quoted = false;
+  final t = text
+      .replaceAll('\r\n', '\n')
+      .replaceAll('\r', '\n')
+      // Spreadsheets end with a new line.
+      .replaceFirst(RegExp(r'\n$'), '');
+  // A quote that's never closed is only a quote.
+  bool closes(int from) =>
+      RegExp(r'^(?:[^"]|"")*"(?=[\t\n]|$)').hasMatch(t.substring(from));
+  for (var i = 0; i < t.length; i++) {
+    final ch = t[i];
+    if (quoted) {
+      if (ch != '"') {
+        cell.write(ch);
+      } else if (i + 1 < t.length && t[i + 1] == '"') {
+        cell.write('"');
+        i++;
+      } else {
+        quoted = false;
+      }
+    } else if (ch == '"' && cell.isEmpty && closes(i + 1)) {
+      quoted = true;
+    } else if (ch == '\t' || ch == '\n') {
+      rows.last.add(cell.toString());
+      cell.clear();
+      if (ch == '\n') rows.add([]);
+    } else {
+      cell.write(ch);
+    }
+  }
+  rows.last.add(cell.toString());
+  return rows;
+}
+
 /// Whether two cells hold the same (an unticked box is an empty one).
 bool gridSameCell(Object? a, Object? b) =>
     jsonEncode(a == false ? null : a) == jsonEncode(b == false ? null : b);

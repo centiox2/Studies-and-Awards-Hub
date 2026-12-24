@@ -144,6 +144,7 @@ class GridViewConfig {
     this.order = const [],
     this.hidden = const {},
     this.widths = const {},
+    this.summary = const {},
     this.height = GridRowHeight.short,
     this.calendar,
   });
@@ -171,6 +172,9 @@ class GridViewConfig {
 
   /// The columns someone made wider or narrower.
   final Map<int, double> widths;
+
+  /// What is said under a column (GridSum's name).
+  final Map<int, String> summary;
   final GridRowHeight height;
 
   /// Shown as a calendar, by this date column.
@@ -186,6 +190,7 @@ class GridViewConfig {
     List<int>? order,
     Set<int>? hidden,
     Map<int, double>? widths,
+    Map<int, String>? summary,
     GridRowHeight? height,
     int? Function()? calendar,
   }) => GridViewConfig(
@@ -201,6 +206,7 @@ class GridViewConfig {
     order: order ?? this.order,
     hidden: hidden ?? this.hidden,
     widths: widths ?? this.widths,
+    summary: summary ?? this.summary,
     height: height ?? this.height,
     calendar: calendar == null ? this.calendar : calendar(),
   );
@@ -218,6 +224,10 @@ class GridViewConfig {
       'widths': {
         for (final id in widths.keys.toList()..sort())
           '$id': widths[id]!.round(),
+      },
+    if (summary.isNotEmpty)
+      'summary': {
+        for (final id in summary.keys.toList()..sort()) '$id': summary[id],
       },
     if (height != GridRowHeight.short) 'height': height.name,
     'calendar': ?calendar,
@@ -245,6 +255,15 @@ class GridViewConfig {
           for (final MapEntry(:key, :value) in w.entries)
             if ((int.tryParse('$key'), value) case (final int id, final num n))
               id: n.toDouble().clamp(gridMinWidth, gridMaxWidth),
+      },
+      summary: {
+        if (j['summary'] case final Map s)
+          for (final MapEntry(:key, :value) in s.entries)
+            if ((int.tryParse('$key'), value) case (
+              final int id,
+              final String name,
+            ))
+              id: name,
       },
       height: GridRowHeight.values.firstWhere(
         (h) => h.name == j['height'],

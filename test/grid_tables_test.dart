@@ -13,6 +13,7 @@ import 'package:client_tracker/services/cloud/supabase_cloud_api.dart';
 import 'package:client_tracker/services/drive_service.dart';
 import 'package:client_tracker/services/edit_queue.dart';
 import 'package:client_tracker/services/grid_edits.dart';
+import 'package:client_tracker/services/grid_summary.dart';
 import 'package:client_tracker/services/grid_tables.dart';
 import 'package:client_tracker/services/grid_view_config.dart';
 import 'package:client_tracker/services/profile_service.dart'
@@ -22,6 +23,7 @@ import 'package:client_tracker/state/cloud_sync.dart';
 import 'package:client_tracker/state/mobile_navigation.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart' show kSecondaryButton;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -936,6 +938,28 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  /// A tool's panel is closed by a click beside it.
+  Future<void> closePanel(WidgetTester tester) async {
+    await tester.tapAt(const Offset(3, 3));
+    await tester.pumpAndSettle();
+  }
+
+  Offset middle(WidgetTester tester, String key) =>
+      tester.getCenter(find.byKey(ValueKey(key)));
+
+  /// Presses the mouse at [from], moves it to [to] and lets go.
+  Future<void> dragMouse(WidgetTester tester, Offset from, Offset to) async {
+    final g = await tester.startGesture(from, kind: PointerDeviceKind.mouse);
+    await tester.pump(const Duration(milliseconds: 20));
+    for (var i = 1; i <= 8; i++) {
+      await g.moveTo(Offset.lerp(from, to, i / 8)!);
+      await tester.pump(const Duration(milliseconds: 20));
+    }
+    await g.up();
+    await g.removePointer();
+    await tester.pumpAndSettle();
+  }
+
   String countText(WidgetTester tester) =>
       tester.widget<Text>(find.byKey(const ValueKey('grid-count'))).data!;
 
@@ -1009,7 +1033,11 @@ void main() {
     await tap(tester, 'grid-filter-choices');
     await tap(tester, 'grid-choice-s2');
     await tap(tester, 'grid-choices-done');
-    await tap(tester, 'grid-filter-apply');
+    // At once, with the panel still open.
+    expect(find.byKey(const ValueKey('grid-filter-dialog')), findsOneWidget);
+    expect(countText(tester), '13 of 40 records');
+    await closePanel(tester);
+    expect(find.byKey(const ValueKey('grid-filter-dialog')), findsNothing);
     expect(countText(tester), '13 of 40 records');
     expect(find.text('Filtered by 1 field'), findsOneWidget);
 
@@ -1059,7 +1087,11 @@ void main() {
     await tap(tester, 'grid-filter-choices');
     await tap(tester, 'grid-choice-s2');
     await tap(tester, 'grid-choices-done');
-    await tap(tester, 'grid-filter-apply');
+    // At once, with the panel still open.
+    expect(find.byKey(const ValueKey('grid-filter-dialog')), findsOneWidget);
+    expect(countText(tester), '13 of 40 records');
+    await closePanel(tester);
+    expect(find.byKey(const ValueKey('grid-filter-dialog')), findsNothing);
     expect(countText(tester), '13 of 40 records');
 
     await tap(tester, 'grid-heading-12');
@@ -1215,7 +1247,7 @@ void main() {
     await tap(tester, 'grid-group-way');
     await tester.tap(find.text('Last → First').last);
     await tester.pumpAndSettle();
-    await tap(tester, 'grid-group-apply');
+    await closePanel(tester);
     expect(find.byKey(const ValueKey('grid-group-"c3"')), findsOneWidget);
     expect(find.byKey(const ValueKey('grid-group-')), findsNothing);
 
@@ -1369,8 +1401,12 @@ void main() {
           expect(find.byKey(const ValueKey('grid-sort-up-0')), findsOneWidget);
         }
         expect(tester.takeException(), isNull, reason: open);
-        await tester.tap(find.text(close).last);
-        await tester.pumpAndSettle();
+        if (find.text(close).evaluate().isEmpty) {
+          await closePanel(tester);
+        } else {
+          await tester.tap(find.text(close).last);
+          await tester.pumpAndSettle();
+        }
       }
       expect(tester.takeException(), isNull);
     });
@@ -1409,6 +1445,50 @@ void main() {
     );
     expect(gridEditText(field(15), 50000.0), '50000');
     expect(gridNewRecord(), matches(RegExp(r'^rec[A-Za-z0-9]{14}$')));
+  });
+
+  test('cells as text, and back', () {
+    const cells = [
+      ['Amina', 'two\nlines', 'a "quoted" word'],
+      ['', '"starts so', '+254 700 000000'],
+    ];
+    expect(gridFromTsv(gridTsv(cells)), cells);
+    expect(
+      gridTsv(const [
+        ['=1+1', '-300', '@x'],
+      ]),
+      "'=1+1\t-300\t'@x",
+    );
+    // As Excel ends it; and a quote that's only a quote.
+    expect(gridFromTsv('a\tb\r\nc\td\r\n'), [
+      ['a', 'b'],
+      ['c', 'd'],
+    ]);
+    expect(gridFromTsv('"tall\tx'), [
+      ['"tall', 'x'],
+    ]);
+  });
+
+  test('what a column says under the sheet', () {
+    final data = _data();
+    String say(GridSum s, int f, [List<GridRow>? rows]) =>
+        gridSummary(s, field(f), rows ?? data.rows, const GridWords());
+    expect(say(GridSum.filled, 13), '30');
+    expect(say(GridSum.empty, 13), '10');
+    expect(say(GridSum.percentFilled, 13), '75%');
+    expect(say(GridSum.ticked, 16), '8');
+    expect(say(GridSum.unticked, 16), '32');
+    expect(say(GridSum.sum, 15), 'KSh 1,475,000');
+    expect(say(GridSum.min, 15), 'KSh 50,000');
+    expect(say(GridSum.max, 15), 'KSh 97,500');
+    expect(say(GridSum.average, 15), 'KSh 73,750');
+    expect(say(GridSum.latest, 14), contains('2026'));
+    expect(say(GridSum.percentFilled, 13, const []), '0%');
+    expect(say(GridSum.average, 15, const []), '—');
+    // Kept with the view.
+    const c = GridViewConfig(summary: {15: 'sum'});
+    expect(GridViewConfig.fromJson(c.toJson()), c);
+    expect(c, isNot(GridViewConfig.standard));
   });
 
   String rec(int i) => _Cloud.row(i)['rec']! as String;
@@ -1469,6 +1549,16 @@ void main() {
         shown: {'11': 'Brian Otieno'},
       );
       expect(late.clashes, {'11': 'Theirs'});
+    });
+
+    test('a second quick change after one that clashed is checked against '
+        'what the person thought was there', () async {
+      cloud.set(0, '12', 's3');
+      final a = table.change(rec(0), {'12': 's2'}, label: 'x');
+      final b = table.change(rec(0), {'12': 's1'}, label: 'x');
+      expect((await a).clashes, {'12': 's3'});
+      expect((await b).clashes, {'12': 's3'});
+      expect(cloud.cellsOf(0)['12'], 's3');
     });
 
     test('refused: back as it was', () async {
@@ -1616,6 +1706,271 @@ void main() {
       expect(cloud.cellsOf(2)['11'], 'Carol Clicked');
       await press(tester, LogicalKeyboardKey.space);
       expect(find.byKey(const ValueKey('grid-record-dialog')), findsOneWidget);
+      debugDefaultTargetPlatformOverride = null;
+    });
+
+    /// The clipboard, as these tests see it.
+    String? clip;
+    setUp(() {
+      clip = null;
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(SystemChannels.platform, (call) async {
+            if (call.method == 'Clipboard.setData') {
+              clip = (call.arguments as Map)['text'] as String?;
+            }
+            return call.method == 'Clipboard.getData' && clip != null
+                ? {'text': clip}
+                : null;
+          });
+    });
+    tearDown(
+      () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(SystemChannels.platform, null),
+    );
+
+    Future<void> shift(WidgetTester tester, Future<void> Function() run) async {
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+      await run();
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> rightClick(WidgetTester tester, String key) async {
+      await tester.tapAt(
+        middle(tester, key),
+        buttons: kSecondaryButton,
+        kind: PointerDeviceKind.mouse,
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('several cells: picked by dragging, copied, pasted, emptied '
+        'and undone in one go', (tester) async {
+      final cloud = await open(tester);
+      await dragMouse(
+        tester,
+        middle(tester, 'grid-cell-${rec(0)}-12'),
+        middle(tester, 'grid-cell-${rec(2)}-13'),
+      );
+      expect(find.byKey(const ValueKey('grid-cell-text')), findsNothing);
+      expect(find.byKey(const ValueKey('grid-pick')), findsNothing);
+      await ctrl(tester, LogicalKeyboardKey.keyC);
+      expect(
+        clip,
+        'Awaiting offer letter\tUK\nCAS received\tAustralia\nOn hold\tCanada',
+      );
+      List<Object?> status(int from) => [
+        for (var i = from; i < from + 3; i++) cloud.cellsOf(i)['12'],
+      ];
+      expect(status(4), ['s2', 's3', 's1']);
+      await tap(tester, 'grid-cell-${rec(4)}-12');
+      await ctrl(tester, LogicalKeyboardKey.keyV);
+      expect(status(4), ['s1', 's2', 's3']);
+      expect(cloud.cellsOf(6)['13'], 'c3');
+      await ctrl(tester, LogicalKeyboardKey.keyZ);
+      expect(status(4), ['s2', 's3', 's1']);
+
+      // With Shift and the arrows, then emptied.
+      await tap(tester, 'grid-cell-${rec(4)}-12');
+      await shift(tester, () async {
+        await press(tester, LogicalKeyboardKey.arrowDown);
+        await press(tester, LogicalKeyboardKey.arrowDown);
+      });
+      await press(tester, LogicalKeyboardKey.delete);
+      expect(status(4), [null, null, null]);
+      expect(cloud.cellsOf(7)['12'], isNotNull);
+      await ctrl(tester, LogicalKeyboardKey.keyZ);
+      expect(status(4), ['s2', 's3', 's1']);
+
+      // From a spreadsheet: what fits goes in, and what didn't is said.
+      clip = 'Zed\tNo such status\r\nYan\tOn hold\r\n';
+      await tap(tester, 'grid-cell-${rec(4)}-11');
+      await ctrl(tester, LogicalKeyboardKey.keyV);
+      expect(cloud.cellsOf(4)['11'], 'Zed');
+      expect(cloud.cellsOf(4)['12'], 's2');
+      expect(cloud.cellsOf(5)['11'], 'Yan');
+      expect(cloud.cellsOf(5)['12'], 's3');
+      expect(find.textContaining('1 cell was left'), findsOneWidget);
+      debugDefaultTargetPlatformOverride = null;
+    });
+
+    testWidgets('undoing leaves alone what someone else changed since', (
+      tester,
+    ) async {
+      final cloud = await open(tester);
+      await dragMouse(
+        tester,
+        middle(tester, 'grid-cell-${rec(0)}-12'),
+        middle(tester, 'grid-cell-${rec(2)}-12'),
+      );
+      await press(tester, LogicalKeyboardKey.delete);
+      cloud.set(1, '12', 's1');
+      await ctrl(tester, LogicalKeyboardKey.keyZ);
+      expect(cloud.cellsOf(0)['12'], 's1');
+      expect(cloud.cellsOf(1)['12'], 's1', reason: 'theirs, not s2');
+      expect(cloud.cellsOf(2)['12'], 's3');
+      expect(find.textContaining('1 record was left'), findsOneWidget);
+      debugDefaultTargetPlatformOverride = null;
+    });
+
+    testWidgets('the small square fills down, and a tick box takes one '
+        'click', (tester) async {
+      final cloud = await open(tester);
+      await tap(tester, 'grid-cell-${rec(0)}-12');
+      await dragMouse(
+        tester,
+        middle(tester, 'grid-fill'),
+        middle(tester, 'grid-cell-${rec(3)}-12'),
+      );
+      expect(
+        [for (var i = 0; i < 5; i++) cloud.cellsOf(i)['12']],
+        ['s1', 's1', 's1', 's1', 's2'],
+      );
+      await tap(tester, 'grid-tick-${rec(1)}-16');
+      expect(cloud.cellsOf(1)['16'], true);
+      await tap(tester, 'grid-tick-${rec(1)}-16');
+      expect(cloud.cellsOf(1).containsKey('16'), isFalse);
+      debugDefaultTargetPlatformOverride = null;
+    });
+
+    testWidgets('records are ticked by their number, to copy or delete '
+        'together', (tester) async {
+      final cloud = await open(tester);
+      await tap(tester, 'grid-number-${rec(1)}');
+      await shift(tester, () => tap(tester, 'grid-number-${rec(3)}'));
+      expect(find.text('3 records ticked'), findsOneWidget);
+      await tap(tester, 'grid-ticked-copy');
+      expect(clip, contains('Brian Otieno'));
+      expect(clip!.split('\n').first, startsWith('Student name\t'));
+      await tap(tester, 'grid-ticked-delete');
+      await tap(tester, 'grid-delete-many-yes');
+      expect(cloud.rows, hasLength(37));
+      expect(cloud.deleted, hasLength(3));
+      expect(countText(tester), '37 records');
+      await tap(tester, 'grid-tick-all');
+      expect(find.text('37 records ticked'), findsOneWidget);
+      await press(tester, LogicalKeyboardKey.escape);
+      await tap(tester, 'grid-tick-all');
+      if (find.byKey(const ValueKey('grid-ticked')).evaluate().isEmpty) {
+        await tap(tester, 'grid-tick-all');
+      }
+      await tap(tester, 'grid-ticked-clear');
+      expect(countText(tester), '37 records');
+      debugDefaultTargetPlatformOverride = null;
+    });
+
+    testWidgets('a right click on a record: duplicate, open, delete', (
+      tester,
+    ) async {
+      final cloud = await open(tester);
+      await rightClick(tester, 'grid-cell-${rec(0)}-12');
+      await tap(tester, 'grid-do-duplicate');
+      expect(cloud.rows, hasLength(41));
+      final made = (cloud.rows.last['cells']! as Map).cast<String, Object?>();
+      expect(made['11'], 'Amina Hassan');
+      expect(made['12'], 's1');
+      expect(
+        made.containsKey('19'),
+        isFalse,
+        reason:
+            'files stay where '
+            'they are',
+      );
+      await tester.drag(
+        find.byKey(const ValueKey('grid-rows')),
+        const Offset(0, 5000),
+        kind: PointerDeviceKind.touch,
+      );
+      await tester.pumpAndSettle();
+      await rightClick(tester, 'grid-cell-${rec(1)}-12');
+      await tap(tester, 'grid-do-open');
+      expect(find.byKey(const ValueKey('grid-record-dialog')), findsOneWidget);
+      await tester.tap(find.text('Close').last);
+      await tester.pumpAndSettle();
+      await rightClick(tester, 'grid-number-${rec(1)}');
+      await tap(tester, 'grid-do-delete');
+      expect(cloud.deleted.single['rec'], rec(1));
+      debugDefaultTargetPlatformOverride = null;
+    });
+
+    testWidgets('a heading dragged to another place, and what a column says '
+        'under the sheet', (tester) async {
+      await open(tester);
+      double left(int f) =>
+          tester.getTopLeft(find.byKey(ValueKey('grid-heading-$f'))).dx;
+      expect(left(13), greaterThan(left(12)));
+      await dragMouse(
+        tester,
+        middle(tester, 'grid-move-13'),
+        Offset(left(12) + 10, middle(tester, 'grid-move-12').dy),
+      );
+      expect(left(13), lessThan(left(12)));
+      expect(left(11), lessThan(left(13)));
+      // To where the last one that shows is, and back in a menu: nothing.
+      expect(find.byKey(const ValueKey('grid-menu-up')), findsNothing);
+
+      await tap(tester, 'grid-sum-15');
+      await tap(tester, 'grid-sum-sum');
+      expect(find.text('Sum  KSh 1,475,000'), findsOneWidget);
+      await tap(tester, 'grid-sum-15');
+      await tap(tester, 'grid-sum-none');
+      expect(find.text('Sum  KSh 1,475,000'), findsNothing);
+      debugDefaultTargetPlatformOverride = null;
+    });
+
+    testWidgets('the views down the side, and hiding fields as they are '
+        'switched off', (tester) async {
+      await open(tester);
+      expect(find.byKey(const ValueKey('grid-side-views')), findsNothing);
+      await tap(tester, 'grid-side');
+      await tap(tester, 'grid-side-1');
+      expect(countText(tester), '14 of 40 records');
+      await tester.enterText(
+        find.byKey(const ValueKey('grid-side-find')),
+        'all',
+      );
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('grid-side-1')), findsNothing);
+      await tap(tester, 'grid-side-all');
+      expect(countText(tester), '40 records');
+      await tap(tester, 'grid-side');
+      expect(find.byKey(const ValueKey('grid-side-views')), findsNothing);
+
+      await tap(tester, 'grid-columns');
+      await tap(tester, 'grid-hide-12');
+      expect(find.byKey(const ValueKey('grid-heading-12')), findsNothing);
+      expect(find.text('1 hidden field'), findsOneWidget);
+      await tester.enterText(
+        find.byKey(const ValueKey('grid-hide-find')),
+        'count',
+      );
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('grid-hide-13')), findsOneWidget);
+      expect(find.byKey(const ValueKey('grid-hide-14')), findsNothing);
+      await tap(tester, 'grid-show-all');
+      await closePanel(tester);
+      expect(find.byKey(const ValueKey('grid-heading-12')), findsOneWidget);
+      debugDefaultTargetPlatformOverride = null;
+    });
+
+    testWidgets('from one record to the next, without closing it', (
+      tester,
+    ) async {
+      await open(tester);
+      await tap(tester, 'grid-open-${rec(0)}');
+      Finder named(String name) => find.descendant(
+        of: find.byKey(const ValueKey('grid-record-dialog')),
+        matching: find.text(name),
+      );
+      IconButton arrow(String way) =>
+          tester.widget<IconButton>(find.byKey(ValueKey('grid-record-$way')));
+      expect(named('Amina Hassan'), findsWidgets);
+      expect(arrow('prev').onPressed, isNull);
+      await tap(tester, 'grid-record-next');
+      expect(named('Brian Otieno'), findsWidgets);
+      expect(named('Amina Hassan'), findsNothing);
+      await tap(tester, 'grid-record-prev');
+      expect(named('Amina Hassan'), findsWidgets);
       debugDefaultTargetPlatformOverride = null;
     });
 
@@ -1831,9 +2186,11 @@ void main() {
         'airtable_bad_value',
         'airtable_budget',
         'airtable_columns',
+        'airtable_gone',
         'airtable_limit',
         'airtable_only',
         'airtable_unreachable',
+        'airtable_unsure',
         'airtable_write_denied',
         'bad_choices',
         'bad_value',
@@ -1853,6 +2210,8 @@ void main() {
         expect(SupabaseCloudApi.codeOf(code), code);
         expect(describeGridError(CloudException(code)), isNot(other));
       }
+      final slow = SupabaseCloudApi.errorCode('57014', 'canceling statement');
+      expect(describeGridError(CloudException(slow)), contains('may or may'));
     });
   });
 
@@ -2606,6 +2965,45 @@ void main() {
       );
     });
 
+    test('a month from Sunday to Saturday; a moved record keeps its time', () {
+      final days = gridMonthDays(DateTime(2026, 12));
+      expect(days.first, DateTime(2026, 11, 29));
+      expect(days.last, DateTime(2027, 1, 2));
+      expect(days.length % 7, 0);
+      // One that starts on a Sunday.
+      expect(gridMonthDays(DateTime(2026, 11)).first, DateTime(2026, 11));
+      final time = GridField(id: 1, name: 'At', type: GridType.datetime);
+      final to = gridMoved(
+        time,
+        DateTime(2026, 12, 3, 14, 30).toUtc().toIso8601String(),
+        DateTime(2026, 12, 9),
+      );
+      expect(DateTime.parse('$to').toLocal(), DateTime(2026, 12, 9, 14, 30));
+      expect(
+        gridMoved(field(14), '2026-12-03', DateTime(2026, 12, 9)),
+        '2026-12-09',
+      );
+    });
+
+    testWidgets('a record is dragged to another day', (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      final cloud = _Cloud()
+        ..app = true
+        ..dated(2, day(15));
+      await pump(tester, cloud);
+      await tap(tester, 'grid-view-menu');
+      await tap(tester, 'grid-view-calendar');
+      await dragMouse(
+        tester,
+        middle(tester, 'grid-cal-rec-${rec(0)}'),
+        middle(tester, 'grid-cal-${day(17)}'),
+      );
+      expect(cloud.cellsOf(0)['14'], day(17));
+      expect(cloud.cellsOf(1)['14'], day(15));
+      expect(find.byKey(const ValueKey('grid-record-dialog')), findsNothing);
+      debugDefaultTargetPlatformOverride = null;
+    });
+
     testWidgets('shows the view’s records on their days, opens and adds, and '
         'is saved with a view', (tester) async {
       debugDefaultTargetPlatformOverride = TargetPlatform.windows;
@@ -2790,6 +3188,36 @@ void main() {
       }
       await tap(tester, 'grid-more');
       await shot('menu');
+      if (size.width >= 600) {
+        await closePanel(tester);
+        await tap(tester, 'grid-columns');
+        await shot('hide-fields');
+        await closePanel(tester);
+        await tap(tester, 'grid-number-${rec(1)}');
+        await tap(tester, 'grid-number-${rec(3)}');
+        await shot('ticked');
+        await tap(tester, 'grid-ticked-clear');
+      }
+      if (size.width > 1000) {
+        await tap(tester, 'grid-side');
+        await tap(tester, 'grid-sum-15');
+        await tap(tester, 'grid-sum-sum');
+        await tap(tester, 'grid-sum-11');
+        await tap(tester, 'grid-sum-filled');
+        await dragMouse(
+          tester,
+          middle(tester, 'grid-cell-${rec(1)}-12'),
+          middle(tester, 'grid-cell-${rec(4)}-14'),
+        );
+        await shot('range');
+        await tester.tapAt(
+          middle(tester, 'grid-cell-${rec(2)}-13'),
+          buttons: kSecondaryButton,
+          kind: PointerDeviceKind.mouse,
+        );
+        await tester.pumpAndSettle();
+        await shot('right-click');
+      }
       debugDefaultTargetPlatformOverride = null;
     });
 
@@ -2962,7 +3390,7 @@ void main() {
       await tap(tester, 'grid-filter');
       await tap(tester, 'grid-filter-add');
       await shot('filter');
-      await tester.tap(find.text('Cancel'));
+      phone ? await tester.tap(find.text('Cancel')) : await closePanel(tester);
       await tester.pumpAndSettle();
       await tap(tester, 'grid-view-menu');
       await tap(tester, 'grid-view-all');
@@ -2971,13 +3399,13 @@ void main() {
       await tester.tap(find.text('Status').last);
       await tester.pumpAndSettle();
       await shot('sort');
-      await tap(tester, 'grid-sort-apply');
+      phone ? await tap(tester, 'grid-sort-apply') : await closePanel(tester);
       await tap(tester, 'grid-group');
       await tap(tester, 'grid-group-field');
       await tester.tap(find.text('Country').last);
       await tester.pumpAndSettle();
       await shot('group');
-      await tap(tester, 'grid-group-apply');
+      phone ? await tap(tester, 'grid-group-apply') : await closePanel(tester);
       await tap(tester, 'grid-color');
       await shot('color');
       await tap(tester, 'grid-color-by-12');

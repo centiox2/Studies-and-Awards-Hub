@@ -44,6 +44,10 @@ abstract final class AppInfo {
       'Color the records by one of a table’s choice fields, with Color beside Sort. Groups can also run from last to first.',
       'Records come in the order they have in Airtable.',
       'Tables can be changed here now. A change goes to Airtable straight away, and one made there shows here within minutes while the table is open. If someone changed the same cell in Airtable first, you choose which to keep. Deleting records, files, fields and options stay in Airtable for now.',
+      'On a computer, tables work like Airtable’s: drag over cells to pick several, copy, paste, empty and undo them together, and drag the small square at their corner to fill down. A tick box takes one click.',
+      'Tick records by their number to copy or delete them together, and right-click a record to duplicate, expand or delete it. An open record has arrows to go to the next one.',
+      'Hide fields, Filter, Group and Sort open under their button and change the table as you use them. Drag a heading to move a field, and pick a sum, average or count under any field.',
+      'The menu button beside a view’s name lists all the views down the side. In a calendar, weeks start on Sunday and records can be dragged to another day.',
       'Tables say what went wrong in plain words, such as a record that was deleted meanwhile.',
     ]),
     Release('3.30.0', 'December 2026', [

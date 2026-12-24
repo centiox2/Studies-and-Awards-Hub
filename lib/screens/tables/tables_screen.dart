@@ -269,6 +269,33 @@ class _TableViewState extends ConsumerState<_TableView> {
   /// Others change this table too: what they did is brought in now and then.
   Timer? _look;
   static const _lookEvery = Duration(seconds: 20);
+  int _looks = 0;
+
+  /// The list of views beside the sheet (as Airtable's), kept open or
+  /// closed on this device.
+  static const _sideKey = 'tables.views.open';
+  late bool _side = ref.read(uiPrefProvider).get(_sideKey) == '1';
+  final _findView = TextEditingController();
+
+  /// Where the tools' panels open.
+  final _toolKeys = <String, GlobalKey>{};
+
+  Rect _under(String tool) {
+    final box = _toolKeys[tool]?.currentContext?.findRenderObject();
+    return box is RenderBox && box.hasSize
+        ? box.localToGlobal(Offset.zero) & box.size
+        : Rect.zero;
+  }
+
+  /// On a computer or tablet a tool changes the records as it's used.
+  GridLive? _live(String tool) => widget.phone
+      ? null
+      : (
+          near: _under(tool),
+          onChanged: (next) {
+            if (mounted) _show(next);
+          },
+        );
 
   String get _prefKey =>
       'tables.view.$_id.user.${ref.read(currentUserProvider)?.id}';
@@ -283,6 +310,9 @@ class _TableViewState extends ConsumerState<_TableView> {
           (app == null || app == AppLifecycleState.resumed) &&
           ref.read(gridDataProvider(_id)).hasValue) {
         ref.read(gridDataProvider(_id).notifier).refresh().ignore();
+        // And, less often, the tables it links to: a record added there
+        // may be linked here already.
+        if (++_looks % 6 == 0) _refreshLinked();
       }
     });
     try {
@@ -317,6 +347,7 @@ class _TableViewState extends ConsumerState<_TableView> {
   void dispose() {
     _look?.cancel();
     _search.dispose();
+    _findView.dispose();
     super.dispose();
   }
 
@@ -373,16 +404,46 @@ class _TableViewState extends ConsumerState<_TableView> {
     onAdd: data.mayEdit && gridCanEdit(by)
         ? (d) => _addAndOpen({by: gridOnDay(by, d)})
         : null,
+    onMove: data.mayEdit && gridCanEdit(by)
+        ? (r, d) => _editing.save(r, {by: gridMoved(by, r[by], d)})
+        : null,
     footer: footer,
   );
+
+  /// [f] dragged to before [before] (null: to the end).
+  void _moveColumn(GridData data, GridField f, GridField? before) {
+    final order = [
+      for (final x in _config.columns(data.fields, withHidden: true))
+        if (x.id != f.id) x.id,
+    ];
+    final at = before == null ? -1 : order.indexOf(before.id);
+    if (at < 0) {
+      // After the last one that shows, before those hidden behind it.
+      final last = _config.columns(data.fields).lastWhere((x) => x.id != f.id);
+      order.insert(order.indexOf(last.id) + 1, f.id);
+    } else {
+      order.insert(at, f.id);
+    }
+    _show(_config.copyWith(order: order));
+  }
 
   Future<void> _addAndOpen([Map<GridField, Object?> cells = const {}]) async {
     final rec = await _editing.add(cells);
     if (rec != null && mounted) _openRecord(rec);
   }
 
-  void _openRecord(String rec) =>
-      showGridRecord(context, table: _id, rec: rec, editing: _editing);
+  void _openRecord(String rec) => showGridRecord(
+    context,
+    table: _id,
+    rec: rec,
+    editing: _editing,
+    among: _recsNow,
+  );
+
+  /// The records as they show now, to go through one after another.
+  List<String> _recsNow() => [
+    for (final r in _shownNow?.rows ?? const <GridRow>[]) r.rec,
+  ];
 
   bool _busy = false;
 
@@ -698,6 +759,10 @@ class _TableViewState extends ConsumerState<_TableView> {
   // ---- The page ----------------------------------------------------------------
 
   Future<void> _columns(GridData data) async {
+    if (_live('columns') case final live?) {
+      await showGridHide(context, data, _config, live: live);
+      return;
+    }
     // The chooser goes by name: two columns called the same are told apart.
     final byName = <String, GridField>{};
     for (final f in data.fields) {
@@ -728,7 +793,13 @@ class _TableViewState extends ConsumerState<_TableView> {
   }
 
   Future<void> _filter(GridData data, {GridField? add}) async {
-    final next = await showGridFilters(context, data, _config, add: add);
+    final next = await showGridFilters(
+      context,
+      data,
+      _config,
+      add: add,
+      live: _live('filter'),
+    );
     if (next != null && mounted) _show(next);
   }
 
@@ -892,6 +963,7 @@ class _TableViewState extends ConsumerState<_TableView> {
       table: _id,
       rec: r.rec,
       editing: editable ? _editing : null,
+      among: _recsNow,
     );
     final narrowed =
         _search.text.trim().isNotEmpty || _config.filters.isNotEmpty;
@@ -1006,6 +1078,10 @@ class _TableViewState extends ConsumerState<_TableView> {
       );
     }
 
+    // Beside the sheet only where there's room for both.
+    final roomy =
+        MediaQuery.sizeOf(context).width >=
+        MediaQuery.textScalerOf(context).scale(900);
     final top = Padding(
       padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
       child: Column(
@@ -1023,6 +1099,18 @@ class _TableViewState extends ConsumerState<_TableView> {
                 runSpacing: 6,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
+                  if (roomy)
+                    IconButton(
+                      key: const ValueKey('grid-side'),
+                      tooltip: _side ? 'Close the views' : 'Show the views',
+                      onPressed: () {
+                        setState(() => _side = !_side);
+                        ref
+                            .read(uiPrefProvider)
+                            .set(_sideKey, _side ? '1' : '0');
+                      },
+                      icon: const Icon(Icons.menu, size: 19),
+                    ),
                   _viewMenu(data),
                   if (data.fromAirtable) _airtablePill(data.mayEdit),
                   if (widget.table.practiceOf != null) _practicePill,
@@ -1088,6 +1176,20 @@ class _TableViewState extends ConsumerState<_TableView> {
             onOpen: open,
             editing: editable ? _editing : null,
             onAdd: editable ? (g) => _add(data, g) : null,
+            onMove: (f, before) => _moveColumn(data, f, before),
+            onSummary: (f, sum) => _show(
+              _config.copyWith(
+                summary: {
+                  for (final e in _config.summary.entries)
+                    if (e.key != f.id) e.key: e.value,
+                  f.id: ?sum?.name,
+                },
+              ),
+            ),
+            onCopy: ref.watch(mayDoProvider(ActionRight.exportStudents))
+                ? (rows) => _copyRows(columns, rows, words)
+                : null,
+            mayDelete: data.mayDelete,
             onAddField: data.mayManage
                 ? () => showGridField(context, _id)
                 : null,
@@ -1119,7 +1221,21 @@ class _TableViewState extends ConsumerState<_TableView> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 top,
-                Expanded(child: sheet),
+                Expanded(
+                  child: roomy && _side
+                      ? Row(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            SizedBox(
+                              width: MediaQuery.textScalerOf(context)
+                                  .scale(236),
+                              child: _sideViews(data),
+                            ),
+                            Expanded(child: sheet),
+                          ],
+                        )
+                      : sheet,
+                ),
               ],
             );
           },
@@ -1317,22 +1433,25 @@ class _TableViewState extends ConsumerState<_TableView> {
       required String label,
       required GridUse? use,
       required VoidCallback onPressed,
-    }) => TextButton.icon(
-      key: ValueKey(key),
-      onPressed: onPressed,
-      style: TextButton.styleFrom(
-        foregroundColor: use == null ? c.textSecondary : c.text,
-        backgroundColor: use == null ? null : gridUseFill(context, use),
-        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 8),
-        minimumSize: const Size(0, 34),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(Dt.rSm),
+    }) => KeyedSubtree(
+      key: _toolKeys.putIfAbsent(key.substring(5), GlobalKey.new),
+      child: TextButton.icon(
+        key: ValueKey(key),
+        onPressed: onPressed,
+        style: TextButton.styleFrom(
+          foregroundColor: use == null ? c.textSecondary : c.text,
+          backgroundColor: use == null ? null : gridUseFill(context, use),
+          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 8),
+          minimumSize: const Size(0, 34),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(Dt.rSm),
+          ),
+          textStyle: Theme.of(context).textTheme.labelLarge
+              ?.copyWith(fontSize: 13, fontWeight: FontWeight.w500),
         ),
-        textStyle: Theme.of(context).textTheme.labelLarge
-            ?.copyWith(fontSize: 13, fontWeight: FontWeight.w500),
+        icon: Icon(icon, size: 16),
+        label: Text(label),
       ),
-      icon: Icon(icon, size: 16),
-      label: Text(label),
     );
     final may = ref.watch(mayDoProvider(ActionRight.exportStudents));
     final admin = ref.watch(isAdminProvider);
@@ -1435,7 +1554,12 @@ class _TableViewState extends ConsumerState<_TableView> {
           label: group == 0 ? 'Group' : 'Grouped by ${fields(group)}',
           use: group == 0 ? null : GridUse.grouped,
           onPressed: () async {
-            final next = await showGridGrouping(context, data, _config);
+            final next = await showGridGrouping(
+              context,
+              data,
+              _config,
+              live: _live('group'),
+            );
             if (next != null && mounted) _show(next);
           },
         ),
@@ -1446,7 +1570,12 @@ class _TableViewState extends ConsumerState<_TableView> {
           label: sorts == 0 ? 'Sort' : 'Sorted by ${fields(sorts)}',
           use: sorts == 0 ? null : GridUse.sorted,
           onPressed: () async {
-            final next = await showGridSorting(context, data, _config);
+            final next = await showGridSorting(
+              context,
+              data,
+              _config,
+              live: _live('sort'),
+            );
             if (next != null && mounted) _show(next);
           },
         ),
@@ -1537,6 +1666,137 @@ class _TableViewState extends ConsumerState<_TableView> {
     );
     if (picked == null || !mounted) return;
     _show(_config.copyWith(color: () => picked == 0 ? null : picked));
+  }
+
+  static const _gridBlue = Color(0xFF166EE1), _calendarRed = Color(0xFFD54402);
+
+  Widget _viewIcon(bool calendar) => calendar
+      ? const Icon(Icons.calendar_month_outlined, size: 17, color: _calendarRed)
+      : const Icon(Icons.grid_on, size: 16, color: _gridBlue);
+
+  /// The views down the side, as in Airtable.
+  Widget _sideViews(GridData data) {
+    final theme = Theme.of(context);
+    final c = context.clarity;
+    final find = _findView.text.trim().toLowerCase();
+    final shared = [
+      for (final v in data.views)
+        if (v.shared) v,
+    ];
+    final mine = [
+      for (final v in data.views)
+        if (!v.shared) v,
+    ];
+    bool has(String name) => name.toLowerCase().contains(find);
+    final plain = shared.isEmpty ? 'Grid view' : 'All records';
+    final open = data.views.any((v) => v.id == _view) ? _view : null;
+
+    Widget view(int? id, String name, bool calendar, VoidCallback onTap) =>
+        Padding(
+          padding: const EdgeInsets.only(bottom: 1),
+          child: Material(
+            color: id == open ? c.selectedBg : Colors.transparent,
+            borderRadius: BorderRadius.circular(Dt.rSm),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              key: ValueKey('grid-side-${id ?? 'all'}'),
+              onTap: onTap,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 34),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
+                  ),
+                  child: Row(
+                    children: [
+                      _viewIcon(calendar),
+                      const SizedBox(width: 9),
+                      Expanded(
+                        child: Text(
+                          name,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            fontSize: 13,
+                            color: c.text,
+                            fontWeight: id == open ? FontWeight.w600 : null,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+    Widget heading(String text) => Padding(
+      padding: const EdgeInsets.fromLTRB(10, 12, 10, 5),
+      child: Text(
+        text,
+        style: theme.textTheme.labelSmall?.copyWith(color: c.textMuted),
+      ),
+    );
+    Widget of(GridSavedView v) => view(
+      v.id,
+      v.name,
+      data.fieldById[v.config.calendar]?.type.isDate ?? false,
+      () => _show(v.config, view: () => v.id),
+    );
+    final line = BorderSide(color: c.border);
+    return DecoratedBox(
+      key: const ValueKey('grid-side-views'),
+      decoration: BoxDecoration(
+        color: c.surface,
+        border: Border(top: line, right: line),
+      ),
+      child: ListView(
+        padding: const EdgeInsets.all(8),
+        children: [
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              key: const ValueKey('grid-side-new'),
+              style: TextButton.styleFrom(foregroundColor: c.text),
+              onPressed: () => _saveView(data),
+              icon: const Icon(Icons.add, size: 17),
+              label: const Text('Create new view…'),
+            ),
+          ),
+          const SizedBox(height: 4),
+          TextField(
+            key: const ValueKey('grid-side-find'),
+            controller: _findView,
+            onChanged: (_) => setState(() {}),
+            style: theme.textTheme.bodySmall?.copyWith(fontSize: 13),
+            decoration: const InputDecoration(
+              isDense: true,
+              hintText: 'Find a view',
+              prefixIcon: Icon(Icons.search, size: 17),
+            ),
+          ),
+          const SizedBox(height: 8),
+          if (has(plain))
+            view(
+              null,
+              plain,
+              false,
+              () => _show(GridViewConfig.standard, view: () => null),
+            ),
+          if (shared.any((v) => has(v.name))) ...[
+            heading('For everyone'),
+            for (final v in shared)
+              if (has(v.name)) of(v),
+          ],
+          if (mine.any((v) => has(v.name))) ...[
+            heading('Mine'),
+            for (final v in mine)
+              if (has(v.name)) of(v),
+          ],
+        ],
+      ),
+    );
   }
 
   /// The view open, the others, and saving or removing them.
@@ -1678,17 +1938,7 @@ class _TableViewState extends ConsumerState<_TableView> {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              calendar == null
-                  ? const Icon(
-                      Icons.grid_on,
-                      size: 16,
-                      color: Color(0xFF166EE1),
-                    )
-                  : const Icon(
-                      Icons.calendar_month_outlined,
-                      size: 17,
-                      color: Color(0xFFD54402),
-                    ),
+              _viewIcon(calendar != null),
               const SizedBox(width: 8),
               Flexible(
                 child: Text(

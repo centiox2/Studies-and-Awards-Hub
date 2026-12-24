@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
@@ -8,38 +10,133 @@ import '../../widgets/app_select.dart';
 import '../../widgets/motion.dart';
 import '../daily_reports/report_style.dart' show SoftSegments;
 import 'grid_cells.dart';
+import 'grid_editing.dart' show showGridNear;
 
-/// The Filter dialog: which records to show, with a new filter on [add]
-/// started. Null when cancelled.
+/// What a tool's panel does with a change: shown at once, as in Airtable.
+/// None (phones): a dialog of its own, with Apply.
+typedef GridLive = ({Rect near, ValueChanged<GridViewConfig> onChanged});
+
+Future<GridViewConfig?> _tool(
+  BuildContext context,
+  GridLive? live,
+  double width,
+  Widget Function(ValueChanged<GridViewConfig>? live) build,
+) => live == null
+    ? showAppDialog<GridViewConfig>(
+        context: context,
+        builder: (_) => build(null),
+      )
+    : showGridNear<GridViewConfig>(
+        context,
+        near: live.near,
+        width: width,
+        height: 620,
+        builder: (_) => build(live.onChanged),
+      );
+
+/// The Filter tool: which records to show, with a new filter on [add]
+/// started. Null when cancelled, or when it was [live].
 Future<GridViewConfig?> showGridFilters(
   BuildContext context,
   GridData data,
   GridViewConfig config, {
   GridField? add,
-}) => showAppDialog<GridViewConfig>(
-  context: context,
-  builder: (_) => _FilterDialog(data: data, config: config, add: add),
+  GridLive? live,
+}) => _tool(
+  context,
+  live,
+  660,
+  (live) => _FilterDialog(data: data, config: config, add: add, live: live),
 );
 
-/// The Sort dialog: the order of the records. Null when cancelled.
+/// The Sort tool: the order of the records.
 Future<GridViewConfig?> showGridSorting(
   BuildContext context,
   GridData data,
-  GridViewConfig config,
-) => showAppDialog<GridViewConfig>(
-  context: context,
-  builder: (_) => _SortDialog(data: data, config: config),
+  GridViewConfig config, {
+  GridLive? live,
+}) => _tool(
+  context,
+  live,
+  520,
+  (live) => _SortDialog(data: data, config: config, live: live),
 );
 
-/// The Group dialog: what to group the records by. Null when cancelled.
+/// The Group tool: what to group the records by.
 Future<GridViewConfig?> showGridGrouping(
   BuildContext context,
   GridData data,
-  GridViewConfig config,
-) => showAppDialog<GridViewConfig>(
-  context: context,
-  builder: (_) => _GroupDialog(data: data, config: config),
+  GridViewConfig config, {
+  GridLive? live,
+}) => _tool(
+  context,
+  live,
+  380,
+  (live) => _GroupDialog(data: data, config: config, live: live),
 );
+
+/// The Hide fields tool: which columns show, and in what order.
+Future<void> showGridHide(
+  BuildContext context,
+  GridData data,
+  GridViewConfig config, {
+  required GridLive live,
+}) => _tool(
+  context,
+  live,
+  330,
+  (live) => _HidePanel(data: data, config: config, live: live!),
+);
+
+/// A tool as a dialog with Apply, or (live) as a panel under its button.
+Widget _toolFrame(
+  BuildContext context, {
+  required String name,
+  required String title,
+  required double width,
+  required Widget body,
+  required bool live,
+  required VoidCallback onApply,
+}) {
+  if (live) {
+    return Padding(
+      key: ValueKey('grid-$name-dialog'),
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            title,
+            style: Theme.of(context).textTheme.labelLarge
+                ?.copyWith(color: context.clarity.textSecondary),
+          ),
+          const SizedBox(height: 10),
+          Flexible(child: SingleChildScrollView(child: body)),
+        ],
+      ),
+    );
+  }
+  return AlertDialog(
+    key: ValueKey('grid-$name-dialog'),
+    title: Text(title),
+    content: SizedBox(
+      width: width,
+      child: SingleChildScrollView(child: body),
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(context),
+        child: const Text('Cancel'),
+      ),
+      FilledButton(
+        key: ValueKey('grid-$name-apply'),
+        onPressed: onApply,
+        child: const Text('Apply'),
+      ),
+    ],
+  );
+}
 
 /// Whether records can be grouped by [f].
 bool gridCanGroup(GridField f) => switch (f.type) {
@@ -101,10 +198,16 @@ class _Draft {
 }
 
 class _FilterDialog extends StatefulWidget {
-  const _FilterDialog({required this.data, required this.config, this.add});
+  const _FilterDialog({
+    required this.data,
+    required this.config,
+    this.add,
+    this.live,
+  });
   final GridData data;
   final GridViewConfig config;
   final GridField? add;
+  final ValueChanged<GridViewConfig>? live;
 
   @override
   State<_FilterDialog> createState() => _FilterDialogState();
@@ -131,8 +234,34 @@ class _FilterDialogState extends State<_FilterDialog> {
     if (_drafts.isEmpty) _add();
   }
 
+  Timer? _soon;
+
+  /// Changes something, and shows the records so at once when live.
+  void _set(VoidCallback change) {
+    setState(change);
+    _soon?.cancel();
+    _soon = null;
+    widget.live?.call(_result);
+  }
+
+  /// Typed: once the typing pauses.
+  void _typed() {
+    if (widget.live == null) return;
+    _soon?.cancel();
+    _soon = Timer(const Duration(milliseconds: 250), () {
+      _soon = null;
+      if (mounted) widget.live?.call(_result);
+    });
+  }
+
   @override
   void dispose() {
+    if (_soon != null) {
+      // Closed right after typing: that counts too.
+      _soon!.cancel();
+      final live = widget.live, last = _result;
+      scheduleMicrotask(() => live?.call(last));
+    }
     for (final d in [..._drafts, ..._removed]) {
       d.text.dispose();
     }
@@ -160,11 +289,11 @@ class _FilterDialogState extends State<_FilterDialog> {
     final day = await showDatePicker(
       context: context,
       initialDate: DateTime.tryParse(d.text.text) ?? now,
-      firstDate: DateTime(2000),
-      lastDate: DateTime(now.year + 20),
+      firstDate: DateTime(1900),
+      lastDate: DateTime(2200),
     );
     if (day == null || !mounted) return;
-    setState(() => d.text.text = DateFormat('yyyy-MM-dd').format(day));
+    _set(() => d.text.text = DateFormat('yyyy-MM-dd').format(day));
   }
 
   Future<void> _pickChoices(_Draft d) async {
@@ -172,7 +301,7 @@ class _FilterDialogState extends State<_FilterDialog> {
       context: context,
       builder: (_) => _ChoicesDialog(field: d.field, chosen: d.choices),
     );
-    if (picked != null && mounted) setState(() => d.choices = picked);
+    if (picked != null && mounted) _set(() => d.choices = picked);
   }
 
   Widget _value(_Draft d) {
@@ -224,21 +353,22 @@ class _FilterDialogState extends State<_FilterDialog> {
             suffixText: days ? 'days' : null,
             suffixStyle: TextStyle(color: c.textMuted),
           ),
+          onChanged: (_) => _typed(),
           onSubmitted: (_) => _apply(),
         );
     }
   }
 
-  void _apply() => Navigator.pop(
-    context,
-    widget.config.copyWith(
-      filters: [
-        for (final d in _drafts)
-          if (d.filter.complete) d.filter,
-      ],
-      matchAny: _any,
-    ),
+  GridViewConfig get _result => widget.config.copyWith(
+    filters: [
+      for (final d in _drafts)
+        if (d.filter.complete) d.filter,
+    ],
+    matchAny: _any,
   );
+
+  void _apply() =>
+      widget.live == null ? Navigator.pop(context, _result) : _set(() {});
 
   @override
   Widget build(BuildContext context) {
@@ -254,7 +384,7 @@ class _FilterDialogState extends State<_FilterDialog> {
         menuMaxHeight: 420,
         decoration: const InputDecoration(isDense: true),
         items: [for (final f in widget.data.fields) _fieldItem(context, f)],
-        onChanged: (id) => setState(() {
+        onChanged: (id) => _set(() {
           final f = widget.data.fieldById[id];
           if (f == null) return;
           final kept = GridOp.of(f.type).contains(d.op) && !f.type.isChoice;
@@ -276,7 +406,7 @@ class _FilterDialogState extends State<_FilterDialog> {
           for (final o in GridOp.of(d.field.type))
             DropdownMenuItem(value: o, child: Text(o.label)),
         ],
-        onChanged: (o) => setState(() {
+        onChanged: (o) => _set(() {
           // A day isn't a number of days.
           final was = d.op;
           bool days(GridOp x) => x == GridOp.lastDays || x == GridOp.nextDays;
@@ -288,7 +418,7 @@ class _FilterDialogState extends State<_FilterDialog> {
       final remove = IconButton(
         key: const ValueKey('grid-filter-remove'),
         tooltip: 'Remove this filter',
-        onPressed: () => setState(() {
+        onPressed: () => _set(() {
           _drafts.remove(d);
           _removed.add(d);
         }),
@@ -331,58 +461,48 @@ class _FilterDialogState extends State<_FilterDialog> {
       );
     }
 
-    return AlertDialog(
-      key: const ValueKey('grid-filter-dialog'),
-      title: const Text('Filter'),
-      content: SizedBox(
-        width: 660,
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (_drafts.length > 1) ...[
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: SoftSegments<bool>(
-                      selected: _any,
-                      options: const [
-                        (false, 'Match all', ValueKey('grid-filter-all')),
-                        (true, 'Match any', ValueKey('grid-filter-any')),
-                      ],
-                      onChanged: (v) => setState(() => _any = v),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 12),
-              ],
-              for (final d in _drafts) row(d),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: TextButton.icon(
-                  key: const ValueKey('grid-filter-add'),
-                  onPressed: _drafts.length >= 20 ? null : () => setState(_add),
-                  icon: const Icon(Icons.add, size: 16),
-                  label: const Text('Add a filter'),
+    return _toolFrame(
+      context,
+      name: 'filter',
+      title: widget.live == null
+          ? 'Filter'
+          : 'In this view, show records where',
+      width: 660,
+      live: widget.live != null,
+      onApply: _apply,
+      body: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (_drafts.length > 1) ...[
+            Align(
+              alignment: Alignment.centerLeft,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: SoftSegments<bool>(
+                  selected: _any,
+                  options: const [
+                    (false, 'Match all', ValueKey('grid-filter-all')),
+                    (true, 'Match any', ValueKey('grid-filter-any')),
+                  ],
+                  onChanged: (v) => _set(() => _any = v),
                 ),
               ),
-            ],
+            ),
+            const SizedBox(height: 12),
+          ],
+          for (final d in _drafts) row(d),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              key: const ValueKey('grid-filter-add'),
+              onPressed: _drafts.length >= 20 ? null : () => setState(_add),
+              icon: const Icon(Icons.add, size: 16),
+              label: const Text('Add a filter'),
+            ),
           ),
-        ),
+        ],
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel'),
-        ),
-        FilledButton(
-          key: const ValueKey('grid-filter-apply'),
-          onPressed: _apply,
-          child: const Text('Apply'),
-        ),
-      ],
     );
   }
 }
@@ -489,9 +609,10 @@ class _ChoicesDialogState extends State<_ChoicesDialog> {
 }
 
 class _SortDialog extends StatefulWidget {
-  const _SortDialog({required this.data, required this.config});
+  const _SortDialog({required this.data, required this.config, this.live});
   final GridData data;
   final GridViewConfig config;
+  final ValueChanged<GridViewConfig>? live;
 
   @override
   State<_SortDialog> createState() => _SortDialogState();
@@ -504,6 +625,13 @@ class _SortDialogState extends State<_SortDialog> {
     for (final s in widget.config.sorts)
       if (widget.data.fieldById.containsKey(s.field)) s,
   ];
+
+  GridViewConfig get _result => widget.config.copyWith(sorts: [..._sorts]);
+
+  void _set(VoidCallback change) {
+    setState(change);
+    widget.live?.call(_result);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -532,7 +660,7 @@ class _SortDialogState extends State<_SortDialog> {
             if (f.id == s?.field || !_sorts.any((x) => x.field == f.id))
               _fieldItem(context, f),
         ],
-        onChanged: (id) => setState(() {
+        onChanged: (id) => _set(() {
           if (id == null) {
             if (s != null) _sorts.removeAt(i);
           } else if (s == null) {
@@ -554,9 +682,8 @@ class _SortDialogState extends State<_SortDialog> {
                   (false, ways.$1, ValueKey('grid-sort-up-$i')),
                   (true, ways.$2, ValueKey('grid-sort-down-$i')),
                 ],
-                onChanged: (v) => setState(
-                  () => _sorts[i] = GridSort(s.field, descending: v),
-                ),
+                onChanged: (v) =>
+                    _set(() => _sorts[i] = GridSort(s.field, descending: v)),
               ),
             );
       return Padding(
@@ -581,45 +708,33 @@ class _SortDialogState extends State<_SortDialog> {
       );
     }
 
-    return AlertDialog(
-      key: const ValueKey('grid-sort-dialog'),
-      title: const Text('Sort'),
-      content: SizedBox(
-        width: 520,
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // Room for the label on the box's edge.
-              const SizedBox(height: 6),
-              for (var i = 0; i <= _sorts.length && i < _most; i++) row(i),
-            ],
-          ),
-        ),
+    return _toolFrame(
+      context,
+      name: 'sort',
+      title: widget.live != null && widget.config.group != null
+          ? 'Sort within groups'
+          : 'Sort',
+      width: 520,
+      live: widget.live != null,
+      onApply: () => Navigator.pop(context, _result),
+      body: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // Room for the label on the box's edge.
+          const SizedBox(height: 6),
+          for (var i = 0; i <= _sorts.length && i < _most; i++) row(i),
+        ],
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel'),
-        ),
-        FilledButton(
-          key: const ValueKey('grid-sort-apply'),
-          onPressed: () => Navigator.pop(
-            context,
-            widget.config.copyWith(sorts: [..._sorts]),
-          ),
-          child: const Text('Apply'),
-        ),
-      ],
     );
   }
 }
 
 class _GroupDialog extends StatefulWidget {
-  const _GroupDialog({required this.data, required this.config});
+  const _GroupDialog({required this.data, required this.config, this.live});
   final GridData data;
   final GridViewConfig config;
+  final ValueChanged<GridViewConfig>? live;
 
   @override
   State<_GroupDialog> createState() => _GroupDialogState();
@@ -631,6 +746,14 @@ class _GroupDialogState extends State<_GroupDialog> {
       : null;
   late bool _descending = _group != null && widget.config.groupDescending;
 
+  GridViewConfig get _result =>
+      widget.config.copyWith(group: () => _group, groupDescending: _descending);
+
+  void _set(VoidCallback change) {
+    setState(change);
+    widget.live?.call(_result);
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -639,89 +762,255 @@ class _GroupDialogState extends State<_GroupDialog> {
       final f? => gridSortWays(f),
       null => null,
     };
-    return AlertDialog(
-      key: const ValueKey('grid-group-dialog'),
-      title: const Text('Group'),
-      content: SizedBox(
-        width: 420,
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // Room for the label on the box's edge.
-              const SizedBox(height: 6),
-              AppSelect<int?>(
-                key: const ValueKey('grid-group-field'),
-                value: _group,
-                isExpanded: true,
-                isDense: true,
-                menuMaxHeight: 420,
-                decoration: const InputDecoration(
-                  isDense: true,
-                  labelText: 'Group by',
-                ),
-                items: [
-                  const DropdownMenuItem<int?>(
-                    value: null,
-                    child: Text('No groups'),
-                  ),
-                  for (final f in widget.data.fields)
-                    if (gridCanGroup(f)) _fieldItem(context, f),
-                ],
-                onChanged: (id) => setState(() {
-                  if (id != _group) _descending = false;
-                  _group = id;
-                }),
+    return _toolFrame(
+      context,
+      name: 'group',
+      title: 'Group',
+      width: 420,
+      live: widget.live != null,
+      onApply: () => Navigator.pop(context, _result),
+      body: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // Room for the label on the box's edge.
+          const SizedBox(height: 6),
+          AppSelect<int?>(
+            key: const ValueKey('grid-group-field'),
+            value: _group,
+            isExpanded: true,
+            isDense: true,
+            menuMaxHeight: 420,
+            decoration: const InputDecoration(
+              isDense: true,
+              labelText: 'Group by',
+            ),
+            items: [
+              const DropdownMenuItem<int?>(
+                value: null,
+                child: Text('No groups'),
               ),
-              if (ways != null) ...[
-                const SizedBox(height: 14),
-                AppSelect<bool>(
-                  key: const ValueKey('grid-group-way'),
-                  value: _descending,
-                  isExpanded: true,
-                  isDense: true,
-                  decoration: const InputDecoration(
-                    isDense: true,
-                    labelText: 'Order',
-                  ),
-                  items: [
-                    DropdownMenuItem(value: false, child: Text(ways.$1)),
-                    DropdownMenuItem(value: true, child: Text(ways.$2)),
-                  ],
-                  onChanged: (v) => setState(() => _descending = v ?? false),
-                ),
+              for (final f in widget.data.fields)
+                if (gridCanGroup(f)) _fieldItem(context, f),
+            ],
+            onChanged: (id) => _set(() {
+              if (id != _group) _descending = false;
+              _group = id;
+            }),
+          ),
+          if (ways != null) ...[
+            const SizedBox(height: 14),
+            AppSelect<bool>(
+              key: const ValueKey('grid-group-way'),
+              value: _descending,
+              isExpanded: true,
+              isDense: true,
+              decoration: const InputDecoration(
+                isDense: true,
+                labelText: 'Order',
+              ),
+              items: [
+                DropdownMenuItem(value: false, child: Text(ways.$1)),
+                DropdownMenuItem(value: true, child: Text(ways.$2)),
               ],
-              const SizedBox(height: 8),
-              Text(
-                phone
-                    ? 'Each group gets its own heading.'
-                    : 'Each group gets a heading you can fold away.',
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: context.clarity.textMuted,
+              onChanged: (v) => _set(() => _descending = v ?? false),
+            ),
+          ],
+          const SizedBox(height: 8),
+          Text(
+            phone
+                ? 'Each group gets its own heading.'
+                : 'Each group gets a heading you can fold away.',
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: context.clarity.textMuted,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The columns, each with a switch and a handle to drag it by.
+class _HidePanel extends StatefulWidget {
+  const _HidePanel({
+    required this.data,
+    required this.config,
+    required this.live,
+  });
+  final GridData data;
+  final GridViewConfig config;
+  final ValueChanged<GridViewConfig> live;
+
+  @override
+  State<_HidePanel> createState() => _HidePanelState();
+}
+
+class _HidePanelState extends State<_HidePanel> {
+  late GridViewConfig _config = widget.config;
+  final _find = TextEditingController();
+
+  @override
+  void dispose() {
+    _find.dispose();
+    super.dispose();
+  }
+
+  void _set(GridViewConfig next) {
+    setState(() => _config = next);
+    widget.live(next);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final c = context.clarity;
+    // The name always shows, first.
+    final all = _config
+        .columns(widget.data.fields, withHidden: true)
+        .skip(1)
+        .toList();
+    final find = _find.text.trim().toLowerCase();
+    final shown = [
+      for (final f in all)
+        if (f.name.toLowerCase().contains(find)) f,
+    ];
+
+    Widget row(GridField f, int i) {
+      final on = !_config.hidden.contains(f.id);
+      void flip() => _set(
+        _config.copyWith(
+          hidden: on
+              ? {..._config.hidden, f.id}
+              : ({..._config.hidden}..remove(f.id)),
+        ),
+      );
+      return Material(
+        key: ValueKey('grid-hide-${f.id}'),
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: flip,
+          borderRadius: BorderRadius.circular(Dt.rSm),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 34),
+            child: Row(
+              children: [
+                const SizedBox(width: 4),
+                SizedBox(
+                  width: 38,
+                  height: 26,
+                  child: FittedBox(
+                    child: ExcludeFocus(
+                      child: Switch(value: on, onChanged: (_) => flip()),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Icon(
+                  f.sensitive ? Icons.lock_outline : gridTypeIcon(f.type),
+                  size: 15,
+                  color: c.textMuted,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    f.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      fontSize: 13,
+                      color: on ? c.text : c.textMuted,
+                    ),
+                  ),
+                ),
+                if (find.isEmpty)
+                  ReorderableDragStartListener(
+                    index: i,
+                    child: MouseRegion(
+                      cursor: SystemMouseCursors.grab,
+                      child: Padding(
+                        padding: const EdgeInsets.all(6),
+                        child: Icon(
+                          Icons.drag_indicator,
+                          size: 16,
+                          color: c.textMuted,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Padding(
+      key: const ValueKey('grid-hide-panel'),
+      padding: const EdgeInsets.all(10),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          TextField(
+            key: const ValueKey('grid-hide-find'),
+            controller: _find,
+            onChanged: (_) => setState(() {}),
+            decoration: const InputDecoration(
+              isDense: true,
+              hintText: 'Find a field',
+              prefixIcon: Icon(Icons.search, size: 18),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Flexible(
+            child: shown.isEmpty
+                ? Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: Text(
+                      'No field like that',
+                      style: TextStyle(color: c.textMuted),
+                    ),
+                  )
+                : ReorderableListView.builder(
+                    shrinkWrap: true,
+                    buildDefaultDragHandles: false,
+                    itemCount: shown.length,
+                    itemBuilder: (_, i) => row(shown[i], i),
+                    onReorderItem: (from, to) {
+                      final order = [for (final f in all) f.id];
+                      order.insert(to, order.removeAt(from));
+                      _set(
+                        _config.copyWith(
+                          order: [widget.data.fields.first.id, ...order],
+                        ),
+                      );
+                    },
+                  ),
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: TextButton(
+                  key: const ValueKey('grid-hide-all'),
+                  onPressed: () => _set(
+                    _config.copyWith(hidden: {for (final f in all) f.id}),
+                  ),
+                  child: const Text('Hide all'),
+                ),
+              ),
+              Expanded(
+                child: TextButton(
+                  key: const ValueKey('grid-show-all'),
+                  onPressed: () => _set(_config.copyWith(hidden: const {})),
+                  child: const Text('Show all'),
                 ),
               ),
             ],
           ),
-        ),
+        ],
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel'),
-        ),
-        FilledButton(
-          key: const ValueKey('grid-group-apply'),
-          onPressed: () => Navigator.pop(
-            context,
-            widget.config.copyWith(
-              group: () => _group,
-              groupDescending: _descending,
-            ),
-          ),
-          child: const Text('Apply'),
-        ),
-      ],
     );
   }
 }

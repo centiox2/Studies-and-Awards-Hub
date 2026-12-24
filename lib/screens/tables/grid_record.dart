@@ -19,22 +19,31 @@ import 'grid_files.dart';
 import 'grid_links.dart';
 
 /// Everything in one record of [table], and its history; changed here too
-/// by whoever may ([editing]: as the page it's opened from does).
+/// by whoever may ([editing]: as the page it's opened from does). [among]:
+/// the records of the view, to go to the one before or after.
 Future<void> showGridRecord(
   BuildContext context, {
   required int table,
   required String rec,
   GridEditing? editing,
+  List<String> Function()? among,
 }) => showDetails<void>(
   context: context,
-  builder: (_) => _RecordDialog(table: table, rec: rec, editing: editing),
+  builder: (_) =>
+      _RecordDialog(table: table, rec: rec, editing: editing, among: among),
 );
 
 class _RecordDialog extends ConsumerStatefulWidget {
-  const _RecordDialog({required this.table, required this.rec, this.editing});
+  const _RecordDialog({
+    required this.table,
+    required this.rec,
+    this.editing,
+    this.among,
+  });
   final int table;
   final String rec;
   final GridEditing? editing;
+  final List<String> Function()? among;
 
   @override
   ConsumerState<_RecordDialog> createState() => _RecordDialogState();
@@ -45,28 +54,55 @@ class _RecordDialogState extends ConsumerState<_RecordDialog> {
       widget.editing ?? GridEditing(this, ref, widget.table);
   GridWords _words = const GridWords();
 
+  /// The one open: another than it was opened on, after the arrows.
+  late String _rec = widget.rec;
+
+  /// The view's records when it was opened: one changed here so that it
+  /// leaves the view, or moves in it, doesn't lose the place.
+  late final List<String> _among = widget.among?.call() ?? const [];
+
   bool _history = false;
   bool _showEmpty = false;
 
+  /// The next (or the one before) that is still there. Null: none.
+  String? _beside(GridData? data, int step) {
+    final at = _among.indexOf(_rec);
+    if (at < 0 || data == null) return null;
+    for (var i = at + step; i >= 0 && i < _among.length; i += step) {
+      if (data.rowByRec.containsKey(_among[i])) return _among[i];
+    }
+    return null;
+  }
+
+  void _go(String rec) {
+    setState(() {
+      _rec = rec;
+      _changes = null;
+      _error = null;
+    });
+    if (_history) _load();
+  }
+
   List<GridChange>? _changes;
   Object? _error;
-  bool _loading = false;
+  String? _loading;
 
   Future<void> _load() async {
-    if (_loading) return;
+    final rec = _rec;
+    if (_loading == rec) return;
     setState(() {
-      _loading = true;
+      _loading = rec;
       _error = null;
     });
     try {
       final list = await ref
           .read(gridServiceProvider)
-          .history(widget.table, widget.rec);
-      if (mounted) setState(() => _changes = list);
+          .history(widget.table, rec);
+      if (mounted && rec == _rec) setState(() => _changes = list);
     } catch (e) {
-      if (mounted) setState(() => _error = e);
+      if (mounted && rec == _rec) setState(() => _error = e);
     } finally {
-      if (mounted) setState(() => _loading = false);
+      if (mounted && _loading == rec) setState(() => _loading = null);
     }
   }
 
@@ -77,7 +113,7 @@ class _RecordDialogState extends ConsumerState<_RecordDialog> {
     final phone = MediaQuery.sizeOf(context).width < 600;
     // The newest: a refresh behind the dialog shows here too.
     final data = gridDataShown(ref.watch(gridDataProvider(widget.table)));
-    final row = data?.rowByRec[widget.rec];
+    final row = data?.rowByRec[_rec];
     // Looked at each time: the right to change it may have gone.
     final editing = data?.mayEdit ?? false ? _editing : null;
     _words = ref.watch(gridWordsProvider(widget.table));
@@ -94,10 +130,7 @@ class _RecordDialogState extends ConsumerState<_RecordDialog> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
-          QueuedEditsBox(
-            area: EditArea.grid,
-            target: '${widget.table}/${widget.rec}',
-          ),
+          QueuedEditsBox(area: EditArea.grid, target: '${widget.table}/$_rec'),
           Align(
             alignment: Alignment.centerLeft,
             // Smaller rather than cut off, with large text on a small phone.
@@ -127,13 +160,38 @@ class _RecordDialogState extends ConsumerState<_RecordDialog> {
     }
     return AlertDialog(
       key: const ValueKey('grid-record-dialog'),
-      title: Text(
-        data == null || row == null ? 'Record' : _words.name(data, row),
+      title: Row(
+        children: [
+          Expanded(
+            child: Text(
+              data == null || row == null ? 'Record' : _words.name(data, row),
+            ),
+          ),
+          if (_among.length > 1)
+            for (final (key, tip, icon, step) in const [
+              ('prev', 'Record before', Icons.keyboard_arrow_up, -1),
+              ('next', 'Next record', Icons.keyboard_arrow_down, 1),
+            ])
+              IconButton(
+                key: ValueKey('grid-record-$key'),
+                tooltip: tip,
+                visualDensity: VisualDensity.compact,
+                onPressed: switch (_beside(data, step)) {
+                  final rec? => () => _go(rec),
+                  null => null,
+                },
+                icon: Icon(icon, size: 22),
+              ),
+        ],
       ),
       insetPadding: phone
           ? const EdgeInsets.symmetric(horizontal: 16, vertical: 24)
           : null,
-      content: SizedBox(width: 560, child: SingleChildScrollView(child: body)),
+      content: SizedBox(
+        width: 680,
+        // Another record: its own boxes, from the top.
+        child: SingleChildScrollView(key: ValueKey(_rec), child: body),
+      ),
       actions: [
         if (editing != null && row != null && data!.mayDelete)
           TextButton.icon(

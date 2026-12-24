@@ -39,7 +39,14 @@ class GridEditing {
       other == table ? this : GridEditing(_state, _ref, other);
 
   /// What to put back, the last change last.
-  final _undo = <({String rec, Map<String, Object?> cells, String label})>[];
+  final _undo = <List<_Before>>[];
+
+  /// What was copied last from a sheet, to paste choices and links as they
+  /// are and not as words.
+  static ({String text, List<List<(GridField, Object?)>> cells})? _copied;
+
+  /// The most records changed in one go.
+  static const most = 200;
 
   GridDataNotifier get _data => _ref.read(gridDataProvider(table).notifier);
   GridData? get _now => gridDataShown(_ref.read(gridDataProvider(table)));
@@ -86,15 +93,13 @@ class GridEditing {
     };
     if (changed.isEmpty) return;
     final label = _label(data, now, changed.keys);
-    final back = (
-      rec: row.rec,
-      cells: {for (final f in changed.keys) f.key: now[f]},
-      label: label,
+    final back = _Before(
+      row.rec,
+      {for (final f in changed.keys) f.key: now[f]},
+      {for (final MapEntry(key: f, :value) in changed.entries) f.key: value},
     );
-    if (undoable) {
-      _undo.add(back);
-      if (_undo.length > 50) _undo.removeAt(0);
-    }
+    final step = [back];
+    if (undoable) _remember(step);
     try {
       final saved = await _data.change(
         row.rec,
@@ -105,14 +110,118 @@ class GridEditing {
             f.key: seen.containsKey(f) ? seen[f] : row[f],
         },
       );
+      back.kept(saved);
       if (!saved.waiting) _linked(changed.keys);
       if (saved.clashes.isEmpty) return;
-      _undo.remove(back);
+      if (back.cells.isEmpty) _undo.remove(step);
       if (_state.mounted) await _clash(row, changed, saved.clashes);
     } catch (e) {
-      _undo.remove(back);
+      _undo.remove(step);
       _failed(e);
     }
+  }
+
+  void _remember(List<_Before> step) {
+    _undo.add(step);
+    if (_undo.length > 50) _undo.removeAt(0);
+  }
+
+  /// Changes several records in one go. Cells someone else changed first
+  /// are left as they are, and it says how many. False: too many.
+  Future<bool> saveMany(
+    List<(GridRow, Map<GridField, Object?>)> changes, {
+    Map<String, Map<String, Object?>> seen = const {},
+    bool undoable = true,
+  }) async {
+    final data = _state.mounted ? _now : null;
+    if (data == null) return true;
+    final todo = <(GridRow, Map<GridField, Object?>)>[];
+    for (final (row, to) in changes) {
+      final now = data.rowByRec[row.rec];
+      if (now == null) continue;
+      final changed = {
+        for (final MapEntry(key: f, :value) in to.entries)
+          if (!gridSameCell(now[f], value)) f: value,
+      };
+      if (changed.isNotEmpty) todo.add((row, changed));
+    }
+    if (todo.isEmpty) return true;
+    if (todo.length > most) {
+      say('That’s ${todo.length} records. Change up to $most at a time.');
+      return false;
+    }
+    if (todo.length == 1) {
+      final (row, to) = todo.single;
+      final was = seen[row.rec];
+      await save(
+        row,
+        to,
+        undoable: undoable,
+        seen: {
+          for (final f in to.keys)
+            if (was != null && was.containsKey(f.key)) f: was[f.key],
+        },
+      );
+      return true;
+    }
+    final step = <_Before>[];
+    if (undoable) _remember(step);
+    if (data.fromAirtable && todo.length > 10) {
+      say('Saving ${todo.length} records in Airtable…');
+    }
+    var clashes = 0, done = 0;
+    Object? wrong;
+    // A few at a time: if Airtable or the server stops answering, the rest
+    // isn't tried.
+    for (var i = 0; i < todo.length && wrong == null; i += 10) {
+      if (!_state.mounted) return true;
+      await Future.wait([
+        for (final (row, to) in todo.skip(i).take(10))
+          () async {
+            final now = _now?.rowByRec[row.rec];
+            if (now == null) return;
+            final back = _Before(
+              row.rec,
+              {for (final f in to.keys) f.key: now[f]},
+              {for (final e in to.entries) e.key.key: e.value},
+            );
+            try {
+              final saved = await _data.change(
+                row.rec,
+                {for (final e in to.entries) e.key.key: e.value},
+                label: _label(data, now, to.keys),
+                shown: {
+                  for (final f in to.keys) f.key: row[f],
+                  ...?seen[row.rec],
+                },
+              );
+              back.kept(saved);
+              if (back.cells.isNotEmpty) step.add(back);
+              if (saved.clashes.isNotEmpty) clashes++;
+              done++;
+            } catch (e) {
+              wrong ??= e;
+            }
+          }(),
+      ]);
+    }
+    if (step.isEmpty) _undo.remove(step);
+    _linked({for (final (_, to) in todo) ...to.keys});
+    if (!_state.mounted) return true;
+    if (wrong case final e?) {
+      _failed(e);
+      say(
+        '$done of ${todo.length} records were saved. ${describeGridError(e)}',
+      );
+    } else if (clashes > 0) {
+      say(
+        '$clashes ${clashes == 1 ? 'record was' : 'records were'} left as '
+        'someone else had just changed ${clashes == 1 ? 'it' : 'them'}.',
+      );
+    } else if (data.fromAirtable && todo.length > 10) {
+      say('Saved ${todo.length} records');
+    }
+    return true;
   }
 
   /// Links were changed: the records at their other end were too.
@@ -222,13 +331,147 @@ class GridEditing {
     if (_undo.isEmpty) return say('Nothing to undo');
     final last = _undo.removeLast();
     final data = _now;
-    final row = data?.rowByRec[last.rec];
-    if (data == null || row == null) return say('That record is gone');
-    final to = {
-      for (final f in data.fields)
-        if (last.cells.containsKey(f.key)) f: last.cells[f.key],
-    };
-    await save(row, to, undoable: false);
+    if (data == null) return;
+    final byKey = {for (final f in data.fields) f.key: f};
+    final back = [
+      for (final b in last)
+        if (data.rowByRec[b.rec] case final row?)
+          (
+            row,
+            {
+              for (final MapEntry(:key, :value) in b.cells.entries)
+                ?byKey[key]: value,
+            },
+          ),
+    ];
+    if (back.isEmpty) return say('That record is gone');
+    // Against what the change left there: what someone else did since isn't
+    // written over.
+    await saveMany(
+      back,
+      seen: {for (final b in last) b.rec: b.after},
+      undoable: false,
+    );
+  }
+
+  // ---- Copying and pasting -----------------------------------------------------
+
+  /// Copies the cells of [fields] in [rows].
+  void copy(List<GridRow> rows, List<GridField> fields) {
+    final words = this.words;
+    String cell(GridField f, Object? v) => words.text(f, v);
+    final text = rows.length == 1 && fields.length == 1
+        ? cell(fields.single, rows.single[fields.single])
+        : gridTsv([
+            for (final r in rows) [for (final f in fields) cell(f, r[f])],
+          ]);
+    _copied = (
+      text: text,
+      cells: [
+        for (final r in rows) [for (final f in fields) (f, r[f])],
+      ],
+    );
+    Clipboard.setData(ClipboardData(text: text));
+  }
+
+  /// Pastes into the cells from the first of [rows] and [fields] on. The
+  /// first [high] rows and [wide] columns of them are the ones picked: what
+  /// was copied is repeated to fill them.
+  Future<void> paste(
+    List<GridRow> rows,
+    List<GridField> fields, {
+    int high = 1,
+    int wide = 1,
+  }) async {
+    final text = (await Clipboard.getData(Clipboard.kTextPlain))?.text;
+    if (text == null || !_state.mounted || rows.isEmpty || fields.isEmpty) {
+      return;
+    }
+    final last = _copied;
+    // Windows may hand the same text back with other line ends.
+    String plain(String t) => t.replaceAll('\r\n', '\n');
+    final own = last != null && plain(last.text) == plain(text)
+        ? last.cells
+        : null;
+    final List<List<(GridField?, Object?)>> from;
+    if (own != null) {
+      from = own;
+    } else if (high == 1 &&
+        wide == 1 &&
+        fields.first.type == GridType.longText &&
+        !text.contains('\t')) {
+      // Several lines, into a cell made for them.
+      from = [
+        [(null, text.replaceFirst(RegExp(r'\r?\n$'), ''))],
+      ];
+    } else {
+      from = [
+        for (final r in gridFromTsv(text)) [for (final c in r) (null, c)],
+      ];
+    }
+    final fromWide = from.fold(0, (n, r) => math.max(n, r.length));
+    if (fromWide == 0) return;
+    // A whole number of times: filled with it.
+    final down = high % from.length == 0 ? high : from.length;
+    final across = wide % fromWide == 0 ? wide : fromWide;
+    final single = down == 1 && across == 1;
+    var refused = 0;
+    String? why;
+    final changes = <(GridRow, Map<GridField, Object?>)>[];
+    for (var y = 0; y < math.min(down, rows.length); y++) {
+      final to = <GridField, Object?>{};
+      final line = from[y % from.length];
+      for (var x = 0; x < math.min(across, fields.length); x++) {
+        if (x % fromWide >= line.length) continue;
+        final f = fields[x];
+        final (of, v) = line[x % fromWide];
+        try {
+          to[f] = _pasted(f, of, v);
+        } on FormatException catch (e) {
+          refused++;
+          why ??= e.message;
+        }
+      }
+      if (to.isNotEmpty) changes.add((rows[y], to));
+    }
+    if (single && refused > 0) return say(why!);
+    if (!await saveMany(changes) || !_state.mounted) return;
+    final over = down - rows.length;
+    if (refused > 0 || over > 0) {
+      say(
+        [
+          if (refused > 0)
+            '$refused ${refused == 1 ? 'cell was' : 'cells were'} left as '
+                '${refused == 1 ? 'it was' : 'they were'}: $why',
+          if (over > 0)
+            'There weren’t enough records for the last $over '
+                '${over == 1 ? 'row' : 'rows'}.',
+        ].join(' '),
+      );
+    }
+  }
+
+  /// [v], copied from a cell of [of] (none: text from elsewhere), for [f].
+  Object? _pasted(GridField f, GridField? of, Object? v) {
+    if (!gridCanEdit(f) || f.type == GridType.files) {
+      throw const FormatException('This can’t be pasted into.');
+    }
+    if (of == null) return gridParse(f, '${v ?? ''}');
+    if (v == null) return null;
+    if (of.id == f.id ||
+        of.type == f.type &&
+            (f.type == GridType.links
+                ? of.linkTable == f.linkTable
+                : !f.type.isChoice)) {
+      // One link where only one goes.
+      return f.type == GridType.links && f.single && v is List && v.length > 1
+          ? [v.first]
+          : v;
+    }
+    return gridParse(
+      f,
+      f.type.isNumber || f.type.isDate ? '$v' : words.text(of, v),
+    );
   }
 
   bool _adding = false;
@@ -272,6 +515,66 @@ class GridEditing {
     } finally {
       _adding = false;
     }
+  }
+
+  /// Adds a record with what [row] holds. Its id, or null.
+  Future<String?> duplicate(GridRow row) {
+    final open = _ref.read(gridTablesProvider).value ?? const [];
+    return add({
+      for (final f in _now?.fields ?? const <GridField>[])
+        if (gridCanEdit(f) &&
+            f.type != GridType.files &&
+            (f.type != GridType.links || open.any((t) => t.id == f.linkTable)))
+          f: row[f],
+    });
+  }
+
+  /// Deletes several records, after asking. False: not.
+  Future<bool> deleteMany(List<GridRow> rows) async {
+    if (rows.length == 1) {
+      unawaited(delete(rows.single));
+      return true;
+    }
+    if (rows.length > most) {
+      say('That’s ${rows.length} records. Delete up to $most at a time.');
+      return false;
+    }
+    final yes = await showAppDialog<bool>(
+      context: _state.context,
+      builder: (context) => AlertDialog(
+        key: const ValueKey('grid-delete-many'),
+        title: Text('Delete ${rows.length} records?'),
+        content: const Text(
+          'They can be put back from ··· › Recently deleted.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            key: const ValueKey('grid-delete-many-yes'),
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    final data = _state.mounted ? _now : null;
+    if (yes != true || data == null) return false;
+    Object? wrong;
+    await Future.wait([
+      for (final r in rows)
+        _data
+            .delete(r.rec, label: 'Delete · ${words.name(data, r)}')
+            .then<void>((_) {}, onError: (Object e) => wrong ??= e),
+    ]);
+    if (wrong case final e?) {
+      _failed(e);
+    } else {
+      say('Deleted ${rows.length} records');
+    }
+    return true;
   }
 
   Future<void> delete(GridRow row) async {
@@ -406,6 +709,32 @@ class GridEditing {
   }
 }
 
+/// One record's part of a change, to put it back.
+class _Before {
+  _Before(this.rec, this.cells, this.after);
+  final String rec;
+
+  /// What the cells held.
+  final Map<String, Object?> cells;
+
+  /// What the change left in them.
+  final Map<String, Object?> after;
+
+  /// What came of it: a cell someone else had changed wasn't, and the
+  /// database may have written another a little differently.
+  void kept(GridSaved saved) {
+    for (final k in saved.clashes.keys) {
+      cells.remove(k);
+      after.remove(k);
+    }
+    if (saved.cells case final now?) {
+      for (final k in cells.keys) {
+        after[k] = now[k];
+      }
+    }
+  }
+}
+
 /// An answer, which may be "empty".
 typedef _Picked = ({Object? value});
 
@@ -432,17 +761,40 @@ Future<({Object? value})?> showGridPick(
       ),
     );
   }
+  return showGridNear<_Picked>(
+    context,
+    near: near,
+    builder: (_) => Padding(
+      padding: const EdgeInsets.all(8),
+      child: _PickList(field: f, value: value, onAdd: onAdd),
+    ),
+  );
+}
+
+/// [builder]'s contents just under [near] (a cell, a button), over the
+/// page: a click beside it closes it.
+Future<T?> showGridNear<T>(
+  BuildContext context, {
+  required Rect near,
+  required WidgetBuilder builder,
+  double width = 280,
+  double height = 380,
+}) {
   // The dialog is laid out inside the status bar and such.
   final inset = MediaQueryData.fromView(View.of(context)).padding;
   final cell = near.shift(-Offset(inset.left, inset.top));
-  return showAppDialog<_Picked>(
+  return showAppDialog<T>(
     context: context,
     barrierColor: Colors.transparent,
     builder: (context) {
       final c = context.clarity;
       final theme = Theme.of(context);
       return CustomSingleChildLayout(
-        delegate: _Near(cell, MediaQuery.viewInsetsOf(context).bottom),
+        delegate: _Near(
+          cell,
+          MediaQuery.viewInsetsOf(context).bottom,
+          Size(width, height),
+        ),
         child: Material(
           color: c.surfaceRaised,
           elevation: theme.popupMenuTheme.elevation ?? 8,
@@ -453,10 +805,7 @@ Future<({Object? value})?> showGridPick(
             borderRadius: BorderRadius.circular(Dt.rMd),
             side: BorderSide(color: c.border),
           ),
-          child: Padding(
-            padding: const EdgeInsets.all(8),
-            child: _PickList(field: f, value: value, onAdd: onAdd),
-          ),
+          child: builder(context),
         ),
       );
     },
@@ -465,9 +814,12 @@ Future<({Object? value})?> showGridPick(
 
 /// Just under [cell], or over it when there's more room there.
 class _Near extends SingleChildLayoutDelegate {
-  const _Near(this.cell, this.keyboard);
+  const _Near(this.cell, this.keyboard, this.size);
   final Rect cell;
   final double keyboard;
+
+  /// How wide (at least) and high (at most) it is.
+  final Size size;
 
   static const _edge = 8.0;
 
@@ -478,12 +830,12 @@ class _Near extends SingleChildLayoutDelegate {
 
   @override
   BoxConstraints getConstraintsForChild(BoxConstraints constraints) {
-    final size = constraints.biggest;
-    final room = _under(size) ? size.height - keyboard - cell.bottom : cell.top;
+    final all = constraints.biggest;
+    final room = _under(all) ? all.height - keyboard - cell.bottom : cell.top;
     return BoxConstraints.loose(
       Size(
-        math.min(math.max(cell.width, 280), size.width - _edge * 2),
-        math.min(380, math.max(120, room - _edge)),
+        math.min(math.max(cell.width, size.width), all.width - _edge * 2),
+        math.min(size.height, math.max(120, room - _edge)),
       ),
     );
   }
@@ -499,7 +851,7 @@ class _Near extends SingleChildLayoutDelegate {
 
   @override
   bool shouldRelayout(_Near old) =>
-      old.cell != cell || old.keyboard != keyboard;
+      old.cell != cell || old.keyboard != keyboard || old.size != size;
 }
 
 class _PickList extends StatefulWidget {

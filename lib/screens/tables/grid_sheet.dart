@@ -1,11 +1,13 @@
 import 'dart:math' as math;
 import 'dart:ui' show PointerDeviceKind;
 
+import 'package:flutter/gestures.dart' show kPrimaryButton;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../design/app_theme.dart';
 import '../../services/grid_edits.dart';
+import '../../services/grid_summary.dart';
 import '../../services/grid_tables.dart';
 import '../../services/grid_view_config.dart';
 import 'grid_cells.dart';
@@ -19,6 +21,9 @@ import 'grid_editing.dart';
 /// With [editing], cells are changed as there too: a click picks a cell, a
 /// second one (or Enter, or typing) changes it, the arrows and Tab move
 /// about, Delete empties, and Ctrl+C, V and Z copy, paste and undo.
+/// Dragging (or Shift) picks several cells, the small square at their
+/// corner fills them down, a tick box is ticked by a click on it, records
+/// are ticked by their number, and a right click says what can be done.
 class GridSheet extends StatefulWidget {
   const GridSheet({
     super.key,
@@ -36,6 +41,10 @@ class GridSheet extends StatefulWidget {
     this.editing,
     this.onAdd,
     this.onAddField,
+    this.onMove,
+    this.onSummary,
+    this.onCopy,
+    this.mayDelete = false,
   });
 
   /// The columns shown, the record's name first.
@@ -71,6 +80,17 @@ class GridSheet extends StatefulWidget {
   /// Adds a column: a + after the last heading.
   final VoidCallback? onAddField;
 
+  /// A column was dragged to before another (null: to the end).
+  final void Function(GridField, GridField? before)? onMove;
+
+  /// What a column says under the sheet was picked (null: nothing).
+  final void Function(GridField, GridSum?)? onSummary;
+
+  /// Copies whole records. None: the person may only copy one at a time.
+  final ValueChanged<List<GridRow>>? onCopy;
+
+  final bool mayDelete;
+
   @override
   State<GridSheet> createState() => _GridSheetState();
 }
@@ -87,6 +107,7 @@ class _Add {
 }
 
 const _picked = Color(0xFF166EE1);
+const _edge = BorderSide(color: _picked, width: 2);
 
 class _GridSheetState extends State<GridSheet> {
   final _across = ScrollController();
@@ -98,10 +119,31 @@ class _GridSheetState extends State<GridSheet> {
   /// The column being made wider or narrower, and how wide it is now.
   (int, double)? _dragging;
 
-  static const _numberWidth = 54.0;
+  /// The heading being dragged to another place, and how far it has come.
+  ({int field, double from, double by})? _moving;
+
+  /// The number (or its tick box), then the arrows that open the record.
+  static const _numberWidth = 76.0, _openWidth = 30.0;
 
   /// The cell picked: the record's id and the column's.
   (String, int)? _at;
+
+  /// The other corner, when several cells are picked.
+  (String, int)? _to;
+
+  /// Records ticked by their number, and the last one that was.
+  final _ticked = <String>{};
+  String? _lastTicked;
+
+  /// The mouse is down on this cell (row, column), and whether it has
+  /// moved to another since; [fill]: on the small square, to the row
+  /// [fillTo].
+  ({int row, int column, bool fill})? _press;
+  bool _dragged = false;
+  int? _fillTo;
+
+  /// The picked cells from the last layout, by row and column.
+  ({int top, int bottom, int left, int right})? _range;
 
   /// The cell being typed in.
   ({GridRow row, GridField field})? _typing;
@@ -114,6 +156,9 @@ class _GridSheetState extends State<GridSheet> {
 
   // As last laid out, for moving about with the keyboard.
   List<Object> _items = const [];
+  List<GridRow> _rowsNow = const [];
+  Map<String, int> _rowAt = const {};
+  double _numbers = 0;
   double Function(Object item) _heightOf = (_) => 0;
   Map<int, double> _widths = const {};
   double _pinnedWidth = 0;
@@ -144,12 +189,403 @@ class _GridSheetState extends State<GridSheet> {
   }
 
   void _pick(GridRow r, GridField f) {
-    setState(() => _at = (r.rec, f.id));
+    setState(() {
+      _at = (r.rec, f.id);
+      _to = null;
+    });
     _keys.requestFocus();
   }
 
-  void _tap(GridRow r, GridField f) =>
-      _at == (r.rec, f.id) ? _change(r, f) : _pick(r, f);
+  void _tap(GridRow r, GridField f) {
+    // The end of a drag over several cells isn't a click.
+    if (_dragged) return;
+    if (HardwareKeyboard.instance.isShiftPressed && _picking != null) {
+      setState(() => _to = (r.rec, f.id));
+      _keys.requestFocus();
+      return;
+    }
+    _at == (r.rec, f.id) && _to == null ? _change(r, f) : _pick(r, f);
+  }
+
+  /// A tick box is ticked by a click on the box itself. With a finger, only
+  /// once its cell is picked: a slip while scrolling changes nothing.
+  void _tapBox(GridRow r, GridField f) {
+    if (gridTouch && _at != (r.rec, f.id) || _dragged) return _tap(r, f);
+    _pick(r, f);
+    widget.editing?.save(r, {f: r[f] == true ? null : true});
+  }
+
+  // ---- Several cells -------------------------------------------------------------
+
+  int _columnAt(int id) => widget.columns.indexWhere((f) => f.id == id);
+
+  /// The picked cells, by where they are now.
+  ({int top, int bottom, int left, int right})? _rangeNow() {
+    final at = _at;
+    if (at == null) return null;
+    final y = _rowAt[at.$1], x = _columnAt(at.$2);
+    if (y == null || x < 0) return null;
+    final to = _to ?? at;
+    final y2 = _rowAt[to.$1] ?? y;
+    final x2 = switch (_columnAt(to.$2)) {
+      < 0 => x,
+      final i => i,
+    };
+    return (
+      top: math.min(y, y2),
+      bottom: math.max(y, y2),
+      left: math.min(x, x2),
+      right: math.max(x, x2),
+    );
+  }
+
+  List<GridRow> _rowsOf(({int top, int bottom, int left, int right}) a) =>
+      _rowsNow.sublist(a.top, a.bottom + 1);
+
+  List<GridField> _fieldsOf(({int top, int bottom, int left, int right}) a) =>
+      widget.columns.sublist(a.left, a.right + 1);
+
+  /// The cell at [p] in the rows' box; the nearest with [near]. Null: on a
+  /// record's number, a heading or nothing.
+  (int, int)? _cellAt(Offset p, {bool near = false}) {
+    if (_rowsNow.isEmpty) return null;
+    final across = _across.hasClients
+        ? math.max(0.0, _across.position.pixels)
+        : 0.0;
+    final x = p.dx - across;
+    int? column;
+    if (x < _numbers) {
+      if (near) column = 0;
+    } else if (x < _pinnedWidth) {
+      column = 0;
+    } else {
+      var left = _pinnedWidth;
+      for (final (i, f) in widget.columns.indexed.skip(1)) {
+        left += _widths[f.id] ?? 0;
+        if (p.dx < left) {
+          column = i;
+          break;
+        }
+      }
+      if (near) column ??= widget.columns.length - 1;
+    }
+    if (column == null) return null;
+    final y = p.dy + (_down.hasClients ? _down.position.pixels : 0);
+    var top = 0.0;
+    int? last;
+    for (final item in _items) {
+      final row = item is GridRow ? _rowAt[item.rec] : null;
+      top += _heightOf(item);
+      if (y < top) {
+        if (row != null) return (row, column);
+        return near ? (last ?? 0, column) : null;
+      }
+      last = row ?? last;
+    }
+    return near && last != null ? (last, column) : null;
+  }
+
+  /// Whether [p] is on the small square at the picked cells' corner.
+  bool _onSquare(Offset p) {
+    final a = _range;
+    if (a == null || !_mayFill(a)) return false;
+    var right = _pinnedWidth;
+    if (a.right == 0) {
+      right += _across.hasClients ? math.max(0, _across.position.pixels) : 0;
+    } else {
+      for (final f in widget.columns.take(a.right + 1).skip(1)) {
+        right += _widths[f.id] ?? 0;
+      }
+    }
+    var bottom = _down.hasClients ? -_down.position.pixels : 0.0;
+    final last = _rowsNow[a.bottom].rec;
+    for (final item in _items) {
+      bottom += _heightOf(item);
+      if (item is GridRow && item.rec == last) break;
+    }
+    return Rect.fromLTRB(right - 11, bottom - 11, right, bottom).contains(p);
+  }
+
+  bool _mayFill(({int top, int bottom, int left, int right}) a) =>
+      widget.editing != null &&
+      !gridTouch &&
+      _typing == null &&
+      _fieldsOf(a).any((f) => gridCanEdit(f) && f.type != GridType.files);
+
+  void _pointerDown(PointerDownEvent e) {
+    _dragged = false;
+    _press = null;
+    if (widget.editing == null ||
+        e.kind != PointerDeviceKind.mouse ||
+        e.buttons != kPrimaryButton) {
+      return;
+    }
+    if (_onSquare(e.localPosition)) {
+      _press = (row: _range!.bottom, column: _range!.right, fill: true);
+      _dragged = true;
+      return;
+    }
+    final hit = _cellAt(e.localPosition);
+    if (hit == null) return;
+    final t = _typing;
+    // In the box being typed in, the mouse picks letters.
+    if (t != null &&
+        _rowAt[t.row.rec] == hit.$1 &&
+        _columnAt(t.field.id) == hit.$2) {
+      return;
+    }
+    _press = (row: hit.$1, column: hit.$2, fill: false);
+  }
+
+  void _pointerMove(PointerMoveEvent e) {
+    final from = _press;
+    if (from == null) return;
+    final hit = _cellAt(e.localPosition, near: true);
+    if (hit == null) return;
+    if (from.fill) {
+      if (hit.$1 != _fillTo) setState(() => _fillTo = hit.$1);
+      _show(hit.$1, from.column);
+      return;
+    }
+    if (!_dragged && hit == (from.row, from.column)) return;
+    if (from.row >= _rowsNow.length || from.column >= widget.columns.length) {
+      return;
+    }
+    final to = (_rowsNow[hit.$1].rec, widget.columns[hit.$2].id);
+    if (_dragged && _to == to) return;
+    _dragged = true;
+    if (!_keys.hasPrimaryFocus) _keys.requestFocus();
+    setState(() {
+      _at = (_rowsNow[from.row].rec, widget.columns[from.column].id);
+      _to = to;
+    });
+    _show(hit.$1, hit.$2);
+  }
+
+  void _pointerUp(PointerEvent e) {
+    final from = _press, to = _fillTo, a = _range;
+    _press = null;
+    if (from == null || !from.fill) return;
+    if (_fillTo != null) setState(() => _fillTo = null);
+    if (e is! PointerUpEvent || to == null || a == null) return;
+    _fill(a, to);
+  }
+
+  /// Repeats the picked cells down (or up) to row [to].
+  void _fill(({int top, int bottom, int left, int right}) a, int to) {
+    if (to >= a.top && to <= a.bottom) return;
+    final from = _rowsOf(a), fields = _fieldsOf(a);
+    final n = from.length;
+    final rows = to > a.bottom
+        ? [for (var y = a.bottom + 1; y <= to; y++) (y, from[(y - a.top) % n])]
+        : [
+            for (var y = a.top - 1; y >= to; y--)
+              (y, from[n - 1 - (a.top - 1 - y) % n]),
+          ];
+    widget.editing?.saveMany([
+      for (final (y, r) in rows)
+        (
+          _rowsNow[y],
+          {
+            for (final f in fields)
+              if (gridCanEdit(f) && f.type != GridType.files) f: r[f],
+          },
+        ),
+    ]);
+    setState(() {
+      _at = (_rowsNow[math.min(a.top, to)].rec, widget.columns[a.left].id);
+      _to = (_rowsNow[math.max(a.bottom, to)].rec, widget.columns[a.right].id);
+    });
+  }
+
+  void _copyCells(({int top, int bottom, int left, int right}) a) {
+    if (a.bottom > a.top && widget.onCopy == null) {
+      widget.editing?.say('You can copy one record at a time here.');
+      return;
+    }
+    widget.editing?.copy(_rowsOf(a), _fieldsOf(a));
+  }
+
+  void _empty(({int top, int bottom, int left, int right}) a) {
+    final fields = [
+      for (final f in _fieldsOf(a))
+        if (gridCanEdit(f) && f.type != GridType.files) f,
+    ];
+    if (fields.isEmpty) return;
+    widget.editing?.saveMany([
+      for (final r in _rowsOf(a)) (r, {for (final f in fields) f: null}),
+    ]);
+  }
+
+  // ---- Ticked records ------------------------------------------------------------
+
+  /// The ticked records that show, in their order.
+  List<GridRow> get _tickedNow => [
+    for (final r in widget.rows)
+      if (_ticked.contains(r.rec)) r,
+  ];
+
+  void _tick(GridRow r) {
+    final last = _rowAt[_lastTicked], here = _rowAt[r.rec];
+    setState(() {
+      _at = _to = null;
+      final on = !_ticked.contains(r.rec);
+      if (HardwareKeyboard.instance.isShiftPressed &&
+          last != null &&
+          here != null) {
+        // From the one before to this one.
+        for (final x in _rowsNow.sublist(
+          math.min(last, here),
+          math.max(last, here) + 1,
+        )) {
+          on ? _ticked.add(x.rec) : _ticked.remove(x.rec);
+        }
+      } else {
+        on ? _ticked.add(r.rec) : _ticked.remove(r.rec);
+      }
+      _lastTicked = r.rec;
+    });
+    _keys.requestFocus();
+  }
+
+  Future<void> _deleteTicked(List<GridRow> rows) async {
+    if (await widget.editing?.deleteMany(rows) ?? false) {
+      if (mounted) setState(_ticked.clear);
+    }
+  }
+
+  /// What can be done with a record (or the ticked ones, when it's one of
+  /// them), by the pointer at [at].
+  Future<void> _menu(GridRow r, GridField? f, Offset at) async {
+    final c = context.clarity;
+    final editing = widget.editing;
+    final ticked = _tickedNow;
+    final many = ticked.length > 1 && _ticked.contains(r.rec);
+    if (!many && f != null && editing != null) {
+      final a = _range, y = _rowAt[r.rec], x = _columnAt(f.id);
+      // On cells already picked: those stay.
+      if (a == null ||
+          y == null ||
+          y < a.top ||
+          y > a.bottom ||
+          x < a.left ||
+          x > a.right) {
+        _pick(r, f);
+      }
+    }
+    PopupMenuItem<VoidCallback> item(
+      String key,
+      IconData icon,
+      String label,
+      VoidCallback run, {
+      bool danger = false,
+    }) => PopupMenuItem(
+      key: ValueKey(key),
+      value: run,
+      height: Dt.menuRow,
+      child: Row(
+        children: [
+          Icon(icon, size: 16, color: danger ? c.negativeFg : c.textMuted),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: danger ? TextStyle(color: c.negativeFg) : null,
+            ),
+          ),
+        ],
+      ),
+    );
+    final n = ticked.length;
+    final items = <PopupMenuEntry<VoidCallback>>[
+      if (many) ...[
+        if (widget.onCopy case final copy?)
+          item(
+            'grid-do-copy-rows',
+            Icons.copy_outlined,
+            'Copy $n records',
+            () => copy(ticked),
+          ),
+        item(
+          'grid-do-untick',
+          Icons.check_box_outline_blank,
+          'Untick all',
+          () => setState(_ticked.clear),
+        ),
+        if (widget.mayDelete && editing != null) ...[
+          const PopupMenuDivider(),
+          item(
+            'grid-do-delete',
+            Icons.delete_outline,
+            'Delete $n records',
+            () => _deleteTicked(ticked),
+            danger: true,
+          ),
+        ],
+      ] else ...[
+        item(
+          'grid-do-open',
+          Icons.open_in_full,
+          'Expand record',
+          () => widget.onOpen(r),
+        ),
+        if (editing != null) ...[
+          item(
+            'grid-do-duplicate',
+            Icons.library_add_outlined,
+            'Duplicate record',
+            () async {
+              final rec = await editing.duplicate(r);
+              if (rec != null && mounted) _goTo(rec);
+            },
+          ),
+          if (f != null) ...[
+            const PopupMenuDivider(),
+            item('grid-do-copy', Icons.copy_outlined, 'Copy', () {
+              if (_rangeNow() case final a?) _copyCells(a);
+            }),
+            item('grid-do-paste', Icons.content_paste, 'Paste', _paste),
+          ],
+        ],
+        item(
+          'grid-do-tick',
+          Icons.check_box_outlined,
+          _ticked.contains(r.rec) ? 'Untick record' : 'Tick record',
+          () => _tick(r),
+        ),
+        if (widget.mayDelete && editing != null) ...[
+          const PopupMenuDivider(),
+          item(
+            'grid-do-delete',
+            Icons.delete_outline,
+            'Delete record',
+            () => editing.delete(r),
+            danger: true,
+          ),
+        ],
+      ],
+    ];
+    final over = Overlay.of(context).context.findRenderObject()! as RenderBox;
+    final run = await showMenu<VoidCallback>(
+      context: context,
+      position: RelativeRect.fromRect(
+        over.globalToLocal(at) & Size.zero,
+        Offset.zero & over.size,
+      ),
+      items: items,
+    );
+    if (mounted) run?.call();
+  }
+
+  /// Picks the name of [rec], once it's on the sheet.
+  void _goTo(String rec) => WidgetsBinding.instance.addPostFrameCallback((_) {
+    final row = mounted ? _row(rec) : null;
+    if (row == null) return;
+    _pick(row, widget.columns.first);
+    _reveal();
+  });
 
   /// Starts changing a cell, with [typed] in place of what it holds.
   Future<void> _change(GridRow r, GridField f, {String? typed}) async {
@@ -166,6 +602,7 @@ class _GridSheetState extends State<GridSheet> {
       );
       setState(() {
         _at = (r.rec, f.id);
+        _to = null;
         _typing = (row: r, field: f);
       });
       _textFocus.requestFocus();
@@ -240,10 +677,21 @@ class _GridSheetState extends State<GridSheet> {
       editing.undo();
       return KeyEventResult.handled;
     }
-    final at = _picking;
-    if (at == null) {
+    final ticked = _tickedNow;
+    if (ticked.isNotEmpty && _at == null) {
+      if (ctrl && key == LogicalKeyboardKey.keyC && widget.onCopy != null) {
+        widget.onCopy!(ticked);
+        return KeyEventResult.handled;
+      }
+      if (key == LogicalKeyboardKey.escape) {
+        setState(_ticked.clear);
+        return KeyEventResult.handled;
+      }
+    }
+    final at = _picking, a = _rangeNow();
+    if (at == null || a == null) {
       // Come to with Tab: the arrows start at the top.
-      final first = _items.whereType<GridRow>().firstOrNull;
+      final first = _rowsNow.firstOrNull;
       if (key != LogicalKeyboardKey.arrowDown || first == null) {
         return KeyEventResult.ignored;
       }
@@ -252,36 +700,43 @@ class _GridSheetState extends State<GridSheet> {
       return KeyEventResult.handled;
     }
     final (row, field) = at;
+    final arrow = switch (key) {
+      LogicalKeyboardKey.arrowDown => (1, 0),
+      LogicalKeyboardKey.arrowUp => (-1, 0),
+      LogicalKeyboardKey.arrowRight => (0, 1),
+      LogicalKeyboardKey.arrowLeft => (0, -1),
+      _ => null,
+    };
+    if (arrow case (final down, final right)) {
+      // To the edge with Ctrl, taking the cells along with Shift.
+      final far = ctrl ? 1 << 30 : 1;
+      _move(
+        down: down * far,
+        right: right * far,
+        extend: keyboard.isShiftPressed,
+      );
+      return KeyEventResult.handled;
+    }
     if (ctrl) {
       if (key == LogicalKeyboardKey.keyC) {
-        Clipboard.setData(
-          ClipboardData(text: editing.words.text(field, row[field])),
-        );
+        _copyCells(a);
         return KeyEventResult.handled;
       }
       if (key == LogicalKeyboardKey.keyV && event is KeyDownEvent) {
-        _paste(row, field);
+        _paste();
         return KeyEventResult.handled;
       }
       return KeyEventResult.ignored;
     }
     final shift = keyboard.isShiftPressed;
     switch (key) {
-      case LogicalKeyboardKey.arrowDown:
-        _move(down: 1);
-      case LogicalKeyboardKey.arrowUp:
-        _move(down: -1);
-      case LogicalKeyboardKey.arrowRight:
-        _move(right: 1);
-      case LogicalKeyboardKey.arrowLeft:
-        _move(right: -1);
       case LogicalKeyboardKey.tab:
         // Out of the sheet at its ends.
         if (!_move(right: shift ? -1 : 1)) return KeyEventResult.ignored;
       case _ when event is! KeyDownEvent:
         return KeyEventResult.ignored;
       case LogicalKeyboardKey.escape:
-        setState(() => _at = null);
+        setState(() => _to == null ? _at = null : _to = null);
       case LogicalKeyboardKey.enter ||
           LogicalKeyboardKey.numpadEnter ||
           LogicalKeyboardKey.f2:
@@ -289,7 +744,7 @@ class _GridSheetState extends State<GridSheet> {
       case LogicalKeyboardKey.space:
         widget.onOpen(row);
       case LogicalKeyboardKey.delete || LogicalKeyboardKey.backspace:
-        if (gridCanEdit(field)) editing.save(row, {field: null});
+        _empty(a);
       default:
         final typed = event.character;
         if (typed == null ||
@@ -305,47 +760,56 @@ class _GridSheetState extends State<GridSheet> {
     return KeyEventResult.handled;
   }
 
-  Future<void> _paste(GridRow row, GridField field) async {
-    final text = (await Clipboard.getData(Clipboard.kTextPlain))?.text;
-    if (text == null || !mounted) return;
-    if (!gridCanEdit(field)) {
-      widget.editing?.say('This can’t be pasted into.');
-      return;
-    }
-    try {
-      // A cell copied from a spreadsheet ends with a new line.
-      final value = gridParse(field, text.replaceFirst(RegExp(r'\r?\n$'), ''));
-      widget.editing?.save(row, {field: value});
-    } on FormatException catch (e) {
-      widget.editing?.say(e.message);
-    }
+  void _paste() {
+    final a = _rangeNow();
+    if (a == null) return;
+    widget.editing?.paste(
+      _rowsNow.sublist(a.top),
+      widget.columns.sublist(a.left),
+      high: a.bottom - a.top + 1,
+      wide: a.right - a.left + 1,
+    );
   }
 
-  /// Picks the next cell that way. False at the edge.
-  bool _move({int down = 0, int right = 0}) {
-    final at = _at;
+  /// Picks the next cell that way (or, with [extend], the cells up to it).
+  /// False at the edge.
+  bool _move({int down = 0, int right = 0, bool extend = false}) {
+    final at = extend ? _to ?? _at : _at;
     _keys.requestFocus();
     if (at == null) return false;
-    final rows = [
-      for (final x in _items)
-        if (x is GridRow) x,
-    ];
-    final y = rows.indexWhere((r) => r.rec == at.$1);
-    final x = widget.columns.indexWhere((f) => f.id == at.$2);
-    if (y < 0 || x < 0) return false;
-    final ny = y + down, nx = x + right;
-    if (ny < 0 || ny >= rows.length || nx < 0 || nx >= widget.columns.length) {
+    final y = _rowAt[at.$1];
+    final x = _columnAt(at.$2);
+    if (y == null || x < 0) return false;
+    final ny = (y + down).clamp(0, _rowsNow.length - 1);
+    final nx = (x + right).clamp(0, widget.columns.length - 1);
+    if (ny == y && nx == x) {
+      if (!extend && _to != null) setState(() => _to = null);
       return false;
     }
-    setState(() => _at = (rows[ny].rec, widget.columns[nx].id));
-    _reveal();
+    final to = (_rowsNow[ny].rec, widget.columns[nx].id);
+    setState(() {
+      if (extend) {
+        _to = to;
+      } else {
+        _at = to;
+        _to = null;
+      }
+    });
+    _show(ny, nx);
     return true;
   }
 
   /// Scrolls just enough to see the picked cell.
   void _reveal() {
-    final at = _picking;
+    final at = _at;
     if (at == null) return;
+    final y = _rowAt[at.$1], x = _columnAt(at.$2);
+    if (y != null && x >= 0) _show(y, x);
+  }
+
+  /// Scrolls just enough to see the cell in row [y], column [x].
+  void _show(int y, int x) {
+    final row = _rowsNow[y], field = widget.columns[x];
     void into(ScrollController c, double from, double to, double hidden) {
       if (!c.hasClients) return;
       final p = c.position;
@@ -362,18 +826,18 @@ class _GridSheetState extends State<GridSheet> {
 
     var top = 0.0;
     for (final x in _items) {
-      if (x is GridRow && x.rec == at.$1.rec) {
+      if (x is GridRow && x.rec == row.rec) {
         into(_down, top, top + _heightOf(x), 0);
         break;
       }
       top += _heightOf(x);
     }
     // The name is always in sight.
-    if (at.$2.id == widget.columns.first.id) return;
+    if (field.id == widget.columns.first.id) return;
     var left = _pinnedWidth;
     for (final f in widget.columns.skip(1)) {
       final w = _widths[f.id] ?? 0;
-      if (f.id == at.$2.id) {
+      if (f.id == field.id) {
         into(_across, left, left + w, _pinnedWidth);
         return;
       }
@@ -398,6 +862,147 @@ class _GridSheetState extends State<GridSheet> {
       }
     });
   }
+
+  /// The box over the numbers: ticks every record that shows.
+  Widget _tickAll(Clarity c) {
+    final n = _tickedNow.length;
+    final all = n > 0 && n == widget.rows.length;
+    return InkWell(
+      key: const ValueKey('grid-tick-all'),
+      onTap: () => setState(() {
+        _at = _to = null;
+        all
+            ? _ticked.clear()
+            : _ticked.addAll([for (final r in widget.rows) r.rec]);
+      }),
+      child: Center(
+        child: _TickBox(
+          on: all,
+          some: n > 0 && !all,
+          label: all ? 'Untick all records' : 'Tick all records',
+        ),
+      ),
+    );
+  }
+
+  /// In place of the footer while records are ticked.
+  Widget _tickedBar(Clarity c, ThemeData theme) {
+    final rows = _tickedNow;
+    return Wrap(
+      key: const ValueKey('grid-ticked'),
+      spacing: 4,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(right: 8),
+          child: Text(
+            '${rows.length} ${rows.length == 1 ? 'record' : 'records'} ticked',
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: c.text,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+        if (widget.onCopy case final copy?)
+          TextButton.icon(
+            key: const ValueKey('grid-ticked-copy'),
+            onPressed: () => copy(rows),
+            icon: const Icon(Icons.copy_outlined, size: 15),
+            label: const Text('Copy'),
+          ),
+        if (widget.mayDelete && widget.editing != null)
+          TextButton.icon(
+            key: const ValueKey('grid-ticked-delete'),
+            style: TextButton.styleFrom(foregroundColor: c.negativeFg),
+            onPressed: () => _deleteTicked(rows),
+            icon: const Icon(Icons.delete_outline, size: 16),
+            label: const Text('Delete'),
+          ),
+        TextButton(
+          key: const ValueKey('grid-ticked-clear'),
+          onPressed: () => setState(_ticked.clear),
+          child: const Text('Untick'),
+        ),
+      ],
+    );
+  }
+
+  // ---- Moving columns ------------------------------------------------------------
+
+  /// The column the dragged one would land before (-1: after the last;
+  /// null: where it is).
+  int? get _landing {
+    final m = _moving;
+    if (m == null) return null;
+    final before = _before(m);
+    final i = _columnAt(m.field);
+    if (before == m.field ||
+        before ==
+            (i + 1 < widget.columns.length ? widget.columns[i + 1].id : -1)) {
+      return null;
+    }
+    return before;
+  }
+
+  int _before(({int field, double from, double by}) m) {
+    final x = m.from + m.by;
+    var left = _pinnedWidth;
+    for (final f in widget.columns.skip(1)) {
+      final w = _widths[f.id] ?? 0;
+      if (x < left + w / 2) return f.id;
+      left += w;
+    }
+    return -1;
+  }
+
+  /// A heading's right click, and dragging it to another place with a
+  /// mouse (a finger scrolls the sheet).
+  Widget _headingGestures(
+    GridField f, {
+    required bool first,
+    required Widget child,
+  }) => Builder(
+    builder: (context) => GestureDetector(
+      key: ValueKey('grid-move-${f.id}'),
+      behavior: HitTestBehavior.opaque,
+      supportedDevices: const {PointerDeviceKind.mouse},
+      onSecondaryTap: () => context
+          .findAncestorStateOfType<PopupMenuButtonState<VoidCallback>>()
+          ?.showButtonMenu(),
+      onHorizontalDragStart: first || widget.onMove == null
+          ? null
+          : (d) {
+              var left = _pinnedWidth;
+              for (final x in widget.columns.skip(1)) {
+                if (x.id == f.id) break;
+                left += _widths[x.id] ?? 0;
+              }
+              setState(
+                () => _moving = (
+                  field: f.id,
+                  from: left + d.localPosition.dx,
+                  by: 0,
+                ),
+              );
+            },
+      onHorizontalDragUpdate: (d) {
+        final m = _moving;
+        if (m == null) return;
+        setState(
+          () => _moving = (field: m.field, from: m.from, by: m.by + d.delta.dx),
+        );
+      },
+      onHorizontalDragCancel: () {
+        if (_moving != null) setState(() => _moving = null);
+      },
+      onHorizontalDragEnd: (_) {
+        final to = _landing;
+        setState(() => _moving = null);
+        if (to != null) widget.onMove?.call(f, to < 0 ? null : _field(to));
+      },
+      child: child,
+    ),
+  );
 
   @override
   void dispose() {
@@ -461,7 +1066,8 @@ class _GridSheetState extends State<GridSheet> {
             grow,
     };
     double widthOf(GridField f) => widths[f.id]!;
-    final numbers = _numberWidth * grow;
+    final touch = gridTouch;
+    final numbers = _numberWidth * grow, opening = _openWidth * grow;
     final pinnedWidth = numbers + widthOf(name);
     final plus = widget.onAddField == null ? 0.0 : 48 * grow;
     final width = rest.fold<double>(
@@ -493,8 +1099,73 @@ class _GridSheetState extends State<GridSheet> {
     final line = BorderSide(color: c.border);
     final down = BoxDecoration(border: Border(right: line));
 
+    // Group headings and records, one list.
+    final items = <Object>[
+      if (widget.groups case final groups?)
+        for (final (i, g) in groups.indexed) ...[
+          if (i > 0) const _Gap(),
+          g,
+          if (!_folded.contains(g.key)) ...[
+            ...g.rows,
+            if (widget.onAdd != null) _Add(g),
+          ],
+        ]
+      else ...[...widget.rows, if (widget.onAdd != null) const _Add(null)],
+    ];
+    double heightOf(Object item) => switch (item) {
+      GridGroup() => groupHeight,
+      _Gap() => gap,
+      _ => rowHeight,
+    };
+    _items = items;
+    _heightOf = heightOf;
+    _widths = widths;
+    _pinnedWidth = pinnedWidth;
+    _numbers = numbers;
+    _rowsNow = [
+      for (final x in items)
+        if (x is GridRow) x,
+    ];
+    _rowAt = {for (final (i, r) in _rowsNow.indexed) r.rec: i};
+    // Records are numbered as they're shown, past the headings.
+    final numberOf = <GridRow, int>{
+      for (final (i, r) in widget.rows.indexed) r: i + 1,
+    };
+    final columnOf = {for (final (i, f) in widget.columns.indexed) f.id: i};
+    final range = _range = _rangeNow();
+    final several =
+        range != null &&
+        (range.top != range.bottom || range.left != range.right);
+    final square = range != null && _mayFill(range);
+    final fillTo = _fillTo;
+
     final editing = widget.editing;
-    Widget cell(GridField f, GridRow r, Widget child, {Color? colour}) {
+    Widget cell(
+      GridField f,
+      GridRow r,
+      Widget child, {
+      Color? colour,
+      bool over = false,
+    }) {
+      final y = _rowAt[r.rec]!, x = columnOf[f.id]!;
+      final inside =
+          range != null &&
+          y >= range.top &&
+          y <= range.bottom &&
+          x >= range.left &&
+          x <= range.right;
+      final filling =
+          range != null &&
+          fillTo != null &&
+          x >= range.left &&
+          x <= range.right &&
+          (y > range.bottom && y <= fillTo || y < range.top && y >= fillTo);
+      if (several && inside && _at != (r.rec, f.id) || filling) {
+        colour = Color.alphaBlend(
+          _picked.withValues(alpha: .1),
+          colour ?? c.surface,
+        );
+      }
       final wide = f.type == GridType.checkbox;
       final picked = editing != null && _at == (r.rec, f.id);
       final typing =
@@ -524,21 +1195,50 @@ class _GridSheetState extends State<GridSheet> {
           ),
           onSubmitted: (_) => _finish(stay: true),
         );
-      } else if (wide && editing != null && gridCanEdit(f) && r[f] == null) {
-        child = Icon(
-          Icons.check_box_outline_blank,
-          size: 17,
-          color: c.textMuted.withValues(alpha: .55),
-          semanticLabel: 'Not ticked',
+      } else if (wide && editing != null && gridCanEdit(f)) {
+        // As there: a box only on the record pointed at, else just the tick.
+        final on = r[f] == true;
+        final boxed = over || picked || touch;
+        child = Semantics(
+          checked: on,
+          label: on ? 'Ticked' : 'Not ticked',
+          excludeSemantics: true,
+          child: GestureDetector(
+            key: ValueKey('grid-tick-${r.rec}-${f.id}'),
+            behavior: HitTestBehavior.opaque,
+            onTap: () => _tapBox(r, f),
+            child: Container(
+              width: 22,
+              height: 22,
+              decoration: boxed
+                  ? BoxDecoration(
+                      color: c.surface,
+                      borderRadius: BorderRadius.circular(4),
+                      border: Border.all(color: c.border),
+                    )
+                  : null,
+              alignment: Alignment.center,
+              child: on ? child : null,
+            ),
+          ),
         );
       }
-      final box = Container(
+      Widget box = Container(
         key: picked ? _cellKey : null,
         width: widthOf(f),
         height: double.infinity,
         color: typing ? c.surface : colour,
-        foregroundDecoration: picked
+        foregroundDecoration: picked && !several
             ? BoxDecoration(border: Border.all(color: _picked, width: 2))
+            : inside
+            ? BoxDecoration(
+                border: Border(
+                  top: y == range.top ? _edge : BorderSide.none,
+                  bottom: y == range.bottom ? _edge : BorderSide.none,
+                  left: x == range.left ? _edge : BorderSide.none,
+                  right: x == range.right ? _edge : line,
+                ),
+              )
             : identical(f, name)
             ? null
             : down,
@@ -560,10 +1260,35 @@ class _GridSheetState extends State<GridSheet> {
         child: child,
       );
       if (editing == null) return box;
+      if (square && y == range.bottom && x == range.right) {
+        box = Stack(
+          children: [
+            box,
+            Positioned(
+              right: 0,
+              bottom: 0,
+              child: MouseRegion(
+                cursor: SystemMouseCursors.precise,
+                child: Container(
+                  key: const ValueKey('grid-fill'),
+                  width: 9,
+                  height: 9,
+                  decoration: BoxDecoration(
+                    color: c.surface,
+                    border: Border.all(color: _picked, width: 1.5),
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        );
+      }
       return GestureDetector(
         key: ValueKey('grid-cell-${r.rec}-${f.id}'),
         behavior: HitTestBehavior.opaque,
         onTap: typing ? null : () => _tap(r, f),
+        onSecondaryTapUp: typing ? null : (d) => _menu(r, f, d.globalPosition),
         child: box,
       );
     }
@@ -572,7 +1297,14 @@ class _GridSheetState extends State<GridSheet> {
       final sort = config.sorts.where((s) => s.field == f.id).firstOrNull;
       final use = uses[f.id];
       final base = widthOf(f) / grow;
-      return SizedBox(
+      final first = identical(f, name);
+      final moving = _moving?.field == f.id;
+      return Container(
+        foregroundDecoration: _landing == f.id
+            ? const BoxDecoration(
+                border: Border(left: BorderSide(color: _picked, width: 3)),
+              )
+            : null,
         width: widthOf(f),
         height: double.infinity,
         child: Stack(
@@ -586,7 +1318,12 @@ class _GridSheetState extends State<GridSheet> {
               itemBuilder: (_) => widget.headingMenu(f),
               child: Ink(
                 decoration: BoxDecoration(
-                  color: use == null
+                  color: moving
+                      ? Color.alphaBlend(
+                          _picked.withValues(alpha: .12),
+                          c.surface,
+                        )
+                      : use == null
                       ? null
                       : gridUseTint(
                           context,
@@ -596,37 +1333,41 @@ class _GridSheetState extends State<GridSheet> {
                   border: identical(f, name) ? null : Border(right: line),
                 ),
                 padding: const EdgeInsets.symmetric(horizontal: 8),
-                child: Row(
-                  children: [
-                    Icon(
-                      f.sensitive ? Icons.lock_outline : gridTypeIcon(f.type),
-                      size: 15,
-                      color: c.textMuted,
-                    ),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: Text(
-                        f.name,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: small.copyWith(
-                          color: c.text,
-                          fontSize: 13,
-                          fontWeight: FontWeight.w500,
-                          height: 1.25,
-                        ),
-                      ),
-                    ),
-                    if (sort != null)
+                child: _headingGestures(
+                  f,
+                  first: first,
+                  child: Row(
+                    children: [
                       Icon(
-                        sort.descending
-                            ? Icons.arrow_downward
-                            : Icons.arrow_upward,
-                        size: 13,
+                        f.sensitive ? Icons.lock_outline : gridTypeIcon(f.type),
+                        size: 15,
                         color: c.textMuted,
                       ),
-                    Icon(Icons.expand_more, size: 15, color: c.textMuted),
-                  ],
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          f.name,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: small.copyWith(
+                            color: c.text,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w500,
+                            height: 1.25,
+                          ),
+                        ),
+                      ),
+                      if (sort != null)
+                        Icon(
+                          sort.descending
+                              ? Icons.arrow_downward
+                              : Icons.arrow_upward,
+                          size: 13,
+                          color: c.textMuted,
+                        ),
+                      Icon(Icons.expand_more, size: 15, color: c.textMuted),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -678,6 +1419,8 @@ class _GridSheetState extends State<GridSheet> {
               children: [
                 SizedBox(width: pinnedWidth),
                 for (final f in rest) heading(f),
+                // Dropped here: after the last one.
+                if (_landing == -1) Container(width: 3, color: _picked),
                 if (widget.onAddField case final add?)
                   SizedBox(
                     width: plus,
@@ -701,7 +1444,16 @@ class _GridSheetState extends State<GridSheet> {
                   width: pinnedWidth,
                   child: Row(
                     children: [
-                      SizedBox(width: numbers),
+                      SizedBox(
+                        width: numbers,
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: SizedBox(
+                            width: numbers - opening - 6,
+                            child: _tickAll(c),
+                          ),
+                        ),
+                      ),
                       heading(name),
                     ],
                   ),
@@ -714,49 +1466,29 @@ class _GridSheetState extends State<GridSheet> {
       ),
     );
 
-    // Group headings and records, one list.
-    final items = <Object>[
-      if (widget.groups case final groups?)
-        for (final (i, g) in groups.indexed) ...[
-          if (i > 0) const _Gap(),
-          g,
-          if (!_folded.contains(g.key)) ...[
-            ...g.rows,
-            if (widget.onAdd != null) _Add(g),
-          ],
-        ]
-      else ...[...widget.rows, if (widget.onAdd != null) const _Add(null)],
-    ];
-    double heightOf(Object item) => switch (item) {
-      GridGroup() => groupHeight,
-      _Gap() => gap,
-      _ => rowHeight,
-    };
-    _items = items;
-    _heightOf = heightOf;
-    _widths = widths;
-    _pinnedWidth = pinnedWidth;
-    // Records are numbered as they're shown, past the headings.
-    final numberOf = <GridRow, int>{
-      for (final (i, r) in widget.rows.indexed) r: i + 1,
-    };
-
     Widget record(GridRow r) => _HoverRow(
       key: ValueKey('grid-row-${r.rec}'),
       // Changed here: a click picks a cell, and the number opens it.
       onTap: editing == null ? () => widget.onOpen(r) : null,
       builder: (over) {
-        final opens = over || editing != null && _at?.$1 == r.rec;
+        final ticked = _ticked.contains(r.rec);
+        final here = over || editing != null && _at?.$1 == r.rec;
         Color colour(GridField f) {
           final base = tints[f.id] ?? c.surface;
-          return over
+          return ticked
+              ? Color.alphaBlend(_picked.withValues(alpha: .09), base)
+              : over
               ? Color.alphaBlend(c.text.withValues(alpha: .04), base)
               : base;
         }
 
-        final plain = over
+        final plain = ticked
+            ? Color.alphaBlend(_picked.withValues(alpha: .09), c.surface)
+            : over
             ? Color.alphaBlend(c.text.withValues(alpha: .04), c.surface)
             : c.surface;
+        final up = lines == 1 ? Alignment.center : Alignment.topCenter;
+        final room = EdgeInsets.only(top: lines == 1 ? 0 : 7);
         return Container(
           foregroundDecoration: BoxDecoration(border: Border(bottom: line)),
           child: Stack(
@@ -775,6 +1507,7 @@ class _GridSheetState extends State<GridSheet> {
                         lines: lines,
                       ),
                       colour: colour(f),
+                      over: over,
                     ),
                 ],
               ),
@@ -786,57 +1519,89 @@ class _GridSheetState extends State<GridSheet> {
                       SizedBox(
                         width: numbers,
                         height: double.infinity,
-                        child: GestureDetector(
-                          key: ValueKey('grid-open-${r.rec}'),
-                          behavior: HitTestBehavior.opaque,
-                          onTap: editing == null
-                              ? null
-                              : () => widget.onOpen(r),
-                          child: Stack(
-                            fit: StackFit.expand,
-                            children: [
-                              Padding(
-                                padding: EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                  vertical: lines == 1 ? 0 : 8,
-                                ),
-                                child: Align(
-                                  alignment: lines == 1
-                                      ? Alignment.center
-                                      : Alignment.topCenter,
-                                  // Under the pointer: it opens.
-                                  child: opens
-                                      ? Icon(
-                                          Icons.open_in_full,
-                                          size: 14,
-                                          color: c.textMuted,
-                                          semanticLabel: 'Open the record',
-                                        )
-                                      : Text(
-                                          '${numberOf[r]}',
-                                          maxLines: 1,
-                                          style: Dt.tab(small)
-                                              .copyWith(color: c.textMuted),
-                                        ),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: GestureDetector(
+                                key: ValueKey('grid-number-${r.rec}'),
+                                behavior: HitTestBehavior.opaque,
+                                onTap: () => _tick(r),
+                                onSecondaryTapUp: (d) =>
+                                    _menu(r, null, d.globalPosition),
+                                child: Padding(
+                                  padding: room,
+                                  child: Align(
+                                    alignment: up,
+                                    // Under the pointer: a box to tick.
+                                    child: ticked || over && !touch
+                                        ? _TickBox(
+                                            on: ticked,
+                                            label: 'Tick record',
+                                          )
+                                        : Text(
+                                            '${numberOf[r]}',
+                                            maxLines: 1,
+                                            style: Dt.tab(small)
+                                                .copyWith(color: c.textMuted),
+                                          ),
+                                  ),
                                 ),
                               ),
-                              if (gridRowColor(widget.colorBy, r)
-                                  case final color?)
-                                Positioned(
+                            ),
+                            SizedBox(
+                              width: 6,
+                              child: switch (gridRowColor(widget.colorBy, r)) {
+                                final color? => Padding(
                                   key: ValueKey('grid-color-${r.rec}'),
-                                  right: 3,
-                                  top: 5,
-                                  bottom: 5,
-                                  width: 4,
+                                  padding: const EdgeInsets.fromLTRB(
+                                    1,
+                                    5,
+                                    1,
+                                    5,
+                                  ),
                                   child: DecoratedBox(
                                     decoration: BoxDecoration(
                                       color: color,
                                       borderRadius: BorderRadius.circular(2),
                                     ),
+                                    child: const SizedBox.expand(),
                                   ),
                                 ),
-                            ],
-                          ),
+                                null => null,
+                              },
+                            ),
+                            Tooltip(
+                              message: 'Expand record',
+                              waitDuration: const Duration(milliseconds: 600),
+                              child: GestureDetector(
+                                key: ValueKey('grid-open-${r.rec}'),
+                                behavior: HitTestBehavior.opaque,
+                                onTap: () => widget.onOpen(r),
+                                child: SizedBox(
+                                  width: opening,
+                                  height: double.infinity,
+                                  child: Padding(
+                                    padding: room,
+                                    child: Align(
+                                      alignment: up,
+                                      child: here || touch
+                                          ? Icon(
+                                              Icons.open_in_full,
+                                              size: 14,
+                                              color: here
+                                                  ? _picked
+                                                  : c.textMuted.withValues(
+                                                      alpha: .7,
+                                                    ),
+                                              semanticLabel: 'Open the record',
+                                            )
+                                          : null,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                       cell(
@@ -857,6 +1622,7 @@ class _GridSheetState extends State<GridSheet> {
                                 lines: lines,
                               ),
                         colour: colour(name),
+                        over: over,
                       ),
                     ],
                   ),
@@ -868,6 +1634,67 @@ class _GridSheetState extends State<GridSheet> {
         );
       },
     );
+
+    GridSum? sumOf(GridField f) =>
+        switch (GridSum.named(config.summary[f.id])) {
+          final sum? when GridSum.of(f.type).contains(sum) => sum,
+          _ => null,
+        };
+    Widget sumText(GridSum sum, GridField f, List<GridRow> rows) => Text.rich(
+      TextSpan(
+        text: '${sum.label}  ',
+        style: TextStyle(color: c.textMuted),
+        children: [
+          TextSpan(
+            text: gridSummary(sum, f, rows, widget.words),
+            style: TextStyle(color: c.text, fontWeight: FontWeight.w600),
+          ),
+        ],
+      ),
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: Dt.tab(small).copyWith(fontSize: 12),
+    );
+
+    Widget summary(GridField f) {
+      final sum = sumOf(f);
+      return SizedBox(
+        width: widthOf(f),
+        height: double.infinity,
+        child: PopupMenuButton<GridSum?>(
+          key: ValueKey('grid-sum-${f.id}'),
+          tooltip: sum == null ? 'Summary of ${f.name}' : '',
+          position: PopupMenuPosition.over,
+          enabled: widget.onSummary != null,
+          // A null answer is the menu being closed: "None" runs by itself.
+          onSelected: (s) => widget.onSummary?.call(f, s),
+          itemBuilder: (_) => [
+            PopupMenuItem(
+              key: const ValueKey('grid-sum-none'),
+              height: Dt.menuRow,
+              onTap: () => widget.onSummary?.call(f, null),
+              child: const Text('None'),
+            ),
+            for (final s in GridSum.of(f.type))
+              PopupMenuItem(
+                key: ValueKey('grid-sum-${s.name}'),
+                value: s,
+                height: Dt.menuRow,
+                child: Row(
+                  children: [
+                    Expanded(child: Text(s.label)),
+                    if (s == sum) Icon(Icons.check, size: 16, color: c.accent),
+                  ],
+                ),
+              ),
+          ],
+          child: _HoverText(
+            hint: 'Summary',
+            child: sum == null ? null : sumText(sum, f, widget.rows),
+          ),
+        ),
+      );
+    }
 
     final groupedBy = widget.columns
         .where((f) => f.id == config.group)
@@ -897,6 +1724,12 @@ class _GridSheetState extends State<GridSheet> {
                         Container(
                           width: widthOf(f),
                           foregroundDecoration: down,
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                          alignment: Alignment.centerRight,
+                          child: switch (sumOf(f)) {
+                            final sum? => sumText(sum, f, g.rows),
+                            null => null,
+                          },
                         ),
                     ],
                   ),
@@ -1036,32 +1869,77 @@ class _GridSheetState extends State<GridSheet> {
                                 focusNode: _keys,
                                 canRequestFocus: editing != null,
                                 onKeyEvent: _sheetKey,
-                                child: ListView.builder(
-                                  key: const ValueKey('grid-rows'),
-                                  controller: _down,
-                                  physics:
-                                      const AlwaysScrollableScrollPhysics(),
-                                  itemExtentBuilder: (i, _) => i >= items.length
-                                      ? null
-                                      : heightOf(items[i]),
-                                  // Clear of the sideways scrollbar.
-                                  padding: const EdgeInsets.only(bottom: 14),
-                                  itemCount: items.length,
-                                  itemBuilder: (context, i) =>
-                                      switch (items[i]) {
-                                        final GridGroup g => group(g),
-                                        final GridRow r => record(r),
-                                        final _Add a => addRow(a),
-                                        _ => Container(
-                                          decoration: BoxDecoration(
-                                            color: groupColour,
-                                            border: Border(bottom: line),
+                                child: Listener(
+                                  onPointerDown: _pointerDown,
+                                  onPointerMove: _pointerMove,
+                                  onPointerUp: _pointerUp,
+                                  onPointerCancel: _pointerUp,
+                                  child: ListView.builder(
+                                    key: const ValueKey('grid-rows'),
+                                    controller: _down,
+                                    physics:
+                                        const AlwaysScrollableScrollPhysics(),
+                                    itemExtentBuilder: (i, _) =>
+                                        i >= items.length
+                                        ? null
+                                        : heightOf(items[i]),
+                                    // Clear of the sideways scrollbar.
+                                    padding: EdgeInsets.only(
+                                      bottom: widget.onSummary == null ? 14 : 0,
+                                    ),
+                                    itemCount: items.length,
+                                    itemBuilder: (context, i) =>
+                                        switch (items[i]) {
+                                          final GridGroup g => group(g),
+                                          final GridRow r => record(r),
+                                          final _Add a => addRow(a),
+                                          _ => Container(
+                                            decoration: BoxDecoration(
+                                              color: groupColour,
+                                              border: Border(bottom: line),
+                                            ),
                                           ),
-                                        ),
-                                      },
+                                        },
+                                  ),
                                 ),
                               ),
                             ),
+                            if (widget.onSummary != null)
+                              Container(
+                                key: const ValueKey('grid-summary'),
+                                // The sideways scrollbar runs under it.
+                                height: scaler.scale(18) + 24,
+                                padding: const EdgeInsets.only(bottom: 12),
+                                decoration: BoxDecoration(
+                                  color: c.surface,
+                                  border: Border(top: line),
+                                ),
+                                child: Stack(
+                                  children: [
+                                    Row(
+                                      children: [
+                                        SizedBox(width: pinnedWidth),
+                                        for (final f in rest) summary(f),
+                                      ],
+                                    ),
+                                    _pinned(
+                                      Material(
+                                        color: c.surface,
+                                        child: SizedBox(
+                                          width: pinnedWidth,
+                                          child: Row(
+                                            children: [
+                                              SizedBox(width: numbers),
+                                              summary(name),
+                                            ],
+                                          ),
+                                        ),
+                                      ),
+                                      c.surface,
+                                    ),
+                                  ],
+                                ),
+                              ),
                           ],
                         ),
                       ),
@@ -1073,7 +1951,7 @@ class _GridSheetState extends State<GridSheet> {
             padding: const EdgeInsets.symmetric(horizontal: 14),
             alignment: Alignment.centerLeft,
             decoration: BoxDecoration(border: Border(top: line)),
-            child: widget.footer,
+            child: _tickedNow.isEmpty ? widget.footer : _tickedBar(c, theme),
           ),
         ],
       ),
@@ -1114,5 +1992,90 @@ class _HoverRowState extends State<_HoverRow> {
             focusColor: Colors.transparent,
             child: widget.builder(_on),
           ),
+  );
+}
+
+/// A small box to tick, as Airtable draws one.
+class _TickBox extends StatelessWidget {
+  const _TickBox({required this.on, required this.label, this.some = false});
+  final bool on;
+
+  /// Some, but not all.
+  final bool some;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.clarity;
+    return Semantics(
+      checked: on,
+      label: label,
+      child: Container(
+        width: 16,
+        height: 16,
+        decoration: BoxDecoration(
+          color: on || some ? _picked : c.surface,
+          borderRadius: BorderRadius.circular(3),
+          border: on || some
+              ? null
+              : Border.all(color: c.textMuted.withValues(alpha: .6)),
+        ),
+        child: on || some
+            ? Icon(
+                on ? Icons.check : Icons.remove,
+                size: 13,
+                color: Colors.white,
+              )
+            : null,
+      ),
+    );
+  }
+}
+
+/// What a column says under the sheet, or [hint] under the pointer.
+class _HoverText extends StatefulWidget {
+  const _HoverText({required this.hint, this.child});
+  final String hint;
+  final Widget? child;
+
+  @override
+  State<_HoverText> createState() => _HoverTextState();
+}
+
+class _HoverTextState extends State<_HoverText> {
+  bool _on = false;
+
+  @override
+  Widget build(BuildContext context) => MouseRegion(
+    onEnter: (_) => setState(() => _on = true),
+    onExit: (_) => setState(() => _on = false),
+    child: Container(
+      height: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 8),
+      alignment: Alignment.centerRight,
+      child:
+          widget.child ??
+          (_on
+              ? Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    Flexible(
+                      child: Text(
+                        widget.hint,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.labelSmall
+                            ?.copyWith(color: context.clarity.textMuted),
+                      ),
+                    ),
+                    Icon(
+                      Icons.expand_more,
+                      size: 14,
+                      color: context.clarity.textMuted,
+                    ),
+                  ],
+                )
+              : null),
+    ),
   );
 }

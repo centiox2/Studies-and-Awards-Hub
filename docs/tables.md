@@ -100,11 +100,35 @@ Whoever may change the record adds files (20 MB each, 100 in a cell, no programs
 takes them off. Taking one off leaves it in Drive, so History can put it back. The
 server accepts only files that this record has, or had, in that column.
 
+### The sheet, as in Airtable
+
+Asked 2026-12-24: staff should feel no difference. Compared with Airtable's own screen
+that day (its data side; the base has no automations or published forms and interfaces):
+
+- **Cells:** dragging or Shift picks several; Ctrl+C, V and Z, Delete and the arrows
+  work on them; the small square at their corner fills down or up; a tick box takes one
+  click. Up to 200 records change in one go, sent ten at a time, and it stops at the
+  first refusal. Undo puts a whole step back, but never over what someone else changed
+  since.
+- **Records:** ticked by their number to copy or delete together, a right click for the
+  rest, and arrows on an open record to go to the next.
+- **Columns:** a heading is dragged to another place; each column can say something
+  under the sheet and beside its groups (`summary` in the view's settings).
+- **Hide fields, Filter, Group and Sort** open under their button and change the sheet
+  as they are used. Phones keep a dialog with Apply.
+- **Views** are also down the side, behind the menu button. A view changed is only
+  changed for that person until they save it; Airtable changes it for everyone.
+
+Left out: groups within groups, conditions within conditions, comments on a record,
+dragging records into another order, a week in the calendar, and a view's description
+and printing.
+
 ## Calendar
 
 A view can show any table by one of its date columns (`calendar` in the view's
 settings). Search and filters stay; grouping, sorting and columns are the sheet's. A
-record takes the colour of its first single-choice column.
+record takes the colour of its first single-choice column. Weeks start on Sunday, and
+with a mouse a record is dragged to another day (one with a time keeps it).
 
 ## Changing a table that is in Airtable too
 
@@ -123,6 +147,9 @@ Until a table is switched over it can be changed in both (`grid_write_back`):
 - **Calls:** 2 for each change, 1 for a record, 1 for each open table every 2 minutes.
   They are counted one line each in `airtable_calls`, so a person saving never waits for
   a copy that holds the month's total.
+- When Airtable takes a change but doesn't answer, the app says it can't be sure
+  (`airtable_unsure`) and an edit that waits is sent again: the check against what the
+  cell holds makes that safe.
 - A record sent while a copy is being read is left alone by that copy (`sent_at`).
 
 ## Views from Airtable

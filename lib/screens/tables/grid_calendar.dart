@@ -11,9 +11,9 @@ import '../../services/grid_tables.dart';
 import '../../services/grid_view_config.dart';
 import '../../widgets/app_select.dart';
 import '../../widgets/motion.dart';
-import '../daily_reports/month_view.dart' show monthGridDays;
 import '../daily_reports/report_style.dart' show quietOutline;
 import 'grid_cells.dart';
+import 'grid_editing.dart' show gridTouch;
 
 final _monthTitle = DateFormat('MMMM y');
 final _weekday = DateFormat('EEE');
@@ -56,7 +56,38 @@ Object gridOnDay(GridField by, DateTime day) => by.type == GridType.datetime
     ? gridTimeCell(DateTime(day.year, day.month, day.day, 9))
     : gridDayCell(day);
 
-/// The table's records on the days of a month, Monday first. Wide: a
+/// The cell of a record moved to [day]: one with a time keeps it.
+Object gridMoved(GridField by, Object? was, DateTime day) {
+  final old = by.type == GridType.datetime
+      ? DateTime.tryParse('$was')?.toLocal()
+      : null;
+  return old == null
+      ? gridOnDay(by, day)
+      : gridTimeCell(
+          DateTime(
+            day.year,
+            day.month,
+            day.day,
+            old.hour,
+            old.minute,
+            old.second,
+          ),
+        );
+}
+
+/// The days a month's calendar shows, from Sunday as in Airtable.
+List<DateTime> gridMonthDays(DateTime month) {
+  final first = DateTime(month.year, month.month);
+  final last = DateTime(month.year, month.month + 1, 0);
+  final before = first.weekday % 7;
+  final days = before + last.day + (6 - last.weekday % 7);
+  return [
+    for (var i = 0; i < days; i++)
+      DateTime(month.year, month.month, 1 - before + i),
+  ];
+}
+
+/// The table's records on the days of a month, Sunday first. Wide: a
 /// calendar that fills the space, each record by its name. On a [phone]:
 /// a small month with a mark on the days that have any, and the picked
 /// day's records under it.
@@ -70,6 +101,7 @@ class GridCalendar extends StatefulWidget {
     required this.onBy,
     required this.onOpen,
     this.onAdd,
+    this.onMove,
     this.phone = false,
     this.footer,
   });
@@ -87,6 +119,9 @@ class GridCalendar extends StatefulWidget {
 
   /// Adds a record on a day.
   final ValueChanged<DateTime>? onAdd;
+
+  /// A record was dragged to another day (wide).
+  final void Function(GridRow, DateTime)? onMove;
   final bool phone;
 
   /// Along the bottom (wide).
@@ -264,7 +299,7 @@ class _GridCalendarState extends State<GridCalendar> {
   @override
   Widget build(BuildContext context) {
     final by = _by ??= gridByDay(widget.by, widget.rows);
-    final days = monthGridDays(_month);
+    final days = gridMonthDays(_month);
     return widget.phone ? _small(by, days) : _wide(by, days);
   }
 
@@ -526,52 +561,83 @@ class _GridCalendarState extends State<GridCalendar> {
     final shown = rows.length <= fits ? rows : rows.take(fits - 1).toList();
     final more = rows.length - shown.length;
     final outside = d.weekday >= DateTime.saturday || d.month != _month.month;
-    return Material(
-      color: outside ? c.chrome.withValues(alpha: .55) : Colors.transparent,
-      child: InkWell(
-        key: ValueKey('grid-cal-${dateKey(d)}'),
-        onTap: () => _showDay(d, rows),
-        child: Container(
-          padding: const EdgeInsets.fromLTRB(5, 4, 5, 0),
-          decoration: BoxDecoration(
-            border: Border(top: line, right: last ? BorderSide.none : line),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              SizedBox(height: 24 * scale, child: _number(d)),
-              SizedBox(height: 3 * scale),
-              for (final r in shown)
-                SizedBox(
-                  height: _chipHeight * scale,
-                  width: double.infinity,
-                  child: _chip(r),
-                ),
-              if (more > 0)
-                SizedBox(
-                  height: _chipHeight * scale,
-                  child: Padding(
-                    padding: const EdgeInsets.only(left: 4, top: 2),
-                    child: Text(
-                      shown.isEmpty ? '${rows.length}' : '+$more more',
-                      key: ValueKey('grid-cal-more-${dateKey(d)}'),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: c.textSecondary,
-                        fontWeight: FontWeight.w600,
+    return DragTarget<GridRow>(
+      onWillAcceptWithDetails: (_) => widget.onMove != null,
+      onAcceptWithDetails: (r) {
+        if (gridCellDay(widget.by, r.data[widget.by]) != d) {
+          widget.onMove?.call(r.data, d);
+        }
+      },
+      builder: (context, over, _) => Material(
+        color: over.isNotEmpty
+            ? c.selectedBg
+            : outside
+            ? c.chrome.withValues(alpha: .55)
+            : Colors.transparent,
+        child: InkWell(
+          key: ValueKey('grid-cal-${dateKey(d)}'),
+          onTap: () => _showDay(d, rows),
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(5, 4, 5, 0),
+            decoration: BoxDecoration(
+              border: Border(top: line, right: last ? BorderSide.none : line),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(height: 24 * scale, child: _number(d)),
+                SizedBox(height: 3 * scale),
+                for (final r in shown)
+                  SizedBox(
+                    height: _chipHeight * scale,
+                    width: double.infinity,
+                    child: _chip(r),
+                  ),
+                if (more > 0)
+                  SizedBox(
+                    height: _chipHeight * scale,
+                    child: Padding(
+                      padding: const EdgeInsets.only(left: 4, top: 2),
+                      child: Text(
+                        shown.isEmpty ? '${rows.length}' : '+$more more',
+                        key: ValueKey('grid-cal-more-${dateKey(d)}'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: c.textSecondary,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ),
                   ),
-                ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
     );
   }
 
+  /// A record's line; dragged to another day with a mouse.
   Widget _chip(GridRow r) {
+    final chip = _chipOf(r);
+    if (widget.onMove == null || gridTouch) return chip;
+    return LayoutBuilder(
+      builder: (context, box) => Draggable<GridRow>(
+        data: r,
+        maxSimultaneousDrags: 1,
+        feedback: SizedBox(
+          width: box.maxWidth,
+          height: box.maxHeight,
+          child: Opacity(opacity: .9, child: chip),
+        ),
+        childWhenDragging: Opacity(opacity: .35, child: chip),
+        child: chip,
+      ),
+    );
+  }
+
+  Widget _chipOf(GridRow r) {
     final theme = Theme.of(context);
     final c = context.clarity;
     final (fill, text) = _colours(r) ?? (c.selectedBg, c.text);
