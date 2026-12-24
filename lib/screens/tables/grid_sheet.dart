@@ -1640,21 +1640,41 @@ class _GridSheetState extends State<GridSheet> {
           final sum? when GridSum.of(f.type).contains(sum) => sum,
           _ => null,
         };
-    Widget sumText(GridSum sum, GridField f, List<GridRow> rows) => Text.rich(
-      TextSpan(
-        text: '${sum.label}  ',
-        style: TextStyle(color: c.textMuted),
+    Widget sumText(GridSum sum, GridField f, List<GridRow> rows) {
+      final value = gridSummary(sum, f, rows, widget.words);
+      final style = Dt.tab(small).copyWith(fontSize: 12);
+      TextSpan text(bool named) => TextSpan(
+        text: named ? '${sum.label}  ' : '',
+        style: style.copyWith(color: c.textMuted),
         children: [
           TextSpan(
-            text: gridSummary(sum, f, rows, widget.words),
+            text: value,
             style: TextStyle(color: c.text, fontWeight: FontWeight.w600),
           ),
         ],
-      ),
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
-      style: Dt.tab(small).copyWith(fontSize: 12),
-    );
+      );
+      return Semantics(
+        label: '${sum.label} $value',
+        excludeSemantics: true,
+        child: LayoutBuilder(
+          builder: (context, box) {
+            // No room for both: the figure, not its name.
+            final both = TextPainter(
+              text: text(true),
+              textDirection: Directionality.of(context),
+              textScaler: scaler,
+            )..layout();
+            final fits = both.width <= box.maxWidth;
+            both.dispose();
+            return Text.rich(
+              text(fits),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            );
+          },
+        ),
+      );
+    }
 
     Widget summary(GridField f) {
       final sum = sumOf(f);
@@ -1663,7 +1683,10 @@ class _GridSheetState extends State<GridSheet> {
         height: double.infinity,
         child: PopupMenuButton<GridSum?>(
           key: ValueKey('grid-sum-${f.id}'),
-          tooltip: sum == null ? 'Summary of ${f.name}' : '',
+          tooltip: sum == null
+              ? 'Summary of ${f.name}'
+              : '${sum.label}: '
+                    '${gridSummary(sum, f, widget.rows, widget.words)}',
           position: PopupMenuPosition.over,
           enabled: widget.onSummary != null,
           // A null answer is the menu being closed: "None" runs by itself.

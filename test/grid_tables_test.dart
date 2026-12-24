@@ -1770,8 +1770,7 @@ void main() {
       await ctrl(tester, LogicalKeyboardKey.keyZ);
       expect(status(4), ['s2', 's3', 's1']);
 
-      // With Shift and the arrows, then emptied.
-      await tap(tester, 'grid-cell-${rec(4)}-12');
+      // Still on the first of them: with Shift and the arrows, then emptied.
       await shift(tester, () async {
         await press(tester, LogicalKeyboardKey.arrowDown);
         await press(tester, LogicalKeyboardKey.arrowDown);
@@ -1842,6 +1841,9 @@ void main() {
       await tap(tester, 'grid-ticked-copy');
       expect(clip, contains('Brian Otieno'));
       expect(clip!.split('\n').first, startsWith('Student name\t'));
+      // Until what was said is gone from over the button.
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
       await tap(tester, 'grid-ticked-delete');
       await tap(tester, 'grid-delete-many-yes');
       expect(cloud.rows, hasLength(37));
@@ -1911,10 +1913,10 @@ void main() {
 
       await tap(tester, 'grid-sum-15');
       await tap(tester, 'grid-sum-sum');
-      expect(find.text('Sum  KSh 1,475,000'), findsOneWidget);
+      expect(find.textContaining('KSh 1,475,000'), findsOneWidget);
       await tap(tester, 'grid-sum-15');
       await tap(tester, 'grid-sum-none');
-      expect(find.text('Sum  KSh 1,475,000'), findsNothing);
+      expect(find.textContaining('KSh 1,475,000'), findsNothing);
       debugDefaultTargetPlatformOverride = null;
     });
 
