@@ -70,6 +70,8 @@ Name: "{autodesktop}\S&A Hub"; Filename: "{app}\client_tracker.exe"; Tasks: desk
 
 [Run]
 Filename: "{app}\client_tracker.exe"; Description: "Open S&A Hub"; Flags: nowait postinstall skipifsilent
+; Updating itself ("Restart" in the app): the new version opens.
+Filename: "{app}\client_tracker.exe"; Flags: nowait; Check: ByTheApp
 
 ; "Start with Windows" (in Settings, Notifications) is written by the app
 ; itself; uninstalling removes it.
@@ -80,3 +82,73 @@ Root: HKCU; Subkey: "Software\Classes\sahub"; ValueType: string; ValueName: "URL
 Root: HKCU; Subkey: "Software\Classes\sahub\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\client_tracker.exe,0"
 Root: HKCU; Subkey: "Software\Classes\sahub\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\client_tracker.exe"" ""%1"""
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: none; ValueName: "S&A Hub"; Flags: uninsdeletevalue dontcreatekey
+
+; The app updating itself (lib/services/update_installer_io.dart) runs this
+; without windows, and with /SAHUBUPDATE=<file>:
+;   1. The file is written: the installer is running, so the app closes.
+;   2. Nothing is replaced until the app has closed. If it doesn't within a
+;      minute (it changed its mind, say) the installer stops, having changed
+;      nothing: an app in use is never closed from here.
+;   3. The app is opened again whatever happened, so a failure never leaves
+;      someone without it. It says so and offers to try again.
+[Code]
+const
+  RunningApp = 'Local\StudiesAndAwards.SAHub'; // windows/runner/main.cpp
+  Installed = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{5B7E2C64-8F3A-4C2D-9E1B-6A4D0C3F7A21}_is1';
+
+var
+  Finished: Boolean;
+
+function StartedFile: String;
+begin
+  Result := ExpandConstant('{param:SAHUBUPDATE|}');
+end;
+
+function ByTheApp: Boolean;
+begin
+  Result := StartedFile <> '';
+end;
+
+function InitializeSetup: Boolean;
+begin
+  Result := True;
+  if ByTheApp then
+    Result := SaveStringToFile(StartedFile, 'started', False);
+end;
+
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  Waited: Integer;
+begin
+  Result := '';
+  if not ByTheApp then
+    Exit;
+  Waited := 0;
+  while CheckForMutexes(RunningApp) and (Waited < 60000) do
+  begin
+    Sleep(100);
+    Waited := Waited + 100;
+  end;
+  if CheckForMutexes(RunningApp) then
+    Result := 'S&A Hub is still open.'
+  else
+    // Its files are let go a moment after the app itself.
+    Sleep(500);
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+begin
+  if CurStep = ssDone then
+    Finished := True;
+end;
+
+procedure DeinitializeSetup;
+var
+  Folder: String;
+  Code: Integer;
+begin
+  if Finished or not ByTheApp or CheckForMutexes(RunningApp) then
+    Exit;
+  if RegQueryStringValue(HKCU, Installed, 'InstallLocation', Folder) then
+    Exec(AddBackslash(Folder) + 'client_tracker.exe', '', Folder, SW_SHOWNORMAL, ewNoWait, Code);
+end;

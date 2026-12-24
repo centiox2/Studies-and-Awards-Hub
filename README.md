@@ -112,6 +112,43 @@ Handy extras: a **dot on Daily reports** when you haven't recorded anything toda
 
 Since added: assigning tasks, a review step (submitted work is approved or returned with a comment, then resubmitted), in-app notifications, and the To-do page, whose items can be sent to Daily reports. Not built yet: reminders and overdue alerts by email, and attachments.
 
+## Updates
+
+**Windows** updates itself. The app asks GitHub about the `installer-latest`
+release when it starts and every six hours while its window is open. A newer
+version is downloaded in the background (about 20 MB) and only then
+mentioned, in one line above the page: *Update ready*, with **Restart**.
+Nothing restarts until someone chooses it. One click closes the app, installs
+without windows or an administrator, and opens the new version, which shows
+*What's new*. *Not now* hides that version; **Settings › Help › About** always
+says how it stands and has *Check for updates*.
+
+- **What is run**: only `SAHubSetup.exe` from this repository's own release,
+  over https, once its size and SHA-256 match what GitHub worked out when the
+  build uploaded it. It's checked after the download and again just before it
+  runs. This proves the file is the one the build published; it doesn't
+  replace code signing, which would also prove who published it.
+- **Nothing lost**: changes and drafts are on the device already. Restart
+  asks first if something typed may not be saved, and waits for files still
+  uploading. The database is outside the program's folder and isn't touched.
+- **When it fails**: offline or a broken download is quiet, and tried again
+  after half an hour (three times, then every six hours). The app closes only
+  once the installer is running; the installer replaces nothing while the app
+  is open, and opens the app again even if it couldn't finish. After two
+  failed installs of a version, the app offers the download instead. The last
+  install's log is `updates\install.log` in the app's cache folder.
+- **Which copies**: the one the installer put there for this person. A copy
+  run from another folder, or installed for everyone on the PC, is offered
+  the download. Versions before this was added are too: they need the
+  installer run by hand one last time.
+
+**Android** says a new version is out, with **Download**; opening the file
+installs it over the old one. Android lets an app install others only with a
+permission S&A Hub deliberately doesn't ask for.
+
+The *Windows update check* workflow does a real update from one version to
+another on a clean machine whenever any of this changes.
+
 ## Signed builds
 
 ### Error-log database update

@@ -46,6 +46,7 @@ signed-in person's token (`CloudSyncController.callAsUser`). The look comes from
 | Notifications (in app, Windows, phone push) | `lib/screens/daily_reports/notifications_sheet.dart`, `lib/services/phone_alerts.dart`, `supabase/functions/push-sender/` |
 | Diagnostics, error reports | `lib/services/app_diagnostic_log.dart`, `lib/services/diagnostic_trail.dart`, `lib/services/error_reporter.dart` |
 | Version and "What's new" | `lib/services/app_info.dart` (must match `pubspec.yaml`) |
+| Updating itself (check, download, install, the prompt) | `lib/services/update_check.dart`, `lib/services/update_package.dart`, `lib/services/update_installer_io.dart`, `lib/widgets/update_prompt.dart`, `installer/client_tracker.iss`; how it works is in `README.md` (Updates) |
 | Theme, colours, sizes | `lib/design/app_theme.dart` |
 
 ## Pages (sidebar tabs)
@@ -500,7 +501,12 @@ Work that isn't UI: online calls, sync, notifications, logs, exports.
 | [todo_model.dart](../lib/services/todo_model.dart) | How an item comes back once it's done. | dateOnly(), todoToday(), TodoRepeat, TodoStep, TodoItem, TodoDraft, parseTodoLine() |
 | [todo_service.dart](../lib/services/todo_service.dart) | The To-do list: kept on the device and synced online (todo_sync), sent items following their tasks, and its preferences. | TodoSync, TodoPerson, todoListProvider, TodoListNotifier, TodoPrefs, todoPrefsProvider, TodoPrefsNotifier, todoNoticeProvider, TodoNotice, todoSendRequestProvider, TodoSendRequest, todoOpenRequestProvider, TodoOpenRequest, dueReminders() +2 more |
 | [undo_handlers.dart](../lib/services/undo_handlers.dart) | Teaches Recent changes how to take back each kind of change. Called once at start-up (and by tests). | registerUndoHandlers() |
-| [update_check.dart](../lib/services/update_check.dart) | A newer version is out: which, and where this device downloads it. | AvailableUpdate, releaseNameReaderProvider, versionIn(), isNewer(), updateCheckProvider, UpdateCheckNotifier |
+| [update_check.dart](../lib/services/update_check.dart) | Whether a newer version is out, downloading it quietly (Windows), and installing it when asked. | releaseReaderProvider, updateInstallerProvider, UpdatePhase, UpdateProblem, UpdateState, updateCheckProvider, UpdateCheckNotifier |
+| [update_installer.dart](../lib/services/update_installer.dart) | Downloads a new version and installs it. Tests replace it. | UpdateInstaller, UpdateNotGenuine, UpdateNotStarted |
+| [update_installer_io.dart](../lib/services/update_installer_io.dart) | Windows: the installer (Inno Setup), run without its windows. | windowsUpdateInstaller(), WindowsUpdateInstaller |
+| [update_installer_stub.dart](../lib/services/update_installer_stub.dart) | Browsers always have the latest version: nothing to install. | windowsUpdateInstaller() |
+| [update_package.dart](../lib/services/update_package.dart) | What a release offers this device, and the rules for running it: its address, size and SHA-256. | versionIn(), isNewer(), releaseDownload(), UpdatePackage, isUpdateAddress(), installerArguments() |
+| [uploads.dart](../lib/services/uploads.dart) | Files on their way online. Unlike other changes they aren't kept on the device to send again, so restarting to update waits for them. | Uploads |
 | [windows_ocr.dart](../lib/services/windows_ocr.dart) | Thrown when Windows can't read the photo; [message] is for the user. | WindowsOcrException, WindowsOcrResult, readTextOnWindows(), readTextsOnWindows() |
 
 ### `lib/services/cloud/`
@@ -569,8 +575,10 @@ Shared widgets used across pages.
 | [sync_status.dart](../lib/widgets/sync_status.dart) | "Synced 10:42" / "Offline" / "3 waiting" — the online sync at a glance, in the top bar. Hidden when sync is off. | SyncStatusBadge |
 | [table_columns.dart](../lib/widgets/table_columns.dart) | Which columns of a table show and in what order, as someone arranged them (Columns). Empty: the table's own order, everything shown. Columns are named by their heading. | ColumnLayout, columnLayoutProvider, ColumnLayoutNotifier, ColumnsButton, showColumnChooser(), TableOrder |
 | [today_reports_panel.dart](../lib/widgets/today_reports_panel.dart) | Today's daily reports for everyone this account sees: who has reported, what is open or overdue. On Overview and in Reports. Who has recorded their daily report today (online). | todayReportsProvider, TodayReportsPanel |
+| [typed_text.dart](../lib/widgets/typed_text.dart) | Words typed into a field of a page and still there: perhaps not saved. Restarting to update asks before closing over them. Fields remember what they held when first used. | TypedText |
 | [undo_snack.dart](../lib/widgets/undo_snack.dart) | "Removed X · Undo", the card shown after a delete. It goes away by itself. | showUndoSnack() |
 | [unmeasured.dart](../lib/widgets/unmeasured.dart) | Lets a shrink-wrapped list sit inside a dialog that measures its content before laying it out: asked for a size it hasn't got, it says nothing (zero) rather than failing, and its parent's real constraints decide. | Unmeasured, RenderUnmeasured |
+| [update_prompt.dart](../lib/widgets/update_prompt.dart) | Restart to update: asking first if something is typed, the window while it closes, and the row in Settings › Help › About. | restartToUpdate(), showUpdating(), updateStatusText(), UpdateRow |
 | [updates_dialog.dart](../lib/widgets/updates_dialog.dart) | A long list of updates in a dialog, so a card on the page stays short: a search box, optional filters ("Notes", "Steps") and the rows, built as they scroll into view (hundreds stay quick). |  |
 | [week_label.dart](../lib/widgets/week_label.dart) | Formats a date range like "September 28 – October 2, 2026". | weekRangeLabel(), displayDate(), shortRangeLabel() |
 
@@ -1332,6 +1340,7 @@ suites: `test/cloud_sync_test.dart` (a fake online database in memory,
 | [time_off_test.dart](../test/time_off_test.dart) | Data-layer tests for the time-off feature: marks hide numbers from every statistic but never delete them, and un-marking restores them. |
 | [todo_model_test.dart](../test/todo_model_test.dart) | Tests: typing a to-do; plain text stays as it is; a day and a time |
 | [todo_page_access_test.dart](../test/todo_page_access_test.dart) | Tests: without the To-do page the list stays on the device; with the To-do page (or every page) the list goes online |
+| [update_test.dart](../test/update_test.dart) | Updating: what a release offers, downloading and checking it, installing it with one click, and what's said meanwhile. The installer's side runs for real in .github/workflows/windows-update-check.yml. |
 | [visa_board_test.dart](../test/visa_board_test.dart) | Five open visa tasks: two countries, three people, one folder gone, one never checked, one ticked by hand, one with every document in. |
 | [visa_tasks_test.dart](../test/visa_tasks_test.dart) | What students_read sends: three clients. |
 | [week_weekend_test.dart](../test/week_weekend_test.dart) | At the weekend My week shows the next week: work due before it (overdue, or due this weekend) is on its Monday, not lost. |
@@ -1387,6 +1396,7 @@ suites: `test/cloud_sync_test.dart` (a fake online database in memory,
 | [windows-build.yml](../.github/workflows/windows-build.yml) | S&A Hub – Windows build |
 | [windows-ocr-check.yml](../.github/workflows/windows-ocr-check.yml) | Windows photo reading check |
 | [windows-runner-check.yml](../.github/workflows/windows-runner-check.yml) | Windows window check |
+| [windows-update-check.yml](../.github/workflows/windows-update-check.yml) | Windows update check |
 
 ## Other docs (`docs/`)
 

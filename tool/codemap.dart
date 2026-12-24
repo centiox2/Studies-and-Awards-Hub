@@ -321,6 +321,7 @@ signed-in person's token (`CloudSyncController.callAsUser`). The look comes from
 | Notifications (in app, Windows, phone push) | `lib/screens/daily_reports/notifications_sheet.dart`, `lib/services/phone_alerts.dart`, `supabase/functions/push-sender/` |
 | Diagnostics, error reports | `lib/services/app_diagnostic_log.dart`, `lib/services/diagnostic_trail.dart`, `lib/services/error_reporter.dart` |
 | Version and "What's new" | `lib/services/app_info.dart` (must match `pubspec.yaml`) |
+| Updating itself (check, download, install, the prompt) | `lib/services/update_check.dart`, `lib/services/update_package.dart`, `lib/services/update_installer_io.dart`, `lib/widgets/update_prompt.dart`, `installer/client_tracker.iss`; how it works is in `README.md` (Updates) |
 | Theme, colours, sizes | `lib/design/app_theme.dart` |
 ''';
 
@@ -341,6 +342,15 @@ suites: `test/cloud_sync_test.dart` (a fake online database in memory,
 
 /// For files whose first doc comment isn't about the file as a whole.
 const _fileNotes = <String, String>{
+  'lib/services/update_check.dart':
+      'Whether a newer version is out, downloading it quietly (Windows), and '
+      'installing it when asked.',
+  'lib/services/update_package.dart':
+      'What a release offers this device, and the rules for running it: its '
+      'address, size and SHA-256.',
+  'lib/widgets/update_prompt.dart':
+      'Restart to update: asking first if something is typed, the window '
+      'while it closes, and the row in Settings › Help › About.',
   'lib/app.dart':
       'The app and its shell: theme, sidebar and phone '
       'navigation, top bar, the page for each tab (HomeShell._page), '

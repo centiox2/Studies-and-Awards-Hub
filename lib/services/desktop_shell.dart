@@ -61,6 +61,25 @@ class DesktopShell {
     }
   }
 
+  /// Whether this copy is the one S&A Hub's installer put here for this
+  /// person (so it can update itself in place).
+  static Future<bool> isInstalledCopy() async {
+    if (!enabled) return false;
+    try {
+      return await channel.invokeMethod<bool>('isInstalledCopy') ?? false;
+    } on MissingPluginException {
+      return false;
+    } on PlatformException {
+      return false;
+    }
+  }
+
+  /// Really closes the app, as Quit in the tray's menu does.
+  static Future<void> quit() async {
+    if (!enabled) return;
+    await channel.invokeMethod<void>('quit');
+  }
+
   /// Brings the window up (from the tray, or a notification).
   static Future<void> show() async {
     if (!enabled) return;

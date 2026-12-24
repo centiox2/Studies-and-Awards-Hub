@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../state/app_state.dart';
 import '../state/cloud_sync.dart';
 import 'cloud/cloud_api.dart';
+import 'uploads.dart';
 
 /// Whether the office Google Drive is connected, and to which folder.
 class DriveStatus {
@@ -305,12 +306,14 @@ class DriveService {
     required Uint8List bytes,
     String mime = '',
   }) async => DriveItem.fromJson(
-    ((await _json('upload', {
-              'folder': folderId,
-              'name': name,
-              'mime': mime,
-              'data': base64Encode(bytes),
-            }, const Duration(seconds: 120)))['file']
+    ((await Uploads.track(
+              () => _json('upload', {
+                'folder': folderId,
+                'name': name,
+                'mime': mime,
+                'data': base64Encode(bytes),
+              }, const Duration(seconds: 120)),
+            ))['file']
             as Map)
         .cast<String, Object?>(),
   );
@@ -341,12 +344,14 @@ class DriveService {
     required Uint8List bytes,
     String mime = '',
   }) async => ReportFile.fromJson(
-    ((await _json('task_upload', {
-              'report': reportId,
-              'name': name,
-              'mime': mime,
-              'data': base64Encode(bytes),
-            }, const Duration(seconds: 120)))['file']
+    ((await Uploads.track(
+              () => _json('task_upload', {
+                'report': reportId,
+                'name': name,
+                'mime': mime,
+                'data': base64Encode(bytes),
+              }, const Duration(seconds: 120)),
+            ))['file']
             as Map)
         .cast<String, Object?>(),
   );

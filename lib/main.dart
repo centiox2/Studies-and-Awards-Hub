@@ -35,6 +35,7 @@ import 'services/session_secrets.dart';
 import 'services/update_check.dart';
 import 'state/providers.dart';
 import 'widgets/detail_pane.dart';
+import 'widgets/typed_text.dart';
 import 'services/spell_check.dart';
 
 /// From launch: how long the database and the first screen took (noted in
@@ -63,7 +64,8 @@ Future<void> main() async {
     CloudConfig.active ? 'configured' : 'offline_build',
   );
   AppInfo.showWhatsNew = true;
-  // A new version: said in one line, with its download (not in tests).
+  // A new version: downloaded quietly (Windows), then said in one line
+  // (not in tests).
   UpdateCheckNotifier.enabled = true;
   // Windows: notifications in the corner of the screen, also while the
   // window is minimised or in the tray (and starting with Windows).
@@ -74,6 +76,8 @@ Future<void> main() async {
   PhoneAlerts.enabled = android;
   HomeWidget.enabled = android;
   DesktopShell.enabled = windows;
+  // Restarting to update asks before closing over something typed.
+  if (windows) TypedText.watch();
   // sahub:// links (a task, student, client or page) open the app there.
   AppLinks.enabled = windows || android;
   AppSpellCheck.enabled = windows || android;

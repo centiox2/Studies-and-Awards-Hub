@@ -1,0 +1,156 @@
+name: Windows update check
+
+# The app updating itself, for real, on a clean Windows machine: installs a
+# "1.0.0", lets it install a "1.0.1" the way Restart does, and checks the new
+# one opens, in the same place, with the data untouched. Publishes nothing.
+on:
+  push:
+    branches-ignore: [main]
+    paths:
+      - installer/**
+      - windows/runner/**
+      - lib/services/update_*.dart
+      - lib/services/desktop_shell.dart
+      - tool/update_check_app.dart
+      - .github/workflows/windows-update-check.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  update:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+      # The Windows runner image sometimes lacks unzip, which Flutter's
+      # setup needs (as in windows-build.yml).
+      - name: Make sure unzip is there
+        shell: bash
+        run: |
+          if ! command -v unzip >/dev/null 2>&1; then
+            choco install unzip -y --no-progress
+            echo "C:\ProgramData\chocolatey\bin" >> "$GITHUB_PATH"
+          fi
+          command -v unzip
+      - uses: subosito/flutter-action@fd55f4c5af5b953cc57a2be44cb082c8f6635e8e # v2.21.0
+        with:
+          channel: stable
+          flutter-version: 3.47.9
+          cache: true
+      - run: flutter pub get
+
+      # The same Inno Setup, checked the same way, as windows-build.yml.
+      - name: Get Inno Setup
+        run: |
+          $setup = Join-Path $env:RUNNER_TEMP 'innosetup-6.4.3.exe'
+          $dir = Join-Path $env:RUNNER_TEMP 'innosetup-6.4.3'
+          Invoke-WebRequest 'https://github.com/jrsoftware/issrc/releases/download/is-6_4_3/innosetup-6.4.3.exe' -OutFile $setup
+          if ((Get-FileHash $setup -Algorithm SHA256).Hash -ne 'f3c42116542c4cc57263c5ba6c4feabfc49fe771f2f98a79d2f7628b8762723b') {
+            throw 'Inno Setup checksum verification failed.'
+          }
+          $p = Start-Process $setup -ArgumentList ('/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR="{0}"' -f $dir) -PassThru -Wait
+          if ($p.ExitCode -ne 0) { exit $p.ExitCode }
+          "ISCC=$(Join-Path $dir 'ISCC.exe')" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: Build both versions
+        run: |
+          $ErrorActionPreference = 'Stop'
+          New-Item -ItemType Directory check | Out-Null
+          flutter build windows --release -t tool/update_check_app.dart
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          & $env:ISCC /Q /DAppVersion=1.0.0 installer\client_tracker.iss
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          Move-Item installer\Output\SAHubSetup.exe check\old.exe
+          flutter build windows --release
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          & $env:ISCC /Q /DAppVersion=1.0.1 installer\client_tracker.iss
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          Move-Item installer\Output\SAHubSetup.exe check\new.exe
+
+      - name: Update
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{5B7E2C64-8F3A-4C2D-9E1B-6A4D0C3F7A21}_is1'
+          function Version { (Get-ItemProperty $key).DisplayVersion }
+          function App { @(Get-Process client_tracker -ErrorAction SilentlyContinue) }
+          function Need($what, $ok) {
+            if ($ok) { Write-Host "ok: $what" } else { throw "FAILED: $what" }
+          }
+          function Until($seconds, [scriptblock] $test) {
+            $end = (Get-Date).AddSeconds($seconds)
+            while ((Get-Date) -lt $end) {
+              if (& $test) { return $true }
+              Start-Sleep -Milliseconds 200
+            }
+            return $false
+          }
+          # A folder with a space, as in many people's Windows names.
+          $cache = Join-Path $env:RUNNER_TEMP 'sahub cache'
+          New-Item -ItemType Directory $cache | Out-Null
+          $env:SAHUB_CHECK_CACHE = $cache
+          $env:SAHUB_CHECK_SETUP = (Resolve-Path check\new.exe).Path
+          try {
+            $quiet = '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/CURRENTUSER'
+            Start-Process check\old.exe -ArgumentList $quiet -Wait
+            Need 'the old version is installed' ((Version) -eq '1.0.0')
+            Need 'a silent install by hand opens nothing' ((App).Count -eq 0)
+            $folder = (Get-ItemProperty $key).InstallLocation.TrimEnd('\')
+            $exe = Join-Path $folder 'client_tracker.exe'
+            $before = (Get-FileHash (Join-Path $folder 'data\app.so')).Hash
+            $links = @(Get-ChildItem "$env:APPDATA\Microsoft\Windows\Start Menu\Programs" -Recurse -Filter 'S&A Hub*.lnk').Count
+
+            # 1. The app stays open: it's left alone, and nothing changes.
+            $env:SAHUB_CHECK_STAY = '1'
+            $stays = Start-Process $exe -PassThru
+            Need 'the installer says it is running' (Until 60 { (Test-Path "$cache\report.txt") -and (Get-Content "$cache\report.txt" -Raw) -match 'installer running' })
+            Need 'it knows it is the installed copy' ((Get-Content "$cache\report.txt" -Raw) -match 'installed copy: True')
+            Need 'the installer gives up' (Until 90 { -not (Get-Process SAHubSetup* -ErrorAction SilentlyContinue) })
+            Need 'an app in use is not closed' (-not $stays.HasExited)
+            Need 'nor opened twice' ((App).Count -eq 1)
+            Need 'nothing was replaced' (((Version) -eq '1.0.0') -and ((Get-FileHash (Join-Path $folder 'data\app.so')).Hash -eq $before))
+            Stop-Process $stays -Force
+            $stays.WaitForExit()
+
+            # 2. Restart: it closes, is replaced, and opens again.
+            $env:SAHUB_CHECK_STAY = ''
+            Remove-Item "$cache\report.txt"
+            $clock = [Diagnostics.Stopwatch]::StartNew()
+            $old = Start-Process $exe -PassThru
+            Need 'the app closes by itself' ($old.WaitForExit(60000))
+            $closed = $clock.Elapsed.TotalSeconds
+            Need 'and opens again' (Until 60 { (App).Count -eq 1 })
+            Write-Host ("closed for {0:n1} seconds" -f ($clock.Elapsed.TotalSeconds - $closed))
+            Need 'the installer finishes' (Until 30 { -not (Get-Process SAHubSetup* -ErrorAction SilentlyContinue) })
+            Need 'it is the new version' ((Version) -eq '1.0.1')
+            Need 'with the new files' ((Get-FileHash (Join-Path $folder 'data\app.so')).Hash -ne $before)
+            Need 'in the same folder' ((App)[0].Path -eq $exe)
+            Need 'one copy of the app' (@(Get-ChildItem 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall' | Where-Object { $_.GetValue('DisplayName') -eq 'S&A Hub' }).Count -eq 1)
+            Need 'one Start menu entry' (@(Get-ChildItem "$env:APPDATA\Microsoft\Windows\Start Menu\Programs" -Recurse -Filter 'S&A Hub*.lnk').Count -eq $links)
+            Start-Sleep -Seconds 8
+            Need 'the new version stays open' ((App).Count -eq 1)
+
+            # 3. Its database is untouched by updating again.
+            $data = @(Get-ChildItem $env:APPDATA, $env:LOCALAPPDATA, ([Environment]::GetFolderPath('MyDocuments')) -Recurse -Filter 'client_tracker.db' -ErrorAction SilentlyContinue)
+            Need 'the new version made its database' ($data.Count -eq 1)
+            Need 'outside the program folder' (-not $data[0].FullName.StartsWith($folder))
+            Stop-Process -Name client_tracker -Force
+            Start-Sleep -Seconds 1
+            $kept = (Get-FileHash $data[0].FullName).Hash
+            Start-Process check\old.exe -ArgumentList $quiet -Wait
+            Need 'installing leaves the database as it was' ((Get-FileHash $data[0].FullName).Hash -eq $kept)
+          } catch {
+            Write-Host "$_"
+            Get-Content "$cache\report.txt" -ErrorAction SilentlyContinue
+            Get-Content "$cache\updates\install.log" -Tail 150 -ErrorAction SilentlyContinue
+            exit 1
+          } finally {
+            Stop-Process -Name client_tracker -Force -ErrorAction SilentlyContinue
+          }

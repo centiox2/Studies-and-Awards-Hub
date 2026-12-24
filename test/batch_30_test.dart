@@ -63,9 +63,9 @@ void main() {
       final container = ProviderContainer(
         overrides: [
           databaseProvider.overrideWithValue(db),
-          releaseNameReaderProvider.overrideWithValue((tag) async {
+          releaseReaderProvider.overrideWithValue((tag) async {
             asked.add(tag);
-            return 'S&A Hub for Android 99.0.0 (abc1234)';
+            return {'name': 'S&A Hub for Android 99.0.0 (abc1234)'};
           }),
         ],
       );
@@ -75,16 +75,19 @@ void main() {
       final update = container.read(updateCheckProvider);
       // Tests run as Android.
       expect(asked, contains('android-latest'));
-      expect(update?.version, '99.0.0');
+      expect(update.phase, UpdatePhase.available);
+      expect(update.version, '99.0.0');
       expect(
-        update?.download.toString(),
+        update.download.toString(),
         'https://github.com/centiox2/Studies-and-Awards-Hub/releases/download/'
         'android-latest/SAHub.apk',
       );
+      bool offered() => container.read(updateCheckProvider).offered;
+      expect(offered(), isTrue);
       container.read(updateCheckProvider.notifier).later();
-      expect(container.read(updateCheckProvider), isNull);
+      expect(offered(), isFalse);
       await container.read(updateCheckProvider.notifier).check();
-      expect(container.read(updateCheckProvider), isNull, reason: 'not again');
+      expect(offered(), isFalse, reason: 'not again');
     },
   );
 

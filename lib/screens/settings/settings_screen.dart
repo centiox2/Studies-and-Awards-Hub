@@ -575,7 +575,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           _Entry(
             'about',
             'About',
-            'version what’s new whats new shortcuts keyboard activity log '
+            'version update updates check for updates what’s new whats new '
+                'shortcuts keyboard activity log '
                 'problems errors',
             AboutSection(online: accounts, admin: admin),
           ),
