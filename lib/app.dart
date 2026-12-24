@@ -81,6 +81,13 @@ void _closeOpenRoutes() {
 class ClientTrackerApp extends ConsumerWidget {
   const ClientTrackerApp({super.key});
 
+  // Made once. A new one, even with the same looks, redraws everything that
+  // uses it.
+  static final _light = buildAppTheme(Brightness.light);
+  static final _dark = buildAppTheme(Brightness.dark);
+  static final _touch = Expando<ThemeData>();
+  static ThemeData _forTouch(ThemeData t) => _touch[t] ??= touchTargets(t);
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     ref.listen(sessionProvider, (before, after) {
@@ -97,8 +104,8 @@ class ClientTrackerApp extends ConsumerWidget {
       navigatorKey: _rootNavigator,
       title: '${Dt.appName} · ${Dt.companyName}',
       debugShowCheckedModeBanner: false,
-      theme: buildAppTheme(Brightness.light),
-      darkTheme: buildAppTheme(Brightness.dark),
+      theme: _light,
+      darkTheme: _dark,
       themeMode: themeMode,
       // Light ⇄ dark switches at once. The default 200 ms fade rebuilds the
       // whole app with in-between colours on every frame, which made the
@@ -115,7 +122,7 @@ class ClientTrackerApp extends ConsumerWidget {
           child: RolePreviewBanner(child: child!),
         );
         final app = isTouchTablet(context)
-            ? Theme(data: touchTargets(Theme.of(context)), child: notices)
+            ? Theme(data: _forTouch(Theme.of(context)), child: notices)
             : notices;
         if (scale == 1.0) return app;
         final mq = MediaQuery.of(context);
