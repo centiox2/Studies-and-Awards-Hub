@@ -138,15 +138,15 @@ class TodoListNotifier extends Notifier<List<TodoItem>> {
   Future<void> _store() async {
     final owner = _owner;
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(
-      _key(owner),
-      jsonEncode({
-        'items': [for (final t in state) t.toJson()],
-        'dirty': [for (final t in _dirty.values) t.toJson()],
-        'team': _teamName,
-        'team_id': _teamId,
-      }),
-    );
+    final text = jsonEncode({
+      'items': [for (final t in state) t.toJson()],
+      'dirty': [for (final t in _dirty.values) t.toJson()],
+      'team': _teamName,
+      'team_id': _teamId,
+    });
+    // Saving writes all of the settings file: only when there's news.
+    if (prefs.getString(_key(owner)) == text) return;
+    await prefs.setString(_key(owner), text);
   }
 
   /// Reads each item on its own: one that can't be read is skipped, the

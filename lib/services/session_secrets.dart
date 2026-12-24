@@ -76,7 +76,8 @@ class SessionSecrets {
   /// once more and gets a token that never touched plaintext storage.
   static Future<void> removeLegacyProfileTokens(SharedPreferences prefs) async {
     for (final key in legacyProfileKeys) {
-      await prefs.remove(key);
+      // Each removal writes the settings file again (Windows).
+      if (prefs.containsKey(key)) await prefs.remove(key);
     }
   }
 
