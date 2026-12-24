@@ -165,6 +165,9 @@ class _RecordDialogState extends ConsumerState<_RecordDialog> {
           Expanded(
             child: Text(
               data == null || row == null ? 'Record' : _words.name(data, row),
+              // All of it is in its field below.
+              maxLines: 3,
+              overflow: TextOverflow.ellipsis,
             ),
           ),
           if (_among.length > 1)

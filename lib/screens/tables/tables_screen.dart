@@ -1077,11 +1077,10 @@ class _TableViewState extends ConsumerState<_TableView> {
       );
     }
 
-    // Beside the sheet only where there's room for both.
-    final roomy =
-        MediaQuery.sizeOf(context).width >=
-        MediaQuery.textScalerOf(context).scale(900);
-    final top = Padding(
+    final scaler = MediaQuery.textScalerOf(context);
+    // [beside]: the views can be shown there. [tight]: few words on the
+    // tools, so they stay on one line.
+    Widget top({required bool beside, required bool tight}) => Padding(
       padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1098,7 +1097,7 @@ class _TableViewState extends ConsumerState<_TableView> {
                 runSpacing: 6,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  if (roomy)
+                  if (beside)
                     IconButton(
                       key: const ValueKey('grid-side'),
                       tooltip: _side ? 'Close the views' : 'Show the views',
@@ -1120,7 +1119,7 @@ class _TableViewState extends ConsumerState<_TableView> {
                 runSpacing: 6,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  ..._tools(data, words, columns, shown.rows),
+                  ..._tools(data, words, columns, shown.rows, tight: tight),
                   if (_searching || _search.text.isNotEmpty)
                     SizedBox(width: 230, child: _searchBox())
                   else
@@ -1204,11 +1203,12 @@ class _TableViewState extends ConsumerState<_TableView> {
         color: context.clarity.surface,
         child: LayoutBuilder(
           builder: (context, box) {
+            final tight = box.maxWidth < scaler.scale(800);
             // Too low for the tools and a few records: the page scrolls.
-            if (box.maxHeight < MediaQuery.textScalerOf(context).scale(420)) {
+            if (box.maxHeight < scaler.scale(420)) {
               return ListView(
                 children: [
-                  top,
+                  top(beside: false, tight: tight),
                   SizedBox(
                     height: math.max(320, box.maxHeight * .85),
                     child: sheet,
@@ -1216,18 +1216,19 @@ class _TableViewState extends ConsumerState<_TableView> {
                 ],
               );
             }
+            // Beside the sheet only where there's room for both.
+            final beside = box.maxWidth >= scaler.scale(860);
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                top,
+                top(beside: beside, tight: tight),
                 Expanded(
-                  child: roomy && _side
+                  child: beside && _side
                       ? Row(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
                             SizedBox(
-                              width: MediaQuery.textScalerOf(context)
-                                  .scale(236),
+                              width: scaler.scale(236),
                               child: _sideViews(data),
                             ),
                             Expanded(child: sheet),
@@ -1297,6 +1298,10 @@ class _TableViewState extends ConsumerState<_TableView> {
       child: TextButton.icon(
         key: const ValueKey('grid-import-status'),
         onPressed: () => showGridImport(context, widget.table),
+        // In line with the name above it.
+        style: widget.phone
+            ? TextButton.styleFrom(padding: const EdgeInsets.only(right: 8))
+            : null,
         icon: Icon(
           wrong ? Icons.warning_amber_rounded : Icons.sync,
           size: 16,
@@ -1331,6 +1336,7 @@ class _TableViewState extends ConsumerState<_TableView> {
   /// Phones: the table's name, whether it can be changed here, and
   /// refreshing it.
   Widget _title(GridData? data) => Row(
+    crossAxisAlignment: CrossAxisAlignment.start,
     children: [
       if (widget.onBack != null) ...[
         IconButton(
@@ -1342,21 +1348,25 @@ class _TableViewState extends ConsumerState<_TableView> {
         const SizedBox(width: 4),
       ],
       Expanded(
-        child: Wrap(
-          spacing: 10,
-          runSpacing: 4,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            Text(
-              widget.table.name,
-              key: const ValueKey('grid-title'),
-              style: Theme.of(context).textTheme.titleLarge,
-            ),
-            if (data?.fromAirtable ?? widget.table.fromAirtable)
-              _airtablePill(data?.mayEdit ?? widget.table.level >= 2),
-            if (widget.table.practiceOf != null) _practicePill,
-            ?_source(data),
-          ],
+        child: Padding(
+          // Level with the buttons beside it.
+          padding: const EdgeInsets.only(top: 8),
+          child: Wrap(
+            spacing: 10,
+            runSpacing: 4,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text(
+                widget.table.name,
+                key: const ValueKey('grid-title'),
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+              if (data?.fromAirtable ?? widget.table.fromAirtable)
+                _airtablePill(data?.mayEdit ?? widget.table.level >= 2),
+              if (widget.table.practiceOf != null) _practicePill,
+              ?_source(data),
+            ],
+          ),
         ),
       ),
       _refreshButton(data),
@@ -1412,8 +1422,9 @@ class _TableViewState extends ConsumerState<_TableView> {
     GridData data,
     GridWords words,
     List<GridField> columns,
-    List<GridRow> rows,
-  ) {
+    List<GridRow> rows, {
+    bool tight = false,
+  }) {
     final c = context.clarity;
     int known(Iterable<int> ids) =>
         ids.toSet().where(data.fieldById.containsKey).length;
@@ -1533,6 +1544,8 @@ class _TableViewState extends ConsumerState<_TableView> {
           icon: Icons.visibility_off_outlined,
           label: hidden == 0
               ? 'Hide fields'
+              : tight
+              ? '$hidden hidden'
               : hidden == 1
               ? '1 hidden field'
               : '$hidden hidden fields',
@@ -1542,7 +1555,11 @@ class _TableViewState extends ConsumerState<_TableView> {
       tool(
         key: 'grid-filter',
         icon: Icons.filter_list,
-        label: filters == 0 ? 'Filter' : 'Filtered by ${fields(filters)}',
+        label: filters == 0
+            ? 'Filter'
+            : tight
+            ? 'Filter · $filters'
+            : 'Filtered by ${fields(filters)}',
         use: filters == 0 ? null : GridUse.filtered,
         onPressed: () => _filter(data),
       ),
@@ -1550,7 +1567,8 @@ class _TableViewState extends ConsumerState<_TableView> {
         tool(
           key: 'grid-group',
           icon: Icons.splitscreen_outlined,
-          label: group == 0 ? 'Group' : 'Grouped by ${fields(group)}',
+          // Its colour says it's on.
+          label: group == 0 || tight ? 'Group' : 'Grouped by ${fields(group)}',
           use: group == 0 ? null : GridUse.grouped,
           onPressed: () async {
             final next = await showGridGrouping(
@@ -1566,7 +1584,11 @@ class _TableViewState extends ConsumerState<_TableView> {
         tool(
           key: 'grid-sort',
           icon: Icons.swap_vert,
-          label: sorts == 0 ? 'Sort' : 'Sorted by ${fields(sorts)}',
+          label: sorts == 0
+              ? 'Sort'
+              : tight
+              ? 'Sort · $sorts'
+              : 'Sorted by ${fields(sorts)}',
           use: sorts == 0 ? null : GridUse.sorted,
           onPressed: () async {
             final next = await showGridSorting(
@@ -2001,67 +2023,69 @@ class _Card extends StatelessWidget {
       child: ClarityCard(
         onTap: onTap,
         padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
-        child: Row(
-          children: [
-            if (color case final color?) ...[
-              Container(
-                key: ValueKey('grid-color-${row.rec}'),
-                width: 4,
-                height: 36,
-                decoration: BoxDecoration(
-                  color: color,
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-              const SizedBox(width: 10),
-            ],
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    name,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.bodyLarge?.copyWith(
-                      fontWeight: FontWeight.w600,
-                    ),
+        child: IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (color case final color?) ...[
+                Container(
+                  key: ValueKey('grid-color-${row.rec}'),
+                  width: 4,
+                  decoration: BoxDecoration(
+                    color: color,
+                    borderRadius: BorderRadius.circular(2),
                   ),
-                  if (tags.isNotEmpty) ...[
-                    const SizedBox(height: 6),
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 6,
-                      children: [for (final t in tags) GridTag(t)],
-                    ),
-                  ],
-                  for (final f in others)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 5),
-                      child: Text.rich(
-                        TextSpan(
-                          text: '${f.name}  ',
-                          style: TextStyle(color: c.textMuted),
-                          children: [
-                            TextSpan(
-                              text: words
-                                  .text(f, row[f])
-                                  .trim()
-                                  .replaceAll(RegExp(r'\s*\n\s*'), ' · '),
-                              style: TextStyle(color: c.text),
-                            ),
-                          ],
-                        ),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.bodySmall,
+                ),
+                const SizedBox(width: 10),
+              ],
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      name,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodyLarge?.copyWith(
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
-                ],
+                    if (tags.isNotEmpty) ...[
+                      const SizedBox(height: 6),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: [for (final t in tags) GridTag(t)],
+                      ),
+                    ],
+                    for (final f in others)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 5),
+                        child: Text.rich(
+                          TextSpan(
+                            text: '${f.name}  ',
+                            style: TextStyle(color: c.textMuted),
+                            children: [
+                              TextSpan(
+                                text: words
+                                    .text(f, row[f])
+                                    .trim()
+                                    .replaceAll(RegExp(r'\s*\n\s*'), ' · '),
+                                style: TextStyle(color: c.text),
+                              ),
+                            ],
+                          ),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodySmall,
+                        ),
+                      ),
+                  ],
+                ),
               ),
-            ),
-            Icon(Icons.chevron_right, size: 20, color: c.textMuted),
-          ],
+              Icon(Icons.chevron_right, size: 20, color: c.textMuted),
+            ],
+          ),
         ),
       ),
     );

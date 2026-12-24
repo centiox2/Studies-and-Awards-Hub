@@ -7,6 +7,7 @@ import 'package:client_tracker/database/database.dart';
 import 'package:client_tracker/design/airtable_tags.dart';
 import 'package:client_tracker/design/app_theme.dart';
 import 'package:client_tracker/screens/tables/grid_calendar.dart';
+import 'package:client_tracker/screens/tables/grid_cells.dart';
 import 'package:client_tracker/screens/tables/tables_screen.dart';
 import 'package:client_tracker/services/cloud/cloud_api.dart';
 import 'package:client_tracker/services/cloud/supabase_cloud_api.dart';
@@ -1742,6 +1743,41 @@ void main() {
           .setMockMethodCallHandler(SystemChannels.platform, null),
     );
 
+    testWidgets('nothing that matches: the headings and the line to add a '
+        'record stay', (tester) async {
+      await open(tester);
+      await tap(tester, 'grid-search-open');
+      await tester.enterText(
+        find.byKey(const ValueKey('grid-search')),
+        'nobody by this name',
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Nothing matches'), findsOneWidget);
+      expect(find.byKey(const ValueKey('grid-heading-12')), findsOneWidget);
+      expect(find.byKey(const ValueKey('grid-add-end')), findsOneWidget);
+      await tester.tap(find.text('Clear search and filters'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(ValueKey('grid-row-${rec(0)}')), findsOneWidget);
+      debugDefaultTargetPlatformOverride = null;
+    });
+
+    testWidgets('a very wide name leaves room for the others', (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      final cloud = _Cloud()..app = true;
+      cloud.small();
+      (cloud.views.last['config']! as Map)['widths'] = {'11': 900, '12': 60};
+      await pump(tester, cloud, size: const Size(720, 1152));
+      await tap(tester, 'grid-view-menu');
+      await tap(tester, 'grid-view-7');
+      final name = tester.getRect(
+        find.byKey(ValueKey('grid-cell-${rec(0)}-11')),
+      );
+      expect(name.right, lessThan(450));
+      await tap(tester, 'grid-cell-${rec(0)}-12');
+      expect(tester.takeException(), isNull);
+      debugDefaultTargetPlatformOverride = null;
+    });
+
     testWidgets('a table with few columns: at the left, its scrollbar at the '
         'edge of the page, and a line of its own to add a record', (
       tester,
@@ -3165,6 +3201,83 @@ void main() {
     });
   }
 
+  /// A cell with five options, [width] wide and [lines] high.
+  Widget manyTags(double width, int lines) => Container(
+    width: width,
+    height: lines == 1 ? 32 : lines * 18.0 + 18,
+    padding: EdgeInsets.symmetric(horizontal: 8, vertical: lines == 1 ? 0 : 7),
+    decoration: BoxDecoration(border: Border.all(color: Colors.black26)),
+    alignment: lines == 1 ? Alignment.centerLeft : Alignment.topLeft,
+    child: GridCell(
+      field: GridField(
+        id: 1,
+        name: 'Countries',
+        type: GridType.choices,
+        options: {
+          'choices': [
+            _choice('a', 'UK', 'blueLight2'),
+            _choice('b', 'A long option that takes a lot', 'greenLight2'),
+            _choice('c', 'Canada', 'tealLight2'),
+            _choice('d', 'Ireland', 'blueBright'),
+            _choice('e', 'Australia', 'greenLight1'),
+          ],
+        },
+      ),
+      value: const ['a', 'b', 'c', 'd', 'e'],
+      words: const GridWords(),
+      lines: lines,
+    ),
+  );
+
+  Future<void> pumpTags(WidgetTester tester, List<Widget> cells) =>
+      tester.pumpWidget(
+        MaterialApp(
+          debugShowCheckedModeBanner: false,
+          theme: buildAppTheme(Brightness.light),
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: Wrap(spacing: 12, runSpacing: 12, children: cells),
+            ),
+          ),
+        ),
+      );
+
+  testWidgets('options in a cell: as many as fit in whole lines, then how '
+      'many more', (tester) async {
+    for (final width in [60.0, 120.0, 240.0, 420.0, 900.0]) {
+      for (final lines in [1, 2, 4, 6]) {
+        await pumpTags(tester, [manyTags(width, lines)]);
+        final cell = tester.getRect(find.byType(GridCell));
+        final tags = tester.widgetList<GridTag>(find.byType(GridTag)).length;
+        for (var i = 0; i < tags; i++) {
+          final tag = tester.getRect(find.byType(GridTag).at(i));
+          expect(tag.bottom, lessThanOrEqualTo(cell.bottom + .5));
+          expect(tag.right, lessThanOrEqualTo(cell.right + .5));
+        }
+        expect(tags, greaterThan(0));
+        expect(
+          find.text('+${5 - tags}'),
+          tags == 5 ? findsNothing : findsOneWidget,
+          reason: '$width wide, $lines high',
+        );
+        expect(tester.takeException(), isNull);
+      }
+    }
+    await pumpTags(tester, [manyTags(900, 1)]);
+    expect(find.byType(GridTag), findsNWidgets(5));
+  });
+
+  testWidgets('pictures of options in cells', skip: !capture, (tester) async {
+    await pumpTags(tester, [
+      for (final lines in [1, 2, 4, 6])
+        for (final width in [60.0, 120.0, 240.0, 420.0]) manyTags(width, lines),
+    ]);
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('../tool/shots/review/desktop-small-tags.png'),
+    );
+  });
+
   // UI_REVIEW_CAPTURE=1: pictures of the page.
   for (final (mode, size, text, ratio, brightness) in [
     ('desktop', const Size(1440, 900), 1.0, 1.0, Brightness.light),
@@ -3293,6 +3406,18 @@ void main() {
       await expectLater(
         find.byType(MaterialApp),
         matchesGoldenFile('../tool/shots/review/$mode-small-table.png'),
+      );
+      if (size.width >= 600) {
+        await tap(tester, 'grid-search-open');
+      }
+      await tester.enterText(
+        find.byKey(const ValueKey('grid-search')),
+        'nobody by this name',
+      );
+      await tester.pumpAndSettle();
+      await expectLater(
+        find.byType(MaterialApp),
+        matchesGoldenFile('../tool/shots/review/$mode-small-none.png'),
       );
       debugDefaultTargetPlatformOverride = null;
     });

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../../design/airtable_tags.dart';
@@ -29,11 +31,21 @@ class GridTag extends StatelessWidget {
   final GridChoice choice;
   final bool wrap;
 
+  static const textStyle = TextStyle(
+    fontFamily: Dt.font,
+    fontSize: 13,
+    fontWeight: FontWeight.w400,
+    height: 1.35,
+  );
+
+  /// The room at its left and right, together.
+  static const sides = 18.0;
+
   @override
   Widget build(BuildContext context) {
     final (fill, text) = AirtableTags.exact(choice.color);
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 2),
+      padding: const EdgeInsets.symmetric(horizontal: sides / 2, vertical: 2),
       decoration: BoxDecoration(
         color: fill,
         borderRadius: BorderRadius.circular(wrap ? 11 : 99),
@@ -42,13 +54,7 @@ class GridTag extends StatelessWidget {
         choice.name.trim(),
         maxLines: wrap ? null : 1,
         overflow: wrap ? null : TextOverflow.ellipsis,
-        style: TextStyle(
-          color: text,
-          fontFamily: Dt.font,
-          fontSize: 13,
-          fontWeight: FontWeight.w400,
-          height: 1.35,
-        ),
+        style: textStyle.copyWith(color: text),
       ),
     );
   }
@@ -62,6 +68,13 @@ class GridLinkChip extends StatelessWidget {
   final VoidCallback? onOpen;
   final VoidCallback? onRemove;
 
+  static TextStyle textStyle(BuildContext context) =>
+      Theme.of(context).textTheme.bodySmall!
+          .copyWith(color: context.clarity.text, fontSize: 13, height: 1.35);
+
+  /// The room at its left and right, together.
+  static const sides = 14.0;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -71,17 +84,13 @@ class GridLinkChip extends StatelessWidget {
       name,
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
-      style: theme.textTheme.bodySmall?.copyWith(
-        color: c.text,
-        fontSize: 13,
-        height: 1.35,
-      ),
+      style: textStyle(context),
     );
     final colour = dark ? const Color(0xFF2A3342) : const Color(0xFFE8EEF9);
     const shape = BorderRadius.all(Radius.circular(6));
     if (onOpen == null && onRemove == null) {
       return Container(
-        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+        padding: const EdgeInsets.symmetric(horizontal: sides / 2, vertical: 2),
         decoration: BoxDecoration(color: colour, borderRadius: shape),
         child: text,
       );
@@ -183,6 +192,102 @@ double gridColumnWidth(GridField f, {bool name = false}) {
   };
 }
 
+/// Options or links in a cell: as many as there's room for in whole lines,
+/// then how many more there are.
+class _Chips extends StatelessWidget {
+  const _Chips({
+    required this.names,
+    required this.style,
+    required this.sides,
+    required this.lines,
+    required this.chip,
+  });
+
+  final List<String> names;
+  final TextStyle style;
+
+  /// What a chip is wider than its words.
+  final double sides;
+  final int lines;
+  final Widget Function(int i) chip;
+
+  static const _gap = 4.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final base = DefaultTextStyle.of(context).style;
+    final more = Theme.of(context).textTheme.labelSmall!
+        .copyWith(color: context.clarity.textMuted);
+    final scaler = MediaQuery.textScalerOf(context);
+    Size measure(String text, TextStyle style) {
+      final painter = TextPainter(
+        text: TextSpan(text: text, style: base.merge(style)),
+        textDirection: Directionality.of(context),
+        textScaler: scaler,
+        maxLines: 1,
+      )..layout();
+      final size = painter.size;
+      painter.dispose();
+      return size;
+    }
+
+    return LayoutBuilder(
+      builder: (context, box) {
+        final room = box.maxWidth;
+        final high = measure('A', style).height + 4;
+        final rows = lines == 1 || !box.maxHeight.isFinite
+            ? lines
+            : math.max(1, ((box.maxHeight + _gap) / (high + _gap)).floor());
+        // No more of them are measured than could ever fit.
+        final wide = [
+          for (final n in names.take((room / (sides + _gap)).ceil() * rows))
+            math.min(room, measure(n, style).width.ceilToDouble() + sides + 1),
+        ];
+        double moreWidth(int left) =>
+            left == 0 ? 0 : measure('+$left', more).width.ceilToDouble() + 1;
+        bool fits(int count) {
+          var x = 0.0, y = 1;
+          for (final w in [
+            ...wide.take(count),
+            if (count < names.length) moreWidth(names.length - count),
+          ]) {
+            if (x > 0 && x + _gap + w > room) {
+              x = 0;
+              y++;
+            }
+            x += (x > 0 ? _gap : 0) + w;
+          }
+          return y <= rows;
+        }
+
+        var shown = wide.length;
+        while (shown > 1 && !fits(shown)) {
+          shown--;
+        }
+        final left = names.length - shown;
+        // Not even one and the number: that one gives way.
+        final most = left == 0 || fits(shown)
+            ? room
+            : math.max(0.0, room - moreWidth(left) - _gap);
+        return Wrap(
+          spacing: _gap,
+          runSpacing: _gap,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          clipBehavior: Clip.hardEdge,
+          children: [
+            for (var i = 0; i < shown; i++)
+              ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: most),
+                child: chip(i),
+              ),
+            if (left > 0) Text('+$left', maxLines: 1, style: more),
+          ],
+        );
+      },
+    );
+  }
+}
+
 /// A cell in the grid, [lines] high.
 class GridCell extends StatelessWidget {
   const GridCell({
@@ -212,29 +317,12 @@ class GridCell extends StatelessWidget {
     if (field.type.isChoice) {
       final tags = GridWords.choicesOf(field, v);
       if (tags.length == 1) return GridTag(tags.single);
-      if (lines > 1) {
-        return Wrap(
-          spacing: 4,
-          runSpacing: 4,
-          clipBehavior: Clip.hardEdge,
-          children: [for (final t in tags) GridTag(t)],
-        );
-      }
-      return Row(
-        children: [
-          for (final t in tags.take(2))
-            Flexible(
-              child: Padding(
-                padding: const EdgeInsets.only(right: 4),
-                child: GridTag(t),
-              ),
-            ),
-          if (tags.length > 2)
-            Text(
-              '+${tags.length - 2}',
-              style: theme.textTheme.labelSmall?.copyWith(color: c.textMuted),
-            ),
-        ],
+      return _Chips(
+        names: [for (final t in tags) t.name.trim()],
+        style: GridTag.textStyle,
+        sides: GridTag.sides,
+        lines: lines,
+        chip: (i) => GridTag(tags[i]),
       );
     }
     if (field.type == GridType.checkbox) {
@@ -249,37 +337,27 @@ class GridCell extends StatelessWidget {
     }
     if (words.linked(field, v) case final linked?) {
       if (linked.isEmpty) return const SizedBox.shrink();
-      if (lines > 1) {
-        return Wrap(
-          spacing: 4,
-          runSpacing: 4,
-          clipBehavior: Clip.hardEdge,
-          children: [for (final r in linked) GridLinkChip(r.name)],
-        );
-      }
-      return Row(
-        children: [
-          for (final r in linked.take(2))
-            Flexible(
-              child: Padding(
-                padding: const EdgeInsets.only(right: 4),
-                child: GridLinkChip(r.name),
-              ),
-            ),
-          if (linked.length > 2)
-            Text(
-              '+${linked.length - 2}',
-              style: theme.textTheme.labelSmall?.copyWith(color: c.textMuted),
-            ),
-        ],
+      return _Chips(
+        names: [for (final r in linked) r.name],
+        style: GridLinkChip.textStyle(context),
+        sides: GridLinkChip.sides,
+        lines: lines,
+        chip: (i) => GridLinkChip(linked[i].name),
       );
     }
     var text = words.text(field, v).trim();
     if (lines == 1) text = text.replaceAll(RegExp(r'\s*\n\s*'), ' ');
     if (field.type == GridType.files) {
       return Row(
+        // Beside the first name.
+        crossAxisAlignment: lines > 1
+            ? CrossAxisAlignment.start
+            : CrossAxisAlignment.center,
         children: [
-          Icon(Icons.attach_file, size: 14, color: c.textMuted),
+          Padding(
+            padding: EdgeInsets.only(top: lines > 1 ? 2 : 0),
+            child: Icon(Icons.attach_file, size: 14, color: c.textMuted),
+          ),
           const SizedBox(width: 4),
           Expanded(
             child: Text(
