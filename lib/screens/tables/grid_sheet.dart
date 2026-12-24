@@ -1,7 +1,7 @@
 import 'dart:math' as math;
 import 'dart:ui' show PointerDeviceKind;
 
-import 'package:flutter/foundation.dart' show listEquals;
+import 'package:flutter/foundation.dart' show listEquals, setEquals;
 import 'package:flutter/gestures.dart' show kPrimaryButton;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -210,6 +210,55 @@ class _GridSheetState extends State<GridSheet> {
   double Function(Object item) _heightOf = (_) => 0;
   Map<int, double> _widths = const {};
   double _pinnedWidth = 0;
+
+  /// What [_items], [_rowsNow], [_rowAt] and [_numberOf] were made of: they
+  /// are made again only when that changes, not with every cell picked.
+  (List<GridRow>, List<GridGroup>?, bool)? _itemsOf;
+  Set<String> _foldedThen = const {};
+
+  /// Records are numbered as they're shown, past the headings.
+  Map<GridRow, int> _numberOf = const {};
+
+  void _layOut() {
+    final of = (widget.rows, widget.groups, widget.onAdd != null);
+    if (_itemsOf == of && setEquals(_foldedThen, _folded)) return;
+    _itemsOf = of;
+    _foldedThen = {..._folded};
+    // Group headings and records, one list.
+    _items = <Object>[
+      if (widget.rows.isEmpty) ...[
+        if (widget.onAdd != null) const _Add(null),
+      ] else if (widget.groups case final groups?)
+        for (final (i, g) in groups.indexed) ...[
+          if (i > 0) const _Gap(),
+          g,
+          if (!_folded.contains(g.key)) ...[
+            ...g.rows,
+            if (widget.onAdd != null) _Add(g),
+          ],
+        ]
+      else ...[...widget.rows, if (widget.onAdd != null) const _Add(null)],
+    ];
+    _rowsNow = [
+      for (final x in _items)
+        if (x is GridRow) x,
+    ];
+    _rowAt = {for (final (i, r) in _rowsNow.indexed) r.rec: i};
+    _numberOf = {for (final (i, r) in widget.rows.indexed) r: i + 1};
+  }
+
+  /// The summaries of [_sumsOf]'s records, as they were last worked out.
+  final _sums = <(GridSum, GridField, List<GridRow>), String>{};
+  (List<GridRow>, GridWords)? _sumsOf;
+
+  String _sum(GridSum sum, GridField f, List<GridRow> rows) {
+    final of = (widget.rows, widget.words);
+    if (_sumsOf != of) {
+      _sumsOf = of;
+      _sums.clear();
+    }
+    return _sums[(sum, f, rows)] ??= gridSummary(sum, f, rows, widget.words);
+  }
 
   @override
   void initState() {
@@ -547,10 +596,12 @@ class _GridSheetState extends State<GridSheet> {
   // ---- Ticked records ------------------------------------------------------------
 
   /// The ticked records that show, in their order.
-  List<GridRow> get _tickedNow => [
-    for (final r in widget.rows)
-      if (_ticked.contains(r.rec)) r,
-  ];
+  List<GridRow> get _tickedNow => _ticked.isEmpty
+      ? const []
+      : [
+          for (final r in widget.rows)
+            if (_ticked.contains(r.rec)) r,
+        ];
 
   void _tick(GridRow r) {
     final last = _rowAt[_lastTicked], here = _rowAt[r.rec];
@@ -1464,42 +1515,23 @@ class _GridSheetState extends State<GridSheet> {
     );
     final down = BoxDecoration(border: Border(right: line));
 
-    // Group headings and records, one list.
-    final items = <Object>[
-      if (widget.rows.isEmpty) ...[
-        if (widget.onAdd != null) const _Add(null),
-      ] else if (widget.groups case final groups?)
-        for (final (i, g) in groups.indexed) ...[
-          if (i > 0) const _Gap(),
-          g,
-          if (!_folded.contains(g.key)) ...[
-            ...g.rows,
-            if (widget.onAdd != null) _Add(g),
-          ],
-        ]
-      else ...[...widget.rows, if (widget.onAdd != null) const _Add(null)],
-    ];
     double heightOf(Object item) => switch (item) {
       GridGroup() => groupHeight,
       _Gap() => gap,
       _Add() => addHeight,
       _ => rowHeight,
     };
-    _items = items;
     _heightOf = heightOf;
     _widths = widths;
     _pinnedWidth = pinnedWidth;
     _numbers = numbers;
     final before = _pickedNow(_range), was = _range;
-    _rowsNow = [
-      for (final x in items)
-        if (x is GridRow) x,
-    ];
-    _rowAt = {for (final (i, r) in _rowsNow.indexed) r.rec: i};
-    // Records are numbered as they're shown, past the headings.
-    final numberOf = <GridRow, int>{
-      for (final (i, r) in widget.rows.indexed) r: i + 1,
-    };
+    _layOut();
+    final items = _items;
+    // All as tall: where each one is needn't be added up.
+    final even =
+        widget.groups == null &&
+        (widget.onAdd == null || addHeight == rowHeight);
     final columnOf = {for (final (i, f) in widget.columns.indexed) f.id: i};
     if (_at case (final rec, _)?) {
       if (_rowAt.containsKey(rec)) {
@@ -1961,7 +1993,7 @@ class _GridSheetState extends State<GridSheet> {
                                           label: 'Tick record',
                                         )
                                       : Text(
-                                          '${numberOf[r]}',
+                                          '${_numberOf[r]}',
                                           maxLines: 1,
                                           style: Dt.tab(small)
                                               .copyWith(color: c.textMuted),
@@ -2058,7 +2090,7 @@ class _GridSheetState extends State<GridSheet> {
           _ => null,
         };
     Widget sumText(GridSum sum, GridField f, List<GridRow> rows) {
-      final value = gridSummary(sum, f, rows, widget.words);
+      final value = _sum(sum, f, rows);
       final style = Dt.tab(small).copyWith(fontSize: 12);
       TextSpan text(bool named) => TextSpan(
         text: named ? '${sum.label}  ' : '',
@@ -2102,8 +2134,7 @@ class _GridSheetState extends State<GridSheet> {
           key: ValueKey('grid-sum-${f.id}'),
           tooltip: sum == null
               ? 'Summary of ${f.name}'
-              : '${sum.label}: '
-                    '${gridSummary(sum, f, widget.rows, widget.words)}',
+              : '${sum.label}: ${_sum(sum, f, widget.rows)}',
           position: PopupMenuPosition.over,
           enabled: widget.onSummary != null,
           // A null answer is the menu being closed: "None" runs by itself.
@@ -2335,10 +2366,12 @@ class _GridSheetState extends State<GridSheet> {
                                         controller: _down,
                                         physics:
                                             const AlwaysScrollableScrollPhysics(),
-                                        itemExtentBuilder: (i, _) =>
-                                            i >= items.length
+                                        itemExtent: even ? rowHeight : null,
+                                        itemExtentBuilder: even
                                             ? null
-                                            : heightOf(items[i]),
+                                            : (i, _) => i >= items.length
+                                                  ? null
+                                                  : heightOf(items[i]),
                                         // Clear of the sideways scrollbar.
                                         padding: EdgeInsets.only(
                                           bottom: widget.onSummary == null
