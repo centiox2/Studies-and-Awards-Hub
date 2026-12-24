@@ -275,7 +275,12 @@ class GridData {
     required this.fields,
     required this.views,
     required this.rows,
+    this.head = '',
   });
+
+  /// Everything but the records, as it was sent: tells whether a refresh
+  /// brought anything new.
+  final String head;
 
   /// What the online database is told, to send only what's newer.
   final int version;
@@ -307,6 +312,7 @@ class GridData {
     fields: fields,
     views: views,
     rows: rows,
+    head: head,
   );
 
   /// With [row] as the online database just gave it (or without it).
@@ -361,6 +367,24 @@ class GridData {
         rows = _inOrder(byRec.values);
       }
     }
+    final head = jsonEncode([
+      for (final k in const ['stamp', 'level', 'source', 'fields', 'views'])
+        j[k],
+    ]);
+    if (old != null && old.head == head) {
+      // Nothing new: the same one, so nothing is worked out again.
+      if (identical(rows, old.rows) && version == old.version) return old;
+      return GridData(
+        version: version,
+        stamp: old.stamp,
+        level: old.level,
+        fromAirtable: old.fromAirtable,
+        fields: old.fields,
+        views: old.views,
+        rows: rows,
+        head: head,
+      );
+    }
     return GridData(
       version: version,
       stamp: '${j['stamp'] ?? ''}',
@@ -372,6 +396,7 @@ class GridData {
       ],
       views: [for (final v in list('views')) GridSavedView.fromJson(v)],
       rows: rows,
+      head: head,
     );
   }
 }
@@ -760,7 +785,13 @@ class GridTablesNotifier extends AsyncNotifier<List<GridTable>> {
     if (me == null) return;
     try {
       final list = await _fetch(me);
-      if (ref.mounted && _me == me) state = AsyncData(list);
+      if (!ref.mounted || _me != me) return;
+      // The same list, as most times: what shows it stays as it is.
+      if (state case AsyncData(:final value, isLoading: false)
+          when _encoded(value) == _encoded(list)) {
+        return;
+      }
+      state = AsyncData(list);
     } catch (_) {
       // Offline, or a server without tables yet.
     }
@@ -779,11 +810,12 @@ class GridTablesNotifier extends AsyncNotifier<List<GridTable>> {
     }
   }
 
+  static String _encoded(List<GridTable> list) =>
+      jsonEncode([for (final t in list) t.toJson()]);
+
   void _writeCache(int me, List<GridTable> list) {
     try {
-      ref
-          .read(uiPrefProvider)
-          .set(_cacheKey(me), jsonEncode([for (final t in list) t.toJson()]));
+      ref.read(uiPrefProvider).set(_cacheKey(me), _encoded(list));
     } catch (_) {
       // Kept in memory only.
     }
@@ -844,7 +876,10 @@ class GridDataNotifier extends AsyncNotifier<GridData> {
     return _laidOver(read);
   }
 
-  GridData _laidOver(GridData base) => gridWithEdits(base, [
+  /// What was last laid over: what shows is made of it.
+  GridData? _laid;
+
+  GridData _laidOver(GridData base) => gridWithEdits(_laid = base, [
     for (final q in ref.read(editQueueProvider)) ?GridEdit.of(q, table),
     ..._sending,
   ]);
@@ -909,6 +944,10 @@ class GridDataNotifier extends AsyncNotifier<GridData> {
       if (!ref.mounted || ref.read(currentUserProvider)?.id != me) return;
       // On top of what's here now: a change may have been saved meanwhile.
       final next = _base = GridData.fromJson(j, _base);
+      // Nothing new, as most times: what shows stays as it is.
+      if (identical(next, _laid) && !state.hasError && !state.isLoading) {
+        return;
+      }
       state = AsyncData(_laidOver(next));
     } catch (e, s) {
       if (ref.mounted && e is CloudException && e.code == 'unknown_table') {
