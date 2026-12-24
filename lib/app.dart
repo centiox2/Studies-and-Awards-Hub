@@ -489,8 +489,13 @@ class _HomeShellState extends ConsumerState<HomeShell> {
       showNewWeekDialog(context, ref);
       return KeyEventResult.handled;
     }
+    // On another page the newest recent change there (a payment just deleted,
+    // say) comes before a count typed earlier on the tracker.
     if (event.logicalKey == LogicalKeyboardKey.keyZ &&
-        allowed.contains(AppTab.week)) {
+        !HardwareKeyboard.instance.isShiftPressed &&
+        allowed.contains(AppTab.week) &&
+        (_activeTab == AppTab.week ||
+            ref.read(changeHistoryProvider.notifier).latest == null)) {
       final undone = ref.read(appActionsProvider).undoLastEdit();
       if (undone != null && mounted) {
         ScaffoldMessenger.of(context).showSnackBar(

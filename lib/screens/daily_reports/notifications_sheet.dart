@@ -234,6 +234,11 @@ class _NotificationsState extends ConsumerState<_Notifications> {
   Future<void> _markRead([List<int>? ids]) async {
     final items = _items;
     if (items == null) return;
+    // The ones this changes, to put back (and only those) if it fails.
+    final before = {
+      for (final n in items)
+        if (!n.read && (ids == null || ids.contains(n.id))) n.id: n,
+    };
     setState(() {
       _items = [
         for (final n in items)
@@ -245,7 +250,9 @@ class _NotificationsState extends ConsumerState<_Notifications> {
       if (mounted) ref.read(reportBadgeProvider.notifier).refresh();
     } catch (e) {
       if (mounted) {
-        setState(() => _items = items);
+        setState(
+          () => _items = [for (final n in _items ?? items) before[n.id] ?? n],
+        );
         reportSnack(ScaffoldMessenger.of(context), describeReportError(e));
       }
     }

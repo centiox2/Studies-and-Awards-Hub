@@ -118,6 +118,8 @@ class CurrentUserNotifier extends Notifier<AppUser?> {
   /// already done).
   void signedIn(AppUser user) {
     _dropPreview();
+    // Ctrl+Z never takes back the last person's counts.
+    ref.invalidate(undoProvider);
     ref
         .read(navTabProvider.notifier)
         .set(
@@ -146,6 +148,7 @@ class CurrentUserNotifier extends Notifier<AppUser?> {
 
   void signedOut() {
     _dropPreview();
+    ref.invalidate(undoProvider);
     ref.read(navTabProvider.notifier).set(AppTab.reports);
     state = null;
   }

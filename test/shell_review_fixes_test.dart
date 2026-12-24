@@ -216,6 +216,15 @@ void main() {
       // Then the Existing typed before it.
       expect(actions.undoLastEdit()?.isNew, isFalse);
       expect(actions.undoLastEdit(), isNull);
+      // Signed out: the next person can't take back what this one typed.
+      actions.saveCount(
+        dayId: day,
+        staffId: staff,
+        newClients: 9,
+        existingClients: 0,
+      );
+      container.read(currentUserProvider.notifier).signedOut();
+      expect(actions.undoLastEdit(), isNull);
     });
 
     test('with no week picked, this week opens, not one made ahead', () {

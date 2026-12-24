@@ -817,10 +817,14 @@ class ReportNotificationsLoader {
   ReportNotificationsLoader(this._ref);
   final Ref _ref;
   Future<List<ReportNotification>>? _loading;
+  int? _user;
 
   Future<List<ReportNotification>> load() {
     final now = _loading;
-    if (now != null) return now;
+    final me = _ref.read(currentUserProvider)?.id;
+    // (Never the last person's, still on its way as someone else signs in.)
+    if (now != null && _user == me) return now;
+    _user = me;
     final next = _ref.read(dailyReportsProvider).notifications();
     _loading = next;
     next.then((_) {}, onError: (_) {}).whenComplete(() {
@@ -1326,6 +1330,8 @@ class ReportChoicesNotifier extends Notifier<ReportChoices> {
       final raw = (await SharedPreferences.getInstance()).getString(_key(me));
       if (raw == null) return;
       final j = (jsonDecode(raw) as Map).cast<String, Object?>();
+      // Someone else signed in meanwhile: these aren't theirs.
+      if (!ref.mounted || ref.read(currentUserProvider)?.id != me) return;
       state = (
         mode: j['mode'] as String? ?? 'done',
         urgency: TaskUrgency.fromCode(j['urgency'] as String?),
@@ -1336,13 +1342,14 @@ class ReportChoicesNotifier extends Notifier<ReportChoices> {
   }
 
   Future<void> remember({String? mode, TaskUrgency? urgency}) async {
-    state = (mode: mode ?? state.mode, urgency: urgency ?? state.urgency);
+    final now = (mode: mode ?? state.mode, urgency: urgency ?? state.urgency);
+    state = now;
     final me = ref.read(currentUserProvider)?.id;
     if (me == null) return;
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(
       _key(me),
-      jsonEncode({'mode': state.mode, 'urgency': state.urgency.code}),
+      jsonEncode({'mode': now.mode, 'urgency': now.urgency.code}),
     );
   }
 }
