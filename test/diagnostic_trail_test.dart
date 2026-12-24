@@ -72,6 +72,9 @@ void main() {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
+                const Offstage(
+                  child: SizedBox(key: ValueKey('hidden-thing'), height: 40),
+                ),
                 Builder(
                   builder: (context) => FilledButton(
                     key: const ValueKey('open-thing'),
@@ -96,6 +99,13 @@ void main() {
         ),
       ),
     );
+    // Pages kept hidden behind this one are passed over.
+    expect(
+      DiagnosticTrail.keyAt(
+        tester.getCenter(find.byKey(const ValueKey('open-thing'))),
+      ),
+      'open-thing',
+    );
     // A name in a key isn't kept: the safe key around it is.
     expect(
       DiagnosticTrail.keyAt(
@@ -115,7 +125,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(latest(DiagnosticEvent.routeClosed).first.detail, 'DialogRoute');
     // Let the log's write timer run.
-    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 4));
   });
 
   test('a fault someone is shown is reported with what led to it; a '

@@ -416,7 +416,7 @@ class GridCell extends StatelessWidget {
       );
     }
     var text = words.text(field, v).trim();
-    if (lines == 1) text = text.replaceAll(RegExp(r'\s*\n\s*'), ' ');
+    if (lines == 1) text = GridWords.oneLine(text);
     if (field.type == GridType.files) {
       return Row(
         // Beside the first name.

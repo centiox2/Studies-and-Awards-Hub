@@ -80,6 +80,8 @@ abstract final class DiagnosticTrail {
     String? found;
     var foundDepth = -1;
     void visit(Element e, int depth) {
+      // A page kept behind this one: nothing on it can be pressed.
+      if (e.widget case Offstage(offstage: true)) return;
       final key = e.widget.key;
       if (key is ValueKey<String> &&
           depth > foundDepth &&

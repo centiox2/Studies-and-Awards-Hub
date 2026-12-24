@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../state/app_state.dart';
+import 'app_diagnostic_log.dart';
 import 'desktop_alerts.dart';
 
 /// Settings › Notifications (Windows): closing the window leaves S&A Hub
@@ -77,6 +78,7 @@ class DesktopShell {
   /// Really closes the app, as Quit in the tray's menu does.
   static Future<void> quit() async {
     if (!enabled) return;
+    await AppDiagnosticLog.flush();
     await channel.invokeMethod<void>('quit');
   }
 

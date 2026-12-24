@@ -106,3 +106,71 @@ ReportsStart bigReportsStart() {
     submissions: base.submissions,
   );
 }
+
+/// A big table (T1 of the Tables tab): 800 records with 32 columns of all
+/// kinds, as `grid_list` and `grid_read` answer. Asked again, there is
+/// nothing new.
+Future<Object?> bigTableCalls(String name, [Map<String, Object?>? p]) async {
+  const kinds = [
+    'text',
+    'choice',
+    'date',
+    'number',
+    'text',
+    'checkbox',
+    'choices',
+    'long_text',
+  ];
+  const colours = ['tealBright', 'greenLight1', 'blueBright', 'redLight2'];
+  final fields = [
+    for (var i = 0; i < 32; i++)
+      <String, Object?>{
+        'id': 11 + i,
+        'name': i == 0 ? 'Record name' : 'Column $i',
+        'type': kinds[i % kinds.length],
+        'options': {
+          if (kinds[i % kinds.length].startsWith('choice'))
+            'choices': [
+              for (final (n, c) in colours.indexed)
+                {'id': 's$n', 'name': 'Option number $n', 'color': c},
+            ],
+        },
+      },
+  ];
+  Object? value(int r, int i) => switch (kinds[i % kinds.length]) {
+    'choice' => 's${r % 4}',
+    'choices' => ['s${r % 4}', 's${(r + 1) % 4}'],
+    'date' => '2026-${'${r % 12 + 1}'.padLeft(2, '0')}-15',
+    'number' => 50000 + r * 125.5,
+    'checkbox' => r % 3 == 0 ? true : null,
+    'long_text' => 'Chase the college about $r.\nSend the transcripts.',
+    _ => 'Pretend words $r of column $i',
+  };
+  final again = p?['p_since'] != null;
+  return switch (name) {
+    'grid_list' => [
+      {'id': 1, 'name': 'Big table', 'source': 'app', 'level': 3},
+    ],
+    'grid_read' => {
+      'version': 5,
+      'stamp': '1:3',
+      'level': 3,
+      'full': !again,
+      'source': 'app',
+      'fields': fields,
+      'views': <Object?>[],
+      'rows': [
+        if (!again)
+          for (var r = 0; r < 800; r++)
+            {
+              'rec': 'rec${'$r'.padLeft(14, '0')}',
+              'v': 5,
+              'pos': r,
+              'cells': {for (var i = 0; i < 32; i++) '${11 + i}': ?value(r, i)},
+            },
+      ],
+      'gone': <Object?>[],
+    },
+    _ => throw UnsupportedError(name),
+  };
+}

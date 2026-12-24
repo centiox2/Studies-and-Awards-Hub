@@ -52,6 +52,10 @@ abstract final class AppInfo {
       'Click a cell with options or linked records and an arrow shows that a list opens from it.',
       'More keys in tables: Home, End, Page Up and Down, Ctrl+A, Ctrl+X, Ctrl+D to fill down, Shift+Space to tick and Shift+Enter to add. They are listed in the ⋯ menu, under Keyboard shortcuts.',
       'Letters typed on a picked cell no longer open a to-do or the search, and Ctrl+Z in a table no longer undoes something on another page.',
+      'Big tables scroll and search more smoothly, and the app does less work in the background.',
+      'Changes made while offline always go out under the name of whoever made them, once, and wait when the server is busy.',
+      'Tasks: quick changes one after another are all kept, an unsent reply or return note is still there when you open the task again, and files keep uploading after you close it.',
+      'Many smaller fixes: receipts print with the paper and payer you chose, a new staff photo shows on every device, and saving a to-do or the Business settings keeps what someone else changed.',
     ]),
     Release('3.31.1', 'December 2026', [
       'Tables with few columns start at the left, with the scrollbar at the edge of the page and an Add record line of normal height.',

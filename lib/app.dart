@@ -81,6 +81,13 @@ void _closeOpenRoutes() {
 class ClientTrackerApp extends ConsumerWidget {
   const ClientTrackerApp({super.key});
 
+  // Made once. A new one, even with the same looks, redraws everything that
+  // uses it.
+  static final _light = buildAppTheme(Brightness.light);
+  static final _dark = buildAppTheme(Brightness.dark);
+  static final _touch = Expando<ThemeData>();
+  static ThemeData _forTouch(ThemeData t) => _touch[t] ??= touchTargets(t);
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     ref.listen(sessionProvider, (before, after) {
@@ -97,8 +104,8 @@ class ClientTrackerApp extends ConsumerWidget {
       navigatorKey: _rootNavigator,
       title: '${Dt.appName} · ${Dt.companyName}',
       debugShowCheckedModeBanner: false,
-      theme: buildAppTheme(Brightness.light),
-      darkTheme: buildAppTheme(Brightness.dark),
+      theme: _light,
+      darkTheme: _dark,
       themeMode: themeMode,
       // Light ⇄ dark switches at once. The default 200 ms fade rebuilds the
       // whole app with in-between colours on every frame, which made the
@@ -115,7 +122,7 @@ class ClientTrackerApp extends ConsumerWidget {
           child: RolePreviewBanner(child: child!),
         );
         final app = isTouchTablet(context)
-            ? Theme(data: touchTargets(Theme.of(context)), child: notices)
+            ? Theme(data: _forTouch(Theme.of(context)), child: notices)
             : notices;
         if (scale == 1.0) return app;
         final mq = MediaQuery.of(context);
@@ -132,10 +139,48 @@ class ClientTrackerApp extends ConsumerWidget {
       home: switch (ref.watch(sessionProvider)) {
         null when ref.watch(accountsEnabledProvider) => const LoginScreen(),
         null => const ProfilePickerScreen(),
-        final role => HomeShell(
-          key: ValueKey((role, ref.watch(currentUserProvider)?.id)),
+        final role => _WindowMedia.around(
+          HomeShell(key: ValueKey((role, ref.watch(currentUserProvider)?.id))),
         ),
       },
+    );
+  }
+}
+
+/// The screen as it is outside the shell (the shell's own bars take the
+/// keyboard and the edges off), for [_PageMedia]. By itself, so a keyboard
+/// sliding in, which changes it with every frame, doesn't build the whole
+/// shell each time.
+class _WindowMedia extends InheritedWidget {
+  const _WindowMedia({required this.data, required super.child});
+  final MediaQueryData data;
+
+  static Widget around(Widget child) => Builder(
+    builder: (context) =>
+        _WindowMedia(data: MediaQuery.of(context), child: child),
+  );
+
+  @override
+  bool updateShouldNotify(_WindowMedia old) => data != old.data;
+}
+
+/// The page's room: the window without the [paneWidth] beside it.
+class _PageMedia extends StatelessWidget {
+  const _PageMedia({required this.paneWidth, required this.child});
+  final double paneWidth;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final mq = context.dependOnInheritedWidgetOfExactType<_WindowMedia>()!.data;
+    return MediaQuery(
+      data: mq.copyWith(
+        size: Size(
+          (mq.size.width - paneWidth).clamp(0, mq.size.width),
+          mq.size.height,
+        ),
+      ),
+      child: child,
     );
   }
 }
@@ -917,21 +962,12 @@ class _HomeShellState extends ConsumerState<HomeShell> {
         builder: _withHeader,
       ),
     );
-    final mq = MediaQuery.of(context);
     // Always the same widgets (only their values change), so the pages
     // keep their state when a pane opens.
     final content = Padding(
       padding: EdgeInsets.only(right: paneWidth),
       // The page lays itself out for the room it has left.
-      child: MediaQuery(
-        data: mq.copyWith(
-          size: Size(
-            (mq.size.width - paneWidth).clamp(0, mq.size.width),
-            mq.size.height,
-          ),
-        ),
-        child: focused,
-      ),
+      child: _PageMedia(paneWidth: paneWidth, child: focused),
     );
 
     if (!desktop) {

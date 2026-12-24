@@ -19,11 +19,22 @@ Future<void> main() => integrationDriver(
     final widgets = <String, (double, int)>{};
     final byAction = <String, Map<String, double>>{};
     for (final entry in data.entries) {
+      final value = (entry.value as Map).cast<String, dynamic>();
+      // Only its frames were timed, not each widget.
+      final framesOnly = value.containsKey('frame_build_times');
       final timeline = driver.Timeline.fromJson(
-        (entry.value as Map).cast<String, dynamic>(),
+        framesOnly ? const {'traceEvents': <Object?>[]} : value,
       );
-      final summary = driver.TimelineSummary.summarize(timeline);
-      final j = summary.summaryJson;
+      final Map<String, dynamic> j;
+      try {
+        j = framesOnly
+            ? value
+            : driver.TimelineSummary.summarize(timeline).summaryJson;
+      } on StateError {
+        // Too short for a frame to be drawn: the other actions still count.
+        lines.add('| ${entry.key} | 0 | | | | | |');
+        continue;
+      }
       double ms(String key) => ((j[key] as num?) ?? 0).toDouble();
       final janky =
           ms('missed_frame_build_budget_count') +

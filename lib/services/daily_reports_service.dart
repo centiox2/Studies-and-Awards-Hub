@@ -743,7 +743,9 @@ class ReportStartNotifier extends Notifier<ReportsStart?> {
       state = start;
       ref.read(reportBadgeProvider.notifier).set(start.badge);
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(_key(start.meta.myId), jsonEncode(start.toJson()));
+      final key = _key(start.meta.myId), text = jsonEncode(start.toJson());
+      // Saving writes all of the settings file: only when there's news.
+      if (prefs.getString(key) != text) await prefs.setString(key, text);
     } catch (e) {
       if (seq != _seq) return;
       _error = e;

@@ -150,6 +150,8 @@ class TodoListNotifier extends Notifier<List<TodoItem>> {
       'team_id': _teamId,
     });
     final prefs = await SharedPreferences.getInstance();
+    // Saving writes all of the settings file: only when there's news.
+    if (prefs.getString(_key(owner)) == list) return;
     await prefs.setString(_key(owner), list);
   }
 
