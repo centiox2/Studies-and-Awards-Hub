@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../screens/daily_reports/report_ui.dart' show dueTimeText;
+import '../state/app_state.dart' show currentUserProvider;
 import 'daily_reports_service.dart';
 
 /// Android's "My day" home-screen widget (TodayWidget.kt): the app hands
@@ -71,6 +72,9 @@ final homeWidgetProvider = Provider<void>((ref) {
   String? sent;
   DateTime? sentAt;
   void push(ReportsStart? start) {
+    // Signed in, but the tasks aren't here yet (opening the app, or offline):
+    // the widget keeps what it shows.
+    if (start == null && ref.read(currentUserProvider) != null) return;
     wait?.cancel();
     // Several changes in a row (a refresh, then queued edits) send once.
     wait = Timer(const Duration(milliseconds: 600), () {
@@ -90,5 +94,9 @@ final homeWidgetProvider = Provider<void>((ref) {
   }
 
   ref.listen(reportViewProvider, (_, s) => push(s), fireImmediately: true);
+  // Signing out before the tasks ever came changes nothing above.
+  ref.listen(currentUserProvider.select((u) => u?.id), (_, me) {
+    if (me == null) push(null);
+  });
   ref.onDispose(() => wait?.cancel());
 });

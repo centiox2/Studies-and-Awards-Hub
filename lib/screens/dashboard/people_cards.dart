@@ -194,7 +194,9 @@ class MyDayPanel extends ConsumerWidget {
     // Due today or before, soonest first (overdue at the top).
     final tasks = [
       for (final t in start?.tasks ?? const <ActivityReport>[])
+        // (Snoozed ones are off the board until their day, and off this.)
         if (t.isOpen &&
+            !t.isSnoozedOn(today) &&
             t.dueDate != null &&
             !DateUtils.dateOnly(t.dueDate!).isAfter(today))
           t,

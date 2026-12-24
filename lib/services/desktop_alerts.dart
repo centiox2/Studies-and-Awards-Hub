@@ -106,7 +106,8 @@ class DesktopAlerts extends Notifier<int> {
     _checking = true;
     try {
       final items = await ref.read(reportNotificationsProvider).load();
-      if (!ref.mounted) return;
+      // (Someone else signed in meanwhile: asked again for them.)
+      if (!ref.mounted || ref.read(currentUserProvider)?.id != user) return;
       final key = 'notify.desktop.last.$user';
       final prefs = ref.read(uiPrefProvider);
       var last = int.tryParse(prefs.get(key) ?? '');

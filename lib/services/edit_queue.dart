@@ -14,6 +14,7 @@ import 'daily_reports_service.dart';
 import 'grid_tables.dart' show describeGridError, gridServiceProvider;
 import 'student_undo.dart';
 import 'students_service.dart';
+import 'todo_model.dart' show cutText;
 
 /// Where an edit goes.
 enum EditArea {
@@ -186,13 +187,11 @@ class EditQueueNotifier extends Notifier<List<QueuedEdit>> {
 
   Future<void> _load(int me) async {
     try {
-      final raw = (await SharedPreferences.getInstance()).getString(_key(me));
-      if (raw == null || _user != me || !ref.mounted) return;
-      final items = [
-        for (final r in jsonDecode(raw) as List)
-          QueuedEdit.fromJson((r as Map).cast<String, Object?>()),
-      ];
-      if (_user == me) _set([...items, ...state], store: false);
+      // After anything still being written down for them.
+      await _storing;
+      final items = await _read(me);
+      if (items.isEmpty || _user != me || !ref.mounted) return;
+      _set([...items, ...state], store: false);
     } catch (_) {
       // Unreadable: nothing waiting.
     }
@@ -209,10 +208,31 @@ class EditQueueNotifier extends Notifier<List<QueuedEdit>> {
       _timer = null;
     }
     if (store) {
-      // One write at a time, each of what's there then: the last one
-      // always matches.
-      _storing = _storing.then((_) => _store()).catchError((_) {});
+      // One write at a time, in order: the last one always matches. Whose
+      // it is is settled now: someone else may sign in before it's written.
+      final me = _user;
+      _storing = _storing.then((_) => _store(me, next)).catchError((_) {});
     }
+  }
+
+  /// Changes what's written down for [user], who isn't signed in any more.
+  void _setAside(
+    int? user,
+    List<QueuedEdit> Function(List<QueuedEdit> waiting) change,
+  ) {
+    if (user == null) return;
+    _storing = _storing
+        .then((_) async => _store(user, change(await _read(user))))
+        .catchError((_) {});
+  }
+
+  static Future<List<QueuedEdit>> _read(int user) async {
+    final raw = (await SharedPreferences.getInstance()).getString(_key(user));
+    return [
+      if (raw != null)
+        for (final r in jsonDecode(raw) as List)
+          QueuedEdit.fromJson((r as Map).cast<String, Object?>()),
+    ];
   }
 
   Future<void> _storing = Future.value();
@@ -220,16 +240,15 @@ class EditQueueNotifier extends Notifier<List<QueuedEdit>> {
   /// Done once what's waiting is written down on this device.
   Future<void> get stored => _storing;
 
-  Future<void> _store() async {
-    final me = _user;
+  Future<void> _store(int? me, List<QueuedEdit> waiting) async {
     if (me == null) return;
     final prefs = await SharedPreferences.getInstance();
-    if (state.isEmpty) {
+    if (waiting.isEmpty) {
       await prefs.remove(_key(me));
     } else {
       await prefs.setString(
         _key(me),
-        jsonEncode([for (final q in state) q.toJson()]),
+        jsonEncode([for (final q in waiting) q.toJson()]),
       );
     }
   }
@@ -253,6 +272,7 @@ class EditQueueNotifier extends Notifier<List<QueuedEdit>> {
       >{};
 
   Future<Object?> _callGrid(QueuedEdit q) async {
+    final me = _user;
     final answer = await ref.read(gridServiceProvider).call(q.rpc, q.params);
     if (answer is! Map) return answer;
     gridSaved[q.params['p_table']]?.call(q.rpc, q.params, answer.cast());
@@ -269,10 +289,12 @@ class EditQueueNotifier extends Notifier<List<QueuedEdit>> {
               '$key': {'from': clash[key], 'to': (value as Map)['to']},
         },
       };
-      _set([
-        for (final x in state)
-          x.id == q.id ? x.withError(null, params: params) : x,
-      ]);
+      if (_user == me) {
+        _set([
+          for (final x in state)
+            x.id == q.id ? x.withError(null, params: params) : x,
+        ]);
+      }
       throw CloudException('grid_conflict');
     }
     return answer;
@@ -303,6 +325,8 @@ class EditQueueNotifier extends Notifier<List<QueuedEdit>> {
     String? key,
     Map<String, Object?> Function()? fresh,
   }) async {
+    // Whose edit it is, should someone else sign in while it's on its way.
+    final me = _user;
     await _loading;
     final resting = _resting[area]?.isAfter(DateTime.now()) ?? false;
     // Older edits go first, so they arrive in the order they were made.
@@ -318,14 +342,14 @@ class EditQueueNotifier extends Notifier<List<QueuedEdit>> {
       id: _newId(),
       area: area,
       rpc: rpc,
-      params: fresh?.call() ?? params,
+      params: (_user == me ? fresh?.call() : null) ?? params,
       key: key ?? '${area.name}:$rpc:${_newId()}',
       target: target,
       label: label,
       at: DateTime.now(),
     );
-    if (resting || waitingFor(area, target).any(_holds)) {
-      _add(edit);
+    if (_user != me || resting || waitingFor(area, target).any(_holds)) {
+      _add(edit, me);
       return null;
     }
     try {
@@ -335,27 +359,30 @@ class EditQueueNotifier extends Notifier<List<QueuedEdit>> {
       // twice, a change to a table comes to the same.
       if (area != EditArea.grid || !_areaLater.contains(e.code)) rethrow;
       _resting[area] = DateTime.now().add(_rest);
-      _add(edit);
+      _add(edit, me);
       return null;
     } catch (e) {
       // Only a lost connection waits; any other fault is shown.
       if (!isConnectionError(e)) rethrow;
-      _add(edit);
+      _add(edit, me);
       return null;
     }
   }
 
-  void _add(QueuedEdit edit) {
-    // A newer one of the same kind replaces what was waiting.
-    final replaced = state.indexWhere((q) => q.key == edit.key);
-    _set(
-      replaced < 0
-          ? [...state, edit]
-          : [
-              for (final (i, q) in state.indexed)
-                if (i == replaced) edit else q,
-            ],
-    );
+  /// Keeps [edit], made by [user]: with theirs if they've signed out since.
+  void _add(QueuedEdit edit, int? user) => _user == user
+      ? _set(_with(state, edit))
+      : _setAside(user, (waiting) => _with(waiting, edit));
+
+  /// A newer one of the same kind replaces what was waiting.
+  static List<QueuedEdit> _with(List<QueuedEdit> waiting, QueuedEdit edit) {
+    final replaced = waiting.indexWhere((q) => q.key == edit.key);
+    return replaced < 0
+        ? [...waiting, edit]
+        : [
+            for (final (i, q) in waiting.indexed)
+              if (i == replaced) edit else q,
+          ];
   }
 
   /// Refusals about the connection or the sign-in, not the edit:
@@ -401,7 +428,9 @@ class EditQueueNotifier extends Notifier<List<QueuedEdit>> {
   Future<void>? _again;
 
   Future<void> _flush() async {
+    final me = _user;
     await _loading;
+    if (_user != me || !ref.mounted) return;
     _trying = {
       for (final q in state)
         if (q.error == null) q.id,
@@ -420,6 +449,7 @@ class EditQueueNotifier extends Notifier<List<QueuedEdit>> {
       try {
         await _call(q);
       } on CloudException catch (e) {
+        if (_user != me) return;
         if (_tryLater.contains(e.code)) break;
         if (_areaLater.contains(e.code)) {
           later.add(q.area);
@@ -435,6 +465,18 @@ class EditQueueNotifier extends Notifier<List<QueuedEdit>> {
         continue;
       } catch (_) {
         break; // offline (or not reachable): try again later
+      }
+      if (_user != me) {
+        // Someone else signed in meanwhile: it isn't sent a second time when
+        // this person is back.
+        _setAside(
+          me,
+          (waiting) => [
+            for (final x in waiting)
+              if (x.id != q.id) x,
+          ],
+        );
+        return;
       }
       sent.add(q.area);
       _resting.remove(q.area);
@@ -466,7 +508,7 @@ class EditQueueNotifier extends Notifier<List<QueuedEdit>> {
 
   static String _name(ActivityReport t) {
     final d = t.description.trim().split('\n').first;
-    return d.length > 40 ? '${d.substring(0, 39)}…' : d;
+    return d.length > 40 ? '${cutText(d, 39)}…' : d;
   }
 
   /// A task only on this device can't take these yet.

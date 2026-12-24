@@ -154,14 +154,14 @@ class AutoBackupController extends Notifier<AutoBackupState> {
   }
 
   /// Desktop: asks for a folder (e.g. OneDrive or a USB stick) and saves a
-  /// backup there straight away. False when cancelled.
-  Future<bool> chooseFolder() async {
+  /// backup there straight away. Whether that was saved; null when
+  /// cancelled.
+  Future<bool?> chooseFolder() async {
     final picked = await pickBackupFolder();
-    if (picked == null) return false;
+    if (picked == null) return null;
     (await SharedPreferences.getInstance()).setString(_folderKey, picked);
     _open(picked);
-    await backupNow();
-    return true;
+    return backupNow();
   }
 
   /// Back to the default folder next to the app's data.

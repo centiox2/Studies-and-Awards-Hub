@@ -19,9 +19,11 @@ import '../../services/file_delivery.dart';
 import '../../services/photo_text.dart' show photoDropSupported;
 import '../../services/risky_files.dart';
 import '../../state/app_state.dart';
+import '../../widgets/kept_pages.dart';
 import '../../widgets/motion.dart';
 import 'drive_link_picker.dart';
 import 'file_preview.dart';
+import 'report_editor.dart' show reportSnack;
 
 /// A task's files: each with its size, who added it and when; Open hands
 /// it to the app the computer uses for that kind of file (a phone or the
@@ -109,6 +111,20 @@ class _TaskFilesState extends ConsumerState<TaskFiles> {
     }
   }
 
+  /// The task was closed while its files were on their way: they still go,
+  /// and any that couldn't is said at the bottom of the app.
+  static void _saidLater(
+    ScaffoldMessengerState? messenger,
+    ActivityReport task,
+    List<String> problems,
+  ) {
+    if (problems.isEmpty || messenger == null || !messenger.mounted) return;
+    reportSnack(
+      messenger,
+      'Not added to “${task.description}”: ${problems.join('\n')}',
+    );
+  }
+
   /// Files already in the office Drive, linked to the task one by one;
   /// each that couldn't be is said afterwards.
   Future<void> _linkFromDrive() async {
@@ -118,13 +134,16 @@ class _TaskFilesState extends ConsumerState<TaskFiles> {
     if (picked == null || picked.isEmpty || !mounted) return;
     setState(() => _busy.add('link'));
     final problems = <String>[];
+    final (task, drive, service) = (widget.task, _drive, _service);
+    final changed = widget.onChanged;
+    final messenger = ScaffoldMessenger.maybeOf(context);
     var added = false;
     try {
       for (final item in picked) {
         try {
-          final saved = await _drive.taskLink(widget.task.id!, item.id);
-          if (!mounted) return;
+          final saved = await drive.taskLink(task.id!, item.id);
           added = true;
+          if (!mounted) continue;
           setState(() {
             final files = [...?_files];
             if (!files.any((x) => x.id == saved.id)) files.add(saved);
@@ -137,14 +156,16 @@ class _TaskFilesState extends ConsumerState<TaskFiles> {
       }
     } finally {
       if (added) {
-        _service.onChanged?.call();
-        widget.onChanged?.call();
+        service.onChanged?.call();
+        changed?.call();
       }
       if (mounted) {
         setState(() {
           _busy.remove('link');
           _error = problems.isEmpty ? null : problems.join('\n');
         });
+      } else {
+        _saidLater(messenger, task, problems);
       }
     }
   }
@@ -219,8 +240,19 @@ class _TaskFilesState extends ConsumerState<TaskFiles> {
   Future<void> _dropped(DropDoneDetails details) async {
     setState(() => _dragging = false);
     final files = <(String, Uint8List)>[];
+    final big = <String>[];
     for (final f in details.files) {
       try {
+        // Far too big: said, never read into memory.
+        if (f is! DropItemDirectory &&
+            await f.length() > ReportFile.maxDriveBytes) {
+          big.add(
+            '${f.name} is over '
+            '${ReportFile.maxDriveBytes ~/ (1024 * 1024)} MB, too big to '
+            'attach.',
+          );
+          continue;
+        }
         files.add((f.name, await f.readAsBytes()));
       } catch (_) {
         // A folder, or a file that can't be read: skipped.
@@ -228,16 +260,29 @@ class _TaskFilesState extends ConsumerState<TaskFiles> {
     }
     if (!mounted) return;
     if (files.isEmpty) {
-      setState(() => _error = 'Only files can be dropped here, not folders.');
+      setState(
+        () => _error = big.isEmpty
+            ? 'Only files can be dropped here, not folders.'
+            : big.join('\n'),
+      );
       return;
     }
-    await _addAll(files);
+    await _addAll(files, big);
   }
 
   /// Attaches each of [files]; every one that couldn't be attached is
-  /// said afterwards (a later one going up doesn't hide it).
-  Future<void> _addAll(List<(String, Uint8List)> files) async {
-    final problems = <String>[];
+  /// said afterwards (a later one going up doesn't hide it), with those in
+  /// [before]. Closing the task doesn't stop them.
+  Future<void> _addAll(
+    List<(String, Uint8List)> files, [
+    List<String> before = const [],
+  ]) async {
+    if (!mounted) return;
+    final problems = [...before];
+    final (task, drive, service) = (widget.task, _drive, _service);
+    final toDrive = _driveFolder != null;
+    final changed = widget.onChanged;
+    final messenger = ScaffoldMessenger.maybeOf(context);
     void said() {
       if (mounted) {
         setState(() => _error = problems.isEmpty ? null : problems.join('\n'));
@@ -246,7 +291,6 @@ class _TaskFilesState extends ConsumerState<TaskFiles> {
 
     said();
     for (final (name, bytes) in files) {
-      if (!mounted) return;
       if (riskyFileName(name)) {
         problems.add(
           '$name is a program or script, so it can’t be attached. Send '
@@ -255,9 +299,7 @@ class _TaskFilesState extends ConsumerState<TaskFiles> {
         said();
         continue;
       }
-      final limit = _driveFolder != null
-          ? ReportFile.maxDriveBytes
-          : ReportFile.maxBytes;
+      final limit = toDrive ? ReportFile.maxDriveBytes : ReportFile.maxBytes;
       if (bytes.length > limit) {
         problems.add(
           '$name is over ${limit ~/ (1024 * 1024)} MB, too big to attach.',
@@ -265,12 +307,23 @@ class _TaskFilesState extends ConsumerState<TaskFiles> {
         said();
         continue;
       }
-      final problem = await _add(name, bytes);
-      if (problem != null) {
-        problems.add(files.length > 1 ? '$name: $problem' : problem);
+      if (mounted) setState(() => _busy.add('add:$name'));
+      try {
+        final saved = toDrive
+            ? await drive.taskUpload(task.id!, name: name, bytes: bytes)
+            : await service.addFile(task.id!, name: name, bytes: bytes);
+        if (toDrive) service.onChanged?.call();
+        if (mounted) setState(() => _files = [...?_files, saved]);
+        changed?.call();
+      } catch (e) {
+        final why = describeReportError(e);
+        problems.add(files.length > 1 ? '$name: $why' : why);
         said();
+      } finally {
+        if (mounted) setState(() => _busy.remove('add:$name'));
       }
     }
+    if (!mounted) _saidLater(messenger, task, problems);
   }
 
   /// Photos, PDFs and text open in a window here; anything else in the
@@ -310,25 +363,6 @@ class _TaskFilesState extends ConsumerState<TaskFiles> {
   Future<void> _hand(ReportFile f, Uint8List bytes) async {
     final opened = await launchFileBytes(name: f.openName, bytes: bytes);
     if (!opened) await _saveCopy(f, bytes);
-  }
-
-  /// Attaches one file; why it couldn't be, or null.
-  Future<String?> _add(String name, Uint8List bytes) async {
-    setState(() => _busy.add('add:$name'));
-    try {
-      final saved = _driveFolder != null
-          ? await _drive.taskUpload(widget.task.id!, name: name, bytes: bytes)
-          : await _service.addFile(widget.task.id!, name: name, bytes: bytes);
-      if (_driveFolder != null) _service.onChanged?.call();
-      if (!mounted) return null;
-      setState(() => _files = [...?_files, saved]);
-      widget.onChanged?.call();
-      return null;
-    } catch (e) {
-      return describeReportError(e);
-    } finally {
-      if (mounted) setState(() => _busy.remove('add:$name'));
-    }
   }
 
   Future<void> _open(ReportFile f) async {
@@ -427,6 +461,7 @@ class _TaskFilesState extends ConsumerState<TaskFiles> {
     }
     final c = Clarity.of(Theme.of(context));
     return DropTarget(
+      enable: PageActivity.takesDrops(context),
       onDragEntered: (_) => setState(() => _dragging = true),
       onDragExited: (_) => setState(() => _dragging = false),
       onDragDone: _dropped,

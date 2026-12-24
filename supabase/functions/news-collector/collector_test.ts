@@ -560,6 +560,19 @@ Deno.test("news: a fee must be about visas or applications", () => {
   );
 });
 
+Deno.test("half an emoji is never kept (the database refuses it)", () => {
+  const face = "\u{1F600}";
+  const feed = `<rss version="2.0"><channel><item>
+    <title>${"a".repeat(399)}${face}</title><link>https://x.test/1</link>
+    <description>${"b".repeat(599)}${face} and &#55357; more ${face}</description>
+  </item></channel></rss>`;
+  const [item] = prepare(source("https://x.test/feed"), feed);
+  const lone = /[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/;
+  assert(!lone.test(item.title));
+  assert(!lone.test(item.summary));
+  assertEquals(item.title.length, 399);
+});
+
 Deno.test("news about the United States only is not kept", () => {
   const feed = `<?xml version="1.0"?><rss version="2.0"><channel>
   <item><title>US pauses F-1 student visa interviews</title>

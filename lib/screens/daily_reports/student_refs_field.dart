@@ -29,8 +29,12 @@ final studentChoicesProvider = Provider.autoDispose<List<StudentChoice>>((ref) {
       final cache = ref.read(studentsCacheProvider.notifier);
       Future(() async {
         try {
-          cache.put(await service.read());
+          await cache.load(service);
         } catch (_) {
+          // Asked again the next time someone picks a student.
+        } finally {
+          // Also once it's read: the next person signed in here reads
+          // their own.
           _trackerAsked = false;
         }
       });

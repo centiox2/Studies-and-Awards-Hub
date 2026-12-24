@@ -99,7 +99,11 @@ export function messages(waiting: Waiting[]) {
         payload: {
           message: {
             token,
-            notification: { title, body: body.slice(0, 300) },
+            // Never half an emoji: Firebase refuses the whole message.
+            notification: {
+              title,
+              body: body.slice(0, 300).replace(/[\ud800-\udbff]$/, ""),
+            },
             android: {
               priority: "HIGH",
               notification: {

@@ -117,6 +117,7 @@ class _BackupPasswordSectionState extends ConsumerState<BackupPasswordSection> {
     });
     try {
       if (change && !await service.checkPassword(current ?? '')) {
+        if (!mounted) return;
         setState(() {
           _error = true;
           _message = 'The current backup password isn’t right.';

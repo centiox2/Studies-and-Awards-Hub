@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:client_tracker/app.dart';
@@ -100,6 +101,7 @@ void main() {
     ReportsStart? begin,
     Size size = const Size(1440, 1000),
     double ratio = 1,
+    Completer<void>? holdSaves,
   }) async {
     final calls = <(String, Map<String, Object?>?)>[];
     SharedPreferences.setMockInitialValues({});
@@ -123,6 +125,7 @@ void main() {
               calls.add((name, p));
               switch (name) {
                 case 'report_save':
+                  await holdSaves?.future;
                   final r = (p!['p_report']! as Map).cast<String, Object?>();
                   final ids = (r['reviewer_ids'] as List?)?.cast<int>();
                   return {
@@ -279,6 +282,43 @@ void main() {
     await tester.tap(confirm);
     await tester.pumpAndSettle();
     expect(lastSave(calls)['description'], 'Follow up the transcripts');
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('quick changes one after another are all kept, also ones made '
+      'while a save is on its way', (tester) async {
+    final hold = Completer<void>();
+    final calls = await pump(tester, holdSaves: hold);
+    await openTask(tester, 1);
+    Future<void> tap(Finder f) async {
+      await tester.ensureVisible(f);
+      await tester.pump();
+      await tester.tap(f);
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+
+    final more = find.descendant(
+      of: find.byKey(const ValueKey('detail-count-applications_submitted')),
+      matching: find.byTooltip('One more'),
+    );
+    await tap(more);
+    await tap(find.byKey(const ValueKey('detail-status-to_do')));
+    await tap(find.byKey(const ValueKey('detail-due-none')));
+    await tap(more);
+    hold.complete();
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
+    final last = lastSave(calls);
+    expect(last['outputs'], {'applications_submitted': 2});
+    expect(last['status'], 'to_do');
+    expect(last['due_date'], isNull);
+    // Closing right after a count still saves it.
+    await tap(more);
+    await tester.tap(find.byKey(const ValueKey('detail-close')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('task-detail')), findsNothing);
+    expect(lastSave(calls)['outputs'], {'applications_submitted': 3});
     expect(tester.takeException(), isNull);
   });
 

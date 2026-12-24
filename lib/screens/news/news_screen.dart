@@ -696,7 +696,9 @@ class _ArticleDialog extends ConsumerWidget {
             ?.items
             .where((x) => x.id == articleId)
             .firstOrNull ??
-        initial;
+        initial.copyWith(
+          saved: ref.watch(newsSavedHereProvider)[articleId] ?? initial.saved,
+        );
     final admin = ref.watch(isAdminProvider);
     Future<void> open() async {
       if (!a.safeLink) return;
@@ -1066,7 +1068,9 @@ class _ArticleEditorState extends ConsumerState<_ArticleEditor> {
                         firstDate: DateTime(2020),
                         lastDate: DateTime(2040),
                       );
-                      if (picked != null) setState(() => _effective = picked);
+                      if (picked != null && mounted) {
+                        setState(() => _effective = picked);
+                      }
                     },
                     child: const Text('Set date'),
                   ),

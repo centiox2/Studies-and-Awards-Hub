@@ -372,6 +372,7 @@ class _SourceEditorState extends ConsumerState<_SourceEditor> {
           );
       if (mounted) Navigator.of(context).pop(true);
     } catch (e) {
+      if (!mounted) return;
       setState(() {
         _saving = false;
         _error = newsErrorMessage(e);

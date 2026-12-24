@@ -14,6 +14,7 @@ import '../../services/photo_text.dart' show photoDropSupported;
 import '../../services/risky_files.dart';
 import '../../state/app_state.dart';
 import '../../state/mobile_navigation.dart';
+import '../../widgets/kept_pages.dart';
 import '../../widgets/motion.dart';
 import '../daily_reports/drive_link_picker.dart';
 import '../drive/drive_files.dart';
@@ -172,6 +173,14 @@ class _GridFilesBoxState extends ConsumerState<GridFilesBox> {
       }
     }
     if (!mounted) return;
+    if (_sending != null) {
+      setState(
+        () => _error =
+            'Wait until the files being added are done, then drop these '
+            'again.',
+      );
+      return;
+    }
     if (files.isEmpty) {
       setState(() => _error = 'Only files can be dropped here, not folders.');
       return;
@@ -387,6 +396,7 @@ class _GridFilesBoxState extends ConsumerState<GridFilesBox> {
     if (!may || !photoDropSupported) return list;
     // Windows: files dropped on it are added.
     return DropTarget(
+      enable: PageActivity.takesDrops(context),
       onDragEntered: (_) => setState(() => _dragging = true),
       onDragExited: (_) => setState(() => _dragging = false),
       onDragDone: _dropped,

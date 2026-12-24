@@ -83,6 +83,13 @@ void main() {
     });
   });
 
+  test('cut to a length, never half an emoji', () {
+    expect(cutText('abc', 5), 'abc');
+    expect(cutText('abcdef', 3), 'abc');
+    expect(cutText('ab😀cd', 3), 'ab');
+    expect(cutText('ab😀cd', 4), 'ab😀');
+  });
+
   group('repeats', () {
     test('the next day for each kind', () {
       final fri = DateTime(2026, 11, 20, 17);

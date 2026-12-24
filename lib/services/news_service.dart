@@ -589,6 +589,22 @@ final newsFeedProvider = AsyncNotifierProvider<NewsFeedNotifier, NewsFeedState>(
   retry: newsRetry,
 );
 
+/// Stories saved or taken off Saved here, by id: an open story that isn't
+/// in the list (a highlight, or one just taken off Saved) still shows it.
+final newsSavedHereProvider = NotifierProvider<NewsSavedHere, Map<int, bool>>(
+  NewsSavedHere.new,
+);
+
+class NewsSavedHere extends Notifier<Map<int, bool>> {
+  @override
+  Map<int, bool> build() {
+    ref.watch(currentUserProvider.select((u) => u?.id));
+    return const {};
+  }
+
+  void set(int id, bool saved) => state = {...state, id: saved};
+}
+
 class NewsFeedNotifier extends AsyncNotifier<NewsFeedState> {
   String get _cacheKey =>
       'news.cache.${ref.read(currentUserProvider)?.id ?? 0}';
@@ -682,11 +698,14 @@ class NewsFeedNotifier extends AsyncNotifier<NewsFeedState> {
       );
     }
 
+    final here = ref.read(newsSavedHereProvider.notifier);
+    here.set(article.id, saved);
     apply(saved);
     try {
       await ref.read(newsServiceProvider).bookmark(article.id, saved);
       ref.invalidate(newsHighlightsProvider);
     } catch (_) {
+      if (ref.mounted) here.set(article.id, !saved);
       ref.invalidateSelf();
       rethrow;
     }

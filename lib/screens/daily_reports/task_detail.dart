@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../design/app_theme.dart';
+import '../../services/app_diagnostic_log.dart';
 import '../../services/app_links.dart';
 import '../../services/daily_reports_service.dart';
 import '../../services/drafts.dart';
@@ -177,6 +178,12 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
   DraftKeeper? _commentDraft;
   bool _commentRestored = false;
 
+  /// So are an unsent reply (with the comment it answers) and the note for
+  /// returning the task.
+  DraftKeeper? _replyDraft;
+  DraftKeeper? _returnDraft;
+  bool _replyRestored = false;
+
   List<ReportComment>? _comments;
   List<ReportChange>? _history;
   bool _busy = false;
@@ -249,6 +256,8 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
     }
     _load();
     _keepCommentDraft();
+    _keepReplyDraft();
+    _keepReturnDraft();
     _feedLive = Timer.periodic(feedEvery, (_) {
       if (mounted && ref.read(appVisibleProvider)) _refreshFeed();
     });
@@ -261,6 +270,8 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
     _feedLive?.cancel();
     _titleFocus.dispose();
     _commentDraft?.dispose();
+    _replyDraft?.dispose();
+    _returnDraft?.dispose();
     _reply.dispose();
     for (final c in [_title, _details, _blocker, _comment, _returnNote]) {
       c.dispose();
@@ -317,6 +328,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
     final id = _task.id;
     if (id == null || !_task.isSaved || _task.pending) return;
     final service = ref.read(dailyReportsProvider);
+    final before = _comments;
     try {
       final (comments, history) = await (
         service.comments(id),
@@ -324,7 +336,9 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
       ).wait;
       if (!mounted || _task.id != id) return;
       setState(() {
-        _comments = comments;
+        // One sent (or a reaction) meanwhile may not be in what was read:
+        // what's shown stays until the next time.
+        if (identical(_comments, before)) _comments = comments;
         _history = history;
       });
     } catch (_) {
@@ -341,10 +355,15 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
   void _snack(String text) => reportSnack(ScaffoldMessenger.of(context), text);
 
   Future<void> _close() async {
+    // Counts can be changed by whoever does it, who may not edit the rest:
+    // one just pressed is still to be saved.
+    final counting = _typing?.isActive ?? false;
     _typing?.cancel();
     // What's typed isn't saved (or saving it just failed): asked first,
     // so it isn't lost without a word.
-    if (_rights.editContent && !await _autosave()) {
+    if (_rights.editContent
+        ? !await _autosave()
+        : counting && !await _save(_edited, quiet: true)) {
       if (!mounted || !await _askLeaveUnsaved()) return;
     }
     if (mounted) Navigator.of(context).pop(_changed);
@@ -413,37 +432,89 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
     _typing = Timer(const Duration(milliseconds: 900), _autosave);
   }
 
-  /// The task with what's typed here.
-  ActivityReport _edited([ActivityReport? base]) => (base ?? _task).copyWith(
-    description: _title.text.trim(),
-    details: _details.text,
-    reference: _reference,
-    outputs: _outputs,
-  );
+  /// The task with what's typed (and counted) here.
+  ActivityReport _edited() => !(mounted ? _rights.editContent : _mayEdit)
+      ? _task.copyWith(outputs: _outputs)
+      : _task.copyWith(
+          description: _title.text.trim(),
+          details: _details.text,
+          reference: _reference,
+          outputs: _outputs,
+        );
 
   /// Saves what's typed (after a pause in typing). False when it
   /// couldn't be saved (the reason is shown).
   Future<bool> _autosave() async {
+    // One on its way may be saving just this.
+    await _sending;
     if (!mounted || !_typedChanges || _busy) return true;
     if (_title.text.trim().isEmpty) {
       setState(() => _error = 'Give the task a title.');
       return false;
     }
-    return _save(_edited(), quiet: true);
+    return _save(_edited, quiet: true);
   }
 
-  /// Saves [next]; the fields keep what's typed since.
-  Future<bool> _save(ActivityReport next, {bool quiet = false}) async {
+  /// The save on its way.
+  Future<bool>? _sending;
+
+  /// Whether its fields may be changed, for a save that goes after closing.
+  bool _mayEdit = false;
+
+  /// Saves what [next] gives; the fields keep what's typed since. One at a
+  /// time, each starting from what the one before it saved: a save sends the
+  /// whole task, so two at once would undo each other's change.
+  Future<bool> _save(
+    ActivityReport Function() next, {
+    bool quiet = false,
+  }) async {
+    final outbox = ref.read(reportOutboxProvider.notifier);
+    _mayEdit = _rights.editContent;
+    while (_sending != null) {
+      await _sending;
+    }
+    final run = _sending = _saveNow(outbox, next, quiet: quiet);
+    try {
+      return await run;
+    } finally {
+      _sending = null;
+    }
+  }
+
+  Future<bool> _saveNow(
+    ReportOutboxNotifier outbox,
+    ActivityReport Function() make, {
+    required bool quiet,
+  }) async {
+    // Closed while it waited for the one before: still saved.
+    if (!mounted) {
+      try {
+        await outbox.save(make());
+        return true;
+      } catch (e, s) {
+        AppDiagnosticLog.noteHandled('Task not saved after closing', e, s);
+        return false;
+      }
+    }
+    final next = make();
     setState(() {
       _saving = _Saving.saving;
       _error = null;
     });
     try {
-      final outcome = await ref.read(reportOutboxProvider.notifier).save(next);
-      if (!mounted) return true;
-      setState(() {
+      final outcome = await outbox.save(next);
+      if (!mounted) {
         _task = outcome.task;
-        _counts = {...outcome.task.outputs};
+        return true;
+      }
+      setState(() {
+        // A count pressed again meanwhile stays (it's saved next).
+        final counted = !mapEquals(_outputs, {
+          for (final e in next.outputs.entries)
+            if (e.value > 0) e.key: e.value,
+        });
+        _task = outcome.task;
+        if (!counted) _counts = {...outcome.task.outputs};
         _changed = true;
         _edits = true;
         _saving = _Saving.saved;
@@ -464,15 +535,19 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
   /// A picker changed: saved at once, with anything typed.
   Future<void> _set(ActivityReport Function(ActivityReport t) change) async {
     _typing?.cancel();
-    final base = _rights.editContent ? _edited() : _task;
-    await _save(change(base));
+    await _save(() => change(_edited()));
   }
 
   int _checklistSeq = 0;
 
+  /// The save of the steps on its way (null: none), and the steps as last
+  /// saved, to go back to if one fails.
+  Future<void>? _checklistSending;
+  List<CheckItem> _checklistKept = const [];
+
   /// Shows [items] at once and saves them; put back if that fails.
   Future<void> _saveChecklist(List<CheckItem> items) async {
-    final before = _task.checklist;
+    if (_checklistSending == null) _checklistKept = _task.checklist;
     final seq = ++_checklistSeq;
     setState(() {
       _task = _task.copyWith(checklist: items);
@@ -481,13 +556,22 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
     // Only on this device so far: the steps go with the task when it's
     // sent.
     if (_task.pending) {
-      await _save(_task);
+      await _save(() => _task);
       return;
     }
+    // One at a time: a slow save must not land after a newer one. Of
+    // several ticked meanwhile only the last is sent (it has them all), also
+    // when this has closed.
+    final task = _task;
+    final queue = ref.read(editQueueProvider.notifier);
+    final ahead = _checklistSending;
+    final done = Completer<void>();
+    _checklistSending = done.future;
     try {
-      final saved = await ref
-          .read(editQueueProvider.notifier)
-          .checklist(_task, items);
+      await ahead;
+      if (seq != _checklistSeq) return;
+      final saved = await queue.checklist(task, items);
+      _checklistKept = saved?.checklist ?? items;
       if (!mounted || seq != _checklistSeq) return;
       setState(() {
         // Null: kept on this device until the connection is back.
@@ -500,9 +584,12 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
     } catch (e) {
       if (!mounted || seq != _checklistSeq) return;
       setState(() {
-        _task = _task.copyWith(checklist: before);
+        _task = _task.copyWith(checklist: _checklistKept);
         _error = describeReportError(e);
       });
+    } finally {
+      if (identical(_checklistSending, done.future)) _checklistSending = null;
+      done.complete();
     }
   }
 
@@ -532,6 +619,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
       _error = null;
     });
     try {
+      await _sending;
       _took(await work());
       return true;
     } catch (e) {
@@ -568,7 +656,9 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
       );
       return;
     }
-    if (await _save(_task.copyWith(status: s, blocker: why))) {
+    _typing?.cancel();
+    if (await _save(() => _edited().copyWith(status: s, blocker: why)) &&
+        mounted) {
       setState(() => _blocking = null);
     }
   }
@@ -612,10 +702,9 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
     final outbox = ref.read(reportOutboxProvider.notifier);
     SaveOutcome? outcome;
     const send = true;
-    final base = _rights.editContent ? _edited() : _task;
     final ok = await _run(() async {
       outcome = await outbox.save(
-        base.copyWith(status: ReportStatus.done),
+        _edited().copyWith(status: ReportStatus.done),
         submit: send,
       );
       return outcome!.task;
@@ -689,9 +778,17 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
       return;
     }
     final service = ref.read(dailyReportsProvider);
-    if (await _run(
-      () => service.review(_task.id!, approve: false, comment: note),
-    )) {
+    // Kept to clear the draft even if this closes before the send ends.
+    final draft = _returnDraft;
+    if (await _run(() async {
+      final saved = await service.review(
+        _task.id!,
+        approve: false,
+        comment: note,
+      );
+      unawaited(draft?.done());
+      return saved;
+    })) {
       setState(() {
         _returning = false;
         _returnNote.clear();
@@ -801,10 +898,10 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
         setState(() => _error = 'Give the task a title.');
         return;
       }
-      if (!await _save(_edited(), quiet: true)) return;
+      if (!await _save(_edited, quiet: true)) return;
     } else if (!mapEquals(_outputs, _task.outputs)) {
       // A count changed and its save hadn't started yet.
-      if (!await _save(_task.copyWith(outputs: _outputs), quiet: true)) return;
+      if (!await _save(_edited, quiet: true)) return;
     } else if (_saving == _Saving.failed) {
       return;
     }
@@ -836,6 +933,47 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
       _comment.text = body;
       _commentRestored = true;
     });
+    keeper.filled();
+  }
+
+  /// The same for a reply: its box is open again under its comment.
+  Future<void> _keepReplyDraft() async {
+    final id = _task.id;
+    if (id == null || !_task.isSaved || _task.pending) return;
+    final keeper = _replyDraft = DraftKeeper(
+      store: ref.read(draftsProvider),
+      key: 'reply-$id',
+      read: () => {
+        'to': _replyTo == null || _reply.text.trim().isEmpty ? '' : '$_replyTo',
+        'body': _replyTo == null ? '' : _reply.text,
+      },
+    );
+    _reply.addListener(keeper.changed);
+    final d = await keeper.load();
+    if (d == null || !mounted || _replyTo != null) return;
+    final to = int.tryParse(d['to']);
+    if (to == null || d['body'].trim().isEmpty) return;
+    setState(() {
+      _replyTo = to;
+      _replyRestored = true;
+      _reply.text = d['body'];
+    });
+    keeper.filled();
+  }
+
+  /// And for the note that goes with returning it.
+  Future<void> _keepReturnDraft() async {
+    final id = _task.id;
+    if (id == null || !_task.isSaved || _task.pending) return;
+    final keeper = _returnDraft = DraftKeeper(
+      store: ref.read(draftsProvider),
+      key: 'return-$id',
+      read: () => {'body': _returnNote.text},
+    );
+    _returnNote.addListener(keeper.changed);
+    final d = await keeper.load();
+    if (d == null || !mounted || _returnNote.text.trim().isNotEmpty) return;
+    _returnNote.text = d['body'];
     keeper.filled();
   }
 
@@ -887,17 +1025,26 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
     setState(() {
       if (_replyTo != c.id) _reply.clear();
       _replyTo = c.id;
+      _replyRestored = false;
     });
+  }
+
+  void _cancelReply() {
+    setState(() => _replyTo = null);
+    _replyDraft?.changed();
   }
 
   Future<void> _sendReply(ReportComment parent) async {
     final body = _reply.text.trim();
     if (_task.id == null || body.isEmpty || _busy) return;
     setState(() => _busy = true);
+    // Kept to clear the draft even if this closes before the send ends.
+    final draft = _replyDraft;
     try {
       final all = await ref
           .read(editQueueProvider.notifier)
           .reply(_task, parent.id, body);
+      unawaited(draft?.done());
       if (!mounted) return;
       setState(() {
         // Null: it waits on this device and shows as "Waiting to send".
@@ -943,6 +1090,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
   Future<void> _deleteComment(ReportComment c) async {
     try {
       await ref.read(dailyReportsProvider).deleteComment(c.id);
+      if (!mounted) return;
       _changed = true;
       _load();
     } catch (e) {
@@ -2185,12 +2333,13 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
             child: CallbackShortcuts(
               bindings: {
                 const SingleActivator(LogicalKeyboardKey.escape): () =>
-                    setState(() => _replyTo = null),
+                    _cancelReply(),
               },
               child: TextField(
                 key: const ValueKey('reply-field'),
                 controller: _reply,
-                autofocus: true,
+                // Brought back with the task: the keyboard stays away.
+                autofocus: !_replyRestored,
                 enabled: !_busy,
                 minLines: 1,
                 maxLines: 4,
@@ -2219,7 +2368,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
           key: const ValueKey('reply-cancel'),
           tooltip: 'Cancel reply',
           visualDensity: VisualDensity.compact,
-          onPressed: () => setState(() => _replyTo = null),
+          onPressed: _cancelReply,
           icon: Icon(Icons.close, size: 16, color: c.textMuted),
         ),
         IconButton.filled(
@@ -3184,7 +3333,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
               _typing?.cancel();
               _typing = Timer(
                 const Duration(milliseconds: 900),
-                () => _save(_edited(), quiet: true),
+                () => _save(_edited, quiet: true),
               );
             },
           )

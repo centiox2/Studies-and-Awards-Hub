@@ -61,13 +61,15 @@ class AppLink {
   static AppLink? parse(String? raw) {
     if (raw == null) return null;
     final Uri uri;
+    final List<String> rest;
     try {
       uri = Uri.parse(raw.trim());
+      // Read here: "%FF" in it can't be read as text.
+      rest = uri.pathSegments.where((s) => s.isNotEmpty).toList();
     } catch (_) {
       return null;
     }
     if (uri.scheme != scheme) return null;
-    final rest = uri.pathSegments.where((s) => s.isNotEmpty).toList();
     final id = rest.isEmpty ? '' : rest.first;
     if (id.length > 200) return null;
     switch (uri.host) {

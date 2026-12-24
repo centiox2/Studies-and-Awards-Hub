@@ -47,10 +47,11 @@ Future<void> openTodoClient(
     );
     return;
   }
+  final service = ref.read(studentsProvider);
   var data = ref.read(studentsCacheProvider);
   if (data == null) {
     try {
-      data = await ref.read(studentsProvider).read();
+      data = await service.read();
       ref.read(studentsCacheProvider.notifier).put(data);
     } catch (_) {
       messenger.showSnackBar(
@@ -61,8 +62,23 @@ Future<void> openTodoClient(
       return;
     }
   }
-  final student = data.students.where((s) => s.id == studentId).firstOrNull;
-  if (student == null) return gone('Student tracker');
+  var student = data.students.where((s) => s.id == studentId).firstOrNull;
+  if (student == null) {
+    // The list kept may be older than this student, or without the finished
+    // ones: look again before saying it's gone.
+    try {
+      data = await service.read(withFinished: true);
+    } catch (_) {
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text('Couldn’t open Student tracker. Check the internet.'),
+        ),
+      );
+      return;
+    }
+    student = data.students.where((s) => s.id == studentId).firstOrNull;
+    if (student == null) return gone('Student tracker');
+  }
   if (!context.mounted) return;
   await showStudentDetails(context, student, data);
 }

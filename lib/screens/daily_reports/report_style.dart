@@ -223,8 +223,9 @@ class Initial extends StatelessWidget {
     final letters = name.trim().isEmpty
         ? '?'
         : dark && words.length > 1
-        ? '${words[0][0]}${words[1][0]}'.toUpperCase()
-        : name.trim()[0].toUpperCase();
+        ? '${words[0].characters.first}${words[1].characters.first}'
+              .toUpperCase()
+        : name.trim().characters.first.toUpperCase();
     return ExcludeSemantics(
       child: Container(
         width: size,

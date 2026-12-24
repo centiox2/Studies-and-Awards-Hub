@@ -269,7 +269,7 @@ String _text(Data? cell) {
   final v = cell?.value;
   return switch (v) {
     null => '',
-    TextCellValue() => (v.value.text ?? '').trim(),
+    TextCellValue() => '${v.value}'.trim(),
     IntCellValue() => '${v.value}',
     DoubleCellValue() => '${v.value}',
     DateCellValue() => '${v.day}/${v.month}/${v.year}',
@@ -284,7 +284,7 @@ int? _number(Data? cell) {
     IntCellValue() => v.value,
     DoubleCellValue() => v.value.round(),
     // "1,234" or "1 234" as text is still a number.
-    TextCellValue() => _numberText(v.value.text ?? ''),
+    TextCellValue() => _numberText('${v.value}'),
     // The file keeps no worked-out value for a formula: the row is reported
     // (see below), never quietly read as 0.
     FormulaCellValue() => null,

@@ -466,7 +466,7 @@ Work that isn't UI: online calls, sync, notifications, logs, exports.
 | [memory_saver.dart](../lib/services/memory_saver.dart) | The drawing engine keeps textures it may draw again. By default it may keep twelve screens' worth; on a 3000×2000 screen that's about 290 MB, which on a laptop's shared graphics memory comes out of the RAM. | dormantProvider, Dormancy, GraphicsCache |
 | [news_digest.dart](../lib/services/news_digest.dart) | The day's news brief. | NewsImpact, NewsTopic, DigestItem, NewsDigest, NewsToday, newsAiErrorMessage(), newsTodayProvider, newsDigestDayProvider, NewsDigestDayNotifier, newsAiSettingsProvider |
 | [news_reader.dart](../lib/services/news_reader.dart) | The in-app reader: the official page is downloaded when someone opens it, and only its readable part (headings, paragraphs, lists, pictures) is shown. Nothing is stored or sent anywhere; | ReaderBlockKind, ReaderBlock, ReaderPage, ReaderException, downloadNewsPage(), extractArticle() |
-| [news_service.dart](../lib/services/news_service.dart) | The countries the News Centre follows, in display order. | NewsCountry, NewsCategory, SourceKind, NewsHighlight, ChangeStatus, NewsArticle, newsPictureUrl(), NewsQuery, NewsView, NewsPage, NewsSource, NewsRun, newsErrorMessage(), sourceErrorLabel() +10 more |
+| [news_service.dart](../lib/services/news_service.dart) | The countries the News Centre follows, in display order. | NewsCountry, NewsCategory, SourceKind, NewsHighlight, ChangeStatus, NewsArticle, newsPictureUrl(), NewsQuery, NewsView, NewsPage, NewsSource, NewsRun, newsErrorMessage(), sourceErrorLabel() +12 more |
 | [os_version.dart](../lib/services/os_version.dart) | Exports os_version_stub.dart. |  |
 | [os_version_io.dart](../lib/services/os_version_io.dart) | The system's name and version, e.g. "Windows 11 Pro 10.0 (Build 26300)", shortened. | osVersion() |
 | [os_version_stub.dart](../lib/services/os_version_stub.dart) | The system's name and version (none in a browser). | osVersion() |
@@ -502,7 +502,7 @@ Work that isn't UI: online calls, sync, notifications, logs, exports.
 | [table_copy.dart](../lib/services/table_copy.dart) | Rows of a table as tab-separated text with a heading row: what Excel and Google Sheets paste as cells. | tableToTsv(), tsvCell(), copyTable(), copiedRows() |
 | [table_export.dart](../lib/services/table_export.dart) | Any table on screen, ready for Excel: what it is, which filters were applied (so the file says what it holds), the column names and rows. | ExportTable, tableToExcel(), saveTableAsExcel() |
 | [team_activity_service.dart](../lib/services/team_activity_service.dart) | What kind of change a [TeamEvent] is. | TeamEventKind, TeamEventGroup, TeamEvent, TeamDay, teamActivityServiceProvider, TeamActivityService, teamActivityProvider |
-| [todo_model.dart](../lib/services/todo_model.dart) | How an item comes back once it's done. | dateOnly(), todoToday(), TodoRepeat, TodoStep, TodoItem, TodoDraft, parseTodoLine() |
+| [todo_model.dart](../lib/services/todo_model.dart) | How an item comes back once it's done. | dateOnly(), todoToday(), cutText(), TodoRepeat, TodoStep, TodoItem, TodoDraft, parseTodoLine() |
 | [todo_service.dart](../lib/services/todo_service.dart) | The To-do list: kept on the device and synced online (todo_sync), sent items following their tasks, and its preferences. | TodoSync, TodoPerson, todoListProvider, TodoListNotifier, TodoPrefs, todoPrefsProvider, TodoPrefsNotifier, todoNoticeProvider, TodoNotice, todoSendRequestProvider, TodoSendRequest, todoOpenRequestProvider, TodoOpenRequest, dueReminders() +2 more |
 | [undo_handlers.dart](../lib/services/undo_handlers.dart) | Teaches Recent changes how to take back each kind of change. Called once at start-up (and by tests). | registerUndoHandlers() |
 | [update_check.dart](../lib/services/update_check.dart) | Whether a newer version is out, downloading it quietly (Windows), and installing it when asked. | releaseReaderProvider, updateInstallerProvider, UpdatePhase, UpdateProblem, UpdateState, updateCheckProvider, UpdateCheckNotifier |
@@ -753,7 +753,7 @@ first (`p_token`) and checks access with `private.` helpers.
 | `revenue_task_links` | [20261231110000_staff_transactions_links.sql](../supabase/migrations/20261231110000_staff_transactions_links.sql) |  | [daily_reports_service.dart](../lib/services/daily_reports_service.dart) |
 | `staff_directory` | [20270106110000_staff_profiles.sql](../supabase/migrations/20270106110000_staff_profiles.sql) |  | [profile_service.dart](../lib/services/profile_service.dart) |
 | `staff_photo` | [20270106110000_staff_profiles.sql](../supabase/migrations/20270106110000_staff_profiles.sql) |  | [profile_service.dart](../lib/services/profile_service.dart) |
-| `staff_photo_set` | [20270106110000_staff_profiles.sql](../supabase/migrations/20270106110000_staff_profiles.sql) |  | [profile_service.dart](../lib/services/profile_service.dart) |
+| `staff_photo_set` | [20270113090400_staff_photo_version.sql](../supabase/migrations/20270113090400_staff_photo_version.sql) |  | [profile_service.dart](../lib/services/profile_service.dart) |
 | `staff_profile` | [20270106110000_staff_profiles.sql](../supabase/migrations/20270106110000_staff_profiles.sql) |  | [profile_service.dart](../lib/services/profile_service.dart) |
 | `staff_profile_save` | [20270106110000_staff_profiles.sql](../supabase/migrations/20270106110000_staff_profiles.sql) |  | [profile_service.dart](../lib/services/profile_service.dart) |
 | `student_document_delete` | [20270105100000_client_timeline_expiry.sql](../supabase/migrations/20270105100000_client_timeline_expiry.sql) |  | [student_documents.dart](../lib/services/student_documents.dart) |
@@ -1226,6 +1226,7 @@ first (`p_token`) and checks access with `private.` helpers.
 - [20270113090100_drive_who_may_link.sql](../supabase/migrations/20270113090100_drive_who_may_link.sql): What the Drive function knows of the person also says whether they may link clients' folders, so it can say no before it makes one. An older function ignores it.
 - [20270113090200_task_students_kept.sql](../supabase/migrations/20270113090200_task_students_kept.sql): The students on a task given by someone else stay as that person set them when whoever does it saves it, as the app already shows them (locked). Kept rather than refused, so every app version still saves.
 - [20270113090300_file_types.sql](../supabase/migrations/20270113090300_file_types.sql): More kinds of file that aren't documents, so aren't attached: the same list as the app's (lib/services/risky_files.dart) and the Drive function's (drive.ts). Files already there stay.
+- [20270113090400_staff_photo_version.sql](../supabase/migrations/20270113090400_staff_photo_version.sql): A staff photo's version starts from the time it was added, not from 1. Devices keep a photo under its version.
 
 ## Edge functions (`supabase/functions/`)
 

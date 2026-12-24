@@ -7,6 +7,7 @@ import 'package:pdf/widgets.dart' as pw;
 
 import '../../design/app_theme.dart';
 import '../../repositories/revenue_repository.dart';
+import '../todo_model.dart' show cutText;
 import 'amount_words.dart';
 import 'receipt_details.dart';
 
@@ -91,7 +92,7 @@ class ReceiptData {
         .replaceAll(RegExp(r'[\\/:*?"<>|]+'), ' ')
         .replaceAll(RegExp(r'\s+'), ' ')
         .trim();
-    final short = who.length > 40 ? who.substring(0, 40).trim() : who;
+    final short = cutText(who, 40).trim();
     return 'Receipt $number${short.isEmpty ? '' : ' $short'}.pdf';
   }
 }
@@ -188,7 +189,7 @@ Future<Uint8List> receiptToPdf(
   // signature and closing line off the bottom.
   String cut(String t, int max) {
     final v = t.trim().replaceAll(RegExp(r'\s+'), ' ');
-    return v.length <= max ? v : '${v.substring(0, max - 1).trimRight()}…';
+    return v.length <= max ? v : '${cutText(v, max - 1).trimRight()}…';
   }
 
   pw.Widget text(String t, pw.TextStyle style, {int lines = 1, int? max}) =>

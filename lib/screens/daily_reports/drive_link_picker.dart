@@ -112,6 +112,8 @@ class _DriveLinkPickerState extends ConsumerState<DriveLinkPicker> {
         _loading = false;
         _error = null;
       });
+      // Searched before the folders had come: they're read now.
+      if (_here == null) _go(null);
       return;
     }
     if (t.length < 2) return;

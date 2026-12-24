@@ -94,6 +94,7 @@ void main() {
         'sahub://new/payment',
         'sahub://delete/everything',
         'sahub://client/',
+        'sahub://client/%FF',
         'sahub://task/${'9' * 300}',
       ]) {
         expect(AppLink.parse(url), isNull, reason: url);
@@ -285,6 +286,13 @@ void main() {
           .height,
       greaterThanOrEqualTo(48),
     );
+    // A link to a client with a % in the name.
+    await tester.enterText(
+      find.byKey(const ValueKey('quick-search-field')),
+      'sahub://client/half%2050%25%20ltd',
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Open half 50% ltd'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('quick-search-back')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('quick-search')), findsNothing);

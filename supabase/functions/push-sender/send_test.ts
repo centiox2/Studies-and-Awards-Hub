@@ -24,6 +24,13 @@ const note = (kind: string, extra: Record<string, unknown> = {}) => ({
   ...extra,
 });
 
+Deno.test("a long text is never cut in the middle of an emoji", () => {
+  const [m] = messages([note("digest", { body: "a".repeat(299) + "\u{1F600}!" })]);
+  const sent = JSON.stringify(m.payload);
+  assert(sent.includes("a".repeat(299)));
+  assert(!sent.includes("\\ud83d"));
+});
+
 Deno.test("worded as in the app", () => {
   assertEquals(wording(note("assigned")), {
     title: "Grace assigned you a task",

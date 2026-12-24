@@ -193,12 +193,23 @@ class SupabaseCloudApi implements CloudApi {
   /// again in a moment.
   static const busyCodes = {'55P03', '40P01', '40001'};
 
+  /// The server itself is in trouble or restarting: an HTTP error instead
+  /// of an answer ("503", "522"), too many calls at once (429), no free
+  /// connection to the database (PGRST000 to 003), or a database shutting
+  /// down or full (57P01 to 03, 53300). Never a refusal of what was sent.
+  static final _serverTrouble = RegExp(
+    r'^(5\d\d|429|PGRST00[0-3]|57P0[1-3]|53300)$',
+  );
+
   /// The app's code for a database error: its server code first (PGRST202
   /// means this database lacks the requested function), else the refusal
   /// code in its message.
   static String errorCode(String? serverCode, String message) {
     if (serverCode == 'PGRST202') return 'needs_update';
     if (busyCodes.contains(serverCode)) return 'busy';
+    if (serverCode != null && _serverTrouble.hasMatch(serverCode)) {
+      return 'busy';
+    }
     // It took longer than the database allows.
     if (serverCode == '57014') return 'slow';
     return codeOf(message);

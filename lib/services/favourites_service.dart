@@ -162,15 +162,18 @@ class FavouritesNotifier extends AsyncNotifier<Set<Favourite>> {
       throw CloudException('too_many');
     }
     _changes++;
+    final me = _me;
     _put(on ? {...before, fav} : ({...before}..remove(fav)));
     try {
       await ref.read(favouritesServiceProvider).set(kind, id, on);
-      final me = _me;
-      if (me != null && ref.mounted) _writeCache(me, state.value ?? const {});
+      // Someone else signed in meanwhile: their stars are theirs.
+      if (me != null && _me == me && ref.mounted) {
+        _writeCache(me, state.value ?? const {});
+      }
       return on;
     } catch (_) {
       // Only this one goes back: others changed meanwhile stay.
-      if (ref.mounted) {
+      if (ref.mounted && _me == me) {
         final now = state.value ?? const <Favourite>{};
         _put(on ? ({...now}..remove(fav)) : {...now, fav});
       }

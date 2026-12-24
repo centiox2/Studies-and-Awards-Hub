@@ -110,7 +110,9 @@ class TodoEditorState extends ConsumerState<TodoEditor> {
         _repeat != t.repeat ||
         steps(_steps) != steps(t.steps) ||
         outputs.toString() != t.outputs.toString() ||
-        _clientKey != t.clientKey;
+        _clientKey != t.clientKey ||
+        // Written but not added yet: saving adds it.
+        _step.text.trim().isNotEmpty;
   }
 
   /// Saves if anything changed (before another item is opened beside the
@@ -137,12 +139,21 @@ class TodoEditorState extends ConsumerState<TodoEditor> {
   /// The fields were filled from a draft (offering Discard).
   bool _draftRestored = false;
 
+  /// The item as the fields were filled from it: saving writes only what
+  /// was changed here, so someone else's change to the rest stays.
+  late TodoItem _base;
+
+  /// Just saved: the fields take the saved item (with others' changes).
+  bool _justSaved = false;
+
   @override
   void initState() {
     super.initState();
+    _base = widget.item;
     if (_inPane) {
       _title.addListener(_rebuild);
       _notes.addListener(_rebuild);
+      _step.addListener(_rebuild);
     }
     final draft = _draft;
     if (draft != null) {
@@ -183,8 +194,11 @@ class TodoEditorState extends ConsumerState<TodoEditor> {
 
   /// Back to the saved item.
   void _reset() {
-    _title.text = t.title;
-    _notes.text = t.notes;
+    _base = t;
+    // (Setting the same text again would lose the cursor.)
+    if (_title.text.trim() != t.title) _title.text = t.title;
+    if (_notes.text.trim() != t.notes) _notes.text = t.notes;
+    _step.clear();
     _day = t.planned;
     _later = t.later;
     _due = t.due;
@@ -196,7 +210,8 @@ class TodoEditorState extends ConsumerState<TodoEditor> {
       ..clear()
       ..addAll(t.outputs);
     for (final e in _countControllers.entries) {
-      e.value.text = t.outputs[e.key]?.toString() ?? '';
+      final text = t.outputs[e.key]?.toString() ?? '';
+      if (e.value.text != text) e.value.text = text;
     }
     _clientKey = t.clientKey;
   }
@@ -209,8 +224,9 @@ class TodoEditorState extends ConsumerState<TodoEditor> {
     // nothing was being edited here, so show the new version.
     if (_inPane &&
         old.item.changedAt != t.changedAt &&
-        !_differsFrom(old.item)) {
+        (_justSaved || !_differsFrom(old.item))) {
       _reset();
+      _justSaved = false;
     }
   }
 
@@ -322,22 +338,29 @@ class TodoEditorState extends ConsumerState<TodoEditor> {
     final dueTime = _due != null && _dueTime;
     final starred = _starred;
     final repeat = _repeat;
-    final steps = [..._steps];
+    final typedStep = _step.text.trim();
+    final steps = [..._steps, if (typedStep.isNotEmpty) TodoStep(typedStep)];
     final item = t;
+    final base = _base;
+    String text(List<TodoStep> l) => [for (final s in l) s.toJson()].toString();
+    final sameDay = later == base.later && (later || _day == base.planned);
+    final sameDue = due == base.due && dueTime == base.dueTime;
+    final sameSteps = text(steps) == text(base.steps);
+    final sameOutputs = outputs.toString() == base.outputs.toString();
     final isNew = widget.isNew;
     final list = ref.read(todoListProvider.notifier);
     TodoItem apply(TodoItem x) {
       return x.copyWith(
-        title: title.length > 300 ? title.substring(0, 300) : title,
-        notes: notes,
-        day: day,
-        later: later,
-        due: due,
-        dueTime: dueTime,
-        starred: starred,
-        repeat: repeat,
-        steps: steps,
-        outputs: outputs,
+        title: title == base.title ? x.title : cutText(title, 300),
+        notes: notes == base.notes ? x.notes : notes,
+        day: sameDay ? x.day : day,
+        later: sameDay ? x.later : later,
+        due: sameDue ? x.due : due,
+        dueTime: sameDue ? x.dueTime : dueTime,
+        starred: starred == base.starred ? x.starred : starred,
+        repeat: repeat == base.repeat ? x.repeat : repeat,
+        steps: sameSteps ? x.steps : steps,
+        outputs: sameOutputs ? x.outputs : outputs,
         clientKey: keepClient ? x.clientKey : null,
         clientName: keepClient ? x.clientName : null,
         isNew: false,
@@ -367,6 +390,8 @@ class TodoEditorState extends ConsumerState<TodoEditor> {
         _outputs[e.key] = n;
       }
     }
+    _addStep();
+    _justSaved = _inPane;
     write();
     _draft?.done();
     if (_inPane) {
@@ -987,7 +1012,9 @@ class _PeoplePickerState extends ConsumerState<_PeoplePicker> {
                             leading: CircleAvatar(
                               radius: 14,
                               child: Text(
-                                p.name.isEmpty ? '?' : p.name[0].toUpperCase(),
+                                p.name.isEmpty
+                                    ? '?'
+                                    : p.name.characters.first.toUpperCase(),
                               ),
                             ),
                             title: Text(p.name),

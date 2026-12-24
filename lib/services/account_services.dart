@@ -7,6 +7,7 @@ import '../models/notify_settings.dart';
 import '../state/cloud_sync.dart';
 import 'cloud/cloud_api.dart';
 import 'error_reporter.dart';
+import 'todo_model.dart' show cutText;
 
 export '../models/notify_settings.dart';
 
@@ -387,8 +388,7 @@ class AuditEntry {
     return '$v';
   }
 
-  static String _short(String t) =>
-      t.length > 60 ? '${t.substring(0, 57)}…' : t;
+  static String _short(String t) => t.length > 60 ? '${cutText(t, 57)}…' : t;
 }
 
 /// What the activity log is narrowed to (Settings › About › Activity log).
@@ -545,6 +545,8 @@ String describeAccountError(Object e) {
       'needs_update' =>
         'The online database needs an update for this. Ask the admin to '
             'apply it.',
+      'busy' ||
+      'slow' => 'The online database is busy right now. Try again in a minute.',
       _ => 'That didn’t work (${e.code}).',
     };
   }

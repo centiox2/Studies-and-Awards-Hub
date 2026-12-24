@@ -81,6 +81,9 @@ class ReceiptNumbers {
         'p_currency': currency,
       });
       final r = IssuedReceipt.fromJson((reply! as Map).cast<String, Object?>());
+      // One made for an earlier amount is replaced by this: should the amount
+      // go back to what it was, that one isn't handed out again.
+      _kept.removeWhere((k, _) => k.$1 == revenueId);
       return _kept[key] = r;
     } on CloudException catch (e) {
       throw ReceiptRefused(_why(e));

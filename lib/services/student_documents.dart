@@ -237,8 +237,9 @@ class ExpiringDocuments extends Notifier<List<StudentDocument>?> {
       try {
         final docs = await ref.read(studentDocumentsProvider).expiring();
         // Someone else signed in meanwhile: not theirs.
-        if (!ref.mounted || ref.read(currentUserProvider)?.id != user) return;
-        state = docs;
+        // (Whoever that is may have asked too, so it goes round again.)
+        if (!ref.mounted) return;
+        if (ref.read(currentUserProvider)?.id == user) state = docs;
       } catch (e) {
         // Not there yet (the online database needs the update), or offline:
         // the page works without them.

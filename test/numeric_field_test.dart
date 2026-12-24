@@ -7,11 +7,11 @@ import 'package:client_tracker/widgets/numeric_field.dart';
 /// focus change crashed ("Null check operator used on a null value" in
 /// _NumericFieldState._onFocusChanged).
 void main() {
-  Widget cell(FocusNode node, {Key? key}) => MaterialApp(
+  Widget cell(FocusNode node, {Key? key, int value = 3}) => MaterialApp(
     home: Scaffold(
       body: NumericField(
         key: key,
-        value: 3,
+        value: value,
         onChanged: (_) {},
         focusNode: node,
       ),
@@ -31,6 +31,21 @@ void main() {
     node.unfocus();
     await tester.pump();
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a number changed on another device while the cursor was in its '
+      'cell shows once the cursor leaves', (tester) async {
+    final node = FocusNode();
+    addTearDown(node.dispose);
+    await tester.pumpWidget(cell(node));
+    node.requestFocus();
+    await tester.pump();
+    await tester.pumpWidget(cell(node, value: 7));
+    // Not under the cursor.
+    expect(find.text('3'), findsOneWidget);
+    node.unfocus();
+    await tester.pump();
+    expect(find.text('7'), findsOneWidget);
   });
 
   testWidgets('a cell given a new focus node listens to the new one only', (

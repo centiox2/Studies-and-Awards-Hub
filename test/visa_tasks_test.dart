@@ -559,6 +559,18 @@ void main() {
         ],
       });
       expect(find.text('Saved as the Canada list.'), findsOneWidget);
+
+      // The UK picked by mistake and changed: its list, untouched, gives
+      // way to Canada's, and back again.
+      for (final (country, cas) in const [
+        ('uk', findsOneWidget),
+        ('canada', findsNothing),
+        ('uk', findsOneWidget),
+      ]) {
+        await tester.tap(find.byKey(ValueKey('visa-country-$country')));
+        await tester.pumpAndSettle();
+        expect(find.text('CAS letter'), cas);
+      }
       expect(tester.takeException(), isNull);
     });
 

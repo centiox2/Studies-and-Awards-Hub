@@ -74,9 +74,9 @@ class _WrapUpState extends ConsumerState<_WrapUp> {
               status: ReportStatus.done,
               outputs: {
                 ...t.outputs,
-                for (final e in counts.entries)
-                  if (e.value > 0) e.key: e.value,
-              },
+                ...counts,
+                // A 0 typed over a count takes it away.
+              }..removeWhere((k, v) => v == 0 && counts.containsKey(k)),
             ),
           ),
         );
@@ -183,9 +183,16 @@ class _WrapUpState extends ConsumerState<_WrapUp> {
                                       isDense: true,
                                       hintText: '${t.outputs[o.key] ?? 0}',
                                     ),
-                                    onChanged: (v) =>
-                                        (_counts[t.id!] ??= {})[o.key] =
-                                            int.tryParse(v) ?? 0,
+                                    onChanged: (v) {
+                                      final counts = _counts[t.id!] ??= {};
+                                      final n = int.tryParse(v);
+                                      // Emptied: what the hint says.
+                                      if (n == null) {
+                                        counts.remove(o.key);
+                                      } else {
+                                        counts[o.key] = n;
+                                      }
+                                    },
                                   ),
                                 ),
                               ],

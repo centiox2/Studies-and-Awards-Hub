@@ -774,6 +774,30 @@ void main() {
     expect(find.text('Saved'), findsWidgets);
   });
 
+  testWidgets('taken off Saved by mistake: the open story saves it again', (
+    tester,
+  ) async {
+    backend.articles = [FakeNewsBackend.article(7)];
+    backend.saved.add(7);
+    await pump(tester);
+    await tester.tap(find.byKey(const ValueKey('tab-Saved')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('news-article-7')));
+    await tester.pumpAndSettle();
+    final save = find.byKey(const ValueKey('news-details-save'));
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    expect(backend.saved, isEmpty);
+    // It has left the list behind, and says so here.
+    expect(
+      find.descendant(of: save, matching: find.text('Save')),
+      findsOneWidget,
+    );
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    expect(backend.saved, {7});
+  });
+
   testWidgets('pages load as you go, continuing after the last article', (
     tester,
   ) async {

@@ -732,11 +732,13 @@ class ReportStartNotifier extends Notifier<ReportsStart?> {
   /// this device while offline is sent first.
   Future<void> refresh() async {
     final seq = ++_seq;
+    final me = ref.read(_reportsPerson);
     try {
       await ref.read(reportOutboxProvider.notifier).flush();
       await ref.read(editQueueProvider.notifier).flush();
       final start = await ref.read(dailyReportsProvider).start();
-      if (seq != _seq) return;
+      // Someone else signed in meanwhile: it isn't theirs.
+      if (seq != _seq || ref.read(_reportsPerson) != me) return;
       _error = null;
       state = start;
       ref.read(reportBadgeProvider.notifier).set(start.badge);
@@ -794,8 +796,11 @@ class ReportBadgeNotifier extends Notifier<ReportBadge?> {
   void set(ReportBadge badge) => state = badge;
 
   Future<void> refresh() async {
+    final me = ref.read(_reportsPerson);
     try {
-      state = await ref.read(dailyReportsProvider).badge();
+      final counts = await ref.read(dailyReportsProvider).badge();
+      // Someone else signed in meanwhile: they aren't theirs.
+      if (ref.mounted && ref.read(_reportsPerson) == me) state = counts;
     } catch (_) {
       // Offline for a moment: keep the last counts.
     }
@@ -812,10 +817,14 @@ class ReportNotificationsLoader {
   ReportNotificationsLoader(this._ref);
   final Ref _ref;
   Future<List<ReportNotification>>? _loading;
+  int? _user;
 
   Future<List<ReportNotification>> load() {
     final now = _loading;
-    if (now != null) return now;
+    final me = _ref.read(currentUserProvider)?.id;
+    // (Never the last person's, still on its way as someone else signs in.)
+    if (now != null && _user == me) return now;
+    _user = me;
     final next = _ref.read(dailyReportsProvider).notifications();
     _loading = next;
     next.then((_) {}, onError: (_) {}).whenComplete(() {
@@ -1009,7 +1018,9 @@ class ReportOutboxNotifier extends Notifier<List<QueuedTask>> {
 
   @override
   List<QueuedTask> build() {
-    final me = ref.watch(currentUserProvider)?.id;
+    // Only who it is: their record read again mustn't start it over while
+    // something is being sent.
+    final me = ref.watch(currentUserProvider.select((u) => u?.id));
     _user = me;
     if (me == null) return const [];
     _loading = _load(me);
@@ -1018,37 +1029,45 @@ class ReportOutboxNotifier extends Notifier<List<QueuedTask>> {
 
   Future<void> _load(int me) async {
     try {
-      final raw = (await SharedPreferences.getInstance()).getString(_key(me));
-      if (raw == null || _user != me) return;
-      final items = [
-        for (final r in jsonDecode(raw) as List)
-          QueuedTask.fromJson((r as Map).cast<String, Object?>()),
-      ];
-      if (_user == me) state = [...items, ...state];
+      final items = await _read(me);
+      if (items.isNotEmpty && _user == me) state = [...items, ...state];
     } catch (_) {
       // Unreadable: nothing waiting.
     }
   }
 
-  Future<void> _store() async {
-    final me = _user;
+  static Future<List<QueuedTask>> _read(int user) async {
+    final raw = (await SharedPreferences.getInstance()).getString(_key(user));
+    return [
+      if (raw != null)
+        for (final r in jsonDecode(raw) as List)
+          QueuedTask.fromJson((r as Map).cast<String, Object?>()),
+    ];
+  }
+
+  /// Whose they are, and what they are, is settled now: someone else may
+  /// sign in before it's written.
+  Future<void> _store() => _write(_user, state);
+
+  static Future<void> _write(int? me, List<QueuedTask> waiting) async {
     if (me == null) return;
     final prefs = await SharedPreferences.getInstance();
-    if (state.isEmpty) {
+    if (waiting.isEmpty) {
       await prefs.remove(_key(me));
     } else {
       await prefs.setString(
         _key(me),
-        jsonEncode([for (final q in state) q.toJson()]),
+        jsonEncode([for (final q in waiting) q.toJson()]),
       );
     }
   }
 
   /// The report day: the server's, unless that was read on an earlier
   /// day (kept from before, offline overnight); then Kenya's today.
-  DateTime get _today {
+  DateTime get _today => _dayOf(ref.read(reportStartProvider)?.meta);
+
+  static DateTime _dayOf(ReportsMeta? meta) {
     final kenya = nairobiToday();
-    final meta = ref.read(reportStartProvider)?.meta;
     if (meta == null || meta.today.isBefore(kenya)) return kenya;
     return meta.today;
   }
@@ -1062,6 +1081,11 @@ class ReportOutboxNotifier extends Notifier<List<QueuedTask>> {
     bool submit = false,
     String note = '',
   }) async {
+    // Whose it is, should someone else sign in while it's on its way.
+    final me = _user;
+    final meta = ref.exists(reportStartProvider)
+        ? ref.read(reportStartProvider)?.meta
+        : null;
     await _loading;
     final service = ref.read(dailyReportsProvider);
     // A new task keeps one name for creating it through every try, online
@@ -1082,22 +1106,55 @@ class ReportOutboxNotifier extends Notifier<List<QueuedTask>> {
     } catch (e) {
       // Only a lost connection is queued; any other fault is shown.
       if (!isConnectionError(e)) rethrow;
-      return (task: _queue(report, submit, note), queued: true);
+      if (_user == me || me == null) {
+        return (task: _queue(report, submit, note), queued: true);
+      }
+      // Kept with theirs, sent when they sign in again.
+      final waiting = await _read(me);
+      final item = _item(report, submit, note, waiting, meta, _dayOf(meta));
+      await _write(me, _with(waiting, item));
+      return (task: item.report, queued: true);
     }
   }
 
+  static List<QueuedTask> _with(List<QueuedTask> waiting, QueuedTask item) => [
+    for (final q in waiting)
+      if (q.report.id != item.report.id) q,
+    item,
+  ];
+
   ActivityReport _queue(ActivityReport report, bool submit, String note) {
-    final today = _today;
+    final item = _item(
+      report,
+      submit,
+      note,
+      state,
+      ref.read(reportStartProvider)?.meta,
+      _today,
+    );
+    state = _with(state, item);
+    unawaited(_store());
+    ref.read(reportsChangedProvider.notifier).bump();
+    return item.report;
+  }
+
+  static QueuedTask _item(
+    ActivityReport report,
+    bool submit,
+    String note,
+    List<QueuedTask> waiting,
+    ReportsMeta? me,
+    DateTime today,
+  ) {
     // A change to something already waiting replaces it.
-    final old = state.where((q) => q.report.id == report.id).firstOrNull;
+    final old = waiting.where((q) => q.report.id == report.id).firstOrNull;
     final submitting =
         submit || (old?.submit ?? false) && !report.status.isOpen;
-    final minId = state.fold<int>(
+    final minId = waiting.fold<int>(
       0,
       (m, q) => (q.report.id ?? 0) < m ? q.report.id! : m,
     );
     final id = report.id ?? minId - 1;
-    final me = ref.read(reportStartProvider)?.meta;
     final shown = report.copyWith(
       departmentId: report.departmentId ?? me?.myDepartmentId,
       id: id,
@@ -1113,19 +1170,7 @@ class ReportOutboxNotifier extends Notifier<List<QueuedTask>> {
       note: note,
       doneOn: submitting ? today : null,
     );
-    final item = QueuedTask(
-      report: shown,
-      payload: payload,
-      submit: submitting,
-    );
-    state = [
-      for (final q in state)
-        if (q.report.id != id) q,
-      item,
-    ];
-    unawaited(_store());
-    ref.read(reportsChangedProvider.notifier).bump();
-    return shown;
+    return QueuedTask(report: shown, payload: payload, submit: submitting);
   }
 
   /// Takes back something waiting to be sent (Undo). True if it was there.
@@ -1142,15 +1187,16 @@ class ReportOutboxNotifier extends Notifier<List<QueuedTask>> {
 
   /// Refusals that are about the connection or the sign-in, not the task:
   /// everything waits and is sent again later.
-  static const _tryLater = {'not_signed_in', 'needs_update', 'busy'};
+  static const _tryLater = {'not_signed_in', 'needs_update', 'busy', 'slow'};
 
   /// Sends what is waiting, oldest first. It stops (keeping everything)
   /// when the connection, the sign-in or the online database isn't ready;
   /// a task the online database refuses stays here with the reason, to be
   /// changed or discarded by the person — nothing is thrown away unasked.
   Future<void> flush() async {
+    final me = _user;
     await _loading;
-    if (_flushing || state.isEmpty) return;
+    if (_user != me || _flushing || state.isEmpty) return;
     _flushing = true;
     var sent = false;
     try {
@@ -1162,7 +1208,7 @@ class ReportOutboxNotifier extends Notifier<List<QueuedTask>> {
         try {
           await service.saveQueued(q.payload);
         } on CloudException catch (e) {
-          if (_tryLater.contains(e.code)) break;
+          if (_user != me || _tryLater.contains(e.code)) break;
           final why = describeReportError(e);
           refused = why;
           state = [
@@ -1171,6 +1217,18 @@ class ReportOutboxNotifier extends Notifier<List<QueuedTask>> {
           await _store();
           continue;
         } catch (_) {
+          break;
+        }
+        if (_user != me) {
+          // Someone else signed in meanwhile: it isn't sent a second time
+          // when this person is back, and the rest waits for them.
+          if (me != null) {
+            final sentId = q.report.id;
+            await _write(me, [
+              for (final x in await _read(me))
+                if (x.report.id != sentId) x,
+            ]);
+          }
           break;
         }
         sent = true;
@@ -1272,6 +1330,8 @@ class ReportChoicesNotifier extends Notifier<ReportChoices> {
       final raw = (await SharedPreferences.getInstance()).getString(_key(me));
       if (raw == null) return;
       final j = (jsonDecode(raw) as Map).cast<String, Object?>();
+      // Someone else signed in meanwhile: these aren't theirs.
+      if (!ref.mounted || ref.read(currentUserProvider)?.id != me) return;
       state = (
         mode: j['mode'] as String? ?? 'done',
         urgency: TaskUrgency.fromCode(j['urgency'] as String?),
@@ -1282,13 +1342,14 @@ class ReportChoicesNotifier extends Notifier<ReportChoices> {
   }
 
   Future<void> remember({String? mode, TaskUrgency? urgency}) async {
-    state = (mode: mode ?? state.mode, urgency: urgency ?? state.urgency);
+    final now = (mode: mode ?? state.mode, urgency: urgency ?? state.urgency);
+    state = now;
     final me = ref.read(currentUserProvider)?.id;
     if (me == null) return;
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(
       _key(me),
-      jsonEncode({'mode': state.mode, 'urgency': state.urgency.code}),
+      jsonEncode({'mode': now.mode, 'urgency': now.urgency.code}),
     );
   }
 }

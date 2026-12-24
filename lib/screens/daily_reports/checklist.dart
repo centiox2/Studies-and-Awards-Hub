@@ -7,6 +7,7 @@ import '../../widgets/mentions.dart';
 import '../../widgets/unmeasured.dart';
 import 'checklist_links.dart';
 import '../../services/spell_check.dart';
+import '../../services/todo_model.dart' show cutText;
 
 /// A task's checklist: a progress line, each item with its box (tap the
 /// text to change it, drag the handle to move it, × to remove it), and a
@@ -111,7 +112,7 @@ class _ChecklistEditorState extends State<ChecklistEditor> {
       for (final l in lines.take(room))
         CheckItem(
           id: CheckItem.newId(),
-          text: l.length > 300 ? l.substring(0, 300) : l,
+          text: cutText(l, 300),
           match: widget.documents ? defaultMatchWords(l) : const [],
         ),
     ]);

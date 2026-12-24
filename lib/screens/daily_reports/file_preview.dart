@@ -78,6 +78,23 @@ class _PreviewState extends State<_Preview> {
 
   final _zoom = TransformationController();
 
+  /// Opening it or saving a copy didn't work.
+  String? _said;
+
+  /// Saving over a file that's open in Word, say, fails: said here.
+  Future<void> _hand(
+    Future<void> Function(Uint8List bytes) how,
+    Uint8List bytes,
+    String problem,
+  ) async {
+    if (_said != null) setState(() => _said = null);
+    try {
+      await how(bytes);
+    } catch (_) {
+      if (mounted) setState(() => _said = problem);
+    }
+  }
+
   PreviewKind get _kind => previewKindOf(widget.file.name);
 
   @override
@@ -189,7 +206,13 @@ class _PreviewState extends State<_Preview> {
                       key: const ValueKey('file-preview-save'),
                       onPressed: bytes == null
                           ? null
-                          : () => widget.onSave(bytes),
+                          : () => _hand(
+                              widget.onSave,
+                              bytes,
+                              'The copy couldn’t be saved. If a file by '
+                              'that name is open, close it or choose '
+                              'another name.',
+                            ),
                       icon: const Icon(Icons.download_outlined, size: 18),
                       label: const Text('Save a copy'),
                     );
@@ -197,7 +220,11 @@ class _PreviewState extends State<_Preview> {
                       key: const ValueKey('file-preview-open'),
                       onPressed: bytes == null
                           ? null
-                          : () => widget.onOpen(bytes),
+                          : () => _hand(
+                              widget.onOpen,
+                              bytes,
+                              'It couldn’t be opened. Try Save a copy.',
+                            ),
                       icon: const Icon(Icons.open_in_new, size: 18),
                       label: const Text('Open in app'),
                     );
@@ -246,6 +273,17 @@ class _PreviewState extends State<_Preview> {
                   },
                 ),
               ),
+              if (_said case final said?)
+                Padding(
+                  key: const ValueKey('file-preview-said'),
+                  padding: const EdgeInsets.fromLTRB(18, 0, 18, 10),
+                  child: Text(
+                    said,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: c.negativeFg,
+                    ),
+                  ),
+                ),
               Divider(height: 1, color: c.borderSubtle),
               Expanded(
                 child: ColoredBox(color: c.chrome, child: _body(theme, c)),

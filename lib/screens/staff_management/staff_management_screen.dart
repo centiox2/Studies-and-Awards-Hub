@@ -327,6 +327,8 @@ class _StaffTable extends ConsumerWidget {
     WidgetRef ref,
     Staff member,
   ) async {
+    // Undo may be pressed after this page has gone.
+    final container = ProviderScope.containerOf(context, listen: false);
     final confirmed = await showAppDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -357,8 +359,8 @@ class _StaffTable extends ConsumerWidget {
       ref.read(dataVersionProvider.notifier).bump();
       if (!context.mounted) return;
       showUndoSnack(context, 'Deleted ${member.name}', () {
-        removed.restore(ref.read(databaseProvider));
-        ref.read(dataVersionProvider.notifier).bump();
+        removed.restore(container.read(databaseProvider));
+        container.read(dataVersionProvider.notifier).bump();
       });
     }
   }
@@ -499,7 +501,7 @@ class _StaffRow extends StatelessWidget {
                       ? '?'
                       : member.name.trim().contains(' ')
                       ? initialsOf(member.name)
-                      : member.name[0].toUpperCase(),
+                      : member.name.characters.first.toUpperCase(),
                   style: theme.textTheme.labelMedium?.copyWith(
                     fontWeight: FontWeight.w600,
                     color: scheme.onSurfaceVariant,

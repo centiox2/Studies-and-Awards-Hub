@@ -139,6 +139,44 @@ void main() {
     expect(methods.toSet(), {'update'});
   });
 
+  testWidgets('signed in, the tasks not here yet: it keeps what it shows', (
+    tester,
+  ) async {
+    final sent = <Map<String, Object?>>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      HomeWidget.channel,
+      (call) async {
+        sent.add(
+          (jsonDecode(call.arguments as String) as Map).cast<String, Object?>(),
+        );
+        return null;
+      },
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        HomeWidget.channel,
+        null,
+      ),
+    );
+    HomeWidget.enabled = true;
+    addTearDown(() => HomeWidget.enabled = false);
+    final container = ProviderContainer(
+      overrides: [
+        reportViewProvider.overrideWith((ref) => null),
+        currentUserProvider.overrideWith(_Me.new),
+      ],
+    );
+    addTearDown(container.dispose);
+    container.listen(homeWidgetProvider, (_, _) {});
+    await tester.pump(const Duration(seconds: 1));
+    expect(sent, isEmpty);
+
+    // Signed out before they ever came: the widget is told.
+    (container.read(currentUserProvider.notifier) as _Me).leave();
+    await tester.pump(const Duration(seconds: 1));
+    expect(sent.single['signedIn'], isFalse);
+  });
+
   test('off (not Android): nothing is sent', () {
     HomeWidget.enabled = false;
     final container = ProviderContainer(
@@ -149,6 +187,18 @@ void main() {
     addTearDown(container.dispose);
     expect(() => container.read(homeWidgetProvider), returnsNormally);
   });
+}
+
+class _Me extends CurrentUserNotifier {
+  @override
+  AppUser? build() => const AppUser(
+    id: 1,
+    username: 'ada',
+    fullName: 'Ada Admin',
+    role: UserRole.admin,
+  );
+
+  void leave() => state = null;
 }
 
 class _View extends Notifier<ReportsStart?> {

@@ -588,7 +588,7 @@ class _TemplateEditorState extends ConsumerState<TemplateEditor> {
       initialTime: TimeOfDay(hour: m ~/ 60, minute: m % 60),
       helpText: 'Due by',
     );
-    if (picked != null) {
+    if (picked != null && mounted) {
       setState(() => _dueMinute = picked.hour * 60 + picked.minute);
     }
   }

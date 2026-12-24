@@ -53,6 +53,13 @@ class _ReportInsightsState extends ConsumerState<ReportInsights> {
     _load();
   }
 
+  @override
+  void didUpdateWidget(ReportInsights old) {
+    super.didUpdateWidget(old);
+    // Left open overnight: up to the new day.
+    if (old.meta.today != widget.meta.today) _load();
+  }
+
   Future<void> _load() async {
     final ask = ++_asked;
     final (from, to) = _range;
@@ -86,6 +93,8 @@ class _ReportInsightsState extends ConsumerState<ReportInsights> {
       setState(() {
         _error = e;
         _loading = false;
+        // Never another period's figures under this one's name.
+        _days = known;
       });
     }
   }

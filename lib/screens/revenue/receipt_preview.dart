@@ -125,7 +125,7 @@ class _ReceiptPreviewState extends ConsumerState<ReceiptPreview> {
   int _run = 0;
   bool _busy = false;
 
-  /// The payer was changed and the PDF not made again yet.
+  /// The payer or the paper was changed and the PDF not made again yet.
   bool _stale = false;
 
   @override
@@ -223,13 +223,15 @@ class _ReceiptPreviewState extends ConsumerState<ReceiptPreview> {
   /// reason is shown with a way to try again.
   Future<bool> _render() async {
     final run = ++_run;
-    _stale = false;
     if (_error != null) setState(() => _error = null);
     try {
       final assets = await ref.read(receiptAssetsProvider.future);
       final pdf = await receiptToPdf(_data, _details, assets);
       if (!mounted || run != _run) return false;
-      setState(() => _pdf = pdf);
+      setState(() {
+        _pdf = pdf;
+        _stale = false;
+      });
       Uint8List? png;
       try {
         png = await ref.read(receiptOutputProvider).preview(pdf);
@@ -361,7 +363,10 @@ class _ReceiptPreviewState extends ConsumerState<ReceiptPreview> {
         onPayer: _payerChanged,
         paper: details.paper,
         onPaper: (p) {
-          setState(() => _paper = p);
+          setState(() {
+            _paper = p;
+            _stale = true;
+          });
           unawaited(_render());
         },
         ready: _pdf != null && !_busy,

@@ -292,6 +292,11 @@ void main() {
       expect(changed.number, 123);
       expect(changed.replaces, 121);
       expect(receiptLabel(1234567), 'RCT-1234567');
+      // And back to what it was: not the first one again, it was replaced.
+      final back = await issue(77, 1250050);
+      expect(back.number, 124);
+      expect(back.replaces, 123);
+      expect((await issue(78, 100)).number, 122, reason: 'others stay kept');
     });
 
     test('refusals in words', () async {

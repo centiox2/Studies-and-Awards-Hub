@@ -217,6 +217,8 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
           .where((w) => w.week.id == weekId)
           .firstOrNull
           ?.week;
+      // Undo may be pressed after this page has gone.
+      final container = ProviderScope.containerOf(context, listen: false);
       final removed = ref.read(weekRepositoryProvider).deleteWeek(weekId);
       ref.read(dataVersionProvider.notifier).bump();
       if (!mounted) return;
@@ -226,8 +228,8 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
             ? 'Week deleted'
             : 'Deleted ${weekRangeLabel(week.startDate, week.endDate)}',
         () {
-          removed.restore(ref.read(databaseProvider));
-          ref.read(dataVersionProvider.notifier).bump();
+          removed.restore(container.read(databaseProvider));
+          container.read(dataVersionProvider.notifier).bump();
         },
       );
     }

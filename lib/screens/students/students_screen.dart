@@ -95,6 +95,7 @@ class _SavedView {
     this.contact,
     this.quiet = false,
     this.expiring = false,
+    this.starred = false,
     this.finished = false,
     this.sort,
   });
@@ -110,6 +111,9 @@ class _SavedView {
 
   /// Only those with a document expiring soon.
   final bool expiring;
+
+  /// Only the starred ones.
+  final bool starred;
   final bool finished;
   final _Sort? sort;
 
@@ -123,6 +127,7 @@ class _SavedView {
     'contact': ?contact,
     if (quiet) 'quiet': true,
     if (expiring) 'expiring': true,
+    if (starred) 'starred': true,
     if (finished) 'finished': true,
     'sort': ?sort?.name,
   };
@@ -140,6 +145,7 @@ class _SavedView {
     contact: j['contact'] as String?,
     quiet: j['quiet'] == true,
     expiring: j['expiring'] == true,
+    starred: j['starred'] == true,
     finished: j['finished'] == true,
     sort: _enum(_Sort.values, j['sort']),
   );
@@ -154,6 +160,7 @@ class _SavedView {
       contact == o.contact &&
       quiet == o.quiet &&
       expiring == o.expiring &&
+      starred == o.starred &&
       finished == o.finished &&
       sort == o.sort;
 }
@@ -265,6 +272,7 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
     contact: _contact,
     quiet: _quiet,
     expiring: _expiring,
+    starred: _starredOnly,
     finished: _finished,
     sort: _sort,
   );
@@ -280,9 +288,11 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
       _contact = v.contact;
       _quiet = v.quiet;
       _expiring = v.expiring;
+      _starredOnly = v.starred;
+      _finished = v.finished;
       if (v.sort != null) _sort = v.sort!;
     });
-    if (v.finished) _showFinished(true, data);
+    if (v.finished && !data.withFinished) _load(withFinished: true);
   }
 
   Future<void> _saveView(_Tab tab) async {
@@ -379,15 +389,19 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
 
   /// Opens with what was read last (if anything), then asks the online
   /// database whether anything changed: a few bytes when nothing did.
+  int _loadSeq = 0;
   Future<void> _load({bool? withFinished}) async {
     final before = ref.read(studentsCacheProvider);
-    final want = withFinished ?? before?.withFinished ?? false;
+    // (Finished may have been turned on while its students are on the way.)
+    final want = withFinished ?? ((before?.withFinished ?? false) || _finished);
+    final seq = ++_loadSeq;
     setState(() => _loading = true);
     try {
       final data = await ref
           .read(studentsProvider)
           .read(since: before, withFinished: want);
-      if (!mounted) return;
+      // Asked again since: that answer has everything this one has.
+      if (!mounted || seq != _loadSeq) return;
       ref.read(studentsCacheProvider.notifier).put(data);
       setState(() {
         _error = null;
@@ -402,7 +416,7 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
         if (s != null) showStudentDetails(context, s, data);
       }
     } catch (e) {
-      if (!mounted) return;
+      if (!mounted || seq != _loadSeq) return;
       setState(() {
         _error = describeStudentsError(e);
         _loading = false;

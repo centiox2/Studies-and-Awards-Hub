@@ -52,7 +52,9 @@ class NewsReaderScreen extends ConsumerWidget {
             ?.items
             .where((x) => x.id == article.id)
             .firstOrNull ??
-        article;
+        article.copyWith(
+          saved: ref.watch(newsSavedHereProvider)[article.id] ?? article.saved,
+        );
     final args = (a.url, a.title);
     final page = kIsWeb ? null : ref.watch(newsReaderProvider(args));
     Future<void> openSite() async {

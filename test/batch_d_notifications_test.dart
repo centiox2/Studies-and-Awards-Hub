@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -9,6 +10,7 @@ import 'package:client_tracker/design/app_theme.dart';
 import 'package:client_tracker/screens/daily_reports/notifications_sheet.dart';
 import 'package:client_tracker/screens/settings/notifications_section.dart';
 import 'package:client_tracker/services/account_services.dart';
+import 'package:client_tracker/services/cloud/cloud_api.dart';
 import 'package:client_tracker/services/daily_reports_service.dart';
 import 'package:client_tracker/services/phone_alerts.dart';
 import 'package:client_tracker/state/app_state.dart';
@@ -396,6 +398,9 @@ void main() {
       ];
     });
 
+    // Set: marking as read waits for it, then fails.
+    Completer<void>? holdRead;
+
     List overrides() => [
       availableAppTabsProvider.overrideWithValue(const [
         AppTab.dailyReports,
@@ -405,6 +410,11 @@ void main() {
         DailyReportsService((name, [params]) async {
           if (name == 'report_notifications') return rows;
           if (name == 'report_notifications_read') {
+            final wait = holdRead;
+            if (wait != null) {
+              await wait.future;
+              throw CloudException('offline');
+            }
             marked.add(params?['p_ids']);
             return null;
           }
@@ -428,6 +438,30 @@ void main() {
         ),
       ),
     );
+
+    testWidgets('one that couldn’t be marked read goes back alone', (
+      tester,
+    ) async {
+      await pumpIn(tester, host(), overrides: overrides());
+      await tester.tap(find.byKey(const ValueKey('open')));
+      await tester.pumpAndSettle();
+      expect(find.text('3 new'), findsOne);
+      final hold = holdRead = Completer<void>();
+      addTearDown(() => holdRead = null);
+      await tester.tap(find.byKey(const ValueKey('notification-read-6')));
+      await tester.pump();
+      expect(find.text('2 new'), findsOne);
+      // Another is read while that one is on its way.
+      holdRead = null;
+      await tester.tap(find.byKey(const ValueKey('notification-read-5')));
+      await tester.pump();
+      expect(find.text('1 new'), findsOne);
+      hold.complete();
+      await tester.pumpAndSettle();
+      expect(find.text('2 new'), findsOne);
+      expect(find.byKey(const ValueKey('notification-read-6')), findsOne);
+      expect(find.byKey(const ValueKey('notification-read-5')), findsNothing);
+    });
 
     testWidgets('grouped by day, filtered, and read one or all', (
       tester,

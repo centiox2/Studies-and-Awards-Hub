@@ -15,6 +15,7 @@ import '../../repositories/application_repository.dart';
 import '../../services/app_links.dart';
 import '../../widgets/copy_link_button.dart';
 import '../../widgets/detail_pane.dart';
+import '../../widgets/kept_pages.dart';
 import '../../services/table_export.dart';
 import '../../services/airtable_sync_service.dart';
 import '../../services/favourites_service.dart';
@@ -169,7 +170,7 @@ class _ApplicationsScreenState extends ConsumerState<ApplicationsScreen> {
         _status = status;
         _inProgressOnly = inProgress;
         _country = _assignee = _rto = null;
-        _offerOverdueOnly = false;
+        _offerOverdueOnly = _starredOnly = false;
         _search.clear();
       });
 
@@ -367,6 +368,7 @@ class _ApplicationsScreenState extends ConsumerState<ApplicationsScreen> {
     if (!widget.canUpload || !photoDropSupported) return page;
     // Windows: drop the CSV onto the page.
     return DropTarget(
+      enable: PageActivity.takesDrops(context),
       onDragEntered: (_) => setState(() => _dragging = true),
       onDragExited: (_) => setState(() => _dragging = false),
       onDragDone: (details) async {
@@ -1345,6 +1347,8 @@ class _ApplicationsScreenState extends ConsumerState<ApplicationsScreen> {
     _rto = f.rto;
     _inProgressOnly = f.inProgress;
     _offerOverdueOnly = f.offerOverdue;
+    // (Starred isn't part of a saved filter.)
+    _starredOnly = false;
     _search.text = f.search;
   });
 

@@ -45,6 +45,9 @@ class FakeCloud implements CloudApi {
   String? password;
   final tokens = <String>{};
   bool offline = false;
+
+  /// What every push is answered with (the server in trouble); null: works.
+  CloudException? failPushes;
   final _changes = StreamController<CloudChange>.broadcast();
   final _connection = StreamController<bool>.broadcast();
 
@@ -226,6 +229,7 @@ class FakeCloud implements CloudApi {
   Future<void> push(String token, Map<String, Object?> payload) async {
     _online();
     pushes++;
+    if (failPushes case final e?) throw e;
     final during = duringPush;
     duringPush = null;
     during?.call();
@@ -2346,6 +2350,26 @@ void main() {
     expect(SupabaseCloudApi.errorCode('PGRST202', 'not found'), 'needs_update');
     expect(SupabaseCloudApi.errorCode('P0001', 'not_allowed'), 'not_allowed');
     expect(SupabaseCloudApi.errorCode('XX000', 'something else'), 'other');
+    // The server in trouble, not a refusal: edits wait and are sent again.
+    for (final code in ['503', '522', '429', 'PGRST003', '57P03']) {
+      expect(SupabaseCloudApi.errorCode(code, '<html>'), 'busy', reason: code);
+    }
+    expect(SupabaseCloudApi.errorCode('400', 'no'), 'other');
+  });
+
+  test('a change the online database was too slow for stays waiting', () async {
+    final token = await cloud.claim('pass1234');
+    final a = SyncEngine(admin, cloud);
+    await a.pull(token: token, readToken: token);
+    WeekRepository(admin).createWeekFor(DateTime(2026, 10, 12));
+    final waiting = a.pending;
+    cloud.failPushes = CloudException('slow');
+    await expectLater(a.flush(token), throwsA(isA<CloudException>()));
+    expect(a.pending, waiting);
+    expect(a.heldBack, isEmpty);
+    cloud.failPushes = null;
+    await a.flush(token);
+    expect(a.pending, 0);
   });
 
   test('a fresh copy from an empty cloud changes nothing', () async {
