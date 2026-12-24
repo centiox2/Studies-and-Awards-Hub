@@ -44,6 +44,9 @@ class _TeamPeopleState extends ConsumerState<TeamPeople> {
   int _week = 0;
   int? _department;
   ReportDays? _days;
+
+  /// The week and department [_days] is of.
+  (DateTime, int?)? _shownFor;
   Object? _error;
   bool _loading = true;
   bool _all = false;
@@ -69,6 +72,13 @@ class _TeamPeopleState extends ConsumerState<TeamPeople> {
     _load();
   }
 
+  @override
+  void didUpdateWidget(TeamPeople old) {
+    super.didUpdateWidget(old);
+    // Left open overnight: the new day (and its week).
+    if (old.meta.today != widget.meta.today) _load();
+  }
+
   Future<void> _load() async {
     final ask = ++_asked;
     setState(() {
@@ -76,6 +86,7 @@ class _TeamPeopleState extends ConsumerState<TeamPeople> {
       _error = null;
     });
     // From the working day before Monday, for "yesterday" on a Monday.
+    final key = (_monday, _department);
     final from = previousWorkday(_monday);
     final to = _add(_monday, 4);
     try {
@@ -85,6 +96,7 @@ class _TeamPeopleState extends ConsumerState<TeamPeople> {
       if (!mounted || ask != _asked) return;
       setState(() {
         _days = days;
+        _shownFor = key;
         _loading = false;
       });
     } catch (e) {
@@ -92,6 +104,8 @@ class _TeamPeopleState extends ConsumerState<TeamPeople> {
       setState(() {
         _error = e;
         _loading = false;
+        // Never another week's days under this one's.
+        if (_shownFor != key) _days = null;
       });
     }
   }
@@ -127,6 +141,8 @@ class _TeamPeopleState extends ConsumerState<TeamPeople> {
 
   @override
   Widget build(BuildContext context) {
+    // Someone sent their report: "reported today" says so.
+    ref.listen(reportsChangedProvider, (_, _) => _load());
     final theme = Theme.of(context);
     final c = Clarity.of(theme);
     final days = _days;

@@ -1128,6 +1128,15 @@ class _PhoneWeekState extends State<PhoneWeek> {
   late DateTime _day = widget.meta.today;
 
   @override
+  void didUpdateWidget(PhoneWeek old) {
+    super.didUpdateWidget(old);
+    // Left open overnight on today: the new today.
+    if (old.meta.today != widget.meta.today && _day == old.meta.today) {
+      _day = widget.meta.today;
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final c = Clarity.of(theme);

@@ -278,9 +278,14 @@ class _VisaFieldsState extends ConsumerState<VisaFields> {
   void _fillFromList(List<VisaList> all) {
     final country = _v.country;
     final saved = _savedFor(all);
-    if (country == null || saved == null || _filledFor.contains(country)) {
-      return;
-    }
+    if (country == null || saved == null) return;
+    // Another country's list, untouched, is changed for this one's even
+    // when this one was filled in before (the country picked back).
+    final others =
+        _v.items.isNotEmpty &&
+        _v.fromList != null &&
+        _v.fromList!.country != country;
+    if (_filledFor.contains(country) && !others) return;
     if (_v.items.isNotEmpty && _v.changedFromList) return;
     _filledFor.add(country);
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -746,7 +751,7 @@ class _ClientFieldState extends ConsumerState<_ClientField> {
       final cache = ref.read(studentsCacheProvider.notifier);
       Future(() async {
         try {
-          cache.put(await service.read());
+          await cache.load(service);
         } catch (_) {
           if (mounted) setState(() => _failed = true);
         }

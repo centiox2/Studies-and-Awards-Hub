@@ -787,4 +787,13 @@ class StudentsCache extends Notifier<StudentsData?> {
   }
 
   void put(StudentsData? data) => state = data;
+
+  /// Keeps what [service] reads, unless someone else has signed in
+  /// meanwhile (they read their own).
+  Future<void> load(StudentsService service) async {
+    int? user() => ref.read(currentUserProvider)?.id;
+    final who = user();
+    final data = await service.read();
+    if (ref.mounted && user() == who) state = data;
+  }
 }

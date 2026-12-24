@@ -178,6 +178,10 @@ class _DailyReportsScreenState extends ConsumerState<DailyReportsScreen> {
     }
   }
 
+  /// Team opens on its tasks (it may have been left on People).
+  void _showTasks() =>
+      ref.read(teamLayoutProvider.notifier).set(TeamLayout.tasks);
+
   static _Tab _firstTab(ReportsMeta meta) =>
       meta.seesOthers && meta.myDepartmentId == null ? _Tab.team : _Tab.mine;
 
@@ -471,6 +475,7 @@ class _DailyReportsScreenState extends ConsumerState<DailyReportsScreen> {
                               toReview: waiting,
                               onOpen: (t) => _openTask(context, ref, meta, t),
                               onReview: () => setState(() {
+                                _showTasks();
                                 _tab = _Tab.team;
                                 if (_query.isNotEmpty || _searchOpen) {
                                   _searchDebounce?.cancel();
@@ -510,8 +515,10 @@ class _DailyReportsScreenState extends ConsumerState<DailyReportsScreen> {
                                     meta: meta,
                                     phone: phone,
                                     reporting: true,
-                                    onShowBoard: () =>
-                                        setState(() => _tab = _Tab.team),
+                                    onShowBoard: () {
+                                      _showTasks();
+                                      setState(() => _tab = _Tab.team);
+                                    },
                                   ),
                                 ],
                               ),
@@ -1085,8 +1092,11 @@ class _MyBoardState extends ConsumerState<_MyBoard> {
 
   /// The chosen tasks, as they are now.
   List<ActivityReport> get _chosenTasks => [
-    for (final t in widget.start.tasks)
-      if (_chosen?.contains(t.id) ?? false) t,
+    // By id: what was sent is listed apart from what's still open.
+    ...{
+      for (final t in [...widget.start.submissions, ...widget.start.tasks])
+        if (_chosen?.contains(t.id) ?? false) t.id: t,
+    }.values,
   ];
 
   /// Runs [each] on every chosen task, then says how it went.
@@ -2013,9 +2023,12 @@ class _TeamBoardState extends ConsumerState<_TeamBoard> {
     _reviewable = _f.reviewable;
     if (_f.period != null && _f.from != null && _f.to != null) {
       _period = _f.period!;
-      _from = _f.from!;
-      _to = _f.to!;
-      _summary = _f.summary;
+      // Today, this week and this month as they are now, not as they were
+      // when this was last open (yesterday, say).
+      (_from, _to) = _period == _Period.custom
+          ? (_f.from!, _f.to!)
+          : _rangeFor(_period, meta.today);
+      if (_from == _f.from && _to == _f.to) _summary = _f.summary;
     }
     _load();
     // Picks up new work sent for review even when the count stays the same.
@@ -2450,37 +2463,50 @@ class _TeamBoardState extends ConsumerState<_TeamBoard> {
 
   /// The work sent in the period, with the figures, as a PDF or Excel.
   Future<void> _export(bool pdf) async {
-    final summary = _summary;
-    if (summary == null || _exporting) return;
+    if (_summary == null || _exporting) return;
     setState(() => _exporting = true);
     try {
-      final entries = await ref
-          .read(dailyReportsProvider)
-          .listAll(
-            ReportFilter(
-              from: _from,
-              to: _to,
-              departmentId: _departmentId,
-              userId: _userId,
-              urgency: _urgency,
-              // (Overdue and Blocked pick open work, so not what's sent.)
-              assignedByMe: _assignedByMe,
-              reviews: const [
-                ReviewState.submitted,
-                ReviewState.approved,
-                ReviewState.returned,
-              ],
-            ),
-          );
+      final service = ref.read(dailyReportsProvider);
+      final (title, period, filters) = (
+        _reportTitle,
+        _periodLabel,
+        _filtersLabel,
+      );
+      // The figures are asked for with the entries: those on the page may
+      // still be the last period's, or a while old.
+      final results = await Future.wait([
+        service.summary(
+          _from,
+          _to,
+          departmentId: _departmentId,
+          userId: _userId,
+        ),
+        service.listAll(
+          ReportFilter(
+            from: _from,
+            to: _to,
+            departmentId: _departmentId,
+            userId: _userId,
+            urgency: _urgency,
+            // (Overdue and Blocked pick open work, so not what's sent.)
+            assignedByMe: _assignedByMe,
+            reviews: const [
+              ReviewState.submitted,
+              ReviewState.approved,
+              ReviewState.returned,
+            ],
+          ),
+        ),
+      ]);
       if (!mounted) return;
       final report = OperationsReport(
-        title: _reportTitle,
-        periodLabel: _periodLabel,
-        filtersLabel: _filtersLabel,
+        title: title,
+        periodLabel: period,
+        filtersLabel: filters,
         generatedBy: meta.myName,
         generatedAt: DateTime.now(),
-        summary: summary,
-        entries: entries,
+        summary: results[0] as ReportSummary,
+        entries: results[1] as List<ActivityReport>,
         departments: meta.departments,
       );
       final Uint8List bytes;
