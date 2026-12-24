@@ -76,9 +76,19 @@ class _ChangeDialogState extends State<_ChangeDialog> {
     (f) => f.type == GridType.choice,
     orElse: () => widget.fields.first,
   );
-  Object? _value;
+  late Object? _value = _first;
+
+  /// They are to be emptied: asked for, never what an empty box means.
+  bool _clear = false;
   final _text = TextEditingController();
   String? _error;
+
+  Object? get _first => _field.type == GridType.checkbox ? true : null;
+
+  bool get _none => _typed ? _text.text.trim().isEmpty : _value == null;
+
+  /// Whether there is something to do yet.
+  bool get _ready => _field.type == GridType.checkbox || _clear || !_none;
 
   bool get _typed => gridTyped(_field) || _field.type.isDate;
 
@@ -90,12 +100,22 @@ class _ChangeDialogState extends State<_ChangeDialog> {
 
   void _to(GridField f) => setState(() {
     _field = f;
+    _value = _first;
+    _clear = false;
+    _text.clear();
+    _error = null;
+  });
+
+  void _toClear(bool on) => setState(() {
+    _clear = on;
+    if (!on) return;
     _value = null;
     _text.clear();
     _error = null;
   });
 
   void _save() {
+    if (!_ready) return;
     var value = _value;
     if (_typed) {
       try {
@@ -112,7 +132,12 @@ class _ChangeDialogState extends State<_ChangeDialog> {
     final picked = f.type == GridType.links
         ? await showGridLinks(context, f, _value, editing: widget.editing)
         : await showGridPick(context, f, _value);
-    if (picked != null && mounted) setState(() => _value = picked.value);
+    if (picked != null && mounted) {
+      setState(() {
+        _value = picked.value;
+        if (!_none) _clear = false;
+      });
+    }
   }
 
   Future<void> _pickDay() async {
@@ -125,6 +150,7 @@ class _ChangeDialogState extends State<_ChangeDialog> {
     final day = picked.day;
     setState(() {
       _error = null;
+      if (day != null) _clear = false;
       _text.text = day == null
           ? ''
           : widget.editing.words.text(
@@ -148,7 +174,6 @@ class _ChangeDialogState extends State<_ChangeDialog> {
     final theme = Theme.of(context);
     final c = context.clarity;
     final f = _field;
-    final empty = _typed ? _text.text.trim().isEmpty : _value == null;
     final records =
         '${widget.count} ${widget.count == 1 ? 'record' : 'records'}';
     final long = f.type == GridType.longText;
@@ -161,7 +186,10 @@ class _ChangeDialogState extends State<_ChangeDialog> {
         keyboardType: gridKeyboard(f),
         minLines: long ? 3 : 1,
         maxLines: long ? 8 : 1,
-        onChanged: (_) => setState(() => _error = null),
+        onChanged: (_) => setState(() {
+          _error = null;
+          if (!_none) _clear = false;
+        }),
         onSubmitted: long ? null : (_) => _save(),
         decoration: InputDecoration(
           labelText: 'New value',
@@ -272,6 +300,23 @@ class _ChangeDialogState extends State<_ChangeDialog> {
               const SizedBox(height: 14),
               // Another field: a box of its own.
               KeyedSubtree(key: ValueKey(f.id), child: value),
+              if (f.type != GridType.checkbox) ...[
+                const SizedBox(height: 6),
+                InkWell(
+                  key: const ValueKey('grid-change-clear'),
+                  borderRadius: BorderRadius.circular(Dt.rSm),
+                  onTap: () => _toClear(!_clear),
+                  child: Row(
+                    children: [
+                      Checkbox(
+                        value: _clear,
+                        onChanged: (on) => _toClear(on ?? false),
+                      ),
+                      const Expanded(child: Text('Empty this field instead')),
+                    ],
+                  ),
+                ),
+              ],
               const SizedBox(height: 14),
               Text(
                 [
@@ -292,11 +337,11 @@ class _ChangeDialogState extends State<_ChangeDialog> {
         ),
         FilledButton(
           key: const ValueKey('grid-change-yes'),
-          onPressed: _save,
+          onPressed: _ready ? _save : null,
           child: Text(
             f.type == GridType.checkbox
                 ? (_value == true ? 'Tick $records' : 'Untick $records')
-                : empty
+                : _clear
                 ? 'Empty $records'
                 : 'Change $records',
           ),

@@ -953,6 +953,7 @@ class _GridSheetState extends State<GridSheet> {
         right: right * far,
         extend: keyboard.isShiftPressed,
       );
+      if (ctrl && right < 0) _toStart();
       return KeyEventResult.handled;
     }
     final shift = keyboard.isShiftPressed;
@@ -965,6 +966,7 @@ class _GridSheetState extends State<GridSheet> {
     };
     if (jump case (final down, final right)) {
       _move(down: down, right: right, extend: shift);
+      if (right < 0) _toStart();
       return KeyEventResult.handled;
     }
     if (ctrl) {
@@ -1079,6 +1081,12 @@ class _GridSheetState extends State<GridSheet> {
     });
     _show(ny, nx);
     return true;
+  }
+
+  /// To the first columns: the name being always in sight, going to it
+  /// wouldn't scroll there.
+  void _toStart() {
+    if (_across.hasClients) _across.jumpTo(_across.position.minScrollExtent);
   }
 
   /// The same once what was just saved shows: it may put the record

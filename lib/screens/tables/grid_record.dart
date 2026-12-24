@@ -275,7 +275,12 @@ class _RecordDialogState extends ConsumerState<_RecordDialog> {
       content: SizedBox(
         width: 680,
         // Another record: its own boxes, from the top.
-        child: SingleChildScrollView(key: ValueKey(_rec), child: body),
+        child: SingleChildScrollView(
+          key: ValueKey(_rec),
+          // The scroll bar has a place of its own beside the boxes.
+          padding: EdgeInsets.only(right: phone || gridTouch ? 0 : 14),
+          child: body,
+        ),
       ),
       actions: [
         if (editing != null && row != null && data!.mayDelete)

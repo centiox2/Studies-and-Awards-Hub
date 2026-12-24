@@ -2154,8 +2154,18 @@ void main() {
       }
       await tap(tester, 'grid-ticked-change');
       expect(find.text('Change a field of 3 records'), findsOneWidget);
-      // Said for what it is while nothing is chosen.
+      // Nothing to do while nothing is chosen; emptying is asked for.
+      bool ready() =>
+          tester
+              .widget<FilledButton>(
+                find.byKey(const ValueKey('grid-change-yes')),
+              )
+              .onPressed !=
+          null;
+      expect(ready(), isFalse);
+      await tap(tester, 'grid-change-clear');
       expect(find.text('Empty 3 records'), findsOneWidget);
+      expect(ready(), isTrue);
       await tap(tester, 'grid-change-pick');
       await tap(tester, 'grid-pick-s3');
       await tap(tester, 'grid-change-yes');
@@ -2187,10 +2197,10 @@ void main() {
       cloud.dated(40, '2026-01-15');
       await tap(tester, 'grid-refresh');
       final cell = 'grid-cell-${rec(0)}-14';
-      Future<void> ask() async {
-        await tap(tester, cell);
-        await tap(tester, cell);
-      }
+      // Picked first; a click on the picked cell asks.
+      await tap(tester, cell);
+      expect(find.byKey(const ValueKey('grid-day')), findsNothing);
+      Future<void> ask() => tap(tester, cell);
 
       await ask();
       expect(find.byKey(const ValueKey('grid-day')), findsOneWidget);
