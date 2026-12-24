@@ -719,6 +719,7 @@ final studentLinksProvider =
 
 class StudentLinksNotifier extends Notifier<Map<String, String?>?> {
   bool _loading = false;
+  int? _loadingFor;
 
   @override
   Map<String, String?>? build() {
@@ -729,14 +730,19 @@ class StudentLinksNotifier extends Notifier<Map<String, String?>?> {
   /// Reads them when not read yet (quietly: matching by name still works
   /// without them).
   Future<void> ensure() async {
-    if (state != null || _loading) return;
+    final who = ref.read(currentUserProvider)?.id;
+    if (state != null || (_loading && _loadingFor == who)) return;
     _loading = true;
+    _loadingFor = who;
+    bool same() => ref.mounted && ref.read(currentUserProvider)?.id == who;
     try {
-      state = await ref.read(studentsProvider).links();
+      final links = await ref.read(studentsProvider).links();
+      // Someone else signed in meanwhile: they read their own.
+      if (same()) state = links;
     } catch (_) {
       // Left unread; names still match.
     } finally {
-      _loading = false;
+      if (_loadingFor == who) _loading = false;
     }
   }
 
@@ -745,9 +751,11 @@ class StudentLinksNotifier extends Notifier<Map<String, String?>?> {
     String? studentId, {
     bool clear = false,
   }) async {
-    state = await ref
+    final who = ref.read(currentUserProvider)?.id;
+    final links = await ref
         .read(studentsProvider)
         .setLink(appKey, studentId, clear: clear);
+    if (ref.mounted && ref.read(currentUserProvider)?.id == who) state = links;
   }
 }
 

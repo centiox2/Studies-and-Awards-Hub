@@ -545,6 +545,8 @@ String describeAccountError(Object e) {
       'needs_update' =>
         'The online database needs an update for this. Ask the admin to '
             'apply it.',
+      'busy' ||
+      'slow' => 'The online database is busy right now. Try again in a minute.',
       _ => 'That didn’t work (${e.code}).',
     };
   }

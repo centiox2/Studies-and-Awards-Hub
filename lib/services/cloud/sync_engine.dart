@@ -289,7 +289,8 @@ class SyncEngine {
         await _api.push(token, _payload([c]));
         sent++;
       } on CloudException catch (e) {
-        if (_waitCodes.contains(e.code)) rethrow;
+        // Too slow even on its own: the server's trouble, not the change's.
+        if (_waitCodes.contains(e.code) || e.code == 'slow') rethrow;
         _holdBack(c, e);
       }
       // Sent, or set aside: either way it no longer blocks the queue. A
