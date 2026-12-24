@@ -5,12 +5,38 @@
 --   Airtable answers. For those who manage the table (level 3).
 -- * Renaming, options and deleting stay in Airtable: private.grid_call has
 --   no way to delete anything there.
--- * A link makes a field in the other table as well, as in Airtable; it is
---   read right after.
+-- * A link makes a field in the other table as well, as in Airtable: only
+--   for someone who manages that one too. It is read within minutes.
+-- * No answer from Airtable: the field may be there all the same. The answer
+--   is then null, and one meant for managers only is noted
+--   (grid_fields_expected), so it isn't open to others when it turns up.
 -- * The Airtable token needs the scope schema.bases:write; without it the
 --   app says so (airtable_schema_denied) and nothing changes.
 -- * grid_field_save is as it was, so apps from before go on working.
 -- Safe to run again.
+
+create table if not exists private.grid_fields_expected (
+  table_id bigint not null references private.grid_tables (id) on delete cascade,
+  name text not null,
+  at timestamptz not null default now(),
+  primary key (table_id, name)
+);
+alter table private.grid_fields_expected enable row level security;
+revoke all on private.grid_fields_expected from public, anon, authenticated;
+
+create or replace function private.grid_field_expected()
+returns trigger language plpgsql security definer set search_path = '' as $$
+begin
+  delete from private.grid_fields_expected
+   where table_id = new.table_id and name = lower(trim(new.name))
+     and at > now() - interval '2 days';
+  if found then new.sensitive := true; end if;
+  return new;
+end $$;
+drop trigger if exists grid_field_expected on private.grid_fields;
+create trigger grid_field_expected before insert on private.grid_fields
+  for each row when (new.airtable_id is not null)
+  execute function private.grid_field_expected();
 
 -- A new field [p] ({name, type, choices, precision, currency, table}) as
 -- Airtable takes it.
@@ -65,8 +91,9 @@ begin
       into v_options
       from jsonb_array_elements(p->'choices') with ordinality x(c, n);
   elsif v_type = 'links' then
-    -- Only to a table the caller may see, and that Airtable has.
-    perform private.grid_require(p_user, coalesce((p->>'table')::bigint, 0), 1);
+    -- Only to a table the caller manages (it gets a field too), and that
+    -- Airtable has.
+    perform private.grid_require(p_user, coalesce((p->>'table')::bigint, 0), 3);
     select jsonb_build_object('linkedTableId', airtable_id) into v_options
       from private.grid_tables
      where id = (p->>'table')::bigint and source = 'airtable' and airtable_id is not null;
@@ -78,7 +105,8 @@ begin
     'name', trim(p->>'name'), 'type', v_air, 'options', v_options));
 end $$;
 
--- Adds the field [p] to [p_table], in Airtable first. Its id here.
+-- Adds the field [p] to [p_table], in Airtable first. Its id here; null:
+-- Airtable didn't answer, so it may or may not be there.
 create or replace function public.grid_field_add(p_token text, p_table bigint, p jsonb)
 returns bigint language plpgsql security definer set search_path = ''
   set statement_timeout = '25s' as $$
@@ -111,18 +139,28 @@ begin
   end if;
   v_field := private.grid_field_for_airtable(me, p);
   perform private.grid_call_may();
-  v_resp := private.grid_call('POST',
-    'meta/bases/' || (select base_id from private.airtable_config where id = 1)
-      || '/tables/' || t.airtable_id || '/fields', v_field);
+  begin
+    v_resp := private.grid_call('POST',
+      'meta/bases/' || (select base_id from private.airtable_config where id = 1)
+        || '/tables/' || t.airtable_id || '/fields', v_field);
+  exception when others then
+    if sqlerrm <> 'airtable_unsure' then raise; end if;
+  end;
   v_status := (v_resp->>'status')::int;
   if v_status in (401, 403, 404) then
     raise exception 'airtable_schema_denied' using errcode = 'P0001';
   elsif v_status = 422 then
     raise exception 'airtable_field_refused' using errcode = 'P0001';
   end if;
-  perform private.grid_call_check(v_resp, true);
-  if v_resp#>>'{body,id}' is null then
-    raise exception 'airtable_unsure' using errcode = 'P0001';
+  if v_status = 429 then
+    perform private.grid_call_check(v_resp, true);
+  end if;
+  if v_status is distinct from 200 or v_resp#>>'{body,id}' is null then
+    if coalesce((p->>'sensitive')::boolean, false) then
+      insert into private.grid_fields_expected (table_id, name) values (p_table, lower(v_name))
+        on conflict (table_id, name) do update set at = now();
+    end if;
+    return null;
   end if;
   -- What it leaves out is as it was asked for.
   v_field := v_field || jsonb_strip_nulls(v_resp->'body');
@@ -141,12 +179,10 @@ begin
     returning f.id into v_id;
   perform private.grid_bump(p_table, true);
   if p->>'type' = 'links' then
-    begin
-      -- The field Airtable made at the other end.
-      perform private.grid_import_schema();
-    exception when others then
-      null; -- It comes with the next reading, within the hour.
-    end;
+    -- The field Airtable made at the other end: the columns are read again
+    -- by the next grid_changes_next. Not here, where a slow answer would
+    -- take back what was just added.
+    update private.grid_import_state set schema_at = null where id = 1;
   end if;
   return v_id;
 end $$;
@@ -155,6 +191,7 @@ do $$
 begin
   revoke all on function private.grid_field_for_airtable(bigint, jsonb)
     from public, anon, authenticated;
+  revoke all on function private.grid_field_expected() from public, anon, authenticated;
   revoke all on function public.grid_field_add(text, bigint, jsonb)
     from public, anon, authenticated;
   grant execute on function public.grid_field_add(text, bigint, jsonb) to anon, authenticated;

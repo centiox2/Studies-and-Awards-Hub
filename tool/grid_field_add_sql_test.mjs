@@ -205,11 +205,13 @@ assert.equal(out.row.cells[intake.id], intake.options.choices[1].id);
 assert.equal(Object.values((await said())[1].body.fields)[0], "Sept");
 
 // ---- A link: the other table's end is there too
-const link = await field(await call("grid_field_add", "t3", a, { name: "College", type: "links", table: Number(b), sensitive: true }).catch(async (e) => {
-  // Tom doesn't see the other table.
-  assert.match(e.message, /unknown_table|not_allowed/);
-  return call("grid_field_add", "t1", a, { name: "College", type: "links", table: Number(b), sensitive: true });
-}));
+// Tom manages this table, and may only look at the other: it isn't his to change.
+await db.query("insert into private.grid_access(table_id, user_id, level) values ($1, 3, 1)", [b]);
+await fails(call("grid_field_add", "t3", a, { name: "College", type: "links", table: Number(b) }), "not_allowed");
+const link = await field(await call("grid_field_add", "t1", a, { name: "College", type: "links", table: Number(b), sensitive: true }));
+// The columns are read again by the next minute's job.
+assert.equal(await scalar("select schema_at from private.grid_import_state where id = 1"), null);
+await scalar("select private.grid_import_schema()");
 assert.equal(link.options.table, Number(b));
 assert.equal(link.options.inverse, "fBack");
 assert.equal(link.sensitive, true);
@@ -234,12 +236,25 @@ for (const [who, p, code] of [
 ]) await fails(call("grid_field_add", who, a, p), code);
 assert.deepEqual(await said(), []);
 // Refused there: nothing is kept.
-for (const [status, code] of [[403, "airtable_schema_denied"], [422, "airtable_field_refused"], [429, "airtable_limit"], [500, "airtable_unsure"]]) {
+for (const [status, code] of [[403, "airtable_schema_denied"], [422, "airtable_field_refused"], [429, "airtable_limit"]]) {
   await db.query("insert into private.trouble values ($1, 'POST')", [status]);
   await fails(call("grid_field_add", "t1", a, { name: "X", type: "text" }), code);
   await db.exec("delete from private.trouble");
 }
 assert.equal(await count(), n);
+// No answer: it may be there. One for managers only is that when it turns up.
+await db.exec("insert into private.trouble values (500, 'POST')");
+for (const [name, sensitive] of [["Salary", true], ["Open", false]]) {
+  assert.equal(await call("grid_field_add", "t1", a, { name, type: "text", sensitive }), null);
+}
+await db.exec("delete from private.trouble");
+assert.equal(await count(), n);
+await db.exec(`update private.meta set body = jsonb_set(body, '{tables,0,fields}', (body#>'{tables,0,fields}')
+  || '[{"id": "fSal", "name": "Salary", "type": "singleLineText"}, {"id": "fOpen", "name": "Open", "type": "singleLineText"}]')`);
+await scalar("select private.grid_import_schema()");
+assert.equal(await scalar("select sensitive from private.grid_fields where airtable_id = 'fSal'"), true);
+assert.equal(await scalar("select sensitive from private.grid_fields where airtable_id = 'fOpen'"), false);
+assert.equal(await scalar("select count(*)::int from private.grid_fields_expected"), 0);
 await db.exec("update private.limits set b = b || '{\"students_manual\": 0}'");
 await fails(call("grid_field_add", "t1", a, { name: "X", type: "text" }), "airtable_budget");
 await db.exec("update private.limits set b = b || '{\"students_manual\": 1000}'");

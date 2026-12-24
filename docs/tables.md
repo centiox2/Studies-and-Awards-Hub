@@ -160,7 +160,7 @@ Until a table is switched over it can be changed in both (`grid_write_back`):
   in Airtable is found by the nightly copy.
 - **Fields** can be added from the app by those who manage the table (`grid_field_add`):
   made in Airtable first, by its rules (a select needs an option; a link makes a field in
-  the other table as well). The Airtable token needs the scope `schema.bases:write`.
+  the other table as well, so it takes someone who manages both). The Airtable token needs the scope `schema.bases:write`.
 - **Only in Airtable:** deleting records, files, renaming and deleting fields, options,
   and fields Airtable fills in itself or keeps by its own people (`locked` in the
   field's options). The app has no way to ask Airtable to delete anything.

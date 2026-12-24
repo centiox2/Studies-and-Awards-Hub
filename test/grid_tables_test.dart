@@ -3259,7 +3259,10 @@ void main() {
       await tap(tester, 'grid-option-add');
       await type(tester, 'grid-option-0', 'May');
       // Without the right to add fields there, it says what to do.
-      cloud.fail = CloudException('airtable_schema_denied');
+      // (By the code as it is read from the server's answer.)
+      cloud.fail = CloudException(
+        SupabaseCloudApi.codeOf('airtable_schema_denied'),
+      );
       await tap(tester, 'grid-field-save');
       expect(find.textContaining('schema.bases:write'), findsOneWidget);
       cloud.fail = null;

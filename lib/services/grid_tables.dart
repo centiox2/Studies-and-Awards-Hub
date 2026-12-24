@@ -654,8 +654,11 @@ class GridService {
 
   /// Adds a column to a table that is in Airtable too: made there first.
   Future<int> addField(int table, Map<String, Object?> p) async =>
-      (await _call('grid_field_add', {'p_table': table, 'p': p}) as num)
-          .toInt();
+      switch (await _call('grid_field_add', {'p_table': table, 'p': p})) {
+        final num id => id.toInt(),
+        // Airtable didn't answer: it may be there all the same.
+        _ => throw CloudException('airtable_unsure'),
+      };
 
   /// Puts the columns in the order of [ids]; the first one stays first.
   Future<void> orderFields(int table, List<int> ids) =>
@@ -1185,7 +1188,7 @@ String describeGridError(Object e) => switch (e is CloudException
         'access tokens).',
   'airtable_field_refused' =>
     'Airtable didn’t accept this field, so nothing was added. It may already '
-        'have one with that name.',
+        'have one with that name, or two options may be called the same.',
   'no_choices' => 'Add at least one option.',
   'link_not_in_airtable' =>
     'That table isn’t in Airtable, so this one can’t link to it.',

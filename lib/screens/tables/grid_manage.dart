@@ -510,12 +510,13 @@ class _FieldDialogState extends ConsumerState<_FieldDialog> {
   }
 
   /// The tables a column can link to. Someone else's practice copy may be
-  /// gone tomorrow: only this one's own. Airtable links to its own tables.
+  /// gone tomorrow: only this one's own. Airtable links to its own tables,
+  /// and gives the other one a field too, so the person must manage both.
   List<GridTable> get _tables => [
     for (final t in ref.watch(gridTablesProvider).value ?? const <GridTable>[])
       if (!t.archived &&
           (t.practiceOf == null || t.id == widget.table) &&
-          (t.fromAirtable || !_shared))
+          (!_shared || t.fromAirtable && t.level >= 3))
         t,
   ];
 
@@ -842,7 +843,8 @@ class _FieldDialogState extends ConsumerState<_FieldDialog> {
               const SizedBox(height: 6),
               Text(
                 _shared
-                    ? 'The other table gets a field for these links as well.'
+                    ? 'The other table gets a field for these links as well, '
+                          'which everyone who sees that table can see.'
                     : 'The links show in this table only.',
                 style: muted,
               ),
