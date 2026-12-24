@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -57,6 +58,9 @@ class _Drive {
   final calls = <Map<String, Object?>>[];
   bool configured = true;
   bool connected = true;
+
+  /// Uploads to a task wait for this.
+  Completer<void>? hold;
   String? root = 'rootClients001';
 
   /// id → (name, parent, mime, size, text)
@@ -275,6 +279,7 @@ class _Drive {
           'folder': _folderOf('folderDoreen01'),
         };
       case 'task_upload':
+        await hold?.future;
         final bytes = base64Decode(body['data'] as String);
         items['fileTask000001'] = (
           body['name'] as String,
@@ -651,6 +656,70 @@ void main() {
     await tester.pumpAndSettle();
     expect(drive.actions(), contains('disconnect'));
     expect(find.byKey(const ValueKey('drive-connect')), findsOneWidget);
+  });
+
+  testWidgets('closing a task while its files go up: the rest still go', (
+    tester,
+  ) async {
+    drive.hold = Completer();
+    final shown = ValueNotifier(true);
+    addTearDown(shown.dispose);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          ...driveOverrides(),
+          dailyReportsProvider.overrideWithValue(
+            DailyReportsService(
+              (name, [p]) async =>
+                  name == 'report_files' ? [] : sampleReportCalls(name, p),
+            ),
+          ),
+        ],
+        child: MaterialApp(
+          theme: buildAppTheme(Brightness.light),
+          home: Scaffold(
+            body: ValueListenableBuilder(
+              valueListenable: shown,
+              builder: (_, on, _) => on
+                  ? TaskFiles(
+                      task: ActivityReport.fromJson({
+                        'id': 21,
+                        'user_id': 9,
+                        'description': 'Send Doreen’s receipt',
+                        'reference': 'Student tracker: Doreen Kiptoo',
+                      }),
+                      meta: sampleReportsStart().meta,
+                      admin: false,
+                    )
+                  : const SizedBox(),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    FilePicker.platform = _Picker([
+      ('one.txt', utf8.encode('1')),
+      ('two.txt', utf8.encode('2')),
+      ('three.exe', utf8.encode('3')),
+    ]);
+    await tester.tap(find.byKey(const ValueKey('file-attach')));
+    await tester.pump();
+    shown.value = false;
+    await tester.pump();
+    drive.hold!.complete();
+    await tester.pump(const Duration(seconds: 1));
+    expect(
+      [
+        for (final c in drive.calls)
+          if (c['action'] == 'task_upload') c['name'],
+      ],
+      ['one.txt', 'two.txt'],
+    );
+    // What couldn't go is still said.
+    expect(find.textContaining('three.exe is a program'), findsOne);
+    expect(tester.takeException(), isNull);
+    await tester.pump(const Duration(minutes: 1));
   });
 
   testWidgets('a task’s files go to its client’s Drive folder and open '

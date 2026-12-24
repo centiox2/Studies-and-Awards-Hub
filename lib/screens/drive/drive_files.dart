@@ -334,8 +334,10 @@ class _StudentDriveFilesState extends ConsumerState<StudentDriveFiles> {
   String? get _here => _trail.isNotEmpty ? _trail.last.$1 : _drive?.folder?.id;
 
   Future<void> _into(DriveItem f) => _run('open:${f.id}', () async {
+    final from = _here;
     final files = await _service.list(f.id);
-    if (!mounted) return;
+    // Another folder was opened while this one was read: it isn't in that.
+    if (!mounted || _here != from) return;
     setState(() {
       _trail.add((f.id, f.name));
       _inside = files;
@@ -343,11 +345,12 @@ class _StudentDriveFilesState extends ConsumerState<StudentDriveFiles> {
   });
 
   Future<void> _back(int keep) => _run('back', () async {
+    final from = _here;
     final trail = _trail.take(keep).toList();
     final files = trail.isEmpty
         ? await _service.list(_drive!.folder!.id)
         : await _service.list(trail.last.$1);
-    if (!mounted) return;
+    if (!mounted || _here != from) return;
     setState(() {
       _trail
         ..clear()
@@ -1031,6 +1034,7 @@ class _DriveSearchState extends ConsumerState<_DriveSearch> {
         _found = null;
         _folder = null;
         _error = null;
+        _searching = false;
       });
       return;
     }
@@ -1060,6 +1064,7 @@ class _DriveSearchState extends ConsumerState<_DriveSearch> {
       }
       return;
     }
+    final asked = _asked;
     setState(() {
       _busy.add(f.id);
       _error = null;
@@ -1067,7 +1072,8 @@ class _DriveSearchState extends ConsumerState<_DriveSearch> {
     try {
       if (f.folder) {
         final files = await _service.list(f.id);
-        if (mounted) setState(() => _folder = (f, files));
+        // Something else was searched for meanwhile: its results stay.
+        if (mounted && asked == _asked) setState(() => _folder = (f, files));
       } else {
         await openDriveFile(context, _service, f);
       }
