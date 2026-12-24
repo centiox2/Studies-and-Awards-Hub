@@ -481,6 +481,11 @@ class _UsersSectionState extends ConsumerState<UsersSection> {
             else if (_error != null && users == null)
               Text(_error!, style: muted)
             else if (users != null) ...[
+              // Refresh didn't work: the list is the one from before.
+              if (_error != null) ...[
+                Text(_error!, style: muted),
+                const SizedBox(height: 12),
+              ],
               if (users.where(_waiting).length case final n when n > 0) ...[
                 DecoratedBox(
                   key: const ValueKey('users-waiting'),

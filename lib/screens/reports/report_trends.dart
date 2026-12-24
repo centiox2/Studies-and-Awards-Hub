@@ -165,9 +165,12 @@ class _TrendsViewState extends ConsumerState<_TrendsView> {
 
     // Clients, applications and revenue month by month, with pace and
     // estimates.
+    // "All time" starts mid-month (the first day tracked): the first month
+    // counts whole here all the same.
+    final fromMonth = DateTime(from.year, from.month);
     final monthStarts = <DateTime>[
       for (
-        var m = DateTime(from.year, from.month);
+        var m = fromMonth;
         !m.isAfter(today);
         m = DateTime(m.year, m.month + 1)
       )
@@ -196,7 +199,7 @@ class _TrendsViewState extends ConsumerState<_TrendsView> {
         final d = date(a);
         if (d == null || d.isAfter(today)) continue;
         if (earliest == null || d.isBefore(earliest)) earliest = d;
-        if (d.isBefore(from)) continue;
+        if (d.isBefore(fromMonth)) continue;
         byMonth[key(d)] = (byMonth[key(d)] ?? 0) + 1;
       }
       // The tracker's dates go back to its first record: whole months from
@@ -215,7 +218,7 @@ class _TrendsViewState extends ConsumerState<_TrendsView> {
     final revenueRepo = ref.read(revenueRepositoryProvider);
     final revenueSeries = seesRevenue
         ? series({
-            for (final m in revenueRepo.monthsBetween(from, today))
+            for (final m in revenueRepo.monthsBetween(fromMonth, today))
               key(m.date): m.totalCents.toDouble(),
           }, revenueRepo.firstDate)
         : null;
