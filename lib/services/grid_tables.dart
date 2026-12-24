@@ -849,6 +849,13 @@ class GridDataNotifier extends AsyncNotifier<GridData> {
     ..._sending,
   ]);
 
+  /// What shows now, wherever it's asked from: the page that started a
+  /// change may be closed by the time all of it is sent.
+  GridData? get shown => ref.mounted ? gridDataShown(state) : null;
+
+  /// Who is signed in: what one person started isn't sent as another's.
+  int? get person => ref.mounted ? ref.read(currentUserProvider)?.id : null;
+
   void _show() {
     final base = _base;
     if (base != null && ref.mounted && !state.hasError) {

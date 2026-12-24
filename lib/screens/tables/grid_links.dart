@@ -10,6 +10,7 @@ import '../../services/grid_words.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/motion.dart';
 import 'grid_cells.dart';
+import 'grid_editing.dart' show GridKeepPicks;
 
 /// The records a cell of [field] links to, as a list that opens them; with
 /// [onChange], links are added and taken off too.
@@ -293,7 +294,7 @@ class _LinksDialogState extends ConsumerState<_LinksDialog> {
     final n = data == null
         ? _chosen.length
         : _chosen.where(data.rowByRec.containsKey).length;
-    return AlertDialog(
+    final dialog = AlertDialog(
       key: const ValueKey('grid-links-dialog'),
       title: Text(widget.field.name),
       content: SizedBox(
@@ -332,5 +333,8 @@ class _LinksDialogState extends ConsumerState<_LinksDialog> {
           ),
       ],
     );
+    return widget.field.single || data == null
+        ? dialog
+        : GridKeepPicks(onKeep: _close, child: dialog);
   }
 }

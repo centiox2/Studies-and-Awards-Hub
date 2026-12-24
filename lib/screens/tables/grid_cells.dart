@@ -269,6 +269,11 @@ class _Chips extends StatelessWidget {
         final most = left == 0 || fits(shown)
             ? room
             : math.max(0.0, room - moreWidth(left) - _gap);
+        // Too narrow for a letter of it: how many there are, not an empty
+        // chip.
+        if (most < sides + scaler.scale(12)) {
+          return Text('+${names.length}', maxLines: 1, style: more);
+        }
         return Wrap(
           spacing: _gap,
           runSpacing: _gap,

@@ -304,8 +304,11 @@ class EditQueueNotifier extends Notifier<List<QueuedEdit>> {
     Map<String, Object?> Function()? fresh,
   }) async {
     await _loading;
+    final resting = _resting[area]?.isAfter(DateTime.now()) ?? false;
     // Older edits go first, so they arrive in the order they were made.
-    if (state.any((q) => q.area == area)) {
+    if (resting) {
+      // Just asked to wait: this one does too.
+    } else if (state.any((q) => q.area == area)) {
       await flush();
     } else if (state.isNotEmpty) {
       // Of something else: no need to wait for those.
@@ -321,14 +324,19 @@ class EditQueueNotifier extends Notifier<List<QueuedEdit>> {
       label: label,
       at: DateTime.now(),
     );
-    if (waitingFor(area, target).any(_holds)) {
+    if (resting || waitingFor(area, target).any(_holds)) {
       _add(edit);
       return null;
     }
     try {
       return await online();
-    } on CloudException {
-      rethrow;
+    } on CloudException catch (e) {
+      // Nothing wrong with the edit: what was typed isn't thrown away. Sent
+      // twice, a change to a table comes to the same.
+      if (area != EditArea.grid || !_areaLater.contains(e.code)) rethrow;
+      _resting[area] = DateTime.now().add(_rest);
+      _add(edit);
+      return null;
     } catch (e) {
       // Only a lost connection waits; any other fault is shown.
       if (!isConnectionError(e)) rethrow;
@@ -362,6 +370,11 @@ class EditQueueNotifier extends Notifier<List<QueuedEdit>> {
     'airtable_unreachable',
     'airtable_unsure',
   };
+
+  /// Areas that were too busy, and until when nothing more is tried there:
+  /// a long paste would only keep it busy.
+  final _resting = <EditArea, DateTime>{};
+  static const _rest = Duration(seconds: 30);
 
   /// Sends what waits (not what was refused), oldest first, stopping when
   /// the connection isn't there. A refused edit stays with the reason,
@@ -424,6 +437,7 @@ class EditQueueNotifier extends Notifier<List<QueuedEdit>> {
         break; // offline (or not reachable): try again later
       }
       sent.add(q.area);
+      _resting.remove(q.area);
       _set([
         for (final x in state)
           if (x.id != q.id) x,

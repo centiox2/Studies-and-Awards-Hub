@@ -108,8 +108,13 @@ that day (its data side; the base has no automations or published forms and inte
 - **Cells:** dragging or Shift picks several; Ctrl+C, V and Z, Delete and the arrows
   work on them; the small square at their corner fills down or up; a tick box takes one
   click. Up to 200 records change in one go, sent ten at a time, and it stops at the
-  first refusal. Undo puts a whole step back, but never over what someone else changed
-  since.
+  first refusal. It goes on when another table is opened meanwhile. Undo puts a whole
+  step back (one still being sent is stopped first), but never over what someone else
+  changed since. When Airtable or the server is busy, changes wait on the device and go
+  later. If records move between the corners of what's picked, only its first cell
+  stays picked.
+- **Pasting lines into a long text** that end like cells copied down a spreadsheet asks
+  whether they go in one record or one each.
 - **Records:** ticked by their number to copy or delete together, a right click for the
   rest, and arrows on an open record to go to the next.
 - **Columns:** a heading is dragged to another place; each column can say something
@@ -117,7 +122,8 @@ that day (its data side; the base has no automations or published forms and inte
 - **Hide fields, Filter, Group and Sort** open under their button and change the sheet
   as they are used. Phones keep a dialog with Apply.
 - **Views** are also down the side, behind the menu button. A view changed is only
-  changed for that person until they save it; Airtable changes it for everyone.
+  changed for that person until they save it; Airtable changes it for everyone. One not
+  changed here follows what others save; saving over a newer one asks first.
 
 Left out: groups within groups, conditions within conditions, comments on a record,
 dragging records into another order, a week in the calendar, and a view's description

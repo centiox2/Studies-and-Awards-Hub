@@ -54,6 +54,10 @@ class GridEditing {
   /// What to put back, the last change last.
   final _undo = <List<_Before>>[];
 
+  /// Changes of many records still being sent, and those of them to stop.
+  final _going = Map<List<_Before>, Completer<void>>.identity();
+  final _stopped = Set<List<_Before>>.identity();
+
   /// What was copied last from a sheet, to paste choices and links as they
   /// are and not as words.
   static ({String text, List<List<(GridField, Object?)>> cells})? _copied;
@@ -71,6 +75,19 @@ class GridEditing {
     gridSay(_state.context, text);
   }
 
+  /// The same, for what may end after the page is closed (another table
+  /// was opened).
+  void Function(String text) _speaker() {
+    final messenger = ScaffoldMessenger.of(_state.context);
+    final margin = _aboveFooter(_state.context);
+    return (text) {
+      if (!messenger.mounted) return;
+      messenger
+        ..clearSnackBars()
+        ..showSnackBar(SnackBar(content: Text(text), margin: margin));
+    };
+  }
+
   void _failed(Object e) {
     if (!_state.mounted) return;
     say(describeGridError(e));
@@ -78,12 +95,17 @@ class GridEditing {
     _data.refresh().ignore();
   }
 
-  String _label(GridData data, GridRow row, Iterable<GridField> fields) {
+  String _label(
+    GridData data,
+    GridRow row,
+    Iterable<GridField> fields, [
+    GridWords? named,
+  ]) {
     final names = fields.map((f) => f.name).toList();
     final what = names.length > 2
         ? '${names.length} cells'
         : names.join(' and ');
-    return '$what · ${words.name(data, row)}';
+    return '$what · ${(named ?? words).name(data, row)}';
   }
 
   /// Puts [to] in the cells of [row]; an empty cell is null. [row] is the
@@ -112,6 +134,7 @@ class GridEditing {
     );
     final step = [back];
     if (undoable) _remember(step);
+    final tell = _speaker();
     try {
       final saved = await _data.change(
         row.rec,
@@ -129,6 +152,7 @@ class GridEditing {
       if (_state.mounted) await _clash(row, changed, saved.clashes);
     } catch (e) {
       _undo.remove(step);
+      if (!_state.mounted) return tell('$label: ${describeGridError(e)}');
       _failed(e);
     }
   }
@@ -177,20 +201,27 @@ class GridEditing {
       return true;
     }
     final step = <_Before>[];
-    if (undoable) _remember(step);
+    final going = Completer<void>();
+    if (undoable) {
+      _remember(step);
+      _going[step] = going;
+    }
+    // Goes on when another table is opened meanwhile.
+    final table = _data, words = this.words, tell = _speaker();
+    final me = table.person;
+    bool stop() => _stopped.contains(step) || table.person != me;
     if (data.fromAirtable && todo.length > 10) {
       say('Saving ${todo.length} records in Airtable…');
     }
-    var clashes = 0, done = 0;
+    var clashes = 0, done = 0, waiting = 0;
     Object? wrong;
     // A few at a time: if Airtable or the server stops answering, the rest
     // isn't tried.
-    for (var i = 0; i < todo.length && wrong == null; i += 10) {
-      if (!_state.mounted) return true;
+    for (var i = 0; i < todo.length && wrong == null && !stop(); i += 10) {
       await Future.wait([
         for (final (row, to) in todo.skip(i).take(10))
           () async {
-            final now = _now?.rowByRec[row.rec];
+            final now = table.shown?.rowByRec[row.rec];
             if (now == null) return;
             final back = _Before(
               row.rec,
@@ -198,10 +229,10 @@ class GridEditing {
               {for (final e in to.entries) e.key.key: e.value},
             );
             try {
-              final saved = await _data.change(
+              final saved = await table.change(
                 row.rec,
                 {for (final e in to.entries) e.key.key: e.value},
-                label: _label(data, now, to.keys),
+                label: _label(data, now, to.keys, words),
                 shown: {
                   for (final f in to.keys) f.key: row[f],
                   ...?seen[row.rec],
@@ -210,6 +241,7 @@ class GridEditing {
               back.kept(saved);
               if (back.cells.isNotEmpty) step.add(back);
               if (saved.clashes.isNotEmpty) clashes++;
+              if (saved.waiting) waiting++;
               done++;
             } catch (e) {
               wrong ??= e;
@@ -218,20 +250,29 @@ class GridEditing {
       ]);
     }
     if (step.isEmpty) _undo.remove(step);
+    _going.remove(step);
+    final stopped = _stopped.remove(step);
+    going.complete();
     _linked({for (final (_, to) in todo) ...to.keys});
-    if (!_state.mounted) return true;
+    // Being put back, or someone else is signed in now.
+    if (stopped || table.person != me) return true;
     if (wrong case final e?) {
-      _failed(e);
-      say(
+      table.refresh().ignore();
+      tell(
         '$done of ${todo.length} records were saved. ${describeGridError(e)}',
       );
     } else if (clashes > 0) {
-      say(
+      tell(
         '$clashes ${clashes == 1 ? 'record was' : 'records were'} left as '
         'someone else had just changed ${clashes == 1 ? 'it' : 'them'}.',
       );
+    } else if (waiting > 0 && data.fromAirtable && todo.length > 10) {
+      tell(
+        '$waiting of ${todo.length} records are kept on this device and '
+        'sent when Airtable can be reached.',
+      );
     } else if (data.fromAirtable && todo.length > 10) {
-      say('Saved ${todo.length} records');
+      tell('Saved ${todo.length} records');
     }
     return true;
   }
@@ -341,7 +382,22 @@ class GridEditing {
   /// Puts the last change back.
   Future<void> undo() async {
     if (_undo.isEmpty) return say('Nothing to undo');
-    final last = _undo.removeLast();
+    final last = _undo.last;
+    if (_going[last] case final going?) {
+      // Still being sent: no more of it, then what was.
+      _stopped.add(last);
+      say('Stopping, and putting back what was changed…');
+      await going.future;
+      if (!_state.mounted) return;
+      if (last.isEmpty) {
+        // None of it had been saved.
+        ScaffoldMessenger.of(_state.context).clearSnackBars();
+        return;
+      }
+      // Pressed twice: put back once.
+      if (!_undo.contains(last)) return;
+    }
+    _undo.remove(last);
     final data = _now;
     if (data == null) return;
     final byKey = {for (final f in data.fields) f.key: f};
@@ -413,9 +469,30 @@ class GridEditing {
         fields.first.type == GridType.longText &&
         !text.contains('\t')) {
       // Several lines, into a cell made for them.
-      from = [
+      final List<List<(GridField?, Object?)>> whole = [
         [(null, text.replaceFirst(RegExp(r'\r?\n$'), ''))],
       ];
+      final cells = gridFromTsv(text);
+      if (cells.length == 1) {
+        // One cell of a spreadsheet, in quotes for the lines in it.
+        final one = cells.single.single;
+        from = one.contains(RegExp('[\n"]'))
+            ? [
+                [(null, one)],
+              ]
+            : whole;
+      } else if (rows.length > 1 && RegExp(r'\n$').hasMatch(text)) {
+        // Cells down a spreadsheet end like this, and so may a letter.
+        final apart = await _pasteApart(cells.length);
+        if (apart == null || !_state.mounted) return;
+        from = apart
+            ? [
+                for (final r in cells) [for (final c in r) (null, c)],
+              ]
+            : whole;
+      } else {
+        from = whole;
+      }
     } else {
       from = [
         for (final r in gridFromTsv(text)) [for (final c in r) (null, c)],
@@ -462,6 +539,31 @@ class GridEditing {
       );
     }
   }
+
+  /// Whether [lines] pasted lines go to a record each. Null: don't paste.
+  Future<bool?> _pasteApart(int lines) => showAppDialog<bool>(
+    context: _state.context,
+    builder: (context) => AlertDialog(
+      key: const ValueKey('grid-paste-apart'),
+      title: Text('Paste $lines lines'),
+      content: const Text(
+        'Cells copied down a spreadsheet go in a record each. The lines of a '
+        'note belong together in this one.',
+      ),
+      actions: [
+        TextButton(
+          key: const ValueKey('grid-paste-together'),
+          onPressed: () => Navigator.pop(context, false),
+          child: const Text('All in this cell'),
+        ),
+        FilledButton(
+          key: const ValueKey('grid-paste-each'),
+          onPressed: () => Navigator.pop(context, true),
+          child: const Text('One per record'),
+        ),
+      ],
+    ),
+  );
 
   /// [v], copied from a cell of [of] (none: text from elsewhere), for [f].
   Object? _pasted(GridField f, GridField? of, Object? v) {
@@ -643,12 +745,13 @@ class GridEditing {
   }
 
   /// Changes a cell that isn't typed in place: ticks a box, or asks (by
-  /// the cell at [near], on a computer).
+  /// the cell at [near], on a computer). [typed]: the letter it began with.
   Future<void> ask(
     BuildContext context,
     GridRow row,
     GridField f, {
     Rect? near,
+    String? typed,
   }) async {
     final v = row[f];
     if (f.locked && f.type != GridType.files) {
@@ -664,6 +767,7 @@ class GridEditing {
           f,
           v,
           near: near,
+          find: typed,
           onAdd: _now?.mayManage ?? false ? (name) => addChoice(f, name) : null,
         );
         if (picked != null) await save(row, {f: picked.value});
@@ -711,13 +815,13 @@ class GridEditing {
       case GridType.people:
         say('This can’t be changed here yet.');
       default:
-        final typed = await showAppDialog<_Picked>(
+        final written = await showAppDialog<_Picked>(
           context: context,
           // A slip outside it doesn't lose what was written.
           barrierDismissible: false,
-          builder: (_) => _TextDialog(field: f, value: v),
+          builder: (_) => _TextDialog(field: f, value: v, typed: typed),
         );
-        if (typed != null) await save(row, {f: typed.value});
+        if (written != null) await save(row, {f: written.value});
     }
   }
 }
@@ -753,12 +857,13 @@ typedef _Picked = ({Object? value});
 
 /// The options of [f], to pick from: by the cell at [near], or a dialog of
 /// its own. Null when closed without picking. [onAdd] adds an option that
-/// isn't there yet (managers).
+/// isn't there yet (managers). [find]: typed already, to look for.
 Future<({Object? value})?> showGridPick(
   BuildContext context,
   GridField f,
   Object? value, {
   Rect? near,
+  String? find,
   Future<GridChoice> Function(String name)? onAdd,
 }) {
   if (near == null) {
@@ -769,7 +874,7 @@ Future<({Object? value})?> showGridPick(
         contentPadding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
         content: SizedBox(
           width: 380,
-          child: _PickList(field: f, value: value, onAdd: onAdd),
+          child: _PickList(field: f, value: value, find: find, onAdd: onAdd),
         ),
       ),
     );
@@ -779,7 +884,7 @@ Future<({Object? value})?> showGridPick(
     near: near,
     builder: (_) => Padding(
       padding: const EdgeInsets.all(8),
-      child: _PickList(field: f, value: value, onAdd: onAdd),
+      child: _PickList(field: f, value: value, find: find, onAdd: onAdd),
     ),
   );
 }
@@ -868,9 +973,15 @@ class _Near extends SingleChildLayoutDelegate {
 }
 
 class _PickList extends StatefulWidget {
-  const _PickList({required this.field, required this.value, this.onAdd});
+  const _PickList({
+    required this.field,
+    required this.value,
+    this.find,
+    this.onAdd,
+  });
   final GridField field;
   final Object? value;
+  final String? find;
   final Future<GridChoice> Function(String name)? onAdd;
 
   @override
@@ -878,7 +989,8 @@ class _PickList extends StatefulWidget {
 }
 
 class _PickListState extends State<_PickList> {
-  final _find = TextEditingController();
+  late final _find = TextEditingController(text: widget.find)
+    ..selection = TextSelection.collapsed(offset: widget.find?.length ?? 0);
   late final bool _many = widget.field.type == GridType.choices;
 
   /// In the order they were picked, as Airtable keeps them.
@@ -923,6 +1035,8 @@ class _PickListState extends State<_PickList> {
 
   void _close(Object? value) => Navigator.pop<_Picked>(context, (value: value));
 
+  void _done() => _close(_chosen.isEmpty ? null : [..._chosen]);
+
   void _pick(GridChoice o) {
     if (!_many) return _close(o.id);
     setState(
@@ -949,7 +1063,7 @@ class _PickListState extends State<_PickList> {
       for (final o in all)
         if (o.name.toLowerCase().contains(find)) o,
     ];
-    return Column(
+    final list = Column(
       key: const ValueKey('grid-pick'),
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -960,6 +1074,8 @@ class _PickListState extends State<_PickList> {
             key: const ValueKey('grid-pick-find'),
             controller: _find,
             autofocus: all.length > 8 || !gridTouch,
+            // Enter picks, and the next one can be typed.
+            onEditingComplete: () {},
             onChanged: (_) => setState(() => _error = null),
             onSubmitted: (_) {
               // Enter takes the first one found.
@@ -969,7 +1085,7 @@ class _PickListState extends State<_PickList> {
               } else if (mayAdd) {
                 _add(typed);
               } else if (_many) {
-                _close([..._chosen]);
+                _done();
               }
             },
             decoration: InputDecoration(
@@ -1067,8 +1183,7 @@ class _PickListState extends State<_PickList> {
               if (_many)
                 FilledButton(
                   key: const ValueKey('grid-pick-done'),
-                  onPressed: () =>
-                      _close(_chosen.isEmpty ? null : [..._chosen]),
+                  onPressed: _done,
                   child: const Text('Done'),
                 ),
             ],
@@ -1076,15 +1191,44 @@ class _PickListState extends State<_PickList> {
         ],
       ],
     );
+    return _many ? GridKeepPicks(onKeep: _done, child: list) : list;
   }
+}
+
+/// A list several are picked from: a click beside it (or going back) keeps
+/// what was picked, and Escape doesn't.
+class GridKeepPicks extends StatelessWidget {
+  const GridKeepPicks({super.key, required this.onKeep, required this.child});
+
+  /// Closes it with what was picked.
+  final VoidCallback onKeep;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => PopScope(
+    canPop: false,
+    onPopInvokedWithResult: (gone, _) {
+      if (!gone) onKeep();
+    },
+    child: CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.escape): () =>
+            Navigator.pop(context),
+      },
+      child: child,
+    ),
+  );
 }
 
 /// Typing a cell in a window of its own: long text, and any text on a
 /// touch screen, where the keyboard would cover the sheet.
 class _TextDialog extends StatefulWidget {
-  const _TextDialog({required this.field, required this.value});
+  const _TextDialog({required this.field, required this.value, this.typed});
   final GridField field;
   final Object? value;
+
+  /// In place of what it holds.
+  final String? typed;
 
   @override
   State<_TextDialog> createState() => _TextDialogState();
@@ -1092,9 +1236,15 @@ class _TextDialog extends StatefulWidget {
 
 class _TextDialogState extends State<_TextDialog> {
   late final _text = TextEditingController(
-    text: gridEditText(widget.field, widget.value),
+    text: widget.typed ?? gridEditText(widget.field, widget.value),
   );
   String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _text.selection = TextSelection.collapsed(offset: _text.text.length);
+  }
 
   @override
   void dispose() {
@@ -1128,6 +1278,8 @@ class _TextDialogState extends State<_TextDialog> {
             key: const ValueKey('grid-text'),
             controller: _text,
             autofocus: true,
+            // The letters typed after the first go on from it.
+            selectAllOnFocus: false,
             minLines: long ? 6 : 1,
             maxLines: long ? 14 : 1,
             keyboardType: gridKeyboard(widget.field),
@@ -1155,6 +1307,14 @@ class _TextDialogState extends State<_TextDialog> {
 bool get gridTouch =>
     defaultTargetPlatform == TargetPlatform.android ||
     defaultTargetPlatform == TargetPlatform.iOS;
+
+/// On a computer, in another window: what's half typed here waits.
+bool get gridAway =>
+    !gridTouch &&
+    switch (WidgetsBinding.instance.lifecycleState) {
+      null || AppLifecycleState.resumed => false,
+      _ => true,
+    };
 
 /// The keyboard a phone shows for [f].
 TextInputType gridKeyboard(GridField f) => switch (f.type) {
@@ -1204,7 +1364,7 @@ class _GridTextBoxState extends State<GridTextBox> {
   void initState() {
     super.initState();
     _focus.addListener(() {
-      if (!_focus.hasFocus) _save();
+      if (!_focus.hasFocus && !gridAway) _save();
     });
   }
 

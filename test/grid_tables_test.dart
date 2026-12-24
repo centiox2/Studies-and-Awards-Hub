@@ -158,6 +158,10 @@ class _Cloud {
   int level;
   final calls = <(String, Map<String, Object?>)>[];
   Object? fail;
+
+  /// What only changes are refused with, and what they wait for.
+  Object? refuse;
+  Completer<void>? hold;
   bool only = false;
   int version = 5;
   bool waiting = false;
@@ -518,6 +522,8 @@ class _Cloud {
           },
         ];
       case 'grid_save' || 'grid_add' || 'grid_delete':
+        if (hold case final h?) await h.future;
+        if (refuse != null) throw refuse!;
         return _write(name, p!);
       case 'grid_deleted':
         return [...deleted];
@@ -1232,6 +1238,52 @@ void main() {
     expect(cloud.views.length, 1);
   });
 
+  testWidgets('a view someone else saves again: followed when it wasn’t '
+      'changed here, asked about before saving over it when it was', (
+    tester,
+  ) async {
+    final cloud = _Cloud();
+    await pump(tester, cloud);
+    await tap(tester, 'grid-view-menu');
+    await tap(tester, 'grid-view-1');
+    expect(countText(tester), '14 of 40 records');
+    Future<void> theirs(String status) async {
+      cloud.views[0] = {
+        ...cloud.views[0],
+        'config': {
+          'filters': [
+            {
+              'field': 12,
+              'op': 'anyOf',
+              'value': [status],
+            },
+          ],
+        },
+      };
+      await tap(tester, 'grid-refresh');
+    }
+
+    await theirs('s2');
+    expect(countText(tester), '13 of 40 records');
+    await tap(tester, 'grid-view-menu');
+    expect(find.byKey(const ValueKey('grid-view-undo')), findsNothing);
+    await closePanel(tester);
+
+    await tap(tester, 'grid-heading-14');
+    await tap(tester, 'grid-menu-up');
+    await theirs('s1');
+    // What was changed here stays.
+    expect(countText(tester), '13 of 40 records');
+    int saves() => cloud.calls.where((c) => c.$1 == 'grid_view_save').length;
+    await tap(tester, 'grid-view-menu');
+    await tap(tester, 'grid-view-update');
+    expect(find.textContaining('Save over a newer'), findsOneWidget);
+    expect(saves(), 0);
+    await tap(tester, 'grid-practice-yes');
+    expect(saves(), 1);
+    expect(countText(tester), '13 of 40 records');
+  });
+
   testWidgets('never opened here: on the first view for everyone, until it is '
       'shown another way', (tester) async {
     final cloud = _Cloud();
@@ -1533,6 +1585,34 @@ void main() {
       expect(saved.clashes, isEmpty);
       expect(cloud.cellsOf(0)['11'], 'Amina H');
       expect(shown(0)!.version, cloud.version);
+    });
+
+    test('Airtable too busy: the change waits here instead of being lost, '
+        'and the next ones don’t keep it busy', () async {
+      int sent() => cloud.calls.where((c) => c.$1 == 'grid_save').length;
+      cloud.refuse = CloudException('airtable_limit');
+      final a = await table.change(rec(0), {'11': 'Kept'}, label: 'Name');
+      expect(a.waiting, isTrue);
+      expect(shown(0)!.cells['11'], 'Kept');
+      expect(waiting().single.error, isNull);
+      final tried = sent();
+      final b = await table.change(rec(1), {'11': 'Too'}, label: 'Name');
+      expect(b.waiting, isTrue);
+      expect(sent(), tried);
+      cloud.refuse = null;
+      await c.read(editQueueProvider.notifier).flush();
+      expect(waiting(), isEmpty);
+      expect(cloud.cellsOf(0)['11'], 'Kept');
+      expect(cloud.cellsOf(1)['11'], 'Too');
+
+      // Something wrong with the change itself is still said at once.
+      cloud.refuse = CloudException('bad_value');
+      await expectLater(
+        table.change(rec(0), {'11': 'No'}, label: 'Name'),
+        throwsA(isA<CloudException>()),
+      );
+      expect(waiting(), isEmpty);
+      expect(shown(0)!.cells['11'], 'Kept');
     });
 
     test('two quick changes of one cell go in order and don’t clash', () async {
@@ -1891,6 +1971,205 @@ void main() {
       expect(cloud.cellsOf(1)['12'], 's1', reason: 'theirs, not s2');
       expect(cloud.cellsOf(2)['12'], 's3');
       expect(find.textContaining('1 record was left'), findsOneWidget);
+      debugDefaultTargetPlatformOverride = null;
+    });
+
+    testWidgets('a long paste goes on when another table is opened', (
+      tester,
+    ) async {
+      final cloud = await open(tester);
+      clip = [for (var i = 0; i < 25; i++) 'Pasted $i'].join('\n');
+      await tap(tester, 'grid-cell-${rec(0)}-11');
+      final hold = cloud.hold = Completer();
+      await ctrl(tester, LogicalKeyboardKey.keyV);
+      await tap(tester, 'tables-item-2');
+      cloud.hold = null;
+      hold.complete();
+      await tester.pumpAndSettle();
+      expect(
+        [for (var i = 0; i < 26; i++) cloud.cellsOf(i)['11']],
+        [
+          for (var i = 0; i < 25; i++) 'Pasted $i',
+          _Cloud.row(25)['cells'] is Map
+              ? (_Cloud.row(25)['cells']! as Map)['11']
+              : null,
+        ],
+      );
+      expect(tester.takeException(), isNull);
+      debugDefaultTargetPlatformOverride = null;
+    });
+
+    testWidgets('undoing a paste that is still being sent stops it, and puts '
+        'back what was', (tester) async {
+      final cloud = await open(tester);
+      clip = [for (var i = 0; i < 25; i++) 'Pasted $i'].join('\n');
+      final names = [for (var i = 0; i < 40; i++) cloud.cellsOf(i)['11']];
+      await tap(tester, 'grid-cell-${rec(0)}-11');
+      final hold = cloud.hold = Completer();
+      await ctrl(tester, LogicalKeyboardKey.keyV);
+      await ctrl(tester, LogicalKeyboardKey.keyZ);
+      cloud.hold = null;
+      hold.complete();
+      await tester.pumpAndSettle();
+      expect([for (var i = 0; i < 40; i++) cloud.cellsOf(i)['11']], names);
+      final tried = {
+        for (final c in cloud.calls)
+          if (c.$1 == 'grid_save') c.$2['p_rec'],
+      };
+      expect(tried, hasLength(lessThan(25)));
+      debugDefaultTargetPlatformOverride = null;
+    });
+
+    testWidgets('several lines into a long text: one cell of a spreadsheet, '
+        'or asked whether they are one or many', (tester) async {
+      final cloud = await open(tester);
+      clip = '"First ""line""\nSecond"\r\n';
+      await tap(tester, 'grid-cell-${rec(1)}-17');
+      await ctrl(tester, LogicalKeyboardKey.keyV);
+      expect(cloud.cellsOf(1)['17'], 'First "line"\nSecond');
+
+      clip = 'One\r\nTwo\r\n';
+      final asked = find.byKey(const ValueKey('grid-paste-apart'));
+      await tap(tester, 'grid-cell-${rec(4)}-17');
+      await ctrl(tester, LogicalKeyboardKey.keyV);
+      expect(asked, findsOneWidget);
+      await tap(tester, 'grid-paste-together');
+      expect('${cloud.cellsOf(4)['17']}'.replaceAll('\r', ''), 'One\nTwo');
+      expect(cloud.cellsOf(5)['17'], isNull);
+      await tap(tester, 'grid-cell-${rec(4)}-17');
+      await ctrl(tester, LogicalKeyboardKey.keyV);
+      await tap(tester, 'grid-paste-each');
+      expect(cloud.cellsOf(4)['17'], 'One');
+      expect(cloud.cellsOf(5)['17'], 'Two');
+      debugDefaultTargetPlatformOverride = null;
+    });
+
+    testWidgets('records moved between the picked cells: only the first stays '
+        'picked, so others aren’t emptied', (tester) async {
+      final cloud = await open(tester);
+      await tap(tester, 'grid-heading-11');
+      await tap(tester, 'grid-menu-up');
+      // Amina Hassan, Amina Hassan 1, 2 and 3.
+      await dragMouse(
+        tester,
+        middle(tester, 'grid-cell-${rec(0)}-12'),
+        middle(tester, 'grid-cell-${rec(20)}-12'),
+      );
+      cloud.set(4, '11', 'Amina Hassan 0');
+      await tester.pump(const Duration(seconds: 21));
+      await tester.pumpAndSettle();
+      await press(tester, LogicalKeyboardKey.delete);
+      expect(cloud.cellsOf(0)['12'], isNull);
+      expect(cloud.cellsOf(4)['12'], isNotNull);
+      expect(cloud.cellsOf(10)['12'], isNotNull);
+      expect(cloud.cellsOf(20)['12'], isNotNull);
+      debugDefaultTargetPlatformOverride = null;
+    });
+
+    testWidgets('a record that no longer fits the filter: the arrows go on '
+        'from there', (tester) async {
+      final cloud = await open(tester);
+      await tap(tester, 'grid-view-menu');
+      await tap(tester, 'grid-view-1');
+      await tap(tester, 'grid-cell-${rec(6)}-12');
+      await press(tester, LogicalKeyboardKey.delete);
+      expect(find.byKey(ValueKey('grid-row-${rec(6)}')), findsNothing);
+      await press(tester, LogicalKeyboardKey.arrowDown);
+      await press(tester, LogicalKeyboardKey.delete);
+      expect(cloud.cellsOf(9)['12'], isNull);
+      expect(cloud.cellsOf(0)['12'], 's1');
+      debugDefaultTargetPlatformOverride = null;
+    });
+
+    testWidgets('several options: a click beside the list keeps them, Escape '
+        'doesn’t', (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      final cloud = _Cloud()..app = true;
+      cloud.columns[2] = {...cloud.columns[2], 'type': 'choices'};
+      for (var i = 0; i < 40; i++) {
+        cloud.set(i, '13', null);
+      }
+      await pump(tester, cloud);
+      final list = find.byKey(const ValueKey('grid-pick'));
+      await tap(tester, 'grid-cell-${rec(0)}-13');
+      await tap(tester, 'grid-cell-${rec(0)}-13');
+      await tap(tester, 'grid-pick-c1');
+      await tap(tester, 'grid-pick-c3');
+      await tester.tapAt(const Offset(1400, 700));
+      await tester.pumpAndSettle();
+      expect(list, findsNothing);
+      expect(cloud.cellsOf(0)['13'], ['c1', 'c3']);
+      await press(tester, LogicalKeyboardKey.enter);
+      expect(list, findsOneWidget);
+      await tap(tester, 'grid-pick-c1');
+      await tester.showKeyboard(find.byKey(const ValueKey('grid-pick-find')));
+      await press(tester, LogicalKeyboardKey.escape);
+      expect(list, findsNothing);
+      expect(cloud.cellsOf(0)['13'], ['c1', 'c3']);
+      debugDefaultTargetPlatformOverride = null;
+    });
+
+    testWidgets('typing starts a choice, a date and a long text too', (
+      tester,
+    ) async {
+      final cloud = await open(tester);
+      await tap(tester, 'grid-cell-${rec(0)}-12');
+      await press(tester, LogicalKeyboardKey.keyC);
+      final find_ = find.byKey(const ValueKey('grid-pick-find'));
+      expect(tester.widget<TextField>(find_).controller!.text, 'c');
+      await tester.enterText(find_, 'cas');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+      expect(cloud.cellsOf(0)['12'], 's2');
+
+      await tap(tester, 'grid-cell-${rec(0)}-14');
+      await press(tester, LogicalKeyboardKey.digit2);
+      final typing = find.byKey(const ValueKey('grid-cell-text'));
+      expect(typing, findsOneWidget);
+      await tester.enterText(typing, '2026-03-04');
+      await press(tester, LogicalKeyboardKey.enter);
+      expect(cloud.cellsOf(0)['14'], '2026-03-04');
+
+      await tap(tester, 'grid-cell-${rec(0)}-17');
+      await press(tester, LogicalKeyboardKey.keyN);
+      final long = tester.widget<TextField>(
+        find.byKey(const ValueKey('grid-text')),
+      );
+      expect(long.controller!.text, 'n');
+      expect(long.controller!.selection.baseOffset, 1);
+      debugDefaultTargetPlatformOverride = null;
+    });
+
+    testWidgets('adding a record while a cell is typed in: that one is saved '
+        'first', (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      final cloud = _Cloud()..app = true;
+      cloud.small();
+      await pump(tester, cloud);
+      await tap(tester, 'grid-view-menu');
+      await tap(tester, 'grid-view-7');
+      final typing = find.byKey(const ValueKey('grid-cell-text'));
+      await tap(tester, 'grid-cell-${rec(0)}-11');
+      await tap(tester, 'grid-cell-${rec(0)}-11');
+      await tester.enterText(typing, 'Typed before');
+      await tap(tester, 'grid-add-end');
+      expect(cloud.cellsOf(0)['11'], 'Typed before');
+      expect(cloud.rows, hasLength(5));
+      expect((cloud.rows.last['cells']! as Map).containsKey('11'), isFalse);
+      // And the new one's name is being typed.
+      expect(tester.widget<TextField>(typing).controller!.text, isEmpty);
+      debugDefaultTargetPlatformOverride = null;
+    });
+
+    testWidgets('ticked records stay so when the views come beside the '
+        'sheet', (tester) async {
+      await open(tester);
+      await tap(tester, 'grid-number-${rec(1)}');
+      expect(find.text('1 record ticked'), findsOneWidget);
+      await tap(tester, 'grid-side');
+      expect(find.text('1 record ticked'), findsOneWidget);
+      await tap(tester, 'grid-side');
+      expect(find.text('1 record ticked'), findsOneWidget);
       debugDefaultTargetPlatformOverride = null;
     });
 
@@ -3244,7 +3523,7 @@ void main() {
 
   testWidgets('options in a cell: as many as fit in whole lines, then how '
       'many more', (tester) async {
-    for (final width in [60.0, 120.0, 240.0, 420.0, 900.0]) {
+    for (final width in [60.0, 120.0, 240.0, 420.0, 780.0]) {
       for (final lines in [1, 2, 4, 6]) {
         await pumpTags(tester, [manyTags(width, lines)]);
         final cell = tester.getRect(find.byType(GridCell));
@@ -3254,7 +3533,7 @@ void main() {
           expect(tag.bottom, lessThanOrEqualTo(cell.bottom + .5));
           expect(tag.right, lessThanOrEqualTo(cell.right + .5));
         }
-        expect(tags, greaterThan(0));
+        if (width > 100) expect(tags, greaterThan(0));
         expect(
           find.text('+${5 - tags}'),
           tags == 5 ? findsNothing : findsOneWidget,
@@ -3263,7 +3542,7 @@ void main() {
         expect(tester.takeException(), isNull);
       }
     }
-    await pumpTags(tester, [manyTags(900, 1)]);
+    await pumpTags(tester, [manyTags(780, 4)]);
     expect(find.byType(GridTag), findsNWidgets(5));
   });
 

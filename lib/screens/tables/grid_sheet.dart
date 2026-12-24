@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:ui' show PointerDeviceKind;
 
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/gestures.dart' show kPrimaryButton;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -142,8 +143,14 @@ class _GridSheetState extends State<GridSheet> {
   bool _dragged = false;
   int? _fillTo;
 
-  /// The picked cells from the last layout, by row and column.
+  /// The picked cells from the last layout, by row and column, and what
+  /// they were picked with.
   ({int top, int bottom, int left, int right})? _range;
+  ((String, int)?, (String, int)?) _rangeOf = (null, null);
+
+  /// Where the picked cell was when its record left the sheet (it no
+  /// longer fits the filter): the arrows go on from there.
+  (int, int)? _left;
 
   /// The cell being typed in.
   ({GridRow row, GridField field})? _typing;
@@ -158,6 +165,7 @@ class _GridSheetState extends State<GridSheet> {
   List<Object> _items = const [];
   List<GridRow> _rowsNow = const [];
   Map<String, int> _rowAt = const {};
+  List<int> _columnsNow = const [];
   double _numbers = 0;
   double Function(Object item) _heightOf = (_) => 0;
   Map<int, double> _widths = const {};
@@ -168,7 +176,7 @@ class _GridSheetState extends State<GridSheet> {
     super.initState();
     _textFocus.addListener(() {
       // Left by a click elsewhere: saved.
-      if (!_textFocus.hasFocus && _typing != null) _finish();
+      if (!_textFocus.hasFocus && _typing != null && !gridAway) _finish();
     });
   }
 
@@ -189,6 +197,7 @@ class _GridSheetState extends State<GridSheet> {
   }
 
   void _pick(GridRow r, GridField f) {
+    if (_typing != null) _finish();
     setState(() {
       _at = (r.rec, f.id);
       _to = null;
@@ -218,6 +227,15 @@ class _GridSheetState extends State<GridSheet> {
   // ---- Several cells -------------------------------------------------------------
 
   int _columnAt(int id) => widget.columns.indexWhere((f) => f.id == id);
+
+  /// The records and columns of [a], as last laid out.
+  List<Object> _pickedNow(({int top, int bottom, int left, int right})? a) =>
+      a == null || a.bottom >= _rowsNow.length || a.right >= _columnsNow.length
+      ? const []
+      : [
+          for (final r in _rowsNow.sublist(a.top, a.bottom + 1)) r.rec,
+          ..._columnsNow.sublist(a.left, a.right + 1),
+        ];
 
   /// The picked cells, by where they are now.
   ({int top, int bottom, int left, int right})? _rangeNow() {
@@ -591,7 +609,9 @@ class _GridSheetState extends State<GridSheet> {
   Future<void> _change(GridRow r, GridField f, {String? typed}) async {
     final editing = widget.editing;
     if (editing == null) return;
-    if (gridTyped(f) &&
+    // Another cell, still being typed in: saved, not written over.
+    if (_typing != null) _finish();
+    if ((gridTyped(f) || f.type.isDate && typed != null) &&
         gridCanEdit(f) &&
         f.type != GridType.longText &&
         !gridTouch) {
@@ -605,10 +625,12 @@ class _GridSheetState extends State<GridSheet> {
         _to = null;
         _typing = (row: r, field: f);
       });
+      // Changed a moment ago, it may have moved out of sight.
+      _reveal();
       _textFocus.requestFocus();
       return;
     }
-    await editing.ask(context, r, f, near: _cellRect(r, f));
+    await editing.ask(context, r, f, near: _cellRect(r, f), typed: typed);
     if (mounted && _at == (r.rec, f.id)) _keys.requestFocus();
   }
 
@@ -656,9 +678,15 @@ class _GridSheetState extends State<GridSheet> {
         setState(() => _typing = null);
         _keys.requestFocus();
       case LogicalKeyboardKey.enter || LogicalKeyboardKey.numpadEnter:
-        if (_finish(stay: true)) _move(down: back ? -1 : 1);
+        if (_finish(stay: true)) {
+          _move(down: back ? -1 : 1);
+          _revealNext();
+        }
       case LogicalKeyboardKey.tab:
-        if (_finish(stay: true)) _move(right: back ? -1 : 1);
+        if (_finish(stay: true)) {
+          _move(right: back ? -1 : 1);
+          _revealNext();
+        }
       default:
         return KeyEventResult.ignored;
     }
@@ -690,12 +718,20 @@ class _GridSheetState extends State<GridSheet> {
     }
     final at = _picking, a = _rangeNow();
     if (at == null || a == null) {
-      // Come to with Tab: the arrows start at the top.
-      final first = _rowsNow.firstOrNull;
-      if (key != LogicalKeyboardKey.arrowDown || first == null) {
-        return KeyEventResult.ignored;
-      }
-      _pick(first, widget.columns.first);
+      final left = _at == null ? null : _left;
+      final moves =
+          key == LogicalKeyboardKey.arrowDown ||
+          left != null &&
+              (key == LogicalKeyboardKey.arrowUp ||
+                  key == LogicalKeyboardKey.arrowLeft ||
+                  key == LogicalKeyboardKey.arrowRight);
+      if (!moves || _rowsNow.isEmpty) return KeyEventResult.ignored;
+      // Beside where it was; come to with Tab, from the top.
+      final (y, x) = left ?? (0, 0);
+      _pick(
+        _rowsNow[math.min(y, _rowsNow.length - 1)],
+        widget.columns[math.min(x, widget.columns.length - 1)],
+      );
       _reveal();
       return KeyEventResult.handled;
     }
@@ -750,9 +786,8 @@ class _GridSheetState extends State<GridSheet> {
         if (typed == null ||
             typed.isEmpty ||
             typed.codeUnitAt(0) < 0x20 ||
-            !gridTyped(field) ||
-            !gridCanEdit(field) ||
-            field.type == GridType.longText) {
+            !(gridTyped(field) || field.type.isDate || field.type.isChoice) ||
+            !gridCanEdit(field)) {
           return KeyEventResult.ignored;
         }
         _change(row, field, typed: typed);
@@ -798,6 +833,12 @@ class _GridSheetState extends State<GridSheet> {
     _show(ny, nx);
     return true;
   }
+
+  /// The same once what was just saved shows: it may put the record
+  /// somewhere else.
+  void _revealNext() => WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (mounted) _reveal();
+  });
 
   /// Scrolls just enough to see the picked cell.
   void _reveal() {
@@ -847,11 +888,15 @@ class _GridSheetState extends State<GridSheet> {
 
   /// Adds a record and starts on its name.
   Future<void> _addTo(GridGroup? group) async {
+    if (_typing != null) _finish();
+    final at = _at;
     final rec = await widget.onAdd?.call(group);
-    if (rec == null || !mounted) return;
+    // It may have been made in Airtable first. Working on another cell
+    // meanwhile: left at it.
+    if (rec == null || !mounted || _typing != null || _at != at) return;
     if (group != null) setState(() => _folded.remove(group.key));
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
+      if (!mounted || _typing != null || _at != at) return;
       final row = _row(rec);
       if (row == null) return;
       final name = widget.columns.first;
@@ -1184,6 +1229,7 @@ class _GridSheetState extends State<GridSheet> {
     _widths = widths;
     _pinnedWidth = pinnedWidth;
     _numbers = numbers;
+    final before = _pickedNow(_range), was = _range;
     _rowsNow = [
       for (final x in items)
         if (x is GridRow) x,
@@ -1194,7 +1240,25 @@ class _GridSheetState extends State<GridSheet> {
       for (final (i, r) in widget.rows.indexed) r: i + 1,
     };
     final columnOf = {for (final (i, f) in widget.columns.indexed) f.id: i};
-    final range = _range = _rangeNow();
+    if (_at case (final rec, _)?) {
+      if (_rowAt.containsKey(rec)) {
+        _left = null;
+      } else if (was != null && _rangeOf == (_at, _to)) {
+        _left = (was.top, was.left);
+      }
+    }
+    _columnsNow = [for (final f in widget.columns) f.id];
+    var picked = _rangeNow();
+    // Rows moved between the corners, or away: only the first cell stays
+    // picked, so Delete or a paste never reaches others.
+    if (_to != null &&
+        _rangeOf == (_at, _to) &&
+        !listEquals(before, _pickedNow(picked))) {
+      _to = null;
+      picked = _rangeNow();
+    }
+    final range = _range = picked;
+    _rangeOf = (_at, _to);
     final several =
         range != null &&
         (range.top != range.bottom || range.left != range.right);

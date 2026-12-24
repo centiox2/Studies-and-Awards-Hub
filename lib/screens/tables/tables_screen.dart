@@ -246,6 +246,12 @@ class _TableViewState extends ConsumerState<_TableView> {
   int? _view;
   GridViewConfig _config = GridViewConfig.standard;
 
+  /// The saved view as it was when this was made from it: tells a change
+  /// made here from one someone else saved. [_over]: what was there before
+  /// this person saved theirs, until that is read again.
+  GridViewConfig? _from;
+  GridViewConfig? _over;
+
   /// Never shown another way on this device: opens on the first view for
   /// everyone, as in Airtable.
   bool _fresh = true;
@@ -276,6 +282,10 @@ class _TableViewState extends ConsumerState<_TableView> {
   static const _sideKey = 'tables.views.open';
   late bool _side = ref.read(uiPrefProvider).get(_sideKey) == '1';
   final _findView = TextEditingController();
+
+  /// The sheet stays as it is (scrolled, folded, ticked) wherever it's
+  /// put: beside the views, or in a page too low for all of it.
+  final _sheetKey = GlobalKey();
 
   /// Where the tools' panels open.
   final _toolKeys = <String, GlobalKey>{};
@@ -323,6 +333,9 @@ class _TableViewState extends ConsumerState<_TableView> {
         _config = GridViewConfig.fromJson(
           (j['config'] as Map).cast<String, Object?>(),
         );
+        if (j['from'] case final Map from) {
+          _from = GridViewConfig.fromJson(from.cast<String, Object?>());
+        }
         _fresh = false;
       }
     } catch (_) {
@@ -537,11 +550,29 @@ class _TableViewState extends ConsumerState<_TableView> {
     setState(() {
       _fresh = false;
       _config = config;
-      if (view != null) _view = view();
+      if (view != null) {
+        _view = view();
+        _from = config;
+      }
     });
     ref
         .read(uiPrefProvider)
-        .set(_prefKey, jsonEncode({'view': _view, 'config': config.toJson()}));
+        .set(
+          _prefKey,
+          jsonEncode({
+            'view': _view,
+            'config': config.toJson(),
+            'from': ?_from?.toJson(),
+          }),
+        );
+  }
+
+  /// A view opened and not changed here is shown as it's saved now.
+  void _follow(GridData data) {
+    final saved = data.views.where((v) => v.id == _view).firstOrNull?.config;
+    if (saved == null || saved == _over) return;
+    _over = null;
+    if (_config == saved || _config == _from) _config = _from = saved;
   }
 
   Future<void> _refresh() async {
@@ -606,6 +637,24 @@ class _TableViewState extends ConsumerState<_TableView> {
       if (asked == null || !mounted) return;
       name = asked.name;
       shared = asked.shared;
+    } else {
+      final now = ref
+          .read(gridDataProvider(_id))
+          .value
+          ?.views
+          .where((v) => v.id == over.id)
+          .firstOrNull;
+      if (now != null && _from != null && now.config != _from) {
+        final yes = await _sure(
+          'Save over a newer “${over.name}”?',
+          'Someone saved this view another way since you opened it. Saving '
+              'puts yours in its place. To keep both, save yours as a new '
+              'view.',
+          'Save mine',
+        );
+        if (!yes || !mounted) return;
+      }
+      _over = now?.config;
     }
     await _change(() async {
       final id = await ref
@@ -913,6 +962,9 @@ class _TableViewState extends ConsumerState<_TableView> {
       final first = data.views.where((v) => v.shared).firstOrNull;
       _view = first?.id;
       _config = first?.config ?? GridViewConfig.standard;
+      _from = _config;
+    } else if (data != null) {
+      _follow(data);
     }
     final pad = clarityHPad(context);
     if (data == null || data.fields.isEmpty) {
@@ -1156,45 +1208,48 @@ class _TableViewState extends ConsumerState<_TableView> {
         ],
       ),
     );
-    final sheet = calendar != null
-        ? _calendarOf(data, calendar, shown.rows, words, open, footer: footer)
-        : GridSheet(
-            // Grouped another way: from the top, nothing folded.
-            key: ValueKey(
-              'grid-by-${_config.group}-${_config.groupDescending}',
-            ),
-            columns: columns,
-            rows: shown.rows,
-            groups: shown.groups,
-            config: _config,
-            words: words,
-            headingMenu: (f) => _headingMenu(data, f),
-            onWidth: (f, w) =>
-                _show(_config.copyWith(widths: {..._config.widths, f.id: w})),
-            onOpen: open,
-            editing: editable ? _editing : null,
-            onAdd: editable ? (g) => _add(data, g) : null,
-            onMove: (f, before) => _moveColumn(data, f, before),
-            onSummary: (f, sum) => _show(
-              _config.copyWith(
-                summary: {
-                  for (final e in _config.summary.entries)
-                    if (e.key != f.id) e.key: e.value,
-                  f.id: ?sum?.name,
-                },
+    final sheet = KeyedSubtree(
+      key: _sheetKey,
+      child: calendar != null
+          ? _calendarOf(data, calendar, shown.rows, words, open, footer: footer)
+          : GridSheet(
+              // Grouped another way: from the top, nothing folded.
+              key: ValueKey(
+                'grid-by-${_config.group}-${_config.groupDescending}',
               ),
+              columns: columns,
+              rows: shown.rows,
+              groups: shown.groups,
+              config: _config,
+              words: words,
+              headingMenu: (f) => _headingMenu(data, f),
+              onWidth: (f, w) =>
+                  _show(_config.copyWith(widths: {..._config.widths, f.id: w})),
+              onOpen: open,
+              editing: editable ? _editing : null,
+              onAdd: editable ? (g) => _add(data, g) : null,
+              onMove: (f, before) => _moveColumn(data, f, before),
+              onSummary: (f, sum) => _show(
+                _config.copyWith(
+                  summary: {
+                    for (final e in _config.summary.entries)
+                      if (e.key != f.id) e.key: e.value,
+                    f.id: ?sum?.name,
+                  },
+                ),
+              ),
+              onCopy: ref.watch(mayDoProvider(ActionRight.exportStudents))
+                  ? (rows) => _copyRows(columns, rows, words)
+                  : null,
+              mayDelete: data.mayDelete,
+              onAddField: data.mayManage
+                  ? () => showGridField(context, _id)
+                  : null,
+              colorBy: _colorBy(data),
+              empty: empty,
+              footer: footer,
             ),
-            onCopy: ref.watch(mayDoProvider(ActionRight.exportStudents))
-                ? (rows) => _copyRows(columns, rows, words)
-                : null,
-            mayDelete: data.mayDelete,
-            onAddField: data.mayManage
-                ? () => showGridField(context, _id)
-                : null,
-            colorBy: _colorBy(data),
-            empty: empty,
-            footer: footer,
-          );
+    );
     return RefreshIndicator(
       onRefresh: _refresh,
       // The records, whatever they sit in; not the sheet moving sideways.
@@ -1928,7 +1983,10 @@ class _TableViewState extends ConsumerState<_TableView> {
             'grid-view-undo',
             Icons.undo,
             'Undo the changes',
-            () => _show(view?.config ?? GridViewConfig.standard),
+            () => _show(
+              view?.config ?? GridViewConfig.standard,
+              view: () => view?.id,
+            ),
           ),
         item(
           'grid-view-new',
