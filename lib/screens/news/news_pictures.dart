@@ -18,8 +18,9 @@ String sourceInitials(String name) {
       .split(RegExp(r'[^A-Za-zÀ-ÿ0-9]+'))
       .where((w) => w.isNotEmpty && w[0].toUpperCase() == w[0])
       .toList();
-  if (words.isEmpty)
+  if (words.isEmpty) {
     return name.isEmpty ? '?' : name.characters.first.toUpperCase();
+  }
   return words.take(2).map((w) => w.characters.first.toUpperCase()).join();
 }
 

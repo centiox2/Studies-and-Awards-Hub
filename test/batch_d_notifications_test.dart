@@ -413,7 +413,7 @@ void main() {
             final wait = holdRead;
             if (wait != null) {
               await wait.future;
-              throw const CloudException('offline');
+              throw CloudException('offline');
             }
             marked.add(params?['p_ids']);
             return null;
