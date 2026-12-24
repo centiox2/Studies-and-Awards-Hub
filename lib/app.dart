@@ -132,10 +132,48 @@ class ClientTrackerApp extends ConsumerWidget {
       home: switch (ref.watch(sessionProvider)) {
         null when ref.watch(accountsEnabledProvider) => const LoginScreen(),
         null => const ProfilePickerScreen(),
-        final role => HomeShell(
-          key: ValueKey((role, ref.watch(currentUserProvider)?.id)),
+        final role => _WindowMedia.around(
+          HomeShell(key: ValueKey((role, ref.watch(currentUserProvider)?.id))),
         ),
       },
+    );
+  }
+}
+
+/// The screen as it is outside the shell (the shell's own bars take the
+/// keyboard and the edges off), for [_PageMedia]. By itself, so a keyboard
+/// sliding in, which changes it with every frame, doesn't build the whole
+/// shell each time.
+class _WindowMedia extends InheritedWidget {
+  const _WindowMedia({required this.data, required super.child});
+  final MediaQueryData data;
+
+  static Widget around(Widget child) => Builder(
+    builder: (context) =>
+        _WindowMedia(data: MediaQuery.of(context), child: child),
+  );
+
+  @override
+  bool updateShouldNotify(_WindowMedia old) => data != old.data;
+}
+
+/// The page's room: the window without the [paneWidth] beside it.
+class _PageMedia extends StatelessWidget {
+  const _PageMedia({required this.paneWidth, required this.child});
+  final double paneWidth;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final mq = context.dependOnInheritedWidgetOfExactType<_WindowMedia>()!.data;
+    return MediaQuery(
+      data: mq.copyWith(
+        size: Size(
+          (mq.size.width - paneWidth).clamp(0, mq.size.width),
+          mq.size.height,
+        ),
+      ),
+      child: child,
     );
   }
 }
@@ -912,21 +950,12 @@ class _HomeShellState extends ConsumerState<HomeShell> {
         builder: _withHeader,
       ),
     );
-    final mq = MediaQuery.of(context);
     // Always the same widgets (only their values change), so the pages
     // keep their state when a pane opens.
     final content = Padding(
       padding: EdgeInsets.only(right: paneWidth),
       // The page lays itself out for the room it has left.
-      child: MediaQuery(
-        data: mq.copyWith(
-          size: Size(
-            (mq.size.width - paneWidth).clamp(0, mq.size.width),
-            mq.size.height,
-          ),
-        ),
-        child: focused,
-      ),
+      child: _PageMedia(paneWidth: paneWidth, child: focused),
     );
 
     if (!desktop) {
