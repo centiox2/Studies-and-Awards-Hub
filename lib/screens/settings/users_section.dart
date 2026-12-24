@@ -202,6 +202,8 @@ class _UsersSectionState extends ConsumerState<UsersSection> {
 
   /// Gives everyone who hasn't signed in yet a temporary password at once,
   /// then shows them all together to pass on.
+  bool _settingUp = false;
+
   Future<void> _setUpSignIn() async {
     final waiting = [
       for (final u in _users ?? const <AppUser>[])
@@ -212,6 +214,9 @@ class _UsersSectionState extends ConsumerState<UsersSection> {
       builder: (_) => _SetUpDialog(people: waiting),
     );
     if (chosen == null || chosen.isEmpty || !mounted) return;
+    // One round at a time: a second would replace the passwords the first
+    // is about to show.
+    setState(() => _settingUp = true);
     final sync = ref.read(cloudSyncProvider.notifier);
     final made = <(AppUser, String)>[];
     final failed = <String>[];
@@ -227,6 +232,7 @@ class _UsersSectionState extends ConsumerState<UsersSection> {
     if (!mounted) return;
     await _load();
     if (!mounted) return;
+    setState(() => _settingUp = false);
     await showAppDialog<void>(
       page: true,
       context: context,
@@ -498,9 +504,13 @@ class _UsersSectionState extends ConsumerState<UsersSection> {
                         ),
                         FilledButton.tonalIcon(
                           key: const ValueKey('users-setup'),
-                          onPressed: _setUpSignIn,
+                          onPressed: _settingUp ? null : _setUpSignIn,
                           icon: const Icon(Icons.key_outlined, size: 16),
-                          label: const Text('Give them passwords'),
+                          label: Text(
+                            _settingUp
+                                ? 'Making passwords…'
+                                : 'Give them passwords',
+                          ),
                         ),
                       ],
                     ),

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -39,8 +40,21 @@ class _BusinessSectionState extends ConsumerState<BusinessSection> {
     super.dispose();
   }
 
+  /// What was saved when the fields were filled: only what differs from
+  /// this was changed here.
+  ({int? target, String currency, List<String> purposes}) _base = (
+    target: null,
+    currency: '',
+    purposes: const [],
+  );
+
   /// Puts the fields back to what's saved.
   void _reset() {
+    _base = (
+      target: ref.read(dailyTargetProvider),
+      currency: ref.read(currencyProvider),
+      purposes: ref.read(revenuePurposesProvider),
+    );
     _target.text = ref.read(dailyTargetProvider)?.toString() ?? '';
     _currency.text = ref.read(currencyProvider);
     _purposes = [...ref.read(revenuePurposesProvider)];
@@ -56,15 +70,11 @@ class _BusinessSectionState extends ConsumerState<BusinessSection> {
   String get _currencyValue =>
       _currency.text.trim().isEmpty ? 'KSh' : _currency.text.trim();
 
-  bool get _dirty {
-    final saved = ref.read(revenuePurposesProvider);
-    return _targetValue != ref.read(dailyTargetProvider) ||
-        _currencyValue != ref.read(currencyProvider) ||
-        _purposes.length != saved.length ||
-        [for (var i = 0; i < saved.length; i++) _purposes[i] == saved[i]]
-            .contains(false) ||
-        _newPurpose.text.trim().isNotEmpty;
-  }
+  bool get _dirty =>
+      _targetValue != _base.target ||
+      _currencyValue != _base.currency ||
+      !listEquals(_purposes, _base.purposes) ||
+      _newPurpose.text.trim().isNotEmpty;
 
   /// Adds the typed purpose; false (and says why) when it can't be added.
   bool _addPurpose() {
@@ -90,10 +100,17 @@ class _BusinessSectionState extends ConsumerState<BusinessSection> {
   void _save() {
     // A purpose still in the box counts: nobody expects to lose it.
     if (!_addPurpose()) return;
-    final actions = ref.read(appActionsProvider)
-      ..setDailyTarget(_targetValue)
-      ..setCurrency(_currency.text);
-    actions.setRevenuePurposes(_purposes);
+    final actions = ref.read(appActionsProvider);
+    // Only what was changed here: another admin's change to the rest stays.
+    final (:target, :currency, :purposes) = _base;
+    final newTarget = _targetValue;
+    final newCurrency = _currencyValue;
+    final newPurposes = _purposes;
+    if (newTarget != target) actions.setDailyTarget(newTarget);
+    if (newCurrency != currency) actions.setCurrency(newCurrency);
+    if (!listEquals(newPurposes, purposes)) {
+      actions.setRevenuePurposes(newPurposes);
+    }
     setState(_reset);
     ScaffoldMessenger.of(context)
         .showSnackBar(const SnackBar(content: Text('Business settings saved')));
@@ -102,9 +119,17 @@ class _BusinessSectionState extends ConsumerState<BusinessSection> {
   @override
   Widget build(BuildContext context) {
     // Saved elsewhere (another device, a restore): show it, unless edited.
-    ref.listen(dailyTargetProvider, (_, _) {
-      if (!_dirty) setState(_reset);
-    });
+    void savedElsewhere() {
+      final same =
+          ref.read(dailyTargetProvider) == _base.target &&
+          ref.read(currencyProvider) == _base.currency &&
+          listEquals(ref.read(revenuePurposesProvider), _base.purposes);
+      if (!same && !_dirty) setState(_reset);
+    }
+
+    ref.listen(dailyTargetProvider, (_, _) => savedElsewhere());
+    ref.listen(currencyProvider, (_, _) => savedElsewhere());
+    ref.listen(revenuePurposesProvider, (_, _) => savedElsewhere());
     final theme = Theme.of(context);
     final c = context.clarity;
     final muted = theme.textTheme.bodySmall?.copyWith(

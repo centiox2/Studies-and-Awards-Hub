@@ -1428,7 +1428,18 @@ class _AutoBackupSection extends ConsumerWidget {
                       ),
                     if (state.canChooseFolder)
                       OutlinedButton.icon(
-                        onPressed: controller.chooseFolder,
+                        onPressed: () async {
+                          final ok = await controller.chooseFolder();
+                          if (ok != false || !context.mounted) return;
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text(
+                                'Couldn’t save a backup in that folder. '
+                                'Choose another one.',
+                              ),
+                            ),
+                          );
+                        },
                         icon: const Icon(Icons.folder_open_outlined, size: 16),
                         label: const Text('Change folder'),
                       ),

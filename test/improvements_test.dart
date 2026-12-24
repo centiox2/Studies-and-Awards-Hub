@@ -345,6 +345,41 @@ void main() {
     expect(saved.dailyTarget, 35);
   });
 
+  testWidgets('Settings: a target changed on another device shows, and Save '
+      'keeps what was changed there', (tester) async {
+    final container = await pumpApp(tester);
+    await tester.tap(find.text('Settings').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('settings-cat-business')));
+    await tester.pumpAndSettle();
+    final saved = AppSettingsRepository(db);
+    void fromElsewhere(int target) {
+      saved.dailyTarget = target;
+      container.read(dataVersionProvider.notifier).bump();
+    }
+
+    String target() => tester
+        .widget<TextField>(find.byKey(const ValueKey('target-field')))
+        .controller!
+        .text;
+    fromElsewhere(35);
+    await tester.pumpAndSettle();
+    expect(target(), '35');
+    expect(find.text('Not saved yet'), findsNothing);
+
+    // Something is being changed here: the rest isn't put back by Save.
+    await tester.enterText(find.byKey(const ValueKey('purpose-new')), 'Rent');
+    await tester.pump();
+    fromElsewhere(50);
+    await tester.pumpAndSettle();
+    expect(find.text('Not saved yet'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('business-save')));
+    await tester.pumpAndSettle();
+    expect(saved.dailyTarget, 50);
+    expect(saved.revenuePurposes, contains('Rent'));
+    expect(target(), '50');
+  });
+
   // ------------------------------------------------------------- backups ---
 
   testWidgets('backup reminder shows until a backup is saved', (tester) async {
