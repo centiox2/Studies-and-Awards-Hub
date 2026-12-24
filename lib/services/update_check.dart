@@ -57,12 +57,12 @@ final releaseReaderProvider =
       },
     );
 
-/// Downloads and installs new versions (Windows); null where the person
-/// does it (Android, which allows an app to install others only with a
-/// permission S&A Hub doesn't ask for).
+/// Downloads and installs new versions (Windows and Android); null where
+/// the person does it.
 final updateInstallerProvider = Provider<UpdateInstaller?>(
-  (ref) => windowsUpdateInstaller(
+  (ref) => platformUpdateInstaller(
     cacheFolder: () async => (await getApplicationCacheDirectory()).path,
+    ownFolder: () async => (await getApplicationSupportDirectory()).path,
     installedCopy: DesktopShell.isInstalledCopy,
     closeApp: DesktopShell.quit,
   ),
@@ -78,7 +78,8 @@ enum UpdatePhase {
   /// Being downloaded, quietly.
   downloading,
 
-  /// Downloaded and checked: one click installs it.
+  /// Downloaded and checked: one click installs it (on Android the phone
+  /// asks once more).
   ready,
 
   /// Chosen: the app is about to close.
@@ -98,6 +99,8 @@ class UpdateState {
     this.checkedAt,
     this.problem,
     this.hidden = false,
+    this.size,
+    this.restarts = true,
   });
 
   final UpdatePhase phase;
@@ -117,6 +120,13 @@ class UpdateState {
   /// "Not now" was chosen for this version: Settings still offers it.
   final bool hidden;
 
+  /// How big it is, in bytes, when the app could download it itself but
+  /// waits for Wi-Fi or to be asked ([UpdateCheckNotifier.download]).
+  final int? size;
+
+  /// Installing it closes the app and opens it again by itself.
+  final bool restarts;
+
   /// Said in the line above the page. A check or download that failed isn't.
   bool get offered =>
       !hidden && (phase == UpdatePhase.available || phase == UpdatePhase.ready);
@@ -130,6 +140,7 @@ class UpdateState {
     DateTime? checkedAt,
     UpdateProblem? Function()? problem,
     bool? hidden,
+    int? size,
   }) => UpdateState(
     phase: phase ?? this.phase,
     version: version ?? this.version,
@@ -139,15 +150,17 @@ class UpdateState {
     checkedAt: checkedAt ?? this.checkedAt,
     problem: problem == null ? this.problem : problem(),
     hidden: hidden ?? this.hidden,
+    size: size ?? this.size,
+    restarts: restarts,
   );
 }
 
 /// A newer version for this device. Checked at start and every six hours
 /// while the window can be seen (the real app only: tests and browsers
-/// never ask by themselves). On Windows it's then downloaded and checked in
-/// the background, and only offered once it's ready to install; nothing is
-/// installed until the person says so. "Not now" hides that version on this
-/// device.
+/// never ask by themselves). It's then downloaded and checked in the
+/// background (a phone on mobile data is asked first), and offered once it's
+/// ready to install; nothing is installed until the person says so. "Not
+/// now" hides that version on this device.
 final updateCheckProvider = NotifierProvider<UpdateCheckNotifier, UpdateState>(
   UpdateCheckNotifier.new,
 );
@@ -207,10 +220,24 @@ class UpdateCheckNotifier extends Notifier<UpdateState> {
     check();
   }
 
-  /// Looks for a newer version, and on Windows downloads it. One at a time:
+  /// Looks for a newer version, and downloads it. One at a time:
   /// asking again meanwhile waits for the same answer.
   Future<void> check() =>
       _running ??= _check().whenComplete(() => _running = null);
+
+  /// Downloads the version that waits for Wi-Fi, over whatever there is.
+  Future<void> download() async {
+    await _running;
+    if (!ref.mounted || state.size == null) return;
+    _anyway = true;
+    try {
+      await check();
+    } finally {
+      _anyway = false;
+    }
+  }
+
+  bool _anyway = false;
 
   Future<void> _check() async {
     final channel = _channel;
@@ -253,6 +280,7 @@ class UpdateCheckNotifier extends Notifier<UpdateState> {
       checkedAt: now,
       problem: failed > 0 ? UpdateProblem.install : null,
       hidden: _prefs.get(_laterKey) == latest,
+      restarts: installer?.restarts ?? true,
     );
     final package = UpdatePackage.from(
       release,
@@ -276,6 +304,14 @@ class UpdateCheckNotifier extends Notifier<UpdateState> {
       state = state.copyWith(checking: false, checkedAt: now);
       return;
     }
+    if (!_anyway && await installer.costly()) {
+      if (!ref.mounted) return;
+      _retries = 0;
+      _ready = null;
+      state = found.copyWith(phase: UpdatePhase.available, size: package.size);
+      return;
+    }
+    if (!ref.mounted) return;
     // One downloaded before this is deleted when the newer one arrives, so
     // it's no longer offered.
     _ready = null;
@@ -328,6 +364,7 @@ class UpdateCheckNotifier extends Notifier<UpdateState> {
         state.phase != UpdatePhase.ready) {
       return;
     }
+    if (!installer.restarts) return _handOver(installer, package);
     state = state.copyWith(phase: UpdatePhase.restarting);
     _prefs.set(
       _installsKey,
@@ -347,6 +384,26 @@ class UpdateCheckNotifier extends Notifier<UpdateState> {
       if (!again) _ready = null;
       state = state.copyWith(
         phase: again ? UpdatePhase.ready : UpdatePhase.available,
+        problem: () => UpdateProblem.install,
+      );
+    }
+  }
+
+  /// Android: the phone's installer takes over. The version stays offered,
+  /// as the person may say no there, and the app closes only if they agree.
+  Future<void> _handOver(
+    UpdateInstaller installer,
+    UpdatePackage package,
+  ) async {
+    try {
+      await installer.start(package);
+      if (ref.mounted) state = state.copyWith(problem: () => null);
+    } catch (e, s) {
+      AppDiagnosticLog.noteHandled('Update not installed', e, s);
+      if (!ref.mounted) return;
+      _ready = null;
+      state = state.copyWith(
+        phase: UpdatePhase.available,
         problem: () => UpdateProblem.install,
       );
     }

@@ -3,14 +3,18 @@ import 'dart:io';
 import 'dart:isolate';
 
 import 'package:crypto/crypto.dart';
+import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 
 import 'update_installer.dart';
 import 'update_package.dart';
 
-/// Windows: the installer (Inno Setup), run without its windows.
-UpdateInstaller? windowsUpdateInstaller({
+/// Windows: the installer (Inno Setup), run without its windows, kept in
+/// [cacheFolder]. Android: the APK, kept in [ownFolder] (its cache may be
+/// emptied by the phone).
+UpdateInstaller? platformUpdateInstaller({
   required Future<String> Function() cacheFolder,
+  required Future<String> Function() ownFolder,
   required Future<bool> Function() installedCopy,
   required Future<void> Function() closeApp,
 }) => Platform.isWindows
@@ -19,48 +23,35 @@ UpdateInstaller? windowsUpdateInstaller({
         installedCopy: installedCopy,
         close: closeApp,
       )
+    : Platform.isAndroid
+    ? AndroidUpdateInstaller(folder: ownFolder)
     : null;
 
-class WindowsUpdateInstaller implements UpdateInstaller {
-  WindowsUpdateInstaller({
-    required this.cacheFolder,
-    required this.installedCopy,
-    required this.close,
-    http.Client Function()? client,
-    Future<void> Function(String file, List<String> arguments)? run,
-    this.startWait = const Duration(seconds: 30),
-  }) : _client = client ?? http.Client.new,
-       _run = run ?? _detached;
+/// Downloads a version to a folder and checks it. What's done with it then
+/// is each system's own.
+abstract class _FileInstaller implements UpdateInstaller {
+  _FileInstaller(this._parent, http.Client Function()? client)
+    : _client = client ?? http.Client.new;
 
-  final Future<String> Function() cacheFolder;
-  final Future<bool> Function() installedCopy;
-  final Future<void> Function() close;
+  final Future<String> Function() _parent;
   final http.Client Function() _client;
-  final Future<void> Function(String file, List<String> arguments) _run;
 
-  /// How long the installer may take to say it's running.
-  final Duration startWait;
+  /// What [p]'s file is called here.
+  String _name(UpdatePackage p);
 
   /// A download that stops arriving for this long is given up.
   static const _stalled = Duration(seconds: 60);
 
-  static Future<void> _detached(String file, List<String> arguments) async {
-    await Process.start(file, arguments, mode: ProcessStartMode.detached);
-  }
-
   static String _join(String a, String b) => '$a${Platform.pathSeparator}$b';
 
   Future<Directory> _folder() async =>
-      Directory(_join(await cacheFolder(), 'updates'));
+      Directory(_join(await _parent(), 'updates'));
 
-  static File _file(Directory folder, UpdatePackage p) =>
-      File(_join(folder.path, 'SAHubSetup-${p.version}.exe'));
+  File _file(Directory folder, UpdatePackage p) =>
+      File(_join(folder.path, _name(p)));
 
   /// The last install's log, kept beside the downloads for a closer look.
   static const _log = 'install.log';
-
-  @override
-  Future<bool> supported() => installedCopy();
 
   /// Whether [file] is exactly [p] (read on another thread: it's 20 MB).
   static Future<bool> _genuine(File file, UpdatePackage p) async {
@@ -141,30 +132,15 @@ class WindowsUpdateInstaller implements UpdateInstaller {
     throw const HttpException('Sent on too many times');
   }
 
-  @override
-  Future<void> start(UpdatePackage package) async {
-    final folder = await _folder();
-    final file = _file(folder, package);
+  /// The file, checked once more just before it's used.
+  Future<File> _checked(UpdatePackage package) async {
+    final file = _file(await _folder(), package);
     if (!await _genuine(file, package)) {
       await _delete(file);
       throw const UpdateNotGenuine('changed since it was downloaded');
     }
-    final started = File(_join(folder.path, 'started'));
-    await _delete(started);
-    await _run(
-      file.path,
-      installerArguments(started: started.path, log: _join(folder.path, _log)),
-    );
-    final waited = Stopwatch()..start();
-    while (!await started.exists()) {
-      if (waited.elapsed > startWait) throw const UpdateNotStarted();
-      await Future<void>.delayed(const Duration(milliseconds: 100));
-    }
-    await _delete(started);
+    return file;
   }
-
-  @override
-  Future<void> closeApp() => close();
 
   @override
   Future<void> cleanUp() async {
@@ -184,6 +160,116 @@ class WindowsUpdateInstaller implements UpdateInstaller {
       // In use (the installer just finishing, say): next time.
     }
   }
+}
+
+/// Windows: the installer, run without its windows. The app closes for it
+/// and is opened again.
+class WindowsUpdateInstaller extends _FileInstaller {
+  WindowsUpdateInstaller({
+    required Future<String> Function() cacheFolder,
+    required this.installedCopy,
+    required this.close,
+    http.Client Function()? client,
+    Future<void> Function(String file, List<String> arguments)? run,
+    this.startWait = const Duration(seconds: 30),
+  }) : _run = run ?? _detached,
+       super(cacheFolder, client);
+
+  final Future<bool> Function() installedCopy;
+  final Future<void> Function() close;
+  final Future<void> Function(String file, List<String> arguments) _run;
+
+  /// How long the installer may take to say it's running.
+  final Duration startWait;
+
+  static Future<void> _detached(String file, List<String> arguments) async {
+    await Process.start(file, arguments, mode: ProcessStartMode.detached);
+  }
+
+  @override
+  String _name(UpdatePackage p) => 'SAHubSetup-${p.version}.exe';
+
+  @override
+  Future<bool> supported() => installedCopy();
+
+  @override
+  bool get restarts => true;
+
+  @override
+  Future<bool> costly() async => false;
+
+  @override
+  Future<void> start(UpdatePackage package) async {
+    final file = await _checked(package);
+    final folder = file.parent.path;
+    final started = File(_FileInstaller._join(folder, 'started'));
+    await _FileInstaller._delete(started);
+    await _run(
+      file.path,
+      installerArguments(
+        started: started.path,
+        log: _FileInstaller._join(folder, _FileInstaller._log),
+      ),
+    );
+    final waited = Stopwatch()..start();
+    while (!await started.exists()) {
+      if (waited.elapsed > startWait) throw const UpdateNotStarted();
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    }
+    await _FileInstaller._delete(started);
+  }
+
+  @override
+  Future<void> closeApp() => close();
+}
+
+/// Android: the APK, handed to the phone's own installer, which asks the
+/// person (and, the first time, to let S&A Hub install apps), checks that
+/// it's signed with the same key as this one, and closes the app to replace
+/// it (UpdateInstall.kt).
+class AndroidUpdateInstaller extends _FileInstaller {
+  AndroidUpdateInstaller({
+    required Future<String> Function() folder,
+    http.Client Function()? client,
+  }) : super(folder, client);
+
+  static const channel = MethodChannel('sahub/update');
+
+  @override
+  String _name(UpdatePackage p) => 'SAHub-${p.version}.apk';
+
+  static Future<bool> _ask(String what, {required bool otherwise}) async {
+    try {
+      return await channel.invokeMethod<bool>(what) ?? otherwise;
+    } on PlatformException {
+      return otherwise;
+    } on MissingPluginException {
+      return otherwise;
+    }
+  }
+
+  @override
+  Future<bool> supported() => _ask('supported', otherwise: false);
+
+  @override
+  bool get restarts => false;
+
+  @override
+  Future<bool> costly() => _ask('costly', otherwise: true);
+
+  @override
+  Future<void> start(UpdatePackage package) async {
+    final file = await _checked(package);
+    try {
+      await channel.invokeMethod<void>('install', file.path);
+    } on PlatformException {
+      throw const UpdateNotStarted();
+    }
+  }
+
+  /// The phone does, once the person agrees.
+  @override
+  Future<void> closeApp() async {}
 }
 
 class _DigestSink implements Sink<Digest> {

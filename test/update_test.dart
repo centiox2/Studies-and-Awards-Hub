@@ -55,10 +55,16 @@ class _FakeInstaller implements UpdateInstaller {
   Object? downloadError;
   Object? startError;
   Completer<void>? hold;
+  bool mobileData = false;
+  @override
+  bool restarts = true;
   final did = <String>[];
 
   @override
   Future<bool> supported() async => installed;
+
+  @override
+  Future<bool> costly() async => mobileData;
 
   @override
   Future<void> download(
@@ -424,6 +430,52 @@ void main() {
       expect(again.read(updateCheckProvider).problem, isNull);
     });
 
+    test('mobile data: offered with its size, downloaded when asked or on '
+        'Wi-Fi', () async {
+      installer
+        ..restarts = false
+        ..mobileData = true;
+      final c = open();
+      final n = c.read(updateCheckProvider.notifier);
+      UpdateState now() => c.read(updateCheckProvider);
+      await n.check();
+      expect(now().phase, UpdatePhase.available);
+      expect(now().size, 1000);
+      expect(now().offered, isTrue);
+      expect(installer.did, isEmpty);
+      await n.download();
+      expect(now().phase, UpdatePhase.ready);
+      expect(installer.did, ['download 99.0.0']);
+
+      final next = open();
+      installer.mobileData = false;
+      await next.read(updateCheckProvider.notifier).check();
+      expect(next.read(updateCheckProvider).phase, UpdatePhase.ready);
+    });
+
+    test('Android: the phone installs it; saying no there leaves it '
+        'offered', () async {
+      installer.restarts = false;
+      final c = open();
+      final n = c.read(updateCheckProvider.notifier);
+      UpdateState now() => c.read(updateCheckProvider);
+      await n.check();
+      expect(now().restarts, isFalse);
+      for (var i = 0; i < 3; i++) {
+        await n.install();
+        expect(now().phase, UpdatePhase.ready);
+        expect(now().problem, isNull);
+      }
+      expect(installer.did, isNot(contains('close')));
+      installer.startError = const UpdateNotStarted();
+      await n.install();
+      expect(now().phase, UpdatePhase.available);
+      expect(now().problem, UpdateProblem.install);
+      installer.startError = null;
+      await n.check();
+      expect(now().phase, UpdatePhase.ready, reason: 'tried afresh');
+    });
+
     test('Not now: that version stays in Settings only', () async {
       final c = open();
       await c.read(updateCheckProvider.notifier).check();
@@ -436,6 +488,68 @@ void main() {
       final next = open();
       await next.read(updateCheckProvider.notifier).check();
       expect(next.read(updateCheckProvider).hidden, isTrue);
+    });
+  });
+
+  group('Android', () {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    late Directory folder;
+    final bytes = Uint8List.fromList(List.generate(3000, (i) => i % 251));
+    final package = UpdatePackage(
+      version: '3.33.0',
+      url: releaseDownload('android-latest', 'SAHub.apk'),
+      size: bytes.length,
+      sha256: '${sha256.convert(bytes)}',
+    );
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+
+    setUp(() => folder = Directory.systemTemp.createTempSync('sahub apk'));
+    tearDown(() {
+      messenger.setMockMethodCallHandler(AndroidUpdateInstaller.channel, null);
+      folder.deleteSync(recursive: true);
+    });
+
+    AndroidUpdateInstaller installer() => AndroidUpdateInstaller(
+      folder: () async => folder.path,
+      client: () => MockClient((_) async => http.Response.bytes(bytes, 200)),
+    );
+
+    test('the checked file goes to the phone’s installer', () async {
+      final asked = <(String, Object?)>[];
+      messenger.setMockMethodCallHandler(AndroidUpdateInstaller.channel, (
+        call,
+      ) async {
+        asked.add((call.method, call.arguments));
+        return call.method == 'install' ? null : true;
+      });
+      final i = installer();
+      expect(i.restarts, isFalse);
+      expect(await i.supported(), isTrue);
+      expect(await i.costly(), isTrue);
+      await i.download(package);
+      await i.start(package);
+      expect(asked.last.$1, 'install');
+      final file = File('${asked.last.$2}');
+      expect(file.path, endsWith('SAHub-3.33.0.apk'));
+      expect(file.parent.path, endsWith('updates'));
+
+      // Changed since: never handed over.
+      file.writeAsBytesSync(Uint8List(bytes.length));
+      await expectLater(i.start(package), throwsA(isA<UpdateNotGenuine>()));
+      expect(asked.where((a) => a.$1 == 'install'), hasLength(1));
+    });
+
+    test('a phone that can’t: said, and nothing by itself', () async {
+      final i = installer();
+      expect(await i.supported(), isFalse);
+      expect(await i.costly(), isTrue);
+      await i.download(package);
+      messenger.setMockMethodCallHandler(
+        AndroidUpdateInstaller.channel,
+        (_) async => throw PlatformException(code: 'not_started'),
+      );
+      await expectLater(i.start(package), throwsA(isA<UpdateNotStarted>()));
     });
   });
 
@@ -547,6 +661,20 @@ void main() {
       expect(find.text('Try again'), findsOneWidget);
     });
 
+    testWidgets('Android: Install goes to the phone, and the app stays '
+        'usable', (tester) async {
+      installer.restarts = false;
+      await pump(tester);
+      expect(find.text('Install'), findsOneWidget);
+      expect(find.text('Install update'), findsOneWidget);
+      expect(find.textContaining('when your phone asks'), findsOneWidget);
+      await tester.tap(restart);
+      await tester.pumpAndSettle();
+      expect(installer.did.last, 'start 99.0.0');
+      expect(restarting, findsNothing);
+      expect(find.text('Install'), findsOneWidget);
+    });
+
     testWidgets('something typed: asked first, and Not yet keeps it', (
       tester,
     ) async {
@@ -627,6 +755,8 @@ void main() {
       final phone = mode == 'phone';
       final state = UpdateState(
         phase: phone ? UpdatePhase.available : UpdatePhase.ready,
+        size: phone ? 24600000 : null,
+        restarts: !phone && mode != 'tablet-dark',
         version: '3.32.0',
         download: releaseDownload('android-latest', 'SAHub.apk'),
         checkedAt: DateTime(2026, 12, 24, 9),
@@ -660,7 +790,7 @@ void main() {
         await tester.pumpAndSettle();
       }
       await shot('settings');
-      if (phone) return;
+      if (!state.restarts) return;
       // The window up to the moment it closes.
       showUpdating(tester.element(find.byType(AttentionLine).first));
       await tester.pump();

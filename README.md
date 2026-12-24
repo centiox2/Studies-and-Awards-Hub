@@ -142,9 +142,13 @@ says how it stands and has *Check for updates*.
   the download. Versions before this was added are too: they need the
   installer run by hand one last time.
 
-**Android** says a new version is out, with **Download**; opening the file
-installs it over the old one. Android lets an app install others only with a
-permission S&A Hub deliberately doesn't ask for.
+**Android** (64-bit phones and tablets only) does the same up to installing: a
+newer `SAHub.apk` (`android-latest`, about 25 MB) is downloaded and checked in
+the background, on Wi-Fi; on mobile data it's offered with its size and
+downloaded when asked. **Install** hands it to Android's own installer, which
+asks the person to confirm, takes only an APK signed with the same key and
+keeps the app's data. The first time, Android also asks them to let S&A Hub
+install apps. Versions before this was added open the download in a browser.
 
 The *Windows update check* workflow does a real update from one version to
 another on a clean machine whenever any of this changes.

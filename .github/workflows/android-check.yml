@@ -41,4 +41,6 @@ jobs:
       - name: Build the APK
         run: flutter build apk --release --target-platform android-arm64 -PallowDebugSigning=true
       - name: APK size
-        run: ls -l build/app/outputs/flutter-apk/app-release.apk
+        run: |
+          ls -l build/app/outputs/flutter-apk/app-release.apk
+          bash tool/check_apk.sh build/app/outputs/flutter-apk/app-release.apk

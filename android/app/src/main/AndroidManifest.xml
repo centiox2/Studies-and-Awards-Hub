@@ -3,6 +3,10 @@
     <uses-permission android:name="android.permission.INTERNET"/>
     <!-- To-do reminders are set again after the phone restarts. -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
+    <!-- Updating the app: a new version is downloaded (by itself only on
+         Wi-Fi) and handed to Android's installer, which asks the person. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
     <application
         android:allowBackup="false"
         android:usesCleartextTraffic="false"
@@ -75,6 +79,17 @@
                 <action android:name="com.htc.intent.action.QUICKBOOT_POWERON"/>
             </intent-filter>
         </receiver>
+        <!-- Lends Android's installer the downloaded update, and nothing
+             else (UpdateInstall.kt). -->
+        <provider
+            android:name=".UpdateFiles"
+            android:authorities="${applicationId}.updates"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/update_files" />
+        </provider>
         <!-- My day: the home-screen widget (TodayWidget.kt). -->
         <receiver
             android:name=".TodayWidget"

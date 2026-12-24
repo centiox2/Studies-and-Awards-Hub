@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../design/app_theme.dart';
 import '../services/airtable_sync_service.dart';
@@ -148,17 +147,21 @@ final attentionProvider = Provider<List<Attention>>((ref) {
         action: 'Open settings',
         onAction: (_, ref) => _openSettings(ref, 'data'),
       ),
-    // Windows: downloaded already, so one click installs it. Restarts only
-    // when asked to.
+    // Downloaded already, so one click installs it. Restarts only when
+    // asked to.
     if (update.offered && update.phase == UpdatePhase.ready)
       Attention(
         id: 'update',
-        icon: Icons.restart_alt,
+        icon: update.restarts ? Icons.restart_alt : Icons.system_update,
         tone: update.problem == null ? PillTone.positive : PillTone.warning,
         text: update.problem == null
             ? 'Update ready: S&A Hub ${update.version}.'
             : 'S&A Hub ${update.version} didn’t finish installing.',
-        action: update.problem == null ? 'Restart' : 'Try again',
+        action: update.problem != null
+            ? 'Try again'
+            : update.restarts
+            ? 'Restart'
+            : 'Install',
         onAction: restartToUpdate,
         onDismiss: (ref) => ref.read(updateCheckProvider.notifier).later(),
       ),
@@ -167,10 +170,12 @@ final attentionProvider = Provider<List<Attention>>((ref) {
         id: 'update',
         icon: Icons.system_update_alt,
         tone: PillTone.positive,
-        text: 'S&A Hub ${update.version} is available.',
+        text: update.size == null
+            ? 'S&A Hub ${update.version} is available.'
+            : 'S&A Hub ${update.version} is available '
+                  '(${updateSize(update.size!)}).',
         action: 'Download',
-        onAction: (_, _) =>
-            launchUrl(update.download!, mode: LaunchMode.externalApplication),
+        onAction: (_, ref) => downloadUpdate(ref),
         onDismiss: (ref) => ref.read(updateCheckProvider.notifier).later(),
       ),
   ];

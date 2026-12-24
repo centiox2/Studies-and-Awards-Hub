@@ -10,6 +10,14 @@ abstract class UpdateInstaller {
   /// on the PC, is offered the download instead.
   Future<bool> supported();
 
+  /// Installing closes the app and opens it again (Windows). If not, the
+  /// system asks the person and closes the app itself (Android).
+  bool get restarts;
+
+  /// On a connection that's paid for by what it carries: a new version is
+  /// downloaded only when it's asked for.
+  Future<bool> costly();
+
   /// Downloads [package] (or finds it already here) and checks its size and
   /// SHA-256. Throws if it can't, keeping nothing.
   Future<void> download(
@@ -18,7 +26,8 @@ abstract class UpdateInstaller {
   });
 
   /// Checks the downloaded file once more, starts it and waits until it's
-  /// running. Throws, with the app untouched, if it isn't.
+  /// running (Android: hands it to the system's installer). Throws, with the
+  /// app untouched, if that fails.
   Future<void> start(UpdatePackage package);
 
   /// Closes the app, so the installer can replace it.

@@ -53,11 +53,6 @@ android {
         // flag during build.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
-        // Phones only (ARM). Libraries that bring their own emulator (x86)
-        // copies, such as text recognition, leave them out too.
-        ndk {
-            abiFilters += listOf("armeabi-v7a", "arm64-v8a")
-        }
     }
 
     signingConfigs {
@@ -68,6 +63,14 @@ android {
                 storeFile = file(signingValue("storeFile"))
                 storePassword = signingValue("storePassword")
             }
+        }
+    }
+
+    // The libraries are compressed: the download is half the size, and
+    // Android unpacks them when it installs.
+    packaging {
+        jniLibs {
+            useLegacyPackaging = true
         }
     }
 
@@ -88,6 +91,17 @@ android {
     }
 }
 
+// Released for 64-bit phones only (every phone of the last years). Other
+// kinds are left out here and not with abiFilters, as Flutter adds its own
+// to those and libraries then bring theirs.
+androidComponents {
+    onVariants(selector().withBuildType("release")) { variant ->
+        variant.packaging.jniLibs.excludes.addAll(
+            "lib/armeabi-v7a/**", "lib/armeabi/**", "lib/x86/**", "lib/x86_64/**",
+        )
+    }
+}
+
 kotlin {
     compilerOptions {
         jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
@@ -102,6 +116,8 @@ dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
     // Instant notifications (PushSetup.kt).
     implementation("com.google.firebase:firebase-messaging:24.1.0")
+    // Hands a downloaded update to Android's installer (UpdateInstall.kt).
+    implementation("androidx.core:core:1.13.1")
 }
 
 // No release key: stop any release build before it makes an APK that

@@ -10,16 +10,19 @@ import '../services/uploads.dart';
 import 'motion.dart';
 import 'typed_text.dart';
 
-/// "Restart": installs the version that's ready. Asks first only if
-/// something typed may not be saved; waits for what's still being sent.
+/// "Restart" ("Install" on Android): installs the version that's ready. Asks
+/// first only if something typed may not be saved; waits for what's still
+/// being sent.
 /// Everything else (drafts, changes made offline) is already kept on this
 /// device and is there when the app opens again.
 Future<void> restartToUpdate(BuildContext context, WidgetRef ref) async {
+  final restarts = ref.read(updateCheckProvider).restarts;
   if (Uploads.busy) {
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
+      SnackBar(
         content: Text(
-          'Something is still being saved online. Restart in a moment.',
+          'Something is still being saved online. '
+          '${restarts ? 'Restart' : 'Install'} in a moment.',
         ),
       ),
     );
@@ -36,19 +39,19 @@ Future<void> restartToUpdate(BuildContext context, WidgetRef ref) async {
       context: context,
       builder: (context) => AlertDialog(
         key: const ValueKey('update-typed'),
-        title: const Text('Restart now?'),
-        content: const SizedBox(
+        title: Text(restarts ? 'Restart now?' : 'Install now?'),
+        content: SizedBox(
           width: 380,
           child: Text(
             'You’ve typed something that may not be saved yet. Save it '
-            'first, or restart without it.',
+            'first, or ${restarts ? 'restart' : 'install'} without it.',
           ),
         ),
         actions: [
           TextButton(
             key: const ValueKey('update-restart-anyway'),
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Restart anyway'),
+            child: Text(restarts ? 'Restart anyway' : 'Install anyway'),
           ),
           FilledButton(
             key: const ValueKey('update-not-yet'),
@@ -60,6 +63,8 @@ Future<void> restartToUpdate(BuildContext context, WidgetRef ref) async {
     );
     if (go != true || !context.mounted) return;
   }
+  // The phone shows its own window over the app.
+  if (!restarts) return updates.install();
   // Over the page until the app closes, so nothing new is started in it.
   var open = true;
   showUpdating(context).whenComplete(() => open = false);
@@ -111,6 +116,20 @@ class _Restarting extends StatelessWidget {
   }
 }
 
+/// "25 MB".
+String updateSize(int bytes) => '${(bytes / 1e6).ceil()} MB';
+
+/// Downloads a version that isn't here yet: in the app if it can, or in a
+/// browser.
+void downloadUpdate(WidgetRef ref) {
+  final s = ref.read(updateCheckProvider);
+  if (s.size != null) {
+    ref.read(updateCheckProvider.notifier).download();
+  } else if (s.download case final url?) {
+    launchUrl(url, mode: LaunchMode.externalApplication);
+  }
+}
+
 /// How updating stands, in words (Settings › Help › About).
 String updateStatusText(UpdateState s, DateTime now) {
   final version = s.version;
@@ -132,6 +151,10 @@ String updateStatusText(UpdateState s, DateTime now) {
   return switch (s.phase) {
     UpdatePhase.downloading =>
       'Downloading version $version: ${(s.progress * 100).round()}%.',
+    UpdatePhase.ready when !s.restarts =>
+      'Version $version is ready. Tap Install, then Update when your phone '
+          'asks. The first time, it asks you to let ${Dt.appName} install '
+          'apps. Your data stays.',
     UpdatePhase.ready when s.problem == UpdateProblem.install =>
       'Version $version didn’t finish installing. Restart to try again.',
     UpdatePhase.ready =>
@@ -141,6 +164,9 @@ String updateStatusText(UpdateState s, DateTime now) {
     _ when s.problem == UpdateProblem.install =>
       'Version $version couldn’t install by itself. Download it and open '
           'the file.',
+    _ when s.size != null =>
+      'Version $version is available (${updateSize(s.size!)}). It downloads '
+          'by itself on Wi-Fi, or you can download it now.',
     _ =>
       'Version $version is available. Download it, then open the file to '
           'install it. Your data stays.',
@@ -165,13 +191,12 @@ class UpdateRow extends ConsumerWidget {
         onPressed: s.phase == UpdatePhase.ready
             ? () => restartToUpdate(context, ref)
             : null,
-        icon: const Icon(Icons.restart_alt),
-        label: const Text('Restart to update'),
+        icon: Icon(s.restarts ? Icons.restart_alt : Icons.system_update),
+        label: Text(s.restarts ? 'Restart to update' : 'Install update'),
       ),
       UpdatePhase.available => FilledButton.icon(
         key: const ValueKey('update-download'),
-        onPressed: () =>
-            launchUrl(s.download!, mode: LaunchMode.externalApplication),
+        onPressed: () => downloadUpdate(ref),
         icon: const Icon(Icons.download_outlined),
         label: const Text('Download'),
       ),
