@@ -2062,6 +2062,7 @@ void main() {
       await ctrl(tester, LogicalKeyboardKey.keyC);
       expect(clip, isNot('Amina Hassan'));
 
+      await ctrl(tester, LogicalKeyboardKey.home);
       await tap(tester, 'grid-cell-${rec(0)}-12');
       await shift(tester, () async {
         await press(tester, LogicalKeyboardKey.arrowDown);
@@ -2199,7 +2200,12 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('grid-day')), findsOneWidget);
       expect(cloud.cellsOf(0)['14'], '2026-01-15');
-      await tester.tap(find.text('20'));
+      await tester.tap(
+        find.descendant(
+          of: find.byKey(const ValueKey('grid-day')),
+          matching: find.text('20'),
+        ),
+      );
       await tester.pumpAndSettle();
       expect(cloud.cellsOf(0)['14'], '2027-01-20');
       await ask();
@@ -2847,6 +2853,8 @@ void main() {
       const Offset(0, -900),
     );
     await tester.pumpAndSettle();
+    // The list stays where it was as the button comes.
+    expect(find.byKey(const ValueKey('grid-add')), findsNothing);
     await tap(tester, 'grid-add-round');
     expect(cloud.rows, hasLength(43));
   });

@@ -96,6 +96,9 @@ class _RecordDialogState extends ConsumerState<_RecordDialog> {
     FocusManager.instance.primaryFocus?.unfocus();
     setState(() => _adding = true);
     try {
+      // What was typed is saved as the box is left, in a moment: first, so
+      // the new record is the last thing to undo.
+      await Future<void>.value();
       final rec = await run();
       if (rec != null && mounted) _go(rec, note: note);
     } finally {

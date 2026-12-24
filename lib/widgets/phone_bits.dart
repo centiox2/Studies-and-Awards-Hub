@@ -47,12 +47,13 @@ class WithPhoneFab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fab = this.fab;
-    if (fab == null) return page;
+    // The same shape with and without it: the page would start again, back
+    // at its top, when the button comes or goes.
     return Stack(
       children: [
         Positioned.fill(child: page),
-        PositionedDirectional(end: 16, bottom: 16, child: fab),
+        if (fab case final fab?)
+          PositionedDirectional(end: 16, bottom: 16, child: fab),
       ],
     );
   }
