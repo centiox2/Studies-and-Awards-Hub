@@ -2025,9 +2025,11 @@ class _TeamBoardState extends ConsumerState<_TeamBoard> {
       _period = _f.period!;
       // Today, this week and this month as they are now, not as they were
       // when this was last open (yesterday, say).
-      (_from, _to) = _period == _Period.custom
+      final (from, to) = _period == _Period.custom
           ? (_f.from!, _f.to!)
           : _rangeFor(_period, meta.today);
+      _from = from;
+      _to = to;
       if (_from == _f.from && _to == _f.to) _summary = _f.summary;
     }
     _load();

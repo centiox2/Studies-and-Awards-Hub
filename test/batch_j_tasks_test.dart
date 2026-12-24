@@ -892,6 +892,38 @@ void main() {
       final kept = prefs.getString('drafts_local') ?? '{}';
       expect((jsonDecode(kept) as Map).containsKey('comment-1'), isFalse);
     });
+
+    testWidgets('so does an unsent reply, under its comment', (tester) async {
+      final calls = await pump(tester);
+      Future<void> open() async {
+        await tester.tap(find.byKey(const ValueKey('board-card-1')));
+        await tester.pumpAndSettle();
+      }
+
+      await open();
+      await tester.ensureVisible(find.byKey(const ValueKey('reply-50')));
+      await tester.tap(find.byKey(const ValueKey('reply-50')));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const ValueKey('reply-field')),
+        'Collected on Monday',
+      );
+      await tester.pump(const Duration(milliseconds: 600));
+      await tester.tapAt(const Offset(10, 10));
+      await tester.pumpAndSettle();
+
+      await open();
+      expect(text(tester, 'reply-field'), 'Collected on Monday');
+      await tester.ensureVisible(find.byKey(const ValueKey('reply-send')));
+      await tester.tap(find.byKey(const ValueKey('reply-send')));
+      await tester.pumpAndSettle();
+      final reply = calls.lastWhere((c) => c.$1 == 'report_comment_reply').$2!;
+      expect(reply, {'p_comment': 50, 'p_body': 'Collected on Monday'});
+      await tester.pump(const Duration(milliseconds: 600));
+      final prefs = await SharedPreferences.getInstance();
+      final kept = prefs.getString('drafts_local') ?? '{}';
+      expect((jsonDecode(kept) as Map).containsKey('reply-1'), isFalse);
+    });
   });
 
   // UI_REVIEW_CAPTURE=1: pictures of the template picker, the month, the
