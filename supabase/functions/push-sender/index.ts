@@ -73,20 +73,25 @@ Deno.serve(async (req) => {
   const dead: string[] = [];
   let sent = 0;
   for (const m of messages(waiting)) {
-    const reply = await fetch(
-      `https://fcm.googleapis.com/v1/projects/${account.project_id}/messages:send`,
-      {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${token}`,
-          "Content-Type": "application/json",
+    try {
+      const reply = await fetch(
+        `https://fcm.googleapis.com/v1/projects/${account.project_id}/messages:send`,
+        {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${token}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify(m.payload),
+          signal: AbortSignal.timeout(10000),
         },
-        body: JSON.stringify(m.payload),
-      },
-    );
-    const body = await reply.text();
-    if (reply.ok) sent++;
-    else if (isDeadToken(reply.status, body)) dead.push(m.token);
+      );
+      const body = await reply.text();
+      if (reply.ok) sent++;
+      else if (isDeadToken(reply.status, body)) dead.push(m.token);
+    } catch {
+      // One phone's message didn't go: the others still do.
+    }
   }
   await rpc("push_report", { p_job_token: job, p_ready: true, p_dead: dead });
   return Response.json({ sent, ready: true });

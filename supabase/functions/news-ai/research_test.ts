@@ -50,6 +50,11 @@ Deno.test("the reply is read even inside code fences", () => {
   assert(failed);
 });
 
+Deno.test("a long text is never cut in the middle of an emoji", () => {
+  const d = digest({ overview: "a".repeat(1199) + "\u{1F600}!" }, [], 0);
+  equal(d.overview, "a".repeat(1199));
+});
+
 Deno.test("malformed suggestions are dropped, fields are trimmed", () => {
   const found = suggestions({
     items: [

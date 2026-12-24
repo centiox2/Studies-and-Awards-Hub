@@ -54,6 +54,17 @@ export function decodeEntities(text: string): string {
   });
 }
 
+/**
+ * Without halves of emoji (a text cut in the middle of one, or a bad
+ * entity): the database refuses them, and the whole feed with them.
+ */
+function whole(text: string): string {
+  return text.replace(
+    /[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g,
+    "",
+  );
+}
+
 function unwrapCdata(text: string): string {
   return text.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1");
 }
@@ -283,9 +294,9 @@ export function parseFeed(xml: string, feedUrl: string): FeedItem[] {
       : tag(block, "pubDate") ?? tag(block, "dc:date");
     items.push({
       url,
-      guid: (guidText || url).slice(0, 500),
-      title: title.slice(0, 400),
-      summary: shorten(summary),
+      guid: whole((guidText || url).slice(0, 500)),
+      title: whole(title.slice(0, 400)),
+      summary: whole(shorten(summary)),
       publishedAt: parseDate(date),
       image: itemImage(block, url),
     });

@@ -135,8 +135,11 @@ export function parseReply(text: string): Record<string, unknown> {
   }
 }
 
+/** At most [max] characters, never half an emoji (the database refuses it). */
+const cut = (text: string, max: number) =>
+  text.slice(0, max).replace(/[\ud800-\udbff]$/, "");
 const str = (v: unknown, max: number) =>
-  typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, max) : "";
+  typeof v === "string" ? cut(v.replace(/\s+/g, " ").trim(), max) : "";
 
 /** Suggestions in a usable shape; anything malformed is dropped. */
 export function suggestions(reply: Record<string, unknown>): Suggestion[] {
@@ -210,8 +213,8 @@ export async function verify(
         country = article.country as Item["country"];
       }
       return {
-        title: article.title.slice(0, 300),
-        summary: s.summary || article.summary.slice(0, 600),
+        title: cut(article.title, 300),
+        summary: s.summary || cut(article.summary, 600),
         why: s.why,
         impact,
         country,

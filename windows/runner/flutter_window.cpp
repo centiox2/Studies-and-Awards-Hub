@@ -326,11 +326,11 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
     ShowFromTray();
     return 0;
   }
-  if (message == taskbar_created && tray_added_) {
-    // Explorer restarted: the icon has to be added again.
-    tray_added_ = false;
-    ::Shell_NotifyIconW(NIM_ADD, &tray_);
-    tray_added_ = true;
+  if (message == taskbar_created && (tray_added_ || keep_in_tray_)) {
+    // Explorer restarted, or wasn't there yet when the app started with
+    // Windows: the icon has to be added (again).
+    RemoveTrayIcon();
+    AddTrayIcon();
     return 0;
   }
   switch (message) {
