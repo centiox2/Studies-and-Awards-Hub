@@ -3,6 +3,7 @@
 import 'dart:io';
 
 import 'package:excel/excel.dart';
+import 'package:excel/excel.dart' as xl show TextSpan;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:client_tracker/database/app_database_io.dart';
@@ -231,6 +232,19 @@ void main() {
 
       sheet.updateCell(cellFor('Ellis')!, TextCellValue('1,234'));
       sheet.updateCell(cellFor('Devon')!, FormulaCellValue('=1+1'));
+      // Ellis's name partly in bold: Excel keeps it in pieces.
+      final ellis = cellFor('Ellis')!;
+      sheet.updateCell(
+        CellIndex.indexByColumnRow(columnIndex: 0, rowIndex: ellis.rowIndex),
+        TextCellValue.span(
+          const xl.TextSpan(
+            children: [
+              xl.TextSpan(text: 'El'),
+              xl.TextSpan(text: 'lis'),
+            ],
+          ),
+        ),
+      );
       final data = parseExcelImport(book.save()!);
       final monday = data.days.firstWhere(
         (d) => d.date == DateTime(2026, 9, 7),

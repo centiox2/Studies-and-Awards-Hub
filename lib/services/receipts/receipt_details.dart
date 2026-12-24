@@ -7,6 +7,7 @@ import '../../design/app_theme.dart';
 import '../../state/app_state.dart' show dataVersionProvider;
 import '../../state/providers.dart' show databaseProvider;
 import '../app_diagnostic_log.dart';
+import '../todo_model.dart' show cutText;
 
 /// The paper a receipt is printed on.
 enum ReceiptPaper {
@@ -112,7 +113,7 @@ class ReceiptDetails {
 
   static String _clip(Object? v, int max) {
     final s = v is String ? v.trim() : '';
-    return s.length > max ? s.substring(0, max) : s;
+    return cutText(s, max);
   }
 
   factory ReceiptDetails.fromJson(Map<String, Object?> j) => ReceiptDetails(

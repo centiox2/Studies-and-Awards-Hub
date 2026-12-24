@@ -987,7 +987,9 @@ class _PeoplePickerState extends ConsumerState<_PeoplePicker> {
                             leading: CircleAvatar(
                               radius: 14,
                               child: Text(
-                                p.name.isEmpty ? '?' : p.name[0].toUpperCase(),
+                                p.name.isEmpty
+                                    ? '?'
+                                    : p.name.characters.first.toUpperCase(),
                               ),
                             ),
                             title: Text(p.name),

@@ -186,7 +186,9 @@ class _StaffProfileDialog extends ConsumerWidget {
                     radius: 18,
                     backgroundColor: theme.colorScheme.surfaceContainerHigh,
                     child: Text(
-                      title.isEmpty ? '?' : title[0].toUpperCase(),
+                      title.isEmpty
+                          ? '?'
+                          : title.characters.first.toUpperCase(),
                       style: theme.textTheme.titleSmall,
                     ),
                   ),

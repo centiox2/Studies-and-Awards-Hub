@@ -14,6 +14,7 @@ import 'daily_reports_service.dart';
 import 'grid_tables.dart' show describeGridError, gridServiceProvider;
 import 'student_undo.dart';
 import 'students_service.dart';
+import 'todo_model.dart' show cutText;
 
 /// Where an edit goes.
 enum EditArea {
@@ -507,7 +508,7 @@ class EditQueueNotifier extends Notifier<List<QueuedEdit>> {
 
   static String _name(ActivityReport t) {
     final d = t.description.trim().split('\n').first;
-    return d.length > 40 ? '${d.substring(0, 39)}…' : d;
+    return d.length > 40 ? '${cutText(d, 39)}…' : d;
   }
 
   /// A task only on this device can't take these yet.

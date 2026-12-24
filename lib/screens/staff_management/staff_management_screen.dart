@@ -499,7 +499,7 @@ class _StaffRow extends StatelessWidget {
                       ? '?'
                       : member.name.trim().contains(' ')
                       ? initialsOf(member.name)
-                      : member.name[0].toUpperCase(),
+                      : member.name.characters.first.toUpperCase(),
                   style: theme.textTheme.labelMedium?.copyWith(
                     fontWeight: FontWeight.w600,
                     color: scheme.onSurfaceVariant,

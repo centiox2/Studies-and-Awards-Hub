@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../design/app_theme.dart';
 import '../../services/daily_reports_service.dart';
 import '../../services/news_service.dart';
+import '../../services/todo_model.dart' show cutText;
 import '../../state/app_state.dart';
 import '../../state/mobile_navigation.dart';
 import '../daily_reports/report_editor.dart' show showReportEditor;
@@ -98,9 +99,7 @@ class NewsShareButton extends ConsumerWidget {
     final saved = await showReportEditor(
       context,
       meta: meta,
-      title: article.title.length > 200
-          ? article.title.substring(0, 200)
-          : article.title,
+      title: cutText(article.title, 200),
       details: newsShareNotes(article),
     );
     if (saved == null) return;

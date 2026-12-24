@@ -1414,10 +1414,9 @@ String initialsOf(String name) {
       .toList();
   if (words.isEmpty) return '';
   if (words.length == 1) {
-    final w = words.first;
-    return (w.length >= 2 ? w.substring(0, 2) : w).toUpperCase();
+    return words.first.characters.take(2).toString().toUpperCase();
   }
-  return (words[0][0] + words[1][0]).toUpperCase();
+  return (words[0].characters.first + words[1].characters.first).toUpperCase();
 }
 
 /// A small "You" tag beside the signed-in person's own name.
