@@ -575,8 +575,7 @@ class _TableViewState extends ConsumerState<_TableView> {
     }
   }
 
-  void _say(String text) =>
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+  void _say(String text) => gridSay(context, text);
 
   ({List<GridRow> rows, List<GridGroup>? groups}) _shown(
     GridData data,

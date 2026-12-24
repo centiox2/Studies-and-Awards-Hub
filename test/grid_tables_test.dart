@@ -1841,9 +1841,8 @@ void main() {
       await tap(tester, 'grid-ticked-copy');
       expect(clip, contains('Brian Otieno'));
       expect(clip!.split('\n').first, startsWith('Student name\t'));
-      // Until what was said is gone from over the button.
-      await tester.pump(const Duration(seconds: 5));
-      await tester.pumpAndSettle();
+      // What was said doesn't lie over the buttons.
+      expect(find.byType(SnackBar), findsOneWidget);
       await tap(tester, 'grid-ticked-delete');
       await tap(tester, 'grid-delete-many-yes');
       expect(cloud.rows, hasLength(37));
@@ -1856,6 +1855,7 @@ void main() {
       if (find.byKey(const ValueKey('grid-ticked')).evaluate().isEmpty) {
         await tap(tester, 'grid-tick-all');
       }
+      expect(find.byType(SnackBar), findsOneWidget);
       await tap(tester, 'grid-ticked-clear');
       expect(countText(tester), '37 records');
       debugDefaultTargetPlatformOverride = null;

@@ -21,6 +21,19 @@ import 'grid_files.dart';
 import 'grid_import_dialog.dart' show gridWhen;
 import 'grid_links.dart';
 
+/// Above the line under a sheet, where the buttons for ticked records are
+/// (two lines of them on a phone).
+EdgeInsets _aboveFooter(BuildContext context) => EdgeInsets.fromLTRB(
+  15,
+  5,
+  15,
+  MediaQuery.sizeOf(context).width < 600 ? 112 : 64,
+);
+
+/// Says [text] at the bottom of a table.
+void gridSay(BuildContext context, String text) => ScaffoldMessenger.of(context)
+    .showSnackBar(SnackBar(content: Text(text), margin: _aboveFooter(context)));
+
 /// Changing the records of one table: asks for a value where one isn't
 /// typed, saves it, says what went wrong, and undoes the last change.
 /// Shared by the sheet, the cards and the record.
@@ -54,9 +67,8 @@ class GridEditing {
   void say(String text) {
     if (!_state.mounted) return;
     // What was said before, and what still waited to be: no longer so.
-    ScaffoldMessenger.of(_state.context)
-      ..clearSnackBars()
-      ..showSnackBar(SnackBar(content: Text(text)));
+    ScaffoldMessenger.of(_state.context).clearSnackBars();
+    gridSay(_state.context, text);
   }
 
   void _failed(Object e) {
@@ -586,6 +598,7 @@ class GridEditing {
       _state.context,
       'Deleted “$name”',
       () => unawaited(restore(row.rec, name)),
+      margin: _aboveFooter(_state.context),
     );
     try {
       await _data.delete(row.rec, label: 'Delete · $name');
