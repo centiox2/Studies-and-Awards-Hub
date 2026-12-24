@@ -2034,9 +2034,9 @@ void main() {
       await ctrl(tester, LogicalKeyboardKey.keyV);
       expect(asked, findsOneWidget);
       await tap(tester, 'grid-paste-together');
-      expect('${cloud.cellsOf(4)['17']}'.replaceAll('\r', ''), 'One\nTwo');
+      expect(cloud.cellsOf(4)['17'], 'One\nTwo');
       expect(cloud.cellsOf(5)['17'], isNull);
-      await tap(tester, 'grid-cell-${rec(4)}-17');
+      // Still on the cell.
       await ctrl(tester, LogicalKeyboardKey.keyV);
       await tap(tester, 'grid-paste-each');
       expect(cloud.cellsOf(4)['17'], 'One');

@@ -470,7 +470,12 @@ class GridEditing {
         !text.contains('\t')) {
       // Several lines, into a cell made for them.
       final List<List<(GridField?, Object?)>> whole = [
-        [(null, text.replaceFirst(RegExp(r'\r?\n$'), ''))],
+        [
+          (
+            null,
+            text.replaceAll('\r\n', '\n').replaceFirst(RegExp(r'\n$'), ''),
+          ),
+        ],
       ];
       final cells = gridFromTsv(text);
       if (cells.length == 1) {

@@ -7,7 +7,7 @@ import 'package:flutter/foundation.dart'
 /// pubspec.yaml (a test checks), so Settings, the "What's new" window and
 /// the installers all say the same.
 abstract final class AppInfo {
-  static const version = '3.31.0';
+  static const version = '3.31.1';
 
   /// Show "What's new" after an update (the real app only; tests leave it
   /// off so it never covers the screen under test).
@@ -39,6 +39,15 @@ abstract final class AppInfo {
 
   /// Newest first.
   static const releases = <Release>[
+    Release('3.31.1', 'December 2026', [
+      'Tables with few columns start at the left, with the scrollbar at the edge of the page and an Add record line of normal height.',
+      'Cells show whole tags and then how many more there are. The headings stay when a search finds nothing, and a very wide first column leaves room for the others.',
+      'A long paste goes on if you open another table, and Undo stops it and puts everything back. When Airtable is busy, your change waits on this device and is sent later.',
+      'If records move while several cells are picked, only the first cell stays picked, so Delete and Paste don’t reach the wrong records.',
+      'In a list where you can pick several options, a click beside it keeps what you picked; Escape doesn’t. Start typing on a choice, date or long text to change it.',
+      'Several lines pasted into a long text ask whether they belong in one record or one each.',
+      'A view you haven’t changed shows what others save in it, and you are asked before saving over a newer one.',
+    ]),
     Release('3.31.0', 'December 2026', [
       'Tables open the way they do in Airtable: its views are here, with their filter, groups, sorting, row height, colors and calendars. They are in the menu with the table’s views, and All records shows everything.',
       'Color the records by one of a table’s choice fields, with Color beside Sort. Groups can also run from last to first.',
