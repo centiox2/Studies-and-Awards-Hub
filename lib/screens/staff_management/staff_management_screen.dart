@@ -353,12 +353,14 @@ class _StaffTable extends ConsumerWidget {
       ),
     );
     if (confirmed == true) {
+      // Undo may be pressed after this page has gone.
+      final container = ProviderScope.containerOf(context, listen: false);
       final removed = ref.read(staffRepositoryProvider).delete(member.id);
       ref.read(dataVersionProvider.notifier).bump();
       if (!context.mounted) return;
       showUndoSnack(context, 'Deleted ${member.name}', () {
-        removed.restore(ref.read(databaseProvider));
-        ref.read(dataVersionProvider.notifier).bump();
+        removed.restore(container.read(databaseProvider));
+        container.read(dataVersionProvider.notifier).bump();
       });
     }
   }

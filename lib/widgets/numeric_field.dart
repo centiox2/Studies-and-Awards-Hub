@@ -152,6 +152,9 @@ class _NumericFieldState extends State<NumericField> {
   bool _live = false;
   bool _suppress = false;
   bool _focused = false;
+
+  /// The value changed while this field had the cursor and isn't shown yet.
+  bool _missed = false;
   bool _hovering = false;
   bool _confirming = false;
 
@@ -235,6 +238,7 @@ class _NumericFieldState extends State<NumericField> {
         old.showZero != widget.showZero && widget.value == 0;
     final valueChanged =
         widget.value != int.tryParse(_controller.text.replaceAll(',', ''));
+    _missed = _focus.hasFocus && valueChanged;
     if (zeroDisplayChanged || (!_focus.hasFocus && valueChanged)) {
       _controller.text = _display(widget.value);
     }
@@ -251,6 +255,12 @@ class _NumericFieldState extends State<NumericField> {
         baseOffset: 0,
         extentOffset: _controller.text.length,
       );
+    } else if (_missed) {
+      // It changed on another device while the cursor was here.
+      _missed = false;
+      _suppress = true;
+      _controller.text = _display(widget.value);
+      _suppress = false;
     }
   }
 

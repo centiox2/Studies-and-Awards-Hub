@@ -160,7 +160,7 @@ class _QuickSearchDialogState extends ConsumerState<_QuickSearchDialog> {
           title: switch (link.kind) {
             LinkKind.task => 'Open task #${link.id}',
             LinkKind.student => 'Open this student',
-            LinkKind.client => 'Open ${Uri.decodeComponent(link.id)}',
+            LinkKind.client => 'Open ${link.id}',
             LinkKind.staff => 'Open this staff record',
             LinkKind.page => 'Go to ${link.tab?.label ?? 'the page'}',
             LinkKind.newTask => 'New task',
@@ -332,12 +332,13 @@ class _QuickSearchDialogState extends ConsumerState<_QuickSearchDialog> {
               '#${t.id}',
             ].join(' · '),
             run: (context, ref) async {
-              final service = ref.read(dailyReportsProvider);
-              final meta =
-                  ref.read(reportStartProvider)?.meta ?? await service.meta();
-              if (context.mounted) {
-                await showReportDetails(context, meta: meta, report: t);
+              final meta = ref.read(reportStartProvider)?.meta;
+              if (meta == null) {
+                // Reads what it needs first, and says so when it can't.
+                await openAppLink(context, ref, AppLink.task(t.id));
+                return;
               }
+              await showReportDetails(context, meta: meta, report: t);
             },
           ),
         );
