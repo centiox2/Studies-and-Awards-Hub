@@ -506,7 +506,7 @@ Work that isn't UI: online calls, sync, notifications, logs, exports.
 | [update_installer_io.dart](../lib/services/update_installer_io.dart) | Windows: the installer (Inno Setup), run without its windows. | windowsUpdateInstaller(), WindowsUpdateInstaller |
 | [update_installer_stub.dart](../lib/services/update_installer_stub.dart) | Browsers always have the latest version: nothing to install. | windowsUpdateInstaller() |
 | [update_package.dart](../lib/services/update_package.dart) | What a release offers this device, and the rules for running it: its address, size and SHA-256. | versionIn(), isNewer(), releaseDownload(), UpdatePackage, isUpdateAddress(), installerArguments() |
-| [uploads.dart](../lib/services/uploads.dart) | Files on their way online. Unlike other changes they aren't kept on the device to send again, so restarting to update waits for them. | Uploads |
+| [uploads.dart](../lib/services/uploads.dart) | Files, and changes to tables, on their way online. They aren't kept on the device until the connection is found to be gone, so restarting to update waits for them. | Uploads |
 | [windows_ocr.dart](../lib/services/windows_ocr.dart) | Thrown when Windows can't read the photo; [message] is for the user. | WindowsOcrException, WindowsOcrResult, readTextOnWindows(), readTextsOnWindows() |
 
 ### `lib/services/cloud/`
