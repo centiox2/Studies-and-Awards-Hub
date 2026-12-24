@@ -112,6 +112,10 @@ assert.equal(await scalar("select count(*)::int from private.login_addresses whe
 for (const bad of ["x.exe", "x.exe. ", "x.exe\u00a0", "x.exe\u200b", "x.exe\u3000.", "run.py", "a.jnlp", "d.accdb"]) {
   assert.equal(await scalar("select private.risky_file_name($1)", [bad]), true, bad);
 }
+await db.exec(readFileSync("supabase/migrations/20270113090300_file_types.sql", "utf8"));
+for (const bad of ["x.exe", "x.exe\u200b", "d.accdb", "office.rdp", "prices.iqy", "Budget.SLK", "x.searchconnector-ms"]) {
+  assert.equal(await scalar("select private.risky_file_name($1)", [bad]), true, bad);
+}
 for (const ok of ["Passport.pdf", "notes.txt", "noext", "", "exe"]) {
   assert.equal(await scalar("select private.risky_file_name($1)", [ok]), false, ok);
 }

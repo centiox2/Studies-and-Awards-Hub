@@ -141,7 +141,8 @@ Deno.test("the visa check reads names a few folders down, with their folders", a
 Deno.test("program and script files are refused, documents are not", () => {
   for (const bad of ["setup.exe", "Offer letter.pdf.exe", "x.EXE", "run.bat",
     "a.lnk", "page.hta", "evil.exe.", "evil.exe . ", "s.ps1", "m.msi", "k.js", "a.docm", "B.XLSM", "p.html", "l.svg",
-    "evil.exe\u00a0", "evil.exe\u200b", "evil.exe\u3000.", "run.py", "app.jnlp", "data.accdb"]) {
+    "evil.exe\u00a0", "evil.exe\u200b", "evil.exe\u3000.", "run.py", "app.jnlp", "data.accdb",
+    "office.rdp", "prices.iqy", "Budget.SLK", "x.searchconnector-ms"]) {
     assertEquals([bad, riskyFileName(bad)], [bad, true]);
   }
   for (const ok of ["Passport.pdf", "photo.JPG", "budget.xlsx", "letter.docx",

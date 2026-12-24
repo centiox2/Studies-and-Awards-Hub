@@ -1,5 +1,6 @@
 import 'package:client_tracker/services/cloud/supabase_cloud_api.dart';
 import 'package:client_tracker/services/risky_files.dart';
+import 'package:client_tracker/services/windows_ocr.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -25,6 +26,10 @@ void main() {
       'run.py',
       'app.jnlp',
       'data.accdb',
+      'office.rdp',
+      'prices.iqy',
+      'Budget.SLK',
+      'x.searchconnector-ms',
     ]) {
       expect(riskyFileName(bad), isTrue, reason: bad);
     }
@@ -41,6 +46,13 @@ void main() {
     ]) {
       expect(riskyFileName(ok), isFalse, reason: ok);
     }
+  });
+
+  test('PowerShell is started by its full path', () {
+    const end = r'\System32\WindowsPowerShell\v1.0\powershell.exe';
+    expect(windowsPowerShell({'SystemRoot': r'D:\WINDOWS'}), 'D:\\WINDOWS$end');
+    expect(windowsPowerShell({'SystemRoot': 'here'}), 'C:\\Windows$end');
+    expect(windowsPowerShell(const {}), 'C:\\Windows$end');
   });
 
   test('the server’s own refusals keep their words', () {

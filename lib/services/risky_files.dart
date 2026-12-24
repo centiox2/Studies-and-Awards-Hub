@@ -19,6 +19,10 @@ const _riskyEndings = {
   // (they run their macros when opened).
   'py', 'pyw', 'pyc', 'pyz', 'mdb', 'mde', 'accdb', 'accde', 'accdr', 'ade',
   'adp',
+  // Connections, queries, themes and installers that fetch or run something.
+  'rdp', 'iqy', 'oqy', 'dqy', 'rqy', 'slk', 'theme', 'themepack', 'cab',
+  'sct', 'website', 'searchconnector-ms', 'contact', 'hlp', 'wll', 'vsto',
+  'xbap', 'diagpkg', 'pyzw',
   // Office files that can carry macros, and pages or drawings that can run
   // scripts in the browser.
   'docm', 'dotm', 'xlsm', 'xltm', 'xlsb', 'pptm', 'potm', 'ppsm', 'sldm',

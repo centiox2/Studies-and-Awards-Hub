@@ -1,5 +1,6 @@
 import { checkLink, pageDate } from "./check.ts";
 import { research } from "./generate.ts";
+import { fetchPublic, publicSite } from "./public_fetch.ts";
 import {
   type Checked,
   digest,
@@ -524,4 +525,34 @@ Deno.test("search refused, then another failure: both are said", async () => {
   }
   equal(got?.code, "gemini_model_unavailable");
   assert(got?.detail?.includes("Google Search refused"));
+});
+
+Deno.test("links are followed on the public web only", async () => {
+  for (
+    const bad of ["https://127.0.0.1/", "https://2130706433/", "http://169.254.169.254/x",
+      "https://[::1]/", "https://localhost/", "https://db.internal/", "https://kong:8000/",
+      "https://a.example:8443/", "https://u:p@a.example/", "file:///etc/hosts", "nonsense"]
+  ) {
+    equal(publicSite(bad), false);
+  }
+  equal(publicSite("https://www.gov.uk/x"), true);
+  const asked: string[] = [];
+  const fetcher = ((input: string | URL | Request) => {
+    asked.push(String(input));
+    const to = String(input).endsWith("/ok") ? "/there" : "http://169.254.169.254/x";
+    return Promise.resolve(
+      String(input).endsWith("/there")
+        ? new Response("hi")
+        : new Response(null, { status: 302, headers: { location: to } }),
+    );
+  }) as typeof fetch;
+  equal(await (await fetchPublic("https://a.example/ok", {}, fetcher)).text(), "hi");
+  let refused = "";
+  try {
+    await fetchPublic("https://a.example/bad", {}, fetcher);
+  } catch (e) {
+    refused = (e as Error).message;
+  }
+  equal(refused, "not_public");
+  equal(asked, ["https://a.example/ok", "https://a.example/there", "https://a.example/bad"]);
 });

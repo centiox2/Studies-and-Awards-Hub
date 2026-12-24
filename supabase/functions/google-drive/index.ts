@@ -267,6 +267,9 @@ type Who = {
   reports: boolean;
   sees_all: boolean;
   folders: string[];
+  /// Linking folders to clients (missing: an older database, which still
+  /// checks it when the folder is linked).
+  may_link?: boolean;
 };
 
 /// The folders a file or folder sits in, from itself up to (not including)
@@ -769,9 +772,10 @@ async function trail(acc: Account, id: string) {
 
 /// Where [id] is: "outside" the clients folder, "inside" it (or it), or
 /// "unknown" (too deep to tell: treated as inside, so never opened up).
-/// With the ids from [id] up to the clients folder when inside.
+/// With the ids from [id] up to the clients folder when inside. Until an
+/// admin has chosen the clients folder nothing can be told apart.
 async function place(acc: Account, id: string) {
-  if (!acc.root_id) return { at: "outside" as const, ids: [] as string[] };
+  if (!acc.root_id) return { at: "unknown" as const, ids: [] as string[] };
   const { ids, deep } = await upward(acc, id);
   const i = ids.indexOf(acc.root_id);
   if (i >= 0) return { at: "inside" as const, ids: ids.slice(0, i) };
@@ -856,6 +860,7 @@ async function sharedDrives(acc: Account): Promise<Item[]> {
 /// One folder of the office Drive ("root": My Drive, with the shared
 /// drives beside it).
 async function browse(acc: Account, me: Who, folder: unknown) {
+  if (!me.sees_all && !acc.root_id) throw new Refusal("drive_no_root");
   const at = folder == null ? "root" : folder;
   if (at !== "root" && !isDriveId(at)) throw new Refusal("bad_request");
   const here = await node(acc, at);
@@ -1361,6 +1366,8 @@ async function handle(body: any): Promise<Response> {
     }
 
     case "create": {
+      // Before anything is made in Drive.
+      if (me.may_link === false) throw new Refusal("not_allowed", 403);
       const s: Student = await rpc("drive_student", {
         p_token: token,
         p_rec: String(body.rec ?? ""),
