@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'dart:io';
 
 import 'package:client_tracker/database/app_database_io.dart';
@@ -134,6 +136,37 @@ void main() {
     expect(find.text('list off', skipOffstage: false), findsOneWidget);
     expect(find.text('other on'), findsOneWidget);
   });
+
+  testWidgets(
+    'files dropped go only to the page showing, with no dialog over',
+    (tester) async {
+      late BuildContext top;
+      Widget app(String current) => MaterialApp(
+        home: KeptPages<String>(
+          current: current,
+          builder: (page) => Builder(
+            builder: (context) {
+              top = context;
+              return Text(
+                '$page ${PageActivity.takesDrops(context) ? 'on' : 'off'}',
+              );
+            },
+          ),
+        ),
+      );
+      await tester.pumpWidget(app('revenue'));
+      expect(find.text('revenue on'), findsOne);
+      await tester.pumpWidget(app('tasks'));
+      await tester.pumpAndSettle();
+      expect(find.text('revenue off', skipOffstage: false), findsOne);
+      expect(find.text('tasks on'), findsOne);
+      unawaited(
+        showDialog<void>(context: top, builder: (_) => const AlertDialog()),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('tasks off'), findsOne);
+    },
+  );
 
   testWidgets('past the limit, the page shown longest ago is dropped', (
     tester,

@@ -12,6 +12,7 @@ import '../../services/photo_text.dart';
 import '../../state/app_state.dart';
 import '../../widgets/clarity.dart';
 import '../../widgets/empty_state.dart';
+import '../../widgets/kept_pages.dart';
 import '../../widgets/panels.dart';
 import '../../widgets/chart_tip.dart';
 import '../../state/mobile_navigation.dart' show availableAppTabsProvider;
@@ -557,6 +558,7 @@ class _RevenueScreenState extends ConsumerState<RevenueScreen> {
     if (widget.readOnly || !photoDropSupported) return page;
     // Windows: drag any number of payment photos onto the page.
     return DropTarget(
+      enable: PageActivity.takesDrops(context),
       onDragEntered: (_) => setState(() => _dragging = true),
       onDragExited: (_) => setState(() => _dragging = false),
       onDragDone: (details) {

@@ -19,6 +19,7 @@ import '../../services/file_delivery.dart';
 import '../../services/photo_text.dart' show photoDropSupported;
 import '../../services/risky_files.dart';
 import '../../state/app_state.dart';
+import '../../widgets/kept_pages.dart';
 import '../../widgets/motion.dart';
 import 'drive_link_picker.dart';
 import 'file_preview.dart';
@@ -460,6 +461,7 @@ class _TaskFilesState extends ConsumerState<TaskFiles> {
     }
     final c = Clarity.of(Theme.of(context));
     return DropTarget(
+      enable: PageActivity.takesDrops(context),
       onDragEntered: (_) => setState(() => _dragging = true),
       onDragExited: (_) => setState(() => _dragging = false),
       onDragDone: _dropped,

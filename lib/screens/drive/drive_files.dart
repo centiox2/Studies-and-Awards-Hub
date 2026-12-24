@@ -13,6 +13,7 @@ import '../../services/file_delivery.dart';
 import '../../services/photo_text.dart' show photoDropSupported;
 import '../../services/risky_files.dart';
 import '../../state/app_state.dart';
+import '../../widgets/kept_pages.dart';
 import '../../widgets/motion.dart';
 import '../daily_reports/file_preview.dart';
 
@@ -697,6 +698,7 @@ class _StudentDriveFilesState extends ConsumerState<StudentDriveFiles> {
     if (folder == null || !_dropOn) return panel;
     return DropTarget(
       key: const ValueKey('drive-drop'),
+      enable: PageActivity.takesDrops(context),
       onDragEntered: (_) => setState(() => _dragging = true),
       onDragExited: (_) => setState(() => _dragging = false),
       onDragDone: _dropped,

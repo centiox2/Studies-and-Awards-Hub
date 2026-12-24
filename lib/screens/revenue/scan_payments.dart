@@ -126,25 +126,30 @@ Future<void> importPaymentPhotos(
   showAppDialog<void>(
     context: context,
     barrierDismissible: false,
-    builder: (_) => AlertDialog(
-      content: ValueListenableBuilder<int>(
-        valueListenable: done,
-        builder: (_, n, _) => Row(
-          children: [
-            const SizedBox.square(
-              dimension: 22,
-              child: CircularProgressIndicator(strokeWidth: 2.5),
-            ),
-            const SizedBox(width: 16),
-            Flexible(
-              child: Text(
-                photos.length == 1
-                    ? 'Reading the photo…'
-                    : 'Reading photo ${(n + 1).clamp(1, photos.length)} '
-                          'of ${photos.length}…',
+    // It closes itself once they're read; closed by Back before that, the
+    // page under it would be closed instead.
+    builder: (_) => PopScope(
+      canPop: false,
+      child: AlertDialog(
+        content: ValueListenableBuilder<int>(
+          valueListenable: done,
+          builder: (_, n, _) => Row(
+            children: [
+              const SizedBox.square(
+                dimension: 22,
+                child: CircularProgressIndicator(strokeWidth: 2.5),
               ),
-            ),
-          ],
+              const SizedBox(width: 16),
+              Flexible(
+                child: Text(
+                  photos.length == 1
+                      ? 'Reading the photo…'
+                      : 'Reading photo ${(n + 1).clamp(1, photos.length)} '
+                            'of ${photos.length}…',
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     ),

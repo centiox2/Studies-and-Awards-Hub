@@ -22,6 +22,13 @@ class PageActivity extends InheritedWidget {
   static bool read(BuildContext context) =>
       context.getInheritedWidgetOfExactType<PageActivity>()?.active ?? true;
 
+  /// Whether files dropped on the window are for the page or dialog
+  /// [context] is in: it's showing, with nothing opened over it. (A drop
+  /// target hears of drops while hidden too, and by position alone: a photo
+  /// dropped on a task would also be read as a payment by Revenue behind it.)
+  static bool takesDrops(BuildContext context) =>
+      of(context) && (ModalRoute.isCurrentOf(context) ?? true);
+
   @override
   bool updateShouldNotify(PageActivity oldWidget) => oldWidget.active != active;
 }
