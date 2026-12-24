@@ -120,37 +120,38 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('saving keeps what changed elsewhere, and a step not added yet', (
-      tester,
-    ) async {
-      final container = await withOne(tester);
-      await tester.tap(find.text('Call the embassy').first);
-      await tester.pumpAndSettle();
-      await tester.enterText(
-        find.byKey(const ValueKey('todo-edit-field')),
-        'Call the embassy at 9',
-      );
-      await tester.enterText(
-        find.byKey(const ValueKey('todo-step-input')),
-        'Find the number',
-      );
-      // Meanwhile a note is put in from another device.
-      final key = only(container).key;
-      container.read(todoListProvider.notifier).edit([
-        key,
-      ], (t) => t.copyWith(notes: 'Ask for Ann', starred: true));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('todo-edit-save')));
-      await tester.pumpAndSettle();
-      final saved = only(container);
-      expect(saved.title, 'Call the embassy at 9');
-      expect(saved.notes, 'Ask for Ann');
-      expect(saved.starred, isTrue);
-      expect(saved.steps.single.title, 'Find the number');
-      // The pane shows the saved item.
-      expect(find.byKey(const ValueKey('todo-pane-saved')), findsOneWidget);
-      expect(find.text('Ask for Ann'), findsOneWidget);
-    });
+    testWidgets(
+      'saving keeps what changed elsewhere, and a step not added yet',
+      (tester) async {
+        final container = await withOne(tester);
+        await tester.tap(find.text('Call the embassy').first);
+        await tester.pumpAndSettle();
+        await tester.enterText(
+          find.byKey(const ValueKey('todo-edit-field')),
+          'Call the embassy at 9',
+        );
+        await tester.enterText(
+          find.byKey(const ValueKey('todo-step-input')),
+          'Find the number',
+        );
+        // Meanwhile a note is put in from another device.
+        final key = only(container).key;
+        container.read(todoListProvider.notifier).edit([
+          key,
+        ], (t) => t.copyWith(notes: 'Ask for Ann', starred: true));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey('todo-edit-save')));
+        await tester.pumpAndSettle();
+        final saved = only(container);
+        expect(saved.title, 'Call the embassy at 9');
+        expect(saved.notes, 'Ask for Ann');
+        expect(saved.starred, isTrue);
+        expect(saved.steps.single.title, 'Find the number');
+        // The pane shows the saved item.
+        expect(find.byKey(const ValueKey('todo-pane-saved')), findsOneWidget);
+        expect(find.text('Ask for Ann'), findsOneWidget);
+      },
+    );
 
     testWidgets('History: Delete does not remove an item from the list', (
       tester,
