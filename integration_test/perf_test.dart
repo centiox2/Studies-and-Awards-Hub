@@ -185,6 +185,7 @@ void main() {
         await tester.tapAt(middle + Offset(i % 3 * 200 - 200, i % 7 * 36));
         await tester.pump(const Duration(milliseconds: 16));
       }
+      await settle();
     }, reportKey: 'table-pick');
     await binding.traceAction(() async {
       for (var i = 0; i < 6; i++) {
@@ -192,6 +193,7 @@ void main() {
         await tables.read(gridTablesProvider.notifier).refresh();
         await tester.pump(const Duration(milliseconds: 16));
       }
+      await settle();
     }, reportKey: 'table-nothing-new');
     await tester.tap(find.byKey(const ValueKey('grid-search-open')));
     await settle();
@@ -204,6 +206,7 @@ void main() {
         );
         await tester.pump(const Duration(milliseconds: 16));
       }
+      await settle();
     }, reportKey: 'table-search');
     await settle();
     await tester.pumpWidget(const SizedBox());

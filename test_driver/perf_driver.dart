@@ -23,7 +23,14 @@ Future<void> main() => integrationDriver(
         (entry.value as Map).cast<String, dynamic>(),
       );
       final summary = driver.TimelineSummary.summarize(timeline);
-      final j = summary.summaryJson;
+      final Map<String, dynamic> j;
+      try {
+        j = summary.summaryJson;
+      } on StateError {
+        // Too short for a frame to be drawn: the other actions still count.
+        lines.add('| ${entry.key} | 0 | | | | | |');
+        continue;
+      }
       double ms(String key) => ((j[key] as num?) ?? 0).toDouble();
       final janky =
           ms('missed_frame_build_budget_count') +
