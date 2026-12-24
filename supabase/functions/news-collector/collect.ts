@@ -3,6 +3,7 @@
 import { feedLogo, parseFeed } from "./feed.ts";
 import { fetchPageMedia, type PageMedia, probeFavicon } from "./page.ts";
 import { classify, destination, relevant } from "./classify.ts";
+import { fetchPublic } from "./public_fetch.ts";
 
 export interface Source {
   id: number;
@@ -61,15 +62,14 @@ export async function download(
   fetcher: typeof fetch = fetch,
   timeoutMs = 20000,
 ): Promise<string> {
-  const response = await fetcher(url, {
+  const response = await fetchPublic(url, {
     headers: {
       "User-Agent": userAgent,
       Accept:
         "application/atom+xml, application/rss+xml, application/xml;q=0.9, text/xml;q=0.8",
     },
-    redirect: "follow",
     signal: AbortSignal.timeout(timeoutMs),
-  });
+  }, fetcher);
   if (!response.ok) {
     await response.body?.cancel();
     throw new Error(`http_${response.status}`);

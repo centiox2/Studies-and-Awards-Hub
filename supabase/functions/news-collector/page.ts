@@ -2,6 +2,7 @@
 // official page is read, for its preview picture (og:image) and its icon;
 // nothing else from the page is kept.
 import { decodeEntities, imageUrl } from "./feed.ts";
+import { fetchPublic } from "./public_fetch.ts";
 
 export interface PageMedia {
   image: string | null;
@@ -60,11 +61,10 @@ export async function fetchPageMedia(
   fetcher: typeof fetch = fetch,
   timeoutMs = 8000,
 ): Promise<PageMedia> {
-  const response = await fetcher(url, {
+  const response = await fetchPublic(url, {
     headers: { "User-Agent": userAgent, Accept: "text/html" },
-    redirect: "follow",
     signal: AbortSignal.timeout(timeoutMs),
-  });
+  }, fetcher);
   const type = response.headers.get("content-type") ?? "";
   if (!response.ok || !/text\/html|xhtml/i.test(type) || !response.body) {
     await response.body?.cancel();
@@ -104,11 +104,10 @@ export async function probeFavicon(
   timeoutMs = 10000,
 ): Promise<string | null> {
   const url = new URL("/favicon.ico", pageUrl).toString();
-  const response = await fetcher(url, {
+  const response = await fetchPublic(url, {
     headers: { "User-Agent": userAgent, Accept: "image/*" },
-    redirect: "follow",
     signal: AbortSignal.timeout(timeoutMs),
-  });
+  }, fetcher);
   await response.body?.cancel();
   const type = response.headers.get("content-type") ?? "";
   return response.ok && /^image\//i.test(type) && !/svg/i.test(type)

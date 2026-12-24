@@ -18,6 +18,7 @@ import {
   type StoredItem,
 } from "./collect.ts";
 import { pageMedia, probeFavicon } from "./page.ts";
+import { fetchPublic, publicSite } from "./public_fetch.ts";
 
 // Shaped like the real feeds (GOV.UK and IRCC Atom; USCIS, WordPress,
 // BAMF and Beehive RSS), with made-up content.
@@ -590,4 +591,34 @@ Deno.test("a feed with no size stops downloading at the limit", async () => {
   assert(sent < 10, `read ${sent} pieces`);
   const small = (() => Promise.resolve(new Response("<rss/>"))) as typeof fetch;
   assertEquals(await download("https://x.test/feed", small), "<rss/>");
+});
+
+Deno.test("links are followed on the public web only", async () => {
+  for (
+    const bad of ["https://127.0.0.1/", "https://2130706433/", "http://169.254.169.254/x",
+      "https://[::1]/", "https://localhost/", "https://db.internal/", "https://kong:8000/",
+      "https://a.example:8443/", "https://u:p@a.example/", "file:///etc/hosts", "nonsense"]
+  ) {
+    assertEquals(publicSite(bad), false);
+  }
+  assertEquals(publicSite("https://www.gov.uk/x"), true);
+  const asked: string[] = [];
+  const fetcher = ((input: string | URL | Request) => {
+    asked.push(String(input));
+    const to = String(input).endsWith("/ok") ? "/there" : "http://169.254.169.254/x";
+    return Promise.resolve(
+      String(input).endsWith("/there")
+        ? new Response("hi")
+        : new Response(null, { status: 302, headers: { location: to } }),
+    );
+  }) as typeof fetch;
+  assertEquals(await (await fetchPublic("https://a.example/ok", {}, fetcher)).text(), "hi");
+  let refused = "";
+  try {
+    await fetchPublic("https://a.example/bad", {}, fetcher);
+  } catch (e) {
+    refused = (e as Error).message;
+  }
+  assertEquals(refused, "not_public");
+  assertEquals(asked, ["https://a.example/ok", "https://a.example/there", "https://a.example/bad"]);
 });

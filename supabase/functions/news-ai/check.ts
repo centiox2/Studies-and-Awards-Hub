@@ -1,6 +1,7 @@
 // Opens a story's link to make sure it exists, and reads the publication
 // date from the start of the page. Nothing else from the page is kept.
 import type { Checked } from "./research.ts";
+import { fetchPublic } from "./public_fetch.ts";
 
 const maxBytes = 400_000;
 const userAgent =
@@ -42,11 +43,10 @@ export async function checkLink(
   fetcher: typeof fetch = fetch,
   timeoutMs = 9000,
 ): Promise<Checked> {
-  const response = await fetcher(url, {
+  const response = await fetchPublic(url, {
     headers: { "User-Agent": userAgent, Accept: "text/html" },
-    redirect: "follow",
     signal: AbortSignal.timeout(timeoutMs),
-  });
+  }, fetcher);
   const finalUrl = response.url && response.url.startsWith("https://")
     ? response.url
     : url;
