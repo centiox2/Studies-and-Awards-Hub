@@ -552,6 +552,26 @@ void main() {
       );
     });
 
+    testWidgets('leave over New Year: only this year’s days come off what’s '
+        'left of it', (tester) async {
+      final cloud = _Cloud(approver: true);
+      cloud.toApprove = [
+        cloud.request(
+          9,
+          userId: 2,
+          name: 'Otis Kamau',
+          // Four working days in 2026, six in 2027.
+          start: DateTime(2026, 12, 28),
+          end: DateTime(2027, 1, 8),
+          status: 'pending',
+          left: 5,
+        ),
+      ];
+      await pumpIn(tester, opener(tab: LeaveTab.approvals), cloud: cloud);
+      await open(tester);
+      expect(find.text('5 days of annual left, 1 day after'), findsOne);
+    });
+
     testWidgets('approvers answer requests; declining asks why', (
       tester,
     ) async {

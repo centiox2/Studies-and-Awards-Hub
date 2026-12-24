@@ -900,9 +900,17 @@ void main() {
           role: UserRole.team,
         ),
       );
+      // Theirs is asked for before that one is back: it's read after it.
+      await Future<void>.delayed(Duration.zero);
+      final theirs = notifier.refresh();
       asked[2].complete([doc(3)]);
-      await third;
+      await Future<void>.delayed(Duration.zero);
       expect(container.read(expiringDocumentsProvider), isNull);
+      expect(asked.length, 4);
+      asked[3].complete([doc(4)]);
+      await third;
+      await theirs;
+      expect(container.read(expiringDocumentsProvider)!.single.id, 4);
     });
   });
 

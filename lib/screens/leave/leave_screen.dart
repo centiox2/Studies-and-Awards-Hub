@@ -510,7 +510,7 @@ class _Approvals extends StatelessWidget {
                   extra: r.left == null || r.type == null
                       ? null
                       : _leftAfter(r),
-                  extraWarn: r.left != null && r.left! - r.workingDays < 0,
+                  extraWarn: r.left != null && r.left! - _counted(r) < 0,
                   actions: [
                     OutlinedButton(
                       key: ValueKey('leave-decline-${r.id}'),
@@ -534,8 +534,13 @@ class _Approvals extends StatelessWidget {
     );
   }
 
+  /// Its days that come off that year's: what's left is of the year it
+  /// starts in.
+  static int _counted(LeaveRequest r) =>
+      leaveWorkingDaysIn(r.start.year, r.start, r.end);
+
   static String _leftAfter(LeaveRequest r) {
-    final after = r.left! - r.workingDays;
+    final after = r.left! - _counted(r);
     final type = r.type!.label.toLowerCase();
     return after < 0
         ? '${daysText(r.left!)} of $type left: ${daysText(-after)} over'

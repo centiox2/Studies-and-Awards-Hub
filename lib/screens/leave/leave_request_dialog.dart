@@ -54,13 +54,22 @@ class _LeaveRequestDialogState extends ConsumerState<LeaveRequestDialog> {
 
   Future<void> _pick() async {
     final now = DateUtils.dateOnly(DateTime.now());
+    // What the online database accepts: from 60 days back (sick days
+    // put in afterwards) to a year ahead.
+    final first = now.subtract(const Duration(days: 60));
+    final last = now.add(const Duration(days: 366 + 59));
+    final range = _range;
     final picked = await showDateRangePicker(
       context: context,
-      // What the online database accepts: from 60 days back (sick days
-      // put in afterwards) to a year ahead.
-      firstDate: now.subtract(const Duration(days: 60)),
-      lastDate: now.add(const Duration(days: 366 + 59)),
-      initialDateRange: _range,
+      firstDate: first,
+      lastDate: last,
+      // A day tapped far off on the calendar is outside what it shows.
+      initialDateRange:
+          range == null ||
+              range.start.isBefore(first) ||
+              range.end.isAfter(last)
+          ? null
+          : range,
       currentDate: now,
       helpText: 'First and last day away',
       saveText: 'Done',

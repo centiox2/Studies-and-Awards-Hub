@@ -262,18 +262,16 @@ class OnboardingNotifier extends AsyncNotifier<OnboardingStatus?> {
   /// After the profile changed (a photo or a phone ticks a step).
   Future<void> reload() async {
     if (!ref.mounted) return;
-    try {
-      final s = await ref.read(profileServiceProvider).onboarding();
-      if (ref.mounted) state = AsyncData(s);
-    } catch (_) {
-      // Kept as it was; read again next time.
-    }
+    await _send(() => ref.read(profileServiceProvider).onboarding());
   }
 
   Future<void> _send(Future<OnboardingStatus> Function() call) async {
+    int? user() => ref.read(currentUserProvider)?.id;
+    final me = user();
     try {
       final s = await call();
-      if (ref.mounted) state = AsyncData(s);
+      // Someone else signed in meanwhile: it isn't theirs.
+      if (ref.mounted && user() == me) state = AsyncData(s);
     } catch (_) {
       // Offline or not there yet: ticked again the next time it's done.
     }

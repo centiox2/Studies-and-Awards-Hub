@@ -32,6 +32,8 @@ class _Me extends CurrentUserNotifier {
   final AppUser user;
   @override
   AppUser? build() => user;
+
+  void become(AppUser u) => state = u;
 }
 
 AppUser _tina({Set<String> blocked = const {}}) => AppUser(
@@ -428,6 +430,27 @@ void main() {
           describeFavouriteError(CloudException('too_many')),
           contains('500'),
         );
+
+        // Refused after someone else signed in: their stars stay as they are.
+        cloud.fail = null;
+        cloud.hold = Completer();
+        final late = favs.set(FavouriteKind.client, 'r1', false);
+        final failed = expectLater(late, throwsA(isA<CloudException>()));
+        (c.read(currentUserProvider.notifier) as _Me).become(
+          const AppUser(
+            id: 16,
+            username: 'joy',
+            fullName: 'Joy Achieng',
+            role: UserRole.team,
+          ),
+        );
+        cloud.saved.clear();
+        expect(await c.read(favouritesProvider.future), isEmpty);
+        cloud.fail = CloudException('too_many');
+        cloud.hold!.complete();
+        await failed;
+        expect(c.read(favouriteRefsProvider(FavouriteKind.client)), isEmpty);
+        cloud.hold = null;
 
         // Pages and reports star the same way (the menu uses them).
         cloud.fail = null;
