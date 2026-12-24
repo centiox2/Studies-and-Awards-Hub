@@ -158,9 +158,12 @@ Until a table is switched over it can be changed in both (`grid_write_back`):
 - **From Airtable:** while someone has the table open, what changed is read about every
   2 minutes (`grid_changes_next`; 10 when the month's calls run high). A record deleted
   in Airtable is found by the nightly copy.
-- **Only in Airtable:** deleting records, files, fields and options, and fields Airtable
-  fills in itself or keeps by its own people (`locked` in the field's options). The app
-  has no way to ask Airtable to delete anything.
+- **Fields** can be added from the app by those who manage the table (`grid_field_add`):
+  made in Airtable first, by its rules (a select needs an option; a link makes a field in
+  the other table as well). The Airtable token needs the scope `schema.bases:write`.
+- **Only in Airtable:** deleting records, files, renaming and deleting fields, options,
+  and fields Airtable fills in itself or keeps by its own people (`locked` in the
+  field's options). The app has no way to ask Airtable to delete anything.
 - **Calls:** 2 for each change, 1 for a record, 1 for each open table every 2 minutes.
   They are counted one line each in `airtable_calls`, so a person saving never waits for
   a copy that holds the month's total.

@@ -534,6 +534,8 @@ class _Cloud {
         return [...deleted];
       case 'grid_field_save':
         return _saveField((p!['p'] as Map).cast());
+      case 'grid_field_add':
+        return _saveField((p!['p'] as Map).cast());
       case 'grid_fields_order':
         final ids = p!['p_ids']! as List;
         columns.sort((a, b) {
@@ -2088,7 +2090,7 @@ void main() {
       await tap(tester, 'grid-ticked-clear');
 
       // Many at once: only after asking.
-      await tap(tester, 'grid-cell-${rec(1)}-13');
+      await tap(tester, 'grid-cell-${rec(2)}-13');
       await ctrl(tester, LogicalKeyboardKey.keyA);
       await press(tester, LogicalKeyboardKey.delete);
       expect(find.text('Empty the cells of 40 records?'), findsOneWidget);
@@ -2183,6 +2185,7 @@ void main() {
       await tester.pumpAndSettle();
       final text = find.byKey(const ValueKey('grid-change-text'));
       await tester.enterText(text, 'soon');
+      await tester.pumpAndSettle();
       await tap(tester, 'grid-change-yes');
       expect(find.textContaining('isn’t a date'), findsOneWidget);
       await tester.enterText(text, '5/6/2027');
@@ -3234,6 +3237,48 @@ void main() {
         'precision': 2,
         'currency': 'KSh',
       });
+      debugDefaultTargetPlatformOverride = null;
+    });
+
+    testWidgets('a table in Airtable too: a field is added there, from the + '
+        'after the last one', (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      final cloud = _Cloud();
+      await pump(tester, cloud, size: const Size(2600, 900));
+      await tap(tester, 'grid-add-field');
+      expect(
+        find.textContaining('The field is added in Airtable too.'),
+        findsOneWidget,
+      );
+      await type(tester, 'grid-field-name', 'Intake');
+      await tap(tester, 'grid-field-type');
+      await tester.tap(find.text('Single select').last);
+      await tester.pumpAndSettle();
+      await tap(tester, 'grid-field-save');
+      expect(find.text('Add at least one option.'), findsOneWidget);
+      await tap(tester, 'grid-option-add');
+      await type(tester, 'grid-option-0', 'May');
+      // Without the right to add fields there, it says what to do.
+      cloud.fail = CloudException('airtable_schema_denied');
+      await tap(tester, 'grid-field-save');
+      expect(find.textContaining('schema.bases:write'), findsOneWidget);
+      cloud.fail = null;
+      await tap(tester, 'grid-field-save');
+      expect(find.byKey(const ValueKey('grid-field-dialog')), findsNothing);
+      final p =
+          cloud.calls.lastWhere((c) => c.$1 == 'grid_field_add').$2['p']!
+              as Map;
+      expect(p['type'], 'choice');
+      expect(p['name'], 'Intake');
+      expect((p['choices'] as List).single, containsPair('name', 'May'));
+      expect(cloud.calls.any((c) => c.$1 == 'grid_field_save'), isFalse);
+      debugDefaultTargetPlatformOverride = null;
+    });
+
+    testWidgets('someone who only edits has no + for a field', (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      await pump(tester, _Cloud(level: 2), size: const Size(2600, 900));
+      expect(find.byKey(const ValueKey('grid-add-field')), findsNothing);
       debugDefaultTargetPlatformOverride = null;
     });
 

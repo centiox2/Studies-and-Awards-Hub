@@ -48,6 +48,7 @@ abstract final class AppInfo {
       'Ctrl+F searches the table and marks what matches; it also says when a match is in a hidden field. The buttons name the field a table is filtered, grouped or sorted by, and Clear all removes the filters or the sorting.',
       'An open record can be duplicated or copied as text, and one you just added has Add another. A link field can add a record that isn’t in the other table yet.',
       'Double-click the edge of a heading to fit the field to what it holds, collapse or expand all groups together, and find a table by name in the list of all tables or with Ctrl+K.',
+      'If you manage a table that is in Airtable too, + after the last field adds a new one, and it is added in Airtable as well.',
       'More keys in tables: Home, End, Page Up and Down, Ctrl+A, Ctrl+X, Ctrl+D to fill down, Shift+Space to tick and Shift+Enter to add. They are listed in the ⋯ menu, under Keyboard shortcuts.',
       'Letters typed on a picked cell no longer open a to-do or the search, and Ctrl+Z in a table no longer undoes something on another page.',
     ]),

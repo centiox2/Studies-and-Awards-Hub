@@ -18,7 +18,7 @@ import 'grid_import_dialog.dart' show gridWhen;
 /// Managing a table's fields (docs/tables.md, T6): adding, renaming and
 /// ordering them, their options, who sees them, taking one away and
 /// putting it back. For those who manage the table; while Airtable is in
-/// charge of it, only who sees a field.
+/// charge of it, only adding one (there too) and who sees a field.
 
 /// A kind of field, in Airtable's words.
 String gridTypeName(GridType t) => switch (t) {
@@ -340,9 +340,10 @@ class _FieldsDialogState extends ConsumerState<_FieldsDialog> {
                           ? 'Press a field to change it, and drag its handle '
                                 'to move it. This is the table’s own order: a '
                                 'view arranged another way stays as it is.'
-                          : 'This table is in Airtable too, so its fields and '
-                                'options are changed there. Here you choose '
-                                'which ones only managers see.',
+                          : 'This table is in Airtable too. A field you add '
+                                'here is added there as well; names, options '
+                                'and deleting are changed there. Press a '
+                                'field to choose who sees it.',
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: c.textMuted,
                       ),
@@ -387,13 +388,14 @@ class _FieldsDialogState extends ConsumerState<_FieldsDialog> {
             ),
             child: const Text('Deleted'),
           ),
+        ],
+        if (data?.mayAddFields ?? false)
           TextButton.icon(
             key: const ValueKey('grid-fields-add'),
             onPressed: () => showGridField(context, widget.table),
             icon: const Icon(Icons.add, size: 16),
             label: const Text('Add a field'),
           ),
-        ],
         FilledButton(
           key: const ValueKey('grid-fields-close'),
           onPressed: () => Navigator.pop(context),
@@ -463,8 +465,11 @@ class _FieldDialogState extends ConsumerState<_FieldDialog> {
   /// The first field, which is always there for everyone.
   late final bool _first;
 
-  /// Airtable is in charge: only who sees it.
-  late final bool _airtable;
+  /// The table is in Airtable too: a new field is made there first.
+  late final bool _shared;
+
+  /// One Airtable is in charge of: only who sees it.
+  bool get _airtable => _shared && _field != null;
 
   @override
   void initState() {
@@ -472,7 +477,7 @@ class _FieldDialogState extends ConsumerState<_FieldDialog> {
     final data = gridDataShown(ref.read(gridDataProvider(widget.table)));
     final f = _field;
     _first = f != null && data?.fields.firstOrNull?.id == f.id;
-    _airtable = data?.fromAirtable ?? true;
+    _shared = data?.fromAirtable ?? true;
     if (f == null || !f.type.isChoice) return;
     final used = <String, int>{};
     for (final r in data?.rows ?? const <GridRow>[]) {
@@ -505,10 +510,13 @@ class _FieldDialogState extends ConsumerState<_FieldDialog> {
   }
 
   /// The tables a column can link to. Someone else's practice copy may be
-  /// gone tomorrow: only this one's own.
+  /// gone tomorrow: only this one's own. Airtable links to its own tables.
   List<GridTable> get _tables => [
     for (final t in ref.watch(gridTablesProvider).value ?? const <GridTable>[])
-      if (!t.archived && (t.practiceOf == null || t.id == widget.table)) t,
+      if (!t.archived &&
+          (t.practiceOf == null || t.id == widget.table) &&
+          (t.fromAirtable || !_shared))
+        t,
   ];
 
   void _addOption() {
@@ -595,7 +603,11 @@ class _FieldDialogState extends ConsumerState<_FieldDialog> {
       setState(() => _error = 'Choose the table to link to.');
       return;
     }
-    final wrong = _type.isChoice && !_airtable ? _wrongOptions(kept) : null;
+    final wrong = !_type.isChoice || _airtable
+        ? null
+        : _shared && kept.isEmpty
+        ? 'Add at least one option.'
+        : _wrongOptions(kept);
     if (wrong != null) {
       setState(() => _error = wrong);
       return;
@@ -624,10 +636,12 @@ class _FieldDialogState extends ConsumerState<_FieldDialog> {
     });
     final data = ref.read(gridDataProvider(widget.table).notifier);
     try {
-      await ref.read(gridServiceProvider).saveField(widget.table, {
-        'id': ?f?.id,
-        ...p,
-      });
+      final service = ref.read(gridServiceProvider);
+      if (f == null && _shared) {
+        await service.addField(widget.table, p);
+      } else {
+        await service.saveField(widget.table, {'id': ?f?.id, ...p});
+      }
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -795,7 +809,15 @@ class _FieldDialogState extends ConsumerState<_FieldDialog> {
             ),
           if (f == null) ...[
             const SizedBox(height: 6),
-            Text('This can’t be changed once it’s added.', style: muted),
+            Text(
+              [
+                if (_shared) 'The field is added in Airtable too.',
+                'What it holds can’t be changed once it’s added.',
+                if (_shared && _type == GridType.files)
+                  'Files are put in it in Airtable.',
+              ].join(' '),
+              style: muted,
+            ),
             if (_type == GridType.links) ...[
               const SizedBox(height: 14),
               AppSelect<int?>(
@@ -818,7 +840,12 @@ class _FieldDialogState extends ConsumerState<_FieldDialog> {
                 }),
               ),
               const SizedBox(height: 6),
-              Text('The links show in this table only.', style: muted),
+              Text(
+                _shared
+                    ? 'The other table gets a field for these links as well.'
+                    : 'The links show in this table only.',
+                style: muted,
+              ),
             ],
           ],
         ],

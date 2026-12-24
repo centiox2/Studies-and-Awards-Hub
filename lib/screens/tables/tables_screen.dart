@@ -1461,7 +1461,7 @@ class _TableViewState extends ConsumerState<_TableView> {
                 rec: rec,
                 editing: _editing.of(f.linkTable!),
               ),
-              onAddField: data.mayManage
+              onAddField: data.mayAddFields
                   ? () => showGridField(context, _id)
                   : null,
               colorBy: _colorBy(data),
@@ -1688,7 +1688,8 @@ class _TableViewState extends ConsumerState<_TableView> {
     message: edit
         ? 'What you change here is changed in Airtable straight away, and '
               'what is changed there shows here within minutes. Deleting '
-              'records, files, fields and options stay in Airtable.'
+              'records, files, options, and renaming or deleting fields, '
+              'stay in Airtable.'
         : 'You can look at this table. An admin can let you change it.',
     child: edit
         ? const StatusPill('In Airtable too', tone: PillTone.accent)

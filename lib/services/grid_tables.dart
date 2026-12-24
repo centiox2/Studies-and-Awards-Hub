@@ -299,6 +299,9 @@ class GridData {
   /// Airtable is in charge of, only who sees a column ([level] 3).
   bool get mayManage => level >= 3 && !fromAirtable;
 
+  /// Whether they may add columns: in Airtable as well, when it is there.
+  bool get mayAddFields => level >= 3;
+
   GridData withRows(List<GridRow> rows) => GridData(
     version: version,
     stamp: stamp,
@@ -647,6 +650,11 @@ class GridService {
   /// Its id comes back.
   Future<int> saveField(int table, Map<String, Object?> p) async =>
       (await _call('grid_field_save', {'p_table': table, 'p': p}) as num)
+          .toInt();
+
+  /// Adds a column to a table that is in Airtable too: made there first.
+  Future<int> addField(int table, Map<String, Object?> p) async =>
+      (await _call('grid_field_add', {'p_table': table, 'p': p}) as num)
           .toInt();
 
   /// Puts the columns in the order of [ids]; the first one stays first.
@@ -1170,6 +1178,17 @@ String describeGridError(Object e) => switch (e is CloudException
         'Airtable token may only read. An admin can add the '
         'data.records:write scope to it in Airtable (Builder hub → Personal '
         'access tokens).',
+  'airtable_schema_denied' =>
+    'Airtable didn’t allow a new field, so nothing was added: the app’s '
+        'Airtable token may not add fields. An admin can add the '
+        'schema.bases:write scope to it in Airtable (Builder hub → Personal '
+        'access tokens).',
+  'airtable_field_refused' =>
+    'Airtable didn’t accept this field, so nothing was added. It may already '
+        'have one with that name.',
+  'no_choices' => 'Add at least one option.',
+  'link_not_in_airtable' =>
+    'That table isn’t in Airtable, so this one can’t link to it.',
   'airtable_bad_value' =>
     'Airtable didn’t accept that, so nothing was saved. Refresh and try '
         'again.',
