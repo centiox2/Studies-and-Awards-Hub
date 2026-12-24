@@ -3190,7 +3190,7 @@ void main() {
     tester,
   ) async {
     cloud.addUser('admin', 'admin-pass-1', role: UserRole.admin, name: 'Admin');
-    final joy = cloud.addUser('joy', 'joy-pass-1', name: 'Joy');
+    final jem = cloud.addUser('jem', 'jem-pass-1', name: 'Jem');
     final container = await pumpAccounts(
       tester,
       admin,
@@ -3201,7 +3201,7 @@ void main() {
     await settle(tester);
     await tester.tap(find.byKey(const ValueKey('settings-cat-people')));
     await settle(tester);
-    await tester.tap(find.byKey(const ValueKey('user-menu-joy')));
+    await tester.tap(find.byKey(const ValueKey('user-menu-jem')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Edit'));
     await tester.pumpAndSettle();
@@ -3212,7 +3212,7 @@ void main() {
     await tester.pump();
     await tester.tap(find.byKey(const ValueKey('user-save')));
     await settle(tester);
-    expect(cloud.users[joy.id]!.cards, {'department'});
+    expect(cloud.users[jem.id]!.cards, {'department'});
     expect(find.textContaining('Department card'), findsOneWidget);
     container.dispose();
   });
@@ -3242,9 +3242,9 @@ void main() {
     tester,
   ) async {
     cloud.addUser('admin', 'admin-pass-1', role: UserRole.admin, name: 'Admin');
-    final joy = cloud.addUser('joy', 'joy-pass-1', name: 'Joy');
+    final jem = cloud.addUser('jem', 'jem-pass-1', name: 'Jem');
     final container = await openUsers(tester);
-    await editUser(tester, 'joy');
+    await editUser(tester, 'jem');
     await tester.tap(find.byKey(const ValueKey('user-role')));
     await tester.pumpAndSettle();
     // The named roles, then the access levels.
@@ -3271,7 +3271,7 @@ void main() {
     expect(card.selected, isTrue);
     await tester.tap(find.byKey(const ValueKey('user-save')));
     await settle(tester);
-    final saved = cloud.users[joy.id]!;
+    final saved = cloud.users[jem.id]!;
     expect(saved.roleId, 1);
     expect(saved.role, UserRole.team);
     expect(saved.reportAccess, ReportAccess.manager);
@@ -3279,7 +3279,7 @@ void main() {
     // The list says the role by name.
     expect(
       find.descendant(
-        of: find.byKey(const ValueKey('user-joy')),
+        of: find.byKey(const ValueKey('user-jem')),
         matching: find.textContaining('Operations manager'),
       ),
       findsOneWidget,
@@ -3291,15 +3291,15 @@ void main() {
     tester,
   ) async {
     cloud.addUser('admin', 'admin-pass-1', role: UserRole.admin, name: 'Admin');
-    final joy = cloud.addUser('joy', 'joy-pass-1', name: 'Joy');
-    cloud.users[joy.id] = AppUser.fromJson({
-      ...cloud.users[joy.id]!.toJson(),
+    final jem = cloud.addUser('jem', 'jem-pass-1', name: 'Jem');
+    cloud.users[jem.id] = AppUser.fromJson({
+      ...cloud.users[jem.id]!.toJson(),
       'report_access': 'manager',
       'cards': ['department'],
       'role_id': 1,
     });
     final container = await openUsers(tester);
-    await editUser(tester, 'joy');
+    await editUser(tester, 'jem');
     expect(
       tester.widget<Text>(find.byKey(const ValueKey('user-role-note'))).data,
       contains('Operations manager'),
@@ -3314,7 +3314,7 @@ void main() {
     );
     await tester.tap(find.byKey(const ValueKey('user-save')));
     await settle(tester);
-    final saved = cloud.users[joy.id]!;
+    final saved = cloud.users[jem.id]!;
     expect(saved.roleId, isNull);
     expect(saved.pages, isNot(contains('news')));
     expect(saved.reportAccess, ReportAccess.manager);
@@ -3325,15 +3325,15 @@ void main() {
     tester,
   ) async {
     cloud.addUser('admin', 'admin-pass-1', role: UserRole.admin, name: 'Admin');
-    final joy = cloud.addUser('joy', 'joy-pass-1', name: 'Joy');
-    cloud.users[joy.id] = AppUser.fromJson({
-      ...cloud.users[joy.id]!.toJson(),
+    final jem = cloud.addUser('jem', 'jem-pass-1', name: 'Jem');
+    cloud.users[jem.id] = AppUser.fromJson({
+      ...cloud.users[jem.id]!.toJson(),
       'report_access': 'manager',
       'cards': ['department'],
       'role_id': 1,
     });
     final container = await openUsers(tester);
-    await editUser(tester, 'joy');
+    await editUser(tester, 'jem');
     await tester.ensureVisible(find.byKey(const ValueKey('user-transactions')));
     await tester.tap(find.byKey(const ValueKey('user-transactions')));
     await tester.pump();
@@ -3344,7 +3344,7 @@ void main() {
     );
     await tester.tap(find.byKey(const ValueKey('user-save')));
     await settle(tester);
-    final saved = cloud.users[joy.id]!;
+    final saved = cloud.users[jem.id]!;
     expect(saved.roleId, 1);
     expect(saved.seesTransactions, isTrue);
     expect(find.byKey(const ValueKey('user-save')), findsNothing);
@@ -3355,7 +3355,7 @@ void main() {
     tester,
   ) async {
     cloud.addUser('admin', 'admin-pass-1', role: UserRole.admin, name: 'Admin');
-    cloud.addUser('joy', 'joy-pass-1', name: 'Joy');
+    cloud.addUser('jem', 'jem-pass-1', name: 'Jem');
     final container = await openUsers(tester);
     await tester.tap(find.byKey(const ValueKey('user-menu-admin')));
     await tester.pumpAndSettle();
@@ -3363,7 +3363,7 @@ void main() {
     expect(find.text('Reset password'), findsNothing);
     await tester.tapAt(Offset.zero);
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('user-menu-joy')));
+    await tester.tap(find.byKey(const ValueKey('user-menu-jem')));
     await tester.pumpAndSettle();
     expect(find.text('Reset password'), findsOneWidget);
     container.dispose();
@@ -3373,7 +3373,7 @@ void main() {
     tester,
   ) async {
     cloud.addUser('admin', 'admin-pass-1', role: UserRole.admin, name: 'Admin');
-    final joy = cloud.addUser('joy', 'joy-pass-1', name: 'Joy');
+    final jem = cloud.addUser('jem', 'jem-pass-1', name: 'Jem');
     final container = await openUsers(tester);
     await tester.tap(find.byKey(const ValueKey('manage-roles')));
     await tester.pumpAndSettle();
@@ -3410,9 +3410,9 @@ void main() {
     expect(made.pages, contains('week'));
     expect(find.text('Front desk'), findsOneWidget);
 
-    // Joy has it; changing the role changes her, after asking.
-    cloud.users[joy.id] = AppUser.fromJson({
-      ...cloud.users[joy.id]!.toJson(),
+    // Jem has it; changing the role changes her, after asking.
+    cloud.users[jem.id] = AppUser.fromJson({
+      ...cloud.users[jem.id]!.toJson(),
       'role': 'admin_team',
       'pages': made.pages!.toList(),
       'role_id': made.id,
@@ -3440,10 +3440,10 @@ void main() {
     expect(find.textContaining('signed out'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('confirm-role-change')));
     await settle(tester);
-    expect(cloud.users[joy.id]!.role, UserRole.team);
-    expect(cloud.users[joy.id]!.roleId, made.id);
+    expect(cloud.users[jem.id]!.role, UserRole.team);
+    expect(cloud.users[jem.id]!.roleId, made.id);
 
-    // Deleting it: Joy keeps what it gave her.
+    // Deleting it: Jem keeps what it gave her.
     await tester.tap(find.byKey(ValueKey('delete-role-${made.id}')));
     await tester.pumpAndSettle();
     expect(find.textContaining('They keep'), findsOneWidget);
@@ -3451,17 +3451,17 @@ void main() {
     await settle(tester);
     expect(cloud.roles.containsKey(made.id), isFalse);
     expect(find.text('Front desk'), findsNothing);
-    expect(cloud.users[joy.id]!.roleId, isNull);
-    expect(cloud.users[joy.id]!.role, UserRole.team);
+    expect(cloud.users[jem.id]!.roleId, isNull);
+    expect(cloud.users[jem.id]!.role, UserRole.team);
     container.dispose();
   });
 
   testWidgets('users: first passwords for everyone not signed in yet, '
       'filters, and a head needs a department', (tester) async {
     cloud.addUser('admin', 'admin-pass-1', role: UserRole.admin, name: 'Admin');
-    final joy = cloud.addUser('joy', 'unknown-1', name: 'Joy');
-    final ian = cloud.addUser('ian', 'unknown-2', name: 'Ian');
-    final tina = cloud.addUser('tina', 'unknown-3', name: 'Tina');
+    final jem = cloud.addUser('jem', 'unknown-1', name: 'Jem');
+    final ivo = cloud.addUser('ivo', 'unknown-2', name: 'Ivo');
+    final tori = cloud.addUser('tori', 'unknown-3', name: 'Tori');
     cloud.addUser('old', 'old-pass-1', name: 'Old Hand', active: false);
     final container = await pumpAccounts(
       tester,
@@ -3479,20 +3479,20 @@ void main() {
     expect(find.text('3 people haven’t signed in yet.'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('users-filter-waiting')));
     await tester.pump();
-    expect(find.byKey(const ValueKey('user-joy')), findsOneWidget);
+    expect(find.byKey(const ValueKey('user-jem')), findsOneWidget);
     expect(find.byKey(const ValueKey('user-admin')), findsNothing);
     expect(find.byKey(const ValueKey('user-old')), findsNothing);
     await tester.tap(find.byKey(const ValueKey('users-filter-off')));
     await tester.pump();
     expect(find.byKey(const ValueKey('user-old')), findsOneWidget);
-    expect(find.byKey(const ValueKey('user-joy')), findsNothing);
+    expect(find.byKey(const ValueKey('user-jem')), findsNothing);
     await tester.tap(find.byKey(const ValueKey('users-filter-all')));
     await tester.pump();
 
     // Passwords for two of them at once, shown together.
     await tester.tap(find.byKey(const ValueKey('users-setup')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(ValueKey('setup-${tina.id}')));
+    await tester.tap(find.byKey(ValueKey('setup-${tori.id}')));
     await tester.pump();
     expect(find.text('Make 2 passwords'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('setup-confirm')));
@@ -3500,25 +3500,25 @@ void main() {
     final shown = tester
         .widget<SelectableText>(find.byKey(const ValueKey('setup-credentials')))
         .data!;
-    for (final u in [joy, ian]) {
+    for (final u in [jem, ivo]) {
       final password = cloud.userPasswords[u.id]!;
       expect(password, isNot(startsWith('unknown')));
       expect(shown, contains('${u.fullName}: ${u.username} / $password'));
     }
-    expect(cloud.userPasswords[tina.id], 'unknown-3');
-    expect(shown, isNot(contains('Tina')));
+    expect(cloud.userPasswords[tori.id], 'unknown-3');
+    expect(shown, isNot(contains('Tori')));
     await tester.tap(find.byKey(const ValueKey('setup-done')));
     await tester.pumpAndSettle();
 
     // Tapping someone opens them; Head without a department is refused.
     await tester.tap(
       find.descendant(
-        of: find.byKey(const ValueKey('user-ian')),
-        matching: find.text('Ian'),
+        of: find.byKey(const ValueKey('user-ivo')),
+        matching: find.text('Ivo'),
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('Edit Ian'), findsOneWidget);
+    expect(find.text('Edit Ivo'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('user-access')));
     await tester.pumpAndSettle();
     await tester.tap(find.text(ReportAccess.head.label).last);
@@ -3526,7 +3526,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('user-save')));
     await tester.pumpAndSettle();
     expect(find.textContaining('Choose the department they head'), findsOne);
-    expect(cloud.users[ian.id]!.reportAccess, ReportAccess.employee);
+    expect(cloud.users[ivo.id]!.reportAccess, ReportAccess.employee);
     expect(tester.takeException(), isNull);
     container.dispose();
   });
@@ -8753,7 +8753,7 @@ void main() {
           row(32, 'Brian Otieno', [4, 0, 4, 4, 4, 0, 1, 0, 0]),
           row(
             33,
-            'Cynthia Kip',
+            'Cyrus Kip',
             [5, 1, 3, 2, 2, 1, 4, 0, 1],
             [
               {

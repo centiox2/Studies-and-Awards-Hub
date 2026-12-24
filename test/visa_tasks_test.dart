@@ -28,7 +28,7 @@ Map<String, Object?> _students() {
     'n': name,
     's': 'Ongoing',
     'd': dept,
-    'c': 'Tina',
+    'c': 'Tori',
     'u': 15,
     'f': 1,
   };
@@ -124,7 +124,7 @@ ReportsMeta _meta() {
     departments: m.departments,
     people: const [
       ReportPerson(id: 1, fullName: 'Amina Wanjiku', departmentId: 1),
-      ReportPerson(id: 7, fullName: 'Tina Achieng', departmentId: 1),
+      ReportPerson(id: 7, fullName: 'Tori Achieng', departmentId: 1),
     ],
   );
 }

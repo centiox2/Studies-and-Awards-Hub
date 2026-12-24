@@ -103,7 +103,7 @@ class _Cloud {
     request(
       8,
       userId: 3,
-      name: 'Beatrice Njeri',
+      name: 'Bernard Njeri',
       type: 'other',
       start: _monday.add(const Duration(days: 14)),
       end: _monday.add(const Duration(days: 14)),

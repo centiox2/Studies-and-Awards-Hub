@@ -27,7 +27,7 @@ void main() {
     String name, {
     String status = 'Ongoing',
     String? note,
-    String contact = 'Tina',
+    String contact = 'Tori',
     int? contactId = 7,
   }) => Student.fromJson({
     'id': id,
@@ -45,13 +45,13 @@ void main() {
       final old = ddmmyyyy(today.subtract(const Duration(days: 45)));
       final recent = ddmmyyyy(today.subtract(const Duration(days: 3)));
       expect(
-        needsFollowUp(student('a', 'A', note: '$old Tina - call'), today),
+        needsFollowUp(student('a', 'A', note: '$old Tori - call'), today),
         isTrue,
       );
       expect(needsFollowUp(student('b', 'B', note: 'no date'), today), isTrue);
       expect(needsFollowUp(student('c', 'C'), today), isTrue);
       expect(
-        needsFollowUp(student('d', 'D', note: '$recent Tina - paid'), today),
+        needsFollowUp(student('d', 'D', note: '$recent Tori - paid'), today),
         isFalse,
       );
     });
@@ -78,8 +78,8 @@ void main() {
   test('an account carries the Overview cards the admin gave it', () {
     final user = AppUser.fromJson({
       'id': 3,
-      'username': 'tina',
-      'full_name': 'Tina',
+      'username': 'tori',
+      'full_name': 'Tori',
       'role': 'employee',
       'cards': ['myDay'],
     });
@@ -88,8 +88,8 @@ void main() {
     expect(
       AppUser.fromJson({
         'id': 4,
-        'username': 'joy',
-        'full_name': 'Joy',
+        'username': 'jem',
+        'full_name': 'Jem',
         'role': 'employee',
       }).cards,
       isEmpty,
@@ -113,7 +113,7 @@ void main() {
           'id': 'r1',
           'n': 'Quiet Student',
           's': 'Ongoing',
-          'c': 'Tina',
+          'c': 'Tori',
           'u': 7,
           'f': 1,
         },
@@ -121,16 +121,16 @@ void main() {
           'id': 'r2',
           'n': 'Busy Student',
           's': 'On hold',
-          'c': 'Tina',
+          'c': 'Tori',
           'u': 7,
           'f': 1,
-          'x': {'Notes': '${ddmmyyyy(today)} Tina - called'},
+          'x': {'Notes': '${ddmmyyyy(today)} Tori - called'},
         },
         {
           'id': 'r3',
           'n': 'Granted Student',
           's': 'Visa granted',
-          'c': 'Joy',
+          'c': 'Jem',
           'u': 8,
         },
       ],

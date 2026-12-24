@@ -97,13 +97,13 @@ class Student {
   final String status;
   final String department;
 
-  /// The contact person's name in Airtable ("Tina" for "Visa (Tina)").
+  /// The contact person's name in Airtable ("Tori" for "Visa (Tori)").
   final String contactName;
 
   /// Their account, when matched.
   final int? contactId;
 
-  /// Their contact looks after them at the visa stage ("Visa (Tina)").
+  /// Their contact looks after them at the visa stage ("Visa (Tori)").
   final bool visa;
 
   /// Everything about them can be seen (theirs, or the person sees all).
@@ -122,7 +122,7 @@ class Student {
   /// (spaces and all), keyed by [nameColumn] etc.: for the data check.
   final Map<String, String> raw;
 
-  /// The contact as Airtable writes it ("Visa (Tina)"), for its colour.
+  /// The contact as Airtable writes it ("Visa (Tori)"), for its colour.
   String get poc => visa ? 'Visa ($contactName)' : contactName;
 
   String text(String column) => switch (fields[column]) {
@@ -153,7 +153,7 @@ class Student {
   final _days = <String, int?>{};
   static final _isoDay = RegExp(r'^\s*(\d{4})-(\d{2})-(\d{2})');
 
-  /// The newest notes entry ("25/11/2026 Yego - …").
+  /// The newest notes entry ("25/11/2026 Yuri - …").
   String get latestNote => text(notesColumn);
 
   /// "NO FURTHER TRACKING NEEDED": done with.
@@ -176,7 +176,7 @@ class Student {
   ].join(' ').toLowerCase();
 
   /// The date of the newest note: updates are written in the notes with
-  /// their date ("25/11/2026 Yego - visa lodged"), day/month/year at or
+  /// their date ("25/11/2026 Yuri - visa lodged"), day/month/year at or
   /// near a line's start (after a name, say), or 2026-11-25. Every line is
   /// checked online ([noteDay]), so an undated first line doesn't hide a
   /// dated one under it; the first line's own date counts too.

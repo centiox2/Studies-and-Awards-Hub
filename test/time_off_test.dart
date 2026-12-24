@@ -24,7 +24,7 @@ void main() {
   });
   tearDown(() => db.close());
 
-  int joyId() =>
+  int jemId() =>
       db.raw.select('SELECT id FROM staff WHERE name = ?;', [
             'Ellis',
           ]).first['id']!
@@ -41,33 +41,33 @@ void main() {
     final (weekId, days) = weekAndDayIds();
     counts.saveCount(
       dayId: days[0],
-      staffId: joyId(),
+      staffId: jemId(),
       newClients: 5,
       existingClients: 3,
     );
 
     var day = counts.getDayWithCounts(days[0]);
-    expect(day.isOff(joyId()), isFalse);
-    expect(day.workingRows.firstWhere((r) => r.staffId == joyId()).total, 8);
+    expect(day.isOff(jemId()), isFalse);
+    expect(day.workingRows.firstWhere((r) => r.staffId == jemId()).total, 8);
     expect(counts.weekTotals(weekId).total, 8);
 
-    timeOff.setDay(dayId: days[0], staffId: joyId(), off: true);
+    timeOff.setDay(dayId: days[0], staffId: jemId(), off: true);
 
     day = counts.getDayWithCounts(days[0]);
-    expect(day.isOff(joyId()), isTrue);
+    expect(day.isOff(jemId()), isTrue);
     // Excluded from working rows and every total…
-    expect(day.workingRows.any((r) => r.staffId == joyId()), isFalse);
+    expect(day.workingRows.any((r) => r.staffId == jemId()), isFalse);
     expect(counts.weekTotals(weekId).total, 0);
     // …but the numbers themselves are kept.
-    expect(day.countFor(joyId()).total, 8);
+    expect(day.countFor(jemId()).total, 8);
 
-    timeOff.setDay(dayId: days[0], staffId: joyId(), off: false);
+    timeOff.setDay(dayId: days[0], staffId: jemId(), off: false);
     expect(counts.weekTotals(weekId).total, 8);
   });
 
   test('staffWeekTotals and monthTotals exclude off days', () {
     final (weekId, days) = weekAndDayIds();
-    final id = joyId();
+    final id = jemId();
     counts.saveCount(
       dayId: days[0],
       staffId: id,
@@ -84,12 +84,12 @@ void main() {
     timeOff.setDay(dayId: days[0], staffId: id, off: true);
 
     final staffTotals = counts.staffWeekTotals(weekId);
-    final joyTotals = staffTotals.firstWhere(
+    final jemTotals = staffTotals.firstWhere(
       (t) => t.staffId == id,
       orElse: () => throw StateError('Ellis not found'),
     );
-    expect(joyTotals.newClients, 2);
-    expect(joyTotals.existingClients, 1);
+    expect(jemTotals.newClients, 2);
+    expect(jemTotals.existingClients, 1);
 
     // Both days fall in September 2026; day 1 is off.
     final month = counts.monthTotals(DateTime(2026, 9));
@@ -99,7 +99,7 @@ void main() {
 
   test('shared day total helper excludes staff marked off', () {
     final (_, days) = weekAndDayIds();
-    final id = joyId();
+    final id = jemId();
     counts.saveCount(
       dayId: days.first,
       staffId: id,
@@ -115,31 +115,31 @@ void main() {
 
   test('whole-week off marks every working day', () {
     final (weekId, days) = weekAndDayIds();
-    timeOff.setAllWeekDays(weekId: weekId, staffId: joyId(), off: true);
+    timeOff.setAllWeekDays(weekId: weekId, staffId: jemId(), off: true);
     for (final dayId in days) {
-      expect(counts.getDayWithCounts(dayId).isOff(joyId()), isTrue);
+      expect(counts.getDayWithCounts(dayId).isOff(jemId()), isTrue);
     }
     expect(timeOff.weekOffCount(weekId), days.length);
 
-    timeOff.setAllWeekDays(weekId: weekId, staffId: joyId(), off: false);
+    timeOff.setAllWeekDays(weekId: weekId, staffId: jemId(), off: false);
     expect(timeOff.weekOffCount(weekId), 0);
   });
 
   test('backup export/restore round-trips time off', () {
     final (_, days) = weekAndDayIds();
-    timeOff.setDay(dayId: days[2], staffId: joyId(), off: true);
+    timeOff.setDay(dayId: days[2], staffId: jemId(), off: true);
 
     final json = db.exportToJson();
     expect(json, contains('staff_day_off'));
 
     db.restoreFromJson(json);
-    expect(counts.getDayWithCounts(days[2]).isOff(joyId()), isTrue);
-    expect(counts.getDayWithCounts(days[3]).isOff(joyId()), isFalse);
+    expect(counts.getDayWithCounts(days[2]).isOff(jemId()), isTrue);
+    expect(counts.getDayWithCounts(days[3]).isOff(jemId()), isFalse);
   });
 
   test('deleting a week or a staff member removes the affected marks', () {
     final (weekId, days) = weekAndDayIds();
-    timeOff.setDay(dayId: days[0], staffId: joyId(), off: true);
+    timeOff.setDay(dayId: days[0], staffId: jemId(), off: true);
 
     weeks.deleteWeek(weekId);
     expect(
@@ -148,9 +148,9 @@ void main() {
     );
 
     final (weekId2, days2) = weekAndDayIds();
-    timeOff.setDay(dayId: days2[0], staffId: joyId(), off: true);
+    timeOff.setDay(dayId: days2[0], staffId: jemId(), off: true);
 
-    StaffRepository(db).delete(joyId());
+    StaffRepository(db).delete(jemId());
     expect(
       db.raw.select('SELECT COUNT(*) AS c FROM staff_day_off;').first['c'],
       0,

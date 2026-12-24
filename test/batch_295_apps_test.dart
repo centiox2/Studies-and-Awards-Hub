@@ -34,7 +34,7 @@ void main() {
       'COE ISSUED/DONE,Ellis,\n'
       'Dan Fees,ECU,Australia,,"${ago(40)}","${ago(30)}",,'
       'To pay school fees,,\n'
-      'Eve Quick,SCU,Australia,,"${ago(12)}","${ago(7)}",,'
+      'Eda Quick,SCU,Australia,,"${ago(12)}","${ago(7)}",,'
       'To pay school fees,Parker,\n'
       'Logan Draft,UOW,Australia,,,,,Statement building,Parker,\n';
 
@@ -184,7 +184,7 @@ void main() {
       'me': 7,
       'sees_all': true,
       'students': [
-        {'id': 'r1', 'n': 'Late Alice', 's': 'Ongoing', 'c': 'Tina', 'u': 7},
+        {'id': 'r1', 'n': 'Late Alice', 's': 'Ongoing', 'c': 'Tori', 'u': 7},
       ],
     });
     final container = ProviderContainer(

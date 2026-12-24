@@ -59,7 +59,7 @@ class StateColors {
   static Color toDo(ThemeData t) => Clarity.of(t).textMuted;
 }
 
-/// A word on a tinted, rounded tag ("Today", "With Evelyn", "3/6").
+/// A word on a tinted, rounded tag ("Today", "With Elodie", "3/6").
 class ToneTag extends StatelessWidget {
   const ToneTag(this.text, {super.key, this.tone = Tone.neutral, this.icon});
 

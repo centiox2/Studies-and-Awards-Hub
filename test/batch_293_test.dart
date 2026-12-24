@@ -144,7 +144,7 @@ void main() {
         staffId: staff.first.id,
         newClients: 2,
         existingClients: 0,
-        by: 'Tina',
+        by: 'Tori',
       );
       await pumpTracker(tester);
       expect(find.byKey(const ValueKey('tracker-today-column')), findsOne);
@@ -165,7 +165,7 @@ void main() {
         findsOneWidget,
       );
       final tip = find.byWidgetPredicate(
-        (w) => w is Tooltip && (w.message ?? '').startsWith('Entered by Tina'),
+        (w) => w is Tooltip && (w.message ?? '').startsWith('Entered by Tori'),
       );
       expect(tip, findsOneWidget);
     });
@@ -183,9 +183,9 @@ void main() {
       staffId: staff.id,
       newClients: 2,
       existingClients: 1,
-      by: 'Tina',
+      by: 'Tori',
     );
-    expect(saved.updatedBy, 'Tina');
+    expect(saved.updatedBy, 'Tori');
     // Not signed in on this device: unknown, not the last person's name.
     expect(
       repo

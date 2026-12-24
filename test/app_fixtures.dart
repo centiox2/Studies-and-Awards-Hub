@@ -95,7 +95,7 @@ List<Map<String, Object?>> sampleTeamTasks() {
     task(22, 'Brian Kamau', 'Collect transcripts for three students', due: -1),
     task(
       23,
-      'Joy Achieng',
+      'Jem Achieng',
       'Book IELTS dates for the March intake',
       due: 3,
       urgency: 'low',
@@ -119,7 +119,7 @@ List<Map<String, Object?>> sampleTeamTasks() {
     ),
     task(
       26,
-      'Joy Achieng',
+      'Jem Achieng',
       'Sent offer letters to the Nairobi group',
       status: 'done',
       review: 'submitted',
@@ -167,7 +167,7 @@ Future<Object?> sampleReportCalls(
         },
         {
           'id': 11,
-          'full_name': 'Joy Achieng',
+          'full_name': 'Jem Achieng',
           'department_name': 'Applications',
           'submitted_today': true,
           'entries': 1,
@@ -391,16 +391,16 @@ Map<String, Object?> sampleStudents({
           'Whatsapp': true,
         },
       ),
-      one('r3', 'Brian Otieno', 'Joy', 11, 'Visa granted', 'Visa'),
-      one('r4', 'Amina Hassan', 'Tina', 15, 'Refunded', 'Refund'),
-      one('r5', 'Kevin Mutai', 'Joy', 11, 'Ongoing', 'Documentation'),
+      one('r3', 'Brian Otieno', 'Jem', 11, 'Visa granted', 'Visa'),
+      one('r4', 'Amina Hassan', 'Tori', 15, 'Refunded', 'Refund'),
+      one('r5', 'Kevin Mutai', 'Jem', 11, 'Ongoing', 'Documentation'),
       if (messy) ...[
         // What the data check finds: a stray space, two spellings, a
         // student listed twice.
-        one('r6', 'Kevin  Mutai', 'Joy', 11, 'Ongoing ', 'Documentation'),
-        one('r7', 'Grace Wanjiru', 'Whitney', null, 'Ongoing', 'Visa'),
-        one('r8', 'Paul Kiprop', 'Witney', null, 'On hold', 'Visa'),
-        one('r9', 'Mercy Achieng', 'Whitney', null, 'Ongoing', 'Visa'),
+        one('r6', 'Kevin  Mutai', 'Jem', 11, 'Ongoing ', 'Documentation'),
+        one('r7', 'Grace Wanjiru', 'Wesley', null, 'Ongoing', 'Visa'),
+        one('r8', 'Paul Kiprop', 'Wesly', null, 'On hold', 'Visa'),
+        one('r9', 'Mercy Achieng', 'Wesley', null, 'Ongoing', 'Visa'),
       ],
     ],
   };
@@ -423,11 +423,11 @@ Map<String, Object?> sampleReportDays(Map<String, Object?>? p) {
   final to = DateTime.parse('${p?['p_to']}');
   const people = [
     (10, 'Grace Otieno', 1, 'Applications'),
-    (11, 'Joy Achieng', 1, 'Applications'),
+    (11, 'Jem Achieng', 1, 'Applications'),
     (12, 'Brian Kamau', 1, 'Applications'),
-    (13, 'Rhab Mwangi', 2, 'Admissions'),
-    (14, 'Cynthia Njeri', 2, 'Admissions'),
-    (15, 'Evelyn Wambui', 2, 'Admissions'),
+    (13, 'Rolf Mwangi', 2, 'Admissions'),
+    (14, 'Cyrus Njeri', 2, 'Admissions'),
+    (15, 'Elodie Wambui', 2, 'Admissions'),
     (16, 'Peter Ochieng', 3, 'Visas'),
     (17, 'Mary Wanjiku', 3, 'Visas'),
     (18, 'Samuel Kiptoo', 3, 'Visas'),

@@ -21,7 +21,7 @@ exception when others then
 end $$;
 
 -- The newest date at the start of any line of the notes: "04/12/2026 -",
--- "Yego 06/11/2026", "7/8/26-", "06.03.2026", "2026-11-25". Dates later
+-- "Yuri 06/11/2026", "7/8/26-", "06.03.2026", "2026-11-25". Dates later
 -- in a line ("lodged on 13/11/2026") are what was said, not when, and a
 -- date after [p_latest] is a typo.
 create or replace function private.student_note_day(p_notes text, p_latest date)

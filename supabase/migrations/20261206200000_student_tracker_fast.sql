@@ -123,7 +123,7 @@ begin
 end $$;
 
 -- The newest entry of a notes field (the team writes the newest first,
--- "25/11/2026 Yego - …"): its first line, at most 240 characters.
+-- "25/11/2026 Yuri - …"): its first line, at most 240 characters.
 create or replace function private.student_latest_note(p_value jsonb)
 returns text language sql immutable set search_path = '' as $$
   select left(btrim(l), 240)
@@ -152,8 +152,8 @@ returns text language sql stable security definer set search_path = '' as $$
 $$;
 
 -- Student tracker for the signed-in person. Rows:
---   id; n name; s status; d department; c contact name ("Tina" for
---   "Visa (Tina)"); u their account; v 1 at the visa stage; f 1 when
+--   id; n name; s status; d department; c contact name ("Tori" for
+--   "Visa (Tori)"); u their account; v 1 at the visa stage; f 1 when
 --   everything about them may be seen; x the other columns this person
 --   may see (notes cut to the latest entry).
 create or replace function public.students_read(

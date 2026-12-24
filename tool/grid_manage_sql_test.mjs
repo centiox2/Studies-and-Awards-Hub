@@ -18,7 +18,7 @@ create function private.token_user(p_token text) returns bigint language sql as
   $$ select substr(p_token, 2)::bigint $$;
 create function private.audit_row() returns trigger language plpgsql as $$ begin return null; end $$;
 insert into private.app_users(id, full_name, role) values
-  (1, 'Ada', 'admin'), (2, 'Eve', 'team'), (3, 'Max', 'admin_team');
+  (1, 'Ada', 'admin'), (2, 'Eda', 'team'), (3, 'Max', 'admin_team');
 insert into private.app_users(id, username, role, active) values (4, 'zed', 'team', true), (5, 'off', 'team', false);
 insert into private.account_roles values (1, 'Visa desk');
 insert into public.departments values (1, 'Admissions', true), (2, 'Closed', false), (3, 'Old', false);
@@ -98,7 +98,7 @@ assert.equal((await call("grid_read", "t2", t)).rows[0].cells[note], "Call");
 // ---- Access
 const access = await call("grid_access_read", "t1", t);
 assert.deepEqual(access.rules, [{ user: 2, level: 2 }, { user: 3, level: 3 }, { department: 2, level: 1 }]);
-assert.deepEqual(access.people.map((p) => p.name), ["Eve", "Max", "zed"], "not admins, nor closed accounts");
+assert.deepEqual(access.people.map((p) => p.name), ["Eda", "Max", "zed"], "not admins, nor closed accounts");
 assert.deepEqual(access.roles, [{ id: 1, name: "Visa desk" }]);
 assert.deepEqual(access.departments.map((d) => d.name), ["Admissions", "Closed"], "a closed one only while it has the table");
 for (const w of ["t2", "t3"]) await fails(call("grid_access_read", w, t), "not_allowed");

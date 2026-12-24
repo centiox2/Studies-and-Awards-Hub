@@ -194,8 +194,8 @@ void main() {
     });
     const user = AppUser(
       id: 9,
-      username: 'tina',
-      fullName: 'Tina Wanjiku',
+      username: 'tori',
+      fullName: 'Tori Wanjiku',
       role: UserRole.adminTeam,
     );
     await pump(

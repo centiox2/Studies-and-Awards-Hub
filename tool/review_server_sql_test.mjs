@@ -61,7 +61,7 @@ insert into private.app_users(username, full_name, hash, active) values
  ('kevin', 'Kevin Otieno', extensions.crypt('password1', extensions.gen_salt('bf', 4)), false),
  ('kelvin', 'Kelvin Mwangi', extensions.crypt('password1', extensions.gen_salt('bf', 4)), true),
  ('boss', 'Boss Person', extensions.crypt('password1', extensions.gen_salt('bf', 4)), true),
- ('winnie', 'Winnie Achieng', extensions.crypt('password1', extensions.gen_salt('bf', 4)), true);
+ ('willma', 'Willma Achieng', extensions.crypt('password1', extensions.gen_salt('bf', 4)), true);
 `);
 // Created before the stand-in: the real one is in an earlier migration.
 await db.exec(
@@ -124,7 +124,7 @@ for (const ok of ["Passport.pdf", "notes.txt", "noext", "", "exe"]) {
 // no exact name still finds the one person.
 const id = (name) => scalar("select id from private.app_users where username = $1", [name]);
 assert.equal(await scalar("select private.student_contact_user('Kevin')"), null);
-assert.equal(await scalar("select private.student_contact_user('Winne')"), await id("winnie"));
+assert.equal(await scalar("select private.student_contact_user('Wilma')"), await id("willma"));
 assert.equal(await scalar("select private.student_contact_user('Mary')"), await id("mary"));
 
 // Visa folders: both people on the task must see the folder's client.
@@ -132,7 +132,7 @@ const mary = await id("mary");
 const boss = await id("boss");
 await db.exec(`
   insert into private.sees_all values (${boss});
-  insert into private.students values ('recMARY', 'Mary'), ('recOTHER', 'Winnie');
+  insert into private.students values ('recMARY', 'Mary'), ('recOTHER', 'Willma');
   insert into private.drive_folders values ('recMARY', 'folderMARY'), ('recOTHER', 'folderOTHER');
   insert into public.activity_reports values (1, ${mary}, ${boss}), (2, ${mary}, null), (3, ${boss}, ${boss});
 `);

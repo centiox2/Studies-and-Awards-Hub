@@ -326,7 +326,7 @@ Map<String, Object?> _students() {
     'n': name,
     's': 'Ongoing',
     'd': dept,
-    'c': 'Tina',
+    'c': 'Tori',
     'u': 15,
     'f': 1,
   };

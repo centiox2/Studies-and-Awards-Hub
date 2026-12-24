@@ -116,11 +116,11 @@ void main() {
       'me': 7,
       'sees_all': true,
       'students': [
-        {'id': 'r1', 'n': 'Amina One', 's': 'Ongoing', 'c': 'Tina', 'u': 7},
-        {'id': 'r2', 'n': 'Brian Two', 's': 'On hold', 'c': 'Tina', 'u': 7},
-        {'id': 'r3', 'n': 'Carol Three', 's': 'Visa granted', 'c': 'Joy'},
-        {'id': 'r4', 'n': 'Dan Four', 's': 'Withdrawn', 'c': 'Joy'},
-        {'id': 'r5', 'n': 'Eve Five', 's': 'Ongoing', 'c': ''},
+        {'id': 'r1', 'n': 'Amina One', 's': 'Ongoing', 'c': 'Tori', 'u': 7},
+        {'id': 'r2', 'n': 'Brian Two', 's': 'On hold', 'c': 'Tori', 'u': 7},
+        {'id': 'r3', 'n': 'Carol Three', 's': 'Visa granted', 'c': 'Jem'},
+        {'id': 'r4', 'n': 'Dan Four', 's': 'Withdrawn', 'c': 'Jem'},
+        {'id': 'r5', 'n': 'Eda Five', 's': 'Ongoing', 'c': ''},
       ],
     });
 
@@ -160,16 +160,16 @@ void main() {
       expect(find.textContaining('nothing earlier is shown'), findsOneWidget);
 
       // Per contact person, by stage.
-      final tina = find.byKey(const ValueKey('students-person-Tina'));
-      expect(tina, findsOneWidget);
+      final tori = find.byKey(const ValueKey('students-person-Tori'));
+      expect(tori, findsOneWidget);
       // Her total (1 in progress + 1 on hold), and both with no note in
       // 30 days (the fixture has no note dates).
       expect(
-        find.descendant(of: tina, matching: find.text('2')),
+        find.descendant(of: tori, matching: find.text('2')),
         findsNWidgets(2),
       );
       expect(
-        find.descendant(of: tina, matching: find.text('1')),
+        find.descendant(of: tori, matching: find.text('1')),
         findsNWidgets(2),
       );
       expect(

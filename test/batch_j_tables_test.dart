@@ -36,10 +36,10 @@ class _Me extends CurrentUserNotifier {
   void become(AppUser u) => state = u;
 }
 
-AppUser _tina({Set<String> blocked = const {}}) => AppUser(
+AppUser _tori({Set<String> blocked = const {}}) => AppUser(
   id: 15,
-  username: 'tina',
-  fullName: 'Tina Wambui',
+  username: 'tori',
+  fullName: 'Tori Wambui',
   role: UserRole.team,
   blocked: blocked,
 );
@@ -70,7 +70,7 @@ class _FavCloud {
   }
 }
 
-/// What students_read sends Tina: her two in full, Joy's one by name.
+/// What students_read sends Tori: her two in full, Jem's one by name.
 Map<String, Object?> _read() => {
   'version': 'v1',
   'columns': [
@@ -101,11 +101,11 @@ Map<String, Object?> _read() => {
       'n': 'Doreen Kiptoo',
       's': 'Ongoing',
       'd': 'Visa',
-      'c': 'Tina',
+      'c': 'Tori',
       'u': 15,
       'f': 1,
       'x': {
-        'Notes': 'Tina-01/12/2026-started IELTS\nclasses.',
+        'Notes': 'Tori-01/12/2026-started IELTS\nclasses.',
         'Whatsapp': true,
         'Visa lodge date': '2026-11-03',
       },
@@ -115,7 +115,7 @@ Map<String, Object?> _read() => {
       'n': 'Ivy Bungei',
       's': 'Ongoing',
       'd': 'Visa',
-      'c': 'Tina',
+      'c': 'Tori',
       'u': 15,
       'f': 1,
       'x': {'Notes': 'Visa granted.'},
@@ -125,7 +125,7 @@ Map<String, Object?> _read() => {
       'n': 'Brian Otieno',
       's': 'On hold',
       'd': 'Refund',
-      'c': 'Joy',
+      'c': 'Jem',
       'u': 11,
     },
   ],
@@ -214,25 +214,25 @@ void main() {
         return c;
       }
 
-      final tina = as(_tina());
-      tina
+      final tori = as(_tori());
+      tori
           .read(columnLayoutProvider('students').notifier)
           .set(const ColumnLayout(order: ['Status'], hidden: {'Department'}));
       // Opened again (another day): as she left it.
-      final again = as(_tina());
+      final again = as(_tori());
       expect(again.read(columnLayoutProvider('students')).hidden, {
         'Department',
       });
       // Someone else on the same computer, and the other table: their own.
-      final joy = as(
+      final jem = as(
         const AppUser(
           id: 11,
-          username: 'joy',
-          fullName: 'Joy',
+          username: 'jem',
+          fullName: 'Jem',
           role: UserRole.team,
         ),
       );
-      expect(joy.read(columnLayoutProvider('students')).isStandard, isTrue);
+      expect(jem.read(columnLayoutProvider('students')).isStandard, isTrue);
       expect(
         again.read(columnLayoutProvider('applications')).isStandard,
         isTrue,
@@ -240,7 +240,7 @@ void main() {
       // Reset: the table's own again, and nothing kept.
       again.read(columnLayoutProvider('students').notifier).reset();
       expect(
-        as(_tina()).read(columnLayoutProvider('students')).isStandard,
+        as(_tori()).read(columnLayoutProvider('students')).isStandard,
         isTrue,
       );
     });
@@ -293,8 +293,8 @@ void main() {
         'Doreen Kiptoo',
         'Ongoing',
         'Visa',
-        'Tina',
-        'Tina-01/12/2026-started IELTS\nclasses.',
+        'Tori',
+        'Tori-01/12/2026-started IELTS\nclasses.',
         'Yes',
         '2026-11-03',
       ]);
@@ -309,7 +309,7 @@ void main() {
         ),
       );
       expect(arranged.headers, ['Student name', 'Visa lodge date', 'Status']);
-      // Joy's student: only what Tina may see of them.
+      // Jem's student: only what Tori may see of them.
       expect(arranged.rows.last, ['Brian Otieno', '', 'On hold']);
     });
 
@@ -379,7 +379,7 @@ void main() {
       final c = ProviderContainer(
         overrides: [
           databaseProvider.overrideWithValue(db),
-          currentUserProvider.overrideWith(() => _Me(_tina())),
+          currentUserProvider.overrideWith(() => _Me(_tori())),
           favouritesAvailableProvider.overrideWithValue(true),
           favouritesServiceProvider.overrideWithValue(
             FavouritesService(cloud.call),
@@ -439,8 +439,8 @@ void main() {
         (c.read(currentUserProvider.notifier) as _Me).become(
           const AppUser(
             id: 16,
-            username: 'joy',
-            fullName: 'Joy Achieng',
+            username: 'jem',
+            fullName: 'Jem Achieng',
             role: UserRole.team,
           ),
         );
@@ -471,7 +471,7 @@ void main() {
         final c = ProviderContainer(
           overrides: [
             databaseProvider.overrideWithValue(db),
-            currentUserProvider.overrideWith(() => _Me(_tina())),
+            currentUserProvider.overrideWith(() => _Me(_tori())),
             favouritesAvailableProvider.overrideWithValue(true),
             favouritesServiceProvider.overrideWithValue(
               FavouritesService(
@@ -559,7 +559,7 @@ void main() {
     final container = ProviderContainer(
       overrides: [
         databaseProvider.overrideWithValue(db),
-        currentUserProvider.overrideWith(() => _Me(_tina(blocked: blocked))),
+        currentUserProvider.overrideWith(() => _Me(_tori(blocked: blocked))),
         studentsProvider.overrideWithValue(service),
         favouritesAvailableProvider.overrideWithValue(true),
         favouritesServiceProvider.overrideWithValue(
@@ -584,7 +584,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    // Everyone's: Joy's student too.
+    // Everyone's: Jem's student too.
     await tester.tap(find.text('All students').first);
     await tester.pumpAndSettle();
     return container;
@@ -690,8 +690,8 @@ void main() {
       'Student name\tStatus\tDepartment\tContact person\tLatest note\t'
       'Whatsapp\tVisa lodge date\n'
       'Doreen Kiptoo\tOngoing\tVisa\tTina\t'
-      '"Tina-01/12/2026-started IELTS\nclasses."\tYes\t2026-11-03\n'
-      'Brian Otieno\tOn hold\tRefund\tJoy\t\t\t',
+      '"Tori-01/12/2026-started IELTS\nclasses."\tYes\t2026-11-03\n'
+      'Brian Otieno\tOn hold\tRefund\tJem\t\t\t',
     );
     expect(find.text('Copied 2 rows'), findsOneWidget);
 
@@ -876,7 +876,7 @@ void main() {
     final container = ProviderContainer(
       overrides: [
         databaseProvider.overrideWithValue(db),
-        currentUserProvider.overrideWith(() => _Me(_tina())),
+        currentUserProvider.overrideWith(() => _Me(_tori())),
         favouritesAvailableProvider.overrideWithValue(true),
         favouritesServiceProvider.overrideWithValue(
           FavouritesService(favCloud.call),

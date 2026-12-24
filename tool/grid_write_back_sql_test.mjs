@@ -74,7 +74,7 @@ end $$;
 create function private.airtable_get(p_path text) returns jsonb language sql as
   $$ select private.air_answer('GET', p_path, null) $$;
 insert into private.app_users(id, full_name, role) values
-  (1, 'Ada', 'admin'), (2, 'Eve', 'team'), (3, 'Tom', 'team'), (4, 'Dee', 'director');
+  (1, 'Ada', 'admin'), (2, 'Eda', 'team'), (3, 'Tom', 'team'), (4, 'Dee', 'director');
 `);
 const sql = (name) => readFileSync(`supabase/migrations/${name}.sql`, "utf8");
 for (const m of ["20270108090000_grid_tables", "20270108100000_grid_import", "20270109090000_grid_practice",
@@ -212,8 +212,8 @@ await fails(call("grid_add", "t3", a, rec(90), {}), "not_allowed");
 await fails(put("t2", 2, "fSecret", "1"), "unknown_column");
 await fails(put("t2", 2, "fSchool", [rec(11)]), "link_not_allowed");
 assert.deepEqual(await said(), []); // None of these asked Airtable.
-const eve = await put("t2", 2, "fName", "Eve's", "Again");
-assert.equal(eve.row.cells[F.fSecret], undefined);
+const eda = await put("t2", 2, "fName", "Eda's", "Again");
+assert.equal(eda.row.cells[F.fSecret], undefined);
 // Nothing is deleted, and columns and options are changed in Airtable.
 await said();
 await fails(call("grid_delete", "t1", a, rec(2)), "table_read_only");
@@ -280,7 +280,7 @@ assert.match(added.rec, /^recAIRTABLE/);
 assert.deepEqual(added.cells, { [F.fName]: "New one", [F.fStatus]: "selNew" });
 assert.deepEqual((await said()).map((x) => [x.method, x.body.fields]), [["POST", { fName: "New one", fStatus: "New" }]]);
 const own = await call("grid_record_history", "t2", a, added.rec);
-assert.deepEqual(own.map((h) => [h.action, h.who]), [["added", "Eve"]]);
+assert.deepEqual(own.map((h) => [h.action, h.who]), [["added", "Eda"]]);
 assert.equal((await call("grid_add", "t1", a, rec(92), {})).rec.length, 17); // An empty one too.
 await fails(call("grid_add", "t1", a, rec(93), { [F.fAi]: "x" }), "airtable_only");
 
@@ -346,7 +346,7 @@ await db.exec("delete from private.trouble");
 // ---- A copy that was being read when a record was sent doesn't undo it
 await db.exec("begin");
 await db.query("insert into private.grid_staged(table_id, rec, raw, position) select $1, id, fields, n from private.air where tbl = 'tblA'", [a]);
-await call("grid_save", "t1", a, rec(2), { [F.fName]: { from: "Eve's", to: "Sent" } });
+await call("grid_save", "t1", a, rec(2), { [F.fName]: { from: "Eda's", to: "Sent" } });
 const late = await call("grid_add", "t1", a, rec(94), { [F.fName]: "Late" });
 const out = await scalar("select private.grid_apply_staged($1)", [a]);
 await db.exec("commit");

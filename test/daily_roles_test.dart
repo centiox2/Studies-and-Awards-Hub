@@ -177,7 +177,7 @@ void main() {
       'people': [
         {
           'id': 2,
-          'name': 'Rhab',
+          'name': 'Rolf',
           'department_id': 7,
           'department_name': 'Admissions',
           'days': [
@@ -196,7 +196,7 @@ void main() {
         },
         {
           'id': 3,
-          'name': 'Cynthia',
+          'name': 'Cyrus',
           'days': [
             {'day': '2026-12-07', 'state': 'missed'},
             {'day': '2026-12-08', 'state': 'off'},

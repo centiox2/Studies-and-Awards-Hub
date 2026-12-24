@@ -36,7 +36,7 @@ begin
   return coalesce((select jsonb_build_object('status', status, 'body', body)
                      from private.fake where path = p_path), '{"status": 404}');
 end $$;
-insert into private.app_users(id, full_name, role) values (1, 'Ada', 'admin'), (2, 'Eve', 'team');
+insert into private.app_users(id, full_name, role) values (1, 'Ada', 'admin'), (2, 'Eda', 'team');
 `);
 await db.exec(readFileSync("supabase/migrations/20270108090000_grid_tables.sql", "utf8"));
 const migration = readFileSync("supabase/migrations/20270108100000_grid_import.sql", "utf8");

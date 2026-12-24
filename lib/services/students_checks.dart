@@ -147,7 +147,7 @@ bool looksAlike(String a, String b) {
 
 /// Likely mistakes in the tracker, for an admin to fix in Airtable:
 /// values with stray spaces, two spellings of one status, department or
-/// contact ("Whitney" and "Witney"), students listed twice, and contact
+/// contact ("Wesley" and "Wesly"), students listed twice, and contact
 /// people no account goes by (the online database matched no account to
 /// them, by name or by hand in Who sees what).
 List<StudentIssue> studentDataIssues(

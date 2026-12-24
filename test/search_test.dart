@@ -118,8 +118,8 @@ void main() {
             'me': 7,
             'sees_all': true,
             'students': [
-              {'id': 'r1', 'n': 'Wanjiru Kamau', 's': 'Ongoing', 'c': 'Tina'},
-              {'id': 'r2', 'n': 'Peter Otieno', 's': 'On hold', 'c': 'Tina'},
+              {'id': 'r1', 'n': 'Wanjiru Kamau', 's': 'Ongoing', 'c': 'Tori'},
+              {'id': 'r2', 'n': 'Peter Otieno', 's': 'On hold', 'c': 'Tori'},
             ],
           }),
         );

@@ -719,7 +719,7 @@ const double _totalWidth = 72;
 const double _footerHeight = 54;
 
 /// The accent's soft tint behind today's column (Clarity).
-/// "Entered by Tina · Mon 16 Nov, 14:03" for a cell's hover ('' when
+/// "Entered by Tori · Mon 16 Nov, 14:03" for a cell's hover ('' when
 /// nothing was entered).
 String countEditedLabel(ClientCount count) {
   if (count.id == 0) return '';

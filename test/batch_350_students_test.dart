@@ -58,8 +58,8 @@ const _columns = [
     'type': 'singleSelect',
     'choices': [
       {'name': 'Admin', 'color': 'blueLight2'},
-      {'name': 'Joy', 'color': 'greenLight2'},
-      {'name': 'Visa (Tina)', 'color': 'purpleLight2'},
+      {'name': 'Jem', 'color': 'greenLight2'},
+      {'name': 'Visa (Tori)', 'color': 'purpleLight2'},
     ],
   },
   {'name': 'Assigned department', 'type': 'singleSelect'},
@@ -104,9 +104,9 @@ Map<String, Object?> _read({
         _one(
           'recCCC333',
           'Kevin Mutai',
-          contact: 'Joy',
+          contact: 'Jem',
           contactId: 11,
-          note: '${_day(2)} Joy - called.',
+          note: '${_day(2)} Jem - called.',
         ),
       ],
 };
@@ -394,7 +394,7 @@ void main() {
       expect(find.text('2 chosen'), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('bulk-contact')));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('choice-Joy')));
+      await tester.tap(find.byKey(const ValueKey('choice-Jem')));
       await tester.pumpAndSettle();
       expect(
         find.byKey(const ValueKey('students-reassign-confirm')),
@@ -403,7 +403,7 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('students-reassign-go')));
       await tester.pumpAndSettle();
       final sent = calls.last('students_reassign')!;
-      expect(sent['p_contact'], 'Joy');
+      expect(sent['p_contact'], 'Jem');
       expect((sent['p_ids'] as List).toSet(), {'recAAA111', 'recBBB222'});
       expect(find.byKey(const ValueKey('students-bulk')), findsNothing);
     });
@@ -701,10 +701,10 @@ void main() {
               _one(
                 'recCCC333',
                 'Kevin Mutai',
-                contact: 'Joy',
+                contact: 'Jem',
                 contactId: 11,
                 status: 'Awaiting COE',
-                note: '${_day(2)} Joy - called.',
+                note: '${_day(2)} Jem - called.',
                 more: {
                   'Application date': _iso(
                     _today.subtract(const Duration(days: 100)),
@@ -714,10 +714,10 @@ void main() {
               _one(
                 'recDDD444',
                 'Grace Wanjiku',
-                contact: 'Visa (Tina)',
+                contact: 'Visa (Tori)',
                 contactId: 12,
                 status: 'Visa granted',
-                note: '${_day(9)} Tina - granted.',
+                note: '${_day(9)} Tori - granted.',
                 more: {
                   'Application date': _iso(
                     _today.subtract(const Duration(days: 150)),

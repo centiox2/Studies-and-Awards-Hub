@@ -1813,8 +1813,8 @@ class _CredentialsList extends StatelessWidget {
 }
 
 /// Accounts not yet linked to a Weekly tracker name, paired with the one
-/// active tracker name that has the same first name ("Tina Wanjiku" and
-/// "Tina"). A first name shared by two accounts or two names is left out:
+/// active tracker name that has the same first name ("Tori Wanjiku" and
+/// "Tori"). A first name shared by two accounts or two names is left out:
 /// the admin links those by hand.
 List<(AppUser, Staff)> staffLinkSuggestions(
   List<AppUser> users,

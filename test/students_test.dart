@@ -11,10 +11,10 @@ import 'test_helpers.dart';
 /// The whole notes, as students_notes sends them.
 const _notes = {
   'r1':
-      'Tina-01/12/2026-started IELTS classes.\n'
-      'Tina-20/11/2026-paid the agency fee.',
+      'Tori-01/12/2026-started IELTS classes.\n'
+      'Tori-20/11/2026-paid the agency fee.',
   'r2': 'Visa granted.',
-  'r3': 'Joy’s private note.',
+  'r3': 'Jem’s private note.',
 };
 
 /// What students_read sends [me] (short rows: n name, s status, d
@@ -88,10 +88,10 @@ Map<String, Object?> _read({
       ?student(
         'r1',
         'Doreen Kiptoo',
-        'Tina',
+        'Tori',
         15,
         more: {
-          'Notes': 'Tina-01/12/2026-started IELTS classes.',
+          'Notes': 'Tori-01/12/2026-started IELTS classes.',
           'Whatsapp': true,
           'Application date': '2026-08-18',
           'Visa lodge date': '2026-11-03',
@@ -101,7 +101,7 @@ Map<String, Object?> _read({
       ?student(
         'r2',
         'Ivy Bungei',
-        'Tina',
+        'Tori',
         15,
         visa: true,
         status: 'Visa granted',
@@ -110,11 +110,11 @@ Map<String, Object?> _read({
       ?student(
         'r3',
         'Brian Otieno',
-        'Joy',
+        'Jem',
         11,
         status: 'On hold',
         department: 'Refund',
-        more: {'Notes': 'Joy’s private note.'},
+        more: {'Notes': 'Jem’s private note.'},
       ),
       ?student(
         'r4',
@@ -157,29 +157,29 @@ void main() {
           'people': [
             {
               'id': 7,
-              'name': 'Joyner',
+              'name': 'Jensen',
               'role': 'director',
               'access': 'manager',
               'sees_all': false,
             },
             {
               'id': 10,
-              'name': 'Karen',
+              'name': 'Kira',
               'role': 'team',
               'access': 'employee',
               'sees_all': false,
             },
             {
               'id': 15,
-              'name': 'Tina',
+              'name': 'Tori',
               'role': 'team',
               'access': 'employee',
               'sees_all': false,
             },
           ],
           'contacts': [
-            {'name': 'Tina', 'students': 2, 'user_id': 15, 'by_hand': false},
-            {'name': 'Joy', 'students': 1, 'user_id': 11, 'by_hand': false},
+            {'name': 'Tori', 'students': 2, 'user_id': 15, 'by_hand': false},
+            {'name': 'Jem', 'students': 1, 'user_id': 11, 'by_hand': false},
             {
               'name': 'Director',
               'students': 1,
@@ -235,7 +235,7 @@ void main() {
     newContainer();
     await pump(tester);
 
-    // Opens on My students: Tina's two, including the visa-stage one.
+    // Opens on My students: Tori's two, including the visa-stage one.
     expect(find.text('My students'), findsWidgets);
     expect(find.byKey(const ValueKey('student-r1')), findsOneWidget);
     expect(find.byKey(const ValueKey('student-r2')), findsOneWidget);
@@ -244,7 +244,7 @@ void main() {
     expect(find.text('Visa stage'), findsOneWidget);
     // The furthest step reached and the newest note show in the list.
     expect(find.textContaining('Visa lodge date 3 Nov'), findsOneWidget);
-    expect(find.text('Tina-01/12/2026-started IELTS classes.'), findsOneWidget);
+    expect(find.text('Tori-01/12/2026-started IELTS classes.'), findsOneWidget);
     // The four counts: one in progress, one with a visa.
     final inProgress = find.byKey(const ValueKey('students-stage-active'));
     expect(
@@ -275,7 +275,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('student-r3')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('student-limited')), findsOneWidget);
-    expect(find.text('Joy’s private note.'), findsNothing);
+    expect(find.text('Jem’s private note.'), findsNothing);
     // Their notes aren't asked for.
     expect(calls.where((c) => c.$1 == 'students_notes').length, 1);
     await tester.tap(find.text('Close'));
@@ -375,7 +375,7 @@ void main() {
     await tester.ensureVisible(find.byKey(const ValueKey('contact-Director')));
     await tester.tap(find.byKey(const ValueKey('contact-Director')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Joyner').last);
+    await tester.tap(find.text('Jensen').last);
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.byKey(const ValueKey('students-sync')));
     await tester.tap(find.byKey(const ValueKey('students-sync')));
@@ -423,7 +423,7 @@ void main() {
     final s = Student.fromJson({
       'id': 'r',
       'n': 'A',
-      'x': {'Notes': '25/11/2026 Yego - followed up'},
+      'x': {'Notes': '25/11/2026 Yuri - followed up'},
     });
     expect(s.noteDate, DateTime(2026, 11, 25));
   });

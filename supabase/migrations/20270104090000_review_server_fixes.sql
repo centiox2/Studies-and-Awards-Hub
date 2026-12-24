@@ -188,7 +188,7 @@ revoke all on function private.risky_file_name(text) from public, anon, authenti
 
 -- A client's contact ------------------------------------------------------
 -- Matched by hand first; then the one active account whose first name is
--- the same; then the one that is one letter away ("Winnie" / "Winne"), for
+-- the same; then the one that is one letter away ("Willma" / "Wilma"), for
 -- names of four letters or more, and only when no account at all (a
 -- switched-off one included) has exactly that first name.
 create or replace function private.student_contact_user(p_name text)

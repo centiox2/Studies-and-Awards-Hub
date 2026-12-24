@@ -94,7 +94,7 @@ end $$;
 create function private.airtable_get(p_path text) returns jsonb language sql as
   $$ select private.air_answer('GET', p_path, null) $$;
 insert into private.app_users(id, full_name, role) values
-  (1, 'Ada', 'admin'), (2, 'Eve', 'team'), (3, 'Tom', 'team'), (4, 'Dee', 'director');
+  (1, 'Ada', 'admin'), (2, 'Eda', 'team'), (3, 'Tom', 'team'), (4, 'Dee', 'director');
 `);
 const sql = (name) => readFileSync(`supabase/migrations/${name}.sql`, "utf8");
 for (const m of ["20270108090000_grid_tables", "20270108100000_grid_import", "20270109090000_grid_practice",

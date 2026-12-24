@@ -18,7 +18,7 @@ create function private.token_user(p_token text) returns bigint language sql as
   $$ select substr(p_token, 2)::bigint $$;
 create function private.audit_row() returns trigger language plpgsql as $$ begin return null; end $$;
 insert into private.app_users(id, full_name, role) values
-  (1, 'Ada', 'admin'), (2, 'Eve', 'team'), (3, 'Max', 'admin_team');
+  (1, 'Ada', 'admin'), (2, 'Eda', 'team'), (3, 'Max', 'admin_team');
 `);
 await db.exec(readFileSync("supabase/migrations/20270108090000_grid_tables.sql", "utf8"));
 const migration = readFileSync("supabase/migrations/20270109090000_grid_practice.sql", "utf8");

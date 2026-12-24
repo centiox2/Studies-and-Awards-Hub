@@ -42,7 +42,7 @@ create table if not exists private.students (
   read_at timestamptz not null default now()
 );
 
--- A contact name matched by hand ("Winnie" is the account Winne), when the
+-- A contact name matched by hand ("Willma" is the account Wilma), when the
 -- automatic match is wrong or missing. user_id null: nobody.
 create table if not exists private.student_contacts (
   name text primary key,
@@ -63,7 +63,7 @@ returns text language sql immutable set search_path = '' as $$
   end;
 $$;
 
--- "Visa (Tina)" -> ('Tina', true); "Joy" -> ('Joy', false).
+-- "Visa (Tori)" -> ('Tori', true); "Jem" -> ('Jem', false).
 create or replace function private.student_contact_name(p_poc text)
 returns table (name text, visa boolean)
 language sql immutable set search_path = '' as $$
@@ -75,7 +75,7 @@ $$;
 
 -- The account a contact name means: matched by hand first; then the one
 -- active account whose first name is the same; then the one that is one
--- letter away ("Winnie" / "Winne"), for names of four letters or more.
+-- letter away ("Willma" / "Wilma"), for names of four letters or more.
 create or replace function private.student_contact_user(p_name text)
 returns bigint language plpgsql stable security definer set search_path = '' as $$
 declare
@@ -294,7 +294,7 @@ begin
         'by_hand', exists (select 1 from private.student_contacts c
                             where lower(c.name) = lower(x.name)))
         order by x.n desc)
-      -- "Whitney" and "whitney" are one name.
+      -- "Wesley" and "wesley" are one name.
       from (select min(r.contact_name) as name, count(*) n from rows r
              where r.contact_name <> '' group by lower(r.contact_name)) x), '[]') end
   ) into result;

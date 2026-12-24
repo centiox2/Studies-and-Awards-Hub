@@ -45,21 +45,21 @@ await db.exec(`
 insert into private.app_users(username,full_name,role,hash,must_change,active)
 values
  ('owner','Owner','admin',extensions.crypt('password1',extensions.gen_salt('bf',10)),false,true),
- ('joy','Joy','team',extensions.crypt('password1',extensions.gen_salt('bf',10)),false,true),
+ ('jem','Jem','team',extensions.crypt('password1',extensions.gen_salt('bf',10)),false,true),
  ('sam','Sam','team',extensions.crypt('password1',extensions.gen_salt('bf',10)),false,true);
 `);
 const login = (name) =>
   scalar("select public.user_login($1,'password1',false)", [name]);
 const owner = (await login("owner")).token;
-const joyToken = (await login("joy")).token;
+const jemToken = (await login("jem")).token;
 const id = (name) =>
   scalar("select id from private.app_users where username=$1", [name]);
-const joy = await id("joy");
+const jem = await id("jem");
 const sam = await id("sam");
 const me = await id("owner");
 
 // Only the admin.
-await assert.rejects(db.query("select public.admin_list_roles($1)", [joyToken]));
+await assert.rejects(db.query("select public.admin_list_roles($1)", [jemToken]));
 
 const roles = await scalar("select public.admin_list_roles($1)", [owner]);
 assert.deepEqual(
@@ -71,8 +71,8 @@ assert.equal(ops.base_role, "team");
 assert.equal(ops.report_access, "manager");
 assert.equal(ops.members, 0);
 
-// Giving Joy a role gives her its settings.
-let u = await scalar("select public.admin_set_user_role($1,$2,$3)", [owner, joy, ops.id]);
+// Giving Jem a role gives her its settings.
+let u = await scalar("select public.admin_set_user_role($1,$2,$3)", [owner, jem, ops.id]);
 assert.equal(u.role_id, ops.id);
 assert.equal(u.report_access, "manager");
 assert.deepEqual(u.cards, ["department"]);
@@ -140,7 +140,7 @@ await assert.rejects(
 assert.equal(await scalar("select role from private.app_users where id=$1", [me]), "admin");
 
 // Taking a role away keeps the settings.
-u = await scalar("select public.admin_set_user_role($1,$2,null)", [owner, joy]);
+u = await scalar("select public.admin_set_user_role($1,$2,null)", [owner, jem]);
 assert.equal(u.role_id, null);
 assert.equal(u.report_access, "manager");
 

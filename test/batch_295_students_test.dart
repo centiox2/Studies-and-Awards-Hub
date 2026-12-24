@@ -82,7 +82,7 @@ Map<String, Object?> _read({
         _one(
           'recDDD444',
           'Brian Otieno',
-          contact: 'Joy',
+          contact: 'Jem',
           contactId: 11,
           status: 'On hold',
           full: seesAll,
@@ -91,7 +91,7 @@ Map<String, Object?> _read({
         _one(
           'recEEE555',
           'Kevin Mutai',
-          contact: 'Joy',
+          contact: 'Jem',
           contactId: 11,
           full: seesAll,
           note: _noteOn(2, 'called.'),
@@ -262,9 +262,9 @@ void main() {
     expect(cell(4, notes), contains('documents sent'));
     // Ivy: flagged.
     expect(cell(5, 7), 'Yes');
-    // Brian is Joy's: the basics only.
+    // Brian is Jem's: the basics only.
     expect(cell(7, 0), 'Brian Otieno');
-    expect(cell(7, 4), 'Joy');
+    expect(cell(7, 4), 'Jem');
     expect(cell(7, notes), '');
     expect(cell(7, 7), '');
   });
@@ -323,10 +323,10 @@ void main() {
       findsNothing,
     );
     // Who looks after them: a contact opens their students in the list.
-    final joy = find.byKey(const ValueKey('students-quick-contact-joy'));
-    await tester.ensureVisible(joy);
+    final jem = find.byKey(const ValueKey('students-quick-contact-jem'));
+    await tester.ensureVisible(jem);
     await tester.pumpAndSettle();
-    await tester.tap(joy);
+    await tester.tap(jem);
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('students-quick')), findsNothing);
     expect(find.byKey(const ValueKey('student-recEEE555')), findsOneWidget);
@@ -456,7 +456,7 @@ void main() {
     test('students per contact person, by stage, busiest first', () {
       final data = StudentsData.fromJson(_read(seesAll: true));
       final rows = studentWorkload(data.students, _today);
-      expect([for (final w in rows) w.contact], ['Admin', 'Joy']);
+      expect([for (final w in rows) w.contact], ['Admin', 'Jem']);
       final admin = rows.first;
       expect(admin.byStage[StudentStage.active], 2);
       expect(admin.byStage[StudentStage.granted], 1);
@@ -474,7 +474,7 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('students-workload')));
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('students-workload-list')), findsOne);
-      await tester.tap(find.byKey(const ValueKey('students-workload-joy')));
+      await tester.tap(find.byKey(const ValueKey('students-workload-jem')));
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('student-recDDD444')), findsOneWidget);
       expect(find.byKey(const ValueKey('student-recEEE555')), findsOneWidget);
@@ -500,11 +500,11 @@ void main() {
 
     test('the note’s date: at the start, after a name, or 2026-11-25', () {
       expect(
-        withNote('1', '25/11/2026 Yego - visa lodged').noteDate,
+        withNote('1', '25/11/2026 Yuri - visa lodged').noteDate,
         DateTime(2026, 11, 25),
       );
       expect(
-        withNote('2', 'Yego 3.12.26: medicals booked').noteDate,
+        withNote('2', 'Yuri 3.12.26: medicals booked').noteDate,
         DateTime(2026, 12, 3),
       );
       expect(
@@ -564,7 +564,7 @@ void main() {
       String name, {
       String status = 'Ongoing',
       String department = 'Visa',
-      String contact = 'Tina',
+      String contact = 'Tori',
       int? contactId = 15,
     }) => Student.fromJson({
       'id': id,
@@ -579,8 +579,8 @@ void main() {
       final issues = studentDataIssues([
         s('1', 'Grace Wanjiru', status: 'Re do test in Jan '),
         s('2', 'Paul Kiprop', status: 'Re do test in Jan'),
-        s('3', 'Mercy Achieng', contact: 'Whitney', contactId: null),
-        s('4', 'John Kamau', contact: 'Witney', contactId: null),
+        s('3', 'Mercy Achieng', contact: 'Wesley', contactId: null),
+        s('4', 'John Kamau', contact: 'Wesly', contactId: null),
         s('5', 'John Kamau'),
         s('6', 'kamau,  john'),
         s('7', 'Ann Offer', status: 'Offer 1'),
@@ -600,7 +600,7 @@ void main() {
       );
       expect(lines.where((l) => l.startsWith('lookAlike POC')), hasLength(1));
       expect(
-        lines.where((l) => l.contains('Whitney') && l.contains('Witney')),
+        lines.where((l) => l.contains('Wesley') && l.contains('Wesly')),
         isNotEmpty,
       );
       expect(
@@ -618,7 +618,7 @@ void main() {
       );
       expect(
         lines.where((l) => l.startsWith('noAccount')),
-        hasLength(2), // Whitney and Witney
+        hasLength(2), // Wesley and Wesly
       );
     });
 

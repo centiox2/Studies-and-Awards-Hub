@@ -133,7 +133,7 @@ void main() {
 
     // The board lays fields out as [Mon New, Mon Existing, Tue New, …] per
     // staff, staff in display order.
-    final joyIndex =
+    final jemIndex =
         db.raw.select('SELECT display_order FROM staff WHERE name = ?;', [
               'Ellis',
             ]).first['display_order']!
@@ -143,7 +143,7 @@ void main() {
 
     // The grid's fields are the first on the page (the sidebar search is
     // a button, not a field).
-    await tester.enterText(allFields.at(joyIndex * 10), '7');
+    await tester.enterText(allFields.at(jemIndex * 10), '7');
     await tester.pumpAndSettle();
 
     // The week's total at the foot of the board must now read 7.
@@ -158,7 +158,7 @@ void main() {
 
     // The write reached the database.
     final monday = WeekRepository(db).getDays(week.id).first;
-    final joyId =
+    final jemId =
         db.raw.select('SELECT id FROM staff WHERE name = ?;', [
               'Ellis',
             ]).first['id']!
@@ -166,7 +166,7 @@ void main() {
     final stored =
         db.raw.select(
               'SELECT new_clients FROM client_counts WHERE day_id = ? AND staff_id = ?;',
-              [monday.id, joyId],
+              [monday.id, jemId],
             ).first['new_clients']!
             as int;
     expect(stored, 7);

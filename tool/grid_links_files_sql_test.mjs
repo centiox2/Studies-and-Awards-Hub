@@ -42,7 +42,7 @@ create table net.sent(body jsonb);
 create function net.http_post(url text, headers jsonb, body jsonb, timeout_milliseconds int) returns bigint
   language sql as $$ insert into net.sent values (body); select 1::bigint $$;
 insert into private.app_users(id, full_name, role) values
-  (1, 'Ada', 'admin'), (2, 'Eve', 'team'), (3, 'Tom', 'team'), (4, 'Dee', 'director');
+  (1, 'Ada', 'admin'), (2, 'Eda', 'team'), (3, 'Tom', 'team'), (4, 'Dee', 'director');
 `);
 for (const m of ["20270108090000_grid_tables", "20270108100000_grid_import",
   "20270109090000_grid_practice", "20270110090000_grid_manage"]) {

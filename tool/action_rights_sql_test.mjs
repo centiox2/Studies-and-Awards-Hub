@@ -108,7 +108,7 @@ end $$;
 
 insert into private.app_users(id, username, full_name, role) values
   (1, 'ada', 'Ada Admin', 'admin'),
-  (2, 'joy', 'Joy Team', 'team'),
+  (2, 'jem', 'Jem Team', 'team'),
   (3, 'sam', 'Sam Team', 'team'),
   (4, 'dee', 'Dee Director', 'director');
 `);
@@ -159,9 +159,9 @@ await assert.rejects(
 await db.query("select private.apply_role('t1', $1, array[2::bigint])", [
   role.id,
 ]);
-let joy = await one("select private.user_json(2)");
-assert.deepEqual(joy.blocked, ["receipts", "review"]);
-assert.equal(joy.role_id, role.id);
+let jem = await one("select private.user_json(2)");
+assert.deepEqual(jem.blocked, ["receipts", "review"]);
+assert.equal(jem.role_id, role.id);
 assert.equal(await may(2, "review"), false);
 assert.equal(await may(2, "assign"), true);
 
@@ -175,8 +175,8 @@ again = await one("select public.admin_save_role('t1', $1)", [
   { id: role.id, name: "Junior", base_role: "team", blocked: ["assign"] },
 ]);
 assert.deepEqual(again.blocked, ["assign"]);
-joy = await one("select private.user_json(2)");
-assert.deepEqual(joy.blocked, ["assign"]);
+jem = await one("select private.user_json(2)");
+assert.deepEqual(jem.blocked, ["assign"]);
 
 // An admin role never takes anything away.
 const boss = await one("select public.admin_save_role('t1', $1)", [
@@ -211,11 +211,11 @@ const refused = (sql) => assert.rejects(db.query(sql), /not_allowed/, sql);
 await refused("select public.receipt_issue('t3', 1, 100, 'KES')");
 await refused("select public.report_review('t3', 1, 'approve', '')");
 await refused("select public.report_delete('t3', 1)");
-await refused("select public.students_reassign('t3', '{a}', 'Joy')");
+await refused("select public.students_reassign('t3', '{a}', 'Jem')");
 await refused("select public.student_link_set('t3', 'a', 'r')");
 await refused("select public.students_update('t3', 'r', null, 'done')");
 await refused("select public.students_update('t3', 'r', null, null, '[]')");
-await refused("select public.students_update('t3', 'r', null, null, null, 'Joy')");
+await refused("select public.students_update('t3', 'r', null, null, null, 'Jem')");
 await refused(
   "select public.student_document_save('t3', 'r', null, 'passport', 'P', null, '')",
 );
@@ -288,7 +288,7 @@ page = await search({ q: "100%" });
 assert.equal(page.entries.length, 1);
 page = await search({ q: "1_0" });
 assert.equal(page.entries.length, 0);
-page = await search({ q: "joy" });
+page = await search({ q: "jem" });
 assert.equal(page.entries.length, 1); // the actor's name
 // By day.
 page = await search({ from: "2000-01-01", to: "2000-01-02" });

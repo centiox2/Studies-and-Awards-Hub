@@ -34,7 +34,7 @@ insert into private.account_roles values (1, 'Visa desk');
 insert into public.departments values (1, 'Admissions'), (2, 'Finance');
 insert into private.app_users(id, username, full_name, role, active, role_id, department_id) values
   (1, 'ada', 'Ada Admin', 'admin', true, null, null),
-  (2, 'eve', 'Eve Editor', 'team', true, null, 1),
+  (2, 'eda', 'Eda Editor', 'team', true, null, 1),
   (3, 'vic', 'Vic Viewer', 'team', true, 1, null),
   (4, 'max', 'Max Manager', 'admin_team', true, null, 2),
   (5, 'dee', 'Dee Director', 'director', true, null, null),
@@ -168,7 +168,7 @@ assert.equal((await call("grid_read", "t4", t)).rows[0].cells[account], "0123456
 const seen = await call("grid_record_history", "t2", t, rec(1));
 const all = await call("grid_record_history", "t4", t, rec(1));
 assert.equal(all.length, seen.length + 1, "a change only to it isn't mentioned");
-assert.deepEqual([all.at(-1).action, all.at(-1).who], ["added", "Eve Editor"]);
+assert.deepEqual([all.at(-1).action, all.at(-1).who], ["added", "Eda Editor"]);
 assert.deepEqual([all.at(-2).before[name], all.at(-2).after[name]], ["Mary", "Mary W"]);
 assert.deepEqual(Object.keys(all.at(-2).after).map(Number).sort((a, b) => a - b), [name, status], "only what changed");
 

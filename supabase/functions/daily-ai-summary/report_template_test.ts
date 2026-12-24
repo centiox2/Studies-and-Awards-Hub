@@ -270,7 +270,7 @@ Deno.test("Daily reports and Student tracker go in the restricted part only, wit
         by_stage: { active: 25, hold: 10, granted: 3, closed: 2 },
         by_contact: [
           {
-            contact: "Tina",
+            contact: "Tori",
             total: 15,
             active: 9,
             hold: 5,
@@ -293,7 +293,7 @@ Deno.test("Daily reports and Student tracker go in the restricted part only, wit
   assert.match(text, /"Overdue","2"/);
   assert.match(text, /\["Jordan","6","2","1","1"\]/);
   assert.match(text, /40 students being tracked · 12 with no note in 30 days/);
-  assert.match(text, /\["Tina","9","5","4","15"\]/);
+  assert.match(text, /\["Tori","9","5","4","15"\]/);
   // Nothing of it in what everyone sees, or in the brief and lists.
   assert(!/Student Tracker|Daily Reports/.test(
     JSON.stringify(output.template.detailed) + output.brief +

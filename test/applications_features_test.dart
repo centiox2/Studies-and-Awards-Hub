@@ -49,14 +49,14 @@ void main() {
       ..importCsv(
         'Student name,RTO name,Country,Doc submit date,App submitted date,'
         'Offer letter received date,COE issue date,Status,Assignee,To do list\n'
-        'Eve Archived,ECU,Australia,,"${ago(20)}",,,Archived,Ellis,\n'
+        'Eda Archived,ECU,Australia,,"${ago(20)}",,,Archived,Ellis,\n'
         'Finn Old,ECU,Australia,,"${ago(20)}",,,Archive - 2025,Ellis,\n'
         'Gil Waiting,ECU,Australia,,"${ago(20)}",,,Awaiting offer letter,'
         'Ellis,\n',
       );
     final by = {for (final a in repo.all()) a.student: a};
-    expect(by['Eve Archived']!.inProgress, isFalse);
-    expect(by['Eve Archived']!.offerOverdue(today), isFalse);
+    expect(by['Eda Archived']!.inProgress, isFalse);
+    expect(by['Eda Archived']!.offerOverdue(today), isFalse);
     expect(by['Finn Old']!.offerOverdue(today), isFalse);
     expect(by['Gil Waiting']!.offerOverdue(today), isTrue);
   });

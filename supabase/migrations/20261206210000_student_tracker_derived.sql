@@ -11,8 +11,8 @@ alter table private.students
   add column if not exists done boolean not null default false,
   add column if not exists brief jsonb;
 
--- name/status/department: the basic columns as text. contact: "Tina" for
--- "Visa (Tina)" (visa: true). done: "No further tracking needed". brief:
+-- name/status/department: the basic columns as text. contact: "Tori" for
+-- "Visa (Tori)" (visa: true). done: "No further tracking needed". brief:
 -- the other columns, with notes cut to their latest entry.
 create or replace function private.students_derive()
 returns trigger language plpgsql set search_path = '' as $$

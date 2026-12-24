@@ -56,7 +56,7 @@ List<Map<String, Object?>> _visaTasks() {
     {
       'id': 42,
       'user_id': 11,
-      'user_name': 'Joy Achieng',
+      'user_name': 'Jem Achieng',
       'description': 'Visa: Brian Kamau (Canada)',
       'status': 'blocked',
       'due_date': _day(today.subtract(const Duration(days: 2))),
@@ -120,7 +120,7 @@ List<Map<String, Object?>> _visaTasks() {
     {
       'id': 45,
       'user_id': 11,
-      'user_name': 'Joy Achieng',
+      'user_name': 'Jem Achieng',
       'description': 'Visa: Faith Wambui (Canada)',
       'status': 'to_do',
       'review': 'returned',
@@ -417,7 +417,7 @@ void main() {
 
       await tester.tap(find.byKey(const ValueKey('visa-board-person')));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Joy Achieng').last);
+      await tester.tap(find.text('Jem Achieng').last);
       await tester.pumpAndSettle();
       expect(card(42), findsOneWidget);
 

@@ -42,7 +42,7 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  int joyId() =>
+  int jemId() =>
       db.raw.select('SELECT id FROM staff WHERE name = ?;', [
             'Ellis',
           ]).first['id']!
@@ -52,7 +52,7 @@ void main() {
     final monday = WeekRepository(db).getDays(weekId).first;
     ClientCountRepository(db).saveCount(
       dayId: monday.id,
-      staffId: joyId(),
+      staffId: jemId(),
       newClients: newClients,
       existingClients: 0,
     );

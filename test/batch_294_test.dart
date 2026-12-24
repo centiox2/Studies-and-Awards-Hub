@@ -110,7 +110,7 @@ void main() {
             'id': 'r1',
             'n': 'Wanjiru Kamau',
             's': 'Ongoing',
-            'c': 'Tina',
+            'c': 'Tori',
             'u': 7,
           },
         ],
@@ -161,22 +161,22 @@ void main() {
     );
     final links = staffLinkSuggestions(
       [
-        user(1, 'Tina Wanjiku'),
-        user(2, 'Joy Atieno', staffId: 12), // already linked
+        user(1, 'Tori Wanjiku'),
+        user(2, 'Jem Atieno', staffId: 12), // already linked
         user(3, 'Mary Njeri'),
         user(4, 'Mary Akinyi'), // two Marys: by hand
         user(5, 'Ellis Brown'),
       ],
       [
-        staff(11, 'Tina'),
-        staff(12, 'Joy'),
+        staff(11, 'Tori'),
+        staff(12, 'Jem'),
         staff(13, 'Mary'),
         staff(14, 'Alex'),
       ],
     );
     expect(
       [for (final (u, s) in links) '${u.fullName}→${s.name}'],
-      ['Tina Wanjiku→Tina'],
+      ['Tori Wanjiku→Tori'],
     );
   });
 

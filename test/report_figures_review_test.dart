@@ -130,8 +130,8 @@ void main() {
     });
 
     test('numbers typed ahead on a future day stay out of averages', () {
-      final staff = StaffRepository(db)..add('Tina Review');
-      final tina = staff.getAll().singleWhere((s) => s.name == 'Tina Review');
+      final staff = StaffRepository(db)..add('Tori Review');
+      final tori = staff.getAll().singleWhere((s) => s.name == 'Tori Review');
       final weeks = WeekRepository(db);
       final counts = ClientCountRepository(db);
       final now = DateTime.now();
@@ -147,7 +147,7 @@ void main() {
         if (day == null) continue;
         counts.saveCount(
           dayId: day.id,
-          staffId: tina.id,
+          staffId: tori.id,
           newClients: d == today ? 4 : 40,
           existingClients: 0,
         );
@@ -157,7 +157,7 @@ void main() {
       final r = ReportRepository(db).report(today, ahead);
       expect(r.total, 44, reason: 'totals still show everything entered');
       expect(r.dailyAverage, 4);
-      expect(r.staff.singleWhere((s) => s.staffId == tina.id).dailyAverage, 4);
+      expect(r.staff.singleWhere((s) => s.staffId == tori.id).dailyAverage, 4);
       expect(r.months.first.dailyAverage, 4);
     });
   });

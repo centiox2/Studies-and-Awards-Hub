@@ -59,7 +59,7 @@ const _people = [
   'Amina Hassan',
   'Brian Otieno',
   'Carol Njeri',
-  'Dennis Kiprop',
+  'Denzel Kiprop',
   'Esther Wanjiku',
   'Felix Mutua',
   'Grace Achieng',
@@ -353,7 +353,7 @@ class _Cloud {
     'Amina Hassan · Leeds',
     'Brian Otieno · Monash',
     'Carol Njeri · Toronto',
-    'Dennis Kiprop · Hull',
+    'Denzel Kiprop · Hull',
   ];
 
   Map<String, Object?> _other() => {
@@ -796,7 +796,7 @@ void main() {
     });
 
     test('cells as words', () {
-      const w = GridWords(people: {4: 'Tina Wambui'});
+      const w = GridWords(people: {4: 'Tori Wambui'});
       GridField f(String type, [Map<String, Object?> o = const {}]) =>
           GridField(
             id: 1,
@@ -809,7 +809,7 @@ void main() {
       expect(w.text(f('number'), 1234567), '1,234,567');
       expect(w.text(f('number', {'precision': 1}), 2), '2.0');
       expect(w.text(f('date'), '2026-12-05'), 'December 5, 2026');
-      expect(w.text(f('people'), [4, 9]), 'Tina Wambui, Someone who left');
+      expect(w.text(f('people'), [4, 9]), 'Tori Wambui, Someone who left');
       expect(w.text(f('links'), ['a']), '1 linked record');
       expect(w.text(f('something new'), 'as it is'), 'as it is');
       expect(w.text(f('text'), null), '');
@@ -3162,7 +3162,7 @@ void main() {
 
   test('what someone may do is the most any line gives; a director only '
       'sees', () {
-    const eve = GridAccessPerson(id: 2, name: 'Eve', departmentId: 1);
+    const eda = GridAccessPerson(id: 2, name: 'Eda', departmentId: 1);
     const dee = GridAccessPerson(id: 3, name: 'Dee', director: true);
     final access = GridAccess.fromJson({
       'rules': [
@@ -3173,10 +3173,10 @@ void main() {
         {'role': 9, 'level': 3},
       ],
     });
-    expect(GridAccess.levelOf(eve, access.rules), 2);
+    expect(GridAccess.levelOf(eda, access.rules), 2);
     expect(GridAccess.levelOf(dee, access.rules), 1);
-    expect(GridAccess.levelOf(eve, const {}), 0);
-    expect(GridAccess.levelOf(eve, const {GridAccess.everyone: 3}), 3);
+    expect(GridAccess.levelOf(eda, const {}), 0);
+    expect(GridAccess.levelOf(eda, const {GridAccess.everyone: 3}), 3);
     expect(GridAccess.rulesJson(const {GridAccess.everyone: 1}), [
       {'everyone': true, 'level': 1},
     ]);
@@ -3473,7 +3473,7 @@ void main() {
     await pump(tester, cloud);
     await tap(tester, 'grid-more');
     await tap(tester, 'grid-access');
-    // Admissions has 4 people, and Dennis (given it by name) is one.
+    // Admissions has 4 people, and Denzel (given it by name) is one.
     expect(find.textContaining('4 people see'), findsOneWidget);
     expect(find.text('Only managers see: Account number.'), findsOneWidget);
     await tap(tester, 'grid-access-add');
@@ -4476,7 +4476,7 @@ void main() {
       }
       await shot('grouped');
       // Those with no country come first: on a phone, they fill the screen.
-      final amina = find.text(phone ? 'Dennis Kiprop' : 'Amina Hassan').first;
+      final amina = find.text(phone ? 'Denzel Kiprop' : 'Amina Hassan').first;
       if (size.width < 600) {
         await tester.tap(amina);
         await tester.pumpAndSettle();

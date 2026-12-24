@@ -213,7 +213,7 @@ void main() {
         'events': [
           {
             'at': '2026-12-08T13:44:21+03:00',
-            'who': 'Witney',
+            'who': 'Wesly',
             'kind': 'task_submitted',
             'title': 'Annual report',
             'task_id': 28,
@@ -235,10 +235,7 @@ void main() {
         ],
       }, today);
       expect(day.events, hasLength(3));
-      expect(
-        day.events[0].sentence(),
-        'Witney sent “Annual report” for review',
-      );
+      expect(day.events[0].sentence(), 'Wesly sent “Annual report” for review');
       expect(day.events[0].taskId, 28);
       expect(
         day.events[1].sentence(),
@@ -251,7 +248,7 @@ void main() {
       final day = TeamDay(today, [
         TeamEvent(
           at: today.add(const Duration(hours: 10)),
-          who: 'Witney',
+          who: 'Wesly',
           kind: TeamEventKind.taskDone,
           title: 'Annual report',
         ),
@@ -277,13 +274,13 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.text('Witney finished “Annual report”'), findsOneWidget);
+      expect(find.text('Wesly finished “Annual report”'), findsOneWidget);
       expect(find.textContaining('recorded a payment of'), findsOneWidget);
       await tester.tap(
         find.byKey(const ValueKey('team-activity-filter-money')),
       );
       await tester.pumpAndSettle();
-      expect(find.text('Witney finished “Annual report”'), findsNothing);
+      expect(find.text('Wesly finished “Annual report”'), findsNothing);
       expect(find.textContaining('recorded a payment of'), findsOneWidget);
       expect(find.text('Today'), findsOneWidget);
     });
@@ -483,7 +480,7 @@ void main() {
             '${i % 2 == 0 || done ? long(offer) : ''},'
             '${done && coe.isBefore(today) ? long(coe) : ''},'
             '${done ? 'ARCHIVED - COE' : (i % 2 == 0 ? 'To pay school fees' : 'Awaiting offer letter')},'
-            '${['Ellis', 'Mourine', 'Devon'][i % 3]}',
+            '${['Ellis', 'Muriel', 'Devon'][i % 3]}',
           );
         }
         ApplicationRepository(db).importCsv(buf.toString());

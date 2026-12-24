@@ -646,7 +646,7 @@ void main() {
           'currency': 'USD',
           'replaces': null,
           'issued_at': '2026-12-01T07:30:00Z',
-          'issued_by_name': 'Joy Achieng',
+          'issued_by_name': 'Jem Achieng',
         };
       await pump(tester, server: server);
       expect(find.text('RCT-000121'), findsOneWidget);
@@ -664,7 +664,7 @@ void main() {
           'currency': 'USD',
           'replaces': null,
           'issued_at': '2026-12-01T07:30:00Z',
-          'issued_by_name': 'Joy Achieng',
+          'issued_by_name': 'Jem Achieng',
         };
       await pump(tester, server: server);
       expect(find.text('RCT-000041'), findsOneWidget);

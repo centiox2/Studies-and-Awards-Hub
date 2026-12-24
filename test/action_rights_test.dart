@@ -52,10 +52,10 @@ void main() {
     fullName: 'Ada Admin',
     role: UserRole.admin,
   );
-  const joy = AppUser(
+  const jem = AppUser(
     id: 2,
-    username: 'joy',
-    fullName: 'Joy Wanjiru',
+    username: 'jem',
+    fullName: 'Jem Wanjiru',
     role: UserRole.team,
     blocked: {'review', 'export_students'},
   );
@@ -90,10 +90,10 @@ void main() {
         'blocked': ['review'],
       });
       expect(boss.may(ActionRight.review), isTrue);
-      expect(joy.may(ActionRight.review), isFalse);
-      expect(joy.may(ActionRight.assign), isTrue);
-      final back = AppUser.fromJson(joy.toJson());
-      expect(back.blocked, joy.blocked);
+      expect(jem.may(ActionRight.review), isFalse);
+      expect(jem.may(ActionRight.assign), isTrue);
+      final back = AppUser.fromJson(jem.toJson());
+      expect(back.blocked, jem.blocked);
     });
 
     test('a role matches only with the same actions', () {
@@ -189,10 +189,10 @@ void main() {
     });
 
     test('only admins preview, and signing out ends it', () {
-      final c = signedIn(joy);
+      final c = signedIn(jem);
       c.read(currentUserProvider.notifier).preview(junior);
       expect(c.read(rolePreviewProvider), isNull);
-      expect(c.read(currentUserProvider), same(joy));
+      expect(c.read(currentUserProvider), same(jem));
 
       final a = signedIn(admin);
       a.read(currentUserProvider.notifier).preview(junior);
@@ -427,7 +427,7 @@ void main() {
         'student_documents',
         'deleted',
         ago: const Duration(days: 1),
-        actor: 'Joy Wanjiru',
+        actor: 'Jem Wanjiru',
         actorId: 2,
         before: {'id': 3, 'label': 'Passport', 'expires': '2027-03-01'},
       ),
@@ -469,7 +469,7 @@ void main() {
               }),
             ),
             currencyProvider.overrideWithValue('KSh'),
-            auditPeopleProvider.overrideWith((ref) async => const [admin, joy]),
+            auditPeopleProvider.overrideWith((ref) async => const [admin, jem]),
           ],
           child: MaterialApp(
             theme: buildAppTheme(brightness),
@@ -529,10 +529,10 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('activity-person')));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Joy Wanjiru').last);
+      await tester.tap(find.text('Jem Wanjiru').last);
       await tester.pumpAndSettle();
       expect(filters.last['actor_id'], 2);
-      expect(find.text('Joy Wanjiru'), findsWidgets);
+      expect(find.text('Jem Wanjiru'), findsWidgets);
       expect(find.text('changed payment'), findsNothing);
 
       // The details of one change.

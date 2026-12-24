@@ -41,7 +41,7 @@ void main() {
     VoidCallback? onUndo,
     Duration duration = const Duration(seconds: 4),
     Widget content = const AppNotice(
-      text: 'Joyner approved your task',
+      text: 'Jensen approved your task',
       detail: 'Update GS for Amon Kiprotich',
       icon: Icons.check_circle_outline_rounded,
       tone: Tone.green,
@@ -90,7 +90,7 @@ void main() {
     expect(box.top, lessThan(40));
     expect(box.width, lessThanOrEqualTo(400));
     // The title in bold, what it's about under it.
-    expect(find.text('Joyner approved your task'), findsOneWidget);
+    expect(find.text('Jensen approved your task'), findsOneWidget);
     expect(find.text('Update GS for Amon Kiprotich'), findsOneWidget);
     // Nothing is left at the foot of the page.
     expect(find.byType(SnackBar), findsNothing);

@@ -80,8 +80,8 @@ void main() {
     await tester.pump(const Duration(minutes: 11));
   }
 
-  /// The app signed in as the admin, on Settings › People: Joy has the
-  /// Operations manager role, Collins has none.
+  /// The app signed in as the admin, on Settings › People: Jem has the
+  /// Operations manager role, Conrad has none.
   Future<FakeCloud> pumpApp(
     WidgetTester tester, {
     required Size size,
@@ -95,8 +95,8 @@ void main() {
     addTearDown(db.close);
     final cloud = FakeCloud();
     cloud.addUser('admin', 'admin-pass-1', role: UserRole.admin, name: 'Admin');
-    cloud.addUser('collins', 'x-pass-123', name: 'Collins');
-    cloud.addUser('joy', 'x-pass-123', name: 'Joy Wanjiku');
+    cloud.addUser('conrad', 'x-pass-123', name: 'Conrad');
+    cloud.addUser('jem', 'x-pass-123', name: 'Jem Wanjiku');
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     final container = ProviderContainer(
@@ -339,7 +339,7 @@ void main() {
   }
 
   Future<void> roleMenu(WidgetTester t) async {
-    await editUser(t, 'collins');
+    await editUser(t, 'conrad');
     await tapKey(t, 'user-role');
   }
 
@@ -352,13 +352,13 @@ void main() {
         ('roles-delete', deleteRole, const Size(1440, 900), false),
         (
           'roles-user-edit',
-          (t) => editUser(t, 'collins'),
+          (t) => editUser(t, 'conrad'),
           const Size(1440, 900),
           false,
         ),
         (
           'roles-user-has-role',
-          (t) => editUser(t, 'joy'),
+          (t) => editUser(t, 'jem'),
           const Size(1440, 900),
           false,
         ),

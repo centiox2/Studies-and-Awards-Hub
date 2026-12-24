@@ -79,11 +79,11 @@ Deno.test("worded as in the app", () => {
   );
   assertEquals(
     wording(note("reminder", {
-      body: "Joyner reminded you to send today's report.",
+      body: "Jensen reminded you to send today's report.",
     })),
     {
       title: "Daily report reminder",
-      body: "Joyner reminded you to send today's report.",
+      body: "Jensen reminded you to send today's report.",
     },
   );
 });
