@@ -43,6 +43,32 @@ enum GridType {
   bool get isChoice => this == choice || this == choices;
 }
 
+/// A file in a cell. Where it is stays online: it's opened by asking.
+class GridFile {
+  const GridFile({
+    required this.id,
+    required this.name,
+    this.size = 0,
+    this.mime = '',
+  });
+  final String id;
+  final String name;
+  final int size;
+  final String mime;
+
+  /// The files a cell holds.
+  static List<GridFile> of(Object? cell) => [
+    for (final x in cell is List ? cell : const [])
+      if (x is Map)
+        GridFile(
+          id: '${x['id'] ?? ''}',
+          name: '${x['name'] ?? 'File'}',
+          size: (x['size'] as num?)?.toInt() ?? 0,
+          mime: '${x['type'] ?? ''}',
+        ),
+  ];
+}
+
 /// One option of a choice column.
 class GridChoice {
   const GridChoice(this.id, this.name, this.color, {this.gone = false});
@@ -95,6 +121,13 @@ class GridField {
 
   int? get precision => (options['precision'] as num?)?.toInt();
   String get currency => '${options['currency'] ?? ''}';
+
+  /// The table a link column leads to.
+  int? get linkTable =>
+      type == GridType.links ? (options['table'] as num?)?.toInt() : null;
+
+  /// A link column meant for one record at a time.
+  bool get single => options['single'] == true;
 
   factory GridField.fromJson(Map<String, Object?> j) => GridField(
     id: (j['id'] as num).toInt(),
@@ -485,6 +518,10 @@ class GridImportStatus {
     this.differences,
     this.sample = const [],
     this.cleanDays = 0,
+    this.files = 0,
+    this.filesLeft = 0,
+    this.filesFailed = const [],
+    this.drive = false,
   });
 
   final int table;
@@ -503,6 +540,15 @@ class GridImportStatus {
   /// Days in a row without a difference.
   final int cleanDays;
 
+  /// The files on its records, how many of them aren't in Google Drive
+  /// yet, and (the first few) the ones that couldn't be copied.
+  final int files;
+  final int filesLeft;
+  final List<({String rec, String name, String error})> filesFailed;
+
+  /// Google Drive is connected.
+  final bool drive;
+
   factory GridImportStatus.fromJson(Map<String, Object?> j) => GridImportStatus(
     table: (j['table'] as num).toInt(),
     copiedAt: DateTime.tryParse('${j['last_ok_at'] ?? ''}')?.toLocal(),
@@ -516,6 +562,14 @@ class GridImportStatus {
         if (s is Map) (rec: '${s['rec']}', column: '${s['column']}'),
     ],
     cleanDays: (j['clean_days'] as num?)?.toInt() ?? 0,
+    files: (j['files'] as num?)?.toInt() ?? 0,
+    filesLeft: (j['files_left'] as num?)?.toInt() ?? 0,
+    filesFailed: [
+      for (final f in (j['files_failed'] as List? ?? const []))
+        if (f is Map)
+          (rec: '${f['rec']}', name: '${f['name']}', error: '${f['error']}'),
+    ],
+    drive: j['drive'] == true,
   );
 }
 
@@ -964,6 +1018,18 @@ class GridDataNotifier extends AsyncNotifier<GridData> {
     return seen.containsKey(k) ? seen[k] : _base?.rowByRec[rec]?.cells[k];
   }
 
+  /// Once the changes made here so far have arrived (or wait on this
+  /// device).
+  Future<void> get arrived => _line;
+
+  /// Shows a record as the online database just gave it.
+  void took(Map<String, Object?> row) {
+    final base = _base;
+    if (base == null) return;
+    _base = base.withRow(GridRow.fromJson(row));
+    _show();
+  }
+
   /// Adds a record called [rec] ([gridNewRecord]). True: it waits on this
   /// device.
   Future<bool> add(
@@ -1015,6 +1081,9 @@ String describeGridError(Object e) => switch (e is CloudException
     'Airtable is still in charge of this table: change it there.',
   'unknown_record' => 'That record was deleted.',
   'unknown_column' => 'That column was changed. Refresh and try again.',
+  'link_not_allowed' =>
+    'These link to a table that isn’t open to you, so they can’t be changed.',
+  'unknown_file' => 'That file isn’t on this record any more.',
   'unknown_choice' => 'That choice was taken away. Pick another.',
   'grid_conflict' =>
     'Someone else changed it meanwhile. Try again puts yours in its place.',

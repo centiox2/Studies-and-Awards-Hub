@@ -11,11 +11,14 @@ import '../../services/cloud/cloud_api.dart' show CloudException;
 import '../../services/grid_edits.dart';
 import '../../services/grid_tables.dart';
 import '../../services/grid_view_config.dart';
+import '../../services/grid_words.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/motion.dart';
 import '../../widgets/undo_snack.dart';
 import 'grid_cells.dart';
+import 'grid_files.dart';
 import 'grid_import_dialog.dart' show gridWhen;
+import 'grid_links.dart';
 
 /// Changing the records of one table: asks for a value where one isn't
 /// typed, saves it, says what went wrong, and undoes the last change.
@@ -28,7 +31,11 @@ class GridEditing {
   final WidgetRef _ref;
   final int table;
 
-  GridWords words = const GridWords();
+  GridWords get words => _ref.read(gridWordsProvider(table));
+
+  /// The same for the records of [other], from the same page.
+  GridEditing of(int other) =>
+      other == table ? this : GridEditing(_state, _ref, other);
 
   /// What to put back, the last change last.
   final _undo = <({String rec, Map<String, Object?> cells, String label})>[];
@@ -96,12 +103,24 @@ class GridEditing {
             f.key: seen.containsKey(f) ? seen[f] : row[f],
         },
       );
+      if (!saved.waiting) _linked(changed.keys);
       if (saved.clashes.isEmpty) return;
       _undo.remove(back);
       if (_state.mounted) await _clash(row, changed, saved.clashes);
     } catch (e) {
       _undo.remove(back);
       _failed(e);
+    }
+  }
+
+  /// Links were changed: the records at their other end were too.
+  void _linked(Iterable<GridField> fields) {
+    if (!_state.mounted) return;
+    for (final to in {for (final f in fields) ?f.linkTable}) {
+      final other = gridDataProvider(to);
+      if (_ref.exists(other)) {
+        _ref.read(other.notifier).refreshAfter().ignore();
+      }
     }
   }
 
@@ -328,8 +347,16 @@ class GridEditing {
           ),
         });
       case GridType.files:
-        say('Files can’t be added here yet.');
-      case GridType.links || GridType.people:
+        await showGridFiles(context, field: f, rec: row.rec, editing: this);
+      case GridType.links:
+        final open = _ref.read(gridTablesProvider).value ?? const [];
+        if (!open.any((t) => t.id == f.linkTable)) {
+          say(describeGridError(CloudException('link_not_allowed')));
+          return;
+        }
+        final picked = await showGridLinks(context, f, v);
+        if (picked != null) await save(row, {f: picked.value});
+      case GridType.people:
         say('This can’t be changed here yet.');
       default:
         final typed = await showAppDialog<_Picked>(

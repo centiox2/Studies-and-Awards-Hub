@@ -42,11 +42,15 @@ IconData driveIcon(DriveItem f) {
 
 /// Opens a Drive file: photos, PDFs and text in a window here, anything
 /// else in the computer's app for it (or saved where that can't be done).
+/// [load] fetches it another way; [describe] says why it couldn't be.
 Future<void> openDriveFile(
   BuildContext context,
   DriveService drive,
-  DriveItem f,
-) async {
+  DriveItem f, {
+  Future<Uint8List> Function()? load,
+  String Function(Object error)? describe,
+}) async {
+  load ??= () => drive.download(f.id);
   final name = f.fileName;
   Future<void> save(Uint8List bytes) async {
     final dot = name.lastIndexOf('.');
@@ -67,13 +71,14 @@ Future<void> openDriveFile(
     await showFilePreview(
       context,
       file: ReportFile(id: 0, reportId: 0, name: name, size: f.size),
-      load: () => drive.download(f.id),
+      load: load,
+      describe: describe,
       onOpen: hand,
       onSave: save,
     );
     return;
   }
-  await hand(await drive.download(f.id));
+  await hand(await load());
 }
 
 final _when = DateFormat('d MMM y');

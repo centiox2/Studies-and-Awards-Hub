@@ -1,0 +1,439 @@
+import 'dart:typed_data';
+
+import 'package:desktop_drop/desktop_drop.dart';
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../design/app_theme.dart';
+import '../../services/cloud/cloud_api.dart' show CloudException;
+import '../../services/drive_service.dart';
+import '../../services/grid_tables.dart';
+import '../../services/photo_text.dart' show photoDropSupported;
+import '../../services/risky_files.dart';
+import '../../state/app_state.dart';
+import '../../state/mobile_navigation.dart';
+import '../../widgets/motion.dart';
+import '../daily_reports/drive_link_picker.dart';
+import '../drive/drive_files.dart';
+import 'grid_editing.dart';
+
+/// Why a file on a record couldn't be opened or added, in words.
+String describeGridFileError(Object e) => switch (e is CloudException
+    ? e.code
+    : '') {
+  'file_missing' => 'That file isn’t in Airtable any more.',
+  'airtable_unreachable' => 'Airtable didn’t answer. Try again in a moment.',
+  'too_many_files' =>
+    'A record holds 100 files at most in one field. Remove one to add another.',
+  'file_too_big' => 'That file is over 20 MB, too big to add.',
+  'blocked_file_type' =>
+    'Programs and scripts can’t be added. Send a document, photo or PDF '
+        'instead.',
+  'unknown_table' ||
+  'unknown_column' ||
+  'unknown_record' ||
+  'unknown_file' ||
+  'table_read_only' => describeGridError(e),
+  // The online part is older than this app.
+  'bad_request' => 'Files in tables need the online database update.',
+  _ => describeDriveError(e),
+};
+
+/// The files in one cell, on a window of their own.
+Future<void> showGridFiles(
+  BuildContext context, {
+  required GridField field,
+  required String rec,
+  required GridEditing editing,
+}) => showAppDialog<void>(
+  context: context,
+  builder: (context) => AlertDialog(
+    key: const ValueKey('grid-files-dialog'),
+    title: Text(field.name),
+    content: SizedBox(
+      width: 460,
+      child: SingleChildScrollView(
+        child: GridFilesBox(
+          table: editing.table,
+          rec: rec,
+          field: field,
+          editing: editing,
+        ),
+      ),
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(context),
+        child: const Text('Close'),
+      ),
+    ],
+  ),
+);
+
+/// The files a cell holds: each opens; with [editing], files are added
+/// (from this device, or ones already in the office Drive) and taken off.
+class GridFilesBox extends ConsumerStatefulWidget {
+  const GridFilesBox({
+    super.key,
+    required this.table,
+    required this.rec,
+    required this.field,
+    this.editing,
+  });
+
+  final int table;
+  final String rec;
+  final GridField field;
+  final GridEditing? editing;
+
+  @override
+  ConsumerState<GridFilesBox> createState() => _GridFilesBoxState();
+}
+
+class _GridFilesBoxState extends ConsumerState<GridFilesBox> {
+  static const _most = 100;
+  static const _maxBytes = 20 * 1024 * 1024;
+
+  /// The file being opened.
+  String? _opening;
+
+  /// What is being sent now ("scan.pdf").
+  String? _sending;
+  bool _dragging = false;
+  String? _error;
+
+  int get _column => widget.field.id;
+  DriveService get _drive => ref.read(driveProvider);
+
+  Future<void> _open(GridFile f) async {
+    if (_opening != null) return;
+    setState(() {
+      _opening = f.id;
+      _error = null;
+    });
+    try {
+      await openDriveFile(
+        context,
+        _drive,
+        DriveItem(id: f.id, name: f.name, mime: f.mime, size: f.size),
+        load: () => _drive.gridOpen(widget.table, widget.rec, _column, f.id),
+        describe: describeGridFileError,
+      );
+    } catch (e) {
+      if (mounted) setState(() => _error = describeGridFileError(e));
+    } finally {
+      if (mounted) setState(() => _opening = null);
+    }
+  }
+
+  Future<void> _choose() async {
+    final FilePickerResult? picked;
+    try {
+      picked = await FilePicker.platform.pickFiles(
+        allowMultiple: true,
+        withData: true,
+        dialogTitle: 'Add files',
+      );
+    } catch (_) {
+      if (mounted) {
+        setState(() => _error = 'The file chooser didn’t open. Try again.');
+      }
+      return;
+    }
+    if (picked == null || !mounted) return;
+    await _addAll([
+      for (final f in picked.files)
+        if (f.bytes != null) (f.name, f.bytes!),
+    ]);
+  }
+
+  Future<void> _dropped(DropDoneDetails details) async {
+    setState(() => _dragging = false);
+    final files = <(String, Uint8List)>[];
+    for (final f in details.files) {
+      try {
+        files.add((f.name, await f.readAsBytes()));
+      } catch (_) {
+        // A folder, or a file that can't be read.
+      }
+    }
+    if (!mounted) return;
+    if (files.isEmpty) {
+      setState(() => _error = 'Only files can be dropped here, not folders.');
+      return;
+    }
+    await _addAll(files);
+  }
+
+  /// Sends each of [files]; every one that couldn't be is said afterwards.
+  Future<void> _addAll(List<(String, Uint8List)> files) => _each([
+    for (final (name, bytes) in files)
+      (
+        name,
+        () => riskyFileName(name)
+            ? throw CloudException('blocked_file_type')
+            : bytes.length > _maxBytes
+            ? throw CloudException('file_too_big')
+            : _drive.gridAdd(
+                widget.table,
+                widget.rec,
+                _column,
+                name: name,
+                bytes: bytes,
+              ),
+      ),
+  ]);
+
+  Future<void> _fromDrive(int room) async {
+    final picked = await pickDriveFiles(
+      context,
+      room: room,
+      holder: 'record',
+      most: _most,
+    );
+    if (picked == null || !mounted) return;
+    await _each([
+      for (final f in picked)
+        (
+          f.name,
+          () => _drive.gridLink(widget.table, widget.rec, _column, f.id),
+        ),
+    ]);
+  }
+
+  Future<void> _each(
+    List<(String, Future<Map<String, Object?>> Function())> all,
+  ) async {
+    if (all.isEmpty || _sending != null) return;
+    final data = ref.read(gridDataProvider(widget.table).notifier);
+    final wrong = <String>[];
+    setState(() => _error = null);
+    try {
+      for (final (name, send) in all) {
+        if (!mounted) return;
+        setState(() => _sending = name);
+        try {
+          // A record just added has to be there first.
+          await data.arrived;
+          data.took(await send());
+        } catch (e) {
+          final why = describeGridFileError(e);
+          wrong.add(all.length > 1 ? '$name: $why' : why);
+        }
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _sending = null;
+          _error = wrong.isEmpty ? null : wrong.join('\n');
+        });
+      }
+    }
+  }
+
+  Future<void> _remove(GridRow row, GridFile f) async {
+    final sure = await showAppDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Take this file off?'),
+        content: SizedBox(
+          width: 380,
+          child: Text(
+            '“${f.name}” is taken off this record for everyone. It can be put '
+            'back from the record’s History.',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            key: const ValueKey('grid-file-remove-yes'),
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Take it off'),
+          ),
+        ],
+      ),
+    );
+    if (sure != true || !mounted) return;
+    // As it is now: something may have been added meanwhile.
+    final now =
+        gridDataShown(ref.read(gridDataProvider(widget.table)))
+            ?.rowByRec[row.rec] ??
+        row;
+    final left = [
+      for (final x in now[widget.field] as List? ?? const [])
+        if (x is! Map || x['id'] != f.id) x,
+    ];
+    await widget.editing!.save(now, {widget.field: left.isEmpty ? null : left});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final c = context.clarity;
+    final muted = theme.textTheme.bodySmall?.copyWith(color: c.textMuted);
+    final data = gridDataShown(ref.watch(gridDataProvider(widget.table)));
+    final row = data?.rowByRec[widget.rec];
+    final files = GridFile.of(row?[widget.field]);
+    final edit = widget.editing != null && (data?.mayEdit ?? false);
+    final drive = edit ? ref.watch(driveStatusProvider) : null;
+    final connected = drive?.value?.connected ?? false;
+    final may = edit && connected && row != null;
+    final sending = _sending;
+    final room = _most - files.length;
+    // Browsing the office Drive comes with Tasks and reports.
+    final browse =
+        may &&
+        ref.watch(availableAppTabsProvider).contains(AppTab.dailyReports);
+
+    final list = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (final f in files) _row(theme, c, row!, f, edit),
+        if (files.isEmpty && !may && !edit)
+          Text('—', style: TextStyle(color: c.textMuted)),
+        if (sending != null)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Row(
+              children: [
+                const SizedBox.square(
+                  dimension: 16,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    'Adding $sending…',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: muted,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        if (may)
+          Wrap(
+            spacing: 4,
+            children: [
+              TextButton.icon(
+                key: ValueKey('grid-files-add-${widget.field.id}'),
+                onPressed: sending != null || room <= 0 ? null : _choose,
+                icon: const Icon(Icons.attach_file, size: 16),
+                label: const Text('Add files'),
+              ),
+              if (browse)
+                TextButton.icon(
+                  key: ValueKey('grid-files-drive-${widget.field.id}'),
+                  onPressed: sending != null || room <= 0
+                      ? null
+                      : () => _fromDrive(room),
+                  icon: const Icon(Icons.add_to_drive_outlined, size: 16),
+                  label: const Text('From Drive'),
+                ),
+            ],
+          )
+        // Said once it's known; not while it's being looked up.
+        else if (drive != null && (drive.hasValue || drive.hasError))
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: Text(
+              drive.hasError
+                  ? 'Files can be added when you’re online.'
+                  : 'Files can be added once an admin connects Google Drive '
+                        'in Settings › Connections.',
+              key: ValueKey('grid-files-off-${widget.field.id}'),
+              style: muted,
+            ),
+          ),
+        if (_error != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text(
+              _error!,
+              key: ValueKey('grid-files-error-${widget.field.id}'),
+              style: theme.textTheme.bodySmall?.copyWith(color: c.negativeFg),
+            ),
+          ),
+      ],
+    );
+    if (!may || !photoDropSupported) return list;
+    // Windows: files dropped on it are added.
+    return DropTarget(
+      onDragEntered: (_) => setState(() => _dragging = true),
+      onDragExited: (_) => setState(() => _dragging = false),
+      onDragDone: _dropped,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 120),
+        foregroundDecoration: _dragging
+            ? BoxDecoration(
+                border: Border.all(color: c.accent, width: 1.5),
+                borderRadius: BorderRadius.circular(Dt.rSm),
+              )
+            : null,
+        child: list,
+      ),
+    );
+  }
+
+  Widget _row(ThemeData theme, Clarity c, GridRow row, GridFile f, bool edit) {
+    final item = DriveItem(id: f.id, name: f.name, mime: f.mime, size: f.size);
+    final opening = _opening == f.id;
+    return Semantics(
+      button: true,
+      child: InkWell(
+        key: ValueKey('grid-file-${f.id}'),
+        borderRadius: BorderRadius.circular(Dt.rSm),
+        onTap: opening ? null : () => _open(f),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 38),
+          child: Row(
+            children: [
+              opening
+                  ? const SizedBox.square(
+                      dimension: 18,
+                      child: Padding(
+                        padding: EdgeInsets.all(1),
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      ),
+                    )
+                  : Icon(driveIcon(item), size: 18, color: c.textSecondary),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  f.name,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodyMedium,
+                ),
+              ),
+              if (item.sizeText.isNotEmpty) ...[
+                const SizedBox(width: 10),
+                Text(
+                  item.sizeText,
+                  style: Dt.tab(theme.textTheme.bodySmall!)
+                      .copyWith(color: c.textMuted),
+                ),
+              ],
+              if (edit)
+                IconButton(
+                  key: ValueKey('grid-file-remove-${f.id}'),
+                  tooltip: 'Take this file off',
+                  visualDensity: VisualDensity.compact,
+                  onPressed: () => _remove(row, f),
+                  icon: Icon(Icons.close, size: 16, color: c.textMuted),
+                )
+              else
+                const SizedBox(width: 4),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

@@ -27,17 +27,23 @@ PreviewKind previewKindOf(String name) {
 
 /// Shows [file] in a window: a photo (zoom with the wheel or a pinch), a
 /// PDF page by page, or text. [load] fetches its bytes; [onOpen] and
-/// [onSave] hand them on.
+/// [onSave] hand them on; [describe] says why they couldn't be fetched.
 Future<void> showFilePreview(
   BuildContext context, {
   required ReportFile file,
   required Future<Uint8List> Function() load,
   required Future<void> Function(Uint8List bytes) onOpen,
   required Future<void> Function(Uint8List bytes) onSave,
+  String Function(Object error)? describe,
 }) => showAppDialog<void>(
   context: context,
-  builder: (_) =>
-      _Preview(file: file, load: load, onOpen: onOpen, onSave: onSave),
+  builder: (_) => _Preview(
+    file: file,
+    load: load,
+    onOpen: onOpen,
+    onSave: onSave,
+    describe: describe,
+  ),
 );
 
 class _Preview extends StatefulWidget {
@@ -46,12 +52,14 @@ class _Preview extends StatefulWidget {
     required this.load,
     required this.onOpen,
     required this.onSave,
+    this.describe,
   });
 
   final ReportFile file;
   final Future<Uint8List> Function() load;
   final Future<void> Function(Uint8List bytes) onOpen;
   final Future<void> Function(Uint8List bytes) onSave;
+  final String Function(Object error)? describe;
 
   @override
   State<_Preview> createState() => _PreviewState();
@@ -256,7 +264,9 @@ class _PreviewState extends State<_Preview> {
         child: Padding(
           padding: const EdgeInsets.all(24),
           child: Text(
-            'This file can’t be shown here. Use Open in app instead.',
+            bytes == null && widget.describe != null
+                ? widget.describe!(_error!)
+                : 'This file can’t be shown here. Use Open in app instead.',
             key: const ValueKey('file-preview-error'),
             textAlign: TextAlign.center,
             style: theme.textTheme.bodyMedium?.copyWith(color: c.textMuted),

@@ -12,23 +12,35 @@ import '../drive/drive_files.dart' show driveIcon;
 import 'report_style.dart';
 
 /// Picks files that are already in the office Google Drive, to link to a
-/// task: nothing is uploaded, and whoever can see the task opens them from
-/// Drive. [room]: how many more files the task can hold.
+/// task (or another [holder]): nothing is uploaded, and whoever can see it
+/// opens them from Drive. [room]: how many more files it can hold, of
+/// [most].
 Future<List<DriveItem>?> pickDriveFiles(
   BuildContext context, {
   required int room,
+  String holder = 'task',
+  int most = 20,
 }) => showAppDialog<List<DriveItem>>(
   page: true,
   context: context,
-  builder: (_) => ReportTheme(child: DriveLinkPicker(room: room)),
+  builder: (_) => ReportTheme(
+    child: DriveLinkPicker(room: room, holder: holder, most: most),
+  ),
 );
 
 /// Search the office Drive (or paste a Drive link), or go through its
 /// folders; tick files and link them.
 class DriveLinkPicker extends ConsumerStatefulWidget {
-  const DriveLinkPicker({super.key, required this.room});
+  const DriveLinkPicker({
+    super.key,
+    required this.room,
+    this.holder = 'task',
+    this.most = 20,
+  });
 
   final int room;
+  final String holder;
+  final int most;
 
   @override
   ConsumerState<DriveLinkPicker> createState() => _DriveLinkPickerState();
@@ -162,7 +174,7 @@ class _DriveLinkPickerState extends ConsumerState<DriveLinkPicker> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              'Nothing is uploaded: whoever can see this task opens the '
+              'Nothing is uploaded: whoever can see this ${widget.holder} opens the '
               'file from Drive.',
               style: muted,
             ),
@@ -299,7 +311,8 @@ class _DriveLinkPickerState extends ConsumerState<DriveLinkPicker> {
               Padding(
                 padding: const EdgeInsets.only(top: 6),
                 child: Text(
-                  'That’s as many as this task can hold (20 files).',
+                  'That’s as many as this ${widget.holder} can hold '
+                  '(${widget.most} files).',
                   style: muted,
                 ),
               ),
@@ -307,7 +320,7 @@ class _DriveLinkPickerState extends ConsumerState<DriveLinkPicker> {
               Padding(
                 padding: const EdgeInsets.only(top: 6),
                 child: Text(
-                  'This task already has 20 files. Remove one to link '
+                  'This ${widget.holder} already has ${widget.most} files. Remove one to link '
                   'another.',
                   style: muted,
                 ),

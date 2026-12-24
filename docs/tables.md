@@ -6,7 +6,7 @@ only. Decided 2026-12-22: all of the Airtable base's tables move into the app ex
 Password Manager (33 of 34). T3 (the Tables tab, view only) is in 3.26.0, and laid out
 like Airtable in 3.27.0. T4 (changing records) is in 3.28.0, in practice copies until
 a table moves over. T6 (fields, options and access) is in 3.29.0, ahead of T5 so
-staff can be given practice copies.
+staff can be given practice copies. T5 (files, links and the calendar) is in 3.30.0.
 
 ## What it has to hold
 
@@ -35,7 +35,13 @@ table or column never needs an app release.
   New records get an id of the same shape.
 - **Cells are keyed by field id**, so renaming a column loses nothing.
 - **Choices are kept by id** with a name and colour, for the same reason.
-- **Links** are kept on one side only; the other side is worked out.
+- **Links** hold the ids of the records they lead to. Where Airtable has a column at
+  both ends, both are kept: `grid_link_back` changes the other end in the same
+  transaction, unless Airtable is still in charge of that table. A link column added
+  in the app has no other end. A link to a deleted record stays and isn't shown, so
+  putting the record back brings the link back. Names come from the other table, so
+  only someone who may open that table sees them; others see how many there are and
+  can't change them.
 - **Deleting** a record, column or table hides it. An admin can put it back.
 
 ## Where it is
@@ -81,9 +87,22 @@ when it is sent stays there, and Try again puts it in place of the other.
 ## Files
 
 Airtable's file links expire after a few hours, so files are copied, not
-linked: into one folder per table in the office Google Drive, with the record
-keeping the Drive file id. A file that fails to copy is listed and tried
-again; a table cannot be switched over while any are missing.
+linked: into one folder per table in the office Google Drive ("S&A Hub tables", which
+the app's own Drive pages leave out). `private.grid_files` says which Drive file a
+file on a record is; the cell keeps the id, name, size and kind only. Every 5 minutes
+`files_job` copies a few of those missing. Until a file is copied, or while Drive
+isn't connected, it opens straight from Airtable. A file that fails to copy is listed
+for admins and tried again; a table cannot be switched over while any are missing.
+
+Whoever may change the record adds files (20 MB each, 100 in a cell, no programs) or
+takes them off. Taking one off leaves it in Drive, so History can put it back. The
+server accepts only files that this record has, or had, in that column.
+
+## Calendar
+
+A view can show any table by one of its date columns (`calendar` in the view's
+settings). Search and filters stay; grouping, sorting and columns are the sheet's. A
+record takes the colour of its first single-choice column.
 
 ## Moving a table over
 

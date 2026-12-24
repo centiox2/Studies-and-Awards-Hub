@@ -51,6 +51,8 @@ const _newTypes = [
   GridType.money,
   GridType.email,
   GridType.phone,
+  GridType.files,
+  GridType.links,
 ];
 
 /// All the fields of [table].
@@ -446,6 +448,9 @@ class _FieldDialogState extends ConsumerState<_FieldDialog> {
   late int? _precision = widget.field == null ? 0 : widget.field!.precision;
   late bool _sensitive = _field?.sensitive ?? false;
 
+  /// The table a new link column leads to.
+  int? _linkTo;
+
   final _options = <_Option>[];
 
   /// Taken out, let go of with the dialog (their boxes may still be on
@@ -498,6 +503,13 @@ class _FieldDialogState extends ConsumerState<_FieldDialog> {
     }
     super.dispose();
   }
+
+  /// The tables a column can link to. Someone else's practice copy may be
+  /// gone tomorrow: only this one's own.
+  List<GridTable> get _tables => [
+    for (final t in ref.watch(gridTablesProvider).value ?? const <GridTable>[])
+      if (!t.archived && (t.practiceOf == null || t.id == widget.table)) t,
+  ];
 
   void _addOption() {
     final o = _Option(color: gridNextColour(_options.length));
@@ -579,6 +591,10 @@ class _FieldDialogState extends ConsumerState<_FieldDialog> {
       setState(() => _error = 'Give the field a name.');
       return;
     }
+    if (f == null && _type == GridType.links && _linkTo == null) {
+      setState(() => _error = 'Choose the table to link to.');
+      return;
+    }
     final wrong = _type.isChoice && !_airtable ? _wrongOptions(kept) : null;
     if (wrong != null) {
       setState(() => _error = wrong);
@@ -596,6 +612,7 @@ class _FieldDialogState extends ConsumerState<_FieldDialog> {
           'precision': _precision,
         if (_type == GridType.money && _currency.text.trim() != f?.currency)
           'currency': _currency.text.trim(),
+        if (f == null && _type == GridType.links) 'table': _linkTo,
       },
       if (!_first && _sensitive != (f?.sensitive ?? false))
         'sensitive': _sensitive,
@@ -779,6 +796,30 @@ class _FieldDialogState extends ConsumerState<_FieldDialog> {
           if (f == null) ...[
             const SizedBox(height: 6),
             Text('This can’t be changed once it’s added.', style: muted),
+            if (_type == GridType.links) ...[
+              const SizedBox(height: 14),
+              AppSelect<int?>(
+                key: const ValueKey('grid-field-table'),
+                value: _linkTo,
+                isExpanded: true,
+                isDense: true,
+                menuMaxHeight: 420,
+                decoration: const InputDecoration(labelText: 'Links to'),
+                items: [
+                  for (final t in _tables)
+                    DropdownMenuItem(
+                      value: t.id,
+                      child: Text(t.name, overflow: TextOverflow.ellipsis),
+                    ),
+                ],
+                onChanged: (t) => setState(() {
+                  _linkTo = t;
+                  _error = null;
+                }),
+              ),
+              const SizedBox(height: 6),
+              Text('The links show in this table only.', style: muted),
+            ],
           ],
         ],
         if (_type.isNumber && !_airtable) ...[

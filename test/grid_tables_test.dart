@@ -1,12 +1,15 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' show PointerDeviceKind;
 
 import 'package:client_tracker/database/database.dart';
 import 'package:client_tracker/design/airtable_tags.dart';
 import 'package:client_tracker/design/app_theme.dart';
+import 'package:client_tracker/screens/tables/grid_calendar.dart';
 import 'package:client_tracker/screens/tables/tables_screen.dart';
 import 'package:client_tracker/services/cloud/cloud_api.dart';
+import 'package:client_tracker/services/drive_service.dart';
 import 'package:client_tracker/services/edit_queue.dart';
 import 'package:client_tracker/services/grid_edits.dart';
 import 'package:client_tracker/services/grid_tables.dart';
@@ -16,6 +19,7 @@ import 'package:client_tracker/services/profile_service.dart'
 import 'package:client_tracker/state/app_state.dart';
 import 'package:client_tracker/state/cloud_sync.dart';
 import 'package:client_tracker/state/mobile_navigation.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -71,6 +75,77 @@ class _Sync extends CloudSyncController {
   CloudSyncState build() => const CloudSyncState(phase: SyncPhase.offline);
 
   void live() => state = const CloudSyncState(phase: SyncPhase.live);
+}
+
+/// The office Drive, as far as tables use it.
+class _Drive {
+  _Drive(this.cloud);
+  final _Cloud cloud;
+  bool connected = true;
+  Object? fail;
+  final calls = <Map<String, Object?>>[];
+
+  Future<Object?> call(
+    String name,
+    Map<String, Object?> body, {
+    Duration timeout = Duration.zero,
+  }) async {
+    if (body['action'] == 'status') {
+      return {'configured': true, 'connected': connected};
+    }
+    calls.add(body);
+    if (fail != null) throw fail!;
+    switch (body['action']) {
+      case 'grid_open':
+        return Uint8List.fromList(utf8.encode('What the file says.'));
+      case 'grid_add':
+        final i = cloud.rows.indexWhere((r) => r['rec'] == body['rec']);
+        final cells = cloud.rows[i]['cells']! as Map;
+        final key = '${body['column']}';
+        cloud.rows[i] = {
+          ...cloud.rows[i],
+          'v': ++cloud.version,
+          'cells': {
+            ...cells,
+            key: [
+              ...cells[key] as List? ?? const [],
+              {'id': 'd${cloud.version}', 'name': body['name'], 'size': 2048},
+            ],
+          },
+        };
+        return {'row': cloud.rows[i]};
+    }
+    throw StateError('unexpected ${body['action']}');
+  }
+}
+
+/// Chooses [files] whatever is asked.
+class _Picker extends FilePicker {
+  _Picker(this.files);
+  final List<(String, List<int>)> files;
+
+  @override
+  Future<FilePickerResult?> pickFiles({
+    String? dialogTitle,
+    String? initialDirectory,
+    FileType type = FileType.any,
+    List<String>? allowedExtensions,
+    Function(FilePickerStatus)? onFileLoading,
+    bool allowCompression = false,
+    int compressionQuality = 0,
+    bool allowMultiple = false,
+    bool withData = false,
+    bool withReadStream = false,
+    bool lockParentWindow = false,
+    bool readSequential = false,
+  }) async => FilePickerResult([
+    for (final (name, bytes) in files)
+      PlatformFile(
+        name: name,
+        size: bytes.length,
+        bytes: Uint8List.fromList(bytes),
+      ),
+  ]);
 }
 
 /// The online tables, kept here.
@@ -236,6 +311,73 @@ class _Cloud {
 
   /// The app's own table: its records can be changed.
   bool app = false;
+
+  late final drive = _Drive(this);
+
+  /// Its last column leads to the records of table 2.
+  bool linked = false;
+
+  void link({bool single = false}) {
+    linked = true;
+    columns[9] = {
+      ...columns[9],
+      'options': {'table': 2, if (single) 'single': true},
+    };
+    set(0, '20', ['recGSR00000000001']);
+  }
+
+  static const _sops = [
+    'Amina Hassan · Leeds',
+    'Brian Otieno · Monash',
+    'Carol Njeri · Toronto',
+    'Dennis Kiprop · Hull',
+  ];
+
+  Map<String, Object?> _other() => {
+    'version': version,
+    'stamp': 'other',
+    'level': level,
+    'full': true,
+    'source': 'app',
+    'fields': [
+      {'id': 21, 'name': 'Name', 'type': 'text', 'options': {}},
+      {'id': 22, 'name': 'Officer', 'type': 'text', 'options': {}},
+      {
+        'id': 23,
+        'name': 'Applications',
+        'type': 'links',
+        'options': {'table': 1},
+      },
+    ],
+    'views': [],
+    'rows': [
+      for (final (i, n) in _sops.indexed)
+        {
+          'rec': 'recGSR0000000000${i + 1}',
+          'v': 1,
+          'pos': i,
+          'cells': {
+            '21': n,
+            '22': 'Grace Achieng',
+            '23': [
+              for (final r in rows)
+                if ((((r['cells']! as Map)['20'] as List?) ?? const [])
+                    .contains('recGSR0000000000${i + 1}'))
+                  r['rec'],
+            ],
+          },
+        },
+    ],
+    'gone': <String>[],
+  };
+
+  /// Only the first [n] records have a date, on [day].
+  void dated(int n, String day) {
+    for (var i = 0; i < 40; i++) {
+      set(i, '14', i < n ? day : null);
+    }
+  }
+
   bool practice = false;
   final deleted = <Map<String, Object?>>[];
 
@@ -317,6 +459,8 @@ class _Cloud {
           if (practice)
             t(9, 'Practice: Applications Tracker', 'Applications', 40),
         ];
+      case 'grid_read' when linked && p!['p_table'] == 2:
+        return _other();
       case 'grid_read':
         final stamp = '$schema:$level';
         final since = p!['p_stamp'] == stamp ? p['p_since'] : null;
@@ -709,6 +853,7 @@ void main() {
         sessionProvider.overrideWith(() => _Role(role)),
         currentUserProvider.overrideWith(() => _Me(_user(role))),
         gridServiceProvider.overrideWithValue(GridService(cloud.call)),
+        driveProvider.overrideWithValue(DriveService(cloud.drive.call)),
         // No photos to read.
         staffDirectoryProvider.overrideWith((ref) async => const []),
       ],
@@ -1953,6 +2098,423 @@ void main() {
     });
   }
 
+  // ---- Links, files and the calendar (T5) ---------------------------------------
+
+  Future<void> see(WidgetTester tester, String key) async {
+    final at = find.byKey(ValueKey(key));
+    await tester.ensureVisible(at);
+    await tester.pumpAndSettle();
+    await tester.tap(at);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull, reason: key);
+  }
+
+  /// This month, so the calendar opens on it.
+  String day(int d) {
+    final now = DateTime.now();
+    return '${now.year}-${'${now.month}'.padLeft(2, '0')}-'
+        '${'$d'.padLeft(2, '0')}';
+  }
+
+  group('links', () {
+    test('read as names, found by them, and left out once deleted', () {
+      final f = GridField.fromJson({
+        'id': 20,
+        'name': 'GSR tracker',
+        'type': 'links',
+        'options': {'table': 2},
+      });
+      const unread = GridWords();
+      const words = GridWords(
+        links: {
+          2: {'a': 'Amina', 'b': 'Brian'},
+        },
+      );
+      expect(unread.linked(f, ['a']), isNull);
+      expect(unread.text(f, ['a', 'b']), '2 linked records');
+      expect(words.text(f, ['a', 'gone', 'b']), 'Amina, Brian');
+      expect(words.linked(f, null), isEmpty);
+      final row = GridRow.fromJson({
+        'rec': 'r',
+        'v': 1,
+        'pos': 0,
+        'cells': {
+          '20': ['b'],
+        },
+      });
+      bool has(String what) => gridMatches(
+        f,
+        GridFilter(20, GridOp.contains, what),
+        row,
+        words,
+        DateTime(2026, 12, 24),
+      );
+      expect(has('bri'), isTrue);
+      expect(has('ami'), isFalse);
+    });
+
+    testWidgets('a record’s links open, come off, and are added; the other '
+        'table is read again', (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      final cloud = _Cloud()
+        ..app = true
+        ..link();
+      await pump(tester, cloud);
+      await tap(tester, 'grid-open-${rec(0)}');
+      const chip = ValueKey('grid-link-20-recGSR00000000001');
+      await tester.ensureVisible(find.byKey(chip));
+      await tester.tap(
+        find.descendant(
+          of: find.byKey(chip),
+          matching: find.text('Amina Hassan · Leeds'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      // The record at the other end, over this one; it links back.
+      expect(
+        find.byKey(const ValueKey('grid-record-dialog')),
+        findsNWidgets(2),
+      );
+      expect(find.text('Officer'), findsOneWidget);
+      await tester.tap(find.text('Close').last);
+      await tester.pumpAndSettle();
+
+      int reads() => cloud.calls
+          .where((c) => c.$1 == 'grid_read' && c.$2['p_table'] == 2)
+          .length;
+      final before = reads();
+      await see(tester, 'grid-link-add-20');
+      await tester.enterText(
+        find.byKey(const ValueKey('grid-links-find')),
+        'carol',
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('grid-links-recGSR00000000002')),
+        findsNothing,
+      );
+      await tap(tester, 'grid-links-recGSR00000000003');
+      expect(find.text('Link 2'), findsOneWidget);
+      await tap(tester, 'grid-links-done');
+      expect(cloud.cellsOf(0)['20'], [
+        'recGSR00000000001',
+        'recGSR00000000003',
+      ]);
+      expect(reads(), greaterThan(before));
+
+      await tester.tap(
+        find.descendant(
+          of: find.byKey(chip),
+          matching: find.byIcon(Icons.close),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(cloud.cellsOf(0)['20'], ['recGSR00000000003']);
+      debugDefaultTargetPlatformOverride = null;
+    });
+
+    testWidgets('a column for one record: picking it is enough', (
+      tester,
+    ) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      final cloud = _Cloud()
+        ..app = true
+        ..link(single: true);
+      await pump(tester, cloud);
+      await tap(tester, 'grid-open-${rec(0)}');
+      await see(tester, 'grid-link-add-20');
+      expect(find.byKey(const ValueKey('grid-links-done')), findsNothing);
+      await tap(tester, 'grid-links-recGSR00000000002');
+      expect(find.byKey(const ValueKey('grid-links-dialog')), findsNothing);
+      expect(cloud.cellsOf(0)['20'], ['recGSR00000000002']);
+      debugDefaultTargetPlatformOverride = null;
+    });
+
+    testWidgets('to a table that isn’t open to the person: how many, and '
+        'they stay as they are', (tester) async {
+      final cloud = _Cloud()
+        ..app = true
+        ..link()
+        ..only = true;
+      await pump(tester, cloud, size: const Size(390, 844));
+      await tester.tap(find.text('Amina Hassan').first);
+      await tester.pumpAndSettle();
+      expect(
+        find.text('1 linked record, in a table that isn’t open to you'),
+        findsOneWidget,
+      );
+      expect(find.byKey(const ValueKey('grid-link-add-20')), findsNothing);
+      expect(cloud.calls.where((c) => c.$2['p_table'] == 2), isEmpty);
+    });
+
+    testWidgets('a new link field says which table it leads to', (
+      tester,
+    ) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      final cloud = _Cloud()..app = true;
+      await pump(tester, cloud);
+      await tap(tester, 'grid-more');
+      await tap(tester, 'grid-fields');
+      await tap(tester, 'grid-fields-add');
+      await tester.enterText(
+        find.byKey(const ValueKey('grid-field-name')),
+        'Visa file',
+      );
+      await tap(tester, 'grid-field-type');
+      await tester.tap(find.text('Linked records').last);
+      await tester.pumpAndSettle();
+      await tap(tester, 'grid-field-save');
+      expect(find.text('Choose the table to link to.'), findsOneWidget);
+      await tap(tester, 'grid-field-table');
+      await tester.tap(find.text('Compliance and verification').last);
+      await tester.pumpAndSettle();
+      await tap(tester, 'grid-field-save');
+      final sent =
+          cloud.calls.lastWhere((c) => c.$1 == 'grid_field_save').$2['p']!
+              as Map;
+      expect(sent['type'], 'links');
+      expect(sent['table'], 3);
+      debugDefaultTargetPlatformOverride = null;
+    });
+  });
+
+  group('files', () {
+    Future<_Cloud> open(WidgetTester tester, {bool connected = true}) async {
+      final cloud = _Cloud()
+        ..app = true
+        ..only = true;
+      cloud
+        ..set(0, '19', [
+          {'id': 'a1', 'name': 'notes.txt', 'size': 4096},
+          {'id': 'a2', 'name': 'passport.pdf'},
+        ])
+        ..drive.connected = connected;
+      await pump(tester, cloud, size: const Size(390, 844));
+      await tester.tap(find.text('Amina Hassan').first);
+      await tester.pumpAndSettle();
+      return cloud;
+    }
+
+    testWidgets('open, are added, and come off after asking', (tester) async {
+      final cloud = await open(tester);
+      await see(tester, 'grid-file-a1');
+      expect(cloud.drive.calls.last, {
+        'action': 'grid_open',
+        'table': 1,
+        'rec': rec(0),
+        'column': 19,
+        'file': 'a1',
+      });
+      expect(find.textContaining('What the file says.'), findsOneWidget);
+      await tester.tap(find.byTooltip('Close (Esc)').last);
+      await tester.pumpAndSettle();
+
+      FilePicker.platform = _Picker([
+        ('offer.pdf', [1, 2, 3]),
+        ('setup.exe', [1]),
+      ]);
+      await see(tester, 'grid-files-add-19');
+      expect(find.text('offer.pdf'), findsOneWidget);
+      expect(
+        find.textContaining('setup.exe: Programs and scripts can’t be added'),
+        findsOneWidget,
+      );
+      expect(
+        cloud.drive.calls.where((c) => c['action'] == 'grid_add').length,
+        1,
+      );
+
+      await see(tester, 'grid-file-remove-a2');
+      expect(find.text('passport.pdf'), findsOneWidget);
+      await tap(tester, 'grid-file-remove-yes');
+      expect(find.text('passport.pdf'), findsNothing);
+      expect(
+        [for (final f in cloud.cellsOf(0)['19']! as List) (f as Map)['name']],
+        ['notes.txt', 'offer.pdf'],
+      );
+    });
+
+    testWidgets('why one couldn’t be opened', (tester) async {
+      final cloud = await open(tester);
+      cloud.drive.fail = CloudException('file_missing');
+      await see(tester, 'grid-file-a1');
+      expect(
+        find.text('That file isn’t in Airtable any more.'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('without Google Drive connected they open, and why none can '
+        'be added is said', (tester) async {
+      await open(tester, connected: false);
+      expect(find.byKey(const ValueKey('grid-files-add-19')), findsNothing);
+      expect(find.byKey(const ValueKey('grid-files-off-19')), findsOneWidget);
+      expect(find.byKey(const ValueKey('grid-file-a1')), findsOneWidget);
+    });
+
+    testWidgets('from their cell in the sheet', (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      final cloud = _Cloud()..app = true;
+      await pump(tester, cloud);
+      await tester.drag(
+        find.byKey(const ValueKey('grid-across')),
+        const Offset(-900, 0),
+        kind: PointerDeviceKind.touch,
+      );
+      await tester.pumpAndSettle();
+      await tap(tester, 'grid-cell-${rec(0)}-19');
+      await tap(tester, 'grid-cell-${rec(0)}-19');
+      expect(find.byKey(const ValueKey('grid-files-dialog')), findsOneWidget);
+      expect(find.byKey(const ValueKey('grid-files-add-19')), findsOneWidget);
+      debugDefaultTargetPlatformOverride = null;
+    });
+  });
+
+  group('the calendar', () {
+    test('records by day, a day’s by time, and those without a date', () {
+      final by = GridField.fromJson({
+        'id': 1,
+        'name': 'When',
+        'type': 'datetime',
+        'options': <String, Object?>{},
+      });
+      GridRow row(String rec, DateTime? at) => GridRow.fromJson({
+        'rec': rec,
+        'v': 1,
+        'pos': 0,
+        'cells': {if (at != null) '1': at.toUtc().toIso8601String()},
+      });
+      final out = gridByDay(by, [
+        row('late', DateTime(2026, 12, 24, 23, 30)),
+        row('none', null),
+        row('early', DateTime(2026, 12, 24, 0, 30)),
+        row('next', DateTime(2026, 12, 25, 9)),
+      ]);
+      expect([for (final r in out.none) r.rec], ['none']);
+      expect(
+        [for (final r in out.days[DateTime(2026, 12, 24)]!) r.rec],
+        ['early', 'late'],
+      );
+      expect(out.days[DateTime(2026, 12, 25)]!.single.rec, 'next');
+      expect(
+        gridCellDay(by, gridOnDay(by, DateTime(2026, 12, 31))),
+        DateTime(2026, 12, 31),
+      );
+    });
+
+    testWidgets('shows the view’s records on their days, opens and adds, and '
+        'is saved with a view', (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      final cloud = _Cloud()
+        ..app = true
+        ..dated(12, day(15));
+      await pump(tester, cloud);
+      await tap(tester, 'grid-view-menu');
+      await tap(tester, 'grid-view-calendar');
+      expect(find.byKey(const ValueKey('grid-calendar')), findsOneWidget);
+      // Only what a calendar uses.
+      expect(find.byKey(const ValueKey('grid-filter')), findsOneWidget);
+      expect(find.byKey(const ValueKey('grid-sort')), findsNothing);
+      expect(find.text('28 without a date'), findsOneWidget);
+      expect(countText(tester), '40 records');
+
+      await tap(tester, 'grid-cal-rec-${rec(0)}');
+      expect(find.byKey(const ValueKey('grid-record-dialog')), findsOneWidget);
+      await tester.tap(find.text('Close').last);
+      await tester.pumpAndSettle();
+
+      // All of a day that holds more than fit.
+      expect(find.byKey(ValueKey('grid-cal-more-${day(15)}')), findsOneWidget);
+      await tap(tester, 'grid-cal-more-${day(15)}');
+      expect(find.byKey(const ValueKey('grid-day-dialog')), findsOneWidget);
+      await tap(tester, 'grid-day-add');
+      expect(cloud.rows.length, 41);
+      expect((cloud.rows.last['cells']! as Map)['14'], day(15));
+      expect(find.byKey(const ValueKey('grid-record-dialog')), findsOneWidget);
+      await tester.tap(find.text('Close').last);
+      await tester.pumpAndSettle();
+
+      await tap(tester, 'grid-cal-next');
+      expect(find.byKey(ValueKey('grid-cal-rec-${rec(0)}')), findsNothing);
+      await tap(tester, 'grid-cal-today');
+      expect(find.byKey(ValueKey('grid-cal-rec-${rec(0)}')), findsOneWidget);
+
+      await tap(tester, 'grid-view-menu');
+      await tap(tester, 'grid-view-new');
+      await tester.enterText(
+        find.byKey(const ValueKey('grid-view-name')),
+        'Submissions',
+      );
+      await tester.tap(find.text('Save').last);
+      await tester.pumpAndSettle();
+      expect((cloud.views.last['config']! as Map)['calendar'], 14);
+      await tap(tester, 'grid-view-menu');
+      await tap(tester, 'grid-view-sheet');
+      expect(find.byKey(const ValueKey('grid-calendar')), findsNothing);
+      expect(find.byKey(const ValueKey('grid-sort')), findsOneWidget);
+      debugDefaultTargetPlatformOverride = null;
+    });
+
+    testWidgets('phones: a small month, and the picked day’s records', (
+      tester,
+    ) async {
+      final cloud = _Cloud()
+        ..only = true
+        ..dated(2, day(15));
+      await pump(tester, cloud, size: const Size(390, 844));
+      await tap(tester, 'grid-view-menu');
+      await tap(tester, 'grid-view-calendar');
+      await see(tester, 'grid-cal-${day(15)}');
+      expect(find.byKey(ValueKey('grid-day-${rec(0)}')), findsOneWidget);
+      expect(find.byKey(ValueKey('grid-day-${rec(1)}')), findsOneWidget);
+      // View only: nothing to add.
+      expect(find.byKey(const ValueKey('grid-day-add')), findsNothing);
+      await see(tester, 'grid-day-${rec(1)}');
+      expect(find.byKey(const ValueKey('grid-record-dialog')), findsOneWidget);
+    });
+
+    testWidgets('without its field: the sheet', (tester) async {
+      final cloud = _Cloud()..views.first['config'] = {'calendar': 999};
+      await pump(tester, cloud);
+      await tap(tester, 'grid-view-menu');
+      await tap(tester, 'grid-view-1');
+      expect(find.byKey(const ValueKey('grid-calendar')), findsNothing);
+      expect(find.byKey(const ValueKey('grid-sort')), findsOneWidget);
+    });
+  });
+
+  for (final (name, size, text) in [
+    ('a small phone', const Size(320, 568), 2.0),
+    ('a phone on its side', const Size(844, 390), 1.3),
+    ('a tablet', const Size(720, 1152), 1.6),
+    ('a computer', const Size(1100, 700), 2.0),
+  ]) {
+    testWidgets('links, files and the calendar with large text on $name', (
+      tester,
+    ) async {
+      final cloud = _Cloud()
+        ..app = true
+        ..link()
+        ..dated(6, day(15));
+      await pump(tester, cloud, size: size, text: text);
+      if (find.byKey(const ValueKey('tables-list')).evaluate().isNotEmpty) {
+        await tap(tester, 'tables-item-1');
+      }
+      await see(tester, 'grid-view-menu');
+      await see(tester, 'grid-view-calendar');
+      await see(tester, 'grid-cal-${day(15)}');
+      // A list under the month, or in a window.
+      await see(tester, 'grid-day-${rec(0)}');
+      await see(tester, 'grid-link-add-20');
+      await see(tester, 'grid-links-recGSR00000000002');
+      await see(tester, 'grid-links-done');
+      expect(cloud.cellsOf(0)['20'], hasLength(2));
+      await see(tester, 'grid-file-remove-a1');
+      await see(tester, 'grid-file-remove-yes');
+      expect(cloud.cellsOf(0).containsKey('19'), isFalse);
+    });
+  }
+
   // UI_REVIEW_CAPTURE=1: pictures of the page.
   for (final (mode, size, text, ratio, brightness) in [
     ('desktop', const Size(1440, 900), 1.0, 1.0, Brightness.light),
@@ -2024,6 +2586,76 @@ void main() {
       }
       await tap(tester, 'grid-more');
       await shot('menu');
+      debugDefaultTargetPlatformOverride = null;
+    });
+
+    testWidgets('pictures of links and files at $mode', skip: !capture, (
+      tester,
+    ) async {
+      if (size.width > 1000) {
+        debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      }
+      Future<void> shot(String name) => expectLater(
+        find.byType(MaterialApp),
+        matchesGoldenFile('../tool/shots/review/$mode-more-$name.png'),
+      );
+      final cloud = _Cloud()
+        ..app = true
+        ..link();
+      for (var i = 0; i < 40; i++) {
+        cloud.set(i, '14', i % 7 == 6 ? null : day(i % 9 * 3 + 1));
+        if (i < 3) cloud.set(i, '14', day(15));
+        if (i > 34) cloud.set(i, '14', day(15));
+        if (i % 4 == 1) cloud.set(i, '20', ['recGSR0000000000${i % 3 + 2}']);
+      }
+      cloud
+        ..set(0, '20', ['recGSR00000000001', 'recGSR00000000003'])
+        ..set(0, '19', [
+          {'id': 'a1', 'name': 'passport.pdf', 'size': 1843200},
+          {'id': 'a2', 'name': 'Offer letter, signed.docx', 'size': 48200},
+          {'id': 'a3', 'name': 'photo.jpg', 'size': 920400},
+        ]);
+      await pump(
+        tester,
+        cloud,
+        size: size,
+        text: text,
+        ratio: ratio,
+        brightness: brightness,
+      );
+      if (find.byKey(const ValueKey('tables-list')).evaluate().isNotEmpty) {
+        await tap(tester, 'tables-item-1');
+      }
+      if (size.width >= 600) {
+        await tester.drag(
+          find.byKey(const ValueKey('grid-across')),
+          const Offset(-3000, 0),
+          kind: PointerDeviceKind.touch,
+        );
+        await tester.pumpAndSettle();
+        await shot('cells');
+        await tap(tester, 'grid-open-${rec(0)}');
+      } else {
+        await tester.tap(find.text('Amina Hassan').first);
+        await tester.pumpAndSettle();
+      }
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('grid-link-add-20')),
+      );
+      await tester.pumpAndSettle();
+      await shot('record');
+      await tap(tester, 'grid-link-add-20');
+      await shot('picker');
+      await tester.tap(find.text('Cancel').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Close').last);
+      await tester.pumpAndSettle();
+      await tap(tester, 'grid-view-menu');
+      await shot('views');
+      await tap(tester, 'grid-view-calendar');
+      await shot('calendar');
+      await see(tester, 'grid-cal-${day(15)}');
+      await shot('day');
       debugDefaultTargetPlatformOverride = null;
     });
 

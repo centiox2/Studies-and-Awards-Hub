@@ -271,3 +271,16 @@ background:${ok ? "#d4a017" : "#e5484d"}}</style></head>
 <body><main><div class="bar"></div><h1>${title}</h1><p>${safe}</p></main>
 </body></html>`;
 }
+
+/// Whether [address] is one of Airtable's own for a file (they stop
+/// working after a few hours): nothing else is ever fetched.
+export function fromAirtable(address: unknown): address is string {
+  if (typeof address !== "string") return false;
+  try {
+    const u = new URL(address);
+    return u.protocol === "https:" &&
+      /(^|\.)(airtableusercontent|airtable)\.com$/.test(u.hostname);
+  } catch {
+    return false;
+  }
+}

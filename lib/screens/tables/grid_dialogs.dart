@@ -55,7 +55,7 @@ bool gridCanGroup(GridField f) => switch (f.type) {
   GridType.datetime => ('1 → 9', '9 → 1'),
   GridType.checkbox => ('Unticked first', 'Ticked first'),
   GridType.choice || GridType.choices => ('First → Last', 'Last → First'),
-  GridType.files || GridType.links => ('Fewest first', 'Most first'),
+  GridType.files => ('Fewest first', 'Most first'),
   _ => ('A → Z', 'Z → A'),
 };
 

@@ -54,6 +54,76 @@ class GridTag extends StatelessWidget {
   }
 }
 
+/// A record linked to, as Airtable shows it. [onOpen] opens it; [onRemove]
+/// takes the link off.
+class GridLinkChip extends StatelessWidget {
+  const GridLinkChip(this.name, {super.key, this.onOpen, this.onRemove});
+  final String name;
+  final VoidCallback? onOpen;
+  final VoidCallback? onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final c = context.clarity;
+    final dark = theme.brightness == Brightness.dark;
+    final text = Text(
+      name,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: theme.textTheme.bodySmall?.copyWith(
+        color: c.text,
+        fontSize: 13,
+        height: 1.35,
+      ),
+    );
+    final colour = dark ? const Color(0xFF2A3342) : const Color(0xFFE8EEF9);
+    const shape = BorderRadius.all(Radius.circular(6));
+    if (onOpen == null && onRemove == null) {
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+        decoration: BoxDecoration(color: colour, borderRadius: shape),
+        child: text,
+      );
+    }
+    return Material(
+      color: colour,
+      borderRadius: shape,
+      clipBehavior: Clip.antiAlias,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Flexible(
+            child: InkWell(
+              onTap: onOpen,
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(
+                  10,
+                  8,
+                  onRemove == null ? 10 : 6,
+                  8,
+                ),
+                child: text,
+              ),
+            ),
+          ),
+          if (onRemove case final remove?)
+            Tooltip(
+              message: 'Take this link off',
+              child: InkWell(
+                onTap: remove,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(6, 9, 9, 9),
+                  child: Icon(Icons.close, size: 15, color: c.textMuted),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
 /// What a column is being used for, shown as Airtable does: a tint down the
 /// whole column, and the button in that colour.
 enum GridUse { filtered, grouped, sorted, hidden }
@@ -100,7 +170,7 @@ double gridColumnWidth(GridField f, {bool name = false}) {
     GridType.phone => 150,
     GridType.people => 180,
     GridType.files => 200,
-    GridType.links => 150,
+    GridType.links => 200,
   };
 }
 
@@ -166,6 +236,33 @@ class GridCell extends StatelessWidget {
             ? const Color(0xFF5BD15F)
             : const Color(0xFF048A0E),
         semanticLabel: 'Ticked',
+      );
+    }
+    if (words.linked(field, v) case final linked?) {
+      if (linked.isEmpty) return const SizedBox.shrink();
+      if (lines > 1) {
+        return Wrap(
+          spacing: 4,
+          runSpacing: 4,
+          clipBehavior: Clip.hardEdge,
+          children: [for (final r in linked) GridLinkChip(r.name)],
+        );
+      }
+      return Row(
+        children: [
+          for (final r in linked.take(2))
+            Flexible(
+              child: Padding(
+                padding: const EdgeInsets.only(right: 4),
+                child: GridLinkChip(r.name),
+              ),
+            ),
+          if (linked.length > 2)
+            Text(
+              '+${linked.length - 2}',
+              style: theme.textTheme.labelSmall?.copyWith(color: c.textMuted),
+            ),
+        ],
       );
     }
     var text = words.text(field, v).trim();

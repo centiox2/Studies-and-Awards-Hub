@@ -10,7 +10,7 @@ import '../../design/app_theme.dart';
 import '../../services/grid_edits.dart';
 import '../../services/grid_tables.dart';
 import '../../services/grid_view_config.dart';
-import '../../services/profile_service.dart' show staffDirectoryProvider;
+import '../../services/grid_words.dart';
 import '../../services/table_copy.dart';
 import '../../services/table_export.dart';
 import '../../state/app_state.dart';
@@ -21,6 +21,7 @@ import '../../widgets/motion.dart';
 import '../../widgets/phone_bits.dart';
 import '../../widgets/table_columns.dart';
 import 'grid_access_dialog.dart';
+import 'grid_calendar.dart';
 import 'grid_cells.dart';
 import 'grid_dialogs.dart';
 import 'grid_editing.dart';
@@ -254,7 +255,7 @@ class _TableViewState extends ConsumerState<_TableView> {
 
   /// What [_shown] was worked out from, so typing elsewhere or a rebuild
   /// doesn't sort everything again.
-  (GridData, GridViewConfig, String, DateTime, Object?)? _shownFor;
+  (GridData, GridViewConfig, String, DateTime, GridWords)? _shownFor;
   ({List<GridRow> rows, List<GridGroup>? groups})? _shownNow;
 
   int get _id => widget.table.id;
@@ -335,13 +336,37 @@ class _TableViewState extends ConsumerState<_TableView> {
     return null;
   }
 
-  void _openRecord(String rec) => showGridRecord(
-    context,
-    table: _id,
-    rec: rec,
-    words: _editing.words,
-    editing: _editing,
+  /// The date column the calendar goes by; null: shown as a sheet (or the
+  /// column is gone, or not this person's to see).
+  GridField? _calendar(GridData data) =>
+      switch (data.fieldById[_config.calendar]) {
+        final f? when f.type.isDate => f,
+        _ => null,
+      };
+
+  Widget _calendarOf(
+    GridData data,
+    GridField by,
+    List<GridRow> rows,
+    GridWords words,
+    ValueChanged<GridRow> open, {
+    Widget? footer,
+  }) => GridCalendar(
+    data: data,
+    rows: rows,
+    by: by,
+    words: words,
+    phone: widget.phone,
+    onBy: (f) => _show(_config.copyWith(calendar: () => f.id)),
+    onOpen: open,
+    onAdd: data.mayEdit
+        ? (d) => _openRecord(_editing.add({by: gridOnDay(by, d)}))
+        : null,
+    footer: footer,
   );
+
+  void _openRecord(String rec) =>
+      showGridRecord(context, table: _id, rec: rec, editing: _editing);
 
   bool _busy = false;
 
@@ -448,6 +473,7 @@ class _TableViewState extends ConsumerState<_TableView> {
       await ref.read(gridDataProvider(_id).notifier).refresh();
       if (!mounted) return;
       setState(() => _error = null);
+      _refreshLinked();
       if (widget.table.fromAirtable && ref.read(isAdminProvider)) {
         ref.invalidate(gridImportStatusProvider);
       }
@@ -458,17 +484,29 @@ class _TableViewState extends ConsumerState<_TableView> {
     }
   }
 
+  /// The tables this one links to, for what their records are called now.
+  void _refreshLinked() {
+    final data = gridDataShown(ref.read(gridDataProvider(_id)));
+    if (data == null) return;
+    final open = ref.read(gridTablesProvider).value ?? const <GridTable>[];
+    for (final to in gridLinkedTables(_id, data, open)) {
+      // One being read for the first time is new as it is.
+      if (!ref.read(gridDataProvider(to)).isLoading) {
+        ref.read(gridDataProvider(to).notifier).refresh().ignore();
+      }
+    }
+  }
+
   void _say(String text) =>
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
 
   ({List<GridRow> rows, List<GridGroup>? groups}) _shown(
     GridData data,
     GridWords words,
-    Object? names,
   ) {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
-    final from = (data, _config, _search.text.trim(), today, names);
+    final from = (data, _config, _search.text.trim(), today, words);
     if (_shownFor != from) {
       _shownFor = from;
       _shownNow = gridShown(
@@ -822,22 +860,15 @@ class _TableViewState extends ConsumerState<_TableView> {
       );
     }
 
-    // Names are needed only by a table that has people in it.
-    final names = data.fields.any((f) => f.type == GridType.people)
-        ? ref.watch(staffDirectoryProvider).value
-        : null;
-    final words = GridWords(
-      people: {for (final p in names ?? const []) p.id: p.fullName},
-    );
-    final shown = _shown(data, words, names);
+    final words = ref.watch(gridWordsProvider(_id));
+    final shown = _shown(data, words);
     final columns = _config.columns(data.fields);
-    _editing.words = words;
     final editable = data.mayEdit;
+    final calendar = _calendar(data);
     void open(GridRow r) => showGridRecord(
       context,
       table: _id,
       rec: r.rec,
-      words: words,
       editing: editable ? _editing : null,
     );
     final narrowed =
@@ -907,6 +938,20 @@ class _TableViewState extends ConsumerState<_TableView> {
           const SizedBox(height: 12),
         ],
       );
+      if (calendar != null) {
+        return RefreshIndicator(
+          onRefresh: _refresh,
+          child: ListView(
+            key: const ValueKey('grid-cards'),
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: EdgeInsets.fromLTRB(pad, 12, pad, 28),
+            children: [
+              top,
+              _calendarOf(data, calendar, shown.rows, words, open),
+            ],
+          ),
+        );
+      }
       final cards = <Object>[
         if (shown.groups case final groups?)
           for (final g in groups) ...[g, ...g.rows]
@@ -985,42 +1030,47 @@ class _TableViewState extends ConsumerState<_TableView> {
         ],
       ),
     );
-    final sheet = GridSheet(
-      // Grouped another way: from the top, nothing folded.
-      key: ValueKey('grid-by-${_config.group}'),
-      columns: columns,
-      rows: shown.rows,
-      groups: shown.groups,
-      config: _config,
-      words: words,
-      headingMenu: (f) => _headingMenu(data, f),
-      onWidth: (f, w) =>
-          _show(_config.copyWith(widths: {..._config.widths, f.id: w})),
-      onOpen: open,
-      editing: editable ? _editing : null,
-      onAdd: editable ? (g) => _add(data, g) : null,
-      onAddField: data.mayManage ? () => showGridField(context, _id) : null,
-      empty: empty,
-      footer: LayoutBuilder(
-        builder: (context, box) => Row(
-          children: [
-            if (editable)
-              IconButton(
-                key: const ValueKey('grid-add'),
-                tooltip: 'Add a record',
-                onPressed: () => _openRecord(_editing.add()),
-                icon: const Icon(Icons.add, size: 20),
-              ),
-            Expanded(child: _count(data, shown.rows)),
-            ConstrainedBox(
-              constraints: BoxConstraints(maxWidth: box.maxWidth * .6),
-              child: _source(data),
+    final footer = LayoutBuilder(
+      builder: (context, box) => Row(
+        children: [
+          if (editable)
+            IconButton(
+              key: const ValueKey('grid-add'),
+              tooltip: 'Add a record',
+              onPressed: () => _openRecord(_editing.add()),
+              icon: const Icon(Icons.add, size: 20),
             ),
-            _refreshButton(data),
-          ],
-        ),
+          Expanded(child: _count(data, shown.rows)),
+          ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: box.maxWidth * .6),
+            child: _source(data),
+          ),
+          _refreshButton(data),
+        ],
       ),
     );
+    final sheet = calendar != null
+        ? _calendarOf(data, calendar, shown.rows, words, open, footer: footer)
+        : GridSheet(
+            // Grouped another way: from the top, nothing folded.
+            key: ValueKey('grid-by-${_config.group}'),
+            columns: columns,
+            rows: shown.rows,
+            groups: shown.groups,
+            config: _config,
+            words: words,
+            headingMenu: (f) => _headingMenu(data, f),
+            onWidth: (f, w) =>
+                _show(_config.copyWith(widths: {..._config.widths, f.id: w})),
+            onOpen: open,
+            editing: editable ? _editing : null,
+            onAdd: editable ? (g) => _add(data, g) : null,
+            onAddField: data.mayManage
+                ? () => showGridField(context, _id)
+                : null,
+            empty: empty,
+            footer: footer,
+          );
     return RefreshIndicator(
       onRefresh: _refresh,
       // The records, whatever they sit in; not the sheet moving sideways.
@@ -1103,8 +1153,7 @@ class _TableViewState extends ConsumerState<_TableView> {
       message: 'How the copy from Airtable is doing',
       child: TextButton.icon(
         key: const ValueKey('grid-import-status'),
-        onPressed: () =>
-            showGridImport(context, widget.table, const GridWords()),
+        onPressed: () => showGridImport(context, widget.table),
         icon: Icon(
           wrong ? Icons.warning_amber_rounded : Icons.sync,
           size: 16,
@@ -1323,18 +1372,21 @@ class _TableViewState extends ConsumerState<_TableView> {
           onTap: _practice,
         ),
     ];
+    // A calendar has no columns, groups or order to choose.
+    final sheet = _calendar(data) == null;
     return [
-      tool(
-        key: 'grid-columns',
-        icon: Icons.visibility_off_outlined,
-        label: hidden == 0
-            ? 'Hide fields'
-            : hidden == 1
-            ? '1 hidden field'
-            : '$hidden hidden fields',
-        use: hidden == 0 ? null : GridUse.hidden,
-        onPressed: () => _columns(data),
-      ),
+      if (sheet)
+        tool(
+          key: 'grid-columns',
+          icon: Icons.visibility_off_outlined,
+          label: hidden == 0
+              ? 'Hide fields'
+              : hidden == 1
+              ? '1 hidden field'
+              : '$hidden hidden fields',
+          use: hidden == 0 ? null : GridUse.hidden,
+          onPressed: () => _columns(data),
+        ),
       tool(
         key: 'grid-filter',
         icon: Icons.filter_list,
@@ -1342,27 +1394,29 @@ class _TableViewState extends ConsumerState<_TableView> {
         use: filters == 0 ? null : GridUse.filtered,
         onPressed: () => _filter(data),
       ),
-      tool(
-        key: 'grid-group',
-        icon: Icons.splitscreen_outlined,
-        label: group == 0 ? 'Group' : 'Grouped by ${fields(group)}',
-        use: group == 0 ? null : GridUse.grouped,
-        onPressed: () async {
-          final next = await showGridGrouping(context, data, _config);
-          if (next != null && mounted) _show(next);
-        },
-      ),
-      tool(
-        key: 'grid-sort',
-        icon: Icons.swap_vert,
-        label: sorts == 0 ? 'Sort' : 'Sorted by ${fields(sorts)}',
-        use: sorts == 0 ? null : GridUse.sorted,
-        onPressed: () async {
-          final next = await showGridSorting(context, data, _config);
-          if (next != null && mounted) _show(next);
-        },
-      ),
-      if (!widget.phone)
+      if (sheet)
+        tool(
+          key: 'grid-group',
+          icon: Icons.splitscreen_outlined,
+          label: group == 0 ? 'Group' : 'Grouped by ${fields(group)}',
+          use: group == 0 ? null : GridUse.grouped,
+          onPressed: () async {
+            final next = await showGridGrouping(context, data, _config);
+            if (next != null && mounted) _show(next);
+          },
+        ),
+      if (sheet)
+        tool(
+          key: 'grid-sort',
+          icon: Icons.swap_vert,
+          label: sorts == 0 ? 'Sort' : 'Sorted by ${fields(sorts)}',
+          use: sorts == 0 ? null : GridUse.sorted,
+          onPressed: () async {
+            final next = await showGridSorting(context, data, _config);
+            if (next != null && mounted) _show(next);
+          },
+        ),
+      if (!widget.phone && sheet)
         PopupMenuButton<GridRowHeight>(
           key: const ValueKey('grid-height'),
           tooltip: 'Row height',
@@ -1412,6 +1466,12 @@ class _TableViewState extends ConsumerState<_TableView> {
       for (final v in data.views)
         if (v.shared) v,
     ];
+    final calendar = _calendar(data);
+    // The first date shown, or else any.
+    final date = [
+      ..._config.columns(data.fields),
+      ...data.fields,
+    ].where((f) => f.type.isDate).firstOrNull;
     // A shared view is the managers' to change.
     final may = view != null && (!view.shared || data.level >= 3);
 
@@ -1472,6 +1532,20 @@ class _TableViewState extends ConsumerState<_TableView> {
           for (final v in mine) pick(v),
         ],
         const PopupMenuDivider(),
+        if (calendar != null)
+          item(
+            'grid-view-sheet',
+            Icons.grid_on,
+            'Show as a grid',
+            () => _show(_config.copyWith(calendar: () => null)),
+          )
+        else if (date != null)
+          item(
+            'grid-view-calendar',
+            Icons.calendar_month_outlined,
+            'Show as a calendar',
+            () => _show(_config.copyWith(calendar: () => date.id)),
+          ),
         if (changed && may)
           item(
             'grid-view-update',
@@ -1515,11 +1589,21 @@ class _TableViewState extends ConsumerState<_TableView> {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.grid_on, size: 16, color: Color(0xFF166EE1)),
+              calendar == null
+                  ? const Icon(
+                      Icons.grid_on,
+                      size: 16,
+                      color: Color(0xFF166EE1),
+                    )
+                  : const Icon(
+                      Icons.calendar_month_outlined,
+                      size: 17,
+                      color: Color(0xFFD54402),
+                    ),
               const SizedBox(width: 8),
               Flexible(
                 child: Text(
-                  view?.name ?? 'Grid view',
+                  view?.name ?? (calendar == null ? 'Grid view' : 'Calendar'),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.labelLarge,

@@ -7,6 +7,7 @@ import '../../services/edit_queue.dart';
 import '../../services/grid_edits.dart';
 import '../../services/grid_tables.dart';
 import '../../services/grid_view_config.dart';
+import '../../services/grid_words.dart';
 import '../../widgets/detail_pane.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/motion.dart';
@@ -14,31 +15,25 @@ import '../../widgets/queued_edits.dart';
 import '../daily_reports/report_style.dart' show SoftSegments;
 import 'grid_cells.dart';
 import 'grid_editing.dart';
+import 'grid_files.dart';
+import 'grid_links.dart';
 
 /// Everything in one record of [table], and its history; changed here too
-/// with [editing].
+/// by whoever may ([editing]: as the page it's opened from does).
 Future<void> showGridRecord(
   BuildContext context, {
   required int table,
   required String rec,
-  required GridWords words,
   GridEditing? editing,
 }) => showDetails<void>(
   context: context,
-  builder: (_) =>
-      _RecordDialog(table: table, rec: rec, words: words, editing: editing),
+  builder: (_) => _RecordDialog(table: table, rec: rec, editing: editing),
 );
 
 class _RecordDialog extends ConsumerStatefulWidget {
-  const _RecordDialog({
-    required this.table,
-    required this.rec,
-    required this.words,
-    this.editing,
-  });
+  const _RecordDialog({required this.table, required this.rec, this.editing});
   final int table;
   final String rec;
-  final GridWords words;
   final GridEditing? editing;
 
   @override
@@ -46,6 +41,10 @@ class _RecordDialog extends ConsumerStatefulWidget {
 }
 
 class _RecordDialogState extends ConsumerState<_RecordDialog> {
+  late final GridEditing _editing =
+      widget.editing ?? GridEditing(this, ref, widget.table);
+  GridWords _words = const GridWords();
+
   bool _history = false;
   bool _showEmpty = false;
 
@@ -80,7 +79,8 @@ class _RecordDialogState extends ConsumerState<_RecordDialog> {
     final data = gridDataShown(ref.watch(gridDataProvider(widget.table)));
     final row = data?.rowByRec[widget.rec];
     // Looked at each time: the right to change it may have gone.
-    final editing = data?.mayEdit ?? false ? widget.editing : null;
+    final editing = data?.mayEdit ?? false ? _editing : null;
+    _words = ref.watch(gridWordsProvider(widget.table));
 
     final Widget body;
     if (data == null || row == null) {
@@ -128,7 +128,7 @@ class _RecordDialogState extends ConsumerState<_RecordDialog> {
     return AlertDialog(
       key: const ValueKey('grid-record-dialog'),
       title: Text(
-        data == null || row == null ? 'Record' : widget.words.name(data, row),
+        data == null || row == null ? 'Record' : _words.name(data, row),
       ),
       insetPadding: phone
           ? const EdgeInsets.symmetric(horizontal: 16, vertical: 24)
@@ -170,7 +170,7 @@ class _RecordDialogState extends ConsumerState<_RecordDialog> {
             theme,
             c,
             f,
-            row[f],
+            row,
             phone,
             edit: gridCanEdit(f) ? _editor(theme, c, f, row, editing) : null,
           ),
@@ -185,7 +185,7 @@ class _RecordDialogState extends ConsumerState<_RecordDialog> {
     final empty = fields.length - filled.length;
     return [
       for (final f in _showEmpty ? fields : filled)
-        _field(theme, c, f, row[f], phone),
+        _field(theme, c, f, row, phone),
       if (empty > 0)
         Align(
           alignment: Alignment.centerLeft,
@@ -206,7 +206,7 @@ class _RecordDialogState extends ConsumerState<_RecordDialog> {
     ThemeData theme,
     Clarity c,
     GridField f,
-    Object? v,
+    GridRow row,
     bool phone, {
     Widget? edit,
   }) {
@@ -226,8 +226,9 @@ class _RecordDialogState extends ConsumerState<_RecordDialog> {
         ),
       ],
     );
-    final value = edit ?? _value(theme, c, f, v);
-    final stacked = phone || f.type == GridType.longText;
+    final value = edit ?? _value(theme, c, f, row);
+    final stacked =
+        phone || f.type == GridType.longText || f.type == GridType.files;
     return Container(
       key: ValueKey('grid-record-field-${f.id}'),
       padding: EdgeInsets.symmetric(vertical: edit == null ? 9 : 6),
@@ -286,6 +287,24 @@ class _RecordDialogState extends ConsumerState<_RecordDialog> {
         semanticLabel: f.name,
       );
     }
+    if (f.type == GridType.files) {
+      return GridFilesBox(
+        table: widget.table,
+        rec: row.rec,
+        field: f,
+        editing: editing,
+      );
+    }
+    if (f.type == GridType.links) {
+      final open = ref.watch(gridTablesProvider).value ?? const [];
+      final may = open.any((t) => t.id == f.linkTable);
+      return _links(
+        f,
+        v,
+        onChange: may ? save : null,
+        onPick: may ? () => editing.ask(context, row, f) : null,
+      );
+    }
     return Builder(
       builder: (context) => InkWell(
         key: ValueKey('grid-edit-${f.id}'),
@@ -315,11 +334,8 @@ class _RecordDialogState extends ConsumerState<_RecordDialog> {
                         style: TextStyle(color: c.textMuted),
                       )
                     : f.type.isDate
-                    ? Text(
-                        widget.words.text(f, v),
-                        style: theme.textTheme.bodyMedium,
-                      )
-                    : _value(theme, c, f, v),
+                    ? Text(_words.text(f, v), style: theme.textTheme.bodyMedium)
+                    : _value(theme, c, f, row),
               ),
               if (f.type.isDate && v != null)
                 IconButton(
@@ -345,6 +361,25 @@ class _RecordDialogState extends ConsumerState<_RecordDialog> {
     );
   }
 
+  Widget _links(
+    GridField f,
+    Object? v, {
+    ValueChanged<Object?>? onChange,
+    VoidCallback? onPick,
+  }) => GridLinksBox(
+    field: f,
+    value: v,
+    words: _words,
+    onOpen: (rec) => showGridRecord(
+      context,
+      table: f.linkTable!,
+      rec: rec,
+      editing: _editing.of(f.linkTable!),
+    ),
+    onChange: onChange,
+    onPick: onPick,
+  );
+
   /// Puts back what [h] changed.
   Future<void> _putBack(
     GridData data,
@@ -368,7 +403,8 @@ class _RecordDialogState extends ConsumerState<_RecordDialog> {
             f,
       ];
 
-  Widget _value(ThemeData theme, Clarity c, GridField f, Object? v) {
+  Widget _value(ThemeData theme, Clarity c, GridField f, GridRow row) {
+    final v = row[f];
     if (v == null) {
       return Text('—', style: TextStyle(color: c.textMuted));
     }
@@ -381,30 +417,11 @@ class _RecordDialogState extends ConsumerState<_RecordDialog> {
         ],
       );
     }
-    if (f.type == GridType.files && v is List) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          for (final x in v)
-            if (x is Map)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 4),
-                child: Row(
-                  children: [
-                    Icon(Icons.attach_file, size: 15, color: c.textMuted),
-                    const SizedBox(width: 6),
-                    Flexible(child: Text('${x['name'] ?? 'File'}')),
-                  ],
-                ),
-              ),
-          Text(
-            'The files themselves are still in Airtable.',
-            style: theme.textTheme.bodySmall?.copyWith(color: c.textMuted),
-          ),
-        ],
-      );
+    if (f.type == GridType.files) {
+      return GridFilesBox(table: widget.table, rec: row.rec, field: f);
     }
-    final text = widget.words.text(f, v);
+    if (f.type == GridType.links) return _links(f, v);
+    final text = _words.text(f, v);
     return SelectableText(text, style: theme.textTheme.bodyMedium);
   }
 
@@ -498,7 +515,7 @@ class _RecordDialogState extends ConsumerState<_RecordDialog> {
         ? 'empty'
         : f.type == GridType.checkbox
         ? 'ticked'
-        : widget.words.text(f, v);
+        : _words.text(f, v);
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),

@@ -369,12 +369,15 @@ Reading and writing the device database.
 | File | What it is | Declares |
 | --- | --- | --- |
 | [grid_access_dialog.dart](../lib/screens/tables/grid_access_dialog.dart) | Who has a table, and what each may do with it (admins only: someone given a table to manage can't pass it on). True when it was saved. | showGridAccess() |
-| [grid_cells.dart](../lib/screens/tables/grid_cells.dart) | An option exactly as Airtable shows it. | gridTypeIcon(), GridTag, GridUse, gridUseFill(), gridUseTint(), gridColumnWidth(), GridCell |
+| [grid_calendar.dart](../lib/screens/tables/grid_calendar.dart) | The table's records on the days of a month, Monday first. Wide: a calendar that fills the space, each record by its name. On a [phone]: | gridCellDay(), gridOnDay(), GridCalendar |
+| [grid_cells.dart](../lib/screens/tables/grid_cells.dart) | An option exactly as Airtable shows it. | gridTypeIcon(), GridTag, GridLinkChip, GridUse, gridUseFill(), gridUseTint(), gridColumnWidth(), GridCell |
 | [grid_dialogs.dart](../lib/screens/tables/grid_dialogs.dart) | The Filter dialog: which records to show, with a new filter on [add] started. Null when cancelled. | showGridFilters(), showGridSorting(), showGridGrouping(), gridCanGroup(), GridViewName, showGridViewName() |
 | [grid_editing.dart](../lib/screens/tables/grid_editing.dart) | Changing the records of one table: asks for a value where one isn't typed, saves it, says what went wrong, and undoes the last change. Shared by the sheet, the cards and the record. | GridEditing, showGridPick(), gridKeyboard(), GridTextBox, showGridDeleted() |
+| [grid_files.dart](../lib/screens/tables/grid_files.dart) | The files a cell holds: each opens; with [editing], files are added (from this device, or ones already in the office Drive) and taken off. | describeGridFileError(), showGridFiles(), GridFilesBox |
 | [grid_import_dialog.dart](../lib/screens/tables/grid_import_dialog.dart) | Admins: how [table]'s copy from Airtable is doing, and copying it again. | showGridImport(), gridWhen() |
+| [grid_links.dart](../lib/screens/tables/grid_links.dart) | The records a cell of [field] links to, as a list that opens them; with [onChange], links are added and taken off too. | GridLinksBox, showGridLinks() |
 | [grid_manage.dart](../lib/screens/tables/grid_manage.dart) | A kind of field, in Airtable's words. | gridTypeName(), showGridFields(), showGridField(), deleteGridField() |
-| [grid_record.dart](../lib/screens/tables/grid_record.dart) | Everything in one record of [table], and its history; changed here too with [editing]. | showGridRecord() |
+| [grid_record.dart](../lib/screens/tables/grid_record.dart) | Everything in one record of [table], and its history; changed here too by whoever may ([editing]: as the page it's opened from does). | showGridRecord() |
 | [grid_sheet.dart](../lib/screens/tables/grid_sheet.dart) | A table as a sheet, laid out as in Airtable: the record's name stays in place while the other columns scroll sideways, each heading has a menu, the columns sorted, grouped or filtered by are tinted, and the number of rec… | GridSheet |
 | [grid_tabs.dart](../lib/screens/tables/grid_tabs.dart) | The tables as tabs along the top, as in Airtable, with a list of them all at the end once there are several. | GridTabs |
 | [tables_screen.dart](../lib/screens/tables/tables_screen.dart) | Tables: what used to be in Airtable, one sheet per table, laid out as people know it from there: the tables as tabs along the top, then the view with its buttons, then the sheet. | TablesScreen |
@@ -449,8 +452,9 @@ Work that isn't UI: online calls, sync, notifications, logs, exports.
 | [file_delivery_stub.dart](../lib/services/file_delivery_stub.dart) | Fallback for unsupported targets; replaced by the conditional import. | saveFileBytes(), openFileBytes(), launchFileBytes() |
 | [file_delivery_web.dart](../lib/services/file_delivery_web.dart) | Saves [bytes] by triggering a browser download of [defaultName]. Returns the suggested filename (browsers don't report the chosen path), or null if the download was blocked or failed. | saveFileBytes(), openFileBytes(), launchFileBytes() |
 | [grid_edits.dart](../lib/services/grid_edits.dart) | A change on its way to the online database, or waiting on this device. | gridCanEdit(), gridTyped(), gridEditText(), gridNewRecord(), gridDayCell(), gridTimeCell(), gridParse(), gridSameCell(), GridEdit, gridWithEdits(), GridChoiceDraft, gridNextColour(), gridChoicesJson() |
-| [grid_tables.dart](../lib/services/grid_tables.dart) | What a column holds. The online database knows these by [code]. | GridType, GridChoice, GridField, GridRow, GridSavedView, GridTable, GridData, GridChange, GridAccessKind, GridAccessWho, GridAccessPerson, GridAccess, GridDeletedField, GridImportStatus +11 more |
+| [grid_tables.dart](../lib/services/grid_tables.dart) | What a column holds. The online database knows these by [code]. | GridType, GridFile, GridChoice, GridField, GridRow, GridSavedView, GridTable, GridData, GridChange, GridAccessKind, GridAccessWho, GridAccessPerson, GridAccess, GridDeletedField +12 more |
 | [grid_view_config.dart](../lib/services/grid_view_config.dart) | What a filter asks of a cell. | GridOp, GridFilter, GridSort, GridRowHeight, GridViewConfig, GridWords, gridMatches(), GridGroup |
+| [grid_words.dart](../lib/services/grid_words.dart) | What the records of a table are called, by their id. Null while they aren't read, or can't be. | gridNamesProvider, gridNames(), gridLinkedTables(), gridWordsProvider |
 | [home_widget.dart](../lib/services/home_widget.dart) | Android's "My day" home-screen widget (TodayWidget.kt): the app hands over your open tasks whenever they change, and nothing (signed out) once you sign out. The widget works out "today" and "overdue" itself. | HomeWidget, homeWidgetProvider |
 | [leave_service.dart](../lib/services/leave_service.dart) | Leave, read and changed online as the signed-in person. The online database checks who may see and decide what. | LeaveService, leaveServiceProvider, leaveAvailableProvider, leaveVersionProvider, LeaveVersion, weekLeaveProvider, upcomingLeaveProvider, leaveStaffByDay(), describeLeaveError() |
 | [memory_saver.dart](../lib/services/memory_saver.dart) | The drawing engine keeps textures it may draw again. By default it may keep twelve screens' worth; on a 3000×2000 screen that's about 290 MB, which on a laptop's shared graphics memory comes out of the RAM. | dormantProvider, Dormancy, GraphicsCache |
@@ -630,6 +634,12 @@ first (`p_token`) and checks access with `private.` helpers.
 | `drive_account_get` | [20261231130000_google_drive.sql](../supabase/migrations/20261231130000_google_drive.sql) |  |  |
 | `drive_account_save` | [20261231130000_google_drive.sql](../supabase/migrations/20261231130000_google_drive.sql) |  |  |
 | `drive_folders_taken` | [20270102110000_security_sweep_review.sql](../supabase/migrations/20270102110000_security_sweep_review.sql) |  |  |
+| `drive_grid_add` | [20270111090000_grid_links_files.sql](../supabase/migrations/20270111090000_grid_links_files.sql) |  |  |
+| `drive_grid_copied` | [20270111090000_grid_links_files.sql](../supabase/migrations/20270111090000_grid_links_files.sql) |  |  |
+| `drive_grid_due` | [20270111090000_grid_links_files.sql](../supabase/migrations/20270111090000_grid_links_files.sql) |  |  |
+| `drive_grid_file` | [20270111090000_grid_links_files.sql](../supabase/migrations/20270111090000_grid_links_files.sql) |  |  |
+| `drive_grid_folder` | [20270111090000_grid_links_files.sql](../supabase/migrations/20270111090000_grid_links_files.sql) |  |  |
+| `drive_grid_may_add` | [20270111090000_grid_links_files.sql](../supabase/migrations/20270111090000_grid_links_files.sql) |  |  |
 | `drive_job_ok` | [20270101090000_visa_tasks.sql](../supabase/migrations/20270101090000_visa_tasks.sql) |  |  |
 | `drive_state_new` | [20261231130000_google_drive.sql](../supabase/migrations/20261231130000_google_drive.sql) |  |  |
 | `drive_state_take` | [20261231130000_google_drive.sql](../supabase/migrations/20261231130000_google_drive.sql) |  |  |
@@ -650,20 +660,20 @@ first (`p_token`) and checks access with `private.` helpers.
 | `grid_access_list` | [20270108090000_grid_tables.sql](../supabase/migrations/20270108090000_grid_tables.sql) |  |  |
 | `grid_access_read` | [20270110090000_grid_manage.sql](../supabase/migrations/20270110090000_grid_manage.sql) |  | [grid_tables.dart](../lib/services/grid_tables.dart) |
 | `grid_access_set` | [20270108090000_grid_tables.sql](../supabase/migrations/20270108090000_grid_tables.sql) |  | [grid_tables.dart](../lib/services/grid_tables.dart) |
-| `grid_add` | [20270108090000_grid_tables.sql](../supabase/migrations/20270108090000_grid_tables.sql) |  | [grid_edits.dart](../lib/services/grid_edits.dart), [grid_tables.dart](../lib/services/grid_tables.dart) |
-| `grid_delete` | [20270108090000_grid_tables.sql](../supabase/migrations/20270108090000_grid_tables.sql) |  | [grid_edits.dart](../lib/services/grid_edits.dart), [grid_tables.dart](../lib/services/grid_tables.dart) |
+| `grid_add` | [20270111090000_grid_links_files.sql](../supabase/migrations/20270111090000_grid_links_files.sql) |  | [drive_service.dart](../lib/services/drive_service.dart), [grid_edits.dart](../lib/services/grid_edits.dart), [grid_tables.dart](../lib/services/grid_tables.dart) |
+| `grid_delete` | [20270111090000_grid_links_files.sql](../supabase/migrations/20270111090000_grid_links_files.sql) |  | [grid_edits.dart](../lib/services/grid_edits.dart), [grid_tables.dart](../lib/services/grid_tables.dart) |
 | `grid_deleted` | [20270108090000_grid_tables.sql](../supabase/migrations/20270108090000_grid_tables.sql) |  | [grid_tables.dart](../lib/services/grid_tables.dart) |
 | `grid_field_save` | [20270110090000_grid_manage.sql](../supabase/migrations/20270110090000_grid_manage.sql) |  | [grid_tables.dart](../lib/services/grid_tables.dart) |
 | `grid_fields_deleted` | [20270110090000_grid_manage.sql](../supabase/migrations/20270110090000_grid_manage.sql) |  | [grid_tables.dart](../lib/services/grid_tables.dart) |
 | `grid_fields_order` | [20270110090000_grid_manage.sql](../supabase/migrations/20270110090000_grid_manage.sql) |  | [grid_tables.dart](../lib/services/grid_tables.dart) |
 | `grid_import_now` | [20270108100000_grid_import.sql](../supabase/migrations/20270108100000_grid_import.sql) |  | [grid_tables.dart](../lib/services/grid_tables.dart) |
-| `grid_import_status` | [20270108100000_grid_import.sql](../supabase/migrations/20270108100000_grid_import.sql) |  | [grid_tables.dart](../lib/services/grid_tables.dart) |
+| `grid_import_status` | [20270111090000_grid_links_files.sql](../supabase/migrations/20270111090000_grid_links_files.sql) |  | [grid_tables.dart](../lib/services/grid_tables.dart) |
 | `grid_list` | [20270109090000_grid_practice.sql](../supabase/migrations/20270109090000_grid_practice.sql) |  | [grid_tables.dart](../lib/services/grid_tables.dart) |
-| `grid_practice_make` | [20270109090000_grid_practice.sql](../supabase/migrations/20270109090000_grid_practice.sql) |  | [grid_tables.dart](../lib/services/grid_tables.dart) |
+| `grid_practice_make` | [20270111090000_grid_links_files.sql](../supabase/migrations/20270111090000_grid_links_files.sql) |  | [grid_tables.dart](../lib/services/grid_tables.dart) |
 | `grid_practice_remove` | [20270109090000_grid_practice.sql](../supabase/migrations/20270109090000_grid_practice.sql) |  | [grid_tables.dart](../lib/services/grid_tables.dart) |
 | `grid_read` | [20270108090000_grid_tables.sql](../supabase/migrations/20270108090000_grid_tables.sql) |  | [grid_tables.dart](../lib/services/grid_tables.dart) |
 | `grid_record_history` | [20270108090000_grid_tables.sql](../supabase/migrations/20270108090000_grid_tables.sql) |  | [grid_tables.dart](../lib/services/grid_tables.dart) |
-| `grid_save` | [20270108090000_grid_tables.sql](../supabase/migrations/20270108090000_grid_tables.sql) |  | [edit_queue.dart](../lib/services/edit_queue.dart), [grid_edits.dart](../lib/services/grid_edits.dart), [grid_tables.dart](../lib/services/grid_tables.dart) |
+| `grid_save` | [20270111090000_grid_links_files.sql](../supabase/migrations/20270111090000_grid_links_files.sql) |  | [edit_queue.dart](../lib/services/edit_queue.dart), [grid_edits.dart](../lib/services/grid_edits.dart), [grid_tables.dart](../lib/services/grid_tables.dart) |
 | `grid_table_save` | [20270108090000_grid_tables.sql](../supabase/migrations/20270108090000_grid_tables.sql) |  |  |
 | `grid_view_delete` | [20270108090000_grid_tables.sql](../supabase/migrations/20270108090000_grid_tables.sql) |  | [grid_tables.dart](../lib/services/grid_tables.dart) |
 | `grid_view_save` | [20270108090000_grid_tables.sql](../supabase/migrations/20270108090000_grid_tables.sql) |  | [grid_tables.dart](../lib/services/grid_tables.dart) |
@@ -851,16 +861,26 @@ first (`p_token`) and checks access with `private.` helpers.
 | `grid_apply_staged` | [20270108100000_grid_import.sql](../supabase/migrations/20270108100000_grid_import.sql) |  |
 | `grid_bump` | [20270108090000_grid_tables.sql](../supabase/migrations/20270108090000_grid_tables.sql) |  |
 | `grid_clean` | [20270108090000_grid_tables.sql](../supabase/migrations/20270108090000_grid_tables.sql) |  |
+| `grid_file_cell` | [20270111090000_grid_links_files.sql](../supabase/migrations/20270111090000_grid_links_files.sql) |  |
+| `grid_file_urls` | [20270111090000_grid_links_files.sql](../supabase/migrations/20270111090000_grid_links_files.sql) |  |
+| `grid_files_clean` | [20270111090000_grid_links_files.sql](../supabase/migrations/20270111090000_grid_links_files.sql) |  |
+| `grid_files_dispatch` | [20270111090000_grid_links_files.sql](../supabase/migrations/20270111090000_grid_links_files.sql) |  |
+| `grid_files_due` | [20270111090000_grid_links_files.sql](../supabase/migrations/20270111090000_grid_links_files.sql) |  |
+| `grid_files_missing` | [20270111090000_grid_links_files.sql](../supabase/migrations/20270111090000_grid_links_files.sql) |  |
 | `grid_from_airtable` | [20270108100000_grid_import.sql](../supabase/migrations/20270108100000_grid_import.sql) |  |
+| `grid_hold` | [20270111090000_grid_links_files.sql](../supabase/migrations/20270111090000_grid_links_files.sql) |  |
 | `grid_import` | [20270108100000_grid_import.sql](../supabase/migrations/20270108100000_grid_import.sql) |  |
 | `grid_import_next` | [20270108100000_grid_import.sql](../supabase/migrations/20270108100000_grid_import.sql) |  |
 | `grid_import_schema` | [20270108100000_grid_import.sql](../supabase/migrations/20270108100000_grid_import.sql) |  |
 | `grid_level` | [20270108090000_grid_tables.sql](../supabase/migrations/20270108090000_grid_tables.sql) |  |
+| `grid_link_back` | [20270111090000_grid_links_files.sql](../supabase/migrations/20270111090000_grid_links_files.sql) |  |
 | `grid_note` | [20270108090000_grid_tables.sql](../supabase/migrations/20270108090000_grid_tables.sql) |  |
 | `grid_open` | [20270108090000_grid_tables.sql](../supabase/migrations/20270108090000_grid_tables.sql) |  |
 | `grid_options_of` | [20270108100000_grid_import.sql](../supabase/migrations/20270108100000_grid_import.sql) |  |
+| `grid_other_side` | [20270111090000_grid_links_files.sql](../supabase/migrations/20270111090000_grid_links_files.sql) |  |
 | `grid_require` | [20270108090000_grid_tables.sql](../supabase/migrations/20270108090000_grid_tables.sql) |  |
 | `grid_require_admin` | [20270108090000_grid_tables.sql](../supabase/migrations/20270108090000_grid_tables.sql) |  |
+| `grid_require_link` | [20270111090000_grid_links_files.sql](../supabase/migrations/20270111090000_grid_links_files.sql) |  |
 | `grid_row_json` | [20270108090000_grid_tables.sql](../supabase/migrations/20270108090000_grid_tables.sql) |  |
 | `grid_same` | [20270108100000_grid_import.sql](../supabase/migrations/20270108100000_grid_import.sql) |  |
 | `grid_type_of` | [20270108100000_grid_import.sql](../supabase/migrations/20270108100000_grid_import.sql) |  |
@@ -993,6 +1013,7 @@ first (`p_token`) and checks access with `private.` helpers.
 | `private.grid_access` | [20270108090000_grid_tables.sql](../supabase/migrations/20270108090000_grid_tables.sql) |
 | `private.grid_checks` | [20270108100000_grid_import.sql](../supabase/migrations/20270108100000_grid_import.sql) |
 | `private.grid_fields` | [20270108090000_grid_tables.sql](../supabase/migrations/20270108090000_grid_tables.sql) |
+| `private.grid_files` | [20270111090000_grid_links_files.sql](../supabase/migrations/20270111090000_grid_links_files.sql) |
 | `private.grid_history` | [20270108090000_grid_tables.sql](../supabase/migrations/20270108090000_grid_tables.sql) |
 | `private.grid_import_state` | [20270108100000_grid_import.sql](../supabase/migrations/20270108100000_grid_import.sql) |
 | `private.grid_imports` | [20270108100000_grid_import.sql](../supabase/migrations/20270108100000_grid_import.sql) |
@@ -1166,6 +1187,7 @@ first (`p_token`) and checks access with `private.` helpers.
 - [20270108100000_grid_import.sql](../supabase/migrations/20270108100000_grid_import.sql): Copying Airtable's tables into the app's (docs/tables.md, step T2), and checking the copies every night. * private.grid_import_schema: the columns and choices, from Airtable.
 - [20270109090000_grid_practice.sql](../supabase/migrations/20270109090000_grid_practice.sql): Practice copies (docs/tables.md, "Try"): a table's columns and records, copied into a table of the app's own, so changing records can be tried before the app takes over from Airtable.
 - [20270110090000_grid_manage.sql](../supabase/migrations/20270110090000_grid_manage.sql): Columns, choices and access managed in the app (docs/tables.md, T6). * grid_field_save:
+- [20270111090000_grid_links_files.sql](../supabase/migrations/20270111090000_grid_links_files.sql): Links between tables, and files (docs/tables.md, T5). Links * Both tables of a link show it. Changing it in one changes the other with it (private.grid_link_back), when the app is in charge of both.
 
 ## Edge functions (`supabase/functions/`)
 
@@ -1318,6 +1340,7 @@ suites: `test/cloud_sync_test.dart` (a fake online database in memory,
 | [drive_links_sql_test.mjs](../tool/drive_links_sql_test.mjs) | Drive files linked to a task (nothing uploaded): the helpers they use |
 | [favourites_sql_test.mjs](../tool/favourites_sql_test.mjs) | Favourites on their own: the accounts table and the token check are |
 | [grid_import_sql_test.mjs](../tool/grid_import_sql_test.mjs) | Copying Airtable's tables into the app's, with a stand-in for Airtable |
+| [grid_links_files_sql_test.mjs](../tool/grid_links_files_sql_test.mjs) | Links between tables (both ends change together, only where the app is |
 | [grid_manage_sql_test.mjs](../tool/grid_manage_sql_test.mjs) | Managing the app's tables: the first column always stays, names aren't |
 | [grid_practice_sql_test.mjs](../tool/grid_practice_sql_test.mjs) | Practice copies of the app's tables: every column, choice and record |
 | [grid_tables_sql_test.mjs](../tool/grid_tables_sql_test.mjs) | Tables in the app, on their own (the accounts, token check and activity |

@@ -7,7 +7,7 @@ import 'package:flutter/foundation.dart'
 /// pubspec.yaml (a test checks), so Settings, the "What's new" window and
 /// the installers all say the same.
 abstract final class AppInfo {
-  static const version = '3.29.0';
+  static const version = '3.30.0';
 
   /// Show "What's new" after an update (the real app only; tests leave it
   /// off so it never covers the screen under test).
@@ -39,6 +39,12 @@ abstract final class AppInfo {
 
   /// Newest first.
   static const releases = <Release>[
+    Release('3.30.0', 'December 2026', [
+      'Tables: linked records show by name. Open a record to go to the ones it is linked to, or to link and unlink them. The record at the other end changes too.',
+      'Files on a record open inside the app. Where records can be changed, add files from this device or from the office Google Drive, or take them off; a record’s History can put them back.',
+      'Any table with a date can be shown as a calendar, from the menu with its views. Search and filters still apply, and it can be saved as a view. Tap a day to see its records or add one.',
+      'Once an admin connects Google Drive in Settings › Connections, the files still in Airtable are copied there, into one folder per table.',
+    ]),
     Release('3.29.0', 'December 2026', [
       'Tables: admins choose who has each table, by person, role, department or everyone, and whether they can view, edit or manage it. It is in the table’s ⋯ menu, under Who has access.',
       'In tables the app is in charge of (practice copies for now), managers add, rename, order and delete fields from a heading or from Fields in the ⋯ menu. A deleted field can be put back with what was in it.',

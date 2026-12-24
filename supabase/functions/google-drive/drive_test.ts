@@ -7,6 +7,7 @@ import {
   exportAs,
   fileIdFrom,
   folderMime,
+  fromAirtable,
   guessDestination,
   isDriveId,
   item,
@@ -179,4 +180,20 @@ Deno.test("only files that open here can be linked", () => {
   assertFalse(linkable("application/vnd.google-apps.form"));
   assertFalse(linkable("application/vnd.google-apps.folder"));
   assertFalse(linkable("application/vnd.google-apps.shortcut"));
+});
+
+Deno.test("only Airtable's own addresses are fetched for its files", () => {
+  assert(fromAirtable("https://v5.airtableusercontent.com/v3/u/1/a.pdf"));
+  assert(fromAirtable("https://dl.airtable.com/.attachments/x/y.pdf"));
+  for (
+    const other of [
+      "http://v5.airtableusercontent.com/a.pdf",
+      "https://airtableusercontent.com.example.com/a.pdf",
+      "https://notairtable.com/a.pdf",
+      "https://127.0.0.1/a.pdf",
+      "file:///etc/passwd",
+      "",
+      null,
+    ]
+  ) assertFalse(fromAirtable(other));
 });

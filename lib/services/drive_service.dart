@@ -377,6 +377,51 @@ class DriveService {
   Future<Uint8List> taskDownload(int fileId) =>
       _bytes('task_download', {'file': fileId});
 
+  // ---- Files on the records of tables (docs/tables.md) ----
+
+  Map<String, Object?> _cell(int table, String rec, int column) => {
+    'table': table,
+    'rec': rec,
+    'column': column,
+  };
+
+  /// A file on a record, for whoever sees that column of the table.
+  Future<Uint8List> gridOpen(int table, String rec, int column, String file) =>
+      _bytes('grid_open', {..._cell(table, rec, column), 'file': file});
+
+  /// Puts a file in the table's Drive folder and on the record, which
+  /// comes back.
+  Future<Map<String, Object?>> gridAdd(
+    int table,
+    String rec,
+    int column, {
+    required String name,
+    required Uint8List bytes,
+    String mime = '',
+  }) async =>
+      ((await _json('grid_add', {
+                ..._cell(table, rec, column),
+                'name': name,
+                'mime': mime,
+                'data': base64Encode(bytes),
+              }, const Duration(seconds: 120)))['row']
+              as Map)
+          .cast();
+
+  /// Puts a file that's already in the office Drive on a record.
+  Future<Map<String, Object?>> gridLink(
+    int table,
+    String rec,
+    int column,
+    String fileId,
+  ) async =>
+      ((await _json('grid_link', {
+                ..._cell(table, rec, column),
+                'file': fileId,
+              }))['row']
+              as Map)
+          .cast();
+
   /// A folder for a visa task: [linkOrId] is a pasted Drive link or a
   /// folder's id. It must be inside the clients folder.
   Future<VisaFolder> visaFolder(String linkOrId) async => VisaFolder.fromJson(

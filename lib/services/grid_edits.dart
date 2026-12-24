@@ -10,12 +10,9 @@ import 'grid_tables.dart';
 /// Changing records (docs/tables.md, T4): what may be changed, reading what
 /// was typed, and laying changes not yet online over the table.
 
-/// Whether cells of [f] can be changed in the app. Files and links come
-/// with their own step; people with columns made in the app.
-bool gridCanEdit(GridField f) => switch (f.type) {
-  GridType.files || GridType.links || GridType.people => false,
-  _ => true,
-};
+/// Whether cells of [f] can be changed in the app. People come with
+/// columns made in the app.
+bool gridCanEdit(GridField f) => f.type != GridType.people;
 
 /// Whether [f] is changed by typing.
 bool gridTyped(GridField f) => switch (f.type) {

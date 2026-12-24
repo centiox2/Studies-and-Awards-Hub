@@ -63,8 +63,9 @@ enum GridOp {
     GridType.checkbox => const [ticked, notTicked],
     GridType.choice ||
     GridType.choices => const [anyOf, noneOf, empty, notEmpty],
-    GridType.people => const [contains, notContains, empty, notEmpty],
-    GridType.files || GridType.links => const [empty, notEmpty],
+    GridType.people ||
+    GridType.links ||
+    GridType.files => const [contains, notContains, empty, notEmpty],
   };
 }
 
@@ -142,6 +143,7 @@ class GridViewConfig {
     this.hidden = const {},
     this.widths = const {},
     this.height = GridRowHeight.short,
+    this.calendar,
   });
 
   static const standard = GridViewConfig();
@@ -163,6 +165,9 @@ class GridViewConfig {
   final Map<int, double> widths;
   final GridRowHeight height;
 
+  /// Shown as a calendar, by this date column.
+  final int? calendar;
+
   GridViewConfig copyWith({
     List<GridFilter>? filters,
     bool? matchAny,
@@ -172,6 +177,7 @@ class GridViewConfig {
     Set<int>? hidden,
     Map<int, double>? widths,
     GridRowHeight? height,
+    int? Function()? calendar,
   }) => GridViewConfig(
     filters: filters ?? this.filters,
     matchAny: matchAny ?? this.matchAny,
@@ -181,6 +187,7 @@ class GridViewConfig {
     hidden: hidden ?? this.hidden,
     widths: widths ?? this.widths,
     height: height ?? this.height,
+    calendar: calendar == null ? this.calendar : calendar(),
   );
 
   Map<String, Object?> toJson() => {
@@ -196,6 +203,7 @@ class GridViewConfig {
           '$id': widths[id]!.round(),
       },
     if (height != GridRowHeight.short) 'height': height.name,
+    'calendar': ?calendar,
   };
 
   factory GridViewConfig.fromJson(Map<String, Object?> j) {
@@ -223,6 +231,7 @@ class GridViewConfig {
         (h) => h.name == j['height'],
         orElse: () => GridRowHeight.short,
       ),
+      calendar: (j['calendar'] is num) ? (j['calendar']! as num).toInt() : null,
     );
   }
 
@@ -272,10 +281,24 @@ const gridMaxWidth = 900.0;
 
 // ---- Cells as words ---------------------------------------------------------
 
-/// Turns a table's cells into words. [people]: names by account.
+/// Turns a table's cells into words. [people]: names by account; [links]:
+/// what records are called, by their table and id.
 class GridWords {
-  const GridWords({this.people = const {}});
+  const GridWords({this.people = const {}, this.links = const {}});
   final Map<int, String> people;
+  final Map<int, Map<String, String>> links;
+
+  /// The records a link cell holds, with what they're called. Null when
+  /// their table isn't read (yet, or it isn't open to this person). One
+  /// that was deleted is left out.
+  List<({String rec, String name})>? linked(GridField f, Object? v) {
+    final names = links[f.linkTable];
+    if (names == null) return null;
+    return [
+      for (final r in v is List ? v : const [])
+        if (names['$r'] case final name?) (rec: '$r', name: name),
+    ];
+  }
 
   // As the office's tables read in Airtable.
   static final _day = DateFormat('MMMM d, y');
@@ -317,6 +340,9 @@ class GridWords {
             if (x is Map) '${x['name'] ?? 'File'}',
         ].join(', ');
       case GridType.links:
+        if (linked(f, v) case final known?) {
+          return [for (final r in known) r.name].join(', ');
+        }
         final n = v is List ? v.length : 1;
         return n == 1 ? '1 linked record' : '$n linked records';
       default:
@@ -454,7 +480,7 @@ Comparable<Object>? _sortKey(GridField f, Object? v, GridWords words) {
     case GridType.choice || GridType.choices:
       // The column's own order, as Airtable sorts choices.
       return f.choiceOrder['${v is List ? v.firstOrNull : v}'];
-    case GridType.files || GridType.links:
+    case GridType.files:
       return v is List ? v.length : null;
     default:
       final t = words.text(f, v).trim().toLowerCase();
@@ -568,8 +594,7 @@ bool _hasAll(GridData data, GridRow r, List<String> terms, GridWords words) {
   final all = [
     for (final f in data.fields)
       if (r[f] case final v?)
-        if (f.type != GridType.checkbox && f.type != GridType.links)
-          words.text(f, v).toLowerCase(),
+        if (f.type != GridType.checkbox) words.text(f, v).toLowerCase(),
   ].join('\n');
   return terms.every(all.contains);
 }

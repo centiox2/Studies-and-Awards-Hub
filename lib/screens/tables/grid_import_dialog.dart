@@ -15,14 +15,11 @@ import '../../widgets/motion.dart';
 const gridCleanDaysNeeded = 7;
 
 /// Admins: how [table]'s copy from Airtable is doing, and copying it again.
-Future<void> showGridImport(
-  BuildContext context,
-  GridTable table,
-  GridWords words,
-) => showAppDialog<void>(
-  context: context,
-  builder: (_) => _ImportDialog(table: table, words: words),
-);
+Future<void> showGridImport(BuildContext context, GridTable table) =>
+    showAppDialog<void>(
+      context: context,
+      builder: (_) => _ImportDialog(table: table),
+    );
 
 /// "today, 3:05 am", "21 Dec, 3:05 am".
 String gridWhen(DateTime t, [DateTime? now]) {
@@ -33,10 +30,19 @@ String gridWhen(DateTime t, [DateTime? now]) {
       : '${DateFormat(t.year == n.year ? 'd MMM' : 'd MMM y').format(t)}, $time';
 }
 
+/// Why a file wasn't copied to Drive, in a few words.
+String _fileError(String code) => switch (code) {
+  'file_missing' => 'not in Airtable any more',
+  'file_too_big' => 'over 60 MB',
+  'drive_reconnect' ||
+  'drive_not_connected' => 'Google Drive needs connecting again',
+  'airtable_unreachable' => 'Airtable didn’t answer',
+  _ => 'it is tried again',
+};
+
 class _ImportDialog extends ConsumerStatefulWidget {
-  const _ImportDialog({required this.table, required this.words});
+  const _ImportDialog({required this.table});
   final GridTable table;
-  final GridWords words;
 
   @override
   ConsumerState<_ImportDialog> createState() => _ImportDialogState();
@@ -145,6 +151,12 @@ class _ImportDialogState extends ConsumerState<_ImportDialog> {
                 'Differences',
                 different == 0 ? 'None' : number.format(different),
               ),
+            if (s.files > 0)
+              (
+                'Files in Google Drive',
+                '${number.format(s.files - s.filesLeft)} of '
+                    '${number.format(s.files)}',
+              ),
           ].indexed)
             Container(
               padding: const EdgeInsets.symmetric(vertical: 8),
@@ -215,9 +227,38 @@ class _ImportDialogState extends ConsumerState<_ImportDialog> {
                 padding: const EdgeInsets.only(bottom: 4),
                 child: Text(
                   '${switch (data?.rowByRec[x.rec]) {
-                    final r? => widget.words.name(data!, r),
+                    final r? => const GridWords().name(data!, r),
                     _ => x.rec,
                   }} · ${x.column}',
+                  style: theme.textTheme.bodySmall,
+                ),
+              ),
+          ],
+          if (s.filesLeft > 0) ...[
+            const SizedBox(height: 14),
+            Text(
+              s.drive
+                  ? 'The other files are copied a few at a time. Until then '
+                        'they open from Airtable.'
+                  : 'Files are copied once Google Drive is connected in '
+                        'Settings › Connections. Until then they open from '
+                        'Airtable.',
+              key: const ValueKey('grid-import-files'),
+              style: muted,
+            ),
+          ],
+          if (s.filesFailed.isNotEmpty) ...[
+            const SizedBox(height: 16),
+            Text('Files not copied yet', style: theme.textTheme.titleSmall),
+            const SizedBox(height: 6),
+            for (final x in s.filesFailed)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 4),
+                child: Text(
+                  '${switch (data?.rowByRec[x.rec]) {
+                    final r? => '${const GridWords().name(data!, r)} · ',
+                    _ => '',
+                  }}${x.name}: ${_fileError(x.error)}',
                   style: theme.textTheme.bodySmall,
                 ),
               ),
