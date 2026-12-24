@@ -689,7 +689,7 @@ void main() {
       clipboard,
       'Student name\tStatus\tDepartment\tContact person\tLatest note\t'
       'Whatsapp\tVisa lodge date\n'
-      'Doreen Kiptoo\tOngoing\tVisa\tTina\t'
+      'Doreen Kiptoo\tOngoing\tVisa\tTori\t'
       '"Tori-01/12/2026-started IELTS\nclasses."\tYes\t2026-11-03\n'
       'Brian Otieno\tOn hold\tRefund\tJem\t\t\t',
     );
@@ -832,7 +832,7 @@ void main() {
     expect(
       clipboard,
       'Student name\tStatus\tContact person\tWhatsapp\tVisa lodge date\n'
-      'Ivy Bungei\tOngoing\tTina\t\t',
+      'Ivy Bungei\tOngoing\tTori\t\t',
     );
     await tap(tester, 'bulk-done');
 
