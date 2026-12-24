@@ -3410,14 +3410,16 @@ void main() {
     });
   });
 
-  testWidgets('while Airtable is in charge: only who sees a field', (
+  testWidgets('while Airtable is in charge: of a field, only who sees it', (
     tester,
   ) async {
     final cloud = _Cloud();
     await pump(tester, cloud);
     await tap(tester, 'grid-more');
     await tap(tester, 'grid-fields');
-    expect(find.byKey(const ValueKey('grid-fields-add')), findsNothing);
+    // A new one can be added (there too); these aren't moved or renamed.
+    expect(find.byKey(const ValueKey('grid-fields-add')), findsOneWidget);
+    expect(find.byKey(const ValueKey('grid-fields-deleted')), findsNothing);
     expect(find.byKey(const ValueKey('grid-field-drag-12')), findsNothing);
     await tap(tester, 'grid-field-edit-12');
     expect(find.byKey(const ValueKey('grid-field-name')), findsNothing);

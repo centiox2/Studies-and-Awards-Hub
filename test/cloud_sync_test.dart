@@ -2317,6 +2317,15 @@ void main() {
     expect(SupabaseCloudApi.codeOf('not_allowed'), 'not_allowed');
     expect(SupabaseCloudApi.codeOf('has_reports:3'), 'has_reports');
     expect(SupabaseCloudApi.codeOf('update_required'), 'needs_update');
+    // What stops a new field in a table that is in Airtable too.
+    for (final code in [
+      'airtable_schema_denied',
+      'airtable_field_refused',
+      'no_choices',
+      'link_not_in_airtable',
+    ]) {
+      expect(SupabaseCloudApi.codeOf(code), code);
+    }
     // A database error that only mentions a code word is not that code.
     expect(
       SupabaseCloudApi.codeOf('could not obtain lock: table is locked'),
