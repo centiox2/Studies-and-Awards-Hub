@@ -1624,6 +1624,37 @@ class _GridSheetState extends State<GridSheet> {
           ),
         );
       }
+      // A list opens from the picked cell: a click anywhere on it does that.
+      if (picked &&
+          !several &&
+          gridCanEdit(f) &&
+          (f.type.isChoice ||
+              f.type == GridType.links && editing.opens(f.linkTable)) &&
+          widthOf(f) >= 80 * grow) {
+        child = Row(
+          crossAxisAlignment: lines == 1
+              ? CrossAxisAlignment.center
+              : CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: Align(
+                alignment: lines == 1
+                    ? Alignment.centerLeft
+                    : Alignment.topLeft,
+                heightFactor: 1,
+                child: child,
+              ),
+            ),
+            const SizedBox(width: 4),
+            Icon(
+              Icons.expand_more,
+              key: const ValueKey('grid-cell-arrow'),
+              size: 18,
+              color: c.text,
+            ),
+          ],
+        );
+      }
       Widget box = Container(
         key: picked ? _cellKey : null,
         width: widthOf(f),

@@ -2194,6 +2194,27 @@ void main() {
       debugDefaultTargetPlatformOverride = null;
     });
 
+    testWidgets('a picked cell with options has an arrow, which opens them', (
+      tester,
+    ) async {
+      final cloud = await open(tester);
+      final arrow = find.byKey(const ValueKey('grid-cell-arrow'));
+      expect(arrow, findsNothing);
+      await tap(tester, 'grid-cell-${rec(0)}-11');
+      expect(arrow, findsNothing);
+      await tap(tester, 'grid-cell-${rec(0)}-12');
+      expect(arrow, findsOneWidget);
+      expect(find.byKey(const ValueKey('grid-pick-s3')), findsNothing);
+      await tester.tap(arrow);
+      await tester.pumpAndSettle();
+      await tap(tester, 'grid-pick-s3');
+      expect(cloud.cellsOf(0)['12'], 's3');
+      // Several cells: nothing opens from them.
+      await shift(tester, () => press(tester, LogicalKeyboardKey.arrowDown));
+      expect(arrow, findsNothing);
+      debugDefaultTargetPlatformOverride = null;
+    });
+
     testWidgets('a date is picked by its cell: a day, today, or none; picking '
         'a year isn’t picking the day', (tester) async {
       final cloud = await open(tester);
