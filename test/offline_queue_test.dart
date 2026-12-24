@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -31,6 +32,21 @@ class _Me extends CurrentUserNotifier {
     fullName: 'Amina Wanjiku',
     role: UserRole.admin,
   );
+}
+
+/// Someone who can sign out while something is on its way.
+class _Someone extends CurrentUserNotifier {
+  @override
+  AppUser? build() => _person(5);
+
+  static AppUser _person(int id) => AppUser(
+    id: id,
+    username: 'user$id',
+    fullName: 'User $id',
+    role: UserRole.admin,
+  );
+
+  void become(int id) => state = _person(id);
 }
 
 /// The online database: down until [up]; everything asked is kept.
@@ -280,6 +296,76 @@ void main() {
       expect(waiting().single.error, isNull);
     }
     expect(online.sent.single.$1, 'report_comment_add');
+  });
+
+  test('someone else signing in while an edit is on its way', () async {
+    String kept(String id, String key) => jsonEncode([
+      QueuedEdit(
+        id: id,
+        area: EditArea.reports,
+        rpc: 'report_comment_add',
+        params: {'p_report': 12, 'p_body': id},
+        key: key,
+        target: '12',
+        label: id,
+        at: DateTime(2026, 12, 9, 10),
+        error: id == 'theirs' ? 'Refused' : null,
+      ).toJson(),
+    ]);
+    SharedPreferences.setMockInitialValues({
+      'edit_queue_5': kept('mine', 'a'),
+      'edit_queue_6': kept('theirs', 'b'),
+    });
+    final prefs = await SharedPreferences.getInstance();
+    var answer = Completer<Object?>();
+    final asked = <Object?>[];
+    final c = ProviderContainer(
+      overrides: [
+        currentUserProvider.overrideWith(_Someone.new),
+        dailyReportsProvider.overrideWithValue(
+          DailyReportsService((name, [p]) {
+            asked.add(p?['p_body']);
+            return answer.future;
+          }),
+        ),
+      ],
+    );
+    addTearDown(c.dispose);
+    c.listen(editQueueProvider, (_, _) {});
+    final edits = c.read(editQueueProvider.notifier);
+    final me = c.read(currentUserProvider.notifier) as _Someone;
+
+    // Sent, and answered once someone else is there: it isn't kept to be
+    // sent again, and what the other person had waiting stays.
+    final sending = edits.flush();
+    await pumpEventQueue();
+    expect(asked, ['mine']);
+    me.become(6);
+    c.read(editQueueProvider);
+    answer.complete(const <Object?>[]);
+    await sending;
+    await pumpEventQueue();
+    await edits.stored;
+    expect(prefs.getString('edit_queue_5'), isNull);
+    expect(prefs.getString('edit_queue_6'), contains('theirs'));
+    expect(c.read(editQueueProvider).single.label, 'theirs');
+
+    // No connection after all: kept for the one who wrote it.
+    me.become(7);
+    c.read(editQueueProvider);
+    await pumpEventQueue();
+    answer = Completer();
+    final writing = edits.comment(_task, 'From seven');
+    await pumpEventQueue();
+    me.become(6);
+    c.read(editQueueProvider);
+    answer.completeError(const SocketException('gone'));
+    expect(await writing, isNull);
+    await pumpEventQueue();
+    await edits.stored;
+    expect(prefs.getString('edit_queue_7'), contains('From seven'));
+    expect(prefs.getString('edit_queue_6'), isNot(contains('From seven')));
+    expect(c.read(editQueueProvider).single.label, 'theirs');
   });
 
   test('waiting steps, snoozes and pins show on the task meanwhile', () {
