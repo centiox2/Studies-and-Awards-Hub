@@ -21,6 +21,7 @@ import '../../widgets/attention_line.dart' show settingsCategoryRequestProvider;
 import '../../state/cloud_sync.dart';
 import '../../widgets/card_board.dart';
 import '../../widgets/clarity.dart';
+import '../../widgets/kept_pages.dart' show PageActivity;
 import '../../widgets/panels.dart';
 import '../../widgets/sync_status.dart';
 import '../../widgets/motion.dart';
@@ -783,9 +784,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           ],
         );
         return PopScope(
-          canPop: !_phoneOpen,
+          // Behind another page, "back" is that one's.
+          canPop: !(_phoneOpen && PageActivity.of(context)),
           onPopInvokedWithResult: (didPop, _) {
-            if (!didPop) setState(() => _phoneOpen = false);
+            if (!didPop && PageActivity.read(context))
+              setState(() => _phoneOpen = false);
           },
           child: Scrollbar(
             controller: _scroll,

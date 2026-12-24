@@ -492,14 +492,25 @@ class _FilterDialogState extends State<_FilterDialog> {
             const SizedBox(height: 12),
           ],
           for (final d in _drafts) row(d),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: TextButton.icon(
-              key: const ValueKey('grid-filter-add'),
-              onPressed: _drafts.length >= 20 ? null : () => setState(_add),
-              icon: const Icon(Icons.add, size: 16),
-              label: const Text('Add a filter'),
-            ),
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            children: [
+              TextButton.icon(
+                key: const ValueKey('grid-filter-add'),
+                onPressed: _drafts.length >= 20 ? null : () => setState(_add),
+                icon: const Icon(Icons.add, size: 16),
+                label: const Text('Add a filter'),
+              ),
+              if (_drafts.isNotEmpty)
+                TextButton(
+                  key: const ValueKey('grid-filter-clear'),
+                  onPressed: () => _set(() {
+                    _removed.addAll(_drafts);
+                    _drafts.clear();
+                  }),
+                  child: const Text('Clear all'),
+                ),
+            ],
           ),
         ],
       ),
@@ -724,6 +735,15 @@ class _SortDialogState extends State<_SortDialog> {
           // Room for the label on the box's edge.
           const SizedBox(height: 6),
           for (var i = 0; i <= _sorts.length && i < _most; i++) row(i),
+          if (_sorts.isNotEmpty)
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton(
+                key: const ValueKey('grid-sort-clear'),
+                onPressed: () => _set(_sorts.clear),
+                child: const Text('Clear all'),
+              ),
+            ),
         ],
       ),
     );

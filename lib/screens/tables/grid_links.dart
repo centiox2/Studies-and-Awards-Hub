@@ -10,7 +10,7 @@ import '../../services/grid_words.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/motion.dart';
 import 'grid_cells.dart';
-import 'grid_editing.dart' show GridKeepPicks;
+import 'grid_editing.dart' show GridEditing, GridKeepPicks, gridTouch;
 
 /// The records a cell of [field] links to, as a list that opens them; with
 /// [onChange], links are added and taken off too.
@@ -101,19 +101,37 @@ class GridLinksBox extends ConsumerWidget {
 }
 
 /// Which records of the other table a cell links to. Null when cancelled.
+/// With [editing], one that isn't there yet can be added. [find]: typed
+/// already, to look for.
 Future<({Object? value})?> showGridLinks(
   BuildContext context,
   GridField field,
-  Object? value,
-) => showAppDialog<({Object? value})>(
+  Object? value, {
+  GridEditing? editing,
+  String? find,
+}) => showAppDialog<({Object? value})>(
   context: context,
-  builder: (_) => _LinksDialog(field: field, value: value),
+  builder: (_) => _LinksDialog(
+    field: field,
+    value: value,
+    editing: editing?.of(field.linkTable!),
+    find: find,
+  ),
 );
 
 class _LinksDialog extends ConsumerStatefulWidget {
-  const _LinksDialog({required this.field, required this.value});
+  const _LinksDialog({
+    required this.field,
+    required this.value,
+    this.editing,
+    this.find,
+  });
   final GridField field;
   final Object? value;
+
+  /// Of the other table.
+  final GridEditing? editing;
+  final String? find;
 
   @override
   ConsumerState<_LinksDialog> createState() => _LinksDialogState();
@@ -122,7 +140,10 @@ class _LinksDialog extends ConsumerStatefulWidget {
 class _LinksDialogState extends ConsumerState<_LinksDialog> {
   static const _most = 500;
 
-  final _find = TextEditingController();
+  late final _find = TextEditingController(text: widget.find)
+    ..selection = TextSelection.collapsed(offset: widget.find?.length ?? 0);
+  bool _adding = false;
+  String? _error;
 
   /// In the order they were linked. Deleted ones too, though they don't
   /// show: put back, they're linked again.
@@ -159,6 +180,27 @@ class _LinksDialogState extends ConsumerState<_LinksDialog> {
   void _close() => Navigator.pop<({Object? value})>(context, (
     value: _chosen.isEmpty ? null : [..._chosen],
   ));
+
+  /// Adds a record called [name] to the other table, and links it.
+  Future<void> _add(String name) async {
+    if (_adding) return;
+    setState(() {
+      _adding = true;
+      _error = null;
+    });
+    try {
+      final rec = await widget.editing!.addNamed(name);
+      if (!mounted) return;
+      _find.clear();
+      _tap(rec);
+    } on FormatException catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    } catch (e) {
+      if (mounted) setState(() => _error = describeGridError(e));
+    } finally {
+      if (mounted) setState(() => _adding = false);
+    }
+  }
 
   void _tap(String rec) {
     if (widget.field.single) {
@@ -290,6 +332,14 @@ class _LinksDialogState extends ConsumerState<_LinksDialog> {
               },
             );
     }
+    final name = _find.text.trim();
+    final mayAdd =
+        data != null &&
+        name.isNotEmpty &&
+        (widget.editing?.mayAddNamed ?? false) &&
+        !data.rows.any(
+          (r) => words.name(data, r).toLowerCase() == name.toLowerCase(),
+        );
     // Deleted ones don't count: they don't show either.
     final n = data == null
         ? _chosen.length
@@ -306,7 +356,10 @@ class _LinksDialogState extends ConsumerState<_LinksDialog> {
             TextField(
               key: const ValueKey('grid-links-find'),
               controller: _find,
-              onChanged: (_) => setState(() {}),
+              // On a phone the keyboard would cover the records.
+              autofocus: !gridTouch,
+              selectAllOnFocus: false,
+              onChanged: (_) => setState(() => _error = null),
               decoration: InputDecoration(
                 isDense: true,
                 hintText: table == null
@@ -317,6 +370,33 @@ class _LinksDialogState extends ConsumerState<_LinksDialog> {
             ),
             const SizedBox(height: 8),
             Expanded(child: body),
+            if (_error case final error?)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(error, style: TextStyle(color: c.negativeFg)),
+              ),
+            if (mayAdd)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton.icon(
+                    key: const ValueKey('grid-links-add'),
+                    onPressed: _adding ? null : () => _add(name),
+                    icon: _adding
+                        ? const SizedBox.square(
+                            dimension: 14,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.add, size: 16),
+                    label: Text(
+                      'Add “$name”${table == null ? '' : ' to ${table.name}'}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ),
+              ),
           ],
         ),
       ),

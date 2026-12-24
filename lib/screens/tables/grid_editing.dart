@@ -17,9 +17,11 @@ import '../../widgets/empty_state.dart';
 import '../../widgets/motion.dart';
 import '../../widgets/undo_snack.dart';
 import 'grid_cells.dart';
+import 'grid_day.dart';
 import 'grid_files.dart';
 import 'grid_import_dialog.dart' show gridWhen;
 import 'grid_links.dart';
+import 'grid_undo.dart';
 
 /// Above the line under a sheet, where the buttons for ticked records are
 /// (two lines of them on a phone).
@@ -51,12 +53,8 @@ class GridEditing {
   GridEditing of(int other) =>
       other == table ? this : GridEditing(_state, _ref, other);
 
-  /// What to put back, the last change last.
-  final _undo = <List<_Before>>[];
-
-  /// Changes of many records still being sent, and those of them to stop.
-  final _going = Map<List<_Before>, Completer<void>>.identity();
-  final _stopped = Set<List<_Before>>.identity();
+  /// What was done here, to take back and to do again.
+  GridUndo get history => _ref.read(gridUndoProvider(table));
 
   /// What was copied last from a sheet, to paste choices and links as they
   /// are and not as words.
@@ -74,6 +72,34 @@ class GridEditing {
     ScaffoldMessenger.of(_state.context).clearSnackBars();
     gridSay(_state.context, text);
   }
+
+  /// Asks before doing something. False: not.
+  Future<bool> sure(String title, String text, String yes) async =>
+      _state.mounted &&
+      (await showAppDialog<bool>(
+            context: _state.context,
+            builder: (context) => AlertDialog(
+              key: const ValueKey('grid-sure'),
+              title: Text(title),
+              content: SizedBox(width: 380, child: Text(text)),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(context, false),
+                  child: const Text('Cancel'),
+                ),
+                FilledButton(
+                  key: const ValueKey('grid-sure-yes'),
+                  onPressed: () => Navigator.pop(context, true),
+                  child: Text(yes),
+                ),
+              ],
+            ),
+          ) ??
+          false);
+
+  /// Whether the records of [other] are open to the person.
+  bool opens(int? other) => (_ref.read(gridTablesProvider).value ?? const [])
+      .any((t) => t.id == other);
 
   /// The same, for what may end after the page is closed (another table
   /// was opened).
@@ -115,7 +141,7 @@ class GridEditing {
     GridRow row,
     Map<GridField, Object?> to, {
     Map<GridField, Object?> seen = const {},
-    bool undoable = true,
+    GridDid did = GridDid.now,
   }) async {
     final data = _state.mounted ? _now : null;
     final now = data?.rowByRec[row.rec];
@@ -127,13 +153,13 @@ class GridEditing {
     };
     if (changed.isEmpty) return;
     final label = _label(data, now, changed.keys);
-    final back = _Before(
+    final back = GridBefore(
       row.rec,
       {for (final f in changed.keys) f.key: now[f]},
       {for (final MapEntry(key: f, :value) in changed.entries) f.key: value},
     );
-    final step = [back];
-    if (undoable) _remember(step);
+    final step = GridCellsStep(label)..parts.add(back);
+    final history = this.history..add(step, did);
     final tell = _speaker();
     try {
       final saved = await _data.change(
@@ -148,18 +174,13 @@ class GridEditing {
       back.kept(saved);
       if (!saved.waiting) _linked(changed.keys);
       if (saved.clashes.isEmpty) return;
-      if (back.cells.isEmpty) _undo.remove(step);
-      if (_state.mounted) await _clash(row, changed, saved.clashes);
+      if (back.cells.isEmpty) history.forget(step);
+      if (_state.mounted) await _clash(row, changed, saved.clashes, did);
     } catch (e) {
-      _undo.remove(step);
+      history.forget(step);
       if (!_state.mounted) return tell('$label: ${describeGridError(e)}');
       _failed(e);
     }
-  }
-
-  void _remember(List<_Before> step) {
-    _undo.add(step);
-    if (_undo.length > 50) _undo.removeAt(0);
   }
 
   /// Changes several records in one go. Cells someone else changed first
@@ -167,7 +188,7 @@ class GridEditing {
   Future<bool> saveMany(
     List<(GridRow, Map<GridField, Object?>)> changes, {
     Map<String, Map<String, Object?>> seen = const {},
-    bool undoable = true,
+    GridDid did = GridDid.now,
   }) async {
     final data = _state.mounted ? _now : null;
     if (data == null) return true;
@@ -192,7 +213,7 @@ class GridEditing {
       await save(
         row,
         to,
-        undoable: undoable,
+        did: did,
         seen: {
           for (final f in to.keys)
             if (was != null && was.containsKey(f.key)) f: was[f.key],
@@ -200,16 +221,14 @@ class GridEditing {
       );
       return true;
     }
-    final step = <_Before>[];
-    final going = Completer<void>();
-    if (undoable) {
-      _remember(step);
-      _going[step] = going;
-    }
+    final step = GridCellsStep('${todo.length} records');
+    final history = this.history
+      ..add(step, did)
+      ..started(step);
     // Goes on when another table is opened meanwhile.
     final table = _data, words = this.words, tell = _speaker();
     final me = table.person;
-    bool stop() => _stopped.contains(step) || table.person != me;
+    bool stop() => history.stopping(step) || table.person != me;
     if (data.fromAirtable && todo.length > 10) {
       say('Saving ${todo.length} records in Airtable…');
     }
@@ -223,7 +242,7 @@ class GridEditing {
           () async {
             final now = table.shown?.rowByRec[row.rec];
             if (now == null) return;
-            final back = _Before(
+            final back = GridBefore(
               row.rec,
               {for (final f in to.keys) f.key: now[f]},
               {for (final e in to.entries) e.key.key: e.value},
@@ -239,7 +258,7 @@ class GridEditing {
                 },
               );
               back.kept(saved);
-              if (back.cells.isNotEmpty) step.add(back);
+              if (back.cells.isNotEmpty) step.parts.add(back);
               if (saved.clashes.isNotEmpty) clashes++;
               if (saved.waiting) waiting++;
               done++;
@@ -249,10 +268,8 @@ class GridEditing {
           }(),
       ]);
     }
-    if (step.isEmpty) _undo.remove(step);
-    _going.remove(step);
-    final stopped = _stopped.remove(step);
-    going.complete();
+    if (step.parts.isEmpty) history.forget(step);
+    final stopped = history.ended(step);
     _linked({for (final (_, to) in todo) ...to.keys});
     // Being put back, or someone else is signed in now.
     if (stopped || table.person != me) return true;
@@ -293,6 +310,7 @@ class GridEditing {
     GridRow row,
     Map<GridField, Object?> mine,
     Map<String, Object?> theirs,
+    GridDid did,
   ) async {
     final fields = [
       for (final f in mine.keys)
@@ -376,50 +394,116 @@ class GridEditing {
       row,
       {for (final f in fields) f: mine[f]},
       seen: {for (final f in fields) f: theirs[f.key]},
+      did: did,
     );
   }
 
-  /// Puts the last change back.
-  Future<void> undo() async {
-    if (_undo.isEmpty) return say('Nothing to undo');
-    final last = _undo.last;
-    if (_going[last] case final going?) {
+  /// Takes the last change back. What it was, or null.
+  Future<String?> undo() => _back(again: false);
+
+  /// Does what was last taken back again. What it was, or null.
+  Future<String?> redo() => _back(again: true);
+
+  Future<String?> _back({required bool again}) async {
+    final history = this.history;
+    final last = again ? history.next : history.last;
+    if (last == null) {
+      say(again ? 'Nothing to redo' : 'Nothing to undo');
+      return null;
+    }
+    if (history.going(last) case final going?) {
       // Still being sent: no more of it, then what was.
-      _stopped.add(last);
+      history.stop(last);
       say('Stopping, and putting back what was changed…');
-      await going.future;
-      if (!_state.mounted) return;
-      if (last.isEmpty) {
+      await going;
+      if (!_state.mounted) return null;
+      if (last is GridCellsStep && last.parts.isEmpty) {
         // None of it had been saved.
         ScaffoldMessenger.of(_state.context).clearSnackBars();
-        return;
+        return null;
       }
       // Pressed twice: put back once.
-      if (!_undo.contains(last)) return;
+      if (!history.has(last)) return null;
     }
-    _undo.remove(last);
+    history.forget(last);
+    final did = again ? GridDid.redone : GridDid.undone;
+    switch (last) {
+      case GridAddedStep(inAirtable: true):
+        say(
+          'A new record can’t be taken back here. Delete it in Airtable, and '
+          'it goes from here too.',
+        );
+        return null;
+      case GridAddedStep(:final rec):
+        await _deleted(last, {rec: 'New record'}, on: !again, did: did);
+      case GridDeletedStep(:final names):
+        await _deleted(last, names, on: again, did: did);
+      case GridCellsStep(:final parts):
+        final data = _now;
+        if (data == null) return null;
+        final byKey = {for (final f in data.fields) f.key: f};
+        final back = [
+          for (final b in parts)
+            if (data.rowByRec[b.rec] case final row?)
+              (
+                row,
+                {
+                  for (final MapEntry(:key, :value) in b.cells.entries)
+                    ?byKey[key]: value,
+                },
+              ),
+        ];
+        if (back.isEmpty) {
+          say('That record is gone');
+          return null;
+        }
+        // Against what the change left there: what someone else did since
+        // isn't written over.
+        await saveMany(
+          back,
+          seen: {for (final b in parts) b.rec: b.after},
+          did: did,
+        );
+    }
+    return last.label;
+  }
+
+  /// Deletes the records of [names] ([on]) or puts them back, as [step]
+  /// taken back or done again.
+  Future<void> _deleted(
+    GridStep step,
+    Map<String, String> names, {
+    required bool on,
+    required GridDid did,
+  }) async {
     final data = _now;
     if (data == null) return;
-    final byKey = {for (final f in data.fields) f.key: f};
-    final back = [
-      for (final b in last)
-        if (data.rowByRec[b.rec] case final row?)
-          (
-            row,
-            {
-              for (final MapEntry(:key, :value) in b.cells.entries)
-                ?byKey[key]: value,
-            },
-          ),
+    // What the message about deleting them offers was just done.
+    ScaffoldMessenger.of(_state.context).clearSnackBars();
+    final history = this.history, table = _data;
+    final todo = [
+      for (final rec in names.keys)
+        if (data.rowByRec.containsKey(rec) == on) rec,
     ];
-    if (back.isEmpty) return say('That record is gone');
-    // Against what the change left there: what someone else did since isn't
-    // written over.
-    await saveMany(
-      back,
-      seen: {for (final b in last) b.rec: b.after},
-      undoable: false,
-    );
+    if (todo.isEmpty) {
+      return say(on ? 'That record is gone' : 'That record is back already');
+    }
+    history.add(step, did);
+    Object? wrong;
+    await Future.wait([
+      for (final rec in todo)
+        table
+            .delete(
+              rec,
+              label: '${on ? 'Delete' : 'Put back'} · ${names[rec]}',
+              on: on,
+            )
+            .then<void>((_) {}, onError: (Object e) => wrong ??= e),
+    ]);
+    if (wrong case final e?) {
+      history.forget(step);
+      _failed(e);
+    }
   }
 
   // ---- Copying and pasting -----------------------------------------------------
@@ -440,6 +524,16 @@ class GridEditing {
       ],
     );
     Clipboard.setData(ClipboardData(text: text));
+  }
+
+  /// [row] as text, a line for each field that isn't empty.
+  String recordText(GridRow row) {
+    final words = this.words;
+    return [
+      for (final f in _now?.fields ?? const <GridField>[])
+        if (words.text(f, row[f]).trim() case final t when t.isNotEmpty)
+          '${f.name}: $t',
+    ].join('\n');
   }
 
   /// Pastes into the cells from the first of [rows] and [fields] on. The
@@ -603,11 +697,43 @@ class GridEditing {
     };
     if (_now?.fromAirtable ?? false) return _addInAirtable(values);
     final rec = gridNewRecord();
+    final step = GridAddedStep(rec);
+    final history = this.history..add(step, GridDid.now);
     unawaited(
       _data
           .add(rec, values, label: 'New record')
-          .then<void>((_) {}, onError: _failed),
+          .then<void>(
+            (_) {},
+            onError: (Object e) {
+              history.forget(step);
+              _failed(e);
+            },
+          ),
     );
+    return rec;
+  }
+
+  /// Whether a record can be added from its name alone.
+  bool get mayAddNamed => switch (_now) {
+    GridData(mayEdit: true, nameField: final f?) =>
+      gridTyped(f) && gridCanEdit(f),
+    _ => false,
+  };
+
+  /// Adds a record called [name] and returns its id once it can be linked
+  /// to. Throws when it can't.
+  Future<String> addNamed(String name) async {
+    final data = _now!, history = this.history, table = _data;
+    final f = data.nameField!;
+    final cells = {f.key: gridParse(f, name)};
+    if (data.fromAirtable) {
+      final rec = await table.addOnline(cells);
+      history.add(GridAddedStep(rec, inAirtable: true), GridDid.now);
+      return rec;
+    }
+    final rec = gridNewRecord();
+    await table.add(rec, cells, label: 'New record');
+    history.add(GridAddedStep(rec), GridDid.now);
     return rec;
   }
 
@@ -617,7 +743,9 @@ class GridEditing {
     _adding = true;
     say('Adding a record in Airtable…');
     try {
+      final history = this.history;
       final rec = await _data.addOnline(values);
+      history.add(GridAddedStep(rec, inAirtable: true), GridDid.now);
       if (!_state.mounted) return null;
       ScaffoldMessenger.of(_state.context).clearSnackBars();
       return rec;
@@ -682,12 +810,20 @@ class GridEditing {
     final data = _state.mounted ? _now : null;
     if (yes != true || data == null) return false;
     Object? wrong;
+    final history = this.history;
+    final names = {for (final r in rows) r.rec: words.name(data, r)};
+    final gone = <String, String>{};
     await Future.wait([
-      for (final r in rows)
+      for (final MapEntry(key: rec, value: name) in names.entries)
         _data
-            .delete(r.rec, label: 'Delete · ${words.name(data, r)}')
-            .then<void>((_) {}, onError: (Object e) => wrong ??= e),
+            .delete(rec, label: 'Delete · $name')
+            .then<void>(
+              (_) => gone[rec] = name,
+              onError: (Object e) => wrong ??= e,
+            ),
     ]);
+    if (gone.isNotEmpty) history.add(GridDeletedStep(gone), GridDid.now);
+    if (!_state.mounted) return true;
     if (wrong case final e?) {
       _failed(e);
     } else {
@@ -700,19 +836,46 @@ class GridEditing {
     final data = _now;
     if (data == null) return;
     final name = words.name(data, row);
+    final step = GridDeletedStep({row.rec: name});
+    final history = this.history..add(step, GridDid.now);
     // Shown first: it goes from the table at once too.
-    showUndoSnack(
-      _state.context,
-      'Deleted “$name”',
-      () => unawaited(restore(row.rec, name)),
-      margin: _aboveFooter(_state.context),
-    );
+    showUndoSnack(_state.context, 'Deleted “$name”', () {
+      // Put back another way already: once is enough.
+      if (!_state.mounted || !history.forget(step)) return;
+      unawaited(_deleted(step, step.names, on: false, did: GridDid.undone));
+    }, margin: _aboveFooter(_state.context));
     try {
       await _data.delete(row.rec, label: 'Delete · $name');
     } catch (e) {
+      history.forget(step);
       _failed(e);
     }
   }
+
+  /// Why a record of a table that's in Airtable too isn't deleted here.
+  void tellDelete(BuildContext context) => unawaited(
+    showAppDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        key: const ValueKey('grid-delete-there'),
+        title: const Text('Delete it in Airtable'),
+        content: const SizedBox(
+          width: 380,
+          child: Text(
+            'The records of this table are deleted in Airtable, so none is '
+            'lost by mistake while both are in use. Deleted there, it goes '
+            'from here within minutes.',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Close'),
+          ),
+        ],
+      ),
+    ),
+  );
 
   /// Puts a deleted record back. False: it couldn't be.
   Future<bool> restore(String rec, String name) async {
@@ -778,21 +941,19 @@ class GridEditing {
         if (picked != null) await save(row, {f: picked.value});
       case GridType.date || GridType.datetime:
         final old = DateTime.tryParse('${v ?? ''}')?.toLocal();
-        final now = DateTime.now();
-        final first = DateTime(1900), last = DateTime(2200);
-        final start = old == null || old.isBefore(first) || old.isAfter(last)
-            ? now
-            : old;
-        final day = await showDatePicker(
-          context: context,
-          initialDate: start,
-          firstDate: first,
-          lastDate: last,
-          helpText: f.name,
-        );
-        if (day == null) return;
+        final picked = await showGridDay(context, f, old, near: near);
+        if (picked == null) return;
+        final day = picked.day;
+        if (day == null) {
+          await save(row, {f: null});
+          return;
+        }
         if (f.type == GridType.date) {
           await save(row, {f: gridDayCell(day)});
+          return;
+        }
+        if (picked.now) {
+          await save(row, {f: gridTimeCell(day)});
           return;
         }
         if (!context.mounted) return;
@@ -810,12 +971,17 @@ class GridEditing {
       case GridType.files:
         await showGridFiles(context, field: f, rec: row.rec, editing: this);
       case GridType.links:
-        final open = _ref.read(gridTablesProvider).value ?? const [];
-        if (!open.any((t) => t.id == f.linkTable)) {
+        if (!opens(f.linkTable)) {
           say(describeGridError(CloudException('link_not_allowed')));
           return;
         }
-        final picked = await showGridLinks(context, f, v);
+        final picked = await showGridLinks(
+          context,
+          f,
+          v,
+          editing: this,
+          find: typed,
+        );
         if (picked != null) await save(row, {f: picked.value});
       case GridType.people:
         say('This can’t be changed here yet.');
@@ -827,32 +993,6 @@ class GridEditing {
           builder: (_) => _TextDialog(field: f, value: v, typed: typed),
         );
         if (written != null) await save(row, {f: written.value});
-    }
-  }
-}
-
-/// One record's part of a change, to put it back.
-class _Before {
-  _Before(this.rec, this.cells, this.after);
-  final String rec;
-
-  /// What the cells held.
-  final Map<String, Object?> cells;
-
-  /// What the change left in them.
-  final Map<String, Object?> after;
-
-  /// What came of it: a cell someone else had changed wasn't, and the
-  /// database may have written another a little differently.
-  void kept(GridSaved saved) {
-    for (final k in saved.clashes.keys) {
-      cells.remove(k);
-      after.remove(k);
-    }
-    if (saved.cells case final now?) {
-      for (final k in cells.keys) {
-        after[k] = now[k];
-      }
     }
   }
 }

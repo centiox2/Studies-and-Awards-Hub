@@ -124,8 +124,20 @@ that day (its data side; the base has no automations or published forms and inte
 - **Views** are also down the side, behind the menu button. A view changed is only
   changed for that person until they save it; Airtable changes it for everyone. One not
   changed here follows what others save; saving over a newer one asks first.
+- **Undo and redo** (`grid_undo.dart`) cover cells, records added and records deleted,
+  a list per table that lasts until the app is closed: Ctrl+Z, Ctrl+Y, buttons under the
+  sheet, the ··· menu on phones. A record added in Airtable can't be taken back here.
+  The page handles these keys and Ctrl+F, so they work wherever the last click was; the
+  app's own Ctrl+Z (tracker numbers, recent changes) stays out of this tab.
+- **Several records at once:** "Change a field" for the ticked ones. Emptying more than
+  20 records asks first.
+- **Pressing and holding** is the right click of a phone or tablet.
+- **A phone number, email or link** in a cell can be called, written to or opened (web
+  pages only). WhatsApp takes a number without a country as Kenya's.
+- **Searching** tints what matches and says how many were found by a hidden field.
 
-Left out: groups within groups, conditions within conditions, comments on a record,
+Left out: groups within groups, searching every table at once, opening a record in Airtable,
+ conditions within conditions, comments on a record,
 dragging records into another order, a week in the calendar, and a view's description
 and printing.
 

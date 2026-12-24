@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
@@ -17,12 +18,15 @@ import '../../state/app_state.dart';
 import '../../widgets/clarity.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/kept_pages.dart';
+import '../../widgets/menu_row.dart';
 import '../../widgets/motion.dart';
 import '../../widgets/phone_bits.dart';
 import '../../widgets/table_columns.dart';
+import '../quick_search/shortcuts_dialog.dart';
 import 'grid_access_dialog.dart';
 import 'grid_calendar.dart';
 import 'grid_cells.dart';
+import 'grid_contact.dart';
 import 'grid_dialogs.dart';
 import 'grid_editing.dart';
 import 'grid_import_dialog.dart';
@@ -30,6 +34,7 @@ import 'grid_manage.dart';
 import 'grid_record.dart';
 import 'grid_sheet.dart';
 import 'grid_tabs.dart';
+import 'grid_undo.dart';
 
 /// Tables: what used to be in Airtable, one sheet per table, laid out as
 /// people know it from there: the tables as tabs along the top, then the
@@ -51,6 +56,30 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
   bool _opened = false;
 
   bool _active = false;
+
+  /// Phones: finding a table in the list.
+  final _find = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    if (ref.read(tableRequestProvider) case final asked?) {
+      _table = asked;
+      _opened = true;
+      _asked();
+    }
+  }
+
+  @override
+  void dispose() {
+    _find.dispose();
+    super.dispose();
+  }
+
+  /// The table asked for is open. After the build: it's only asked once.
+  void _asked() => Future.microtask(() {
+    if (mounted) ref.read(tableRequestProvider.notifier).set(null);
+  });
 
   @override
   void didChangeDependencies() {
@@ -77,6 +106,11 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(tableRequestProvider, (_, asked) {
+      if (asked == null) return;
+      _show(asked);
+      _asked();
+    });
     final tables = [
       for (final t
           in ref.watch(gridTablesProvider).value ?? const <GridTable>[])
@@ -119,9 +153,10 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
                 onBack: list ? () => setState(() => _opened = false) : null,
               );
         return PopScope(
-          canPop: !(list && open),
+          // Behind another page, "back" is that one's.
+          canPop: !(list && open && _active),
           onPopInvokedWithResult: (didPop, _) {
-            if (!didPop) setState(() => _opened = false);
+            if (!didPop && _active) setState(() => _opened = false);
           },
           child: phone
               ? page
@@ -139,13 +174,39 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
 
   /// The tables by group.
   List<Widget> _list(List<GridTable> tables) {
-    final groups = <String, List<GridTable>>{};
-    for (final t in tables) {
-      groups.putIfAbsent(t.group, () => []).add(t);
-    }
+    final groups = gridTableGroups(tables, _find.text);
     final theme = Theme.of(context);
     final c = context.clarity;
     return [
+      if (tables.length > gridFindTables) ...[
+        TextField(
+          key: const ValueKey('tables-find'),
+          controller: _find,
+          onChanged: (_) => setState(() {}),
+          decoration: InputDecoration(
+            isDense: true,
+            hintText: 'Find a table',
+            prefixIcon: const Icon(Icons.search, size: 18),
+            suffixIcon: _find.text.isEmpty
+                ? null
+                : IconButton(
+                    tooltip: 'Clear',
+                    onPressed: () => setState(_find.clear),
+                    icon: const Icon(Icons.close, size: 16),
+                  ),
+          ),
+        ),
+        const SizedBox(height: 6),
+      ],
+      if (groups.isEmpty)
+        Padding(
+          padding: const EdgeInsets.all(20),
+          child: Text(
+            'No table like that',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: c.textMuted),
+          ),
+        ),
       for (final MapEntry(key: name, value: list) in groups.entries) ...[
         if (name.isNotEmpty)
           Padding(
@@ -240,6 +301,21 @@ class _TableView extends ConsumerStatefulWidget {
 
 class _TableViewState extends ConsumerState<_TableView> {
   final _search = TextEditingController();
+  late final _searchFocus = FocusNode(
+    debugLabel: 'grid search',
+    onKeyEvent: _searchKey,
+  );
+
+  /// How many of the records found were by a hidden column.
+  int _foundHidden = 0;
+
+  final _link = GridSheetLink();
+
+  /// Phones: groups folded away, by what they're grouped by and their key.
+  final _foldedCards = <String>{};
+
+  /// Phones: down the list, where adding a record needs a button of its own.
+  bool _far = false;
 
   /// The saved view open, and how the table is shown now (which may have
   /// changed since the view was saved).
@@ -313,6 +389,7 @@ class _TableViewState extends ConsumerState<_TableView> {
   @override
   void initState() {
     super.initState();
+    HardwareKeyboard.instance.addHandler(_key);
     // One that's in Airtable too: this also has the server ask there.
     _look = Timer.periodic(_lookEvery, (_) {
       final app = WidgetsBinding.instance.lifecycleState;
@@ -358,10 +435,74 @@ class _TableViewState extends ConsumerState<_TableView> {
 
   @override
   void dispose() {
+    HardwareKeyboard.instance.removeHandler(_key);
     _look?.cancel();
+    _searchFocus.dispose();
     _search.dispose();
     _findView.dispose();
     super.dispose();
+  }
+
+  // ---- Keys ------------------------------------------------------------------
+
+  /// Undoing and searching, wherever on the page the last click was.
+  bool _key(KeyEvent event) {
+    if (event is! KeyDownEvent || !mounted || !_active) return false;
+    final keyboard = HardwareKeyboard.instance;
+    if (!keyboard.isControlPressed && !keyboard.isMetaPressed ||
+        keyboard.isAltPressed ||
+        ModalRoute.of(context)?.isCurrent == false) {
+      return false;
+    }
+    if (event.logicalKey == LogicalKeyboardKey.keyF) {
+      _openSearch();
+      return true;
+    }
+    final typing =
+        FocusManager.instance.primaryFocus?.context
+            ?.findAncestorWidgetOfExactType<EditableText>() !=
+        null;
+    if (typing || !(_data?.mayEdit ?? false)) return false;
+    final again =
+        event.logicalKey == LogicalKeyboardKey.keyY ||
+        event.logicalKey == LogicalKeyboardKey.keyZ && keyboard.isShiftPressed;
+    if (!again && event.logicalKey != LogicalKeyboardKey.keyZ) return false;
+    again ? _editing.redo() : _editing.undo();
+    return true;
+  }
+
+  GridData? get _data => gridDataShown(ref.read(gridDataProvider(_id)));
+
+  void _openSearch() {
+    setState(() => _searching = true);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _searchFocus.requestFocus();
+      _search.selection = TextSelection(
+        baseOffset: 0,
+        extentOffset: _search.text.length,
+      );
+    });
+  }
+
+  void _closeSearch() => setState(() {
+    _search.clear();
+    _searching = false;
+  });
+
+  KeyEventResult _searchKey(FocusNode node, KeyEvent event) {
+    if (event is! KeyDownEvent) return KeyEventResult.ignored;
+    switch (event.logicalKey) {
+      case LogicalKeyboardKey.escape:
+        _closeSearch();
+        // Back to the records.
+        WidgetsBinding.instance.addPostFrameCallback((_) => _link.resume());
+      case LogicalKeyboardKey.arrowDown:
+        _link.start();
+      default:
+        return KeyEventResult.ignored;
+    }
+    return KeyEventResult.handled;
   }
 
   // ---- Adding, and practice copies ---------------------------------------------
@@ -370,10 +511,11 @@ class _TableViewState extends ConsumerState<_TableView> {
   /// when it's opened to fill in: sorted or filtered, it could be anywhere.
   Future<String?> _add(GridData data, GridGroup? group) async {
     final by = data.fieldById[_config.group];
-    final rec = await _editing.add({
+    final cells = <GridField, Object?>{
       if (group != null && by != null && gridCanEdit(by))
         by: group.rows.first[by],
-    });
+    };
+    final rec = await _editing.add(cells);
     if (rec == null || !mounted) return null;
     final anywhere =
         widget.phone ||
@@ -381,7 +523,7 @@ class _TableViewState extends ConsumerState<_TableView> {
         _config.filters.any((f) => f.complete) ||
         _config.sorts.isNotEmpty;
     if (!anywhere) return rec;
-    _openRecord(rec);
+    _openRecord(rec, cells);
     return null;
   }
 
@@ -442,15 +584,18 @@ class _TableViewState extends ConsumerState<_TableView> {
 
   Future<void> _addAndOpen([Map<GridField, Object?> cells = const {}]) async {
     final rec = await _editing.add(cells);
-    if (rec != null && mounted) _openRecord(rec);
+    if (rec != null && mounted) _openRecord(rec, cells);
   }
 
-  void _openRecord(String rec) => showGridRecord(
+  /// Opens a record just added holding [cells], to fill in; another like it
+  /// can be added from there.
+  void _openRecord(String rec, Map<GridField, Object?> cells) => showGridRecord(
     context,
     table: _id,
     rec: rec,
     editing: _editing,
     among: _recsNow,
+    another: () => _editing.add(cells),
   );
 
   /// The records as they show now, to go through one after another.
@@ -623,6 +768,12 @@ class _TableViewState extends ConsumerState<_TableView> {
         search: _search.text,
         words: words,
         today: today,
+      );
+      _foundHidden = gridFoundHidden(
+        _shownNow!.rows,
+        _config.columns(data.fields),
+        gridSearchTerms(_search.text),
+        words,
       );
     }
     return _shownNow!;
@@ -851,6 +1002,23 @@ class _TableViewState extends ConsumerState<_TableView> {
     if (next != null && mounted) _show(next);
   }
 
+  /// As wide as what it holds; null: its usual width again.
+  void _fit(GridField f, {bool usual = false}) => _show(
+    _config.copyWith(
+      widths: {
+        for (final e in _config.widths.entries)
+          if (e.key != f.id) e.key: e.value,
+        if (!usual)
+          f.id: gridFitWidth(
+            context,
+            f,
+            _shownNow?.rows ?? const [],
+            ref.read(gridWordsProvider(_id)),
+          ),
+      },
+    ),
+  );
+
   /// What a column's heading offers, as in Airtable.
   List<PopupMenuEntry<VoidCallback>> _headingMenu(GridData data, GridField f) {
     final c = context.clarity;
@@ -917,9 +1085,22 @@ class _TableViewState extends ConsumerState<_TableView> {
           grouped ? 'Don’t group by this field' : 'Group by this field',
           () => _show(_config.copyWith(group: () => grouped ? null : f.id)),
         ),
+      const PopupMenuDivider(),
+      item(
+        'grid-menu-fit',
+        Icons.width_normal_outlined,
+        'Fit to contents',
+        () => _fit(f),
+      ),
+      if (_config.widths.containsKey(f.id))
+        item(
+          'grid-menu-width',
+          Icons.settings_backup_restore,
+          'Usual width',
+          () => _fit(f, usual: true),
+        ),
       // The record's name always shows.
       if (f != data.fields.first) ...[
-        const PopupMenuDivider(),
         item(
           'grid-menu-hide',
           Icons.visibility_off_outlined,
@@ -1097,16 +1278,20 @@ class _TableViewState extends ConsumerState<_TableView> {
       }
       final cards = <Object>[
         if (shown.groups case final groups?)
-          for (final g in groups) ...[g, ...g.rows]
+          for (final g in groups) ...[
+            g,
+            if (!_foldedCards.contains(_foldKey(g))) ...g.rows,
+          ]
         else
           ...shown.rows,
       ];
-      return RefreshIndicator(
+      final list = RefreshIndicator(
         onRefresh: _refresh,
         child: ListView.builder(
           key: const ValueKey('grid-cards'),
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: EdgeInsets.fromLTRB(pad, 12, pad, 28),
+          // The last card can be moved clear of the round button.
+          padding: EdgeInsets.fromLTRB(pad, 12, pad, editable ? 88 : 28),
           itemCount: 1 + math.max(1, cards.length),
           itemBuilder: (context, i) => i == 0
               ? top
@@ -1122,10 +1307,31 @@ class _TableViewState extends ConsumerState<_TableView> {
                     words: words,
                     color: gridRowColor(_colorBy(data), r),
                     onTap: () => open(r),
+                    onHold: (at) => _cardMenu(data, r, at, () => open(r)),
                   ),
                   _ => null,
                 },
         ),
+      );
+      return WithPhoneFab(
+        page: NotificationListener<ScrollNotification>(
+          onNotification: (n) {
+            final far = n.metrics.pixels > 240;
+            if (n.metrics.axis == Axis.vertical && far != _far) {
+              setState(() => _far = far);
+            }
+            return false;
+          },
+          child: list,
+        ),
+        // At the top there's a button for it already.
+        fab: editable && _far
+            ? PhoneFab(
+                key: const ValueKey('grid-add-round'),
+                tooltip: 'Add a record',
+                onPressed: () => _add(data, null),
+              )
+            : null,
       );
     }
 
@@ -1177,8 +1383,10 @@ class _TableViewState extends ConsumerState<_TableView> {
                   else
                     IconButton(
                       key: const ValueKey('grid-search-open'),
-                      tooltip: 'Search this table',
-                      onPressed: () => setState(() => _searching = true),
+                      tooltip: gridTouch
+                          ? 'Search this table'
+                          : 'Search this table (Ctrl+F)',
+                      onPressed: _openSearch,
                       icon: const Icon(Icons.search, size: 19),
                     ),
                 ],
@@ -1199,6 +1407,7 @@ class _TableViewState extends ConsumerState<_TableView> {
               onPressed: _addAndOpen,
               icon: const Icon(Icons.add, size: 20),
             ),
+          if (editable) _undoButtons(),
           Expanded(child: _count(data, shown.rows)),
           ConstrainedBox(
             constraints: BoxConstraints(maxWidth: box.maxWidth * .6),
@@ -1242,6 +1451,16 @@ class _TableViewState extends ConsumerState<_TableView> {
                   ? (rows) => _copyRows(columns, rows, words)
                   : null,
               mayDelete: data.mayDelete,
+              inAirtable: data.fromAirtable,
+              terms: gridSearchTerms(_search.text),
+              link: _link,
+              onFit: _fit,
+              onOpenLinked: (f, rec) => showGridRecord(
+                context,
+                table: f.linkTable!,
+                rec: rec,
+                editing: _editing.of(f.linkTable!),
+              ),
               onAddField: data.mayManage
                   ? () => showGridField(context, _id)
                   : null,
@@ -1299,29 +1518,171 @@ class _TableViewState extends ConsumerState<_TableView> {
     );
   }
 
-  Widget _cardGroup(GridGroup g) => Padding(
-    padding: const EdgeInsets.fromLTRB(2, 10, 2, 8),
-    child: Row(
-      children: [
-        Flexible(
-          child: g.choice != null
-              ? GridTag(g.choice!)
-              : Text(
-                  g.label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.titleSmall,
-                ),
+  String _foldKey(GridGroup g) => '${_config.group}/${g.key}';
+
+  void _foldCards(bool folded) => setState(() {
+    _foldedCards.clear();
+    if (folded) {
+      _foldedCards.addAll([
+        for (final g in _shownNow?.groups ?? const <GridGroup>[]) _foldKey(g),
+      ]);
+    }
+  });
+
+  Widget _cardGroup(GridGroup g) {
+    final key = _foldKey(g), folded = _foldedCards.contains(key);
+    return Semantics(
+      button: true,
+      expanded: !folded,
+      child: InkWell(
+        key: ValueKey('grid-card-group-${g.key}'),
+        borderRadius: BorderRadius.circular(Dt.rSm),
+        onTap: () => setState(
+          () => folded ? _foldedCards.remove(key) : _foldedCards.add(key),
         ),
-        const SizedBox(width: 8),
-        Text(
-          '${g.rows.length}',
-          style: Dt.tab(Theme.of(context).textTheme.bodySmall!)
-              .copyWith(color: context.clarity.textMuted),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(2, 12, 2, 10),
+          child: Row(
+            children: [
+              Icon(
+                folded ? Icons.chevron_right : Icons.expand_more,
+                size: 20,
+                color: context.clarity.textMuted,
+              ),
+              const SizedBox(width: 4),
+              Flexible(
+                child: g.choice != null
+                    ? GridTag(g.choice!)
+                    : Text(
+                        g.label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.titleSmall,
+                      ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                '${g.rows.length}',
+                style: Dt.tab(Theme.of(context).textTheme.bodySmall!)
+                    .copyWith(color: context.clarity.textMuted),
+              ),
+            ],
+          ),
         ),
+      ),
+    );
+  }
+
+  /// What can be done with a record held on a phone.
+  Future<void> _cardMenu(
+    GridData data,
+    GridRow r,
+    Offset at,
+    VoidCallback open,
+  ) async {
+    unawaited(Feedback.forLongPress(context));
+    final over = Overlay.of(context).context.findRenderObject()! as RenderBox;
+    PopupMenuItem<VoidCallback> item(
+      String key,
+      IconData icon,
+      String label,
+      VoidCallback run, {
+      bool danger = false,
+    }) => PopupMenuItem(
+      key: ValueKey('grid-hold-$key'),
+      value: run,
+      height: Dt.menuRow,
+      child: MenuRow(icon, label, danger: danger),
+    );
+    // The first number, email and link in it.
+    final contact = <String, GridAction>{};
+    for (final f in data.fields) {
+      for (final a in gridActions(f, r[f])) {
+        contact.putIfAbsent(a.key, () => a);
+      }
+    }
+    final run = await showMenu<VoidCallback>(
+      context: context,
+      position: RelativeRect.fromRect(
+        over.globalToLocal(at) & Size.zero,
+        Offset.zero & over.size,
+      ),
+      items: [
+        item('open', Icons.open_in_full, 'Open', open),
+        for (final a in contact.values)
+          item(a.key, a.icon, a.label, () => a.run(context)),
+        item('copy', Icons.copy_outlined, 'Copy as text', () {
+          Clipboard.setData(ClipboardData(text: _editing.recordText(r)));
+          _say('Copied');
+        }),
+        if (data.mayEdit)
+          item(
+            'duplicate',
+            Icons.library_add_outlined,
+            'Duplicate record',
+            () async {
+              final rec = await _editing.duplicate(r);
+              if (rec != null && mounted) {
+                unawaited(
+                  showGridRecord(
+                    context,
+                    table: _id,
+                    rec: rec,
+                    editing: _editing,
+                    among: _recsNow,
+                  ),
+                );
+              }
+            },
+          ),
+        if (data.mayDelete)
+          item(
+            'delete',
+            Icons.delete_outline,
+            'Delete record',
+            () => _editing.delete(r),
+            danger: true,
+          )
+        else if (data.fromAirtable && data.mayEdit)
+          item(
+            'delete-there',
+            Icons.delete_outline,
+            'Delete record…',
+            () => _editing.tellDelete(context),
+          ),
       ],
-    ),
-  );
+    );
+    if (mounted) run?.call();
+  }
+
+  /// Taking back what was done to the records, and doing it again.
+  Widget _undoButtons() {
+    final undo = ref.watch(gridUndoProvider(_id));
+    return ListenableBuilder(
+      listenable: undo,
+      builder: (context, _) => Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (final (key, icon, name, keys, step, run) in [
+            ('undo', Icons.undo, 'Undo', 'Ctrl+Z', undo.last, _editing.undo),
+            ('redo', Icons.redo, 'Redo', 'Ctrl+Y', undo.next, _editing.redo),
+          ])
+            IconButton(
+              key: ValueKey('grid-$key'),
+              tooltip: [
+                step == null ? 'Nothing to ${name.toLowerCase()}' : name,
+                if (step != null) ': ${step.label}',
+                if (!gridTouch) ' ($keys)',
+              ].join(),
+              visualDensity: VisualDensity.compact,
+              onPressed: step == null ? null : run,
+              icon: Icon(icon, size: 18),
+            ),
+          const SizedBox(width: 6),
+        ],
+      ),
+    );
+  }
 
   static Widget _airtablePill(bool edit) => Tooltip(
     message: edit
@@ -1431,8 +1792,9 @@ class _TableViewState extends ConsumerState<_TableView> {
   Widget _searchBox() => TextField(
     key: const ValueKey('grid-search'),
     controller: _search,
-    autofocus: _searching && !widget.phone,
+    focusNode: _searchFocus,
     onChanged: (_) => setState(() {}),
+    onSubmitted: (_) => _link.start(),
     decoration: InputDecoration(
       isDense: true,
       hintText: 'Search this table',
@@ -1446,10 +1808,7 @@ class _TableViewState extends ConsumerState<_TableView> {
           : IconButton(
               key: const ValueKey('grid-search-clear'),
               tooltip: 'Clear',
-              onPressed: () => setState(() {
-                _search.clear();
-                _searching = false;
-              }),
+              onPressed: _closeSearch,
               icon: const Icon(Icons.close, size: 16),
             ),
     ),
@@ -1457,12 +1816,15 @@ class _TableViewState extends ConsumerState<_TableView> {
 
   Widget _count(GridData data, List<GridRow> rows) {
     final number = NumberFormat.decimalPattern('en');
+    final hidden = _foundHidden == 0 || _calendar(data) != null
+        ? ''
+        : ' · ${number.format(_foundHidden)} found in hidden fields';
     return Text(
       rows.length == data.rows.length
           ? '${number.format(rows.length)} '
-                '${rows.length == 1 ? 'record' : 'records'}'
+                '${rows.length == 1 ? 'record' : 'records'}$hidden'
           : '${number.format(rows.length)} of '
-                '${number.format(data.rows.length)} records',
+                '${number.format(data.rows.length)} records$hidden',
       key: const ValueKey('grid-count'),
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
@@ -1483,12 +1845,18 @@ class _TableViewState extends ConsumerState<_TableView> {
     final c = context.clarity;
     int known(Iterable<int> ids) =>
         ids.toSet().where(data.fieldById.containsKey).length;
-    String fields(int n) => n == 1 ? '1 field' : '$n fields';
-    final hidden = known(_config.hidden);
-    final filters = known([
+    // One by its name, more by how many there are.
+    String fields(Iterable<int> ids) {
+      final on = [for (final id in ids.toSet()) ?data.fieldById[id]];
+      return on.length == 1 ? on.single.name : '${on.length} fields';
+    }
+
+    final complete = [
       for (final f in _config.filters)
-        if (f.complete) f.field,
-    ]);
+        if (f.complete) f,
+    ];
+    final hidden = known(_config.hidden);
+    final filters = known([for (final f in complete) f.field]);
     final group = known([?_config.group]);
     final sorts = known([for (final s in _config.sorts) s.field]);
 
@@ -1498,9 +1866,9 @@ class _TableViewState extends ConsumerState<_TableView> {
       required String label,
       required GridUse? use,
       required VoidCallback onPressed,
-    }) => KeyedSubtree(
-      key: _toolKeys.putIfAbsent(key.substring(5), GlobalKey.new),
-      child: TextButton.icon(
+      List<String> about = const [],
+    }) {
+      final button = TextButton.icon(
         key: ValueKey(key),
         onPressed: onPressed,
         style: TextButton.styleFrom(
@@ -1515,13 +1883,64 @@ class _TableViewState extends ConsumerState<_TableView> {
               ?.copyWith(fontSize: 13, fontWeight: FontWeight.w500),
         ),
         icon: Icon(icon, size: 16),
-        label: Text(label),
-      ),
-    );
+        // A field may have a long name.
+        label: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxWidth: MediaQuery.textScalerOf(context).scale(200),
+          ),
+          child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
+        ),
+      );
+      return KeyedSubtree(
+        key: _toolKeys.putIfAbsent(key.substring(5), GlobalKey.new),
+        child: about.isEmpty
+            ? button
+            : Tooltip(message: about.join('\n'), child: button),
+      );
+    }
+
     final may = ref.watch(mayDoProvider(ActionRight.exportStudents));
     final admin = ref.watch(isAdminProvider);
     final practice = widget.practice;
-    final more = <PhoneMenuItem>[
+    final undo = ref.watch(gridUndoProvider(_id));
+    final grouped = _shownNow?.groups != null && _calendar(data) == null;
+    Future<void> back(Future<String?> Function() run, String did) async {
+      final what = await run();
+      if (what != null && mounted) _say('$did: $what');
+    }
+
+    List<PhoneMenuItem> menu() => [
+      // On a phone there are no buttons for it.
+      if (widget.phone && data.mayEdit) ...[
+        if (undo.last case final last?)
+          (
+            key: const ValueKey('grid-undo'),
+            icon: Icons.undo,
+            label: 'Undo: ${last.label}',
+            onTap: () => back(_editing.undo, 'Undone'),
+          ),
+        if (undo.next case final next?)
+          (
+            key: const ValueKey('grid-redo'),
+            icon: Icons.redo,
+            label: 'Redo: ${next.label}',
+            onTap: () => back(_editing.redo, 'Done again'),
+          ),
+      ],
+      if (grouped) ...[
+        (
+          key: const ValueKey('grid-fold-groups'),
+          icon: Icons.unfold_less,
+          label: 'Collapse all groups',
+          onTap: () => widget.phone ? _foldCards(true) : _link.foldAll(true),
+        ),
+        (
+          key: const ValueKey('grid-unfold-groups'),
+          icon: Icons.unfold_more,
+          label: 'Expand all groups',
+          onTap: () => widget.phone ? _foldCards(false) : _link.foldAll(false),
+        ),
+      ],
       if (may && rows.isNotEmpty) ...[
         (
           key: const ValueKey('grid-copy'),
@@ -1584,6 +2003,13 @@ class _TableViewState extends ConsumerState<_TableView> {
           label: 'Make a practice copy',
           onTap: _practice,
         ),
+      if (!widget.phone && !gridTouch)
+        (
+          key: const ValueKey('grid-shortcuts'),
+          icon: Icons.keyboard_outlined,
+          label: 'Keyboard shortcuts',
+          onTap: () => showShortcutsDialog(context),
+        ),
     ];
     final colorBy = _colorBy(data);
     final choices = [
@@ -1614,8 +2040,15 @@ class _TableViewState extends ConsumerState<_TableView> {
             ? 'Filter'
             : tight
             ? 'Filter · $filters'
-            : 'Filtered by ${fields(filters)}',
+            : 'Filtered by ${fields([for (final f in complete) f.field])}',
         use: filters == 0 ? null : GridUse.filtered,
+        about: [
+          if (complete.length > 1)
+            _config.matchAny ? 'Any of these:' : 'All of these:',
+          for (final f in complete)
+            if (data.fieldById[f.field] case final field?)
+              _describe(field, f, words),
+        ],
         onPressed: () => _filter(data),
       ),
       if (sheet)
@@ -1623,7 +2056,9 @@ class _TableViewState extends ConsumerState<_TableView> {
           key: 'grid-group',
           icon: Icons.splitscreen_outlined,
           // Its colour says it's on.
-          label: group == 0 || tight ? 'Group' : 'Grouped by ${fields(group)}',
+          label: group == 0 || tight
+              ? 'Group'
+              : 'Grouped by ${fields([?_config.group])}',
           use: group == 0 ? null : GridUse.grouped,
           onPressed: () async {
             final next = await showGridGrouping(
@@ -1643,8 +2078,13 @@ class _TableViewState extends ConsumerState<_TableView> {
               ? 'Sort'
               : tight
               ? 'Sort · $sorts'
-              : 'Sorted by ${fields(sorts)}',
+              : 'Sorted by ${fields([for (final s in _config.sorts) s.field])}',
           use: sorts == 0 ? null : GridUse.sorted,
+          about: [
+            for (final s in _config.sorts)
+              if (data.fieldById[s.field] case final f?)
+                '${f.name}, ${s.descending ? gridSortWays(f).$2 : gridSortWays(f).$1}',
+          ],
           onPressed: () async {
             final next = await showGridSorting(
               context,
@@ -1692,12 +2132,17 @@ class _TableViewState extends ConsumerState<_TableView> {
               ),
           ],
         ),
-      if (more.isNotEmpty)
-        PhoneMoreMenu(
-          key: const ValueKey('grid-more'),
-          outlined: widget.phone,
-          items: more,
-        ),
+      ListenableBuilder(
+        listenable: undo,
+        builder: (context, _) => switch (menu()) {
+          [] => const SizedBox.shrink(),
+          final items => PhoneMoreMenu(
+            key: const ValueKey('grid-more'),
+            outlined: widget.phone,
+            items: items,
+          ),
+        },
+      ),
     ];
   }
 
@@ -2054,6 +2499,7 @@ class _Card extends StatelessWidget {
     required this.columns,
     required this.words,
     required this.onTap,
+    required this.onHold,
     this.color,
   });
 
@@ -2063,6 +2509,9 @@ class _Card extends StatelessWidget {
   final List<GridField> columns;
   final GridWords words;
   final VoidCallback onTap;
+
+  /// A finger held on it, and where.
+  final ValueChanged<Offset> onHold;
 
   @override
   Widget build(BuildContext context) {
@@ -2078,71 +2527,74 @@ class _Card extends StatelessWidget {
     ].take(3).toList();
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
-      child: ClarityCard(
-        onTap: onTap,
-        padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
-        child: IntrinsicHeight(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (color case final color?) ...[
-                Container(
-                  key: ValueKey('grid-color-${row.rec}'),
-                  width: 4,
-                  decoration: BoxDecoration(
-                    color: color,
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-                const SizedBox(width: 10),
-              ],
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      name,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.bodyLarge?.copyWith(
-                        fontWeight: FontWeight.w600,
-                      ),
+      child: GestureDetector(
+        onLongPressStart: (d) => onHold(d.globalPosition),
+        child: ClarityCard(
+          onTap: onTap,
+          padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
+          child: IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (color case final color?) ...[
+                  Container(
+                    key: ValueKey('grid-color-${row.rec}'),
+                    width: 4,
+                    decoration: BoxDecoration(
+                      color: color,
+                      borderRadius: BorderRadius.circular(2),
                     ),
-                    if (tags.isNotEmpty) ...[
-                      const SizedBox(height: 6),
-                      Wrap(
-                        spacing: 6,
-                        runSpacing: 6,
-                        children: [for (final t in tags) GridTag(t)],
-                      ),
-                    ],
-                    for (final f in others)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 5),
-                        child: Text.rich(
-                          TextSpan(
-                            text: '${f.name}  ',
-                            style: TextStyle(color: c.textMuted),
-                            children: [
-                              TextSpan(
-                                text: words
-                                    .text(f, row[f])
-                                    .trim()
-                                    .replaceAll(RegExp(r'\s*\n\s*'), ' · '),
-                                style: TextStyle(color: c.text),
-                              ),
-                            ],
-                          ),
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.bodySmall,
+                  ),
+                  const SizedBox(width: 10),
+                ],
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        name,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodyLarge?.copyWith(
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
-                  ],
+                      if (tags.isNotEmpty) ...[
+                        const SizedBox(height: 6),
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 6,
+                          children: [for (final t in tags) GridTag(t)],
+                        ),
+                      ],
+                      for (final f in others)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 5),
+                          child: Text.rich(
+                            TextSpan(
+                              text: '${f.name}  ',
+                              style: TextStyle(color: c.textMuted),
+                              children: [
+                                TextSpan(
+                                  text: words
+                                      .text(f, row[f])
+                                      .trim()
+                                      .replaceAll(RegExp(r'\s*\n\s*'), ' · '),
+                                  style: TextStyle(color: c.text),
+                                ),
+                              ],
+                            ),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.bodySmall,
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
-              ),
-              Icon(Icons.chevron_right, size: 20, color: c.textMuted),
-            ],
+                Icon(Icons.chevron_right, size: 20, color: c.textMuted),
+              ],
+            ),
           ),
         ),
       ),

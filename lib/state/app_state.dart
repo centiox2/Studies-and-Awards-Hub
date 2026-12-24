@@ -347,6 +347,19 @@ class ReportViewRequestNotifier extends Notifier<String?> {
   void set(String? view) => state = view;
 }
 
+/// A table the Tables page should open on (from quick search); it clears
+/// this once it has.
+final tableRequestProvider = NotifierProvider<TableRequestNotifier, int?>(
+  TableRequestNotifier.new,
+);
+
+class TableRequestNotifier extends Notifier<int?> {
+  @override
+  int? build() => null;
+
+  void set(int? table) => state = table;
+}
+
 /// A day whose week Reports should open on in Details (set by History's
 /// "View report"); Reports consumes and clears it when it opens.
 final reportWeekRequestProvider =

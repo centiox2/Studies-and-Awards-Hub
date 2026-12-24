@@ -26,7 +26,8 @@ const _shortcuts = <(String, String)>[
   ('Ctrl N', 'New week'),
   (
     'Ctrl Z',
-    'Undo: the last tracker number, else your newest recent change (last 10 minutes)',
+    'Undo: the last tracker number, else your newest recent change (last 10 '
+        'minutes)',
   ),
   ('Ctrl V', 'Revenue: read a pasted screenshot or payment message'),
   ('T', 'Add a to-do from any page'),
@@ -42,6 +43,24 @@ const _shortcuts = <(String, String)>[
   ('↑ ↓, Space', 'Tasks and reports: move between tasks, tick one'),
   ('↑ ↓, Space, E', 'To-do: move, tick, open an item'),
   ('S, X, Delete', 'To-do: star, select, delete the item you are on'),
+];
+
+/// Over the ones after it.
+const _heading = ('', 'In a table');
+
+const _tables = <(String, String)>[
+  ('Enter, F2', 'Change the cell · Enter saves and goes down, Tab right'),
+  ('Ctrl F', 'Search this table (↓ goes to the records, Esc closes it)'),
+  ('Ctrl Z, Ctrl Y', 'Undo, redo'),
+  ('Ctrl C, X, V', 'Copy, cut, paste: one cell or many'),
+  ('Ctrl D', 'Fill down: the first cell into those under it'),
+  ('Ctrl A', 'Pick every cell'),
+  ('Shift + arrows', 'Pick several cells (Ctrl + arrows: to the edge)'),
+  ('Home, End', 'First or last field · with Ctrl, the first or last cell'),
+  ('Page Up, Down', 'A screenful of records at a time'),
+  ('Delete', 'Empty the cells'),
+  ('Space', 'Open the record · Shift + Space: tick it'),
+  ('Shift Enter', 'Add a record'),
 ];
 
 class _ShortcutsDialog extends StatelessWidget {
@@ -61,35 +80,44 @@ class _ShortcutsDialog extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            for (final (keys, action) in _shortcuts)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: Dt.s4),
-                child: Row(
-                  children: [
-                    SizedBox(
-                      width: 96,
-                      child: Align(
-                        alignment: Alignment.centerLeft,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 6,
-                            vertical: 2,
+            for (final (keys, action) in [..._shortcuts, _heading, ..._tables])
+              if (keys.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: Dt.s12, bottom: Dt.s4),
+                  child: Text(action, style: theme.textTheme.titleSmall),
+                )
+              else
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: Dt.s4),
+                  child: Row(
+                    children: [
+                      SizedBox(
+                        width: 96,
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: scheme.surfaceContainerHigh,
+                              border: Border.all(color: scheme.outline),
+                              borderRadius: BorderRadius.circular(Dt.rSm),
+                            ),
+                            child: Text(
+                              keys,
+                              style: theme.textTheme.labelSmall,
+                            ),
                           ),
-                          decoration: BoxDecoration(
-                            color: scheme.surfaceContainerHigh,
-                            border: Border.all(color: scheme.outline),
-                            borderRadius: BorderRadius.circular(Dt.rSm),
-                          ),
-                          child: Text(keys, style: theme.textTheme.labelSmall),
                         ),
                       ),
-                    ),
-                    Expanded(
-                      child: Text(action, style: theme.textTheme.bodySmall),
-                    ),
-                  ],
+                      Expanded(
+                        child: Text(action, style: theme.textTheme.bodySmall),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
             const SizedBox(height: Dt.s12),
             Text(
               'Numbers save automatically as you type. Values are the running '

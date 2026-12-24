@@ -29,6 +29,7 @@ import 'package:intl/intl.dart';
 
 import '../../repositories/revenue_repository.dart' show formatMoney;
 import '../../services/search_text.dart';
+import '../../services/grid_tables.dart' show GridTable, gridTablesProvider;
 import '../applications/applications_screen.dart' show showApplicationDetails;
 import '../reports/reports_screen.dart'
     show reportFavouriteLabel, showStaffProfile;
@@ -292,6 +293,28 @@ class _QuickSearchDialogState extends ConsumerState<_QuickSearchDialog> {
             ),
           );
         }
+      }
+    }
+
+    if (!search.isEmpty && may(AppTab.tables)) {
+      final found = [
+        for (final t
+            in ref.watch(gridTablesProvider).value ?? const <GridTable>[])
+          if (!t.archived && search.matchesAny([t.name])) t,
+      ];
+      for (final t in found.take(5)) {
+        results.add(
+          _Result(
+            group: 'Tables',
+            icon: Icons.table_chart_outlined,
+            title: t.name,
+            subtitle: t.group.isEmpty ? null : t.group,
+            run: (_, ref) {
+              ref.read(tableRequestProvider.notifier).set(t.id);
+              ref.read(appActionsProvider).selectTab(AppTab.tables);
+            },
+          ),
+        );
       }
     }
 

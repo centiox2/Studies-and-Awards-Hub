@@ -119,19 +119,44 @@ String? _option(GridField f, String name) {
   return null;
 }
 
-/// 2026-12-22, December 22, 2026 or 22/12/2026 (the day first).
+final _numbers = RegExp(r'^(\d{1,2})[/.-](\d{1,2})[/.-](\d{2}|\d{4})$');
+
+/// 2026-12-22, December 22, 2026, 22/12/2026, 22.12.26 (the day first),
+/// today, tomorrow or yesterday.
 DateTime? _day(String t) {
+  final now = DateTime.now();
+  switch (t.toLowerCase()) {
+    case 'today':
+      return DateTime(now.year, now.month, now.day);
+    case 'tomorrow':
+      return DateTime(now.year, now.month, now.day + 1);
+    case 'yesterday':
+      return DateTime(now.year, now.month, now.day - 1);
+  }
+  if (_numbers.firstMatch(t) case final m?) {
+    final d = int.parse(m[1]!), month = int.parse(m[2]!);
+    var y = int.parse(m[3]!);
+    if (m[3]!.length == 2) {
+      // "26" is 2026, and "98" (a birthday) 1998.
+      y += 2000;
+      if (y > now.year + 20) y -= 100;
+    }
+    final day = DateTime(y, month, d);
+    // There is no 31/02.
+    return day.day == d && day.month == month && y >= 1900 && y <= 2200
+        ? day
+        : null;
+  }
   for (final pattern in const [
     'yyyy-MM-dd',
     'MMMM d, y',
     'MMM d, y',
     'd MMMM y',
     'd MMM y',
-    'd/M/yyyy',
   ]) {
     try {
       final d = DateFormat(pattern).parseStrict(t);
-      // "22/12/26" would be the year 26.
+      // "22 Dec 26" would be the year 26.
       if (d.year >= 1900 && d.year <= 2200) return d;
     } on FormatException {
       continue;

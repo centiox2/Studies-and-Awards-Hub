@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
@@ -11,26 +14,35 @@ import '../../services/grid_words.dart';
 import '../../widgets/detail_pane.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/motion.dart';
+import '../../widgets/phone_bits.dart';
 import '../../widgets/queued_edits.dart';
 import '../daily_reports/report_style.dart' show SoftSegments;
 import 'grid_cells.dart';
+import 'grid_contact.dart';
 import 'grid_editing.dart';
 import 'grid_files.dart';
 import 'grid_links.dart';
 
 /// Everything in one record of [table], and its history; changed here too
 /// by whoever may ([editing]: as the page it's opened from does). [among]:
-/// the records of the view, to go to the one before or after.
+/// the records of the view, to go to the one before or after. [another]:
+/// this one was just added, and adds the next like it.
 Future<void> showGridRecord(
   BuildContext context, {
   required int table,
   required String rec,
   GridEditing? editing,
   List<String> Function()? among,
+  Future<String?> Function()? another,
 }) => showDetails<void>(
   context: context,
-  builder: (_) =>
-      _RecordDialog(table: table, rec: rec, editing: editing, among: among),
+  builder: (_) => _RecordDialog(
+    table: table,
+    rec: rec,
+    editing: editing,
+    among: among,
+    another: another,
+  ),
 );
 
 class _RecordDialog extends ConsumerStatefulWidget {
@@ -39,11 +51,13 @@ class _RecordDialog extends ConsumerStatefulWidget {
     required this.rec,
     this.editing,
     this.among,
+    this.another,
   });
   final int table;
   final String rec;
   final GridEditing? editing;
   final List<String> Function()? among;
+  final Future<String?> Function()? another;
 
   @override
   ConsumerState<_RecordDialog> createState() => _RecordDialogState();
@@ -61,6 +75,9 @@ class _RecordDialogState extends ConsumerState<_RecordDialog> {
   /// leaves the view, or moves in it, doesn't lose the place.
   late final List<String> _among = widget.among?.call() ?? const [];
 
+  /// What was just done from here; a message under the page wouldn't be seen.
+  String? _note;
+
   bool _history = false;
   bool _showEmpty = false;
 
@@ -74,9 +91,26 @@ class _RecordDialogState extends ConsumerState<_RecordDialog> {
     return null;
   }
 
-  void _go(String rec) {
+  /// Adds a record with [run] and goes to it. Asked for twice: once.
+  Future<void> _add(Future<String?> Function() run, String note) async {
+    if (_adding) return;
+    // Being typed: that's this record's, not the next one's.
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() => _adding = true);
+    try {
+      final rec = await run();
+      if (rec != null && mounted) _go(rec, note: note);
+    } finally {
+      if (mounted) setState(() => _adding = false);
+    }
+  }
+
+  bool _adding = false;
+
+  void _go(String rec, {String? note}) {
     setState(() {
       _rec = rec;
+      _note = note;
       _changes = null;
       _error = null;
     });
@@ -130,6 +164,18 @@ class _RecordDialogState extends ConsumerState<_RecordDialog> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
+          if (_note case final note?)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Row(
+                key: const ValueKey('grid-record-note'),
+                children: [
+                  Icon(Icons.check, size: 16, color: c.accent),
+                  const SizedBox(width: 8),
+                  Expanded(child: Text(note, style: theme.textTheme.bodySmall)),
+                ],
+              ),
+            ),
           QueuedEditsBox(area: EditArea.grid, target: '${widget.table}/$_rec'),
           Align(
             alignment: Alignment.centerLeft,
@@ -185,6 +231,41 @@ class _RecordDialogState extends ConsumerState<_RecordDialog> {
                 },
                 icon: Icon(icon, size: 22),
               ),
+          if (data != null && row != null)
+            PhoneMoreMenu(
+              key: const ValueKey('grid-record-more'),
+              outlined: false,
+              items: [
+                (
+                  key: const ValueKey('grid-record-copy'),
+                  icon: Icons.copy_outlined,
+                  label: 'Copy as text',
+                  onTap: () {
+                    Clipboard.setData(
+                      ClipboardData(text: _editing.recordText(row)),
+                    );
+                    setState(() => _note = 'Copied');
+                  },
+                ),
+                if (editing != null)
+                  (
+                    key: const ValueKey('grid-record-duplicate'),
+                    icon: Icons.library_add_outlined,
+                    label: 'Duplicate record',
+                    onTap: () => _add(
+                      () => editing.duplicate(row),
+                      'This is the copy. Files stay with the first one.',
+                    ),
+                  ),
+                if (editing != null && data.fromAirtable)
+                  (
+                    key: const ValueKey('grid-record-delete-there'),
+                    icon: Icons.delete_outline,
+                    label: 'Delete record…',
+                    onTap: () => editing.tellDelete(context),
+                  ),
+              ],
+            ),
         ],
       ),
       insetPadding: phone
@@ -206,6 +287,15 @@ class _RecordDialogState extends ConsumerState<_RecordDialog> {
             },
             icon: const Icon(Icons.delete_outline, size: 18),
             label: const Text('Delete'),
+          ),
+        if (widget.another case final another? when editing != null)
+          TextButton.icon(
+            key: const ValueKey('grid-record-another'),
+            onPressed: _adding
+                ? null
+                : () => _add(another, 'Added. This is the next one.'),
+            icon: const Icon(Icons.add, size: 18),
+            label: const Text('Add another'),
           ),
         TextButton(
           onPressed: () => Navigator.pop(context),
@@ -287,7 +377,23 @@ class _RecordDialogState extends ConsumerState<_RecordDialog> {
         ),
       ],
     );
-    final value = edit ?? _value(theme, c, f, row);
+    final actions = gridActions(f, row[f]);
+    final plain = edit ?? _value(theme, c, f, row);
+    final value = actions.isEmpty
+        ? plain
+        : Row(
+            children: [
+              Expanded(child: plain),
+              for (final a in actions)
+                IconButton(
+                  key: ValueKey('grid-record-${a.key}-${f.id}'),
+                  tooltip: a.label,
+                  visualDensity: VisualDensity.compact,
+                  onPressed: () => a.run(context),
+                  icon: Icon(a.icon, size: 18),
+                ),
+            ],
+          );
     final stacked =
         phone || f.type == GridType.longText || f.type == GridType.files;
     return Container(

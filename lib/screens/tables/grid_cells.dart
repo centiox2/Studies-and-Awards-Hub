@@ -192,6 +192,71 @@ double gridColumnWidth(GridField f, {bool name = false}) {
   };
 }
 
+/// How wide column [f] is to show what [rows] hold, within reason (before
+/// larger text widens every column).
+double gridFitWidth(
+  BuildContext context,
+  GridField f,
+  Iterable<GridRow> rows,
+  GridWords words,
+) {
+  const most = 480.0;
+  final base = DefaultTextStyle.of(context).style
+      .merge(Theme.of(context).textTheme.bodySmall)
+      .copyWith(fontSize: 13);
+  double measure(String text, [FontWeight? weight]) {
+    final painter = TextPainter(
+      text: TextSpan(
+        text: text,
+        style: weight == null ? base : base.copyWith(fontWeight: weight),
+      ),
+      textDirection: Directionality.of(context),
+      maxLines: 1,
+    )..layout();
+    final width = painter.width;
+    painter.dispose();
+    return width;
+  }
+
+  // A cell's words, and what each has round it.
+  final sides = f.type.isChoice
+      ? GridTag.sides
+      : f.type == GridType.links
+      ? GridLinkChip.sides
+      : f.type == GridType.files
+      ? GridLinkChip.sides + 4
+      : 0.0;
+  final cells = <List<String>>[
+    if (f.type != GridType.checkbox)
+      for (final r in rows)
+        if (r[f] case final v?)
+          f.type.isChoice
+              ? [for (final o in GridWords.choicesOf(f, v)) o.name.trim()]
+              : words.linked(f, v)?.map((r) => r.name).toList() ??
+                    // Its longest line.
+                    [
+                      words
+                          .text(f, v)
+                          .split('\n')
+                          .fold('', (a, b) => b.length > a.length ? b : a),
+                    ],
+  ];
+  // The longest few are measured, not every record.
+  int letters(List<String> parts) =>
+      parts.fold(parts.length * 3, (n, p) => n + p.length);
+  cells.sort((a, b) => letters(b).compareTo(letters(a)));
+  // Its heading: the kind's icon, the name and the arrow.
+  var width = measure(f.name, FontWeight.w500) + 58;
+  for (final parts in cells.take(12)) {
+    var w = 20.0 + math.max(0, parts.length - 1) * 4;
+    for (final p in parts) {
+      w += measure(p) + sides + 1;
+    }
+    width = math.max(width, w);
+  }
+  return width.clamp(gridMinWidth, most).ceilToDouble();
+}
+
 /// Options or links in a cell: as many as there's room for in whole lines,
 /// then how many more there are.
 class _Chips extends StatelessWidget {

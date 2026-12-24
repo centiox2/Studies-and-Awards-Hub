@@ -1,16 +1,15 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../design/app_theme.dart';
 import '../../services/profile_service.dart';
 import '../../state/app_state.dart';
 import '../../widgets/clarity.dart';
 import '../../widgets/motion.dart';
+import '../../widgets/launch_or_copy.dart';
 import '../../widgets/panels.dart';
 import '../revenue/payment_links.dart' show openLinkedTask;
 import '../../services/leave_service.dart' show upcomingLeaveProvider;
@@ -247,7 +246,7 @@ class _ProfileBody extends ConsumerWidget {
                   : (
                       Icons.call_outlined,
                       'Call',
-                      () => _launch(
+                      () => openOrCopy(
                         context,
                         Uri(
                           scheme: 'tel',
@@ -268,7 +267,7 @@ class _ProfileBody extends ConsumerWidget {
                   : (
                       Icons.send_outlined,
                       'Email',
-                      () => _launch(
+                      () => openOrCopy(
                         context,
                         Uri(scheme: 'mailto', path: p.workEmail),
                         p.workEmail,
@@ -335,24 +334,6 @@ class _ProfileBody extends ConsumerWidget {
         ],
       ],
     );
-  }
-
-  static Future<void> _launch(
-    BuildContext context,
-    Uri uri,
-    String text,
-  ) async {
-    final messenger = ScaffoldMessenger.maybeOf(context);
-    var opened = false;
-    try {
-      opened = await launchUrl(uri);
-    } catch (_) {
-      opened = false;
-    }
-    if (opened) return;
-    // No app for it here (a computer without a phone app): copied instead.
-    await Clipboard.setData(ClipboardData(text: text));
-    messenger?.showSnackBar(SnackBar(content: Text('Copied $text')));
   }
 }
 

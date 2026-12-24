@@ -477,6 +477,12 @@ class _HomeShellState extends ConsumerState<HomeShell> {
     // Ctrl+1–6 must not throw away what was typed by jumping to another
     // page. (Tracker cells aren't text boxes here.)
     if (_typingInTextField) return KeyEventResult.ignored;
+    // Tables undoes its own changes, and Ctrl+N there isn't about weeks.
+    if (_activeTab == AppTab.tables &&
+        (event.logicalKey == LogicalKeyboardKey.keyZ ||
+            event.logicalKey == LogicalKeyboardKey.keyN)) {
+      return KeyEventResult.handled;
+    }
     if (event.logicalKey == LogicalKeyboardKey.keyN &&
         (allowed.contains(AppTab.week) || allowed.contains(AppTab.history))) {
       // Instead of the browser's "new window".

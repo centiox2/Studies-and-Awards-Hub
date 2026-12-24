@@ -556,10 +556,7 @@ class GridGroup {
           // One made for another type of column says nothing here.
           if (GridOp.of(field.type).contains(f.op)) (field, f),
   ];
-  final terms = [
-    for (final t in search.toLowerCase().split(RegExp(r'\s+')))
-      if (t.isNotEmpty) t,
-  ];
+  final terms = gridSearchTerms(search);
   var rows = [
     for (final r in data.rows)
       if (filters.isEmpty ||
@@ -629,6 +626,35 @@ class GridGroup {
   final ordered = [for (final (_, (_, g)) in indexed) g];
   return (rows: [for (final g in ordered) ...g.rows], groups: ordered);
 }
+
+/// The words looked for: all of them are in each record found.
+List<String> gridSearchTerms(String search) => [
+  for (final t in search.toLowerCase().split(RegExp(r'\s+')))
+    if (t.isNotEmpty) t,
+];
+
+/// Whether a cell shows one of [terms].
+bool gridCellHas(GridField f, Object? v, List<String> terms, GridWords words) {
+  if (v == null || terms.isEmpty || f.type == GridType.checkbox) return false;
+  final text = words.text(f, v).toLowerCase();
+  return terms.any(text.contains);
+}
+
+/// How many of [rows] were found by a column that isn't among [shown].
+int gridFoundHidden(
+  List<GridRow> rows,
+  List<GridField> shown,
+  List<String> terms,
+  GridWords words,
+) => terms.isEmpty
+    ? 0
+    : rows
+          .where(
+            (r) => !terms.every(
+              (t) => shown.any((f) => gridCellHas(f, r[f], [t], words)),
+            ),
+          )
+          .length;
 
 bool _hasAll(GridData data, GridRow r, List<String> terms, GridWords words) {
   final all = [
