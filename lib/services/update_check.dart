@@ -5,22 +5,21 @@ import 'package:flutter/foundation.dart'
     show TargetPlatform, defaultTargetPlatform, kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
+import 'package:path_provider/path_provider.dart';
 
 import '../state/app_state.dart';
 import '../state/app_visibility.dart';
+import 'app_diagnostic_log.dart';
 import 'app_info.dart';
+import 'desktop_shell.dart';
+import 'update_installer.dart';
+import 'update_package.dart';
 
-/// A newer version is out: which, and where this device downloads it.
-class AvailableUpdate {
-  const AvailableUpdate(this.version, this.download);
-  final String version;
-  final Uri download;
-}
+export 'update_package.dart' show isNewer, versionIn;
 
 /// Where each kind of device gets the app: the public release that CI
 /// replaces on every release to main (its name carries the version, e.g.
 /// "S&A Hub for Windows 3.0.0 (abc1234)").
-const _repo = 'centiox2/Studies-and-Awards-Hub';
 ({String tag, String file})? get _channel {
   if (kIsWeb) return null;
   return switch (defaultTargetPlatform) {
@@ -30,96 +29,331 @@ const _repo = 'centiox2/Studies-and-Awards-Hub';
   };
 }
 
-/// Reads the name of the release with [tag] (null when it can't be read).
-/// Tests replace it.
-final releaseNameReaderProvider = Provider<Future<String?> Function(String)>(
-  (ref) => (tag) async {
-    try {
-      final r = await http
-          .get(
-            Uri.https('api.github.com', '/repos/$_repo/releases/tags/$tag'),
-            headers: {'Accept': 'application/vnd.github+json'},
-          )
-          .timeout(const Duration(seconds: 15));
-      if (r.statusCode != 200) return null;
-      final body = jsonDecode(r.body);
-      return body is Map ? body['name'] as String? : null;
-    } catch (_) {
-      return null; // offline, or GitHub busy: asked again later
-    }
-  },
-);
+/// This device's app comes from the releases (the web app is always the
+/// latest).
+bool get updatesHere => _channel != null;
 
-/// The version in a release name ("… 3.0.1 (…)"), or null.
-String? versionIn(String? name) =>
-    name == null ? null : RegExp(r'\b(\d+\.\d+\.\d+)\b').firstMatch(name)?[1];
-
-/// Whether [a] is a later version than [b] ("3.0.1" > "2.9.7").
-bool isNewer(String a, String b) {
-  List<int> parts(String v) => [
-    for (final p in v.split('.')) int.tryParse(p) ?? 0,
-  ];
-  final x = parts(a), y = parts(b);
-  for (var i = 0; i < 3; i++) {
-    final d = (i < x.length ? x[i] : 0) - (i < y.length ? y[i] : 0);
-    if (d != 0) return d > 0;
-  }
-  return false;
-}
-
-/// A newer version for this device, or null. Checked at start and every
-/// six hours while the window can be seen (the real app only: tests and
-/// browsers never ask). "Later" hides that version on this device.
-final updateCheckProvider =
-    NotifierProvider<UpdateCheckNotifier, AvailableUpdate?>(
-      UpdateCheckNotifier.new,
+/// Reads what GitHub says about the release with [tag] (null when it can't
+/// be read). Tests replace it.
+final releaseReaderProvider =
+    Provider<Future<Map<String, Object?>?> Function(String)>(
+      (ref) => (tag) async {
+        try {
+          final r = await http
+              .get(
+                Uri.https(
+                  'api.github.com',
+                  '/repos/$updateRepo/releases/tags/$tag',
+                ),
+                headers: {'Accept': 'application/vnd.github+json'},
+              )
+              .timeout(const Duration(seconds: 15));
+          if (r.statusCode != 200) return null;
+          final body = jsonDecode(r.body);
+          return body is Map ? body.cast<String, Object?>() : null;
+        } catch (_) {
+          return null; // offline, or GitHub busy: asked again later
+        }
+      },
     );
 
-class UpdateCheckNotifier extends Notifier<AvailableUpdate?> {
+/// Downloads and installs new versions (Windows); null where the person
+/// does it (Android, which allows an app to install others only with a
+/// permission S&A Hub doesn't ask for).
+final updateInstallerProvider = Provider<UpdateInstaller?>(
+  (ref) => windowsUpdateInstaller(
+    cacheFolder: () async => (await getApplicationCacheDirectory()).path,
+    installedCopy: DesktopShell.isInstalledCopy,
+    closeApp: DesktopShell.quit,
+  ),
+);
+
+enum UpdatePhase {
+  /// Nothing newer that's known of.
+  none,
+
+  /// Out, for the person to download.
+  available,
+
+  /// Being downloaded, quietly.
+  downloading,
+
+  /// Downloaded and checked: one click installs it.
+  ready,
+
+  /// Chosen: the app is about to close.
+  restarting,
+}
+
+/// What went wrong last, if anything.
+enum UpdateProblem { check, download, install }
+
+class UpdateState {
+  const UpdateState({
+    this.phase = UpdatePhase.none,
+    this.version,
+    this.download,
+    this.progress = 0,
+    this.checking = false,
+    this.checkedAt,
+    this.problem,
+    this.hidden = false,
+  });
+
+  final UpdatePhase phase;
+
+  /// The newer version, and where a browser downloads it.
+  final String? version;
+  final Uri? download;
+
+  /// How much is downloaded, 0 to 1.
+  final double progress;
+  final bool checking;
+
+  /// When GitHub last answered.
+  final DateTime? checkedAt;
+  final UpdateProblem? problem;
+
+  /// "Not now" was chosen for this version: Settings still offers it.
+  final bool hidden;
+
+  UpdateState copyWith({
+    UpdatePhase? phase,
+    String? version,
+    Uri? download,
+    double? progress,
+    bool? checking,
+    DateTime? checkedAt,
+    UpdateProblem? Function()? problem,
+    bool? hidden,
+  }) => UpdateState(
+    phase: phase ?? this.phase,
+    version: version ?? this.version,
+    download: download ?? this.download,
+    progress: progress ?? this.progress,
+    checking: checking ?? this.checking,
+    checkedAt: checkedAt ?? this.checkedAt,
+    problem: problem == null ? this.problem : problem(),
+    hidden: hidden ?? this.hidden,
+  );
+}
+
+/// A newer version for this device. Checked at start and every six hours
+/// while the window can be seen (the real app only: tests and browsers
+/// never ask by themselves). On Windows it's then downloaded and checked in
+/// the background, and only offered once it's ready to install; nothing is
+/// installed until the person says so. "Not now" hides that version on this
+/// device.
+final updateCheckProvider = NotifierProvider<UpdateCheckNotifier, UpdateState>(
+  UpdateCheckNotifier.new,
+);
+
+class UpdateCheckNotifier extends Notifier<UpdateState> {
   static const every = Duration(hours: 6);
+
+  /// After a check or download that failed, a few times; then [every].
+  static const retryAfter = Duration(minutes: 30);
+  static const maxRetries = 3;
+
+  /// Installs of one version that may fail before it's left to the person.
+  static const maxInstalls = 2;
+
   static const _laterKey = 'update.later';
+
+  /// "version:times": installs begun. Cleared once that version runs.
+  static const _installsKey = 'update.installs';
 
   /// Set by main() for the real app.
   static bool enabled = false;
 
   Timer? _timer;
+  Timer? _retry;
+  int _retries = 0;
+  Future<void>? _running;
+  DateTime? _triedAt;
+
+  /// What [UpdatePhase.ready] installs.
+  UpdatePackage? _ready;
+
+  UiPrefs get _prefs => ref.read(uiPrefProvider);
 
   @override
-  AvailableUpdate? build() {
-    ref.onDispose(() => _timer?.cancel());
-    if (!enabled || _channel == null) return null;
-    _timer = Timer.periodic(every, (_) {
-      if (ref.read(appVisibleProvider)) check();
+  UpdateState build() {
+    ref.onDispose(() {
+      _timer?.cancel();
+      _retry?.cancel();
+    });
+    if (!enabled || _channel == null) return const UpdateState();
+    _timer = Timer.periodic(every, (_) => _checkIfDue());
+    ref.listen(appVisibleProvider, (_, visible) {
+      if (visible) _checkIfDue();
     });
     Future.microtask(check);
-    return null;
+    return const UpdateState();
   }
 
-  Future<void> check() async {
-    final channel = _channel;
-    if (channel == null) return;
-    final name = await ref.read(releaseNameReaderProvider)(channel.tag);
-    if (!ref.mounted) return;
-    final latest = versionIn(name);
-    if (latest == null || !isNewer(latest, AppInfo.version)) {
-      state = null;
+  /// Not while the window is hidden: when it's opened again.
+  void _checkIfDue() {
+    final tried = _triedAt;
+    if (!ref.read(appVisibleProvider)) return;
+    if (tried != null &&
+        DateTime.now().difference(tried) < every - const Duration(minutes: 1)) {
       return;
     }
-    if (ref.read(uiPrefProvider).get(_laterKey) == latest) return;
-    state = AvailableUpdate(
-      latest,
-      Uri.https(
-        'github.com',
-        '/$_repo/releases/download/${channel.tag}/${channel.file}',
-      ),
-    );
+    check();
   }
 
-  /// Not now: this version isn't offered again on this device.
+  /// Looks for a newer version, and on Windows downloads it. One at a time:
+  /// asking again meanwhile waits for the same answer.
+  Future<void> check() =>
+      _running ??= _check().whenComplete(() => _running = null);
+
+  Future<void> _check() async {
+    final channel = _channel;
+    if (channel == null || state.phase == UpdatePhase.restarting) return;
+    _retry?.cancel();
+    _triedAt = DateTime.now();
+    state = state.copyWith(checking: true);
+    final release = await ref.read(releaseReaderProvider)(channel.tag);
+    if (!ref.mounted || state.phase == UpdatePhase.restarting) return;
+    final latest = versionIn(release?['name'] as String?);
+    if (release == null || latest == null) {
+      state = state.copyWith(
+        checking: false,
+        // One that's ready stays offered, whatever this check met.
+        problem: state.phase == UpdatePhase.none
+            ? () => UpdateProblem.check
+            : null,
+      );
+      _tryLater();
+      return;
+    }
+    final installer = ref.read(updateInstallerProvider);
+    final now = DateTime.now();
+    if (!isNewer(latest, AppInfo.version)) {
+      _retries = 0;
+      _ready = null;
+      _prefs.remove(_installsKey);
+      state = UpdateState(checkedAt: now);
+      try {
+        await installer?.cleanUp();
+      } catch (_) {
+        // Left for the next check.
+      }
+      return;
+    }
+    final failed = _installs(latest);
+    final found = UpdateState(
+      version: latest,
+      download: releaseDownload(channel.tag, channel.file),
+      checkedAt: now,
+      problem: failed > 0 ? UpdateProblem.install : null,
+      hidden: _prefs.get(_laterKey) == latest,
+    );
+    final package = UpdatePackage.from(
+      release,
+      tag: channel.tag,
+      file: channel.file,
+    );
+    final byItself =
+        installer != null &&
+        package != null &&
+        failed < maxInstalls &&
+        await installer.supported();
+    if (!ref.mounted || state.phase == UpdatePhase.restarting) return;
+    if (!byItself) {
+      _retries = 0;
+      _ready = null;
+      state = found.copyWith(phase: UpdatePhase.available);
+      return;
+    }
+    if (_ready?.sha256 == package.sha256) {
+      _retries = 0;
+      state = state.copyWith(checking: false, checkedAt: now);
+      return;
+    }
+    // One downloaded before this is deleted when the newer one arrives, so
+    // it's no longer offered.
+    _ready = null;
+    state = found.copyWith(phase: UpdatePhase.downloading);
+    try {
+      await installer.download(
+        package,
+        onProgress: (done) {
+          // Whole per cents: a redraw for each piece would be hundreds.
+          if (ref.mounted && done - state.progress >= .01) {
+            state = state.copyWith(progress: done);
+          }
+        },
+      );
+      if (!ref.mounted) return;
+      _retries = 0;
+      _ready = package;
+      state = found.copyWith(phase: UpdatePhase.ready, progress: 1);
+    } catch (e, s) {
+      if (e is UpdateNotGenuine) {
+        AppDiagnosticLog.noteHandled('Update not genuine', e, s);
+      }
+      if (!ref.mounted) return;
+      state = UpdateState(checkedAt: now, problem: UpdateProblem.download);
+      _tryLater();
+    }
+  }
+
+  void _tryLater() {
+    if (!enabled || _retries >= maxRetries) return;
+    _retries++;
+    _retry = Timer(retryAfter, check);
+  }
+
+  int _installs(String version) {
+    final kept = _prefs.get(_installsKey)?.split(':');
+    return kept != null && kept.length == 2 && kept.first == version
+        ? int.tryParse(kept.last) ?? 0
+        : 0;
+  }
+
+  /// Installs the version that's ready: the installer starts, then the app
+  /// closes, and the installer opens the new one. Comes back only if that
+  /// didn't happen (the app carries on, and it's offered again).
+  Future<void> install() async {
+    final package = _ready;
+    final installer = ref.read(updateInstallerProvider);
+    if (package == null ||
+        installer == null ||
+        state.phase != UpdatePhase.ready) {
+      return;
+    }
+    state = state.copyWith(phase: UpdatePhase.restarting);
+    _prefs.set(
+      _installsKey,
+      '${package.version}:${_installs(package.version) + 1}',
+    );
+    try {
+      await installer.start(package);
+      await installer.closeApp();
+      // Closed by now, unless Windows wouldn't.
+      await Future<void>.delayed(const Duration(seconds: 15));
+      throw const UpdateNotStarted();
+    } catch (e, s) {
+      AppDiagnosticLog.noteHandled('Update not installed', e, s);
+      if (!ref.mounted) return;
+      final again =
+          e is! UpdateNotGenuine && _installs(package.version) < maxInstalls;
+      if (!again) _ready = null;
+      state = state.copyWith(
+        phase: again ? UpdatePhase.ready : UpdatePhase.available,
+        problem: () => UpdateProblem.install,
+      );
+    }
+  }
+
+  /// Not now: this version isn't offered again on this device (Settings ›
+  /// Help still has it).
   void later() {
-    final update = state;
-    if (update == null) return;
-    ref.read(uiPrefProvider).set(_laterKey, update.version);
-    state = null;
+    final version = state.version;
+    if (version == null) return;
+    _prefs.set(_laterKey, version);
+    state = state.copyWith(hidden: true);
   }
 }

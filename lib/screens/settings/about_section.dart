@@ -7,10 +7,12 @@ import '../../design/app_theme.dart';
 import '../../services/account_services.dart';
 import '../../services/app_info.dart';
 import '../../services/cloud/cloud_api.dart' show CloudException;
+import '../../services/update_check.dart' show updatesHere;
 import '../../state/app_state.dart';
 import '../../widgets/clarity.dart';
 import '../../widgets/motion.dart';
 import '../../widgets/panels.dart';
+import '../../widgets/update_prompt.dart';
 import '../quick_search/shortcuts_dialog.dart';
 import 'activity_log.dart';
 import 'tour_dialog.dart';
@@ -485,6 +487,7 @@ class _AboutSectionState extends ConsumerState<AboutSection> {
                   ),
               ],
             ),
+            if (updatesHere) ...[const SizedBox(height: 14), const UpdateRow()],
             if (widget.online && widget.admin) ...[
               const SizedBox(height: 18),
               Wrap(

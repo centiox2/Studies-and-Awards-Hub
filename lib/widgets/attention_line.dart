@@ -13,6 +13,7 @@ import '../state/cloud_sync.dart';
 import 'clarity.dart';
 import 'motion.dart';
 import 'queued_edits.dart';
+import 'update_prompt.dart';
 
 /// Something that needs attention, said in one line above the page.
 class Attention {
@@ -147,7 +148,21 @@ final attentionProvider = Provider<List<Attention>>((ref) {
         action: 'Open settings',
         onAction: (_, ref) => _openSettings(ref, 'data'),
       ),
-    if (update != null)
+    // Windows: downloaded already, so one click installs it. Restarts only
+    // when asked to.
+    if (update.phase == UpdatePhase.ready && !update.hidden)
+      Attention(
+        id: 'update',
+        icon: Icons.restart_alt,
+        tone: update.problem == null ? PillTone.positive : PillTone.warning,
+        text: update.problem == null
+            ? 'Update ready: S&A Hub ${update.version}.'
+            : 'S&A Hub ${update.version} didn’t finish installing.',
+        action: update.problem == null ? 'Restart' : 'Try again',
+        onAction: restartToUpdate,
+        onDismiss: (ref) => ref.read(updateCheckProvider.notifier).later(),
+      ),
+    if (update.phase == UpdatePhase.available && !update.hidden)
       Attention(
         id: 'update',
         icon: Icons.system_update_alt,
@@ -155,7 +170,7 @@ final attentionProvider = Provider<List<Attention>>((ref) {
         text: 'S&A Hub ${update.version} is available.',
         action: 'Download',
         onAction: (_, _) =>
-            launchUrl(update.download, mode: LaunchMode.externalApplication),
+            launchUrl(update.download!, mode: LaunchMode.externalApplication),
         onDismiss: (ref) => ref.read(updateCheckProvider.notifier).later(),
       ),
   ];

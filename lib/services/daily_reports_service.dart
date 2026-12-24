@@ -14,6 +14,7 @@ import 'cloud/connection_error.dart';
 import 'app_diagnostic_log.dart';
 import 'edit_queue.dart';
 import 'error_reporter.dart';
+import 'uploads.dart';
 
 /// What Daily reports opens with (see [DailyReportsService.start]).
 class ReportsStart {
@@ -373,12 +374,14 @@ class DailyReportsService {
   }) async {
     final saved = ReportFile.fromJson(
       _map(
-        await _call('report_file_add', {
-          'p_report': reportId,
-          'p_name': name,
-          'p_mime': mime,
-          'p_data': base64Encode(bytes),
-        }),
+        await Uploads.track(
+          () => _call('report_file_add', {
+            'p_report': reportId,
+            'p_name': name,
+            'p_mime': mime,
+            'p_data': base64Encode(bytes),
+          }),
+        ),
       ),
     );
     onChanged?.call();
