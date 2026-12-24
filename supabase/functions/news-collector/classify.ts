@@ -25,7 +25,7 @@ const rules: Record<Category, RegExp> = {
   student_visas:
     /\b(student visas?|study permits?|student route|graduate route|international students?|students? (visa|permit)|f-1|j-1|m-1|subclass 500|subclass 485|confirmation of acceptance|\bCAS\b|stamp 2|studierende|studium|studienvisum|studenten)/i,
   immigration_policy:
-    /\b(immigration (rules|policy|system|levels|plan)|statement of changes|migration (strategy|program|policy)|legislation|regulations?|white paper|new rules|policy|reform|residence permits?|irish residence permit|IRP|registration renewals?|visa (requirements?|processing|applications?|rules)|einwanderung|zuwanderung|gesetz|aufenthaltsgesetz|migrationspolitik)/i,
+    /\b(immigration (rules|policy|system|levels|plan)|statement of changes|migration (strategy|program|policy)|legislation|regulations?|white paper|new rules|policy|reform|residence permits?|irish residence permit|\bIRP\b|registration renewals?|visa (requirements?|processing|applications?|rules)|einwanderung|zuwanderung|gesetz|aufenthaltsgesetz|migrationspolitik)/i,
   visa_fees:
     /\b(fees?|charges?|health surcharge|ihs|application cost|price increase|gebühr(en)?|kosten)\b/i,
   financial_requirements:
