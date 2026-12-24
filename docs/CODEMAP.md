@@ -677,6 +677,7 @@ first (`p_token`) and checks access with `private.` helpers.
 | `grid_add` | [20270112100000_grid_write_back.sql](../supabase/migrations/20270112100000_grid_write_back.sql) |  | [drive_service.dart](../lib/services/drive_service.dart), [grid_edits.dart](../lib/services/grid_edits.dart), [grid_tables.dart](../lib/services/grid_tables.dart) |
 | `grid_delete` | [20270111090000_grid_links_files.sql](../supabase/migrations/20270111090000_grid_links_files.sql) |  | [grid_edits.dart](../lib/services/grid_edits.dart), [grid_tables.dart](../lib/services/grid_tables.dart) |
 | `grid_deleted` | [20270108090000_grid_tables.sql](../supabase/migrations/20270108090000_grid_tables.sql) |  | [grid_tables.dart](../lib/services/grid_tables.dart) |
+| `grid_field_add` | [20270113090000_grid_field_add.sql](../supabase/migrations/20270113090000_grid_field_add.sql) |  | [grid_tables.dart](../lib/services/grid_tables.dart) |
 | `grid_field_save` | [20270110090000_grid_manage.sql](../supabase/migrations/20270110090000_grid_manage.sql) |  | [grid_tables.dart](../lib/services/grid_tables.dart) |
 | `grid_fields_deleted` | [20270110090000_grid_manage.sql](../supabase/migrations/20270110090000_grid_manage.sql) |  | [grid_tables.dart](../lib/services/grid_tables.dart) |
 | `grid_fields_order` | [20270110090000_grid_manage.sql](../supabase/migrations/20270110090000_grid_manage.sql) |  | [grid_tables.dart](../lib/services/grid_tables.dart) |
@@ -882,6 +883,7 @@ first (`p_token`) and checks access with `private.` helpers.
 | `grid_changes_next` | [20270112100000_grid_write_back.sql](../supabase/migrations/20270112100000_grid_write_back.sql) |  |
 | `grid_clean` | [20270108090000_grid_tables.sql](../supabase/migrations/20270108090000_grid_tables.sql) |  |
 | `grid_clean_beside` | [20270112100000_grid_write_back.sql](../supabase/migrations/20270112100000_grid_write_back.sql) |  |
+| `grid_field_for_airtable` | [20270113090000_grid_field_add.sql](../supabase/migrations/20270113090000_grid_field_add.sql) |  |
 | `grid_file_cell` | [20270111090000_grid_links_files.sql](../supabase/migrations/20270111090000_grid_links_files.sql) |  |
 | `grid_file_urls` | [20270111090000_grid_links_files.sql](../supabase/migrations/20270111090000_grid_links_files.sql) |  |
 | `grid_files_clean` | [20270111090000_grid_links_files.sql](../supabase/migrations/20270111090000_grid_links_files.sql) |  |
@@ -1218,6 +1220,7 @@ first (`p_token`) and checks access with `private.` helpers.
 - [20270111090000_grid_links_files.sql](../supabase/migrations/20270111090000_grid_links_files.sql): Links between tables, and files (docs/tables.md, T5). Links * Both tables of a link show it. Changing it in one changes the other with it (private.grid_link_back), when the app is in charge of both.
 - [20270112090000_grid_row_order.sql](../supabase/migrations/20270112090000_grid_row_order.sql): The records of a copied table in the order people see them in Airtable (docs/tables.md). Without a view, Airtable gives them in no particular order; so the order is read from the table's first grid view.
 - [20270112100000_grid_write_back.sql](../supabase/migrations/20270112100000_grid_write_back.sql): Tables Airtable is in charge of can be changed in the app too (docs/tables.md). Asked 2026-12-24: both stay in use. * A change goes to Airtable first, and only what Airtable then says is kept here.
+- [20270113090000_grid_field_add.sql](../supabase/migrations/20270113090000_grid_field_add.sql): Fields can be added in the app to a table Airtable is in charge of (docs/tables.md). Asked 2026-12-24. * The field is made in Airtable, which gives it its id, and kept here as Airtable answers.
 
 ## Edge functions (`supabase/functions/`)
 
@@ -1370,6 +1373,7 @@ suites: `test/cloud_sync_test.dart` (a fake online database in memory,
 | [client_timeline_sql_test.mjs](../tool/client_timeline_sql_test.mjs) | Client timeline and document expiry on their own: the tables and |
 | [drive_links_sql_test.mjs](../tool/drive_links_sql_test.mjs) | Drive files linked to a task (nothing uploaded): the helpers they use |
 | [favourites_sql_test.mjs](../tool/favourites_sql_test.mjs) | Favourites on their own: the accounts table and the token check are |
+| [grid_field_add_sql_test.mjs](../tool/grid_field_add_sql_test.mjs) | Adding a field to a table Airtable is in charge of: made there first, kept |
 | [grid_import_sql_test.mjs](../tool/grid_import_sql_test.mjs) | Copying Airtable's tables into the app's, with a stand-in for Airtable |
 | [grid_links_files_sql_test.mjs](../tool/grid_links_files_sql_test.mjs) | Links between tables (both ends change together, only where the app is |
 | [grid_manage_sql_test.mjs](../tool/grid_manage_sql_test.mjs) | Managing the app's tables: the first column always stays, names aren't |
