@@ -629,11 +629,16 @@ class _GroupDialogState extends State<_GroupDialog> {
   late int? _group = widget.data.fieldById.containsKey(widget.config.group)
       ? widget.config.group
       : null;
+  late bool _descending = _group != null && widget.config.groupDescending;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final phone = MediaQuery.sizeOf(context).width < 600;
+    final ways = switch (widget.data.fieldById[_group]) {
+      final f? => gridSortWays(f),
+      null => null,
+    };
     return AlertDialog(
       key: const ValueKey('grid-group-dialog'),
       title: const Text('Group'),
@@ -664,8 +669,29 @@ class _GroupDialogState extends State<_GroupDialog> {
                   for (final f in widget.data.fields)
                     if (gridCanGroup(f)) _fieldItem(context, f),
                 ],
-                onChanged: (id) => setState(() => _group = id),
+                onChanged: (id) => setState(() {
+                  if (id != _group) _descending = false;
+                  _group = id;
+                }),
               ),
+              if (ways != null) ...[
+                const SizedBox(height: 14),
+                AppSelect<bool>(
+                  key: const ValueKey('grid-group-way'),
+                  value: _descending,
+                  isExpanded: true,
+                  isDense: true,
+                  decoration: const InputDecoration(
+                    isDense: true,
+                    labelText: 'Order',
+                  ),
+                  items: [
+                    DropdownMenuItem(value: false, child: Text(ways.$1)),
+                    DropdownMenuItem(value: true, child: Text(ways.$2)),
+                  ],
+                  onChanged: (v) => setState(() => _descending = v ?? false),
+                ),
+              ],
               const SizedBox(height: 8),
               Text(
                 phone
@@ -688,7 +714,10 @@ class _GroupDialogState extends State<_GroupDialog> {
           key: const ValueKey('grid-group-apply'),
           onPressed: () => Navigator.pop(
             context,
-            widget.config.copyWith(group: () => _group),
+            widget.config.copyWith(
+              group: () => _group,
+              groupDescending: _descending,
+            ),
           ),
           child: const Text('Apply'),
         ),

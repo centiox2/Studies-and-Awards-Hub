@@ -738,6 +738,27 @@ void main() {
       );
       expect(g.fold<int>(0, (n, x) => n + x.rows.length), 40);
       expect(g.first.rows.length, 10);
+      // The other way round: the empty one last, the records as they were.
+      final back = gridShown(
+        data,
+        const GridViewConfig(group: 13, groupDescending: true),
+      ).groups!;
+      expect(
+        [for (final x in back) x.label],
+        ['Canada', 'Australia', 'UK', '(Empty)'],
+      );
+      expect(back.last.rows, g.first.rows);
+    });
+
+    test('grouped by another column: its usual way again', () {
+      const c = GridViewConfig(group: 13, groupDescending: true);
+      expect(c.copyWith(hidden: {15}).groupDescending, isTrue);
+      expect(c.copyWith(group: () => 12).groupDescending, isFalse);
+      expect(
+        c.copyWith(group: () => 12, groupDescending: true).groupDescending,
+        isTrue,
+      );
+      expect(c.copyWith(group: () => null).toJson(), isEmpty);
     });
 
     test('cells as words', () {
@@ -771,6 +792,8 @@ void main() {
       matchAny: true,
       sorts: [GridSort(14, descending: true)],
       group: 13,
+      groupDescending: true,
+      color: 12,
       order: [15, 12],
       hidden: {17},
       widths: {14: 210, 11: 300},
@@ -786,6 +809,7 @@ void main() {
         ],
         'sorts': 4,
         'group': 'x',
+        'color': 'red',
         'hidden': [null, 3],
         'widths': {'x': 5, '4': 'wide', '7': 99999},
         'height': 'enormous',
@@ -870,11 +894,20 @@ void main() {
     Brightness brightness = Brightness.light,
     UserRole role = UserRole.admin,
     double ratio = 1,
+    bool fresh = false,
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = ratio;
     addTearDown(tester.view.reset);
     final container = make(cloud, role: role);
+    if (!fresh) {
+      // Opened here before, as it is: not on the first view for everyone.
+      final prefs = container.read(uiPrefProvider);
+      for (final id in [for (var i = 1; i <= 20; i++) i]) {
+        final key = 'tables.view.$id.user.1';
+        if (prefs.get(key) == null) prefs.set(key, '{"config":{}}');
+      }
+    }
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
@@ -1146,6 +1179,62 @@ void main() {
     await tap(tester, 'grid-view-remove-yes');
     expect(countText(tester), '40 records');
     expect(cloud.views.length, 1);
+  });
+
+  testWidgets('never opened here: on the first view for everyone, until it is '
+      'shown another way', (tester) async {
+    final cloud = _Cloud();
+    await pump(tester, cloud, fresh: true);
+    expect(find.text('Awaiting offers'), findsOneWidget);
+    expect(countText(tester), '14 of 40 records');
+    // As it is, not as something changed.
+    await tap(tester, 'grid-view-menu');
+    expect(find.byKey(const ValueKey('grid-view-undo')), findsNothing);
+    await tap(tester, 'grid-view-all');
+    expect(countText(tester), '40 records');
+    expect(find.text('All records'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox());
+    await pump(tester, cloud, fresh: true);
+    expect(countText(tester), '40 records');
+  });
+
+  testWidgets('grouped last to first, and records in a column’s colours', (
+    tester,
+  ) async {
+    await pump(tester, _Cloud());
+    await tap(tester, 'grid-group');
+    expect(find.byKey(const ValueKey('grid-group-way')), findsNothing);
+    await tap(tester, 'grid-group-field');
+    await tester.tap(find.text('Country').last);
+    await tester.pumpAndSettle();
+    await tap(tester, 'grid-group-way');
+    await tester.tap(find.text('Last → First').last);
+    await tester.pumpAndSettle();
+    await tap(tester, 'grid-group-apply');
+    expect(find.byKey(const ValueKey('grid-group-"c3"')), findsOneWidget);
+    expect(find.byKey(const ValueKey('grid-group-')), findsNothing);
+
+    Finder bars() => find.byWidgetPredicate(
+      (w) => switch (w.key) {
+        ValueKey<String>(:final value) => value.startsWith('grid-color-rec'),
+        _ => false,
+      },
+    );
+    expect(bars(), findsNothing);
+    await tap(tester, 'grid-color');
+    await tap(tester, 'grid-color-by-13');
+    expect(bars(), findsWidgets);
+    final box = tester.widget<DecoratedBox>(
+      find.descendant(of: bars().first, matching: find.byType(DecoratedBox)),
+    );
+    expect(
+      (box.decoration as BoxDecoration).color,
+      AirtableTags.exact('tealLight2').$1,
+    );
+    await tap(tester, 'grid-color');
+    await tap(tester, 'grid-color-by-0');
+    expect(bars(), findsNothing);
   });
 
   testWidgets('someone who only sees the table can’t change a shared view, '
@@ -2786,6 +2875,9 @@ void main() {
       await tester.pumpAndSettle();
       await shot('group');
       await tap(tester, 'grid-group-apply');
+      await tap(tester, 'grid-color');
+      await shot('color');
+      await tap(tester, 'grid-color-by-12');
       if (size.width >= 600) {
         await shot('grouped-left');
         await tap(tester, 'grid-heading-12');

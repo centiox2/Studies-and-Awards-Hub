@@ -246,6 +246,10 @@ class _TableViewState extends ConsumerState<_TableView> {
   int? _view;
   GridViewConfig _config = GridViewConfig.standard;
 
+  /// Never shown another way on this device: opens on the first view for
+  /// everyone, as in Airtable.
+  bool _fresh = true;
+
   /// The search box is open (it stays open on phones).
   bool _searching = false;
 
@@ -290,6 +294,7 @@ class _TableViewState extends ConsumerState<_TableView> {
         _config = GridViewConfig.fromJson(
           (j['config'] as Map).cast<String, Object?>(),
         );
+        _fresh = false;
       }
     } catch (_) {
       // Unreadable: the table as it is.
@@ -343,6 +348,12 @@ class _TableViewState extends ConsumerState<_TableView> {
         final f? when f.type.isDate => f,
         _ => null,
       };
+
+  /// The choice column records take their colour from, if there is one.
+  GridField? _colorBy(GridData data) => switch (data.fieldById[_config.color]) {
+    final f? when f.type == GridType.choice => f,
+    _ => null,
+  };
 
   Widget _calendarOf(
     GridData data,
@@ -458,6 +469,7 @@ class _TableViewState extends ConsumerState<_TableView> {
 
   void _show(GridViewConfig config, {int? Function()? view}) {
     setState(() {
+      _fresh = false;
       _config = config;
       if (view != null) _view = view();
     });
@@ -822,6 +834,11 @@ class _TableViewState extends ConsumerState<_TableView> {
   Widget build(BuildContext context) {
     final async = ref.watch(gridDataProvider(_id));
     final data = gridDataShown(async);
+    if (_fresh && data != null) {
+      final first = data.views.where((v) => v.shared).firstOrNull;
+      _view = first?.id;
+      _config = first?.config ?? GridViewConfig.standard;
+    }
     final pad = clarityHPad(context);
     if (data == null || data.fields.isEmpty) {
       return Column(
@@ -977,6 +994,7 @@ class _TableViewState extends ConsumerState<_TableView> {
                     name: words.name(data, r),
                     columns: columns.skip(1).toList(),
                     words: words,
+                    color: gridRowColor(_colorBy(data), r),
                     onTap: () => open(r),
                   ),
                   _ => null,
@@ -1053,7 +1071,9 @@ class _TableViewState extends ConsumerState<_TableView> {
         ? _calendarOf(data, calendar, shown.rows, words, open, footer: footer)
         : GridSheet(
             // Grouped another way: from the top, nothing folded.
-            key: ValueKey('grid-by-${_config.group}'),
+            key: ValueKey(
+              'grid-by-${_config.group}-${_config.groupDescending}',
+            ),
             columns: columns,
             rows: shown.rows,
             groups: shown.groups,
@@ -1068,6 +1088,7 @@ class _TableViewState extends ConsumerState<_TableView> {
             onAddField: data.mayManage
                 ? () => showGridField(context, _id)
                 : null,
+            colorBy: _colorBy(data),
             empty: empty,
             footer: footer,
           );
@@ -1372,6 +1393,11 @@ class _TableViewState extends ConsumerState<_TableView> {
           onTap: _practice,
         ),
     ];
+    final colorBy = _colorBy(data);
+    final choices = [
+      for (final f in data.fields)
+        if (f.type == GridType.choice) f,
+    ];
     // A calendar has no columns, groups or order to choose.
     final sheet = _calendar(data) == null;
     return [
@@ -1416,6 +1442,16 @@ class _TableViewState extends ConsumerState<_TableView> {
             if (next != null && mounted) _show(next);
           },
         ),
+      if (sheet && choices.isNotEmpty)
+        Builder(
+          builder: (context) => tool(
+            key: 'grid-color',
+            icon: Icons.format_color_fill,
+            label: 'Color',
+            use: colorBy == null ? null : GridUse.colored,
+            onPressed: () => _pickColor(context, choices, colorBy),
+          ),
+        ),
       if (!widget.phone && sheet)
         PopupMenuButton<GridRowHeight>(
           key: const ValueKey('grid-height'),
@@ -1452,6 +1488,49 @@ class _TableViewState extends ConsumerState<_TableView> {
     ];
   }
 
+  /// Asks which of [choices] gives the records their colour, under the
+  /// button [context] is.
+  Future<void> _pickColor(
+    BuildContext context,
+    List<GridField> choices,
+    GridField? now,
+  ) async {
+    final c = context.clarity;
+    final box = context.findRenderObject()! as RenderBox;
+    final over = Overlay.of(context).context.findRenderObject()! as RenderBox;
+    final at = box.localToGlobal(Offset(0, box.size.height), ancestor: over);
+    PopupMenuItem<int> item(int id, String label, bool on) => PopupMenuItem(
+      key: ValueKey('grid-color-by-$id'),
+      value: id,
+      height: Dt.menuRow,
+      child: Row(
+        children: [
+          SizedBox(
+            width: 26,
+            child: on ? Icon(Icons.check, size: 16, color: c.accent) : null,
+          ),
+          Flexible(
+            child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
+          ),
+        ],
+      ),
+    );
+    final picked = await showMenu<int>(
+      context: context,
+      position: RelativeRect.fromRect(
+        at & Size(box.size.width, 0),
+        Offset.zero & over.size,
+      ),
+      items: [
+        item(0, 'No color', now == null),
+        const PopupMenuDivider(),
+        for (final f in choices) item(f.id, 'Same as ${f.name}', f == now),
+      ],
+    );
+    if (picked == null || !mounted) return;
+    _show(_config.copyWith(color: () => picked == 0 ? null : picked));
+  }
+
   /// The view open, the others, and saving or removing them.
   Widget _viewMenu(GridData data) {
     final view = data.views.where((v) => v.id == _view).firstOrNull;
@@ -1466,6 +1545,8 @@ class _TableViewState extends ConsumerState<_TableView> {
       for (final v in data.views)
         if (v.shared) v,
     ];
+    // Airtable's own first view is mostly called "Grid view" too.
+    final plain = shared.isEmpty ? 'Grid view' : 'All records';
     final calendar = _calendar(data);
     // The first date shown, or else any.
     final date = [
@@ -1520,7 +1601,7 @@ class _TableViewState extends ConsumerState<_TableView> {
         item(
           'grid-view-all',
           view == null ? Icons.check : null,
-          'Grid view',
+          plain,
           () => _show(GridViewConfig.standard, view: () => null),
         ),
         if (shared.isNotEmpty) ...[
@@ -1603,7 +1684,7 @@ class _TableViewState extends ConsumerState<_TableView> {
               const SizedBox(width: 8),
               Flexible(
                 child: Text(
-                  view?.name ?? (calendar == null ? 'Grid view' : 'Calendar'),
+                  view?.name ?? (calendar == null ? plain : 'Calendar'),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.labelLarge,
@@ -1636,8 +1717,10 @@ class _Card extends StatelessWidget {
     required this.columns,
     required this.words,
     required this.onTap,
+    this.color,
   });
 
+  final Color? color;
   final GridRow row;
   final String name;
   final List<GridField> columns;
@@ -1663,6 +1746,18 @@ class _Card extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
         child: Row(
           children: [
+            if (color case final color?) ...[
+              Container(
+                key: ValueKey('grid-color-${row.rec}'),
+                width: 4,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: color,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+              const SizedBox(width: 10),
+            ],
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,

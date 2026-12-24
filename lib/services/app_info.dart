@@ -7,7 +7,7 @@ import 'package:flutter/foundation.dart'
 /// pubspec.yaml (a test checks), so Settings, the "What's new" window and
 /// the installers all say the same.
 abstract final class AppInfo {
-  static const version = '3.30.0';
+  static const version = '3.31.0';
 
   /// Show "What's new" after an update (the real app only; tests leave it
   /// off so it never covers the screen under test).
@@ -39,6 +39,11 @@ abstract final class AppInfo {
 
   /// Newest first.
   static const releases = <Release>[
+    Release('3.31.0', 'December 2026', [
+      'Tables open the way they do in Airtable: its views are here, with their filter, groups, sorting, row height, colors and calendars. They are in the menu with the table’s views, and All records shows everything.',
+      'Color the records by one of a table’s choice fields, with Color beside Sort. Groups can also run from last to first.',
+      'Records come in the order they have in Airtable.',
+    ]),
     Release('3.30.0', 'December 2026', [
       'Tables: linked records show by name. Open a record to go to the ones it is linked to, or to link and unlink them. The record at the other end changes too.',
       'Files on a record open inside the app. Where records can be changed, add files from this device or from the office Google Drive, or take them off; a record’s History can put them back.',

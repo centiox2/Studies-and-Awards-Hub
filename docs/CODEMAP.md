@@ -370,7 +370,7 @@ Reading and writing the device database.
 | --- | --- | --- |
 | [grid_access_dialog.dart](../lib/screens/tables/grid_access_dialog.dart) | Who has a table, and what each may do with it (admins only: someone given a table to manage can't pass it on). True when it was saved. | showGridAccess() |
 | [grid_calendar.dart](../lib/screens/tables/grid_calendar.dart) | The table's records on the days of a month, Monday first. Wide: a calendar that fills the space, each record by its name. On a [phone]: | gridCellDay(), gridOnDay(), GridCalendar |
-| [grid_cells.dart](../lib/screens/tables/grid_cells.dart) | An option exactly as Airtable shows it. | gridTypeIcon(), GridTag, GridLinkChip, GridUse, gridUseFill(), gridUseTint(), gridColumnWidth(), GridCell |
+| [grid_cells.dart](../lib/screens/tables/grid_cells.dart) | An option exactly as Airtable shows it. | gridTypeIcon(), GridTag, GridLinkChip, GridUse, gridRowColor(), gridUseFill(), gridUseTint(), gridColumnWidth(), GridCell |
 | [grid_dialogs.dart](../lib/screens/tables/grid_dialogs.dart) | The Filter dialog: which records to show, with a new filter on [add] started. Null when cancelled. | showGridFilters(), showGridSorting(), showGridGrouping(), gridCanGroup(), GridViewName, showGridViewName() |
 | [grid_editing.dart](../lib/screens/tables/grid_editing.dart) | Changing the records of one table: asks for a value where one isn't typed, saves it, says what went wrong, and undoes the last change. Shared by the sheet, the cards and the record. | GridEditing, showGridPick(), gridKeyboard(), GridTextBox, showGridDeleted() |
 | [grid_files.dart](../lib/screens/tables/grid_files.dart) | The files a cell holds: each opens; with [editing], files are added (from this device, or ones already in the office Drive) and taken off. | describeGridFileError(), showGridFiles(), GridFilesBox |
@@ -869,9 +869,9 @@ first (`p_token`) and checks access with `private.` helpers.
 | `grid_files_missing` | [20270111090000_grid_links_files.sql](../supabase/migrations/20270111090000_grid_links_files.sql) |  |
 | `grid_from_airtable` | [20270108100000_grid_import.sql](../supabase/migrations/20270108100000_grid_import.sql) |  |
 | `grid_hold` | [20270111090000_grid_links_files.sql](../supabase/migrations/20270111090000_grid_links_files.sql) |  |
-| `grid_import` | [20270108100000_grid_import.sql](../supabase/migrations/20270108100000_grid_import.sql) |  |
+| `grid_import` | [20270112090000_grid_row_order.sql](../supabase/migrations/20270112090000_grid_row_order.sql) |  |
 | `grid_import_next` | [20270108100000_grid_import.sql](../supabase/migrations/20270108100000_grid_import.sql) |  |
-| `grid_import_schema` | [20270108100000_grid_import.sql](../supabase/migrations/20270108100000_grid_import.sql) |  |
+| `grid_import_schema` | [20270112090000_grid_row_order.sql](../supabase/migrations/20270112090000_grid_row_order.sql) |  |
 | `grid_level` | [20270108090000_grid_tables.sql](../supabase/migrations/20270108090000_grid_tables.sql) |  |
 | `grid_link_back` | [20270111090000_grid_links_files.sql](../supabase/migrations/20270111090000_grid_links_files.sql) |  |
 | `grid_note` | [20270108090000_grid_tables.sql](../supabase/migrations/20270108090000_grid_tables.sql) |  |
@@ -884,6 +884,7 @@ first (`p_token`) and checks access with `private.` helpers.
 | `grid_row_json` | [20270108090000_grid_tables.sql](../supabase/migrations/20270108090000_grid_tables.sql) |  |
 | `grid_same` | [20270108100000_grid_import.sql](../supabase/migrations/20270108100000_grid_import.sql) |  |
 | `grid_type_of` | [20270108100000_grid_import.sql](../supabase/migrations/20270108100000_grid_import.sql) |  |
+| `grid_view_order` | [20270112090000_grid_row_order.sql](../supabase/migrations/20270112090000_grid_row_order.sql) |  |
 | `grid_visible` | [20270108090000_grid_tables.sql](../supabase/migrations/20270108090000_grid_tables.sql) |  |
 | `housekeeping` | [20261213100000_housekeeping_more.sql](../supabase/migrations/20261213100000_housekeeping_more.sql) |  |
 | `in_quiet_hours` | [20261225090000_notification_settings.sql](../supabase/migrations/20261225090000_notification_settings.sql) |  |
@@ -1188,6 +1189,7 @@ first (`p_token`) and checks access with `private.` helpers.
 - [20270109090000_grid_practice.sql](../supabase/migrations/20270109090000_grid_practice.sql): Practice copies (docs/tables.md, "Try"): a table's columns and records, copied into a table of the app's own, so changing records can be tried before the app takes over from Airtable.
 - [20270110090000_grid_manage.sql](../supabase/migrations/20270110090000_grid_manage.sql): Columns, choices and access managed in the app (docs/tables.md, T6). * grid_field_save:
 - [20270111090000_grid_links_files.sql](../supabase/migrations/20270111090000_grid_links_files.sql): Links between tables, and files (docs/tables.md, T5). Links * Both tables of a link show it. Changing it in one changes the other with it (private.grid_link_back), when the app is in charge of both.
+- [20270112090000_grid_row_order.sql](../supabase/migrations/20270112090000_grid_row_order.sql): The records of a copied table in the order people see them in Airtable (docs/tables.md). Without a view, Airtable gives them in no particular order; so the order is read from the table's first grid view.
 
 ## Edge functions (`supabase/functions/`)
 
@@ -1343,6 +1345,7 @@ suites: `test/cloud_sync_test.dart` (a fake online database in memory,
 | [grid_links_files_sql_test.mjs](../tool/grid_links_files_sql_test.mjs) | Links between tables (both ends change together, only where the app is |
 | [grid_manage_sql_test.mjs](../tool/grid_manage_sql_test.mjs) | Managing the app's tables: the first column always stays, names aren't |
 | [grid_practice_sql_test.mjs](../tool/grid_practice_sql_test.mjs) | Practice copies of the app's tables: every column, choice and record |
+| [grid_row_order_sql_test.mjs](../tool/grid_row_order_sql_test.mjs) | The order of a copied table's records, from its first grid view in |
 | [grid_tables_sql_test.mjs](../tool/grid_tables_sql_test.mjs) | Tables in the app, on their own (the accounts, token check and activity |
 | [hardening_live_order_sql_test.mjs](../tool/hardening_live_order_sql_test.mjs) | The live project's order: everything before the security audit |
 | [leave_calendar_sql_test.mjs](../tool/leave_calendar_sql_test.mjs) | The leave calendar on its own: the accounts, notifications and the |

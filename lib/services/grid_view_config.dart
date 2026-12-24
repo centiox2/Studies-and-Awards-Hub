@@ -139,6 +139,8 @@ class GridViewConfig {
     this.matchAny = false,
     this.sorts = const [],
     this.group,
+    this.groupDescending = false,
+    this.color,
     this.order = const [],
     this.hidden = const {},
     this.widths = const {},
@@ -157,6 +159,12 @@ class GridViewConfig {
   /// The column the records are grouped by.
   final int? group;
 
+  /// The groups the other way round, the empty one last.
+  final bool groupDescending;
+
+  /// The choice column each record takes its colour from.
+  final int? color;
+
   /// The columns as arranged, and the ones hidden.
   final List<int> order;
   final Set<int> hidden;
@@ -173,6 +181,8 @@ class GridViewConfig {
     bool? matchAny,
     List<GridSort>? sorts,
     int? Function()? group,
+    bool? groupDescending,
+    int? Function()? color,
     List<int>? order,
     Set<int>? hidden,
     Map<int, double>? widths,
@@ -183,6 +193,11 @@ class GridViewConfig {
     matchAny: matchAny ?? this.matchAny,
     sorts: sorts ?? this.sorts,
     group: group == null ? this.group : group(),
+    // Another column starts the usual way.
+    groupDescending:
+        groupDescending ??
+        ((group == null || group() == this.group) && this.groupDescending),
+    color: color == null ? this.color : color(),
     order: order ?? this.order,
     hidden: hidden ?? this.hidden,
     widths: widths ?? this.widths,
@@ -195,6 +210,8 @@ class GridViewConfig {
     if (matchAny && filters.length > 1) 'any': true,
     if (sorts.isNotEmpty) 'sorts': [for (final s in sorts) s.toJson()],
     'group': ?group,
+    if (group != null && groupDescending) 'groupDescending': true,
+    'color': ?color,
     if (order.isNotEmpty) 'order': order,
     if (hidden.isNotEmpty) 'hidden': hidden.toList()..sort(),
     if (widths.isNotEmpty)
@@ -213,6 +230,8 @@ class GridViewConfig {
       matchAny: j['any'] == true,
       sorts: list('sorts').map(GridSort.fromJson).nonNulls.toList(),
       group: (j['group'] is num) ? (j['group']! as num).toInt() : null,
+      groupDescending: j['groupDescending'] == true,
+      color: (j['color'] is num) ? (j['color']! as num).toInt() : null,
       order: [
         for (final o in list('order'))
           if (o is num) o.toInt(),
@@ -580,11 +599,13 @@ class GridGroup {
   final indexed = groups.indexed.toList()
     ..sort((a, b) {
       final x = a.$2.$1, y = b.$2.$1;
-      if (x == null && y == null) return a.$1.compareTo(b.$1);
-      if (x == null) return -1;
-      if (y == null) return 1;
-      final c = x.compareTo(y);
-      return c != 0 ? c : a.$1.compareTo(b.$1);
+      final c = x == null
+          ? (y == null ? 0 : -1)
+          : y == null
+          ? 1
+          : x.compareTo(y);
+      if (c == 0) return a.$1.compareTo(b.$1);
+      return config.groupDescending ? -c : c;
     });
   final ordered = [for (final (_, (_, g)) in indexed) g];
   return (rows: [for (final g in ordered) ...g.rows], groups: ordered);

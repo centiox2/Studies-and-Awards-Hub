@@ -32,6 +32,7 @@ class GridSheet extends StatefulWidget {
     required this.onOpen,
     required this.empty,
     required this.footer,
+    this.colorBy,
     this.editing,
     this.onAdd,
     this.onAddField,
@@ -56,6 +57,9 @@ class GridSheet extends StatefulWidget {
 
   /// Along the bottom.
   final Widget footer;
+
+  /// The choice column whose colour each record has beside its number.
+  final GridField? colorBy;
 
   /// The records can be changed here.
   final GridEditing? editing;
@@ -782,30 +786,50 @@ class _GridSheetState extends State<GridSheet> {
                           onTap: editing == null
                               ? null
                               : () => widget.onOpen(r),
-                          child: Padding(
-                            padding: EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: lines == 1 ? 0 : 8,
-                            ),
-                            child: Align(
-                              alignment: lines == 1
-                                  ? Alignment.center
-                                  : Alignment.topCenter,
-                              // Under the pointer: it opens.
-                              child: opens
-                                  ? Icon(
-                                      Icons.open_in_full,
-                                      size: 14,
-                                      color: c.textMuted,
-                                      semanticLabel: 'Open the record',
-                                    )
-                                  : Text(
-                                      '${numberOf[r]}',
-                                      maxLines: 1,
-                                      style: Dt.tab(small)
-                                          .copyWith(color: c.textMuted),
+                          child: Stack(
+                            fit: StackFit.expand,
+                            children: [
+                              Padding(
+                                padding: EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: lines == 1 ? 0 : 8,
+                                ),
+                                child: Align(
+                                  alignment: lines == 1
+                                      ? Alignment.center
+                                      : Alignment.topCenter,
+                                  // Under the pointer: it opens.
+                                  child: opens
+                                      ? Icon(
+                                          Icons.open_in_full,
+                                          size: 14,
+                                          color: c.textMuted,
+                                          semanticLabel: 'Open the record',
+                                        )
+                                      : Text(
+                                          '${numberOf[r]}',
+                                          maxLines: 1,
+                                          style: Dt.tab(small)
+                                              .copyWith(color: c.textMuted),
+                                        ),
+                                ),
+                              ),
+                              if (gridRowColor(widget.colorBy, r)
+                                  case final color?)
+                                Positioned(
+                                  key: ValueKey('grid-color-${r.rec}'),
+                                  right: 3,
+                                  top: 5,
+                                  bottom: 5,
+                                  width: 4,
+                                  child: DecoratedBox(
+                                    decoration: BoxDecoration(
+                                      color: color,
+                                      borderRadius: BorderRadius.circular(2),
                                     ),
-                            ),
+                                  ),
+                                ),
+                            ],
                           ),
                         ),
                       ),

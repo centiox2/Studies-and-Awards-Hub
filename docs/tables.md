@@ -7,6 +7,7 @@ Password Manager (33 of 34). T3 (the Tables tab, view only) is in 3.26.0, and la
 like Airtable in 3.27.0. T4 (changing records) is in 3.28.0, in practice copies until
 a table moves over. T6 (fields, options and access) is in 3.29.0, ahead of T5 so
 staff can be given practice copies. T5 (files, links and the calendar) is in 3.30.0.
+Airtable's own views, row colours and row order are in 3.31.0.
 
 ## What it has to hold
 
@@ -103,6 +104,18 @@ server accepts only files that this record has, or had, in that column.
 A view can show any table by one of its date columns (`calendar` in the view's
 settings). Search and filters stay; grouping, sorting and columns are the sheet's. A
 record takes the colour of its first single-choice column.
+
+## Views from Airtable
+
+A table opens on its first shared view until someone shows it another way on their
+device. Airtable's API gives a view's name, kind and hidden fields, but not its filter,
+sorting, groups, colours or a calendar's date: those were read from Airtable's screen
+on 2026-12-24 and put in `grid_views` once, as shared views. They aren't kept in step
+after that. Records are coloured by a choice column (`color` in the view's settings).
+
+The order of the records is read every night from the table's first grid view
+(`grid_view_order`). Only the order: a view with a filter leaves records out, so which
+records there are always comes from the table itself.
 
 ## Moving a table over
 

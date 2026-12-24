@@ -141,7 +141,7 @@ jobs:
       # contact the live database or Gemini.
       - name: SQL tests
         run: |
-          for test in ai_summary_sql_test manual_ai_summary_sql_test security_audit_sql_test news_sql_test account_roles_sql_test sync_groups_sql_test review_server_sql_test drive_links_sql_test visa_board_receipts_sql_test client_timeline_sql_test action_rights_sql_test leave_calendar_sql_test staff_profiles_sql_test task_templates_sql_test favourites_sql_test grid_tables_sql_test grid_import_sql_test grid_practice_sql_test grid_manage_sql_test grid_links_files_sql_test; do
+          for test in ai_summary_sql_test manual_ai_summary_sql_test security_audit_sql_test news_sql_test account_roles_sql_test sync_groups_sql_test review_server_sql_test drive_links_sql_test visa_board_receipts_sql_test client_timeline_sql_test action_rights_sql_test leave_calendar_sql_test staff_profiles_sql_test task_templates_sql_test favourites_sql_test grid_tables_sql_test grid_import_sql_test grid_practice_sql_test grid_manage_sql_test grid_links_files_sql_test grid_row_order_sql_test; do
             echo "::group::$test"
             deno run --node-modules-dir=none --no-lock -A "tool/$test.mjs"
             echo "::endgroup::"

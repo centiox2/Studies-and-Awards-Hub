@@ -126,7 +126,15 @@ class GridLinkChip extends StatelessWidget {
 
 /// What a column is being used for, shown as Airtable does: a tint down the
 /// whole column, and the button in that colour.
-enum GridUse { filtered, grouped, sorted, hidden }
+enum GridUse { filtered, grouped, sorted, colored, hidden }
+
+/// The colour record [r] takes from its option in choice column [f].
+Color? gridRowColor(GridField? f, GridRow r) => f == null || r[f] == null
+    ? null
+    : switch (GridWords.choicesOf(f, r[f]).firstOrNull) {
+        final choice? => AirtableTags.exact(choice.color).$1,
+        null => null,
+      };
 
 /// The colour of a button whose [use] is on.
 Color gridUseFill(BuildContext context, GridUse use) {
@@ -135,6 +143,7 @@ Color gridUseFill(BuildContext context, GridUse use) {
     GridUse.filtered => Color(dark ? 0xFF1C3B20 : 0xFFCFF5D1),
     GridUse.grouped => Color(dark ? 0xFF332A57 : 0xFFE0DAFD),
     GridUse.sorted => Color(dark ? 0xFF4A2B1B : 0xFFFFE0CC),
+    GridUse.colored => Color(dark ? 0xFF46370F : 0xFFFFEAB6),
     GridUse.hidden => Color(dark ? 0xFF17364A : 0xFFC4ECFF),
   };
 }
