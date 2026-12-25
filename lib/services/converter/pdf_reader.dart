@@ -482,7 +482,7 @@ class PdfReader {
   List<(String, PdfDictMap)> filters(PdfStreamObject s) {
     final f = resolve(s.dict['Filter'] ?? s.dict['F']);
     final p = resolve(s.dict['DecodeParms'] ?? s.dict['DP']);
-    final names = f is List ? f : [if (f != null) f];
+    final names = f is List ? f : [?f];
     final params = p is List ? p : [p];
     return [
       for (var i = 0; i < names.length; i++)

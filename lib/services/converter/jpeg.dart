@@ -398,7 +398,8 @@ class _JpegWriter {
         for (var j = 0; j < step; j++) {
           final row = math.min(top + j, h - 1) * w;
           for (var i = 0; i < step; i++) {
-            final s = (row + math.min(left + i, w - 1)) * 4;
+            final column = math.min(left + i, w - 1);
+            final s = (row + column) * 4;
             final r = d[s], g = d[s + 1], b = d[s + 2];
             final o = j * 16 + i;
             y[o] = .299 * r + .587 * g + .114 * b - 128;

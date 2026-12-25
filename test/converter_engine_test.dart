@@ -1,12 +1,9 @@
 // The file converter's engine: reading and writing PDFs, putting pages
 // together, shrinking, and pictures. Everything here is made up.
 import 'dart:convert';
-import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
-import 'dart:ui' as ui;
 
-import 'package:client_tracker/services/converter/convert_host.dart';
 import 'package:client_tracker/services/converter/convert_runner_io.dart'
     as io_runner;
 import 'package:client_tracker/services/converter/convert_runner_web.dart'
@@ -19,7 +16,6 @@ import 'package:client_tracker/services/converter/jpeg.dart';
 import 'package:client_tracker/services/converter/pdf_objects.dart';
 import 'package:client_tracker/services/converter/pdf_pages.dart';
 import 'package:client_tracker/services/converter/pdf_reader.dart';
-import 'package:client_tracker/services/converter/pdf_shrink.dart';
 import 'package:client_tracker/services/converter/pictures.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pdf/pdf.dart' as kit;

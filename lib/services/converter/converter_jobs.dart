@@ -368,7 +368,7 @@ class PdfToPicturesJob extends ConvertJob {
   Future<List<ConvertedFile>> run(ConvertHost host) async {
     final out = <ConvertedFile>[];
     final pdfs = [for (final f in files) PdfReader(f.bytes)];
-    final all = only?.length ?? pdfs.fold(0, (n, p) => n + p.pages.length);
+    final all = only?.length ?? pdfs.fold<int>(0, (n, p) => n + p.pages.length);
     var made = 0;
     for (var i = 0; i < files.length; i++) {
       final pages = pdfs[i].pages;
