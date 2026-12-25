@@ -10,6 +10,7 @@ import 'package:client_tracker/screens/converter/converter_send.dart';
 import 'package:client_tracker/services/converter/convert_runner.dart';
 import 'package:client_tracker/services/converter/converter_jobs.dart';
 import 'package:client_tracker/services/converter/converter_problem.dart';
+import 'package:client_tracker/services/converter/word/word_job.dart';
 import 'package:client_tracker/services/converter/converter_state.dart';
 import 'package:client_tracker/services/converter/jpeg.dart';
 import 'package:client_tracker/services/converter/pdf_reader.dart';
@@ -26,6 +27,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'app_fixtures.dart';
 import 'converter_engine_test.dart' show textPdf;
 import 'converter_fakes.dart';
+import 'word_samples.dart' show docx, p;
 import 'review_fonts.dart';
 import 'test_helpers.dart';
 
@@ -82,13 +84,14 @@ class FakeTools extends ConverterTools {
         height: f.height,
       );
     }
-    throw const ConverterProblem('this kind of file can’t be converted here.');
+    return lookInside(id, name, bytes);
   }
 }
 
 late Uint8List letter;
 late Uint8List form;
 late Uint8List portrait;
+final wordFile = docx(p('Dear Sir or Madam,'));
 
 void main() {
   setUpAll(() async {
@@ -282,6 +285,39 @@ void main() {
       await tester.tap(find.text('Put them back'));
       await settle(tester);
       expect(c.read(converterProvider).slots, hasLength(5));
+    });
+
+    testWidgets('Word files: made into PDFs, and not kept in memory', (
+      tester,
+    ) async {
+      final c = await show(tester);
+      await add(tester, c, [
+        ('Letter.docx', wordFile),
+        ('Statement.docx', wordFile),
+        ('Letter.pdf', letter),
+      ]);
+      await tester.tap(key('converter-tool-word'));
+      await tester.pump();
+      expect(find.textContaining('not used here'), findsOneWidget);
+      expect(find.text('Make 2 PDFs'), findsOneWidget);
+      final items = c.read(converterProvider).items;
+      expect(items.first.size, wordFile.length);
+      expect(items.first.bytes, isEmpty);
+      await tester.tap(key('converter-run'));
+      await tester.pump();
+      final job = tools.job! as WordJob;
+      expect(job.files.map((f) => f.name), ['Letter.docx', 'Statement.docx']);
+      expect(job.files.first.path, isNotNull);
+      tools.finish([
+        ConvertedFile(
+          'Letter.pdf',
+          letter,
+          pages: 5,
+          warnings: const ['Its comments are left out.'],
+        ),
+      ]);
+      await settle(tester);
+      expect(find.textContaining('Its comments are left out'), findsOneWidget);
     });
 
     testWidgets('Cancel stops it and nothing is made', (tester) async {
@@ -655,6 +691,18 @@ void main() {
         await tester.pump();
         await tester.tap(key('converter-preview-$id'));
         await shot('8-preview');
+        await tester.tap(key('converter-preview-close'));
+        await settle(tester);
+        for (final i in c.read(converterProvider).items) {
+          n.remove(i.id);
+        }
+        await add(tester, c, [
+          ('Statement of purpose.docx', wordFile),
+          ('Recommendation letter.docx', wordFile),
+          ('Tori Sample transcript.pdf', letter),
+        ]);
+        n.choose(ConverterTool.word);
+        await shot('9-word');
       });
     }
   });
