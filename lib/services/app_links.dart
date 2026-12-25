@@ -24,8 +24,8 @@ enum LinkKind {
   /// A staff member's record: sahub://staff/4
   staff,
 
-  /// A table, or a record in it (Airtable's or the app's own record id):
-  /// sahub://table/12, sahub://table/12/rec…
+  /// A table, a record in it, or that record's comments:
+  /// sahub://table/3/rec…/comments
   table,
 
   /// A notification, as tapped in the list: sahub://notification/123; the
@@ -53,6 +53,8 @@ class AppLink {
 
   AppLink.page(AppTab tab) : this(LinkKind.page, tab.name);
   AppLink.task(int id) : this(LinkKind.task, '$id');
+  AppLink.record(int table, String rec, {bool comments = false})
+    : this(LinkKind.table, '$table/$rec${comments ? '/comments' : ''}');
 
   AppLink.table(int table, [String? rec])
     : this(LinkKind.table, rec == null ? '$table' : '$table/$rec');
@@ -117,6 +119,12 @@ class AppLink {
       case 'student':
         return RegExp(r'^rec[A-Za-z0-9]{3,30}$').hasMatch(id)
             ? AppLink(LinkKind.student, id)
+            : null;
+      case 'table':
+        final path = rest.join('/');
+        return RegExp(r'^[1-9]\d{0,14}(/rec[A-Za-z0-9]{14}(/comments)?)?$')
+                .hasMatch(path)
+            ? AppLink(LinkKind.table, path)
             : null;
       case 'client':
         return id.trim().isEmpty ? null : AppLink(LinkKind.client, id);

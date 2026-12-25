@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../services/app_links.dart';
 import '../services/daily_reports_service.dart';
-import '../services/grid_tables.dart' show gridTablesProvider;
 import '../services/students_service.dart';
 import '../state/app_state.dart';
 import '../state/mobile_navigation.dart';
@@ -12,8 +11,8 @@ import 'daily_reports/notifications_sheet.dart' show showReportNotifications;
 import 'daily_reports/open_notification.dart' show openNotification;
 import 'daily_reports/report_editor.dart' show reportSnack;
 import 'daily_reports/task_detail.dart' show showReportDetails;
-import 'tables/grid_record.dart' show showGridRecord;
 import 'reports/reports_screen.dart' show showStaffProfile;
+import 'tables/open_table_link.dart';
 import 'todo/quick_todo.dart' show showQuickTodo;
 
 /// A whole S&A Hub link typed or pasted into a search box (a task's,
@@ -53,7 +52,9 @@ Future<bool> openAppLink(
   final ownRecord =
       link.kind == LinkKind.staff &&
       ref.read(linkedStaffProvider)?.id.toString() == link.id;
-  if (!allowed.contains(tab) && !ownRecord) {
+  // Whether a table is theirs is asked again online (openTableLink).
+  final table = link.kind == LinkKind.table;
+  if (!allowed.contains(tab) && !ownRecord && !table) {
     say('That link is for ${tab.label}, which you can’t open.');
     return false;
   }
@@ -63,19 +64,7 @@ Future<bool> openAppLink(
       actions.selectTab(tab);
       return true;
     case LinkKind.table:
-      final [table, ...record] = link.id.split('/');
-      final id = int.parse(table);
-      final tables = ref.read(gridTablesProvider).value ?? const [];
-      if (!tables.any((t) => t.id == id && !t.archived)) {
-        say('That table isn’t one you can see any more.');
-        return false;
-      }
-      ref.read(tableRequestProvider.notifier).set(id);
-      actions.selectTab(AppTab.tables);
-      if (record.isNotEmpty) {
-        await showGridRecord(context, table: id, rec: record.first);
-      }
-      return true;
+      return openTableLink(context, ref, link, say);
     case LinkKind.notification:
       return false; // (above)
     case LinkKind.newTask:

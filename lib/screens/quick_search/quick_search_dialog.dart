@@ -162,6 +162,8 @@ class _QuickSearchDialogState extends ConsumerState<_QuickSearchDialog> {
             LinkKind.student => 'Open this student',
             LinkKind.client => 'Open ${link.id}',
             LinkKind.staff => 'Open this staff record',
+            LinkKind.table =>
+              link.id.contains('/') ? 'Open this record' : 'Open this table',
             LinkKind.page => 'Go to ${link.tab?.label ?? 'the page'}',
             LinkKind.newTask => 'New task',
             LinkKind.newTodo => 'New to-do',

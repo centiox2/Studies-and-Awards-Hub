@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../design/app_theme.dart';
 import '../../services/grid_tables.dart';
 import 'grid_editing.dart' show gridTouch, showGridNear;
+import 'grid_talk.dart' show GridNewsDot;
 
 /// More tables than this get a box to find one by name.
 const gridFindTables = 8;
@@ -111,15 +112,23 @@ class _GridTabsState extends State<GridTabs> {
               padding: const EdgeInsets.symmetric(horizontal: 13),
               child: Center(
                 widthFactor: 1,
-                child: Text(
-                  t.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    fontSize: 13,
-                    color: on ? c.text : c.textSecondary,
-                    fontWeight: on ? FontWeight.w600 : FontWeight.w400,
-                  ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Flexible(
+                      child: Text(
+                        t.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          fontSize: 13,
+                          color: on ? c.text : c.textSecondary,
+                          fontWeight: on ? FontWeight.w600 : FontWeight.w400,
+                        ),
+                      ),
+                    ),
+                    GridNewsDot(t.id),
+                  ],
                 ),
               ),
             ),
@@ -289,6 +298,7 @@ class _AllTablesState extends State<_AllTables> {
                                     style: theme.textTheme.bodyMedium,
                                   ),
                                 ),
+                                GridNewsDot(t.id),
                               ],
                             ),
                           ),

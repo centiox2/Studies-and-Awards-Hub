@@ -137,9 +137,37 @@ that day (its data side; the base has no automations or published forms and inte
   pages only). WhatsApp takes a number without a country as Kenya's.
 - **Searching** tints what matches and says how many were found by a hidden field.
 
-Left out: groups within groups, conditions within conditions, comments on a record,
+Left out: groups within groups, conditions within conditions,
 dragging records into another order, a week in the calendar, a view's description and
 printing. For later: searching every table at once, and opening a record in Airtable.
+
+## Comments, following and what changed
+
+Kept in the app only; nothing of it goes to Airtable
+(`supabase/migrations/20270115090000_grid_social.sql`, tested by
+`tool/grid_social_sql_test.mjs`; in the app `lib/services/grid_social.dart` and
+`lib/screens/tables/grid_talk.dart`).
+
+- **Comments**: a part of the record's window. Whoever may see the table may read and
+  write them, readers too. Your own can be changed and deleted; whoever manages the
+  table may delete others'. `@name` tells that person, and only those who may see the
+  table can be named. The sheet and the cards show how many a record has. They stay with
+  a deleted record and are there again when it's put back; the writer's name stays when
+  their account goes.
+- **Follow** (the bell in the record's window): one notification for all that changed in
+  a few minutes, saying who changed which fields, never what is in them. Columns with a
+  lock are only named to those who manage the table. Several records at once (a copy from
+  Airtable) make one notification with their number. Commenting, or being named, follows
+  the record unless you stopped following it. Your own changes don't notify you, and
+  nothing is sent to someone who no longer has the table.
+- **Dots** mark records others changed since you last opened them (or since the table was
+  first opened by you), and tables with such changes. Opening the record clears its dot;
+  "Mark all as seen" in the table's menu clears them all. Made from the history, so a
+  copy that changed nothing marks nothing, and a change in a column you can't see isn't
+  shown. After 30 days, and past 500 records, they aren't marked.
+- **Links**: `sahub://table/<table>/<record>`, from "Copy link" in the record's window
+  and the right-click menu; with `/comments` it opens on the comments. The notifications
+  use the same link.
 
 ## Calendar
 

@@ -108,6 +108,12 @@ export function wording(n: Waiting): { title: string; body: string } {
           : `${who} approved your leave`,
         body: body.replace(/^(Approved|Declined): /, ""),
       };
+    // Tables: both bring a title that names the record; these are for one
+    // without.
+    case "grid_comment":
+      return { title: `${who} commented on a record`, body };
+    case "grid_follow":
+      return { title: "A record you follow was changed", body };
     default:
       return { title: "New in S&A Hub", body: task || body };
   }

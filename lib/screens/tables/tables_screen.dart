@@ -9,6 +9,7 @@ import 'package:intl/intl.dart';
 
 import '../../design/app_theme.dart';
 import '../../services/grid_edits.dart';
+import '../../services/grid_social.dart';
 import '../../services/grid_tables.dart';
 import '../../services/grid_view_config.dart';
 import '../../services/grid_words.dart';
@@ -34,6 +35,7 @@ import 'grid_manage.dart';
 import 'grid_record.dart';
 import 'grid_sheet.dart';
 import 'grid_tabs.dart';
+import 'grid_talk.dart';
 import 'grid_undo.dart';
 
 /// Tables: what used to be in Airtable, one sheet per table, laid out as
@@ -88,7 +90,9 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
     if (active && !_active) {
       // Tables given (or taken away) since the last look.
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) ref.read(gridTablesProvider.notifier).refresh();
+        if (!mounted) return;
+        ref.read(gridTablesProvider.notifier).refresh();
+        ref.read(gridNewsProvider.notifier).refresh();
       });
     }
     _active = active;
@@ -252,6 +256,7 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
                             style: theme.textTheme.bodyMedium,
                           ),
                         ),
+                        GridNewsDot(t.id),
                         const SizedBox(width: 8),
                         Text(
                           NumberFormat.decimalPattern('en').format(t.records),
@@ -1143,6 +1148,9 @@ class _TableViewState extends ConsumerState<_TableView> {
   Widget build(BuildContext context) {
     final async = ref.watch(gridDataProvider(_id));
     final data = gridDataShown(async);
+    ref.watch(gridOnScreenProvider(_id));
+    // For "Mark all as seen" in the menu.
+    ref.watch(gridMarksProvider(_id).select((m) => m.changed.isNotEmpty));
     if (_fresh && data != null) {
       final first = data.views.where((v) => v.shared).firstOrNull;
       _view = first?.id;
@@ -1305,6 +1313,7 @@ class _TableViewState extends ConsumerState<_TableView> {
                   final GridGroup g => _cardGroup(g),
                   final GridRow r => _Card(
                     key: ValueKey('grid-card-${r.rec}'),
+                    table: _id,
                     row: r,
                     name: words.name(data, r),
                     columns: columns.skip(1).toList(),
@@ -1458,6 +1467,7 @@ class _TableViewState extends ConsumerState<_TableView> {
               inAirtable: data.fromAirtable,
               terms: gridSearchTerms(_search.text),
               link: _link,
+              table: _id,
               onFit: _fit,
               onOpenLinked: (f, rec) => showGridRecord(
                 context,
@@ -1618,6 +1628,10 @@ class _TableViewState extends ConsumerState<_TableView> {
         item('copy', Icons.copy_outlined, 'Copy as text', () {
           Clipboard.setData(ClipboardData(text: _editing.recordText(r)));
           _say('Copied');
+        }),
+        item('link', Icons.link_rounded, 'Copy link', () {
+          copyGridLink(_id, r.rec);
+          _say(gridLinkCopied);
         }),
         if (data.mayEdit)
           item(
@@ -1960,6 +1974,13 @@ class _TableViewState extends ConsumerState<_TableView> {
           onTap: () => _download(data, columns, rows, words),
         ),
       ],
+      if (ref.read(gridMarksProvider(_id)).changed.isNotEmpty)
+        (
+          key: const ValueKey('grid-seen-all'),
+          icon: Icons.done_all,
+          label: 'Mark all as seen',
+          onTap: () => ref.read(gridMarksProvider(_id).notifier).seenAll(),
+        ),
       if (data.mayDelete)
         (
           key: const ValueKey('grid-deleted'),
@@ -2499,6 +2520,7 @@ class _TableViewState extends ConsumerState<_TableView> {
 class _Card extends StatelessWidget {
   const _Card({
     super.key,
+    required this.table,
     required this.row,
     required this.name,
     required this.columns,
@@ -2509,6 +2531,7 @@ class _Card extends StatelessWidget {
   });
 
   final Color? color;
+  final int table;
   final GridRow row;
   final String name;
   final List<GridField> columns;
@@ -2597,6 +2620,7 @@ class _Card extends StatelessWidget {
                     ],
                   ),
                 ),
+                GridCardMarks(table: table, rec: row.rec),
                 Icon(Icons.chevron_right, size: 20, color: c.textMuted),
               ],
             ),

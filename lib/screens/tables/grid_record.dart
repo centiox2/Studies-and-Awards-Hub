@@ -20,11 +20,13 @@ import 'grid_contact.dart';
 import 'grid_editing.dart';
 import 'grid_files.dart';
 import 'grid_links.dart';
+import 'grid_talk.dart';
 
 /// Everything in one record of [table], and its history; changed here too
 /// by whoever may ([editing]: as the page it's opened from does). [among]:
 /// the records of the view, to go to the one before or after. [another]:
-/// this one was just added, and adds the next like it.
+/// this one was just added, and adds the next like it. [comments]: opens on
+/// what was said about it.
 Future<void> showGridRecord(
   BuildContext context, {
   required int table,
@@ -32,6 +34,7 @@ Future<void> showGridRecord(
   GridEditing? editing,
   List<String> Function()? among,
   Future<String?> Function()? another,
+  bool comments = false,
 }) => showDetails<void>(
   context: context,
   builder: (_) => _RecordDialog(
@@ -40,6 +43,7 @@ Future<void> showGridRecord(
     editing: editing,
     among: among,
     another: another,
+    comments: comments,
   ),
 );
 
@@ -50,7 +54,9 @@ class _RecordDialog extends ConsumerStatefulWidget {
     this.editing,
     this.among,
     this.another,
+    this.comments = false,
   });
+  final bool comments;
   final int table;
   final String rec;
   final GridEditing? editing;
@@ -77,6 +83,7 @@ class _RecordDialogState extends ConsumerState<_RecordDialog> {
   String? _note;
 
   bool _history = false;
+  late bool _talk = widget.comments;
   bool _showEmpty = false;
 
   /// The next (or the one before) that is still there. Null: none.
@@ -183,22 +190,41 @@ class _RecordDialogState extends ConsumerState<_RecordDialog> {
             // Smaller rather than cut off, with large text on a small phone.
             child: FittedBox(
               fit: BoxFit.scaleDown,
-              child: SoftSegments<bool>(
-                selected: _history,
-                options: const [
-                  (false, 'Details', ValueKey('grid-record-details')),
-                  (true, 'History', ValueKey('grid-record-history')),
+              child: SoftSegments<String>(
+                selected: _talk
+                    ? 'comments'
+                    : _history
+                    ? 'history'
+                    : 'details',
+                options: [
+                  ('details', 'Details', const ValueKey('grid-record-details')),
+                  (
+                    'comments',
+                    gridCommentsLabel(ref, widget.table, _rec),
+                    const ValueKey('grid-record-comments'),
+                  ),
+                  ('history', 'History', const ValueKey('grid-record-history')),
                 ],
                 onChanged: (v) {
-                  setState(() => _history = v);
+                  setState(() {
+                    _talk = v == 'comments';
+                    _history = v == 'history';
+                  });
                   // Again each time: something may have been changed here.
-                  if (v) _load();
+                  if (_history) _load();
                 },
               ),
             ),
           ),
           const SizedBox(height: 14),
-          if (_history)
+          if (_talk)
+            GridTalkPanel(
+              key: ValueKey('grid-talk-$_rec'),
+              table: widget.table,
+              rec: _rec,
+              inAirtable: data.fromAirtable,
+            )
+          else if (_history)
             _historyList(theme, c, data, row, editing)
           else
             ..._details(theme, c, data, row, phone, editing),
@@ -233,6 +259,12 @@ class _RecordDialogState extends ConsumerState<_RecordDialog> {
                 icon: Icon(icon, size: 22),
               ),
           if (data != null && row != null)
+            GridRecordButtons(
+              table: widget.table,
+              rec: _rec,
+              say: (text) => setState(() => _note = text),
+            ),
+          if (data != null && row != null)
             PhoneMoreMenu(
               key: const ValueKey('grid-record-more'),
               outlined: false,
@@ -246,6 +278,15 @@ class _RecordDialogState extends ConsumerState<_RecordDialog> {
                       ClipboardData(text: _editing.recordText(row)),
                     );
                     setState(() => _note = 'Copied');
+                  },
+                ),
+                (
+                  key: const ValueKey('grid-record-link'),
+                  icon: Icons.link_rounded,
+                  label: 'Copy link',
+                  onTap: () {
+                    copyGridLink(widget.table, _rec);
+                    setState(() => _note = gridLinkCopied);
                   },
                 ),
                 if (editing != null)
