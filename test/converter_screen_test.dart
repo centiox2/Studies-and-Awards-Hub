@@ -18,7 +18,6 @@ import 'package:client_tracker/services/drive_service.dart';
 import 'package:client_tracker/services/students_service.dart';
 import 'package:client_tracker/state/app_state.dart';
 import 'package:client_tracker/state/mobile_navigation.dart';
-import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -185,7 +184,10 @@ void main() {
         ('Letter.pdf', letter),
         ('Notes.txt', Uint8List.fromList('hello'.codeUnits)),
       ]);
-      expect(find.text('1 file  ${sizeInWords(letter.length)}'), findsNothing);
+      expect(
+        find.text('1 file  ${sizeInWords(letter.length)}'),
+        findsOneWidget,
+      );
       expect(find.textContaining('Notes.txt: this kind'), findsOneWidget);
       expect(key('converter-tool-picture'), findsNothing);
       expect(key('converter-tool-toPictures'), findsOneWidget);
@@ -231,7 +233,9 @@ void main() {
       // Dragged onto the third place.
       final from = tester.getCenter(key('converter-page-${first.id}'));
       final third = c.read(converterProvider).slots[2].id;
-      final g = await tester.startGesture(from, kind: mouse);
+      final g = await tester.startGesture(from);
+      // Held first, as on a phone.
+      await tester.pump(const Duration(milliseconds: 400));
       await g.moveBy(const Offset(20, 0));
       await tester.pump();
       await g.moveTo(tester.getCenter(key('converter-page-$third')));
@@ -353,7 +357,7 @@ void main() {
       );
       await settle(tester);
       final id = c.read(converterProvider).items.single.id;
-      await tester.ensureVisible(key('converter-drag-$id'));
+      await seen(tester, key('converter-drag-$id'));
       await tester.drag(key('converter-drag-$id'), const Offset(0, 400));
       await tester.pump();
       final crop = c.read(converterProvider).crops[id]!;
@@ -590,7 +594,7 @@ void main() {
         ]);
         await shot('2-pages');
         final slots = c.read(converterProvider).slots;
-        await tester.ensureVisible(key('converter-page-${slots.first.id}'));
+        await seen(tester, key('converter-page-${slots.first.id}'));
         await tester.pump();
         await tester.tap(key('converter-page-${slots.first.id}'));
         await shot('3-selected');
@@ -643,10 +647,10 @@ void main() {
         ]);
         await settle(tester);
         await shot('6-passport');
-        await tester.ensureVisible(key('converter-crops'));
+        await seen(tester, key('converter-crops'));
         await shot('7-crop');
         final id = c.read(converterProvider).results.first.id;
-        await tester.ensureVisible(key('converter-preview-$id'));
+        await seen(tester, key('converter-preview-$id'));
         await tester.pump();
         await tester.tap(key('converter-preview-$id'));
         await shot('8-preview');
@@ -660,7 +664,22 @@ class _Start extends ReportStartNotifier {
   ReportsStart? build() => sampleReportsStart();
 }
 
-const mouse = PointerDeviceKind.mouse;
+/// Scrolls the page until [what] is there to press.
+Future<void> seen(WidgetTester tester, Finder what) async {
+  final page = find
+      .descendant(
+        of: find.byKey(const ValueKey('converter-scroll')),
+        matching: find.byType(Scrollable),
+      )
+      .first;
+  tester.state<ScrollableState>(page).position.jumpTo(0);
+  await tester.pump();
+  if (what.evaluate().isEmpty) {
+    await tester.scrollUntilVisible(what, 150, scrollable: page);
+  }
+  await tester.ensureVisible(what);
+  await tester.pump();
+}
 
 /// Lets pictures be decoded for real, then the screen catch up.
 Future<void> settle(WidgetTester tester) async {

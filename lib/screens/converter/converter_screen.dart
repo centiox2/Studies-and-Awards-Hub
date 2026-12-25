@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:desktop_drop/desktop_drop.dart';
 import 'package:file_picker/file_picker.dart';
@@ -420,7 +421,10 @@ class _WhatItDoes extends StatelessWidget {
 
 /// Equal cards, as many beside each other as fit.
 class _Cards extends StatelessWidget {
-  const _Cards({required this.children});
+  const _Cards({required this.children, this.least = 1});
+
+  /// Beside each other even where it's narrow.
+  final int least;
   final List<Widget> children;
 
   @override
@@ -428,7 +432,7 @@ class _Cards extends StatelessWidget {
     builder: (context, box) {
       final scale = MediaQuery.textScalerOf(context).scale(1);
       final n = (box.maxWidth / (190 * scale)).floor().clamp(
-        1,
+        math.min(least, children.length),
         children.length,
       );
       // Not one alone on the last line.
@@ -465,9 +469,11 @@ class _ToolCard extends StatelessWidget {
     required this.tool,
     required this.chosen,
     required this.onTap,
+    this.brief = false,
   });
 
   final ConverterTool tool;
+  final bool brief;
   final bool chosen;
   final VoidCallback? onTap;
 
@@ -509,8 +515,10 @@ class _ToolCard extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(tool.label, style: theme.textTheme.titleSmall),
-                      const SizedBox(height: 2),
-                      Text(tool.detail, style: theme.textTheme.bodySmall),
+                      if (!brief) ...[
+                        const SizedBox(height: 2),
+                        Text(tool.detail, style: theme.textTheme.bodySmall),
+                      ],
                     ],
                   ),
                 ),
@@ -530,12 +538,15 @@ class _ToolPicker extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) => _Cards(
+    least: 2,
     children: [
       for (final t in state.tools)
         _ToolCard(
           key: ValueKey('converter-tool-${t.name}'),
           tool: t,
           chosen: t == state.tool,
+          // A phone: the names are enough, the choices are what's next.
+          brief: MediaQuery.sizeOf(context).width < 600,
           onTap: state.busy
               ? null
               : () => ref.read(converterProvider.notifier).choose(t),
@@ -600,12 +611,20 @@ class _Files extends ConsumerWidget {
                   child: const Text('Clear'),
                 ),
                 const SizedBox(width: 4),
-                OutlinedButton.icon(
-                  key: const ValueKey('converter-add'),
-                  onPressed: state.busy ? null : onAdd,
-                  icon: const Icon(Icons.add, size: 16),
-                  label: const Text('Add files'),
-                ),
+                if (MediaQuery.sizeOf(context).width < 600)
+                  IconButton.outlined(
+                    key: const ValueKey('converter-add'),
+                    tooltip: 'Add files',
+                    onPressed: state.busy ? null : onAdd,
+                    icon: const Icon(Icons.add, size: 20),
+                  )
+                else
+                  OutlinedButton.icon(
+                    key: const ValueKey('converter-add'),
+                    onPressed: state.busy ? null : onAdd,
+                    icon: const Icon(Icons.add, size: 16),
+                    label: const Text('Add files'),
+                  ),
               ],
             ),
           ),

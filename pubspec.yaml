@@ -74,6 +74,8 @@ flutter:
 
   assets:
     - assets/fonts/
+    # For Word files turned into PDF (their licences are beside them).
+    - assets/fonts/office/
     - assets/branding/
 
   fonts:

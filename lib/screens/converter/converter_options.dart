@@ -270,7 +270,7 @@ class ConverterOptionsCard extends ConsumerWidget {
   }
 }
 
-/// Saved choices, one tap each, and saving these ones.
+/// Saved choices, one tap each.
 class _Presets extends ConsumerWidget {
   const _Presets({required this.state});
   final ConverterState state;
@@ -288,6 +288,7 @@ class _Presets extends ConsumerWidget {
         if (p.tool == state.tool) p,
       ...own,
     ];
+    if (all.isEmpty) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: Wrap(
@@ -307,22 +308,28 @@ class _Presets extends ConsumerWidget {
                   ? () => notifier.removePreset(p)
                   : null,
             ),
-          TextButton.icon(
-            key: const ValueKey('converter-save-preset'),
-            onPressed: () async {
-              final name = await showAppDialog<String>(
-                context: context,
-                builder: (_) => const _PresetName(),
-              );
-              if (name != null) notifier.savePreset(name);
-            },
-            icon: const Icon(Icons.bookmark_add_outlined, size: 16),
-            label: const Text('Save these choices'),
-          ),
         ],
       ),
     );
   }
+}
+
+class _SavePreset extends ConsumerWidget {
+  const _SavePreset();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => TextButton.icon(
+    key: const ValueKey('converter-save-preset'),
+    onPressed: () async {
+      final name = await showAppDialog<String>(
+        context: context,
+        builder: (_) => const _PresetName(),
+      );
+      if (name != null) ref.read(converterProvider.notifier).savePreset(name);
+    },
+    icon: const Icon(Icons.bookmark_add_outlined, size: 16),
+    label: const Text('Save these choices'),
+  );
 }
 
 class _PresetName extends StatefulWidget {

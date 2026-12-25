@@ -35,5 +35,6 @@ abstract final class ConverterLimits {
 String sizeInWords(int bytes) {
   if (bytes < 1000) return '$bytes B';
   if (bytes < 999500) return '${(bytes / 1000).round()} KB';
-  return '${(bytes / 1000000).toStringAsFixed(1)} MB';
+  final mb = (bytes / 1000000).toStringAsFixed(1);
+  return '${mb.endsWith('.0') ? mb.substring(0, mb.length - 2) : mb} MB';
 }

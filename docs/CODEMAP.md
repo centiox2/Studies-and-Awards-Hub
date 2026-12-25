@@ -565,6 +565,15 @@ The connection to Supabase and the sync engine.
 | [pdf_shrink.dart](../lib/services/converter/pdf_shrink.dart) | How a file got under its limit. | ShrinkWay, ShrinkResult, shrinkPdf(), pageAsPicture(), shrinkPicture() |
 | [pictures.dart](../lib/services/converter/pictures.dart) | What a file is, by looking inside it (its name can be wrong). | FileKind, kindOfFile(), encodePng(), crc32(), zipOf(), PhotoSize |
 
+### `lib/services/converter/word/`
+
+| File | What it is | Declares |
+| --- | --- | --- |
+| [ttf.dart](../lib/services/converter/word/ttf.dart) | A TrueType font: how wide its letters are, and a small copy with only the letters used, for a PDF. | Ttf |
+| [word_styles.dart](../lib/services/converter/word/word_styles.dart) | The document's styles, each with what it's based on worked in. | Props, isOn(), shading(), Edge, edges(), runProps(), TabStop, paragraphProps(), lay(), WordTheme, WordStyles, WordTableStyle, NumberLevel, WordNumbering +1 more |
+| [xml.dart](../lib/services/converter/word/xml.dart) | An element of an Office file. Names have the usual prefix whatever the file calls it ("w:p"), so nothing else has to know about namespaces. | Xml, parseXml() |
+| [zip_parts.dart](../lib/services/converter/word/zip_parts.dart) | The parts of a Word file (a zip), each unpacked when it's asked for and never past what the converter takes on. | ZipParts |
+
 ### `lib/services/receipts/`
 
 | File | What it is | Declares |

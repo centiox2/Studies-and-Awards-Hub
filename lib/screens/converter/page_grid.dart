@@ -57,6 +57,12 @@ class _PageGridState extends ConsumerState<PageGrid> {
     });
   }
 
+  /// A computer: a drag starts at once. On a touch screen it would fight
+  /// with scrolling, so the page is held first.
+  static bool _mouse(BuildContext context) =>
+      Theme.of(context).platform != TargetPlatform.android &&
+      AppLayout.sidebar(context);
+
   void _dragging(BuildContext cell, DragUpdateDetails d) {
     final scrollable = Scrollable.maybeOf(context);
     if (scrollable == null) return;
@@ -111,6 +117,7 @@ class _PageGridState extends ConsumerState<PageGrid> {
     final theme = Theme.of(context);
     final n = _chosen.length;
     final touch = !AppLayout.sidebar(context);
+    final hold = !_mouse(context);
     final can = !s.busy;
     Widget icon(
       String key,
@@ -141,7 +148,7 @@ class _PageGridState extends ConsumerState<PageGrid> {
                   children: [
                     if (n == 0)
                       TextSpan(
-                        text: touch
+                        text: hold
                             ? '  Hold a page to move it. Tap to select.'
                             : '  Drag a page to move it. Click to select.',
                         style: theme.textTheme.bodySmall,
@@ -229,7 +236,7 @@ class _PageGridState extends ConsumerState<PageGrid> {
       number: i + 1,
       item: item,
       from: several
-          ? '${item.name}${slot.page == null ? '' : ', ${slot.page! + 1}'}'
+          ? '${slot.page == null ? '' : '${slot.page! + 1} · '}${item.name}'
           : null,
       chosen: _chosen.contains(slot.id),
       thumb: ThumbView(
@@ -261,9 +268,7 @@ class _PageGridState extends ConsumerState<PageGrid> {
         ),
       ),
     );
-    final mouse =
-        AppLayout.sidebar(context) &&
-        Theme.of(context).platform != TargetPlatform.android;
+    final mouse = _mouse(context);
     void ended() => _edge?.stopAutoScroll();
     final faded = Opacity(opacity: .3, child: cell);
     return DragTarget<int>(

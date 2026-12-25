@@ -146,8 +146,14 @@ class _ResultCardState extends ConsumerState<_ResultCard> {
     final files = _r.files;
     final one = files.length == 1;
     final shown = _all ? files : files.take(4).toList();
-    final said = <String>{for (final f in files) ...f.notes};
-    final warned = <String>{for (final f in files) ...f.warnings};
+    // Of several files, which one it's about, unless it's all of them.
+    Set<String> lines(List<String> Function(ConvertedFile f) of) => {
+      for (final f in files)
+        for (final t in of(f))
+          files.every((x) => of(x).contains(t)) ? t : '${f.name}: $t',
+    };
+    final said = lines((f) => f.notes);
+    final warned = lines((f) => f.warnings);
     final targets = ref.watch(converterTargetsProvider);
     return ClarityCard(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 14),
@@ -224,17 +230,18 @@ class _ResultCardState extends ConsumerState<_ResultCard> {
                   ),
                 ),
               ),
-          if (files.length > shown.length)
+          if (!_all &&
+              (files.length > 4 || warned.length > 6 || said.length > 4))
             Align(
               alignment: Alignment.centerLeft,
               child: TextButton(
                 onPressed: () => setState(() => _all = true),
-                child: Text('Show all ${files.length}'),
+                child: const Text('Show all'),
               ),
             ),
-          for (final w in warned)
+          for (final w in _all ? warned : warned.take(6))
             _Line(w, icon: Icons.warning_amber_rounded, color: c.warningFg),
-          for (final n in said) _Line(n),
+          for (final n in _all ? said : said.take(4)) _Line(n),
           const SizedBox(height: 12),
           Wrap(
             spacing: 8,
