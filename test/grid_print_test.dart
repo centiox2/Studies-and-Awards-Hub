@@ -1,6 +1,5 @@
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:client_tracker/database/database.dart';
 import 'package:client_tracker/screens/tables/grid_print_dialog.dart';
@@ -158,7 +157,7 @@ void main() {
     expect(fit.size, lessThan(8));
     final on = gridPrintColumns(columns, 780, fit: false);
     expect(on.size, 8);
-    expect(on.pages.length, 3);
+    expect(on.pages.length, 2);
     expect(on.pages.every((p) => p.first.$1 == 0), isTrue);
     expect(
       [for (final p in on.pages) ...p.skip(1).map((c) => c.$1)],

@@ -160,8 +160,8 @@ name and the fields picked for it.
 Dragging a card to another column changes that choice through the same path as the sheet
 (`GridEditing.save`), so clashes, undo, waiting offline and Airtable work as they do
 there. A record that can't be changed isn't dragged. The same without dragging: Move to…
-on the card's menu, or M. On phones one column shows at a time and a card is held to
-drag it.
+on the card's menu, or M. On phones one column shows at a time, and holding a card opens
+that menu.
 
 ## Printing
 

@@ -728,6 +728,14 @@ class _MakeDialogState extends ConsumerState<_MakeDialog> {
           }),
         ),
       ),
+      const SizedBox(height: 12),
+      _note(
+        Icons.info_outline,
+        'The table is made in Airtable too, so everyone who can open our '
+        'Airtable base sees it there. In the app, only you and the admins see '
+        'it until it’s shared.',
+        key: const ValueKey('grid-make-airtable'),
+      ),
       const SizedBox(height: 14),
       if (_from == _From.rows) ..._fromRows(theme, c),
       if (_from == _From.copy) ...[
@@ -741,6 +749,7 @@ class _MakeDialogState extends ConsumerState<_MakeDialog> {
             labelText: 'Table to take the fields from',
           ),
           items: [
+            const DropdownMenuItem(child: Text('Choose a table')),
             for (final t in tables)
               DropdownMenuItem(
                 value: t.id,
@@ -776,19 +785,11 @@ class _MakeDialogState extends ConsumerState<_MakeDialog> {
             ),
           ),
           Text(
-            'Selects, files and links can be added once the table is there.',
+            'More selects, files and links can be added once the table is there.',
             style: muted,
           ),
         ],
       ],
-      const SizedBox(height: 16),
-      _note(
-        Icons.info_outline,
-        'The table is made in Airtable too, so everyone who can open our '
-        'Airtable base sees it there. In the app, only you and the admins see '
-        'it until it’s shared.',
-        key: const ValueKey('grid-make-airtable'),
-      ),
     ];
   }
 

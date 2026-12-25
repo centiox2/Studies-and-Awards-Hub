@@ -518,6 +518,8 @@ void _table(
     horizontal: size * .4,
     vertical: size * .35,
   );
+  // Numbers end well before the next column.
+  final padRight = pad.copyWith(right: size * 1.4);
   final side = size * .8;
   // Even whole, a cell isn't longer than a page: it couldn't be placed.
   final lines = layout.whole
@@ -537,7 +539,7 @@ void _table(
         for (final (i, w) in columns)
           pw.Container(
             width: w,
-            padding: pad,
+            padding: job.columns[i].right ? padRight : pad,
             child: pw.Text(
               job.columns[i].name,
               maxLines: 2,
@@ -551,7 +553,7 @@ void _table(
 
   pw.Widget cell(int i, double w, GridPrintCell c) => pw.Container(
     width: w,
-    padding: pad,
+    padding: job.columns[i].right ? padRight : pad,
     child: c.tags.isNotEmpty
         ? _tags(c.tags, size, width: w - side, lines: lines)
         : c.text.isEmpty

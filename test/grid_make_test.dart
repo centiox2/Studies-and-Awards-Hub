@@ -90,7 +90,9 @@ void main() {
     test('names from the first row, told apart; without one they get their '
         'own; what doesn’t fit is counted and left empty', () {
       final rows = gridRowsOf('Name\tDay\tday\nEllis\t5/1/2027\tx\nTori\t\ty');
-      expect(gridHeaded(rows), isTrue);
+      expect(gridHeaded(gridRowsOf('Name\tDay\nEllis\t5/1/2027')), isTrue);
+      // The same twice could be a record: it's for the person to say.
+      expect(gridHeaded(rows), isFalse);
       final d = gridDraft(rows, headed: true);
       expect(d.map((x) => x.name), ['Name', 'Day', 'day 2']);
       expect(d[1].type, GridType.date);

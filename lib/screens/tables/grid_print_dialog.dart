@@ -535,7 +535,7 @@ class _GridPrintDialogState extends ConsumerState<GridPrintDialog> {
                           _do((pdf) => output.save(context, pdf, _job.fileName))
                     : null,
                 icon: const Icon(Icons.download_outlined, size: 18),
-                label: const Text('Save as PDF'),
+                label: const Text('Save PDF'),
               ),
             ),
           ],

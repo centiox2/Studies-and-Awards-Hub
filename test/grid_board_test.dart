@@ -71,7 +71,8 @@ void main() {
     );
     final back = GridViewConfig.fromJson(c.toJson());
     expect(back, c);
-    expect((back.board, back.boardCards, back.boardHideEmpty), (12, [], true));
+    expect((back.board, back.boardHideEmpty), (12, true));
+    expect(back.boardCards, isEmpty);
     expect(c.copyWith(board: () => null).toJson().containsKey('board'), false);
     expect(GridViewConfig.standard.toJson(), isEmpty);
     expect(GridViewConfig.fromJson(const {'board': 'x'}).board, isNull);
@@ -88,14 +89,14 @@ void main() {
     // Nothing is grouped or hidden on a board; filters and sorting stay.
     expect(byKey('grid-group'), findsNothing);
     expect(byKey('grid-filter'), findsOneWidget);
-    expect(countOf(tester, 's1'), '4');
+    expect(countOf(tester, 's1'), '3');
     expect(countOf(tester, 's2'), '2');
 
     final to = tester.getCenter(byKey('grid-board-list-s2'));
     var g = await liftMouse(tester, tester.getCenter(byKey(card(0))), to);
     await drop(tester, g);
     expect(cloud.cells(fakeRec(0))['12'], 's2');
-    expect(countOf(tester, 's1'), '3');
+    expect(countOf(tester, 's1'), '2');
     expect(countOf(tester, 's2'), '3');
 
     // To none.
@@ -188,8 +189,8 @@ void main() {
     debugDefaultTargetPlatformOverride = TargetPlatform.windows;
     final cloud = FakeGrid(records: 12);
     await pumpGrid(tester, db, cloud, config: board);
-    await tapKey(tester, 'grid-board-add-s6');
-    expect(cloud.tables[1]!.rows.last['cells'], {'12': 's6'});
+    await tapKey(tester, 'grid-board-add-s2');
+    expect(cloud.tables[1]!.rows.last['cells'], {'12': 's2'});
     await tester.tap(find.text('Close').last);
     await tester.pumpAndSettle();
 

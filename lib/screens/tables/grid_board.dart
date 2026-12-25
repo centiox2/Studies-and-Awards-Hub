@@ -202,19 +202,17 @@ class _GridBoardState extends State<GridBoard> {
     final at = box.globalToLocal(_point);
     if (!(Offset.zero & box.size).contains(at)) return null;
     final x = at.dx + (_across.hasClients ? _across.offset : 0) - _side;
-    final i = (x / (_width + _gap)).floor();
-    if (x < 0 || i >= _shown.length || x - i * (_width + _gap) > _width) {
-      return null;
-    }
-    return _shown[i];
+    // The gap beside a column, and the board's edge, count as that column.
+    final i = x < 0 ? 0 : (x / (_width + _gap)).floor();
+    return i < _shown.length ? _shown[i] : null;
   }
 
   void _aim() {
     final column = _under();
-    _over.value =
-        column == null ||
-            !column.open ||
-            column.key == '${_dragged?[widget.by] ?? ''}'
+    // One with an option nobody knows is under Empty already.
+    final now = '${_dragged?[widget.by] ?? ''}';
+    final from = widget.by.choices.containsKey(now) ? now : '';
+    _over.value = column == null || !column.open || column.key == from
         ? null
         : column.key;
   }
@@ -419,15 +417,20 @@ class _GridBoardState extends State<GridBoard> {
     final add = widget.onAdd;
     return Row(
       children: [
-        Flexible(child: _name(column)),
-        const SizedBox(width: 8),
-        Text(
-          _number.format(column.rows.length),
-          key: ValueKey('grid-board-count-${column.key}'),
-          style: Dt.tab(Theme.of(context).textTheme.bodySmall!)
-              .copyWith(color: context.clarity.textMuted),
+        Expanded(
+          child: Row(
+            children: [
+              Flexible(child: _name(column)),
+              const SizedBox(width: 8),
+              Text(
+                _number.format(column.rows.length),
+                key: ValueKey('grid-board-count-${column.key}'),
+                style: Dt.tab(Theme.of(context).textTheme.bodySmall!)
+                    .copyWith(color: context.clarity.textMuted),
+              ),
+            ],
+          ),
         ),
-        const Spacer(),
         if (add != null && column.open)
           IconButton(
             key: ValueKey('grid-board-add-${column.key}'),
