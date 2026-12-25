@@ -7,6 +7,7 @@ import 'package:intl/intl.dart';
 
 import '../../design/app_theme.dart';
 import '../../services/grid_search.dart';
+import '../../services/grid_tables.dart' show gridServiceProvider;
 import '../../services/grid_view_config.dart' show gridSearchTerms;
 import '../../widgets/empty_state.dart';
 import '../../widgets/motion.dart';

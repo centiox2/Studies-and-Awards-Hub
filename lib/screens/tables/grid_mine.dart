@@ -18,18 +18,21 @@ Future<void> toggleGridMine(
 ) async {
   final on = ref.read(gridMineOnProvider(table).notifier);
   if (ref.read(gridMineOnProvider(table))) return on.set(false);
-  GridAbout? about;
+  final about = gridAboutProvider(table);
+  Object? wrong;
   try {
     // Asked again each time: a field, or a name in it, may be new.
-    about = await ref.refresh(gridAboutProvider(table).future);
+    await ref.refresh(about.future);
   } catch (e) {
-    if (!context.mounted) return;
-    // Offline: as it was the last time.
-    about = ref.read(gridAboutProvider(table)).value;
-    if (about == null) return gridSay(context, describeGridError(e));
+    wrong = e;
   }
   if (!context.mounted) return;
-  if (about.mine.isEmpty) {
+  // Offline: as it was the last time.
+  final known = ref.read(about).value;
+  if (known == null) {
+    return gridSay(context, describeGridError(wrong ?? 'unknown'));
+  }
+  if (known.mine.isEmpty) {
     return gridSay(
       context,
       'This table has no field that says whose a record is. A person field '

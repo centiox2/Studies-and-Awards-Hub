@@ -1,7 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../state/app_state.dart';
-import '../state/mobile_navigation.dart' show AppTab;
 import 'cloud/cloud_api.dart';
 import 'cloud/connection_error.dart';
 import 'grid_tables.dart';
