@@ -1452,6 +1452,9 @@ class ReportNotification {
         body.startsWith('Declined: ')
             ? '$who declined your leave'
             : '$who approved your leave',
+      // (The server words these.)
+      NotificationKind.gridComment => '$who commented on a record',
+      NotificationKind.gridFollow => 'A record you follow changed',
       NotificationKind.other => 'New in S&A Hub',
     };
   }

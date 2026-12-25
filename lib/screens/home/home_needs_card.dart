@@ -8,7 +8,7 @@ import '../../state/app_state.dart';
 import '../../state/cloud_sync.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/panels.dart';
-import '../daily_reports/notifications_sheet.dart' show notificationTask;
+import '../daily_reports/open_notification.dart' show openNotification;
 import '../daily_reports/report_editor.dart' show finishTask, reportSnack;
 import '../daily_reports/report_style.dart';
 import '../daily_reports/task_detail.dart' show showReportDetails;
@@ -79,19 +79,7 @@ class _HomeNeedsCardState extends ConsumerState<HomeNeedsCard> {
       if (!open) reportSnack(messenger, describeReportError(e));
     }
     if (mounted) ref.invalidate(homeMentionsProvider);
-    if (!open) return;
-    try {
-      final meta = _meta ?? await service.meta();
-      final task = await notificationTask(service, item);
-      if (!mounted) return;
-      if (task == null) {
-        reportSnack(messenger, 'That task has been deleted.');
-        return;
-      }
-      await showReportDetails(context, meta: meta, report: task);
-    } catch (e) {
-      reportSnack(messenger, describeReportError(e));
-    }
+    if (open && mounted) await openNotification(context, ref, item);
   });
 
   void _toStudents(StudentsFocus focus) {

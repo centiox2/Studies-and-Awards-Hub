@@ -68,7 +68,7 @@ void main() {
     });
 
     test('money with a dot after its currency', () {
-      const f = GridField(
+      final f = GridField(
         id: 1,
         name: 'Paid',
         type: GridType.money,
