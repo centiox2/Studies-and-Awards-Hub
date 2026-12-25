@@ -262,8 +262,9 @@ class _HomeShellState extends ConsumerState<HomeShell> {
         ref.read(dataVersionProvider.notifier).bump();
         ref.read(autoBackupProvider.notifier).ensureToday();
       }
-      // Windows and Android: today's overdue offer letters, once.
-      ref.read(desktopAlertsProvider.notifier).checkOffers();
+      // Notifications: today's overdue offer letters, once, and any that
+      // couldn't be fetched.
+      ref.read(desktopAlertsProvider.notifier).tick();
     });
     ref.listenManual(appVisibleProvider, (before, visible) {
       if (visible && before == false) {

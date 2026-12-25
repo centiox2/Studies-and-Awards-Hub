@@ -77,6 +77,9 @@ class DesktopAlerts extends Notifier<int> {
 
   /// Something changed while a check was running: it looks once more.
   bool _again = false;
+
+  /// The last look failed (no internet): the shell's next minute looks again.
+  bool _missed = false;
   bool _checkingOffers = false;
 
   /// Since when the window or app has been in view.
@@ -150,13 +153,14 @@ class DesktopAlerts extends Notifier<int> {
       return;
     }
     _checking = true;
+    _missed = false;
     try {
       do {
         _again = false;
         await _reports();
       } while (_again && ref.mounted);
     } catch (_) {
-      // Offline: asked again when the badge next changes.
+      _missed = true;
     } finally {
       _checking = false;
     }
@@ -254,6 +258,13 @@ class DesktopAlerts extends Notifier<int> {
     } catch (_) {
       return keptNotifySettings(prefs, user);
     }
+  }
+
+  /// Every minute, from the shell: what a failed look missed, and the
+  /// day's overdue offers once it's time.
+  void tick() {
+    if (_missed) unawaited(checkReports());
+    unawaited(checkOffers());
   }
 
   /// Overdue offers wait until the working day has begun.

@@ -42,6 +42,7 @@ void main() {
   late List<bool> sounds;
   late List<double> played;
   late int asked;
+  var offline = false;
   Map<String, Object?> settings = {};
 
   Map<String, Object?> note(int id, String kind, {String? title}) => {
@@ -60,6 +61,7 @@ void main() {
     sounds = [];
     played = [];
     asked = 0;
+    offline = false;
     settings = {};
     // Monday 10:00 in the office.
     DesktopAlerts.clock = () => DateTime.utc(2026, 12, 7, 7);
@@ -94,6 +96,7 @@ void main() {
           DailyReportsService((name, [params]) async {
             if (name == 'report_notifications') {
               asked++;
+              if (offline) throw Exception('offline');
               return [...notes];
             }
             return null;
@@ -166,6 +169,24 @@ void main() {
     await alerts.checkReports();
     await first;
     expect(shown, hasLength(2));
+  });
+
+  test('no internet just then: shown a minute later', () async {
+    final c = app(front: false);
+    await look(c);
+    notes = [note(1, 'assigned')];
+    offline = true;
+    await look(c);
+    expect(shown, isEmpty);
+    offline = false;
+    c.read(desktopAlertsProvider.notifier).tick();
+    await pumpEventQueue();
+    expect(shown, hasLength(1));
+    // Nothing missed: nothing asked for.
+    final before = asked;
+    c.read(desktopAlertsProvider.notifier).tick();
+    await pumpEventQueue();
+    expect(asked, before);
   });
 
   test('quiet hours: nothing, and nothing later either', () async {
