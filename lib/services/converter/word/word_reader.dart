@@ -198,6 +198,7 @@ class WordReader {
     }
 
     walk(body.children);
+    _endJoined(waiting);
     close(last);
   }
 
@@ -238,13 +239,31 @@ class WordReader {
 
   List<Block> _blocks(Iterable<Xml> children, List<Props> table) {
     final out = <Block>[];
-    if (_deep > 24) return out;
+    final was = _joined;
+    _joined = null;
+    _within(children, out, table);
+    _endJoined(out);
+    _joined = was;
+    return out;
+  }
+
+  void _within(Iterable<Xml> children, List<Block> out, List<Props> table) {
+    if (_deep > 24) return;
     _deep++;
     for (final x in children) {
       _block(x, out, table);
     }
     _deep--;
-    return out;
+  }
+
+  /// A paragraph whose end was deleted: the next one goes on from it.
+  ParagraphBlock? _joined;
+
+  /// Nothing came for it to run on into: it stands by itself.
+  void _endJoined(List<Block> out) {
+    final p = _joined;
+    _joined = null;
+    if (p != null && p.items.any((i) => i is! MarkInline)) out.add(p);
   }
 
   /// [table]: the letter and paragraph settings of the table it's in.
@@ -253,20 +272,20 @@ class WordReader {
       case 'w:p':
         out.addAll(_paragraph(x, table));
       case 'w:tbl':
+        _endJoined(out);
         final t = _table(x, table);
         if (t != null) out.add(t);
       case 'w:sdt':
-        out.addAll(
-          _blocks(x.child('w:sdtContent')?.children ?? const [], table),
-        );
+        _within(x.child('w:sdtContent')?.children ?? const [], out, table);
       case 'w:customXml' || 'w:smartTag' || 'w:ins' || 'w:moveTo':
         if (x.name == 'w:ins' || x.name == 'w:moveTo') {
           doc.warnings.add(WordWarning.changes);
         }
-        out.addAll(_blocks(x.children, table));
+        _within(x.children, out, table);
       case 'mc:AlternateContent':
-        out.addAll(_blocks(_chosen(x)?.children ?? const [], table));
+        _within(_chosen(x)?.children ?? const [], out, table);
       case 'm:oMathPara' || 'm:oMath':
+        _endJoined(out);
         doc.warnings.add(WordWarning.maths);
         final style = RunStyle(_styles.defaultsR);
         out.add(
@@ -332,6 +351,24 @@ class WordReader {
     final base = _runBase(style, table);
     final markProps = _run(base, runProps(pPr?.child('w:rPr'), _theme));
 
+    final before = _joined;
+    _joined = null;
+    final ends = pPr?.child('w:rPr');
+    if ((ends?.child('w:del') ?? ends?.child('w:moveFrom')) != null &&
+        pPr?.child('w:sectPr') == null) {
+      doc.warnings.add(WordWarning.changes);
+      final items = [...?before?.items];
+      _inlines(x.children, items, base, null);
+      // It takes no number: that goes to what it runs on into.
+      _joined = ParagraphBlock(
+        lay(p, direct),
+        items,
+        mark: RunStyle(markProps),
+        styleId: style,
+      );
+      return const [];
+    }
+
     final list = (direct['numId'] ?? fromStyle['numId']) as int?;
     final level = (direct['level'] ?? fromStyle['level'] ?? 0) as int;
     ListLabel? label;
@@ -357,7 +394,7 @@ class WordReader {
     }
     p = lay(p, direct);
 
-    final items = <Inline>[];
+    final items = [...?before?.items];
     _inlines(x.children, items, base, null);
     final mark = RunStyle(markProps);
     if (label != null && mark.hidden && items.isEmpty) label = null;
@@ -435,6 +472,9 @@ class WordReader {
     }
     if (f.box case final ticked? when !_inInstruction) {
       out.add(TextInline(ticked ? '☒' : '☐', style));
+    }
+    if (f.entry case final chosen? when !_inInstruction) {
+      out.add(TextInline(chosen, f.style ?? style));
     }
   }
 
@@ -531,6 +571,15 @@ class WordReader {
               if (box != null) {
                 final on = box.child('w:checked') ?? box.child('w:default');
                 f.box = on != null && isOn(on);
+              }
+              final list = x.child('w:ffData')?.child('w:ddList');
+              if (list != null) {
+                final all = list.all('w:listEntry').toList();
+                final n = int.tryParse(
+                  list.val('w:result') ?? list.val('w:default') ?? '',
+                );
+                f.entry = all.elementAtOrNull(n ?? 0)?['w:val'];
+                f.replaced = f.entry != null;
               }
               _fields.add(f);
             case 'separate':
@@ -1242,33 +1291,72 @@ class WordReader {
 
   /// Pictures and boxes written the old way (VML), as Word 2007 did.
   Drawing? _oldDrawing(Xml x) {
-    final s = x.children
-        .where(
-          (c) => const {
-            'v:shape',
-            'v:rect',
-            'v:roundrect',
-            'v:oval',
-            'v:line',
-            'v:group', //
-          }.contains(c.name),
-        )
-        .firstOrNull;
-    if (s == null) return null;
-    final style = <String, String>{
-      for (final p in (s['style'] ?? '').split(';'))
-        if (p.contains(':'))
-          p.substring(0, p.indexOf(':')).trim().toLowerCase(): p
-              .substring(p.indexOf(':') + 1)
-              .trim(),
-    };
+    final s = x.children.where(_isOldShape).firstOrNull;
+    return s == null ? null : _oldShape(s);
+  }
+
+  static bool _isOldShape(Xml x) => const {
+    'v:shape', 'v:rect', 'v:roundrect', 'v:oval', 'v:line', 'v:group', //
+  }.contains(x.name);
+
+  static Map<String, String> _oldStyle(Xml s) => {
+    for (final p in (s['style'] ?? '').split(';'))
+      if (p.contains(':'))
+        p.substring(0, p.indexOf(':')).trim().toLowerCase(): p
+            .substring(p.indexOf(':') + 1)
+            .trim(),
+  };
+
+  static final _plainNumber = RegExp(r'^\s*[-+]?[\d.]+');
+
+  /// "100,50" as numbers.
+  static (double, double) _pair(String? s, double normal) {
+    final [x, y, ...] = [...(s ?? '').split(','), '', ''];
+    double number(String v) =>
+        double.tryParse(_plainNumber.stringMatch(v) ?? '') ?? normal;
+    return (number(x), number(y));
+  }
+
+  /// What's in an old group: each part measured in the group's own units.
+  List<(double, double, Drawing)> _oldParts(Xml group, double w, double h) {
+    if (_deep > 24) return const [];
+    _deep++;
+    final (ox, oy) = _pair(group['coordorigin'], 0);
+    final (cw, ch) = _pair(group['coordsize'], 1000);
+    final sx = cw > 0 ? w / cw : 1.0, sy = ch > 0 ? h / ch : 1.0;
+    final out = <(double, double, Drawing)>[];
+    for (final c in group.children) {
+      if (!_isOldShape(c)) continue;
+      final style = _oldStyle(c);
+      double of(String k) => _pair(style[k], 0).$1;
+      var (x, y) = (of('left'), of('top'));
+      var (pw, ph) = (of('width').abs(), of('height').abs());
+      var up = false;
+      if (c.name == 'v:line') {
+        final (ax, ay) = _pair(c['from'], 0);
+        final (bx, by) = _pair(c['to'], 0);
+        (x, y) = (math.min(ax, bx), math.min(ay, by));
+        (pw, ph) = ((ax - bx).abs(), (ay - by).abs());
+        up = (bx - ax) * (by - ay) < 0;
+      }
+      final d = _oldShape(c, size: (pw * sx, ph * sy), up: up);
+      out.add(((x - ox) * sx, (y - oy) * sy, d));
+    }
+    _deep--;
+    return out;
+  }
+
+  /// [size]: of one in a group. [up]: a line from the foot up.
+  Drawing _oldShape(Xml s, {(double, double)? size, bool up = false}) {
+    final style = _oldStyle(s);
     double length(String? v, [double normal = 0]) {
       if (v == null) return normal;
       final n = double.tryParse(v);
       return (n ?? twips(v) ?? normal).clamp(-4000.0, 4000.0);
     }
 
-    final w = length(style['width']).abs(), h = length(style['height']).abs();
+    final w = size?.$1 ?? length(style['width']).abs();
+    final h = size?.$2 ?? length(style['height']).abs();
     // A line across the page: "Insert > Horizontal line".
     if (const {'t', 'true'}.contains(s['o:hr'])) {
       return Drawing(
@@ -1278,7 +1366,7 @@ class WordReader {
         fill: _named(s['fillcolor']) ?? 0xa0a0a0,
       );
     }
-    final floats = style['position'] == 'absolute';
+    final floats = size == null && style['position'] == 'absolute';
     final wrap = s.child('w10:wrap')?['type'];
     final anchor = !floats
         ? null
@@ -1319,9 +1407,19 @@ class WordReader {
         anchor: anchor,
       );
     }
+    if (s.name == 'v:group') {
+      doc.warnings.add(WordWarning.shapes);
+      return Drawing(
+        width: w,
+        height: h,
+        turn: _oldTurn(style['rotation']),
+        parts: _oldParts(s, w, h),
+        anchor: anchor,
+      );
+    }
     final box = s.child('v:textbox')?.child('w:txbxContent');
     final words = s.child('v:textpath')?['string'];
-    if (s.name == 'v:group' || (s.name == 'v:shape' && box == null)) {
+    if (s.name == 'v:shape' && box == null) {
       doc.warnings.add(WordWarning.shapes);
     }
     bool off(String? v) => const {'f', 'false'}.contains(v);
@@ -1349,7 +1447,8 @@ class WordReader {
           ? null
           : _named(s['strokecolor']) ?? 0,
       lineWidth: length(s['strokeweight'], .75).clamp(.1, 50),
-      turn: double.tryParse(style['rotation'] ?? '') ?? 0,
+      turn: _oldTurn(style['rotation']),
+      flipY: up,
       blocks: words != null
           ? [
               ParagraphBlock(
@@ -1365,6 +1464,12 @@ class WordReader {
       valign: words != null ? 'center' : 'top',
       anchor: anchor,
     );
+  }
+
+  /// Degrees, or 65536ths of one ("5898240fd").
+  static double _oldTurn(String? s) {
+    final n = _pair(s, 0).$1;
+    return s != null && s.endsWith('fd') ? n / 65536 : n;
   }
 
   static String? _align(String? s) => s == null || s == 'absolute' ? null : s;
@@ -1402,6 +1507,9 @@ class _Field {
   String? what;
   String? link;
   bool? box;
+
+  /// The one chosen in an old form's list.
+  String? entry;
   RunStyle? style;
 }
 
