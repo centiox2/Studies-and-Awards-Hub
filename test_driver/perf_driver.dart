@@ -10,6 +10,7 @@ import 'package:integration_test/integration_test_driver.dart';
 Future<void> main() => integrationDriver(
   responseDataCallback: (data) async {
     if (data == null) return;
+    final memory = (data.remove('memory') as Map?) ?? const {};
     final out = Directory('build/perf')..createSync(recursive: true);
     final lines = <String>[
       '| action | frames | avg build ms | worst build ms | avg raster ms | '
@@ -75,6 +76,9 @@ Future<void> main() => integrationDriver(
     final top = widgets.entries.toList()
       ..sort((a, b) => b.value.$1.compareTo(a.value.$1));
     lines
+      ..add('')
+      ..add('## Memory after each step (MB)')
+      ..add([for (final e in memory.entries) '${e.key} ${e.value}'].join(', '))
       ..add('')
       ..add('## Longest builds and layouts (inclusive, all actions)')
       ..add('| name | total ms | count |')

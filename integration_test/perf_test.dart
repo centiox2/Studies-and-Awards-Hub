@@ -4,12 +4,15 @@
 //   flutter drive --profile -d windows \
 //     --driver test_driver/perf_driver.dart \
 //     --target integration_test/perf_test.dart
+import 'dart:io';
+
 import 'package:client_tracker/app.dart';
 import 'package:client_tracker/database/app_database_io.dart';
 import 'package:client_tracker/design/app_theme.dart';
 import 'package:client_tracker/screens/tables/tables_screen.dart';
 import 'package:client_tracker/services/daily_reports_service.dart';
 import 'package:client_tracker/services/grid_tables.dart';
+import 'package:client_tracker/services/memory_saver.dart';
 import 'package:client_tracker/state/app_state.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -35,6 +38,13 @@ void main() {
     final db = openInMemoryDatabase();
     seedBigOffice(db);
     await tester.binding.setSurfaceSize(const Size(1440, 1000));
+    // As main() does on Windows.
+    GraphicsCache.enabled = true;
+    GraphicsCache.inUse();
+
+    // What the app takes of the computer's memory, in MB, after each step.
+    final memory = <String, int>{};
+    void weigh(String step) => memory[step] = ProcessInfo.currentRss >> 20;
 
     Future<void> settle() async {
       // Real frames: let animations and loading finish.
@@ -66,6 +76,7 @@ void main() {
       );
       await settle();
     }, reportKey: 'start');
+    weigh('start');
 
     final container = ProviderScope.containerOf(
       tester.element(find.byType(ClientTrackerApp)),
@@ -77,6 +88,7 @@ void main() {
           nav.set(tab);
           await settle();
         }, reportKey: '$round-${tab.name}');
+        weigh('$round-${tab.name}');
       }
     }
 
@@ -99,6 +111,7 @@ void main() {
         }
         await settle();
       }, reportKey: 'scroll-${tab.name}');
+      weigh('scroll-${tab.name}');
     }
 
     nav.set(AppTab.dailyReports);
@@ -156,6 +169,7 @@ void main() {
       );
       await settle();
     }, reportKey: 'table-open');
+    weigh('table-open');
     final rows = find.byKey(const ValueKey('grid-rows'));
     expect(rows, findsOneWidget);
     Future<void> drag(Offset by, int times) async {
@@ -209,6 +223,9 @@ void main() {
       }
     }, reportKey: 'table-search');
     await settle();
+    weigh('table-search');
+    memory['most at any time'] = ProcessInfo.maxRss >> 20;
+    (binding.reportData ??= {})['memory'] = memory;
     await tester.pumpWidget(const SizedBox());
     tables.dispose();
     db.close();

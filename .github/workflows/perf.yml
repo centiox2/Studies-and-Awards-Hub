@@ -84,7 +84,7 @@ jobs:
           for f in build/runs/*.md; do
             [ -f "$f" ] || continue
             echo "### $(basename "$f" .md)" >> "$GITHUB_STEP_SUMMARY"
-            head -40 "$f" >> "$GITHUB_STEP_SUMMARY"
+            head -60 "$f" >> "$GITHUB_STEP_SUMMARY"
           done
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
