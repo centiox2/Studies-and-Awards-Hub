@@ -481,16 +481,9 @@ class _GridFindDialogState extends ConsumerState<_GridFindDialog> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
-            padding: EdgeInsets.fromLTRB(phone ? 4 : 12, 10, 12, 10),
+            padding: EdgeInsets.fromLTRB(12, phone ? 4 : 10, 12, 10),
             child: Row(
               children: [
-                if (phone)
-                  IconButton(
-                    key: const ValueKey('grid-find-back'),
-                    tooltip: 'Close',
-                    onPressed: () => Navigator.of(context).pop(),
-                    icon: const Icon(Icons.arrow_back),
-                  ),
                 Expanded(
                   child: TextField(
                     key: const ValueKey('grid-find-text'),
@@ -545,6 +538,7 @@ class _GridFindDialogState extends ConsumerState<_GridFindDialog> {
       ),
     );
     if (phone) {
+      // A page of its own, with its way back over it.
       return Dialog.fullscreen(
         key: const ValueKey('grid-find'),
         child: SafeArea(child: body),

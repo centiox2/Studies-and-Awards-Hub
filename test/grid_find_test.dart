@@ -1046,7 +1046,7 @@ void main() {
       await type(tester, 'grid-find-text', 'devon');
       await shot('offline');
       cloud.fail.clear();
-      await tap(tester, phone ? 'grid-find-back' : 'grid-find-clear');
+      await tap(tester, phone ? 'phone-page-back' : 'grid-find-clear');
       if (!phone) {
         await tester.tapAt(const Offset(3, 3));
         await tester.pumpAndSettle();

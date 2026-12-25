@@ -186,6 +186,7 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
       OutlinedButton.icon(
         key: const ValueKey('tables-search-all'),
         onPressed: () => showGridFind(context),
+        style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48)),
         icon: const Icon(Icons.manage_search, size: 20),
         label: const Text('Search every table'),
       ),

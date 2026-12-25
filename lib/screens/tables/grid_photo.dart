@@ -219,7 +219,7 @@ class _PhotoDialogState extends State<_PhotoDialog> {
               if (_error case final error?) ...[
                 const SizedBox(height: 12),
                 Text(
-                  _failed ? '$error The photo is kept: try again.' : error,
+                  _failed ? '$error The photo is kept.' : error,
                   key: const ValueKey('grid-photo-error'),
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: c.negativeFg,
