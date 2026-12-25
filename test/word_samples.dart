@@ -1148,3 +1148,19 @@ Map<String, Uint8List Function()> get wordSamples => {
   'report': longReport,
   'hard': hardParts,
 };
+
+/// Where the text mentions footnote [id].
+String noteMark(int id) =>
+    '<w:r><w:rPr><w:rStyle w:val="FootnoteReference"/></w:rPr>'
+    '<w:footnoteReference w:id="$id"/></w:r>';
+
+/// What [docx] needs for [notes]: its links and parts.
+({Map<String, (String, String)> links, Map<String, Object> parts}) footnotes(
+  Map<int, String> notes,
+) => (
+  links: {'rIdNotes': ('footnotes', 'footnotes.xml')},
+  parts: {
+    'footnotes.xml':
+        '$_xml<w:footnotes $_spaces>${[for (final MapEntry(:key, :value) in notes.entries) '<w:footnote w:id="$key">${p(value, '<w:pStyle w:val="FootnoteText"/>')}</w:footnote>'].join()}</w:footnotes>',
+  },
+);

@@ -113,6 +113,7 @@ class Ttf {
   late final double underlineThickness;
   late final int weight;
   late final int _fsType;
+  late final CharMap letters;
   double capHeight = .7;
 
   bool get mayEmbed => _fsType & 0xf != 2 && _fsType & 0x200 == 0;
@@ -170,78 +171,11 @@ class Ttf {
     }
     underlinePosition = under == 0 ? -.1 : under;
     underlineThickness = thick <= 0 ? .05 : thick;
-    _findMap();
+    letters = CharMap(d, _at('cmap'), glyphs);
   }
-
-  int _map12 = -1, _map4 = -1;
-  bool _symbol = false;
-
-  void _findMap() {
-    final at = _at('cmap');
-    final n = _d.getUint16(at + 2);
-    for (var i = 0; i < n; i++) {
-      final platform = _d.getUint16(at + 4 + 8 * i);
-      final encoding = _d.getUint16(at + 6 + 8 * i);
-      final o = at + _d.getUint32(at + 8 + 8 * i);
-      final format = _d.getUint16(o);
-      if (format == 12) _map12 = o;
-      if (format == 4 && (platform == 3 || platform == 0)) {
-        if (_map4 < 0 || platform == 3) _map4 = o;
-        if (platform == 3 && encoding == 0) _symbol = true;
-      }
-    }
-  }
-
-  final _glyphOf = <int, int>{};
 
   /// The glyph for [char]; 0 when the font has none.
-  int glyph(int char) => _glyphOf[char] ??= _lookUp(char);
-
-  int _lookUp(int char) {
-    try {
-      var g = _in4(char);
-      if (g == 0) g = _in12(char);
-      if (g == 0 && _symbol && char < 0x100) g = _in4(0xf000 + char);
-      return g < glyphs ? g : 0;
-    } on RangeError {
-      return 0;
-    }
-  }
-
-  int _in12(int char) {
-    if (_map12 < 0) return 0;
-    var from = 0, to = _d.getUint32(_map12 + 12) - 1;
-    while (from <= to) {
-      final m = (from + to) >> 1, o = _map12 + 16 + 12 * m;
-      if (char < _d.getUint32(o)) {
-        to = m - 1;
-      } else if (char > _d.getUint32(o + 4)) {
-        from = m + 1;
-      } else {
-        return _d.getUint32(o + 8) + char - _d.getUint32(o);
-      }
-    }
-    return 0;
-  }
-
-  int _in4(int char) {
-    if (_map4 < 0 || char > 0xffff) return 0;
-    final o = _map4, twice = _d.getUint16(o + 6), n = twice ~/ 2;
-    var from = 0, to = n - 1;
-    while (from < to) {
-      final m = (from + to) >> 1;
-      _d.getUint16(o + 14 + 2 * m) < char ? from = m + 1 : to = m;
-    }
-    final starts = o + 16 + twice;
-    final start = _d.getUint16(starts + 2 * from);
-    if (char < start || char > _d.getUint16(o + 14 + 2 * from)) return 0;
-    final delta = _d.getUint16(starts + twice + 2 * from);
-    final rangeAt = starts + 2 * twice + 2 * from;
-    final range = _d.getUint16(rangeAt);
-    if (range == 0) return (char + delta) & 0xffff;
-    final g = _d.getUint16(rangeAt + range + 2 * (char - start));
-    return g == 0 ? 0 : (g + delta) & 0xffff;
-  }
+  int glyph(int char) => letters.glyph(char);
 
   /// How wide glyph [g] is, as a part of the size.
   double width(int g) {
@@ -342,4 +276,118 @@ class Ttf {
     }
     return out;
   }
+}
+
+/// Which glyph a font has for each letter.
+class CharMap {
+  CharMap(this._d, int at, this.glyphs) {
+    final n = _d.getUint16(at + 2);
+    for (var i = 0; i < n; i++) {
+      final platform = _d.getUint16(at + 4 + 8 * i);
+      final encoding = _d.getUint16(at + 6 + 8 * i);
+      final o = at + _d.getUint32(at + 8 + 8 * i);
+      final format = _d.getUint16(o);
+      if (format == 12) _map12 = o;
+      if (format == 4 && (platform == 3 || platform == 0)) {
+        if (_map4 < 0 || platform == 3) _map4 = o;
+        if (platform == 3 && encoding == 0) _symbol = true;
+      }
+    }
+  }
+
+  /// Only this part of the font in [bytes], so the rest can be let go.
+  static CharMap? of(Uint8List bytes) {
+    try {
+      final d = ByteData.sublistView(bytes);
+      final tables = Ttf._tablesAt(d, 0);
+      final (at, size) = tables['cmap']!;
+      return CharMap(
+        ByteData.sublistView(bytes.sublist(at, at + size)),
+        0,
+        d.getUint16(tables['maxp']!.$1 + 4),
+      );
+    } on RangeError {
+      return null;
+    }
+  }
+
+  final ByteData _d;
+  final int glyphs;
+  int _map12 = -1, _map4 = -1;
+  bool _symbol = false;
+
+  final _glyphOf = <int, int>{};
+
+  /// The glyph for [char]; 0 when the font has none.
+  int glyph(int char) => _glyphOf[char] ??= _lookUp(char);
+
+  int _lookUp(int char) {
+    try {
+      var g = _in4(char);
+      if (g == 0) g = _in12(char);
+      if (g == 0 && _symbol && char < 0x100) g = _in4(0xf000 + char);
+      return g < glyphs ? g : 0;
+    } on RangeError {
+      return 0;
+    }
+  }
+
+  int _in12(int char) {
+    if (_map12 < 0) return 0;
+    var from = 0, to = _d.getUint32(_map12 + 12) - 1;
+    while (from <= to) {
+      final m = (from + to) >> 1, o = _map12 + 16 + 12 * m;
+      if (char < _d.getUint32(o)) {
+        to = m - 1;
+      } else if (char > _d.getUint32(o + 4)) {
+        from = m + 1;
+      } else {
+        return _d.getUint32(o + 8) + char - _d.getUint32(o);
+      }
+    }
+    return 0;
+  }
+
+  int _in4(int char) {
+    if (_map4 < 0 || char > 0xffff) return 0;
+    final o = _map4, twice = _d.getUint16(o + 6), n = twice ~/ 2;
+    var from = 0, to = n - 1;
+    while (from < to) {
+      final m = (from + to) >> 1;
+      _d.getUint16(o + 14 + 2 * m) < char ? from = m + 1 : to = m;
+    }
+    final starts = o + 16 + twice;
+    final start = _d.getUint16(starts + 2 * from);
+    if (char < start || char > _d.getUint16(o + 14 + 2 * from)) return 0;
+    final delta = _d.getUint16(starts + twice + 2 * from);
+    final rangeAt = starts + 2 * twice + 2 * from;
+    final range = _d.getUint16(rangeAt);
+    if (range == 0) return (char + delta) & 0xffff;
+    final g = _d.getUint16(rangeAt + range + 2 * (char - start));
+    return g == 0 ? 0 : (g + delta) & 0xffff;
+  }
+}
+
+/// A font of this computer, its file not read yet.
+class InstalledFont {
+  const InstalledFont({
+    required this.index,
+    required this.bold,
+    required this.italic,
+    required this.weight,
+    required this.read,
+    required this.letters,
+  });
+
+  /// Which one of its file.
+  final int index;
+  final bool bold;
+  final bool italic;
+  final int weight;
+
+  /// The whole file, or null when it can't be read.
+  final Uint8List? Function() read;
+
+  /// Only which letters it has.
+  final CharMap? Function() letters;
 }

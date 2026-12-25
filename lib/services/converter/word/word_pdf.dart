@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import '../convert_host.dart';
 import '../converter_problem.dart';
+import '../deflate.dart';
 import '../jpeg.dart';
 import '../pdf_objects.dart';
 import 'word_fonts.dart';
@@ -176,7 +177,7 @@ class WordPdf {
         case WordPictureOp():
           final name = _signs.putIfAbsent(
             o.picture,
-            () => ('W${_signs.length}', _image(o.picture.pixels, exact: true)),
+            () => ('W${_signs.length}', _wordPicture(o.picture)),
           );
           final tall = (o.picture.ascent + o.picture.descent) * o.size;
           b.write(
@@ -472,7 +473,24 @@ class WordPdf {
     }
   }
 
-  PdfRef _image(Pixels px, {bool exact = false}) {
+  PdfRef _wordPicture(WordPicture p) {
+    PdfRef add(Uint8List packed, String space, [PdfRef? mask]) => _out.add(
+      PdfStreamObject({
+        ..._about(p.across, p.down, space, mask),
+        'Filter': const PdfName('FlateDecode'),
+      }, packed),
+    );
+    final mask = add(p.alpha, 'DeviceGray');
+    if (p.colors case final c?) return add(c, 'DeviceRGB', mask);
+    final n = p.across * p.down;
+    final d = Uint8List(3 * n);
+    for (var i = 0; i < d.length; i++) {
+      d[i] = p.ink >> (16 - 8 * (i % 3)) & 255;
+    }
+    return add(deflate(d), 'DeviceRGB', mask);
+  }
+
+  PdfRef _image(Pixels px) {
     final n = px.width * px.height;
     PdfRef? mask;
     if (px.seeThrough) {
@@ -481,7 +499,10 @@ class WordPdf {
         a[i] = px.rgba[4 * i + 3];
       }
       mask = _out.add(
-        PdfStreamObject.packed(_about(px, 'DeviceGray', null), a),
+        PdfStreamObject.packed(
+          _about(px.width, px.height, 'DeviceGray', null),
+          a,
+        ),
       );
     }
     final gray = px.gray;
@@ -495,16 +516,21 @@ class WordPdf {
       }
     }
     final plain = PdfStreamObject.packed(
-      _about(px, gray ? 'DeviceGray' : 'DeviceRGB', mask),
+      _about(px.width, px.height, gray ? 'DeviceGray' : 'DeviceRGB', mask),
       d,
     );
     // Drawings stay exact; a photo saved as PNG would be needlessly big.
-    if (!exact && plain.raw.length > 150000) {
+    if (plain.raw.length > 150000) {
       final jpeg = encodeJpeg(px, quality: 90, gray: gray);
       if (jpeg.length * 3 < plain.raw.length) {
         return _out.add(
           PdfStreamObject({
-            ..._about(px, gray ? 'DeviceGray' : 'DeviceRGB', mask),
+            ..._about(
+              px.width,
+              px.height,
+              gray ? 'DeviceGray' : 'DeviceRGB',
+              mask,
+            ),
             'Filter': const PdfName('DCTDecode'),
           }, jpeg),
         );
@@ -513,15 +539,16 @@ class WordPdf {
     return _out.add(plain);
   }
 
-  static PdfDictMap _about(Pixels px, String space, PdfRef? mask) => {
-    'Type': const PdfName('XObject'),
-    'Subtype': const PdfName('Image'),
-    'Width': px.width,
-    'Height': px.height,
-    'BitsPerComponent': 8,
-    'ColorSpace': PdfName(space),
-    'SMask': ?mask,
-  };
+  static PdfDictMap _about(int width, int height, String space, PdfRef? mask) =>
+      {
+        'Type': const PdfName('XObject'),
+        'Subtype': const PdfName('Image'),
+        'Width': width,
+        'Height': height,
+        'BitsPerComponent': 8,
+        'ColorSpace': PdfName(space),
+        'SMask': ?mask,
+      };
 
   // ---- Fonts ----
 

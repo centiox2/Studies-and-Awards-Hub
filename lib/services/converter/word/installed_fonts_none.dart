@@ -1,6 +1,6 @@
-import 'dart:typed_data';
+import 'ttf.dart';
 
 /// None can be read here.
 class InstalledFonts {
-  List<(Uint8List bytes, int index)> find(String family) => const [];
+  List<InstalledFont> find(String family) => const [];
 }

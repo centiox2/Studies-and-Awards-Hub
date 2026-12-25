@@ -111,29 +111,37 @@ Future<LaidWord> layWord(ConvertHost host, Uint8List bytes) async {
 
   var layout = start();
   await loading(layout.collect);
-  final asked = layout.shaper.pictures;
-  if (asked.length > 4000) {
-    throw const ConverterProblem(
-      'This document is mostly in an alphabet that can’t be converted here.',
-    );
-  }
-  for (final key in asked.keys.toList()) {
-    host.progress(.12, 'Reading the letters');
-    final bar = key.indexOf('|'), next = key.indexOf('|', bar + 1);
-    final (px, w, up, down) = await host.words(
-      key.substring(next + 1),
-      bold: key.substring(0, bar).contains('b'),
-      italic: key.substring(0, bar).contains('i'),
-      color: int.parse(key.substring(bar + 1, next)),
-    );
-    asked[key] = WordPicture(px, w, up, down);
-  }
-  await loading(() {
-    if (layout.pages.isNotEmpty) {
-      layout = start()..shaper.pictures.addAll(asked);
+  var asked = layout.shaper.pictures;
+  for (var round = 0; ; round++) {
+    if (asked.length > 4000) {
+      throw const ConverterProblem(
+        'This document is mostly in an alphabet that can’t be converted here.',
+      );
     }
-    layout.run();
-  });
+    for (final MapEntry(:key, :value) in asked.entries.toList()) {
+      if (value != null) continue;
+      host.progress(.12, 'Reading the letters');
+      final bar = key.indexOf('|'), next = key.indexOf('|', bar + 1);
+      final ink = int.parse(key.substring(bar + 1, next));
+      final (px, w, up, down) = await host.words(
+        key.substring(next + 1),
+        bold: key.substring(0, bar).contains('b'),
+        italic: key.substring(0, bar).contains('i'),
+        color: ink,
+      );
+      asked[key] = WordPicture(px, ink, width: w, ascent: up, descent: down);
+    }
+    await loading(() {
+      if (layout.pages.isNotEmpty) {
+        layout = start()..shaper.pictures.addAll(asked);
+      }
+      layout.run();
+    });
+    // Page numbers and the like are only known now: with any that need
+    // drawing too, once more.
+    asked = layout.shaper.pictures;
+    if (round == 3 || !asked.containsValue(null)) break;
+  }
   return (
     doc: doc,
     pages: layout.pages,

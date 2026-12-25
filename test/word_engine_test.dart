@@ -9,12 +9,16 @@ import 'dart:typed_data';
 import 'package:client_tracker/services/converter/convert_runner.dart';
 import 'package:client_tracker/services/converter/converter_jobs.dart';
 import 'package:client_tracker/services/converter/converter_problem.dart';
+import 'package:client_tracker/services/converter/jpeg.dart';
 import 'package:client_tracker/services/converter/pdf_objects.dart';
 import 'package:client_tracker/services/converter/pdf_reader.dart';
 import 'package:client_tracker/services/converter/pictures.dart';
+import 'package:client_tracker/services/converter/word/word_fonts.dart';
 import 'package:client_tracker/services/converter/word/word_job.dart';
+import 'package:client_tracker/services/converter/word/word_model.dart';
 import 'package:client_tracker/services/converter/word/word_ops.dart';
 import 'package:client_tracker/services/converter/word/word_reader.dart';
+import 'package:client_tracker/services/converter/word/word_text.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'converter_fakes.dart';
@@ -456,6 +460,353 @@ void main() {
       final pdf = PdfReader(made.bytes);
       final links = pdf.resolve(pdf.pages.single.dict['Annots'])! as List;
       expect(links, hasLength(1));
+    });
+  });
+
+  group('found in a review', () {
+    double y(WordPage page, String text) =>
+        lines(page).firstWhere((l) => l.text.contains(text)).y;
+
+    test('a picture or Tab too wide beside a number still ends', () async {
+      final laid = await lay(
+        docx(
+          p(
+                picture('pic', 440, 40),
+                '<w:pStyle w:val="ListParagraph"/><w:numPr><w:ilvl '
+                'w:val="0"/><w:numId w:val="2"/></w:numPr>',
+              ) +
+              table(
+                [500, 8000],
+                [
+                  row([
+                    c([
+                      p(
+                        [tab, r('x')],
+                        '<w:numPr><w:ilvl w:val="0"/><w:numId w:val="2"/></w:numPr>',
+                      ),
+                    ], 500),
+                    c('Beside', 8000),
+                  ]),
+                ],
+              ) +
+              p('After'),
+          links: {'pic': ('image', 'media/a.png')},
+          parts: {'media/a.png': encodePng(photo(44, 4))},
+        ),
+      );
+      expect(laid.pages, hasLength(1));
+      final page = laid.pages.single;
+      expect(page.all.whereType<PictureOp>(), hasLength(1));
+      expect(textOf(page), stringContainsInOrder(['1.', '2.', 'After']));
+    });
+
+    test('notes stay under the text of a section further down', () async {
+      final notes = footnotes({1: 'The first note.', 2: 'The second note.'});
+      for (final (columns, down) in [(1, 0), (1, 160), (1, 320), (2, 160)]) {
+        final pages = (await lay(
+          docx(
+            p([
+                  r('Above'),
+                  noteMark(1),
+                ], '<w:spacing w:before="$down"/><w:sectPr>$a4</w:sectPr>') +
+                [for (var i = 0; i < 90; i++) p('Below $i')].join() +
+                p([r('Last'), noteMark(2)]),
+            section:
+                '<w:type w:val="continuous"/>$a4<w:cols w:num="$columns" '
+                'w:space="720"/>',
+            links: notes.links,
+            parts: notes.parts,
+          ),
+        )).pages;
+        final first = y(pages.first, 'The first note');
+        expect(first, greaterThan(740));
+        final text = pages.first.all
+            .whereType<TextOp>()
+            .where((o) => o.text.startsWith('Below'))
+            .map((o) => o.y)
+            .reduce(math.max);
+        expect(
+          text,
+          inInclusiveRange(600, first - 8),
+          reason: '$columns $down',
+        );
+        final all = pages.map(textOf).join('\n');
+        for (final t in ['first', 'second']) {
+          expect('The $t note'.allMatches(all), hasLength(1));
+        }
+        expect(y(pages.last, 'The second note'), greaterThan(740));
+      }
+    });
+
+    test('an old form’s list shows what was chosen', () async {
+      String list(String chosen) =>
+          '<w:r><w:fldChar w:fldCharType="begin"><w:ffData><w:ddList>$chosen'
+          '<w:listEntry w:val="Spring"/><w:listEntry w:val="Autumn"/>'
+          '</w:ddList></w:ffData></w:fldChar></w:r><w:r><w:instrText> '
+          'FORMDROPDOWN </w:instrText></w:r><w:r><w:fldChar '
+          'w:fldCharType="separate"/></w:r><w:r><w:fldChar '
+          'w:fldCharType="end"/></w:r>';
+      final page = (await lay(
+        docx(
+          p([r('A: '), list('<w:result w:val="1"/><w:default w:val="0"/>')]) +
+              p([r('B: '), list('<w:default w:val="1"/>')]) +
+              p([r('C: '), list('')]) +
+              p([r('D: '), list('<w:result w:val="9"/>'), r('none')]),
+        ),
+      )).pages.single;
+      expect(textOf(page), 'A: Autumn\nB: Autumn\nC: Spring\nD: none');
+    });
+
+    test('a paragraph whose end is deleted runs on, with no number', () async {
+      const number =
+          '<w:numPr><w:ilvl w:val="0"/><w:numId w:val="2"/></w:numPr>';
+      const gone = '$number<w:rPr><w:del w:id="1" w:author="Jem"/></w:rPr>';
+      final laid = await lay(
+        docx(
+          p('One', number) +
+              p(
+                '<w:del w:id="2" w:author="Jem"><w:r><w:delText>Away'
+                '</w:delText></w:r></w:del>',
+                gone,
+              ) +
+              p('Two, ', gone) +
+              '<w:ins w:id="3" w:author="Jem">${p('still two', number)}</w:ins>' +
+              p('Three', number) +
+              p('At the end', gone),
+        ),
+      );
+      expect(
+        textOf(laid.pages.single),
+        '1. One\n2. Two, still two\n3. Three\nAt the end',
+      );
+      expect(laid.doc.warnings, {WordWarning.changes});
+    });
+
+    test('a word squeezed in keeps its last letter', () async {
+      const text =
+          'I am particularly interested in how low-cost sensors might improve '
+          'flood warnings where there is no gauge at all, and in what a town '
+          'can do with them.';
+      // Many widths, so that some lines are squeezed.
+      for (var right = 0; right < 1500; right += 150) {
+        final page = (await lay(
+          docx(p(text, '<w:ind w:right="$right"/><w:jc w:val="both"/>')),
+        )).pages.single;
+        expect(
+          lines(page).map((l) => l.text).join(' ').replaceAll('- ', '-'),
+          text,
+          reason: '$right',
+        );
+      }
+      // Its width added up another way may differ by a hair.
+      final fonts = WordFonts();
+      final style = RunStyle(const {'font': 'Liberation Sans', 'size': 11.0});
+      while (true) {
+        try {
+          final word = Shaper(fonts).words('flood', style).single;
+          expect(Shaper(fonts).cut(word, word.width - 1e-9), isNull);
+          expect(Shaper(fonts).cut(word, word.width - 1), isNotNull);
+          break;
+        } on FontWanted catch (e) {
+          fonts.loaded[e.name] = await TestHost().font(e.name);
+        }
+      }
+    });
+
+    test('an old group shows all its parts, in place', () async {
+      String box(String at, String text) =>
+          '<v:shape style="position:absolute;$at"><v:textbox><w:txbxContent>'
+          '${p(text)}</w:txbxContent></v:textbox></v:shape>';
+      final laid = await lay(
+        docx(
+          p(
+            '<w:r><w:pict><v:group style="width:300pt;height:200pt" '
+            'coordorigin="1000,2000" coordsize="6000,4000">'
+            '${box('left:1000;top:2000;width:2400;height:1000', 'Left box')}'
+            '<v:group style="left:4000;top:4000;width:3000;height:2000" '
+            'coordsize="100,100">'
+            '${box('left:0;top:0;width:100;height:50', 'Inner box')}</v:group>'
+            '<v:line from="1000,6000" to="4000,4000"/></v:group></w:pict></w:r>',
+          ),
+        ),
+      );
+      final page = laid.pages.single;
+      final all = page.all.whereType<TextOp>().toList();
+      final a = all.firstWhere((o) => o.text.startsWith('Left'));
+      final b = all.firstWhere((o) => o.text.startsWith('Inner'));
+      // 3,000 and 2,000 units of 1/20 point apart.
+      expect(b.x - a.x, closeTo(150, .1));
+      expect(b.y - a.y, closeTo(100, .1));
+      expect(laid.doc.warnings, {WordWarning.shapes});
+    });
+
+    test('a tall row low on a page after a new section moves on', () async {
+      final tall = [for (var i = 0; i < 20; i++) p('Row line $i')];
+      final pages = (await lay(
+        docx(
+          [
+                for (var i = 0; i < 24; i++) p('Above $i'),
+                p('End of it', '<w:sectPr>$a4</w:sectPr>'),
+              ].join() +
+              table(
+                [9000],
+                [
+                  row([c(tall, 9000)], more: '<w:cantSplit/>'),
+                ],
+              ),
+          section: '<w:type w:val="continuous"/>$a4',
+        ),
+      )).pages;
+      expect(pages, hasLength(2));
+      expect(textOf(pages[0]), isNot(contains('Row line')));
+      expect(y(pages[1], 'Row line 0'), lessThan(100));
+      expect(y(pages[1], 'Row line 19'), lessThan(842 - 72));
+    });
+
+    test('text round a picture as tall as the page goes to the next', () async {
+      final pages = (await lay(
+        docx(
+          p([floatingPicture('pic', 451, 760, x: 0, y: 0), r('The words')]),
+          links: {'pic': ('image', 'media/a.png')},
+          parts: {'media/a.png': encodePng(photo(45, 76))},
+        ),
+      )).pages;
+      expect(pages, hasLength(2));
+      for (final page in pages) {
+        for (final o in page.all.whereType<TextOp>()) {
+          expect(o.y, lessThan(842 - 72));
+        }
+      }
+      expect(textOf(pages[1]), 'The words');
+      expect(pages[0].all.whereType<PictureOp>(), hasLength(1));
+    });
+
+    test('notes in a table with text round it are shown', () async {
+      final notes = footnotes({1: 'From the table.'});
+      final page = (await lay(
+        docx(
+          table(
+                [3000],
+                [
+                  row([
+                    c([
+                      p([r('Cell'), noteMark(1)]),
+                    ], 3000),
+                  ]),
+                ],
+                more:
+                    '<w:tblpPr w:leftFromText="180" w:rightFromText="180" '
+                    'w:vertAnchor="text" w:horzAnchor="margin" w:tblpX="1" '
+                    'w:tblpY="1"/>',
+              ) +
+              p('Beside it'),
+          links: notes.links,
+          parts: notes.parts,
+        ),
+      )).pages.single;
+      expect(y(page, 'From the table.'), greaterThan(740));
+    });
+
+    test('lines read from the right keep their Tabs’ order', () async {
+      final page = (await lay(
+        docx(
+          p(
+            [r('one'), tab, r('שלום עולם'), tab, r('three')],
+            '<w:bidi/><w:tabs><w:tab w:val="left" w:pos="2000"/>'
+            '<w:tab w:val="left" w:pos="5000"/></w:tabs>',
+          ),
+        ),
+      )).pages.single;
+      final all = page.all.toList();
+      final one = all.whereType<TextOp>().firstWhere((o) => o.text == 'one');
+      final three = all.whereType<TextOp>().firstWhere(
+        (o) => o.text == 'three',
+      );
+      final words = all.whereType<WordPictureOp>().toList();
+      double at(String t) => words.firstWhere((o) => o.text == t).x;
+      expect(one.x, greaterThan(at('שלום')));
+      expect(at('שלום'), greaterThan(at('עולם')));
+      expect(at('עולם'), greaterThan(three.x + three.width - .1));
+      // The first starts at the right margin.
+      expect(one.x + one.width, closeTo(523.3, .5));
+    });
+
+    test('a list’s Hindi label with a space is drawn', () async {
+      const number =
+          '<w:numPr><w:ilvl w:val="0"/><w:numId w:val="9"/></w:numPr>';
+      const label = 'भाग - %1';
+      final laid = await lay(
+        docx(
+          p('Text', number),
+          parts: {
+            'numbering.xml':
+                '<w:numbering xmlns:w="http://schemas.openxmlformats.org/'
+                'wordprocessingml/2006/main"><w:abstractNum '
+                'w:abstractNumId="0"><w:lvl w:ilvl="0"><w:start w:val="1"/>'
+                '<w:numFmt w:val="decimal"/><w:lvlText w:val="$label"/>'
+                '</w:lvl></w:abstractNum><w:num w:numId="9"><w:abstractNumId '
+                'w:val="0"/></w:num></w:numbering>',
+          },
+        ),
+      );
+      final op = laid.pages.single.all.whereType<WordPictureOp>().single;
+      expect(op.text, 'भाग - 1');
+      // Not the dot that stands in for it.
+      expect(op.picture.down, greaterThan(1));
+      expect(op.picture.width, greaterThan(1));
+    });
+
+    test('drawn words are kept small, in their colour', () {
+      final d = Uint8List(200 * 100 * 4);
+      for (var i = 0; i < d.length; i += 4) {
+        d
+          ..[i] = 0x1f
+          ..[i + 1] = 0x38
+          ..[i + 2] = 0x64
+          ..[i + 3] = i % 800 < 400 ? 255 : 0;
+      }
+      WordPicture kept() => WordPicture(
+        Pixels(200, 100, d),
+        0x1f3864,
+        width: 2,
+        ascent: .9,
+        descent: .3,
+      );
+      final one = kept();
+      expect(one.colors, isNull);
+      expect(one.ink, 0x1f3864);
+      expect(one.alpha.length, lessThan(2000));
+      expect((one.across, one.down), (200, 100));
+      // An emoji has colours of its own.
+      d[0] = 0xff;
+      expect(kept().colors, isNotNull);
+    });
+
+    test('a letter no font has doesn’t keep the fonts looked in', () async {
+      final fonts = WordFonts();
+      final asked = <String>[];
+      Future<Face?> having(int char) async {
+        while (true) {
+          try {
+            return fonts.having(char, bold: true);
+          } on FontWanted catch (e) {
+            asked.add(e.name);
+            fonts.loaded[e.name] = await TestHost().font(e.name);
+          }
+        }
+      }
+
+      expect(await having(0x10fffd), isNull);
+      expect(asked, [
+        'LiberationSans-Regular',
+        'LiberationSerif-Regular',
+        'Carlito-Regular',
+      ]);
+      expect(fonts.loaded, isEmpty);
+      // One that has the letter comes in the style asked for.
+      asked.clear();
+      expect((await having(0x416))!.ttf.bold, isTrue);
+      expect(asked, ['LiberationSans-Bold']);
     });
   });
 

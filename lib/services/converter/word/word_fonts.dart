@@ -29,7 +29,7 @@ class WordFonts {
   final loaded = <String, Uint8List>{};
   final _installed = InstalledFonts();
   final _faces = <String, Face?>{};
-  final _read = <String, List<Ttf>>{};
+  final _read = <InstalledFont, Ttf?>{};
 
   /// Fonts that aren't here and whose stand-in has other widths.
   final missing = <String>{};
@@ -78,25 +78,30 @@ class WordFonts {
         () => _find(family, bold, italic),
       );
 
+  /// Only the file of the style that fits best is read.
   Face? _find(String family, bool bold, bool italic) {
-    final all = _read.putIfAbsent(
-      family.toLowerCase(),
-      () => [
-        for (final (bytes, index) in _installed.find(family))
-          ?Ttf.read(bytes, index: index),
-      ],
-    );
-    if (all.isEmpty) return null;
-    int off(Ttf t) =>
+    int off(InstalledFont t) =>
         (t.bold == bold ? 0 : 2) +
         (t.italic == italic ? 0 : 1) +
         (!bold && t.weight != 400 ? 1 : 0);
-    final best = all.reduce((a, b) => off(b) < off(a) ? b : a);
-    return Face(
-      best,
-      fakeBold: bold && !best.bold,
-      fakeItalic: italic && !best.italic,
-    );
+    final all = [..._installed.find(family)];
+    while (all.isNotEmpty) {
+      final best = all.reduce((a, b) => off(b) < off(a) ? b : a);
+      final ttf = _read.putIfAbsent(best, () {
+        final bytes = best.read();
+        return bytes == null ? null : Ttf.read(bytes, index: best.index);
+      });
+      if (ttf != null) {
+        return Face(
+          ttf,
+          fakeBold: bold && !ttf.bold,
+          fakeItalic: italic && !ttf.italic,
+        );
+      }
+      // Damaged, or its maker doesn't allow it in documents.
+      all.remove(best);
+    }
+    return null;
   }
 
   Face _standIn(String family, bool bold, bool italic) {
@@ -126,23 +131,45 @@ class WordFonts {
     );
   }
 
-  /// A font that has [char], when [first] doesn't: the look nearest to it
-  /// first, then those with many alphabets.
-  Face? having(int char, Face first, {bool bold = false, bool italic = false}) {
-    for (final f in ['LiberationSans', 'LiberationSerif', 'Carlito']) {
+  /// A font that has [char], when the text's own doesn't: the app's first,
+  /// then those with many alphabets.
+  Face? having(int char, {bool bold = false, bool italic = false}) {
+    for (final f in const ['LiberationSans', 'LiberationSerif', 'Carlito']) {
+      if ((_ownLetters(f)?.glyph(char) ?? 0) == 0) continue;
       final face = own(f, bold: bold, italic: italic);
-      if (face.ttf.glyph(char) != 0) return face;
+      return face.ttf.glyph(char) != 0 ? face : own(f);
     }
     for (final f in const [
       'Segoe UI', 'Segoe UI Symbol', 'Cambria Math', 'Microsoft YaHei', //
       'SimSun', 'Malgun Gothic', 'Yu Gothic', 'MS Gothic',
       'Microsoft JhengHei',
     ]) {
-      final face = installed(f, bold: bold, italic: italic);
-      if (face != null && face.ttf.glyph(char) != 0) return face;
+      final letters = _letters.putIfAbsent(f, () {
+        final all = _installed.find(f);
+        final plain = all.where((t) => !t.bold && !t.italic && t.weight == 400);
+        return (plain.firstOrNull ?? all.firstOrNull)?.letters();
+      });
+      if ((letters?.glyph(char) ?? 0) == 0) continue;
+      for (final face in [
+        installed(f, bold: bold, italic: italic),
+        installed(f),
+      ]) {
+        if (face != null && face.ttf.glyph(char) != 0) return face;
+      }
     }
     return null;
   }
+
+  /// Which letters fonts have, kept without the fonts themselves: only one
+  /// that has the letter looked for is read whole.
+  final _letters = <String, CharMap?>{};
+
+  CharMap? _ownLetters(String file) => _letters.putIfAbsent(file, () {
+    final name = '$file-Regular';
+    final open = _faces['own|$name'];
+    if (open != null) return open.ttf.letters;
+    return CharMap.of(loaded.remove(name) ?? (throw FontWanted(name)));
+  });
 
   Iterable<Face> get used =>
       {..._faces.values.whereType<Face>()}.where((f) => f.used.isNotEmpty);

@@ -83,7 +83,13 @@ class Shaper {
   final pictures = <String, WordPicture?>{};
 
   /// Stands in until the device has drawn it.
-  static final _asked = WordPicture(Pixels(1, 1, Uint8List(4)), 1, .9, .3);
+  static final _asked = WordPicture(
+    Pixels(1, 1, Uint8List(4)),
+    0,
+    width: 1,
+    ascent: .9,
+    descent: .3,
+  );
 
   static const _symbols = ['symbol', 'wingdings', 'webdings'];
 
@@ -194,7 +200,7 @@ class Shaper {
       if (g == 0) {
         face = _signs.contains(s)
             ? null
-            : fonts.having(c, main, bold: style.bold, italic: style.italic);
+            : fonts.having(c, bold: style.bold, italic: style.italic);
         g = face?.ttf.glyph(c) ?? 0;
       }
       if (face == null) {

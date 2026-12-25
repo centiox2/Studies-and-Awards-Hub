@@ -619,7 +619,7 @@ The connection to Supabase and the sync engine.
 | [installed_fonts.dart](../lib/services/converter/word/installed_fonts.dart) | The computer's own fonts, so a document looks as it does in Word there. |  |
 | [installed_fonts_io.dart](../lib/services/converter/word/installed_fonts_io.dart) | Windows' fonts, found by family name. Only each file's first pages are read until one is wanted. | InstalledFonts |
 | [installed_fonts_none.dart](../lib/services/converter/word/installed_fonts_none.dart) | None can be read here. | InstalledFonts |
-| [ttf.dart](../lib/services/converter/word/ttf.dart) | A TrueType font: how wide its letters are, and a small copy with only the letters used, for a PDF. | Ttf |
+| [ttf.dart](../lib/services/converter/word/ttf.dart) | A TrueType font: how wide its letters are, and a small copy with only the letters used, for a PDF. | Ttf, CharMap, InstalledFont |
 | [word_fonts.dart](../lib/services/converter/word/word_fonts.dart) | Finds a font for each name a document uses. | FontWanted, Face, WordFonts |
 | [word_job.dart](../lib/services/converter/word/word_job.dart) | Word files (.docx) made into PDFs, each on its own. | WordJob, LaidWord, layWord() |
 | [word_layout.dart](../lib/services/converter/word/word_layout.dart) | Where text can't go: a picture it flows round. | WordLayout |
