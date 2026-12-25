@@ -4,7 +4,7 @@ import 'installed_fonts.dart';
 import 'ttf.dart';
 
 /// The fonts that come with the app, by file name.
-const officeFonts = [
+final officeFonts = [
   for (final f in [
     'Carlito', 'Caladea', 'LiberationSans', 'LiberationSerif', //
     'LiberationMono',
