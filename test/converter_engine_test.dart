@@ -117,7 +117,7 @@ void main() {
   group('reading PDFs', () {
     test('objects are read and written back the same', () {
       const text =
-          '<</A 1/B -2.5/C(a \\(b\\) \\101)/D<48 69>/E[1 0 R true null/X#20y]>>',;
+          '<</A 1/B -2.5/C(a \\(b\\) \\101)/D<48 69>/E[1 0 R true null/X#20y]>>';
       final o = PdfLexer(Uint8List.fromList(text.codeUnits)).object()! as Map;
       expect(o['A'], 1);
       expect(o['B'], -2.5);
@@ -126,7 +126,7 @@ void main() {
       expect(o['E'], [const PdfRef(1), true, null, const PdfName('X y')]);
       expect(
         pdfDebug(o),
-        '<</A 1/B -2.5/C (a \\(b\\) A)/D (Hi)/E [1 0 R true null /X#20y]>>'
+        '<</A 1/B -2.5/C (a \\(b\\) A)/D (Hi)/E [1 0 R true null /X#20y]>>',
       );
     });
 
