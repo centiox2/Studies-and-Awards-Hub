@@ -4,7 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../services/app_links.dart';
 import '../../services/grid_tables.dart';
 import '../../state/app_state.dart';
-import '../../state/mobile_navigation.dart';
 import 'grid_record.dart';
 
 /// Opens a sahub://table/… link: the Tables page on that table, and the

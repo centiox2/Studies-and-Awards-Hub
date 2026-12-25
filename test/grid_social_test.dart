@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' show PointerDeviceKind;
 
 import 'package:client_tracker/database/database.dart';
 import 'package:client_tracker/design/app_theme.dart';

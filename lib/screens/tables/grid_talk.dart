@@ -427,10 +427,11 @@ class _GridTalkPanelState extends ConsumerState<GridTalkPanel> {
       _ => gridNewRecord(),
     };
     _tried = (body, key);
-    if (await _change(
+    final sent = await _change(
       () => _marks.comment(widget.rec, body, key: key),
       kept: ' What you wrote is still here.',
-    )) {
+    );
+    if (sent) {
       // Closed meanwhile: what was kept of it goes all the same.
       if (mounted) _box.clear();
       _tried = null;
