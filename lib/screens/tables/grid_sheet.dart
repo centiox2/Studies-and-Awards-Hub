@@ -16,6 +16,7 @@ import 'grid_cells.dart';
 import 'grid_change.dart';
 import 'grid_contact.dart';
 import 'grid_editing.dart';
+import 'grid_talk.dart';
 
 /// Lets the page around a sheet reach into it.
 class GridSheetLink {
@@ -70,6 +71,7 @@ class GridSheet extends StatefulWidget {
     this.inAirtable = false,
     this.terms = const [],
     this.link,
+    this.table,
     this.onFit,
     this.onOpenLinked,
   });
@@ -125,6 +127,9 @@ class GridSheet extends StatefulWidget {
   final List<String> terms;
 
   final GridSheetLink? link;
+
+  /// The table, for its marks (new changes, comments) and links to records.
+  final int? table;
 
   /// Makes a column as wide as what it holds.
   final ValueChanged<GridField>? onFit;
@@ -798,6 +803,11 @@ class _GridSheetState extends State<GridSheet> {
         if (editing == null && f != null && r[f] != null)
           item('grid-do-copy', Icons.copy_outlined, 'Copy', () {
             Clipboard.setData(ClipboardData(text: widget.words.text(f, r[f])));
+          }),
+        if (widget.table case final table?)
+          item('grid-do-link', Icons.link_rounded, 'Copy link', () {
+            copyGridLink(table, r.rec);
+            gridSay(context, gridLinkCopied);
           }),
         if (editing != null) ...[
           item(
@@ -2085,8 +2095,11 @@ class _GridSheetState extends State<GridSheet> {
                               onTap: () => _tick(r),
                               onSecondaryTapUp: (d) =>
                                   _menu(r, null, d.globalPosition),
-                              child: Padding(
+                              child: GridRowDot(
+                                table: widget.table,
+                                rec: r.rec,
                                 padding: room,
+                                alignment: up,
                                 child: Align(
                                   alignment: up,
                                   // Under the pointer: a box to tick.
@@ -2136,18 +2149,25 @@ class _GridSheetState extends State<GridSheet> {
                                   padding: room,
                                   child: Align(
                                     alignment: up,
-                                    child: here || touch
-                                        ? Icon(
-                                            Icons.open_in_full,
-                                            size: 14,
-                                            color: here
-                                                ? _picked
-                                                : c.textMuted.withValues(
-                                                    alpha: .7,
-                                                  ),
-                                            semanticLabel: 'Open the record',
-                                          )
-                                        : null,
+                                    child: GridRowCount(
+                                      // Pointed at: how to open it instead.
+                                      table: over && !touch
+                                          ? null
+                                          : widget.table,
+                                      rec: r.rec,
+                                      child: here || touch
+                                          ? Icon(
+                                              Icons.open_in_full,
+                                              size: 14,
+                                              color: here
+                                                  ? _picked
+                                                  : c.textMuted.withValues(
+                                                      alpha: .7,
+                                                    ),
+                                              semanticLabel: 'Open the record',
+                                            )
+                                          : null,
+                                    ),
                                   ),
                                 ),
                               ),

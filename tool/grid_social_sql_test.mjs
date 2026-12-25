@@ -125,7 +125,7 @@ assert.deepEqual([out.comments[0].who, out.comments[0].mine, out.comments[0].may
 assert.equal(out.following, true);
 // Only those who see the table can be mentioned; not oneself, nor who left.
 assert.deepEqual(out.people.map((p) => p.username), ["ada", "ellis", "tori.w"]);
-assert.deepEqual(await told(), [{ u: 2, kind: "grid_comment", by: 3, link: to(t, A),
+assert.deepEqual(await told(), [{ u: 2, kind: "grid_comment", by: 3, link: to(t, A) + "/comments",
   title: "Devon Moss mentioned you on Wren Hale (Applications)", body: "Called the school, @ELLIS please check." }]);
 // Sent twice: there once, and nobody is told again.
 out = await call("grid_comment_add", "t3", t, A, "Called the school, @ELLIS please check.", "k1");
@@ -303,10 +303,10 @@ await db.exec("update private.app_users set notify_off = '{}' where id = 3");
 if (whole) {
   await call("grid_comment_add", "t1", t, A, "Look @devon", "k7");
   const list = await call("report_notifications", "t3");
-  assert.deepEqual([list[0].kind, list[0].link, list[0].pops_up], ["grid_comment", to(t, A), true]);
+  assert.deepEqual([list[0].kind, list[0].link, list[0].pops_up], ["grid_comment", to(t, A) + "/comments", true]);
   await access({ user: 2, level: 2 });
   assert.deepEqual(await call("report_notifications", "t3"), []);
-  assert.deepEqual((await call("push_claim", "job")).map((c) => [c.kind, c.link]), [["grid_comment", to(t, A)]]);
+  assert.deepEqual((await call("push_claim", "job")).map((c) => [c.kind, c.link]), [["grid_comment", to(t, A) + "/comments"]]);
   await access({ user: 2, level: 2 }, { user: 3, level: 1 });
   await told();
 }

@@ -24,6 +24,23 @@ const note = (kind: string, extra: Record<string, unknown> = {}) => ({
   ...extra,
 });
 
+Deno.test("a comment on a record, and a record that is followed", () => {
+  assertEquals(
+    wording(note("grid_comment", { body: "Who has the letter?", task: null })),
+    { title: "Grace commented on a record", body: "Who has the letter?" },
+  );
+  assertEquals(
+    wording(note("grid_follow", {
+      body: "Grace changed Status and Notes.",
+      task: null,
+    })),
+    {
+      title: "A record you follow was changed",
+      body: "Grace changed Status and Notes.",
+    },
+  );
+});
+
 Deno.test("a long text is never cut in the middle of an emoji", () => {
   const [m] = messages([note("digest", { body: "a".repeat(299) + "\u{1F600}!" })]);
   const sent = JSON.stringify(m.payload);

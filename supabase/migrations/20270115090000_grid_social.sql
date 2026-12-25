@@ -504,7 +504,7 @@ begin
     perform private.notify_open(p.user_id, 'grid_comment', c.user_id,
       c.who || case when p.named then ' mentioned you on ' else ' commented on ' end
         || private.grid_rec_name(c.table_id, c.rec, p.level) || ' (' || v_table || ')',
-      c.body, private.grid_link(c.table_id, c.rec),
+      c.body, private.grid_link(c.table_id, c.rec) || '/comments',
       'grid_comment:' || c.id || ':' || p.user_id);
   end loop;
 end $$;
@@ -580,7 +580,7 @@ begin
     end if;
     -- What was taken out of it isn't left under the bell either.
     update public.report_notifications set body = left(v_body, 300)
-     where kind = 'grid_comment' and link = private.grid_link(c.table_id, c.rec)
+     where kind = 'grid_comment' and link = private.grid_link(c.table_id, c.rec) || '/comments'
        and dedupe like 'grid_comment:' || c.id || ':%';
     perform private.grid_comment_tell(c, false);
   end if;
@@ -607,7 +607,7 @@ begin
   perform private.grid_bump(c.table_id);
   delete from private.grid_comments where id = c.id;
   delete from public.report_notifications
-   where kind = 'grid_comment' and link = private.grid_link(c.table_id, c.rec)
+   where kind = 'grid_comment' and link = private.grid_link(c.table_id, c.rec) || '/comments'
      and dedupe like 'grid_comment:' || c.id || ':%';
   return private.grid_comments_json(me, v_level, c.table_id, c.rec);
 end $$;

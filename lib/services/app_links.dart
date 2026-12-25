@@ -24,6 +24,10 @@ enum LinkKind {
   /// A staff member's record: sahub://staff/4
   staff,
 
+  /// A table, a record in it, or that record's comments:
+  /// sahub://table/3/rec…/comments
+  table,
+
   /// Straight to the new task box: sahub://new/task
   newTask,
 
@@ -45,6 +49,8 @@ class AppLink {
 
   AppLink.page(AppTab tab) : this(LinkKind.page, tab.name);
   AppLink.task(int id) : this(LinkKind.task, '$id');
+  AppLink.record(int table, String rec, {bool comments = false})
+    : this(LinkKind.table, '$table/$rec${comments ? '/comments' : ''}');
 
   /// The page, for a page link (null for an unknown one).
   AppTab? get tab => kind == LinkKind.page
@@ -54,6 +60,7 @@ class AppLink {
   String get url => switch (kind) {
     LinkKind.newTask => '$scheme://new/task',
     LinkKind.newTodo => '$scheme://new/todo',
+    LinkKind.table => '$scheme://table/$id',
     _ => '$scheme://${kind.name}/${Uri.encodeComponent(id)}',
   };
 
@@ -93,6 +100,12 @@ class AppLink {
       case 'student':
         return RegExp(r'^rec[A-Za-z0-9]{3,30}$').hasMatch(id)
             ? AppLink(LinkKind.student, id)
+            : null;
+      case 'table':
+        final path = rest.join('/');
+        return RegExp(r'^[1-9]\d{0,14}(/rec[A-Za-z0-9]{14}(/comments)?)?$')
+                .hasMatch(path)
+            ? AppLink(LinkKind.table, path)
             : null;
       case 'client':
         return id.trim().isEmpty ? null : AppLink(LinkKind.client, id);
@@ -302,5 +315,6 @@ AppTab linkTab(AppLink link) => switch (link.kind) {
   LinkKind.student => AppTab.students,
   LinkKind.client => AppTab.applications,
   LinkKind.staff => AppTab.staff,
+  LinkKind.table => AppTab.tables,
   LinkKind.newTodo => AppTab.todo,
 };

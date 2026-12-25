@@ -10,6 +10,7 @@ import 'applications/applications_screen.dart' show showApplicationDetails;
 import 'daily_reports/report_editor.dart' show reportSnack;
 import 'daily_reports/task_detail.dart' show showReportDetails;
 import 'reports/reports_screen.dart' show showStaffProfile;
+import 'tables/open_table_link.dart';
 import 'todo/quick_todo.dart' show showQuickTodo;
 
 /// A whole S&A Hub link typed or pasted into a search box (a task's,
@@ -46,7 +47,9 @@ Future<bool> openAppLink(
   final ownRecord =
       link.kind == LinkKind.staff &&
       ref.read(linkedStaffProvider)?.id.toString() == link.id;
-  if (!allowed.contains(tab) && !ownRecord) {
+  // Whether a table is theirs is asked again online (openTableLink).
+  final table = link.kind == LinkKind.table;
+  if (!allowed.contains(tab) && !ownRecord && !table) {
     say('That link is for ${tab.label}, which you can’t open.');
     return false;
   }
@@ -55,6 +58,8 @@ Future<bool> openAppLink(
     case LinkKind.page:
       actions.selectTab(tab);
       return true;
+    case LinkKind.table:
+      return openTableLink(context, ref, link, say);
     case LinkKind.newTask:
       actions.selectTab(AppTab.dailyReports);
       ref.read(reportFocusProvider.notifier).request(ReportFocus.quickLine);
