@@ -230,7 +230,8 @@ Future<List<String>> _sweepPage(
         adminSessionProvider.overrideWith(SignedInSession.new),
         navTabProvider.overrideWith(() => InitialTab(tab)),
         accountsEnabledProvider.overrideWithValue(
-          tab == AppTab.dailyReports ||
+          tab == AppTab.start ||
+              tab == AppTab.dailyReports ||
               tab == AppTab.students ||
               tab == AppTab.aiSummary,
         ),

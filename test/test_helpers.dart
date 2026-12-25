@@ -1,6 +1,9 @@
+import 'package:client_tracker/app.dart';
 import 'package:client_tracker/database/app_database_io.dart';
 import 'package:client_tracker/database/database.dart';
 import 'package:client_tracker/state/app_state.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
 
 /// Starts the app already signed in as admin, skipping the sign-in step in
 /// widget tests that are about the workspace.
@@ -25,4 +28,12 @@ AppDatabase openWorkspaceTestDatabase() {
     "INSERT INTO sync_state (k, v) VALUES ('sidebar_collapsed', '0');",
   );
   return db;
+}
+
+/// The app opens on Home: goes on to the Overview, for tests about it.
+Future<void> openOverview(WidgetTester tester) async {
+  ProviderScope.containerOf(tester.element(find.byType(HomeShell)))
+      .read(navTabProvider.notifier)
+      .set(AppTab.home);
+  await tester.pumpAndSettle();
 }

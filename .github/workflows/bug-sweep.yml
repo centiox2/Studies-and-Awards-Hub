@@ -35,7 +35,7 @@ jobs:
       fail-fast: false
       matrix:
         mode: [phone-full, desktop-full, phone-empty, desktop-empty]
-        part: [a, b, c]
+        part: [a, b, c, d]
         include:
           - part: a
             tabs: home,dailyReports,todo,week
@@ -43,6 +43,8 @@ jobs:
             tabs: revenue,applications,students,history
           - part: c
             tabs: staff,reports,aiSummary,settings
+          - part: d
+            tabs: start
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
         with:

@@ -24,6 +24,7 @@ final availableAppTabsProvider = Provider<List<AppTab>>((ref) {
   final tabs = role?.canEdit == true
       ? AppTab.values
       : const [
+          AppTab.start,
           // Overview holds what Reports' Quick view used to.
           AppTab.home,
           AppTab.dailyReports,
@@ -56,7 +57,8 @@ final availableAppTabsProvider = Provider<List<AppTab>>((ref) {
   ];
   return [
     for (final tab in byRole)
-      if (tab == AppTab.aiSummary ||
+      if (tab == AppTab.start ||
+          tab == AppTab.aiSummary ||
           tab == AppTab.tables ||
           tab == AppTab.settings ||
           (user?.mayOpen(tab.name) ?? true) ||
@@ -88,10 +90,16 @@ class MobileNavigationNotifier extends Notifier<List<AppTab>?> {
     final saved = ref.read(uiPrefProvider).get(_key);
     if (saved == null) return null;
     try {
-      final names = jsonDecode(saved) as List;
+      // A plain list: saved before Home was a page of its own, when the bar's
+      // Home button was the Overview. It opens Home now; the Overview is
+      // under More, and the bar can be changed as before.
+      final data = jsonDecode(saved);
+      final before = data is List;
+      final names = before ? data : (data as Map)['tabs'] as List;
       final tabs = <AppTab>[];
       for (final name in names) {
-        final tab = AppTab.values.where((t) => t.name == name).firstOrNull;
+        var tab = AppTab.values.where((t) => t.name == name).firstOrNull;
+        if (before && tab == AppTab.home) tab = AppTab.start;
         if (tab != null && !tabs.contains(tab)) tabs.add(tab);
       }
       return tabs.isEmpty ? null : List.unmodifiable(tabs.take(maxPinned));
@@ -108,7 +116,12 @@ class MobileNavigationNotifier extends Notifier<List<AppTab>?> {
     }
     ref
         .read(uiPrefProvider)
-        .set(_key, jsonEncode(selected.map((t) => t.name).toList()));
+        .set(
+          _key,
+          jsonEncode({
+            'tabs': [for (final t in selected) t.name],
+          }),
+        );
     state = List.unmodifiable(selected);
   }
 
@@ -133,25 +146,25 @@ final mobileBarTabsProvider = Provider<List<AppTab>>((ref) {
 List<AppTab> suggestedMobileBarTabs(List<AppTab> allowed, UserRole? role) {
   final byRole = switch (role) {
     UserRole.admin => [
-      AppTab.home,
+      AppTab.start,
       AppTab.dailyReports,
       AppTab.revenue,
       AppTab.applications,
     ],
     UserRole.adminTeam => [
-      AppTab.home,
+      AppTab.start,
       AppTab.week,
       AppTab.dailyReports,
       AppTab.applications,
     ],
     UserRole.director => [
-      AppTab.home,
+      AppTab.start,
       AppTab.reports,
       AppTab.revenue,
       AppTab.applications,
     ],
     UserRole.team || null => [
-      AppTab.home,
+      AppTab.start,
       AppTab.dailyReports,
       AppTab.todo,
       AppTab.applications,
@@ -189,7 +202,7 @@ void markMobileNavigationAsked(WidgetRef ref) {
 
 List<AppTab> defaultMobileBarTabs(List<AppTab> allowed) {
   final defaults = [
-    AppTab.home,
+    AppTab.start,
     if (allowed.contains(AppTab.dailyReports)) AppTab.applications,
     AppTab.week,
     AppTab.reports,

@@ -55,6 +55,7 @@ Each `AppTab` (`lib/state/app_state.dart`) and the screen `HomeShell._page` in `
 
 | Tab | Label | Screen | File |
 | --- | --- | --- | --- |
+| `start` | Home | `HomeScreen` | [lib/screens/home/home_screen.dart](../lib/screens/home/home_screen.dart) |
 | `home` | Overview | `DashboardScreen` | [lib/screens/dashboard/dashboard_screen.dart](../lib/screens/dashboard/dashboard_screen.dart) |
 | `dailyReports` | Tasks and reports | `DailyReportsScreen` | [lib/screens/daily_reports/daily_reports_screen.dart](../lib/screens/daily_reports/daily_reports_screen.dart) |
 | `todo` | To-do | `TodoScreen` | [lib/screens/todo/todo_screen.dart](../lib/screens/todo/todo_screen.dart) |
@@ -247,6 +248,19 @@ Reading and writing the device database.
 | --- | --- | --- |
 | [change_history_dialog.dart](../lib/screens/history/change_history_dialog.dart) | Every edit to a client number — which staff member's day, from what to what, and when — newest first. [weekId] opens it on one week; the week can be switched to any earlier week, or to all weeks, from the dialog. | showChangeHistory() |
 | [history_screen.dart](../lib/screens/history/history_screen.dart) | Every recorded week, grouped by month, searchable, with Open and Delete. Same panel style as the dashboard and Reports. [readOnly] (the boss's view): no Delete, and a week opens as a report instead of in the tracker. | HistoryScreen, weekMonth(), weekMatchesQuery() |
+
+### `lib/screens/home/`
+
+| File | What it is | Declares |
+| --- | --- | --- |
+| [home_actions.dart](../lib/screens/home/home_actions.dart) | What can be started from Home, by what the person may do. The phone's Home button offers the same when held. | homeActionsProvider, writeTodaysReport(), addTableRecord() |
+| [home_data.dart](../lib/screens/home/home_data.dart) | Why something needs the person, in the order it shows. | homeNow(), homeClockProvider, HomeClock, homeGreeting(), homeGreetingProvider, HomeNeedKind, HomeNeed, homeNeeds(), homeSummary(), homeReviewsProvider, homeMentionsProvider, homeTodosProvider, HomeDay, homeDayProvider +2 more |
+| [home_day_card.dart](../lib/screens/home/home_day_card.dart) | "My day": today's report, the to-dos for today (ticked off and added here) and who's away. | HomeDayCard |
+| [home_needs_card.dart](../lib/screens/home/home_needs_card.dart) | "Needs you": everything waiting for the person in one list, the most pressing first, with what can be done about it on the spot. | HomeNeedsCard |
+| [home_pages_card.dart](../lib/screens/home/home_pages_card.dart) | Every page this person has, in the menu's order (starred ones first), each with a live line; then the reports they starred. Made from the menu's own list, so a new page is here by itself. | homePageLineProvider, HomePagesCard |
+| [home_rows.dart](../lib/screens/home/home_rows.dart) | A row on Home: an icon, a title over one quiet line, and what can be done with it at the end. A tap opens it. At least 48 px high. | HomeRow |
+| [home_screen.dart](../lib/screens/home/home_screen.dart) | Home, the page the app opens on: hello and the day in a line, search, what to start, then what needs the person, their day, every page they have and where they left off. Each part can be moved or hidden (Customise). | HomeScreen |
+| [home_side_cards.dart](../lib/screens/home/home_side_cards.dart) | "Continue": what was opened last on this device, to go back to. | HomeRecentCard, HomeFiguresCard |
 
 ### `lib/screens/leave/`
 
@@ -564,7 +578,7 @@ App-wide Riverpod providers.
 
 | File | What it is | Declares |
 | --- | --- | --- |
-| [app_state.dart](../lib/state/app_state.dart) | App-wide providers: the open page (AppTab, navTabProvider), the session and role, data version, staff list. | dataVersionProvider, DataVersionNotifier, newPaymentRequestProvider, staffListProvider, accountsEnabledProvider, currentUserProvider, CurrentUserNotifier, rolePreviewProvider, RolePreviewNotifier, blockedActionsProvider, mayDoProvider, linkedStaffProvider, signInNoticeProvider, SignInNoticeNotifier +60 more |
+| [app_state.dart](../lib/state/app_state.dart) | App-wide providers: the open page (AppTab, navTabProvider), the session and role, data version, staff list. | dataVersionProvider, DataVersionNotifier, newPaymentRequestProvider, staffListProvider, accountsEnabledProvider, currentUserProvider, CurrentUserNotifier, rolePreviewProvider, RolePreviewNotifier, blockedActionsProvider, mayDoProvider, linkedStaffProvider, signInNoticeProvider, SignInNoticeNotifier +61 more |
 | [app_visibility.dart](../lib/state/app_visibility.dart) | Whether the app's window can be seen: false while it is minimised or hidden (or the phone app is in the background). | appVisibleProvider, AppVisibility, appInFrontProvider, AppInFront |
 | [cloud_sync.dart](../lib/state/cloud_sync.dart) | The connection to the online database: signing in, syncing the device data, and calling online functions as the signed-in person (CloudSyncController.callAsUser). | SyncPhase, CloudLink, CloudSyncState, cloudApiFactoryProvider, cloudSyncProvider, CloudSyncController |
 | [mobile_navigation.dart](../lib/state/mobile_navigation.dart) | The same access rules drive the sidebar, bottom bar and its editor. | availableAppTabsProvider, mobileNavigationProvider, MobileNavigationNotifier, mobileBarTabsProvider, suggestedMobileBarTabs(), mobileNavigationAskedProvider, markMobileNavigationAsked(), defaultMobileBarTabs() |
@@ -1379,6 +1393,7 @@ suites: `test/cloud_sync_test.dart` (a fake online database in memory,
 | [grid_find_test.dart](../test/grid_find_test.dart) | Finding things in tables: every table at once, going through what a search found, one's own records, totals, reading a cell cut off, a record in Airtable, and a photo from the camera (docs/tables.md). |
 | [grid_social_test.dart](../test/grid_social_test.dart) | Comments on a record, following it, what others changed, and links to a record (docs/tables.md; the server's side: tool/grid_social_sql_test.mjs). |
 | [grid_tables_test.dart](../test/grid_tables_test.dart) | The Tables tab (docs/tables.md, T3): searching, filtering, sorting and grouping records, saved views, a record with its history, and how the copy from Airtable is doing. |
+| [home_page_test.dart](../test/home_page_test.dart) | Home, the page the app opens on: what it says needs the person and in |
 | [home_widget_test.dart](../test/home_widget_test.dart) | Android's My day widget: what the app hands it, and when. |
 | [improvements_test.dart](../test/improvements_test.dart) | The batch of fixes and features: staff joining open weeks, browsing that doesn't create weeks, shortcuts while typing, +1, saved indicator, open on today, copying time off, notes, targets, report files and backups. |
 | [leave_calendar_test.dart](../test/leave_calendar_test.dart) | The leave calendar: asking for leave, approving it, days left, the team's calendar, "Who's away" on the Overview, the Weekly tracker's "On leave" and the leave notifications. |

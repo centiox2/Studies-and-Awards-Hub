@@ -108,6 +108,7 @@ void main() {
     }
     seedApplications();
     await pumpApp(tester);
+    await openOverview(tester);
 
     // Top staff: most clients first, with the split of new and existing.
     expect(find.byKey(const ValueKey('overview-top-staff')), findsOneWidget);
@@ -172,6 +173,7 @@ void main() {
     tester,
   ) async {
     await pumpApp(tester);
+    await openOverview(tester);
     expect(find.text('No clients entered this week yet.'), findsOneWidget);
     expect(find.text('No applications in progress.'), findsNWidgets(2));
   });

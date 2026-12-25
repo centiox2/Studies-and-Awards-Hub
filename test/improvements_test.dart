@@ -296,6 +296,7 @@ void main() {
     AppSettingsRepository(db).dailyTarget = 40;
     WeekRepository(db).createWeekFor(DateTime.now());
     await pumpApp(tester, admin: false);
+    await openOverview(tester);
     expect(find.text('Target 40'), findsOneWidget);
   });
 

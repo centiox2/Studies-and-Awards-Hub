@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../services/app_links.dart';
 import '../services/daily_reports_service.dart';
+import '../services/grid_tables.dart' show gridTablesProvider;
 import '../services/students_service.dart';
 import '../state/app_state.dart';
 import '../state/mobile_navigation.dart';
@@ -103,6 +104,17 @@ Future<bool> openAppLink(
         return false;
       }
       await showStaffProfile(context, id);
+      return true;
+    case LinkKind.table:
+      final id = int.parse(link.id);
+      final tables = ref.read(gridTablesProvider).value ?? const [];
+      if (!tables.any((t) => t.id == id && !t.archived)) {
+        ref.read(recentlyViewedProvider.notifier).forget(link);
+        say('That table isn’t one you can open any more.');
+        return false;
+      }
+      ref.read(tableRequestProvider.notifier).set(id);
+      actions.selectTab(AppTab.tables);
       return true;
     case LinkKind.task:
       final id = int.parse(link.id);

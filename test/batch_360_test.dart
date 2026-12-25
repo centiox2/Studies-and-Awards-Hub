@@ -374,6 +374,7 @@ void main() {
     testWidgets('the headline numbers can be hidden', (tester) async {
       seed();
       await pumpApp(tester);
+      await openOverview(tester);
       expect(find.byKey(const ValueKey('overview-week')), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('overview-cards')));
       await tester.pumpAndSettle();

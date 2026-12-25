@@ -200,7 +200,8 @@ void main() {
               adminSessionProvider.overrideWith(SignedInSession.new),
               navTabProvider.overrideWith(() => InitialTab(tab)),
               accountsEnabledProvider.overrideWithValue(
-                tab == AppTab.dailyReports ||
+                tab == AppTab.start ||
+                    tab == AppTab.dailyReports ||
                     tab == AppTab.students ||
                     name == 'reports-students' ||
                     tab == AppTab.aiSummary ||

@@ -1243,8 +1243,9 @@ void main() {
       expect(find.text('AI summary'), findsNothing);
       grant.complete(true);
       await tester.pumpAndSettle();
-      expect(find.text('AI summary'), findsOneWidget);
-      await tester.tap(find.text('AI summary'));
+      // In the menu, and among Home's pages.
+      expect(find.text('AI summary'), findsNWidgets(2));
+      await tester.tap(find.text('AI summary').first);
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('report-date-picker')), findsOneWidget);
       expect(tester.takeException(), isNull);

@@ -195,6 +195,7 @@ void main() {
       sample.replaceFirst('Awaiting offer letter', 'To pay school fees'),
     );
     await pumpApp(tester, UserRole.team);
+    await openOverview(tester);
     expect(find.byKey(const ValueKey('quick-applications')), findsOneWidget);
     expect(find.text('Applications in progress'), findsOneWidget);
     // The upload's changes (and Today's application line).

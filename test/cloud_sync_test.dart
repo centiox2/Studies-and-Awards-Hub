@@ -2865,6 +2865,7 @@ void main() {
     String username,
     String password, {
     bool remember = false,
+    bool stay = false,
   }) async {
     await tester.enterText(
       find.byKey(const ValueKey('login-username')),
@@ -2883,6 +2884,15 @@ void main() {
     }
     await tester.tap(find.byKey(const ValueKey('login-submit')));
     await tester.pumpAndSettle();
+    await settle(tester);
+    // The app opens on Home. Most of these tests are about the pages, so
+    // staff go on to their tasks (unless [stay]).
+    final shell = find.byType(HomeShell);
+    if (stay || shell.evaluate().isEmpty) return;
+    final container = ProviderScope.containerOf(tester.element(shell));
+    if (container.read(currentUserProvider)?.role != UserRole.team) return;
+    if (container.read(navTabProvider) != AppTab.start) return;
+    container.read(navTabProvider.notifier).set(AppTab.dailyReports);
     await settle(tester);
   }
 
@@ -3747,9 +3757,11 @@ void main() {
       boss,
       size: const Size(1600, 1400),
     );
-    await signIn(tester, 'amina', 'amina-pass-1');
+    await signIn(tester, 'amina', 'amina-pass-1', stay: true);
     await settle(tester);
-    expect(container.read(navTabProvider), AppTab.dailyReports);
+    expect(container.read(navTabProvider), AppTab.start);
+    container.read(navTabProvider.notifier).set(AppTab.dailyReports);
+    await settle(tester);
     // Everything the page opens with comes in one call.
     expect(cloud.calls.where((c) => c == 'report_start'), hasLength(1));
     expect(find.byKey(const ValueKey('my-today')), findsOneWidget);

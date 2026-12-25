@@ -185,6 +185,7 @@ class _QuickSearchDialogState extends ConsumerState<_QuickSearchDialog> {
             LinkKind.student => Icons.person_search_outlined,
             LinkKind.client => Icons.school_outlined,
             LinkKind.staff => Icons.person_outline,
+            LinkKind.table => Icons.table_chart_outlined,
             _ => Icons.link_rounded,
           },
           title: switch (link.kind) {
@@ -249,6 +250,7 @@ class _QuickSearchDialogState extends ConsumerState<_QuickSearchDialog> {
               LinkKind.student => Icons.person_search_outlined,
               LinkKind.client => Icons.school_outlined,
               LinkKind.staff => Icons.person_outline,
+              LinkKind.table => Icons.table_chart_outlined,
               _ => Icons.history,
             },
             title: r.title,

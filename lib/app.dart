@@ -18,6 +18,8 @@ import 'services/home_widget.dart';
 import 'services/daily_reports_service.dart';
 import 'screens/dashboard/dashboard_screen.dart';
 import 'screens/history/history_screen.dart';
+import 'screens/home/home_data.dart' show homeGreetingProvider, refreshHome;
+import 'screens/home/home_screen.dart';
 import 'screens/bar_actions.dart';
 import 'screens/open_link.dart';
 import 'services/app_links.dart';
@@ -204,17 +206,13 @@ class _HomeShellState extends ConsumerState<HomeShell> {
   /// director; Settings for everyone (their own part of it).
   List<AppTab> get _tabs => ref.read(availableAppTabsProvider);
 
-  AppTab _visibleTab(AppTab requested, List<AppTab> allowed, bool isViewer) {
+  AppTab _visibleTab(AppTab requested, List<AppTab> allowed) {
     if (allowed.contains(requested)) return requested;
-    if (isViewer && allowed.contains(AppTab.home)) return AppTab.home;
-    if (isViewer && allowed.contains(AppTab.reports)) {
-      return AppTab.reports;
-    }
-    return allowed.first;
+    // Everyone has Home.
+    return AppTab.start;
   }
 
-  AppTab get _activeTab =>
-      _visibleTab(ref.read(navTabProvider), _tabs, _isViewer);
+  AppTab get _activeTab => _visibleTab(ref.read(navTabProvider), _tabs);
 
   /// Notices when the date changes so "today" (Quick view, the tracker's
   /// today column, the start-week banner) moves on even if the app is left
@@ -522,7 +520,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
     }
     final allowed = ref.read(availableAppTabsProvider);
     // In a text box, Ctrl+Z undoes the typing, Ctrl+N is no new week, and
-    // Ctrl+1–6 must not throw away what was typed by jumping to another
+    // Ctrl+1–8 must not throw away what was typed by jumping to another
     // page. (Tracker cells aren't text boxes here.)
     if (_typingInTextField) return KeyEventResult.ignored;
     // Tables undoes its own changes, and Ctrl+N there isn't about weeks.
@@ -576,6 +574,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
       LogicalKeyboardKey.digit5,
       LogicalKeyboardKey.digit6,
       LogicalKeyboardKey.digit7,
+      LogicalKeyboardKey.digit8,
     ];
     final index = keys.indexOf(event.logicalKey);
     if (index >= 0 && index < _tabs.length) {
@@ -608,6 +607,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
   }
 
   Widget _newPage(AppTab tab) => switch (tab) {
+    AppTab.start => const HomeScreen(),
     AppTab.home => const DashboardScreen(),
     AppTab.dailyReports => const DailyReportsScreen(),
     AppTab.todo => const TodoScreen(),
@@ -628,7 +628,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
   };
 
   /// Every page starts with its Clarity header (title, date, sync). The
-  /// Overview draws its own, with its toolbar.
+  /// Overview and Home draw their own, with their toolbar.
   Widget _withHeader(AppTab tab) => _pullToRefresh(tab, _withHeaderOnly(tab));
 
   /// Pages that refresh themselves when pulled (their own lists), and
@@ -680,6 +680,8 @@ class _HomeShellState extends ConsumerState<HomeShell> {
     await ref.read(cloudSyncProvider.notifier).syncNow();
     if (!mounted) return;
     switch (tab) {
+      case AppTab.start:
+        await refreshHome(ref);
       case AppTab.todo:
         await ref.read(todoListProvider.notifier).refresh();
       case AppTab.aiSummary:
@@ -702,7 +704,9 @@ class _HomeShellState extends ConsumerState<HomeShell> {
         page: page,
       );
     }
-    if (tab == AppTab.home || tab == AppTab.aiSummary) return page;
+    if (tab == AppTab.start || tab == AppTab.home || tab == AppTab.aiSummary) {
+      return page;
+    }
     final padding = clarityPagePadding(MediaQuery.sizeOf(context).width);
     return _ScrollEdgeHeader(
       header: (_) => Padding(
@@ -895,7 +899,8 @@ class _HomeShellState extends ConsumerState<HomeShell> {
 
   @override
   Widget build(BuildContext context) {
-    final isViewer = !ref.watch(canEditProvider);
+    // Pages are made again when what may be changed does.
+    ref.watch(canEditProvider);
     // Async AI access and Admin page assignments update desktop navigation too.
     final allowed = ref.watch(availableAppTabsProvider);
     ref.watch(currentUserProvider);
@@ -939,7 +944,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
       if (alert != null) _announce(alert);
     });
     // Never render a page this profile may not see, whatever the nav state.
-    final tab = _visibleTab(requested, allowed, isViewer);
+    final tab = _visibleTab(requested, allowed);
     final desktop = AppLayout.sidebar(context);
     // Tablets: the icon rail stays beside the page and the full menu opens
     // over it (there isn't room for both).
@@ -2110,7 +2115,8 @@ class _PhoneHeader extends ConsumerWidget {
           Semantics(
             header: true,
             child: Text(
-              title,
+              // Home greets the person; its name shows once scrolled.
+              tab == AppTab.start ? ref.watch(homeGreetingProvider) : title,
               key: const ValueKey('phone-title'),
               maxLines: 2,
               // Already large: past ×1.3 it splits words on a phone.

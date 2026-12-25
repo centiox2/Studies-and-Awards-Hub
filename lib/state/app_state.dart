@@ -88,7 +88,7 @@ class CurrentUserNotifier extends Notifier<AppUser?> {
     if (real == null || real.role != UserRole.admin) return;
     _real = real;
     ref.read(rolePreviewProvider.notifier)._set(r);
-    ref.read(navTabProvider.notifier).set(AppTab.home);
+    ref.read(navTabProvider.notifier).set(AppTab.start);
     state = real.copyWith(
       role: r.base,
       reportAccess: r.reportAccess,
@@ -105,7 +105,7 @@ class CurrentUserNotifier extends Notifier<AppUser?> {
     if (real == null) return;
     _real = null;
     ref.read(rolePreviewProvider.notifier)._set(null);
-    ref.read(navTabProvider.notifier).set(AppTab.home);
+    ref.read(navTabProvider.notifier).set(AppTab.start);
     state = real;
   }
 
@@ -120,15 +120,7 @@ class CurrentUserNotifier extends Notifier<AppUser?> {
     _dropPreview();
     // Ctrl+Z never takes back the last person's counts.
     ref.invalidate(undoProvider);
-    ref
-        .read(navTabProvider.notifier)
-        .set(
-          user.role.canEdit
-              ? AppTab.home
-              : user.role == UserRole.team
-              ? AppTab.dailyReports
-              : AppTab.home,
-        );
+    ref.read(navTabProvider.notifier).set(AppTab.start);
     state = user;
   }
 
@@ -149,7 +141,7 @@ class CurrentUserNotifier extends Notifier<AppUser?> {
   void signedOut() {
     _dropPreview();
     ref.invalidate(undoProvider);
-    ref.read(navTabProvider.notifier).set(AppTab.reports);
+    ref.read(navTabProvider.notifier).set(AppTab.start);
     state = null;
   }
 }
@@ -262,7 +254,7 @@ class SessionNotifier extends Notifier<UserRole?> {
 
   /// Opens [role] (its password, if any, already checked).
   void open(UserRole role) {
-    ref.read(navTabProvider.notifier).set(AppTab.home);
+    ref.read(navTabProvider.notifier).set(AppTab.start);
     state = role;
   }
 
@@ -276,14 +268,20 @@ class SessionNotifier extends Notifier<UserRole?> {
       return;
     }
     ref.read(authRepositoryProvider).forgetProfile();
-    ref.read(navTabProvider.notifier).set(AppTab.reports);
+    ref.read(navTabProvider.notifier).set(AppTab.start);
     state = null;
   }
 }
 
 /// Navigation sections, shared by sidebar (desktop) and bottom bar (mobile).
 enum AppTab {
-  home('Overview', Icons.grid_view_outlined, 'Home'),
+  /// Home: the page the app opens on, the person's own. Everyone has it, so
+  /// it isn't among the pages an account or a role is given.
+  start('Home', Icons.home_outlined),
+
+  /// The Overview (figures). Its name is stored online in accounts and
+  /// roles, so it stays "home".
+  home('Overview', Icons.grid_view_outlined),
   dailyReports('Tasks and reports', Icons.description_outlined, 'Tasks'),
   todo('To-do', Icons.checklist),
   week('Weekly tracker', Icons.calendar_today_outlined, 'Tracker'),
@@ -331,7 +329,7 @@ final navTabProvider = NotifierProvider<NavTabNotifier, AppTab>(
 
 class NavTabNotifier extends Notifier<AppTab> {
   @override
-  AppTab build() => AppTab.home;
+  AppTab build() => AppTab.start;
 
   void set(AppTab tab) => state = tab;
 }
@@ -362,6 +360,12 @@ class TableRequestNotifier extends Notifier<int?> {
 
   void set(int? table) => state = table;
 }
+
+/// A table the Tables page should add a record to once it's open (Home's
+/// "Add a record"); it clears this once it has.
+final tableAddRequestProvider = NotifierProvider<TableRequestNotifier, int?>(
+  TableRequestNotifier.new,
+);
 
 /// A day whose week Reports should open on in Details (set by History's
 /// "View report"); Reports consumes and clears it when it opens.

@@ -105,6 +105,8 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('profile-director')));
     await tester.pumpAndSettle();
 
+    expect(find.byKey(const ValueKey('home-page')), findsOneWidget);
+    await openOverview(tester);
     expect(find.byKey(const ValueKey('overview-page')), findsOneWidget);
     expect(find.text('Latest updates'), findsOneWidget);
     expect(
@@ -131,6 +133,7 @@ void main() {
   testWidgets('Team sees everything except revenue', (tester) async {
     WeekRepository(db).createWeekFor(DateTime.now());
     await pumpApp(tester, role: UserRole.team);
+    await openOverview(tester);
     expect(find.text('Latest updates'), findsOneWidget);
     expect(find.text('Revenue'), findsNothing);
     expect(find.text('Revenue today'), findsNothing);
@@ -320,7 +323,8 @@ void main() {
     await pumpApp(tester);
 
     // History: weeks listed with View, but nothing to delete.
-    await tester.tap(find.byIcon(Icons.history));
+    // (Home has History among its pages too.)
+    await tester.tap(find.byIcon(Icons.history).first);
     await tester.pumpAndSettle();
     expect(find.text('View'), findsOneWidget);
     expect(find.byTooltip('More for this week'), findsNothing);
@@ -362,7 +366,7 @@ void main() {
       await tester.tap(find.text('Create password and sign in'));
       await tester.pumpAndSettle();
 
-      expect(find.byKey(const ValueKey('overview-page')), findsOneWidget);
+      expect(find.byKey(const ValueKey('home-page')), findsOneWidget);
       expect(
         find.descendant(
           of: find.byKey(const ValueKey('account-menu')),
@@ -385,7 +389,7 @@ void main() {
     await tester.enterText(find.byType(TextField), 'admin-pass');
     await tester.tap(find.text('Sign in to workspace'));
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('overview-page')), findsOneWidget);
+    expect(find.byKey(const ValueKey('home-page')), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('switch-profile')));
     await tester.pumpAndSettle();
@@ -559,6 +563,7 @@ void main() {
           .setDay(dayId: dayId, staffId: staffId('Devon'), off: true);
 
       await pumpApp(tester);
+      await openOverview(tester);
 
       expect(find.byKey(const ValueKey('quick-summary')), findsOneWidget);
       expect(find.text('6'), findsWidgets); // today's total
@@ -582,6 +587,7 @@ void main() {
         staffId('Casey'),
       ]);
       await pumpApp(tester);
+      await openOverview(tester);
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
 
       final card = find.byKey(const ValueKey('quick-client-activity'));
@@ -662,6 +668,7 @@ void main() {
   testWidgets('Reports renders at phone width', (tester) async {
     WeekRepository(db).createWeekFor(DateTime.now());
     await pumpApp(tester, size: const Size(390, 844));
+    await openOverview(tester);
     expect(tester.takeException(), isNull);
     expect(find.text('Latest updates'), findsOneWidget);
 
@@ -693,6 +700,7 @@ void main() {
   testWidgets('every former Quick view card can be moved', (tester) async {
     WeekRepository(db).createWeekFor(DateTime.now());
     await pumpApp(tester, size: const Size(1440, 1000));
+    await openOverview(tester);
     final board = find.byType(CardBoard);
     expect(board, findsOneWidget);
     final cards = tester.widget<CardBoard>(board).cards.map((c) => c.id);

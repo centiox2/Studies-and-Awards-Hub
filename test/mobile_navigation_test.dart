@@ -49,19 +49,19 @@ void main() {
   test('each role is offered its own four pages', () {
     final all = AppTab.values;
     expect(suggestedMobileBarTabs(all, UserRole.admin), [
-      AppTab.home,
+      AppTab.start,
       AppTab.dailyReports,
       AppTab.revenue,
       AppTab.applications,
     ]);
     expect(suggestedMobileBarTabs(all, UserRole.adminTeam), [
-      AppTab.home,
+      AppTab.start,
       AppTab.week,
       AppTab.dailyReports,
       AppTab.applications,
     ]);
     expect(suggestedMobileBarTabs(all, UserRole.team), [
-      AppTab.home,
+      AppTab.start,
       AppTab.dailyReports,
       AppTab.todo,
       AppTab.applications,
@@ -69,13 +69,14 @@ void main() {
     // Only pages the person may open, filled up from the others.
     expect(
       suggestedMobileBarTabs([
+        AppTab.start,
         AppTab.home,
         AppTab.reports,
         AppTab.history,
         AppTab.staff,
         AppTab.settings,
       ], UserRole.director),
-      [AppTab.home, AppTab.reports, AppTab.history, AppTab.staff],
+      [AppTab.start, AppTab.reports, AppTab.home, AppTab.history],
     );
   });
 
@@ -102,7 +103,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('nav-save')));
     await tester.pumpAndSettle();
     expect(container.read(mobileBarTabsProvider), [
-      AppTab.home,
+      AppTab.start,
       AppTab.dailyReports,
       AppTab.revenue,
       AppTab.applications,
@@ -195,6 +196,24 @@ void main() {
     await tester.pumpAndSettle();
   });
 
+  test('a bar saved before Home opens Home where it had the Overview', () {
+    final prefs = container.read(uiPrefProvider);
+    const key = 'navigation.bottom.user.1';
+    prefs.set(key, '["home","todo","history"]');
+    container.invalidate(mobileNavigationProvider);
+    const now = [AppTab.start, AppTab.todo, AppTab.history];
+    expect(container.read(mobileBarTabsProvider), now);
+    // Saved since: the Overview is the Overview.
+    const chosen = [AppTab.home, AppTab.start];
+    container.read(mobileNavigationProvider.notifier).save(chosen);
+    container.invalidate(mobileNavigationProvider);
+    expect(container.read(mobileBarTabsProvider), chosen);
+    // Not something this app wrote: the usual bar.
+    prefs.set(key, '{"tabs":3}');
+    container.invalidate(mobileNavigationProvider);
+    expect(container.read(mobileNavigationProvider), isNull);
+  });
+
   test('restoring the default order forgets the saved choice', () {
     final notifier = container.read(mobileNavigationProvider.notifier);
     notifier.save([AppTab.revenue, AppTab.staff]);
@@ -282,8 +301,10 @@ void main() {
             pages: {},
           ),
         );
-    expect(container.read(availableAppTabsProvider), [AppTab.settings]);
-    expect(container.read(mobileBarTabsProvider), [AppTab.settings]);
+    // Home and Settings are everyone's.
+    const own = [AppTab.start, AppTab.settings];
+    expect(container.read(availableAppTabsProvider), own);
+    expect(container.read(mobileBarTabsProvider), own);
 
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
@@ -303,7 +324,7 @@ void main() {
     await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
     await tester.pumpAndSettle();
     expect(find.byType(AlertDialog), findsNothing);
-    expect(find.byType(NavigationBar), findsNothing);
+    expect(find.byKey(const ValueKey('home-page')), findsOneWidget);
     await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
     await tester.sendKeyEvent(LogicalKeyboardKey.keyK);
     await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
@@ -358,7 +379,7 @@ void main() {
       await tapKey('nav-up-todo');
       await tapKey('nav-save');
       expect(container.read(mobileBarTabsProvider), [
-        AppTab.home,
+        AppTab.start,
         AppTab.applications,
         AppTab.todo,
         AppTab.week,

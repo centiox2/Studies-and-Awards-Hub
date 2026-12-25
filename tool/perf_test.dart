@@ -162,6 +162,7 @@ void main() {
       AppTab.reports,
       AppTab.todo,
       AppTab.settings,
+      AppTab.start,
       AppTab.home,
     ];
     final results = <String, String>{};

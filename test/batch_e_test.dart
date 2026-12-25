@@ -186,9 +186,12 @@ void main() {
 
     await openSearch(tester);
     expect(find.text('RECENTLY VIEWED'), findsOneWidget);
-    final rows = find.textContaining('just now');
+    // (Home, behind, has them too.)
+    Finder found(Finder f) =>
+        find.descendant(of: find.byType(Dialog), matching: f);
+    final rows = found(find.textContaining('just now'));
     expect(rows, findsNWidgets(2));
-    await tester.tap(find.text("Siobhan O'Brien"));
+    await tester.tap(found(find.text("Siobhan O'Brien")));
     await tester.pumpAndSettle();
     expect(find.text('ECU'), findsWidgets);
     // Opened again: first now.

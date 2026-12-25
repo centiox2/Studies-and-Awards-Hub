@@ -79,6 +79,7 @@ void main() {
   });
 
   final screens = <String, AppTab>{
+    'home': AppTab.start,
     'overview': AppTab.home,
     'tracker': AppTab.week,
     'revenue': AppTab.revenue,

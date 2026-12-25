@@ -21,8 +21,8 @@ const newcomerTour = <TourPage>[
     icon: Icons.waving_hand_outlined,
     title: 'Welcome to S&A Hub',
     text:
-        'The office’s work in one place: tasks, clients, applications and '
-        'reports. Here’s a quick look around.',
+        'It opens on Home: what needs you today, your to-dos, and every page '
+        'you have. Here’s a quick look around.',
   ),
   (
     icon: Icons.description_outlined,

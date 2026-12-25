@@ -196,7 +196,7 @@ final appLinksProvider = Provider<void>((ref) {
 
 // ------------------------------------------------------- recently viewed ---
 
-/// Something opened lately: a task, student, client or staff record.
+/// Something opened lately: a task, student, client, staff record or table.
 class RecentItem {
   const RecentItem({
     required this.link,
@@ -329,7 +329,7 @@ Future<void> copyAppLink(AppLink link) =>
 
 /// Whether [link] opens [tab]'s content (for access checks).
 AppTab linkTab(AppLink link) => switch (link.kind) {
-  LinkKind.page => link.tab ?? AppTab.home,
+  LinkKind.page => link.tab ?? AppTab.start,
   LinkKind.task || LinkKind.newTask => AppTab.dailyReports,
   LinkKind.student => AppTab.students,
   LinkKind.client => AppTab.applications,

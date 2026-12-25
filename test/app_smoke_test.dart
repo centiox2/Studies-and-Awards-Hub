@@ -46,6 +46,7 @@ void main() {
   ) async {
     WeekRepository(db).createWeekFor(DateTime.now());
     await pumpApp(tester);
+    await openOverview(tester);
 
     expect(find.byKey(const ValueKey('overview-total')), findsOneWidget);
     expect(find.text('New'), findsWidgets);
@@ -58,6 +59,7 @@ void main() {
   ) async {
     WeekRepository(db).createWeekFor(DateTime.now());
     await pumpApp(tester, size: const Size(1864, 884));
+    await openOverview(tester);
     for (final tab in [
       AppTab.week,
       AppTab.todo,
@@ -80,6 +82,7 @@ void main() {
     tester,
   ) async {
     await pumpApp(tester);
+    await openOverview(tester);
     expect(find.textContaining('No week yet'), findsOneWidget);
     expect(find.text('Enter today’s numbers'), findsNothing);
 
