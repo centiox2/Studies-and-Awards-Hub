@@ -705,9 +705,11 @@ void main() {
       expect(find.byType(AlertDialog), findsOneWidget);
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
-      container
-          .read(reportBadgeProvider.notifier)
-          .set(const ReportBadge(submittedToday: true, needsReport: true));
+      final badge = container.read(reportBadgeProvider.notifier);
+      badge.set(
+        const ReportBadge(submittedToday: true, needsReport: true),
+        asked: badge.reads,
+      );
       await tester.pumpAndSettle();
       expect(find.text('Sent'), findsOneWidget);
       expect(key('home-write-report'), findsNothing);
