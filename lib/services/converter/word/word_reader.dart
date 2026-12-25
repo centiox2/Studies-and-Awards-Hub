@@ -506,8 +506,13 @@ class WordReader {
     }
   }
 
+  /// The style of the run being read, in another font.
+  late RunStyle Function(String font) _inFont;
+
   void _runItems(Xml r, List<Inline> out, Props base, String? link) {
-    final style = RunStyle(_run(base, runProps(r.child('w:rPr'), _theme)));
+    final props = _run(base, runProps(r.child('w:rPr'), _theme));
+    final style = RunStyle(props);
+    _inFont = (font) => RunStyle({...props, 'font': font});
     _runContent(r.children, out, style, link);
   }
 
@@ -589,12 +594,7 @@ class WordReader {
           final c = int.tryParse(x['w:char'] ?? '', radix: 16);
           if (c != null) {
             final font = x['w:font'];
-            final look = font == null
-                ? style
-                : RunStyle({
-                    ..._run(base, runProps(r.child('w:rPr'), _theme)),
-                    'font': font,
-                  });
+            final look = font == null ? style : _inFont(font);
             out.add(TextInline(String.fromCharCode(c), look, link: to));
           }
         case 'w:pgNum':
