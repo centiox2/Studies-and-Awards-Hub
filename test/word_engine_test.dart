@@ -563,16 +563,18 @@ void main() {
       const gone = '$number<w:rPr><w:del w:id="1" w:author="Jem"/></w:rPr>';
       final laid = await lay(
         docx(
-          p('One', number) +
-              p(
-                '<w:del w:id="2" w:author="Jem"><w:r><w:delText>Away'
-                '</w:delText></w:r></w:del>',
-                gone,
-              ) +
-              p('Two, ', gone) +
-              '<w:ins w:id="3" w:author="Jem">${p('still two', number)}</w:ins>' +
-              p('Three', number) +
-              p('At the end', gone),
+          [
+            p('One', number),
+            p(
+              '<w:del w:id="2" w:author="Jem"><w:r><w:delText>Away'
+              '</w:delText></w:r></w:del>',
+              gone,
+            ),
+            p('Two, ', gone),
+            '<w:ins w:id="3" w:author="Jem">${p('still two', number)}</w:ins>',
+            p('Three', number),
+            p('At the end', gone),
+          ].join(),
         ),
       );
       expect(

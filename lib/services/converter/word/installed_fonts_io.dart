@@ -96,10 +96,11 @@ class InstalledFonts {
               },
               read: () => _read(file),
               letters: () => _open(file, (at) {
-                final map = tables[0x636d6170],
-                    most = tables[0x6d617870]; // cmap, maxp
-                if (map == null || most == null || map.$2 > 1 << 23)
+                final map = tables[0x636d6170]; // cmap
+                final most = tables[0x6d617870]; // maxp
+                if (map == null || most == null || map.$2 > 1 << 23) {
                   return null;
+                }
                 return CharMap(
                   at(map.$1, map.$2),
                   0,
