@@ -87,6 +87,12 @@ class _FromWorker implements ConvertHost {
   }
 
   @override
+  Future<Uint8List> font(String name) async =>
+      ((await _ask('font', [name]))! as TransferableTypedData)
+          .materialize()
+          .asUint8List();
+
+  @override
   void progress(double done, String doing) {
     final now = DateTime.now();
     if (now.difference(_said).inMilliseconds < 60) return;
@@ -156,6 +162,9 @@ ConvertRun startConvert(
           );
           return (sendable(p), wide, up, down);
         }(),
+        'font' => TransferableTypedData.fromList([
+          await host.font(w[0]! as String),
+        ]),
         _ => sendable(
           await host.render(w[0]! as int, w[1]! as int, w[2]! as double),
         ),

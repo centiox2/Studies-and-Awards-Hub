@@ -592,7 +592,7 @@ class _Files extends ConsumerWidget {
     final theme = Theme.of(context);
     final c = context.clarity;
     final n = state.items.length;
-    final size = state.items.fold(0, (a, i) => a + i.bytes.length);
+    final size = state.items.fold(0, (a, i) => a + i.size);
     final notifier = ref.read(converterProvider.notifier);
     return ClarityCard(
       padding: EdgeInsets.zero,
@@ -693,7 +693,7 @@ class _FileRow extends StatelessWidget {
     final c = context.clarity;
     final pages = item.pages.length;
     final facts = [
-      sizeInWords(item.bytes.length),
+      sizeInWords(item.size),
       if (item.kind == FileKind.word) 'Word',
       if (item.kind == FileKind.pdf) pages == 1 ? '1 page' : '$pages pages',
       if (item.kind.picture) '${item.width} × ${item.height}',

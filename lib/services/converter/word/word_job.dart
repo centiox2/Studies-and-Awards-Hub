@@ -13,12 +13,9 @@ import 'zip_parts.dart';
 
 /// Word files (.docx) made into PDFs, each on its own.
 class WordJob extends ConvertJob {
-  const WordJob(this.files, this.fonts);
+  const WordJob(this.files);
 
   final List<SourceFile> files;
-
-  /// The fonts that come with the app ([officeFonts]).
-  final Map<String, Uint8List> fonts;
 
   @override
   Future<List<ConvertedFile>> run(ConvertHost host) async => [
@@ -33,7 +30,7 @@ class WordJob extends ConvertJob {
 
   Future<ConvertedFile> _one(ConvertHost host, SourceFile f) async {
     host.progress(.02, 'Reading the document');
-    final laid = await layWord(host, f.bytes, fonts);
+    final laid = await layWord(host, f.read());
     final writer = WordPdf(host, laid.zip);
     final name = f.baseName;
     final title = laid.doc.title;
@@ -80,27 +77,40 @@ typedef LaidWord = ({
 });
 
 /// Reads [bytes] and lays its pages out.
-Future<LaidWord> layWord(
-  ConvertHost host,
-  Uint8List bytes,
-  Map<String, Uint8List> fonts,
-) async {
+Future<LaidWord> layWord(ConvertHost host, Uint8List bytes) async {
   if (bytes.length > 4 && bytes[0] == 0xd0 && bytes[1] == 0xcf) {
     throw const ConverterProblem(
       'This Word file has a password. Open it in Word, remove the password '
       '(File › Info › Protect Document) and save a copy first.',
     );
   }
+  if (bytes.length > ConverterLimits.wordBytes) {
+    throw ConverterLimits.wordTooBig;
+  }
   final zip = ZipParts(bytes);
   final doc = WordReader(zip).read();
-  final layout = WordLayout(
+  final fonts = WordFonts();
+  WordLayout start() => WordLayout(
     doc,
-    WordFonts(fonts),
+    fonts,
     onProgress: (n) => host.progress(
       .15 + .55 * (1 - 1 / (1 + n / 40)),
       n == 1 ? 'Page 1' : 'Page $n',
     ),
-  )..collect();
+  );
+  // Only the fonts it uses are loaded.
+  Future<void> loading(void Function() step) async {
+    while (true) {
+      try {
+        return step();
+      } on FontWanted catch (e) {
+        fonts.loaded[e.name] = await host.font(e.name);
+      }
+    }
+  }
+
+  var layout = start();
+  await loading(layout.collect);
   final asked = layout.shaper.pictures;
   if (asked.length > 4000) {
     throw const ConverterProblem(
@@ -118,7 +128,12 @@ Future<LaidWord> layWord(
     );
     asked[key] = WordPicture(px, w, up, down);
   }
-  layout.run();
+  await loading(() {
+    if (layout.pages.isNotEmpty) {
+      layout = start()..shaper.pictures.addAll(asked);
+    }
+    layout.run();
+  });
   return (
     doc: doc,
     pages: layout.pages,

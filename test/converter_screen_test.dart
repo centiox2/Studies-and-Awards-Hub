@@ -591,7 +591,7 @@ void main() {
           ('Tori Sample transcript.pdf', letter),
           ('Passport page.jpg', portrait),
           ('Application form.pdf', form),
-          ('Old notes.doc', Uint8List.fromList('hello'.codeUnits)),
+          ('Old notes.doc', oldDoc),
         ]);
         await shot('2-pages');
         final slots = c.read(converterProvider).slots;
@@ -659,6 +659,12 @@ void main() {
     }
   });
 }
+
+/// How a file of Word 97 to 2003 starts.
+final oldDoc = Uint8List.fromList([
+  ...[0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1],
+  ...List.filled(600, 0),
+]);
 
 class _Start extends ReportStartNotifier {
   @override

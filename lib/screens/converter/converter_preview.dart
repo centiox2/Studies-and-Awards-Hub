@@ -35,8 +35,8 @@ class _PreviewState extends ConsumerState<_Preview> {
   late final _pages = PageThumbs(
     (pdf, page, dpi) =>
         ref.read(converterToolsProvider).drawPage(pdf, page, dpi),
-    side: 1500,
-    most: 8,
+    side: 1300,
+    most: 3,
   );
   ConverterItem? _item;
   String? _problem;

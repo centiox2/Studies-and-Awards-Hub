@@ -25,6 +25,10 @@ abstract class ConvertHost {
     int color = 0,
   });
 
+  /// The app's own font [name] (assets/fonts/office): only what a document
+  /// uses is ever loaded.
+  Future<Uint8List> font(String name);
+
   /// How far along (0 to 1) and what it's doing now.
   void progress(double done, String doing);
 }

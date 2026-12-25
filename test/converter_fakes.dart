@@ -1,6 +1,7 @@
 // Made-up pictures and PDFs for the file converter's tests, and a host that
 // reads pictures as the app does but draws PDF pages as plain grey sheets
 // (the page renderer is part of Windows and Android).
+import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
@@ -40,6 +41,10 @@ class TestHost implements ConvertHost {
     bool italic = false,
     int color = 0,
   }) => drawWords(text, bold: bold, italic: italic, color: color);
+
+  @override
+  Future<Uint8List> font(String name) =>
+      File('assets/fonts/office/$name.ttf').readAsBytes();
 
   @override
   void progress(double done, String doing) {}

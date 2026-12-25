@@ -48,7 +48,15 @@ class WordReader {
 
   Xml? _xml(String name) {
     final b = _zip[name];
-    return b == null ? null : parseXml(b);
+    if (b == null) return null;
+    _zip.forget(name);
+    if (b.length > ConverterLimits.wordText) {
+      throw const ConverterProblem(
+        'This Word file is too long to convert here. Split it into parts in '
+        'Word first.',
+      );
+    }
+    return parseXml(b);
   }
 
   /// Not needed to show the text: a broken one is left out.
@@ -125,6 +133,10 @@ class WordReader {
       );
       final e = settings.child('w:evenAndOddHeaders');
       doc.evenAndOdd = e != null && isOn(e);
+      final adds = settings
+          .child('w:compat')
+          ?.child('w:doNotUseHTMLParagraphAutoSpacing');
+      doc.addsSpace = adds != null && isOn(adds);
       for (final c
           in settings.child('w:compat')?.all('w:compatSetting') ??
               const <Xml>[]) {

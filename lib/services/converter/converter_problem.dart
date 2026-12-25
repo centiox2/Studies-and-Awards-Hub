@@ -16,6 +16,15 @@ abstract final class ConverterLimits {
   /// One file.
   static const int fileBytes = 150 * 1024 * 1024;
 
+  /// A Word file, and the text in it once unpacked (thousands of pages).
+  static const int wordBytes = 60 * 1000 * 1000;
+  static const int wordText = 20 * 1024 * 1024;
+
+  static const wordTooBig = ConverterProblem(
+    'This Word file is over 60 MB, too big for this page. In Word: Save as › '
+    'Tools › Compress Pictures, or split it in two.',
+  );
+
   /// Everything chosen together.
   static const int allBytes = 300 * 1024 * 1024;
 
@@ -23,7 +32,7 @@ abstract final class ConverterLimits {
   static const int unpackedPart = 200 * 1024 * 1024;
 
   /// All parts of a Word file once unpacked.
-  static const int unpackedWord = 300 * 1024 * 1024;
+  static const int unpackedWord = 200 * 1024 * 1024;
 
   /// Pictures: width x height.
   static const int pixels = 120 * 1000 * 1000;

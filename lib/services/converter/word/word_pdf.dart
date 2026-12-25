@@ -53,8 +53,12 @@ class WordPdf {
     void measure(Iterable<Op> ops) {
       for (final o in ops) {
         if (o is PictureOp) {
-          final share = math.max(.05, 1 - o.crop[0] - o.crop[2]);
-          sizes[o.part] = math.max(sizes[o.part] ?? 0, o.width / share);
+          final [l, t, r, b] = o.crop;
+          sizes[o.part] = [
+            sizes[o.part] ?? 0,
+            o.width / math.max(.05, 1 - l - r),
+            o.height / math.max(.05, 1 - t - b),
+          ].reduce(math.max);
         } else if (o is TurnOp) {
           measure(o.ops);
         }
@@ -64,9 +68,9 @@ class WordPdf {
     for (final p in pages) {
       measure(p.all);
     }
-    for (final MapEntry(key: part, value: wide) in sizes.entries) {
+    for (final MapEntry(key: part, value: long) in sizes.entries) {
       host.progress(.75, 'Adding pictures');
-      _pictures[part] = await _picture(part, wide);
+      _pictures[part] = await _picture(part, long);
       zip.forget(part);
     }
 
@@ -323,8 +327,9 @@ class WordPdf {
       b
         ..write(_rgb(o.line!, 'RG'))
         ..write('${_n(o.lineWidth)} w ');
-      if (o.dash)
+      if (o.dash) {
         b.write('[${_n(o.lineWidth * 4)} ${_n(o.lineWidth * 3)}] 0 d ');
+      }
     }
     final l = o.x, r = o.x + o.width, t = h - o.y, f = h - o.y - o.height;
     final mx = (l + r) / 2, my = (t + f) / 2;
@@ -422,7 +427,7 @@ class WordPdf {
 
   // ---- Pictures ----
 
-  Future<(String, PdfRef)?> _picture(String part, double wide) async {
+  Future<(String, PdfRef)?> _picture(String part, double long) async {
     final bytes = zip[part];
     if (bytes == null) {
       unread++;
@@ -430,10 +435,11 @@ class WordPdf {
     }
     final name = 'P${_pictures.length}';
     final facts = JpegFacts.read(bytes);
-    // 300 dots an inch is as sharp as print gets.
-    final most = math.max(64, (wide / 72 * 300).ceil());
+    // 220 dots an inch, as Word keeps for print: more only takes memory.
+    final most = math.max(64, (long / 72 * 220).ceil());
     if (facts != null &&
-        facts.width <= most * 1.6 &&
+        (bytes.length < 400000 ||
+            math.max(facts.width, facts.height) <= most * 1.6) &&
         (facts.channels != 4 || facts.adobe)) {
       return (
         name,
@@ -456,13 +462,9 @@ class WordPdf {
       );
     }
     try {
-      final px = await host.decode(bytes, maxSide: 5000);
-      if (px.width <= most * 1.6) return (name, _image(px));
-      final s = most / px.width;
-      return (
-        name,
-        _image(px.resized(most, math.max(1, (px.height * s).round()))),
-      );
+      // Read at the size it's needed, not at the camera's.
+      final px = await host.decode(bytes, maxSide: (most * 1.2).round());
+      return (name, _image(px));
     } on ConverterProblem {
       // An old Windows drawing (EMF), or damaged.
       unread++;

@@ -12,7 +12,7 @@ import '../../services/converter/pictures.dart';
 /// Small pictures of PDF pages, drawn one at a time as they come into view
 /// and kept while their file is on the page.
 class PageThumbs {
-  PageThumbs(this._draw, {this.side = 300, this.most = 240});
+  PageThumbs(this._draw, {this.side = 300, this.most = 60});
 
   final Future<Pixels> Function(Uint8List pdf, int page, double dpi) _draw;
 

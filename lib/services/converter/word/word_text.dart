@@ -113,6 +113,21 @@ class Shaper {
     return (up: t.ascent * z, down: t.descent * z, gap: t.gap * z);
   }
 
+  /// Words already measured, by style: most of a text is the same few, so
+  /// each takes memory once.
+  final _known = <String, Map<String, List<Chunk>>>{};
+
+  List<Chunk> _shaped(String text, RunStyle style) {
+    final known = _known[style.key] ??= {};
+    final done = known[text];
+    if (done != null) return done;
+    final made = shape(text, style);
+    // A picture that's asked for comes later.
+    if (made.any((c) => identical(c.picture, _asked))) return made;
+    if (known.length > 20000) known.clear();
+    return known[text] = made;
+  }
+
   /// [text] in [style], as few pieces as its fonts allow.
   List<Chunk> shape(String text, RunStyle style) {
     final out = <Chunk>[];
@@ -222,7 +237,7 @@ class Shaper {
         Tok(
           kind == 1 ? TokKind.space : TokKind.word,
           style,
-          chunks: shape(t, style),
+          chunks: _shaped(t, style),
           link: link,
           breakBefore: after,
           rtl: t.runes.any(rtl),

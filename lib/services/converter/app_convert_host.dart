@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:printing/printing.dart';
 
 import 'convert_host.dart';
@@ -178,6 +179,12 @@ class AppConvertHost implements ConvertHost {
     bool italic = false,
     int color = 0,
   }) => drawWords(text, bold: bold, italic: italic, color: color);
+
+  @override
+  Future<Uint8List> font(String name) async {
+    final d = await rootBundle.load('assets/fonts/office/$name.ttf');
+    return d.buffer.asUint8List(d.offsetInBytes, d.lengthInBytes);
+  }
 
   @override
   void progress(double done, String doing) {}

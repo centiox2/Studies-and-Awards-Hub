@@ -27,6 +27,13 @@ class RunStyle {
       scale = p['scale'] as double? ?? 1,
       box = p['box'] as Edge? ?? Edge.none;
 
+  /// The same for styles that look the same.
+  late final String key = [
+    font, fontHigh, fontEast, fontComplex, size, bold, italic, caps, //
+    smallCaps, strike, doubleStrike, hidden, color, under, underColor,
+    highlight, shade, vert, raise, spacing, scale, identityHashCode(box),
+  ].join('|');
+
   static int? _or(Object? v) => v is int && v >= 0 ? v : null;
 
   final String font;
@@ -493,6 +500,9 @@ class WordDocument {
 
   /// The version of Word it behaves like (15: 2013 and later).
   int mode = 12;
+
+  /// The space after a paragraph and before the next are both kept.
+  bool addsSpace = false;
   String? title;
 
   /// What may look different, in plain words.

@@ -3,14 +3,12 @@ import 'dart:typed_data';
 import 'installed_fonts.dart';
 import 'ttf.dart';
 
-/// The fonts that come with the app, by file name.
-final officeFonts = [
-  for (final f in [
-    'Carlito', 'Caladea', 'LiberationSans', 'LiberationSerif', //
-    'LiberationMono',
-  ])
-    for (final s in ['Regular', 'Bold', 'Italic', 'BoldItalic']) '$f-$s',
-];
+/// Thrown when a document turns out to need one of the app's own fonts that
+/// isn't loaded yet: the caller loads it and starts that step again.
+class FontWanted implements Exception {
+  const FontWanted(this.name);
+  final String name;
+}
 
 /// A font in one style, and the letters of it that are used.
 class Face {
@@ -27,9 +25,8 @@ class Face {
 
 /// Finds a font for each name a document uses.
 class WordFonts {
-  WordFonts(this._own);
-
-  final Map<String, Uint8List> _own;
+  /// The app's own fonts loaded so far, by name.
+  final loaded = <String, Uint8List>{};
   final _installed = InstalledFonts();
   final _faces = <String, Face?>{};
   final _read = <String, List<Ttf>>{};
@@ -125,7 +122,7 @@ class WordFonts {
         ? (italic ? 'BoldItalic' : 'Bold')
         : (italic ? 'Italic' : 'Regular');
     return _faces['own|$file-$style'] ??= Face(
-      Ttf.read(_own['$file-$style'] ?? _own.values.first)!,
+      Ttf.read(loaded['$file-$style'] ?? (throw FontWanted('$file-$style')))!,
     );
   }
 

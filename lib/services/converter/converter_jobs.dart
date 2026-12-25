@@ -8,13 +8,20 @@ import 'pdf_pages.dart';
 import 'pdf_reader.dart';
 import 'pdf_shrink.dart';
 import 'pictures.dart';
+import 'source_bytes.dart';
 
 /// A file to convert.
 class SourceFile {
-  const SourceFile(this.name, this.bytes, this.kind);
+  const SourceFile(this.name, this.bytes, this.kind, {this.path});
   final String name;
+
+  /// Empty when it's read from [path] once its turn comes.
   final Uint8List bytes;
   final FileKind kind;
+  final String? path;
+
+  /// Its contents, not kept.
+  Uint8List read() => bytes.isEmpty && path != null ? readSource(path!) : bytes;
 
   String get baseName => baseNameOf(name);
 }
@@ -87,6 +94,8 @@ class PartHost implements ConvertHost {
     bool italic = false,
     int color = 0,
   }) => host.words(text, bold: bold, italic: italic, color: color);
+  @override
+  Future<Uint8List> font(String name) => host.font(name);
   @override
   void progress(double done, String doing) => host.progress(
     from + (to - from) * done.clamp(0, 1),

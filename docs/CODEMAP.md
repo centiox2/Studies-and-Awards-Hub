@@ -564,6 +564,9 @@ The connection to Supabase and the sync engine.
 | [pdf_reader.dart](../lib/services/converter/pdf_reader.dart) | Reads a PDF: its objects, its pages, and unpacked data. A file whose table of contents is broken is read by looking through all of it. | PdfPageInfo, PdfReader, PdfNotes, PdfLockedProblem, pdfDebug() |
 | [pdf_shrink.dart](../lib/services/converter/pdf_shrink.dart) | How a file got under its limit. | ShrinkWay, ShrinkResult, shrinkPdf(), pageAsPicture(), shrinkPicture() |
 | [pictures.dart](../lib/services/converter/pictures.dart) | What a file is, by looking inside it (its name can be wrong). | FileKind, kindOfFile(), encodePng(), crc32(), zipOf(), PhotoSize |
+| [source_bytes.dart](../lib/services/converter/source_bytes.dart) | Reads a chosen file where the conversion runs, so it isn't kept in memory before or after. |  |
+| [source_bytes_io.dart](../lib/services/converter/source_bytes_io.dart) |  | readSource() |
+| [source_bytes_none.dart](../lib/services/converter/source_bytes_none.dart) | A browser gives a file's contents, never its place. | readSource() |
 
 ### `lib/services/converter/word/`
 
@@ -573,7 +576,7 @@ The connection to Supabase and the sync engine.
 | [installed_fonts_io.dart](../lib/services/converter/word/installed_fonts_io.dart) | Windows' fonts, found by family name. Only each file's first pages are read until one is wanted. | InstalledFonts |
 | [installed_fonts_none.dart](../lib/services/converter/word/installed_fonts_none.dart) | None can be read here. | InstalledFonts |
 | [ttf.dart](../lib/services/converter/word/ttf.dart) | A TrueType font: how wide its letters are, and a small copy with only the letters used, for a PDF. | Ttf |
-| [word_fonts.dart](../lib/services/converter/word/word_fonts.dart) | Finds a font for each name a document uses. | Face, WordFonts |
+| [word_fonts.dart](../lib/services/converter/word/word_fonts.dart) | Finds a font for each name a document uses. | FontWanted, Face, WordFonts |
 | [word_job.dart](../lib/services/converter/word/word_job.dart) | Word files (.docx) made into PDFs, each on its own. | WordJob, LaidWord, layWord() |
 | [word_layout.dart](../lib/services/converter/word/word_layout.dart) | Where text can't go: a picture it flows round. | WordLayout |
 | [word_model.dart](../lib/services/converter/word/word_model.dart) | How letters look, everything worked out. | RunStyle, Inline, TextInline, TabInline, PlaceTabInline, BreakKind, BreakInline, PageInline, NoteInline, MarkInline, DrawingInline, Anchor, Drawing, Block +7 more |

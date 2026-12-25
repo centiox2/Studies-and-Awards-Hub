@@ -1,16 +1,17 @@
 // The converter's own Word engine: made-up documents laid out page by page,
 // where lines and pages end, what is warned about, and bad files refused.
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:client_tracker/services/converter/convert_runner.dart';
 import 'package:client_tracker/services/converter/converter_jobs.dart';
 import 'package:client_tracker/services/converter/converter_problem.dart';
 import 'package:client_tracker/services/converter/pdf_objects.dart';
 import 'package:client_tracker/services/converter/pdf_reader.dart';
 import 'package:client_tracker/services/converter/pictures.dart';
-import 'package:client_tracker/services/converter/word/word_fonts.dart';
 import 'package:client_tracker/services/converter/word/word_job.dart';
 import 'package:client_tracker/services/converter/word/word_ops.dart';
 import 'package:client_tracker/services/converter/word/word_reader.dart';
@@ -19,19 +20,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'converter_fakes.dart';
 import 'word_samples.dart';
 
-final fonts = {
-  for (final f in officeFonts)
-    f: File('assets/fonts/office/$f.ttf').readAsBytesSync(),
-};
-
-Future<LaidWord> lay(Uint8List docx) => layWord(TestHost(), docx, fonts);
+Future<LaidWord> lay(Uint8List docx) => layWord(TestHost(), docx);
 
 Future<ConvertedFile> make(
   Uint8List docx, [
   String name = 'Letter.docx',
-]) async => (await WordJob([
-  SourceFile(name, docx, FileKind.word),
-], fonts).run(TestHost())).single;
+]) async =>
+    (await WordJob([SourceFile(name, docx, FileKind.word)]).run(TestHost()))
+        .single;
 
 /// The lines of a page as they read: words on the same height, left to right.
 List<({double x, double y, double right, String text})> lines(WordPage page) {
@@ -234,6 +230,67 @@ void main() {
       }
       final made = await make(hardParts());
       expect(made.warnings, contains(contains('are pictures in the PDF')));
+    });
+  });
+
+  group('light on memory', () {
+    test('about a hundred pages with photos', () async {
+      String mb(int bytes) => '${(bytes / 1048576).round()} MB';
+      final folder = Directory.systemTemp.createTempSync('word');
+      addTearDown(() => folder.deleteSync(recursive: true));
+      final file = File('${folder.path}/Thick report.docx')
+        ..writeAsBytesSync(thickReport());
+      final size = file.lengthSync();
+      await Future<void>.delayed(const Duration(seconds: 1));
+      final before = ProcessInfo.currentRss;
+      var top = before;
+      final timer = Timer.periodic(const Duration(milliseconds: 10), (_) {
+        top = math.max(top, ProcessInfo.currentRss);
+      });
+      final watch = Stopwatch()..start();
+      // As the app runs it: in an isolate that ends with the job.
+      final made = await startConvert(
+        WordJob([
+          SourceFile(
+            'Thick report.docx',
+            Uint8List(0),
+            FileKind.word,
+            path: file.path,
+          ),
+        ]),
+        TestHost(),
+      ).result;
+      final took = watch.elapsed;
+      timer.cancel();
+      expect(made.single.pages, 101);
+      await Future<void>.delayed(const Duration(seconds: 2));
+      // Read in the job's own log.
+      // ignore: avoid_print
+      print(
+        'WORD MEMORY: file ${mb(size)}, before ${mb(before)}, peak ${mb(top)}, '
+        'after ${mb(ProcessInfo.currentRss)}, PDF '
+        '${mb(made.single.bytes.length)}, ${took.inMilliseconds} ms',
+      );
+      expect(top - before, lessThan(500 * 1024 * 1024));
+      expect(took, lessThan(const Duration(seconds: 60)));
+    }, timeout: const Timeout(Duration(minutes: 3)));
+
+    test('only the fonts a document uses are loaded', () async {
+      final host = _FontCounter();
+      await layWord(host, recommendationLetter());
+      // On Windows its own fonts are used.
+      if (Platform.isWindows) return;
+      expect(host.asked.toSet(), {
+        'LiberationSerif-Regular',
+        'LiberationSerif-Bold',
+        'LiberationSerif-Italic',
+      });
+      expect(host.asked, hasLength(3));
+    });
+
+    test('far too much text is refused before it fills the memory', () async {
+      final long = 'x' * (21 * 1024 * 1024);
+      expect(await refusal(docx(p(long))), contains('too long'));
     });
   });
 
@@ -474,6 +531,16 @@ void main() {
       }
     });
   });
+}
+
+class _FontCounter extends TestHost {
+  final asked = <String>[];
+
+  @override
+  Future<Uint8List> font(String name) {
+    asked.add(name);
+    return super.font(name);
+  }
 }
 
 /// A zip with one part that is already packed.

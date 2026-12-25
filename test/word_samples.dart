@@ -520,7 +520,6 @@ Uint8List recommendationLetter() => docx(
         [
           r('EASTVALE TECHNICAL COLLEGE', '$bold<w:sz w:val="28"/>'),
           tab,
-          tab,
           r('Department of Civil Engineering', '<w:sz w:val="18"/>'),
         ],
         '<w:pStyle w:val="Header"/><w:pBdr><w:bottom w:val="single" w:sz="8" w:space="4" w:color="1F3864"/></w:pBdr>',
@@ -922,16 +921,8 @@ Uint8List longReport() {
           for (var i = 1; i <= 60; i++)
             row([
               c('XS-${'$i'.padLeft(2, '0')}', 1500),
-              c(
-                '${(1.2 + i % 7 * .13).toStringAsFixed(2)}',
-                2505,
-                style: _right,
-              ),
-              c(
-                '${(14 + i % 11 * 1.7).toStringAsFixed(1)}',
-                2505,
-                style: _right,
-              ),
+              c((1.2 + i % 7 * .13).toStringAsFixed(2), 2505, style: _right),
+              c((14 + i % 11 * 1.7).toStringAsFixed(1), 2505, style: _right),
               c(
                 i % 9 == 0
                     ? 'Measured after rain; the bank had slipped and the '
@@ -1116,6 +1107,30 @@ Uint8List hardParts() => docx(
         '</c:plotArea></c:chart></c:chartSpace>',
   },
 );
+
+/// About a hundred pages with a camera's photo on every third.
+Uint8List thickReport() {
+  final photos = {
+    for (var i = 0; i < 8; i++)
+      'media/p$i.jpg': encodeJpeg(
+        photo(3000 + 8 * i, 2000, noise: 24),
+        quality: 88,
+      ),
+  };
+  return docx(
+    [
+      for (var i = 0; i < 100; i++) ...[
+        heading(1, 'Part ${i + 1}'),
+        for (var k = 0; k < (i % 3 == 0 ? 5 : 11); k++)
+          p(_filler[(i + k) % _filler.length], _both),
+        if (i % 3 == 0) p(picture('rIdP${i ~/ 3 % 8}', 420, 280), _center),
+        p('<w:r><w:br w:type="page"/></w:r>'),
+      ],
+    ].join(),
+    links: {for (var i = 0; i < 8; i++) 'rIdP$i': ('image', 'media/p$i.jpg')},
+    parts: photos,
+  );
+}
 
 /// Every sample, by name.
 Map<String, Uint8List Function()> get wordSamples => {

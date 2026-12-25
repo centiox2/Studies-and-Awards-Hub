@@ -3,7 +3,6 @@ import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../state/app_state.dart';
@@ -15,7 +14,6 @@ import 'converter_problem.dart';
 import 'jpeg.dart';
 import 'pdf_reader.dart';
 import 'pictures.dart';
-import 'word/word_fonts.dart' show officeFonts;
 import 'word/word_job.dart';
 
 /// What the converter can do with files.
@@ -51,11 +49,16 @@ class ConverterItem {
     this.width = 0,
     this.height = 0,
     this.notes = const PdfNotes(),
-  });
+    int? size,
+  }) : _size = size;
 
   final int id;
   final String name;
+
+  /// Empty for a Word file with a [path]: it's read when it's converted.
   final Uint8List bytes;
+  final int? _size;
+  int get size => _size ?? bytes.length;
   final FileKind kind;
 
   /// Where it is on this computer (never written over).
@@ -69,7 +72,7 @@ class ConverterItem {
   final int height;
   final PdfNotes notes;
 
-  SourceFile get source => SourceFile(name, bytes, kind);
+  SourceFile get source => SourceFile(name, bytes, kind, path: path);
 }
 
 /// A page in the arrangement: a page of a PDF, or a picture.
@@ -342,13 +345,6 @@ class ConverterTools {
     void Function(double done, String doing) onProgress,
   ) => startConvert(job, AppConvertHost(), onProgress: onProgress);
 
-  /// The fonts for Word files.
-  Future<Map<String, Uint8List>> fonts() async => {
-    for (final f in officeFonts)
-      f: (await rootBundle.load('assets/fonts/office/$f.ttf')).buffer
-          .asUint8List(),
-  };
-
   /// A page of a PDF for the screen.
   Future<Pixels> drawPage(Uint8List pdf, int page, double dpi) =>
       drawPdfPage(pdf, page, dpi);
@@ -509,11 +505,17 @@ class ConverterNotifier extends Notifier<ConverterState> {
         ConverterItem? item;
         String? problem;
         try {
-          final all = state.items.fold(0, (n, i) => n + i.bytes.length);
+          final all = state.items.fold(0, (n, i) => n + i.size);
           if (f.size > ConverterLimits.fileBytes) {
             problem =
                 'it’s ${sizeInWords(f.size)}, over the '
                 '${sizeInWords(ConverterLimits.fileBytes)} this page takes.';
+          } else if (f.size > ConverterLimits.wordBytes &&
+              RegExp(
+                r'\.do[ct][xm]?$',
+                caseSensitive: false,
+              ).hasMatch(f.name)) {
+            problem = ConverterLimits.wordTooBig.message;
           } else if (all + f.size > ConverterLimits.allBytes) {
             problem =
                 'together the files are over '
@@ -523,10 +525,13 @@ class ConverterNotifier extends Notifier<ConverterState> {
             final looked = await ref
                 .read(converterToolsProvider)
                 .look(_next++, f.name, bytes);
+            // Read again when it's converted: no need to keep it.
+            final later = looked.kind == FileKind.word && f.path != null;
             item = ConverterItem(
               id: looked.id,
               name: looked.name,
-              bytes: looked.bytes,
+              bytes: later ? Uint8List(0) : looked.bytes,
+              size: looked.bytes.length,
               kind: looked.kind,
               path: f.path,
               pages: looked.pages,
@@ -574,7 +579,7 @@ class ConverterNotifier extends Notifier<ConverterState> {
     final only = state.items.length == 1 ? state.items.single : null;
     if (only != null &&
         only.kind == FileKind.pdf &&
-        only.bytes.length > state.options.limit) {
+        only.size > state.options.limit) {
       return ConverterTool.shrink;
     }
     return tools.first;
@@ -752,14 +757,14 @@ class ConverterNotifier extends Notifier<ConverterState> {
         ],
       };
 
-  Future<ConvertJob?> _job() async {
+  ConvertJob? _job() {
     final s = state, o = s.options;
     final items = s.taken;
     if (items.isEmpty) return null;
     final files = [for (final i in items) i.source];
     switch (s.tool!) {
       case ConverterTool.word:
-        return WordJob(files, await ref.read(converterToolsProvider).fonts());
+        return WordJob(files);
       case ConverterTool.pages:
         if (s.slots.isEmpty) return null;
         final at = {for (final (n, i) in items.indexed) i.id: n};
@@ -826,23 +831,16 @@ class ConverterNotifier extends Notifier<ConverterState> {
   /// How many bytes of results are kept at once.
   static int get _room => _phone ? 200 * 1000 * 1000 : 800 * 1000 * 1000;
 
-  /// The latest start: an older one that was cancelled goes no further.
-  int _turn = 0;
-
   /// Starts what's chosen. True when it made something.
   Future<bool> run() async {
     if (state.busy) return false;
-    if (state.tool == null || state.taken.isEmpty) return false;
-    if (state.tool == ConverterTool.pages && state.slots.isEmpty) return false;
+    final job = _job();
+    if (job == null) return false;
     state = state.copyWith(
       progress: () => 0,
       doing: 'Starting',
       problems: const [],
     );
-    final turn = ++_turn;
-    final job = await _job();
-    // Cancelled, or someone else signed in, meanwhile.
-    if (!ref.mounted || turn != _turn || job == null) return false;
     final originals = {for (final i in state.taken) ?i.path};
     final run = _run = ref.read(converterToolsProvider).start(job, (d, what) {
       if (_run != null && state.busy) {
@@ -882,7 +880,6 @@ class ConverterNotifier extends Notifier<ConverterState> {
   }
 
   void cancel() {
-    _turn++;
     final run = _run;
     _run = null;
     run?.cancel();

@@ -51,6 +51,8 @@ class _Turns implements ConvertHost {
   }) =>
       _then(() => inner.words(text, bold: bold, italic: italic, color: color));
   @override
+  Future<Uint8List> font(String name) => _then(() => inner.font(name));
+  @override
   void progress(double done, String doing) {
     if (stopped) throw const ConvertCancelled();
     onProgress(done, doing);

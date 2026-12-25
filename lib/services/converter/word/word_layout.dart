@@ -101,6 +101,9 @@ class _Line {
   bool last = false;
   BreakKind? stop;
 
+  /// Its spaces are narrowed a little, so one more word fits.
+  bool tight = false;
+
   double up = 0;
   double down = 0;
   double height = 0;
@@ -402,7 +405,10 @@ class WordLayout {
           full = true;
         case TokKind.word || TokKind.drawing:
           if (x + t.width > limit + .05) {
-            if (cutAt != null) {
+            if (_squeezes(para, line, i, x, limit, cutAt == null, cutEnd)) {
+              line.tight = true;
+              limit = x + t.width;
+            } else if (cutAt != null) {
               line.toks.length = cutToks;
               line.end = cutEnd;
               final last = line.toks.lastOrNull;
@@ -433,6 +439,42 @@ class WordLayout {
       i++;
     }
     return finish(i);
+  }
+
+  /// Whether the word at [i] joins a justified line it doesn't quite fit,
+  /// as Word 2013 and later do: when narrowing the spaces takes less than
+  /// widening them would, and under a fifth or so of their width.
+  bool _squeezes(
+    _Para para,
+    _Line line,
+    int i,
+    double x,
+    double limit,
+    bool nowhereElse,
+    double cutEnd,
+  ) {
+    if (doc.mode < 15 || nowhereElse || line.tight) return false;
+    if (para.block.align != 'both') return false;
+    final toks = para.toks;
+    var after = i + 1;
+    while (after < toks.length && toks[after].kind == TokKind.mark) {
+      after++;
+    }
+    // Only a whole word, up to its space.
+    if (after < toks.length &&
+        toks[after].kind != TokKind.space &&
+        toks[after].kind != TokKind.stop) {
+      return false;
+    }
+    var spaces = 0.0;
+    for (final t in line.toks) {
+      if (t.tok.kind == TokKind.space) spaces += t.width;
+      if (t.tok.kind == TokKind.tab || t.tok.kind == TokKind.placeTab) {
+        return false;
+      }
+    }
+    final over = x + toks[i].width - limit;
+    return over < spaces * .22 && over < limit - cutEnd;
   }
 
   double _label(ParagraphBlock p, _Line line, double start, double left) {
@@ -663,9 +705,10 @@ class WordLayout {
     };
     var shift = 0.0, each = 0.0, from = 0;
     if (align == 'both') {
-      if (line.last && p.align != 'distribute' || line.stop != null) {
+      if (!line.tight &&
+          (line.last && p.align != 'distribute' || line.stop != null)) {
         align = p.rtl ? 'right' : 'left';
-      } else if (room > 0) {
+      } else if (room > 0 || line.tight) {
         // Only spaces after the last Tab stretch.
         for (var i = 0; i < n; i++) {
           if (const {
@@ -692,7 +735,7 @@ class WordLayout {
     var placed = [
       for (final t in line.toks.take(n)) _Placed(t.tok, t.x, t.width),
     ];
-    if (each > 0) {
+    if (each != 0) {
       var push = 0.0;
       for (final (i, t) in placed.indexed) {
         t.x += push;
@@ -1105,12 +1148,13 @@ class WordLayout {
 
   // ---- Text in one place: a cell, a header, a box, a note ----
 
-  /// The space between two paragraphs: both count, unless they're alike
-  /// and say not to.
-  static double _between(ParagraphBlock? a, ParagraphBlock b) {
+  /// The space between two paragraphs: the larger of what each asks (both,
+  /// when the file says so), none from one that skips it between its like.
+  double _between(ParagraphBlock? a, ParagraphBlock b) {
     final alike = a != null && a.styleId == b.styleId;
-    return (a == null || a.contextual && alike ? 0 : a.after) +
-        (b.contextual && alike ? 0 : b.before);
+    final after = a == null || a.contextual && alike ? 0.0 : a.after;
+    final before = b.contextual && alike ? 0.0 : b.before;
+    return doc.addsSpace ? after + before : math.max(after, before);
   }
 
   _Flow _local(List<Block> blocks, double width, {_Ground? ground}) {
