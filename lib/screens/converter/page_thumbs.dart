@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:collection';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
@@ -13,21 +12,22 @@ import '../../services/converter/pictures.dart';
 /// Small pictures of PDF pages, drawn one at a time as they come into view
 /// and kept while their file is on the page.
 class PageThumbs {
-  PageThumbs(this._draw);
+  PageThumbs(this._draw, {this.side = 300, this.most = 240});
 
   final Future<Pixels> Function(Uint8List pdf, int page, double dpi) _draw;
 
   /// Newest use last; the oldest go when there are many.
-  final _kept = LinkedHashMap<(int, int), ui.Image>();
+  final _kept = <(int, int), ui.Image>{};
   final _waiting =
       <(int, int), (Uint8List, double, List<Completer<ui.Image?>>)>{};
   bool _drawing = false;
   bool _closed = false;
 
-  static const _most = 240;
+  /// How many are kept.
+  final int most;
 
   /// Pixels on a thumbnail's longer side.
-  static const side = 300.0;
+  final double side;
 
   ui.Image? now(int item, int page) {
     final key = (item, page);
@@ -83,7 +83,7 @@ class PageThumbs {
       }
       if (image != null) {
         _kept[key] = image;
-        while (_kept.length > _most) {
+        while (_kept.length > most) {
           _kept.remove(_kept.keys.first)!.dispose();
         }
       }
@@ -216,8 +216,8 @@ class _ThumbViewState extends State<ThumbView> {
       picture = Image(
         image: ResizeImage(
           MemoryImage(widget.item.bytes),
-          width: PageThumbs.side.toInt(),
-          height: PageThumbs.side.toInt(),
+          width: widget.thumbs.side.toInt(),
+          height: widget.thumbs.side.toInt(),
           policy: ResizeImagePolicy.fit,
         ),
         fit: BoxFit.fill,

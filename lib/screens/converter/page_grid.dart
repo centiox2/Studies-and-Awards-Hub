@@ -242,11 +242,12 @@ class _PageGridState extends ConsumerState<PageGrid> {
       onTurn: s.busy ? null : () => _notifier.turnPages({slot.id}, 90),
       onRemove: s.busy ? null : () => _notifier.removePages({slot.id}),
     );
-    if (s.busy)
+    if (s.busy) {
       return KeyedSubtree(
         key: ValueKey('converter-page-${slot.id}'),
         child: cell,
       );
+    }
     final flying = Opacity(
       opacity: .92,
       child: SizedBox(

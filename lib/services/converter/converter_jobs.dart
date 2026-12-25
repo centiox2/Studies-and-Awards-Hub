@@ -155,7 +155,9 @@ class BuildPdfJob extends ConvertJob {
         ConvertedFile(
           '$name.pdf',
           buildPdf(sources, title: name),
-          before: used.fold(0, (n, i) => n + files[i].bytes.length),
+          before: parts.length > 1
+              ? 0
+              : used.fold(0, (n, i) => n + files[i].bytes.length),
           pages: pages.length,
           warnings: [
             if (notes.any((n) => n.adobeOnly)) adobeOnlyWarning,
@@ -407,7 +409,6 @@ class PdfToPicturesJob extends ConvertJob {
                       '${'${n + 1}'.padLeft(digits, '0')}'
                       '.${png ? 'png' : 'jpg'}',
             bytes,
-            before: files[i].bytes.length,
             width: px.width,
             height: px.height,
             warnings: out.isEmpty ? warnings : const [],

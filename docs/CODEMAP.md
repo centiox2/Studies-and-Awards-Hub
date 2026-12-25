@@ -193,7 +193,11 @@ Reading and writing the device database.
 
 | File | What it is | Declares |
 | --- | --- | --- |
+| [converter_options.dart](../lib/screens/converter/converter_options.dart) | The chosen tool's choices, with good ones made already. | ConverterOptionsCard |
+| [converter_preview.dart](../lib/screens/converter/converter_preview.dart) | A look at what was made, before it's saved or sent. Pages are drawn as they're scrolled to, so a long PDF is fine on a phone. | showConverterPreview(), convertedFacts() |
+| [converter_results.dart](../lib/screens/converter/converter_results.dart) | What was made this session, newest first. It's only kept here: nothing is on the device until it's saved. | ConverterResults |
 | [converter_screen.dart](../lib/screens/converter/converter_screen.dart) | File converter: PDFs and pictures changed on the device itself, so nobody takes a client's passport to a converter site. | ConverterScreen, converterToolIcon() |
+| [converter_send.dart](../lib/screens/converter/converter_send.dart) | Where this person may put what was made: only what works for them is offered (the online database checks again). | converterTargetsProvider, showConverterSend() |
 | [page_grid.dart](../lib/screens/converter/page_grid.dart) | Every page of the new PDF, in order: drag to move (hold first on a phone), tap to select, turn or take out. A sliver, so long files only draw what's in view. | PageGrid |
 | [page_thumbs.dart](../lib/screens/converter/page_thumbs.dart) | Small pictures of PDF pages, drawn one at a time as they come into view and kept while their file is on the page. | PageThumbs, ThumbView |
 
