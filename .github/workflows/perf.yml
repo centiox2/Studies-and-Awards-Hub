@@ -10,6 +10,11 @@ on:
         description: Also time this commit's app on the same machine (A/B)
         required: false
         default: ''
+      test:
+        description: What to measure
+        type: choice
+        options: [perf, memory]
+        default: perf
   push:
     branches: [perf-work]
     paths:
@@ -60,9 +65,10 @@ jobs:
         shell: bash
         env:
           BASE: ${{ inputs.base }}
+          TEST: ${{ inputs.test || 'perf' }}
         run: |
           drive() {
-            flutter drive --profile -d windows               --driver test_driver/perf_driver.dart               --target integration_test/perf_test.dart
+            flutter drive --profile -d windows               --driver "test_driver/${TEST}_driver.dart"               --target "integration_test/${TEST}_test.dart"
             mkdir -p build/runs && cp build/perf/summary.md "build/runs/$1.md"
           }
           head=$(git rev-parse HEAD)

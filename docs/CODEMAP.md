@@ -1473,6 +1473,7 @@ suites: `test/cloud_sync_test.dart` (a fake online database in memory,
 
 | File | What it covers |
 | --- | --- |
+| [memory_test.dart](../integration_test/memory_test.dart) | What memory the real app (profile build) takes with a big office's worth |
 | [perf_test.dart](../integration_test/perf_test.dart) | The real app (profile build) timed with a big office's worth of pretend |
 
 ### `tool/`
