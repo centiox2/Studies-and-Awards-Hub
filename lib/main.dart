@@ -19,6 +19,7 @@ import 'services/app_diagnostic_log.dart';
 import 'services/diagnostic_trail.dart';
 import 'services/os_version.dart';
 import 'services/app_info.dart';
+import 'services/alert_sound.dart';
 import 'services/app_links.dart';
 import 'services/backup_crypto.dart';
 import 'services/backup_service.dart';
@@ -74,6 +75,7 @@ Future<void> main() async {
   final android = !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
   DesktopAlerts.enabled = windows || android;
   PhoneAlerts.enabled = android;
+  AlertSounds.enabled = true;
   HomeWidget.enabled = android;
   DesktopShell.enabled = windows;
   // Restarting to update asks before closing over something typed.
@@ -84,7 +86,9 @@ Future<void> main() async {
   // Tablets: bigger buttons, and records open beside the list.
   TouchScreen.enabled =
       !kIsWeb && (android || defaultTargetPlatform == TargetPlatform.iOS);
-  ReportBadgeNotifier.checkWhileHidden = windows;
+  // (Browsers have no notifications of their own here: a tab in the
+  // background makes its sound.)
+  ReportBadgeNotifier.checkWhileHidden = windows || kIsWeb;
   GraphicsCache.enabled = windows;
   // Recorded with each revenue change, so the history says where it came
   // from.

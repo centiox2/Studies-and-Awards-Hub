@@ -10,11 +10,15 @@ import 'package:timezone/timezone.dart' as tz;
 import 'package:workmanager/workmanager.dart';
 
 import '../config/cloud_config.dart';
+import 'alert_sound.dart';
+import 'app_links.dart';
 import 'phone_alerts.dart';
 import 'session_secrets.dart';
 import 'todo_model.dart';
+import '../state/app_state.dart' show AppTab;
 
 const _checkName = 'sahub-report-check';
+const _signOutName = 'sahub-sign-out';
 const _todoIdsKey = 'phone_alerts.todo_ids';
 
 /// Android's notifications, set up once (in the app or the background
@@ -33,49 +37,147 @@ Future<FlutterLocalNotificationsPlugin?> phoneNotifications() async {
   return _plugin = plugin;
 }
 
-/// The one channel S&A Hub's notifications go in (Android's settings list
-/// it by this name).
-const phoneDetails = NotificationDetails(
-  android: AndroidNotificationDetails(
-    'sahub_alerts',
-    'Tasks and reminders',
-    channelDescription:
-        'Tasks given to you or returned, @mentions and to-do reminders.',
-    importance: Importance.high,
-    priority: Priority.high,
-    onlyAlertOnce: true,
-  ),
+const _name = 'Tasks and reminders';
+const _about = 'Tasks given to you or returned, @mentions and to-do reminders.';
+
+/// How a notification is shown: in the channel of [sound], or without a
+/// sound in the quiet one.
+NotificationDetails phoneDetails(
+  AlertSound sound, {
+  bool quiet = false,
+  String? tag,
+}) => NotificationDetails(
+  android: quiet
+      ? AndroidNotificationDetails(
+          quietChannel,
+          '$_name, without a sound',
+          channelDescription: 'More of the same moment, and in quiet hours.',
+          importance: Importance.low,
+          priority: Priority.low,
+          tag: tag,
+        )
+      : AndroidNotificationDetails(
+          sound.channel,
+          _name,
+          channelDescription: _about,
+          importance: Importance.high,
+          priority: Priority.high,
+          onlyAlertOnce: true,
+          playSound: sound != AlertSound.off,
+          sound: _soundOf(sound),
+          tag: tag,
+        ),
 );
+
+AndroidNotificationSound? _soundOf(AlertSound sound) => sound == AlertSound.off
+    ? null
+    : RawResourceAndroidNotificationSound('sahub_${sound.name}');
+
+Future<AlertSound> _chosenSound() async => AlertSound.of(
+  await SharedPreferencesAsync().getString(PhoneAlerts.soundKey),
+);
+
+Future<AndroidFlutterLocalNotificationsPlugin?> _android() async =>
+    (await phoneNotifications())
+        ?.resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin
+        >();
+
+bool _withSound(String channel) => channel.startsWith('sahub_alerts');
+
+/// Makes [sound]'s channel. Android keeps what the person set for a
+/// channel (switched off, or less loud): the new one starts the same.
+Future<void> useChannel(AlertSound sound) async {
+  final android = await _android();
+  if (android == null) return;
+  final there = await android.getNotificationChannels() ?? const [];
+  if (there.any((c) => c.id == sound.channel)) return;
+  final before = there.where((c) => _withSound(c.id)).firstOrNull;
+  await android.createNotificationChannel(
+    AndroidNotificationChannel(
+      sound.channel,
+      _name,
+      description: _about,
+      importance: before?.importance ?? Importance.high,
+      playSound: sound != AlertSound.off,
+      sound: _soundOf(sound),
+    ),
+  );
+}
+
+Future<void> dropOtherChannels(String keep) async {
+  final android = await _android();
+  if (android == null) return;
+  for (final c in await android.getNotificationChannels() ?? const []) {
+    if (_withSound(c.id) && c.id != keep) {
+      await android.deleteNotificationChannel(channelId: c.id);
+    }
+  }
+}
+
+Future<bool> channelOff(AlertSound sound) async {
+  final there = await (await _android())?.getNotificationChannels();
+  return there?.any(
+        (c) => c.id == sound.channel && c.importance == Importance.none,
+      ) ??
+      false;
+}
+
+Future<void> openSettings() async =>
+    (await _android())?.openAppNotificationSettings();
 
 /// Android 13 and later ask before an app may show notifications.
 Future<bool> askPhonePermission() async {
-  final plugin = await phoneNotifications();
-  final android = plugin
-      ?.resolvePlatformSpecificImplementation<
-        AndroidFlutterLocalNotificationsPlugin
-      >();
+  final android = await _android();
   if (android == null) return false;
   return await android.requestNotificationsPermission() ?? false;
 }
 
-Future<void> showOnPhone(int id, String title, String body) async {
+/// Shows one on the phone. A Tasks and reports one ([link] to it) goes in
+/// the same place as the server's own of it, so there is never a second.
+Future<void> showOnPhone(
+  int id,
+  String title,
+  String body, {
+  String? link,
+  bool sound = true,
+}) async {
   final plugin = await phoneNotifications();
+  final report = link == AppLink.notification(id).url;
   await plugin?.show(
-    id: id,
+    id: report ? 0 : id,
     title: title,
     body: body,
-    notificationDetails: phoneDetails,
+    notificationDetails: phoneDetails(
+      await _chosenSound(),
+      quiet: !sound,
+      tag: report ? alertTag(id) : null,
+    ),
+    payload: link,
   );
 }
 
 bool _workmanagerReady = false;
+Future<void> _startWorkmanager() async {
+  if (_workmanagerReady) return;
+  await Workmanager().initialize(phoneBackgroundCheck);
+  _workmanagerReady = true;
+}
+
+Future<void> endSignInLater() async {
+  if (!Platform.isAndroid) return;
+  await _startWorkmanager();
+  await Workmanager().registerOneOffTask(
+    _signOutName,
+    _signOutName,
+    constraints: Constraints(networkType: NetworkType.connected),
+    existingWorkPolicy: ExistingWorkPolicy.replace,
+  );
+}
 
 Future<void> scheduleCheck(bool on) async {
   if (!Platform.isAndroid) return;
-  if (!_workmanagerReady) {
-    await Workmanager().initialize(phoneBackgroundCheck);
-    _workmanagerReady = true;
-  }
+  await _startWorkmanager();
   if (!on) {
     await Workmanager().cancelByUniqueName(_checkName);
     return;
@@ -94,31 +196,34 @@ Future<void> scheduleCheck(bool on) async {
 /// or a saved id list that misses some).
 Future<void> _scheduling = Future.value();
 
-Future<void> scheduleTodos(List<TodoItem> todos) {
+Future<void> scheduleTodos(List<({TodoItem todo, bool quiet})> todos) {
   final run = _scheduling.then((_) => _scheduleTodos(todos));
   _scheduling = run.catchError((Object _) {});
   return run;
 }
 
-Future<void> _scheduleTodos(List<TodoItem> todos) async {
+Future<void> _scheduleTodos(List<({TodoItem todo, bool quiet})> todos) async {
   final plugin = await phoneNotifications();
   if (plugin == null) return;
   final prefs = SharedPreferencesAsync();
   for (final id in await prefs.getStringList(_todoIdsKey) ?? const []) {
     await plugin.cancel(id: int.parse(id));
   }
+  final sound = await _chosenSound();
   final ids = <String>[];
-  for (final t in todos) {
+  for (final (:todo, :quiet) in todos) {
+    final t = todo;
     final id = todoAlertId(t);
     await plugin.zonedSchedule(
       id: id,
       // The moment itself (in UTC): no time zone data needed.
       scheduledDate: tz.TZDateTime.from(t.due!.toUtc(), tz.UTC),
-      notificationDetails: phoneDetails,
+      notificationDetails: phoneDetails(sound, quiet: quiet),
       // Within a few minutes; exact alarms need a permission of their own.
       androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
       title: 'To-do: it’s time',
       body: t.title,
+      payload: AppLink.page(AppTab.todo).url,
     );
     ids.add('$id');
   }
@@ -136,6 +241,7 @@ void phoneBackgroundCheck() {
   Workmanager().executeTask((task, input) async {
     WidgetsFlutterBinding.ensureInitialized();
     if (!CloudConfig.configured) return true;
+    if (task == _signOutName) return _endSignIns();
     try {
       await backgroundCheck(
         isOn: () async =>
@@ -154,17 +260,37 @@ void phoneBackgroundCheck() {
   });
 }
 
+/// Ends the sign-ins left behind without internet (cloud_sync.dart keeps
+/// them). False: Android tries again later.
+Future<bool> _endSignIns() async {
+  const storage = FlutterSecureStorage();
+  final key = SessionSecrets.storageKey(SessionSecrets.endedKey);
+  try {
+    final left = await storage.read(key: key);
+    for (final token in (left ?? '').split('\n')) {
+      if (token.isEmpty) continue;
+      if ((await _post('user_logout', token)).statusCode >= 500) return false;
+    }
+    await storage.delete(key: key);
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
+
+Future<http.Response> _post(String name, String token) => http
+    .post(
+      Uri.parse('${CloudConfig.url}/rest/v1/rpc/$name'),
+      headers: {
+        'apikey': CloudConfig.publishableKey,
+        'Content-Type': 'application/json',
+      },
+      body: jsonEncode({'p_token': token}),
+    )
+    .timeout(const Duration(seconds: 30));
+
 Future<Object?> _rpc(String name, String token) async {
-  final reply = await http
-      .post(
-        Uri.parse('${CloudConfig.url}/rest/v1/rpc/$name'),
-        headers: {
-          'apikey': CloudConfig.publishableKey,
-          'Content-Type': 'application/json',
-        },
-        body: jsonEncode({'p_token': token}),
-      )
-      .timeout(const Duration(seconds: 30));
+  final reply = await _post(name, token);
   if (reply.statusCode != 200) return null;
   return jsonDecode(reply.body);
 }
@@ -175,11 +301,7 @@ String alertTag(int id) => 'report-$id';
 
 /// Takes notifications [ids] (null: all of them) out of the phone's list.
 Future<void> clearShown(List<int>? ids) async {
-  final plugin = await phoneNotifications();
-  final android = plugin
-      ?.resolvePlatformSpecificImplementation<
-        AndroidFlutterLocalNotificationsPlugin
-      >();
+  final android = await _android();
   if (android == null) return;
   if (ids != null) {
     for (final id in ids) {
@@ -199,10 +321,5 @@ Future<bool> askPermission() => askPhonePermission();
 
 /// Android shows this app's notifications (allowed, and not switched off).
 Future<bool> notificationsAllowed() async {
-  final plugin = await phoneNotifications();
-  final android = plugin
-      ?.resolvePlatformSpecificImplementation<
-        AndroidFlutterLocalNotificationsPlugin
-      >();
-  return await android?.areNotificationsEnabled() ?? false;
+  return await (await _android())?.areNotificationsEnabled() ?? false;
 }

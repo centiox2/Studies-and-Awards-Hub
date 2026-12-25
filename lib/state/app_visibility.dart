@@ -26,3 +26,20 @@ class AppVisibility extends Notifier<bool> {
   static bool visibleIn(AppLifecycleState s) =>
       s == AppLifecycleState.resumed || s == AppLifecycleState.inactive;
 }
+
+/// Whether the app is in front: its window has the focus, or it's the app
+/// open on the phone. What's new is then said in the app itself; otherwise
+/// in the corner of the screen or the phone's list, where it will be seen.
+final appInFrontProvider = NotifierProvider<AppInFront, bool>(AppInFront.new);
+
+class AppInFront extends Notifier<bool> {
+  @override
+  bool build() {
+    final listener = AppLifecycleListener(
+      onStateChange: (s) => state = s == AppLifecycleState.resumed,
+    );
+    ref.onDispose(listener.dispose);
+    final now = WidgetsBinding.instance.lifecycleState;
+    return now == null || now == AppLifecycleState.resumed;
+  }
+}

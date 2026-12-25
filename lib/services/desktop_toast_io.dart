@@ -1,14 +1,20 @@
+import 'dart:convert';
 import 'dart:io' show Platform;
 
 import 'package:flutter_local_notifications_windows/flutter_local_notifications_windows.dart';
 
 import 'desktop_shell.dart';
 import 'phone_alerts_io.dart';
+import 'toaster.dart';
+
+FlutterLocalNotificationsWindows? _windows;
 
 /// Windows: notifications in the corner of the screen (and the Action
-/// Centre). Null elsewhere, or when Windows refuses them.
-Future<Future<void> Function(int id, String title, String body)?>
-openDesktopToaster() async {
+/// Centre). Null elsewhere, or when Windows refuses them. [onTap]: one was
+/// clicked while the app runs, with its link.
+Future<DesktopToaster?> openDesktopToaster({
+  void Function(String? link)? onTap,
+}) async {
   // Android: the phone's notifications.
   if (Platform.isAndroid) {
     try {
@@ -28,11 +34,52 @@ openDesktopToaster() async {
         guid: 'c4248508-1458-4f7c-8db0-e35a1c931a3f',
       ),
       // Clicked: the window comes up, even from the tray.
-      onDidReceiveNotificationResponse: (_) => DesktopShell.show(),
+      onDidReceiveNotificationResponse: (r) {
+        DesktopShell.show();
+        onTap?.call(r.payload);
+      },
     );
     if (!ok) return null;
   } catch (_) {
     return null;
   }
-  return (id, title, body) => plugin.show(id: id, title: title, body: body);
+  _windows = plugin;
+  // The installed copy opens sahub:// links: clicking one works later too,
+  // when the app was closed or restarted since.
+  final linked = await DesktopShell.isInstalledCopy();
+  return (id, title, body, {link, sound = true}) => linked && link != null
+      ? plugin.showRawXml(id: id, xml: toastXml(title, body, link))
+      : plugin.show(
+          id: id,
+          title: title,
+          body: body,
+          payload: link,
+          notificationDetails: WindowsNotificationDetails(
+            audio: WindowsNotificationAudio.silent(),
+          ),
+        );
+}
+
+/// A notification which opens [link] when clicked, without Windows' sound.
+String toastXml(String title, String body, String link) {
+  String attribute(String s) =>
+      const HtmlEscape(HtmlEscapeMode.attribute).convert(s);
+  // Characters XML can't hold would make Windows refuse the lot.
+  String text(String s) => const HtmlEscape(HtmlEscapeMode.element).convert(
+    s.replaceAll(RegExp('[\u0000-\u0008\u000b\u000c\u000e-\u001f]'), ''),
+  );
+  return '<toast launch="${attribute(link)}" activationType="protocol">'
+      '<visual><binding template="ToastGeneric">'
+      '<text>${text(title)}</text>'
+      '${body.isEmpty ? '' : '<text>${text(body)}</text>'}'
+      '</binding></visual><audio silent="true"/></toast>';
+}
+
+/// Takes them all out of the Action Centre (read, or signed out).
+Future<void> clearDesktopToasts() async {
+  try {
+    await _windows?.cancelAll();
+  } catch (_) {
+    // They stay until dismissed.
+  }
 }

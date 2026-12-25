@@ -1374,12 +1374,11 @@ class ReportNotification {
     this.urgency,
     this.report,
     this.studentId,
-    String? code,
+    this._code,
     this.ownTitle = '',
     this.link = '',
-    bool? popsUp,
-  }) : _code = code,
-       _popsUp = popsUp;
+    this._popsUp,
+  });
 
   final int id;
   final NotificationKind kind;

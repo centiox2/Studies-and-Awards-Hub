@@ -4,7 +4,9 @@
 
 #include <optional>
 #include <string>
+#include <vector>
 
+#include "alert_sound.h"
 #include "flutter/generated_plugin_registrant.h"
 #include "resource.h"
 
@@ -179,6 +181,30 @@ void FlutterWindow::SetUpChannel() {
                                        static_cast<SIZE_T>(-1),
                                        static_cast<SIZE_T>(-1));
           }
+          result->Success();
+        } else if (method == "playSound") {
+          // A notification's sound; not over Do not disturb or a
+          // presentation ("anyway": Preview, asked for by the person).
+          const auto anyway = BoolArgument(call.arguments(), "anyway");
+          const auto* map =
+              std::get_if<flutter::EncodableMap>(call.arguments());
+          const std::vector<uint8_t>* wav = nullptr;
+          if (map != nullptr) {
+            const auto found = map->find(flutter::EncodableValue("wav"));
+            if (found != map->end()) {
+              wav = std::get_if<std::vector<uint8_t>>(&found->second);
+            }
+          }
+          const bool allowed =
+              anyway.value_or(false) ||
+              (WhatHoldsNotifications().empty() && !SoundTurnedOffInWindows());
+          result->Success(flutter::EncodableValue(
+              wav != nullptr && allowed && PlayAlertSound(*wav)));
+        } else if (method == "whatHoldsNotifications") {
+          result->Success(flutter::EncodableValue(WhatHoldsNotifications()));
+        } else if (method == "openNotificationSettings") {
+          ::ShellExecuteW(nullptr, L"open", L"ms-settings:notifications",
+                          nullptr, nullptr, SW_SHOWNORMAL);
           result->Success();
         } else if (method == "isHidden") {
           result->Success(flutter::EncodableValue(

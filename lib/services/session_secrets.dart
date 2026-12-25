@@ -17,6 +17,10 @@ class SessionSecrets {
 
   static const _prefix = 'sa_hub_session:';
 
+  /// Sign-ins ended here without internet, one a line, until they're ended
+  /// online too.
+  static const endedKey = 'ended_sign_ins';
+
   final FlutterSecureStorage? _storage;
   final _values = <String, String>{};
   Future<void> _writes = Future.value();

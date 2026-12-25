@@ -7,6 +7,7 @@ import 'package:client_tracker/services/desktop_alerts.dart';
 import 'package:client_tracker/services/daily_reports_service.dart';
 import 'package:client_tracker/services/update_check.dart';
 import 'package:client_tracker/state/app_state.dart';
+import 'package:client_tracker/state/app_visibility.dart';
 import 'package:client_tracker/state/cloud_sync.dart';
 import 'package:client_tracker/state/mobile_navigation.dart';
 import 'package:client_tracker/widgets/attention_line.dart';
@@ -17,6 +18,12 @@ import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'test_helpers.dart';
+
+/// The app isn't in front, so Windows says what's new.
+class _Behind extends AppInFront {
+  @override
+  bool build() => false;
+}
 
 class _Person extends CurrentUserNotifier {
   @override
@@ -194,9 +201,11 @@ void main() {
           databaseProvider.overrideWithValue(db),
           accountsEnabledProvider.overrideWithValue(true),
           currentUserProvider.overrideWith(_Person.new),
+          appInFrontProvider.overrideWith(_Behind.new),
           desktopToasterProvider.overrideWith(
             (ref) async =>
-                (id, title, body) async => shown.add((title, body)),
+                (id, title, body, {link, sound = true}) async =>
+                    shown.add((title, body)),
           ),
           dailyReportsProvider.overrideWithValue(
             DailyReportsService((name, [params]) async {
@@ -247,6 +256,10 @@ void main() {
     });
 
     test('my overdue offer letters, once a day', () async {
+      final today = DateTime.now();
+      DesktopAlerts.clock = () =>
+          DateTime(today.year, today.month, today.day, 9);
+      addTearDown(() => DesktopAlerts.clock = DateTime.now);
       final ago = DateFormat('MMMM d, y')
           .format(DateTime.now().subtract(const Duration(days: 40)));
       ApplicationRepository(db).importCsv(

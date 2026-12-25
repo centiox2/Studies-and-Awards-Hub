@@ -39,8 +39,9 @@ Future<bool> openAppLink(
   WidgetRef ref,
   AppLink link,
 ) async {
-  if (link.kind == LinkKind.notification)
+  if (link.kind == LinkKind.notification) {
     return _openTapped(context, ref, link);
+  }
   final messenger = ScaffoldMessenger.maybeOf(context);
   void say(String text) {
     if (messenger != null) reportSnack(messenger, text);

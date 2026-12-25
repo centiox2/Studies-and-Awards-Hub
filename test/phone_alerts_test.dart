@@ -59,7 +59,7 @@ void main() {
       ]);
       final shown = alertsToShow(items, 1);
       expect(shown, hasLength(1));
-      expect(shown.single.title, '5 new in Tasks and reports');
+      expect(shown.single.title, '5 new notifications');
     });
   });
 
@@ -85,7 +85,8 @@ void main() {
         asked.add(token);
         return rows;
       },
-      show: (id, title, body) async => shown.add('$id $title'),
+      show: (id, title, body, {link, sound = true}) async =>
+          shown.add('$id $title'),
       lastShown: (user) async => last[user],
       setLastShown: (user, id) async => last[user] = id,
     );
@@ -115,7 +116,7 @@ void main() {
         isOn: () async => true,
         account: () async => 'grace\nold',
         fetch: (_) async => null,
-        show: (id, title, body) async => shown.add(title),
+        show: (id, title, body, {link, sound = true}) async => shown.add(title),
         lastShown: (user) async => last[user],
         setLastShown: (user, id) async => last[user] = id,
       );
@@ -183,7 +184,7 @@ void main() {
           databaseProvider.overrideWithValue(db),
           availableAppTabsProvider.overrideWithValue(const [AppTab.todo]),
           desktopToasterProvider.overrideWith(
-            (ref) async => (id, title, body) async {},
+            (ref) async => (id, title, body, {link, sound = true}) async {},
           ),
         ],
         child: MaterialApp(
