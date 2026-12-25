@@ -351,7 +351,8 @@ returns text[] language sql stable security definer set search_path = '' as $$
       left join private.grid_seen_recs s on s.user_id = p_user and s.table_id = h.table_id
                                         and s.rec = h.rec
       cross join (select private.grid_columns_seen(p_table, p_level) as ids) c
-     where h.table_id = p_table and h.id > greatest(p_after, coalesce(s.upto, 0))
+     -- (The first alone lets the index skip all that is older.)
+     where h.table_id = p_table and h.id > p_after and h.id > coalesce(s.upto, 0)
        and h.at > now() - interval '30 days'
        and h.user_id is distinct from p_user
        and (h.action <> 'changed' or h.before ?| c.ids or h.after ?| c.ids)

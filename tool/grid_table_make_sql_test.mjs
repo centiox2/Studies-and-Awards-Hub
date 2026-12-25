@@ -407,6 +407,44 @@ await fails(call("grid_access_set", "t3", t1, [{ user: 2, level: 3 }]), "not_all
 assert.equal((await mine("t3")).tables.some((t) => t.id === t1), false);
 await fails(call("grid_access_set", "t2", t1, [{ user: 2, level: 3 }]), "not_allowed"); // Managing isn't making.
 
+// ---- Renamed or deleted in Airtable
+const inAir = (expr) => db.exec(`update private.meta set body = jsonb_set(body, '{tables}', ${expr})`);
+const named = (name) => inAir(`(select jsonb_agg(case when t->>'id' = 'tblA' then t || '{"name": "${name}"}' else t end) from jsonb_array_elements(body->'tables') t)`);
+await named("My passwords");
+await scalar("select private.grid_import_schema()");
+assert.equal((await table(a)).name, "Clients");
+await named("post TWO"); // One here is called that.
+await scalar("select private.grid_import_schema()");
+assert.equal((await table(a)).name, "Clients");
+await named("Clients 2027");
+await scalar("select private.grid_import_schema()");
+assert.equal((await table(a)).name, "Clients 2027");
+await named("Clients");
+await scalar("select private.grid_import_schema()");
+const all = await scalar("select body->'tables' from private.meta");
+await db.query("update private.meta set body = jsonb_set(body, '{tables}', '[]')");
+await scalar("select private.grid_import_schema()"); // An empty answer says nothing.
+assert.equal((await table(a)).airtable_gone, false);
+await db.query("update private.meta set body = jsonb_set(body, '{tables}', $1)", [JSON.stringify(all.filter((t) => t.id !== "tblA"))]);
+await scalar("select private.grid_import_schema()");
+assert.equal((await table(a)).airtable_gone, true);
+assert.equal(about(await mine("t1"), a).change, true);
+await call("grid_table_save", "t1", { id: a, archived: true });
+assert.ok((await table(a)).archived_at);
+await call("grid_table_save", "t1", { id: a, archived: false });
+await db.query("update private.meta set body = jsonb_set(body, '{tables}', $1)", [JSON.stringify(all)]);
+await scalar("select private.grid_import_schema()");
+assert.equal((await table(a)).airtable_gone, false);
+await fails(call("grid_table_save", "t1", { id: a, name: "X" }), "table_read_only");
+
+// ---- One taken in is copied with the next minute, not the same
+await db.query("update private.meta set body = jsonb_set(body, '{tables}', (body->'tables') || $1::jsonb)", [JSON.stringify([
+  { id: "tblNew", name: "Lost seven", description: "seven", views: [], fields: [{ id: "fN", name: "Name", type: "singleLineText" }] }])]);
+await db.query("insert into private.grid_tables_expected(ref, user_id, name, fields) values ('seven', 2, 'Lost seven', $1)", [JSON.stringify([{ name: "Name", type: "text" }])]);
+await db.exec("update private.grid_import_state set schema_at = null; update private.grid_imports set wanted_at = now()");
+assert.deepEqual(await scalar("select private.grid_import_next()"), { added: 1 });
+assert.ok((await scalar("select private.grid_import_next()")).table);
+
 // ---- What's in Airtable was only ever read, or added to
 assert.equal(await scalar("select count(*)::int from private.meta, jsonb_array_elements(body->'tables') t where t->>'id' in ('tblA', 'tblS', 'tblP')"), 3);
 for (const f of ["grid_table_make(text,jsonb)", "grid_tables_mine(text)", "grid_rows_add(text,bigint,jsonb)", "grid_table_save(text,jsonb)"]) {
@@ -417,5 +455,5 @@ for (const role of ["anon", "authenticated"]) {
     where n.nspname = 'private' and p.proname like 'grid%' and has_function_privilege('${role}', p.oid, 'execute')`), 0);
   assert.equal(await scalar(`select has_table_privilege('${role}', 'private.grid_tables_expected', 'select')`), false);
 }
-assert.equal(await scalar("select count(*)::int from pg_proc p where (proname like 'grid_table%' or proname like 'grid_access%' or proname like 'grid_may_%' or proname in ('grid_rows_add', 'grid_new_fields', 'grid_app_only', 'grid_import_schema')) and not (prosecdef and coalesce(proconfig::text, '') like '%search_path=%')"), 0);
+assert.equal(await scalar("select count(*)::int from pg_proc p where (proname like 'grid_table%' or proname like 'grid_access%' or proname like 'grid_may_%' or proname in ('grid_rows_add', 'grid_new_fields', 'grid_app_only', 'grid_import_schema', 'grid_import_next')) and not (prosecdef and coalesce(proconfig::text, '') like '%search_path=%')"), 0);
 console.log("grid_table_make: all passed");

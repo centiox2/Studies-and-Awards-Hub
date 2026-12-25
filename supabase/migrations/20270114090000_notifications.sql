@@ -124,8 +124,9 @@ returns boolean language sql stable security definer set search_path = '' as $$
       select 1 from public.activity_reports r
        where r.id = n.report_id and private.can_see_task(p_user, r)))
     and case when n.link ~ '^sahub://table/[0-9]{1,15}(/|$)'
-             then private.grid_level(p_user,
-                    substring(n.link from '^sahub://table/([0-9]+)')::bigint) > 0
+             then exists (select 1 from private.grid_tables t
+                    where t.id = substring(n.link from '^sahub://table/([0-9]+)')::bigint
+                      and t.archived_at is null and private.grid_level(p_user, t.id) > 0)
              else true end
 $$;
 
@@ -171,7 +172,9 @@ begin
       'title', n.title, 'link', n.link, 'pops_up', k.pops_up,
       'created_at', n.created_at, 'read', n.read_at is not null,
       'actor_name', (select full_name from private.app_users where id = n.actor_id),
-      'task', case when r.id is not null then r.description else n.body end,
+      -- (Its own title says it all: older apps would show the text twice.)
+      'task', case when r.id is not null then r.description
+                   when n.title <> '' then '' else n.body end,
       'urgency', r.urgency,
       'student_id', n.student_id,
       'report', case when r.id is not null then private.report_json(r) end)

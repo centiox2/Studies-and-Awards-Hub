@@ -58,6 +58,8 @@ create function private.report_json(r public.activity_reports) returns jsonb
   language sql as $$select to_jsonb(r)$$;
 create function private.today() returns date language sql as
   $$select (now() at time zone 'Africa/Nairobi')::date$$;
+create table private.grid_tables(id bigint primary key, archived_at timestamptz);
+insert into private.grid_tables(id) values (12);
 create table private.grid_access(user_id bigint, table_id bigint);
 create function private.grid_level(p_user bigint, p_table bigint) returns int
   language sql as $$select count(*)::int from private.grid_access
@@ -247,6 +249,12 @@ assert.deepEqual((await claim()).map((s) => s.soon), [true]);
 await db.exec("update public.report_notifications set pushed_at = now() - interval '1 minute'");
 await db.exec("select private.notify(1, 'mention', 10, 2, 'later on')");
 assert.deepEqual((await claim()).map((s) => s.soon), [false]);
+// Nor about a table that was put away.
+await db.exec("update private.grid_tables set archived_at = now()");
+await open(3, "Put away", "", "sahub://table/12");
+assert.deepEqual(await claim(), [], "table put away");
+await db.exec("update private.grid_tables set archived_at = null; delete from public.report_notifications where title = 'Put away'");
+
 // Nothing to someone who may not open it, or was switched off; nor in
 // quiet hours or for a kind kept to the bell.
 await db.exec("delete from private.grid_access where user_id = 3");

@@ -215,6 +215,9 @@ for (const q of ["client 149", "option 7", "nothing like it"]) {
   assert.ok(took < 8000, `${took} ms`);
 }
 
+// A long text isn't a name, and doesn't stop the search.
+assert.equal(await scalar("select private.grid_names_user(repeat('long words ', 60), 1)"), false);
+
 // ---- Who may call what
 assert.equal(await scalar(`select count(*)::int from pg_proc p join pg_namespace n on n.oid = p.pronamespace
   where p.proname like 'grid%' and not (prosecdef and coalesce(proconfig::text, '') like '%search_path=%')`), 0);

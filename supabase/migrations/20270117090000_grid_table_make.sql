@@ -13,7 +13,7 @@
 --   never a second.
 -- * public.grid_table_save: a table made only in the app can be renamed and
 --   deleted by whoever manages it, and put back by an admin. One that is in
---   Airtable can't.
+--   Airtable can't, until it's deleted there; its name follows Airtable's.
 -- * public.grid_access_set: whoever made a table may share it (view and
 --   edit). Only admins let someone else manage a table, as before.
 -- * public.grid_rows_add: several records at once, for a table made from
@@ -25,6 +25,8 @@ alter table private.grid_tables add column if not exists created_by bigint
 alter table private.grid_tables add column if not exists made_ref text;
 create unique index if not exists grid_tables_made_ref_idx
   on private.grid_tables (made_ref) where made_ref is not null;
+-- Airtable no longer has it.
+alter table private.grid_tables add column if not exists airtable_gone boolean not null default false;
 create index if not exists grid_tables_created_by_idx on private.grid_tables (created_by);
 
 -- Sent to Airtable without an answer: it may be there all the same.
@@ -64,7 +66,10 @@ $$;
 create or replace function private.grid_app_only(p_table bigint)
 returns boolean language sql stable security definer set search_path = '' as $$
   select exists (select 1 from private.grid_tables
-    where id = p_table and source = 'app' and airtable_id is null and practice_of is null);
+    where id = p_table and practice_of is null
+      and (source = 'app' and airtable_id is null
+           -- Deleted in Airtable: what is left of it is only here.
+           or source = 'airtable' and airtable_gone));
 $$;
 
 -- [p_name] as table [p_table] (null: a new one) can be called. A name that
@@ -306,7 +311,68 @@ begin
             from jsonb_array_elements(r#>'{body,tables}') t) x
    where g.airtable_id = x.id and g.source = 'airtable'
      and g.airtable_view is distinct from x.view;
+  -- Renamed there: renamed here, unless another has that name.
+  update private.grid_tables g set name = x.name, updated_at = now()
+    from (select t->>'id' as id, left(trim(t->>'name'), 80) as name
+            from jsonb_array_elements(r#>'{body,tables}') t) x
+   where g.airtable_id = x.id and g.source = 'airtable' and g.name <> x.name
+     and x.name <> '' and x.name !~* 'password'
+     and not exists (select 1 from private.grid_tables o
+                      where o.id <> g.id and o.archived_at is null
+                        and lower(trim(o.name)) = lower(x.name));
+  -- Deleted there: whoever manages it may put it away here too.
+  update private.grid_tables g set airtable_gone = not g.airtable_gone
+   where g.source = 'airtable' and g.airtable_id is not null and g.practice_of is null
+     and jsonb_array_length(r#>'{body,tables}') > 0
+     and g.airtable_gone = exists (
+       select 1 from jsonb_array_elements(r#>'{body,tables}') t where t->>'id' = g.airtable_id);
   return v_added;
+end $$;
+
+-- As in 20270108100000_grid_import.sql, but not both in one go: a table
+-- taken in, and another copied.
+create or replace function private.grid_import_next()
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare
+  v_local timestamp := now() at time zone 'Africa/Nairobi';
+  v_night boolean := extract(hour from v_local) between 3 and 5;
+  v_from timestamptz := (date_trunc('day', v_local) + interval '3 hours')
+                        at time zone 'Africa/Nairobi';
+  v_table bigint;
+  v_error text;
+  v_new int := 0;
+begin
+  select i.table_id into v_table
+    from private.grid_imports i join private.grid_tables t on t.id = i.table_id
+   where t.source = 'airtable' and t.archived_at is null and not t.airtable_gone
+     and (i.wanted_at is not null
+          or v_night and (i.last_at is null or i.last_at < v_from
+                          or i.error is not null and i.tries < 3))
+   order by i.wanted_at nulls last, i.last_at nulls first, i.table_id limit 1;
+  if v_table is null then return null; end if;
+  if private.airtable_calls_this_month() >= (private.airtable_budget()->>'stop_changes')::int then
+    return jsonb_build_object('skipped', 'budget');
+  end if;
+  -- The last minute's may still be going.
+  if not pg_try_advisory_xact_lock(hashtext('grid_import')) then
+    return jsonb_build_object('skipped', 'busy');
+  end if;
+  if coalesce((select schema_at from private.grid_import_state where id = 1),
+              '-infinity') < now() - interval '1 hour' then
+    begin
+      v_new := private.grid_import_schema();
+    exception when others then
+      v_error := left(sqlerrm, 200);
+    end;
+    -- Tried again in an hour; records are still copied with the columns
+    -- known, and what doesn't fit shows in the check.
+    update private.grid_import_state
+       set schema_at = now(), schema_error = v_error where id = 1;
+  end if;
+  -- One was taken in: whoever makes, renames or deletes a table waits for
+  -- this to end, so the copying starts with the next minute.
+  if v_new > 0 then return jsonb_build_object('added', v_new); end if;
+  return private.grid_import(v_table) || jsonb_build_object('table', v_table);
 end $$;
 
 -- ---- 4. Making it ----------------------------------------------------------
@@ -653,7 +719,8 @@ begin
              from pg_proc p join pg_namespace n on n.oid = p.pronamespace
             where n.nspname = 'private' and p.proname in ('grid_may_make', 'grid_may_share',
                     'grid_app_only', 'grid_table_name', 'grid_new_fields', 'grid_table_keep',
-                    'grid_table_found', 'grid_tables_adopt', 'grid_import_schema')
+                    'grid_table_found', 'grid_tables_adopt', 'grid_import_schema',
+                    'grid_import_next')
                or n.nspname = 'public' and p.proname in ('grid_table_make', 'grid_tables_mine',
                     'grid_table_save', 'grid_access_read', 'grid_access_set', 'grid_rows_add')
   loop

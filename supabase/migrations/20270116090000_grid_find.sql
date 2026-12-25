@@ -183,7 +183,9 @@ returns boolean language sql stable security definer set search_path = '' as $$
   select exists (
     select 1 from regexp_split_to_table(left(coalesce(p_text, ''), 300),
                                         '\s*[,;/&+\n]\s*|\s+and\s+') x
-     where btrim(x) <> '' and private.grid_person(x) = p_user);
+     -- (Longer isn't a name, and comparing it would fail.)
+     where case when length(btrim(x)) between 1 and 100
+                then private.grid_person(x) = p_user else false end);
 $$;
 
 -- Whether column [f] says whose a record is: people, or one called so.
