@@ -298,6 +298,9 @@ enum AppTab {
   reports('Reports', Icons.show_chart),
   aiSummary('AI summary', Icons.auto_awesome_outlined),
   news('News', Icons.newspaper_outlined),
+
+  /// Files changed on the device itself; nothing is sent anywhere.
+  converter('File converter', Icons.transform, 'Convert'),
   settings('Settings', Icons.settings_outlined);
 
   const AppTab(this.label, this.icon, [String? shortLabel])

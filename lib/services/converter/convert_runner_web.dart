@@ -67,7 +67,7 @@ ConvertRun startConvert(
     } catch (e, s) {
       throw ConverterProblem(
         'This file couldn’t be converted: it may be damaged.',
-        detail: '$e\n$s',
+        detail: '${e.runtimeType}\n$s',
       );
     }
   }

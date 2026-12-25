@@ -73,6 +73,37 @@ Future<Pixels> decodePicture(Uint8List bytes, {int? maxSide}) async {
   }
 }
 
+/// [bytes] and the size it is the right way up. An iPhone photo this
+/// system's reader doesn't know comes back as a JPEG.
+Future<(Uint8List, int, int)> pictureFacts(Uint8List bytes) async {
+  final buffer = await ui.ImmutableBuffer.fromUint8List(bytes);
+  ui.ImageDescriptor? about;
+  try {
+    about = await ui.ImageDescriptor.encoded(buffer);
+    final w = about.width, h = about.height;
+    if (w * h > ConverterLimits.pixels) {
+      throw ConverterProblem('it’s $w × $h pixels, too big to open here.');
+    }
+    return (bytes, w, h);
+  } on ConverterProblem {
+    rethrow;
+  } catch (_) {
+    final kind = kindOfFile(bytes, '');
+    final jpeg = kind == FileKind.heic ? await iphonePhotoAsJpeg(bytes) : null;
+    if (jpeg != null) return pictureFacts(jpeg);
+    throw ConverterProblem(
+      kind == FileKind.heic
+          ? iphonePhotoProblem
+          : kind == FileKind.tiff
+          ? 'TIFF pictures can’t be read here. Save it as JPG or PNG first.'
+          : 'this picture can’t be read: it may be damaged.',
+    );
+  } finally {
+    about?.dispose();
+    buffer.dispose();
+  }
+}
+
 /// Page [page] of [pdf], [dpi] dots an inch, on white paper.
 Future<Pixels> drawPdfPage(Uint8List pdf, int page, double dpi) async {
   final Pixels px;

@@ -100,7 +100,7 @@ Future<void> _work((SendPort, ConvertJob) start) async {
   } catch (e, s) {
     answer = ConverterProblem(
       'This file couldn’t be converted: it may be damaged.',
-      detail: '$e\n$s',
+      detail: '${e.runtimeType}\n$s',
     );
   }
   host.close();

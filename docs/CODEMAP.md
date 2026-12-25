@@ -68,6 +68,7 @@ Each `AppTab` (`lib/state/app_state.dart`) and the screen `HomeShell._page` in `
 | `reports` | Reports | `ReportsScreen` | [lib/screens/reports/reports_screen.dart](../lib/screens/reports/reports_screen.dart) |
 | `aiSummary` | AI summary | `AiSummaryScreen` | [lib/screens/ai_summary/ai_summary_screen.dart](../lib/screens/ai_summary/ai_summary_screen.dart) |
 | `news` | News | `NewsScreen` | [lib/screens/news/news_screen.dart](../lib/screens/news/news_screen.dart) |
+| `converter` | File converter | `ConverterScreen` | [lib/screens/converter/converter_screen.dart](../lib/screens/converter/converter_screen.dart) |
 | `settings` | Settings | `SettingsScreen` | [lib/screens/settings/settings_screen.dart](../lib/screens/settings/settings_screen.dart) |
 
 ## App source (`lib/`)
@@ -187,6 +188,14 @@ Reading and writing the device database.
 | [login_screen.dart](../lib/screens/auth/login_screen.dart) | The first screen when nobody is signed in: username, password and "Remember me". A brand-new online database (no accounts yet) asks for the first admin account instead; | LoginScreen, PasswordField, newPasswordProblem(), showChangeOwnPassword() |
 | [profile_picker.dart](../lib/screens/auth/profile_picker.dart) | The first screen at every launch: who is using the app. Admin opens the admin portal (its password); the other profiles open straight away, or with the password the admin gave them. | ProfilePickerScreen |
 | [sign_in_screen.dart](../lib/screens/auth/sign_in_screen.dart) | Admin sign-in for the workspace. The first time (no admin password yet) it asks you to create one instead. | showAdminSignIn(), SignInScreen |
+
+### `lib/screens/converter/`
+
+| File | What it is | Declares |
+| --- | --- | --- |
+| [converter_screen.dart](../lib/screens/converter/converter_screen.dart) | File converter: PDFs and pictures changed on the device itself, so nobody takes a client's passport to a converter site. | ConverterScreen, converterToolIcon() |
+| [page_grid.dart](../lib/screens/converter/page_grid.dart) | Every page of the new PDF, in order: drag to move (hold first on a phone), tap to select, turn or take out. A sliver, so long files only draw what's in view. | PageGrid |
+| [page_thumbs.dart](../lib/screens/converter/page_thumbs.dart) | Small pictures of PDF pages, drawn one at a time as they come into view and kept while their file is on the page. | PageThumbs, ThumbView |
 
 ### `lib/screens/daily_reports/`
 
@@ -528,13 +537,17 @@ The connection to Supabase and the sync engine.
 
 | File | What it is | Declares |
 | --- | --- | --- |
-| [app_convert_host.dart](../lib/services/converter/app_convert_host.dart) | The app's side of a conversion. | decodePicture(), drawPdfPage(), AppConvertHost |
+| [app_convert_host.dart](../lib/services/converter/app_convert_host.dart) | The app's side of a conversion. | decodePicture(), pictureFacts(), drawPdfPage(), AppConvertHost |
 | [convert_host.dart](../lib/services/converter/convert_host.dart) | What a conversion asks of the app around it: reading pictures and drawing PDF pages need the system, the rest is done by itself. | ConvertHost |
 | [convert_runner.dart](../lib/services/converter/convert_runner.dart) | Runs a [ConvertJob] away from the screen, with progress and Cancel: in its own isolate, or in turns with the screen in a browser. |  |
 | [convert_runner_io.dart](../lib/services/converter/convert_runner_io.dart) | The person pressed Cancel. | ConvertCancelled, ConvertRun, startConvert() |
 | [convert_runner_web.dart](../lib/services/converter/convert_runner_web.dart) | The person pressed Cancel. | ConvertCancelled, ConvertRun, startConvert() |
+| [converter_files.dart](../lib/services/converter/converter_files.dart) | Saving, opening and sharing what the converter made. |  |
+| [converter_files_io.dart](../lib/services/converter/converter_files_io.dart) | Saves [file] where the person says; where, or null when they changed their mind. A file in [originals] (what it was made from) is never written over. | readFileAt(), saveConverted(), saveAllToFolder(), openConverted(), shareConverted(), clearSharedCopies() |
+| [converter_files_web.dart](../lib/services/converter/converter_files_web.dart) | Saves [file] where the person says; where, or null when they changed their mind. (A browser puts it with its downloads.) | readFileAt(), saveConverted(), saveAllToFolder(), openConverted(), shareConverted() |
 | [converter_jobs.dart](../lib/services/converter/converter_jobs.dart) | A file to convert. | SourceFile, baseNameOf(), ConvertedFile, ConvertJob, PagePaper, PageChoice, BuildPdfJob, ShrinkJob, PdfToPicturesJob, PictureCrop, PictureJob |
 | [converter_problem.dart](../lib/services/converter/converter_problem.dart) | Why a file couldn't be converted, in words for the person. | ConverterProblem, ConverterLimits, sizeInWords() |
+| [converter_state.dart](../lib/services/converter/converter_state.dart) | What the page shows. | ConverterTool, ConverterItem, PageSlot, SplitWay, SizeWay, ConverterOptions, ConverterPreset, ConverterResult, ConverterState, ConverterTools, converterToolsProvider, lookInside(), converterProvider, ConverterNotifier |
 | [deflate.dart](../lib/services/converter/deflate.dart) | Unpacking and packing zlib data with a ceiling on what comes out, so a small file that unpacks to gigabytes is stopped early. |  |
 | [deflate_io.dart](../lib/services/converter/deflate_io.dart) | Unpacks [data] (with [raw], deflate without the zlib header, as in zip files). Damaged data gives what could be read; more than [max] bytes is refused. | inflate(), deflate() |
 | [deflate_web.dart](../lib/services/converter/deflate_web.dart) | Unpacks [data] (with [raw], deflate without the zlib header, as in zip files). Damaged data gives what could be read; more than [max] bytes is refused. | inflate(), deflate() |

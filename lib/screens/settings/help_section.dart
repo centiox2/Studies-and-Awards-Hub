@@ -68,6 +68,10 @@ const pageHowTos = <AppTab, List<String>>{
   AppTab.news: [
     'Study and visa news by country. Save an article, or add it to your to-do or a task.',
   ],
+  AppTab.converter: [
+    'Drop files here (or choose them): photos and scans to one PDF, merge or split PDFs, get under a portal’s size limit, passport photo sizes.',
+    'Everything happens on this device: no file is sent to a website. The original is never changed.',
+  ],
   AppTab.settings: [
     'Your account, notifications, text size and theme, the bottom bar on phones, backups and help.',
     'Search Settings with the box at the top.',

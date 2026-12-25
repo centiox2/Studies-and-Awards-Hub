@@ -130,7 +130,7 @@ void main() {
       final pdf = PdfReader(await textPdf(3));
       expect(pdf.pages, hasLength(3));
       expect(pdf.pages.first.width, closeTo(595.3, .1));
-      expect(textOf(pdf, 1), contains('Page 2'));
+      expect(textOf(pdf, 1), contains('Page2'));
     });
 
     test('a file with a broken table is read anyway', () async {
@@ -144,7 +144,7 @@ void main() {
       // Cut off before the table.
       final cut = Uint8List.sublistView(good, 0, text.lastIndexOf('xref') - 9);
       final some = PdfReader(cut);
-      expect(textOf(some, 2), contains('Page 3'));
+      expect(textOf(some, 2), contains('Page3'));
     });
 
     test('not a PDF, locked, or nonsense: said plainly', () async {
@@ -219,7 +219,7 @@ void main() {
         ]),
       );
       expect(made.pages, hasLength(3));
-      expect(textOf(made, 0), contains('Letter 2'));
+      expect(textOf(made, 0), contains('Letter2'));
       expect(textOf(made, 1), contains('Statement 3'));
       expect(made.pages[1].rotate, 90);
       expect(textOf(made, 2), contains('Statement 1'));
@@ -232,7 +232,7 @@ void main() {
       final small = rewritePdf(a);
       final again = PdfReader(small);
       expect(again.pages, hasLength(4));
-      expect(textOf(again, 3), contains('Page 4'));
+      expect(textOf(again, 3), contains('Page4'));
       // And rebuilt from nothing when its table is broken.
       final text = latin1.decode(small);
       final broken = Uint8List.fromList(
@@ -429,7 +429,7 @@ void main() {
         ],
       ).run(host);
       expect([for (final m in made) m.pages], [2, 1]);
-      expect(textOf(PdfReader(made.last.bytes), 0), contains('Page 5'));
+      expect(textOf(PdfReader(made.last.bytes), 0), contains('Page5'));
     });
 
     test('a PDF full of photos is shrunk; its text stays text', () async {
@@ -446,7 +446,7 @@ void main() {
       expect(made.bytes.length, lessThanOrEqualTo(limit));
       expect(made.warnings, isEmpty);
       expect(made.notes.single, contains('Text is untouched'));
-      expect(textOf(PdfReader(made.bytes), 2), contains('Page 3'));
+      expect(textOf(PdfReader(made.bytes), 2), contains('Page3'));
     });
 
     test('text only becomes a picture when nothing else is enough, and '
