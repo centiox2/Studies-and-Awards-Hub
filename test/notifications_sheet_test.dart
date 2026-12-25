@@ -10,8 +10,8 @@ import 'package:client_tracker/services/daily_reports_service.dart';
 import 'package:client_tracker/services/desktop_shell.dart';
 import 'package:client_tracker/state/app_state.dart';
 import 'package:client_tracker/state/mobile_navigation.dart';
+import 'package:client_tracker/widgets/app_toast.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -173,7 +173,7 @@ void main() {
           builder: (context, page) => MediaQuery(
             data: MediaQuery.of(context)
                 .copyWith(textScaler: TextScaler.linear(text)),
-            child: page!,
+            child: AppToastMessenger(child: page!),
           ),
           home: Scaffold(
             body:
@@ -215,10 +215,14 @@ void main() {
     expect(key('notification-6'), findsOneWidget);
     expect(find.text('Show less'), findsOneWidget);
 
+    await tester.ensureVisible(key('notifications-filter-tables'));
+    await tester.pumpAndSettle();
     await tester.tap(key('notifications-filter-tables'));
     await tester.pumpAndSettle();
     expect(key('notification-9'), findsOneWidget);
     expect(key('notification-8'), findsNothing);
+    await tester.ensureVisible(key('notifications-filter-mentions'));
+    await tester.pumpAndSettle();
     await tester.tap(key('notifications-filter-mentions'));
     await tester.pumpAndSettle();
     expect(key('notification-7'), findsOneWidget);

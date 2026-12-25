@@ -502,20 +502,25 @@ class _NotificationsState extends ConsumerState<_Notifications> {
           padding: EdgeInsets.fromLTRB(16, widget.sheet ? 0 : 8, 6, 2),
           child: Row(
             children: [
-              Flexible(
-                child: Text(
-                  'Notifications',
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
+              Expanded(
+                child: Row(
+                  children: [
+                    Flexible(
+                      child: Text(
+                        'Notifications',
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    if (unread > 0) ...[
+                      const SizedBox(width: 8),
+                      ToneTag('$unread new', tone: Tone.red),
+                    ],
+                  ],
                 ),
               ),
-              if (unread > 0) ...[
-                const SizedBox(width: 8),
-                ToneTag('$unread new', tone: Tone.red),
-              ],
-              const Spacer(),
               IconButton(
                 key: const ValueKey('notifications-close'),
                 tooltip: 'Close',
@@ -597,8 +602,8 @@ class _NotificationsState extends ConsumerState<_Notifications> {
                   style: TextButton.styleFrom(foregroundColor: c.textSecondary),
                   onPressed: _settings,
                   icon: const Icon(Icons.tune_rounded, size: 16),
-                  label: const Text(
-                    'Notification settings',
+                  label: Text(
+                    widget.sheet ? 'Settings' : 'Notification settings',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
