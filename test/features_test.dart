@@ -449,6 +449,7 @@ void main() {
       ),
     );
     await pumpApp(tester, admin: false);
+    await openOverview(tester);
     await tester.tap(find.text('Share summary'));
     await tester.pumpAndSettle();
     expect(find.text('Daily summary'), findsOneWidget);

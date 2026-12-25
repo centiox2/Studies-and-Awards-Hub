@@ -2,7 +2,6 @@ import 'package:flutter/material.dart' show DateUtils;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
-import '../../repositories/application_repository.dart';
 import '../../services/app_links.dart';
 import '../../services/daily_reports_service.dart';
 import '../../services/grid_tables.dart';

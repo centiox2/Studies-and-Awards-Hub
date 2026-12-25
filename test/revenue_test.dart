@@ -196,6 +196,7 @@ void main() {
       ..add(today(), 1000000)
       ..add(today(), 230000);
     await pumpApp(tester, admin: false);
+    await openOverview(tester);
 
     // On a phone the money joins each card's new/existing line: today,
     // this week and this month all show the same total.

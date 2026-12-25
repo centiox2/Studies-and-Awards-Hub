@@ -89,6 +89,7 @@ void main() {
     tester,
   ) async {
     await pumpApp(tester);
+    await openOverview(tester);
     await tester.tap(find.byKey(const ValueKey('overview-open-week')));
     await tester.pumpAndSettle();
     expect(find.text('No week selected'), findsOneWidget);
@@ -105,6 +106,7 @@ void main() {
       saveMonday(last.id, newClients: 2);
       saveMonday(current.id, newClients: 5);
       await pumpApp(tester);
+      await openOverview(tester);
       final card = find.byKey(const ValueKey('overview-week'));
       final chart = tester.widget<StackedDayChart>(
         find.descendant(of: card, matching: find.byType(StackedDayChart)),
@@ -223,6 +225,7 @@ void main() {
       final week = WeekRepository(db).createWeekFor(DateTime.now());
       saveMonday(week.id, newClients: 6);
       await pumpApp(tester);
+      await openOverview(tester);
       expect(
         find.byKey(const ValueKey('overview-open-revenue')),
         findsOneWidget,
@@ -265,6 +268,7 @@ void main() {
     applications.importCsv('${header}Amina Test,WAIFS,Australia,Visa lodged');
 
     await pumpApp(tester);
+    await openOverview(tester);
     Finder inPanel(String id, Finder matching) => find.descendant(
       of: find.byKey(ValueKey('overview-$id')),
       matching: matching,
@@ -306,6 +310,7 @@ void main() {
     final week = WeekRepository(db).createWeekFor(DateTime.now());
     saveMonday(week.id, newClients: 12);
     await pumpApp(tester);
+    await openOverview(tester);
     final perDay = tester.widget<FigureStat>(
       find.byWidgetPredicate((w) => w is FigureStat && w.label == 'Per day'),
     );

@@ -104,6 +104,7 @@ void main() {
       existingClients: 3,
     );
     await pumpApp(tester);
+    await openOverview(tester);
 
     expect(find.text('Overview'), findsWidgets);
     final card = find.byKey(const ValueKey('overview-week'));

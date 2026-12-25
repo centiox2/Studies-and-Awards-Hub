@@ -275,6 +275,7 @@ void main() {
     ) async {
       WeekRepository(db).createWeekFor(DateTime.now());
       await pumpApp(tester);
+      await openOverview(tester);
       for (var day = 1; day <= 7; day++) {
         expect(
           find.byKey(ValueKey('overview-revenue-$day')),
@@ -293,6 +294,7 @@ void main() {
         existingClients: 1,
       );
       await pumpApp(tester);
+      await openOverview(tester);
       expect(find.text('Top staff this week'), findsOneWidget);
 
       await tester.tap(find.byKey(const ValueKey('overview-cards')));

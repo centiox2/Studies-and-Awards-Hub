@@ -283,6 +283,7 @@ void main() {
     WeekRepository(db).createWeekFor(DateTime.now());
     // Tall enough to show the board under today's summary.
     await pumpApp(tester, size: const Size(1600, 2600));
+    await openOverview(tester);
     Offset at(String label) => tester.getCenter(
       find
           .descendant(
@@ -354,6 +355,7 @@ void main() {
   ) async {
     WeekRepository(db).createWeekFor(DateTime.now());
     await pumpApp(tester, size: const Size(1600, 2600));
+    await openOverview(tester);
     Offset at(String label) => tester.getCenter(
       find
           .descendant(

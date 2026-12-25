@@ -72,6 +72,7 @@ void main() {
     revenue.add(DateTime(now.year, now.month, now.day), 1234);
 
     await pumpApp(tester);
+    await openOverview(tester);
     expect(textIn('quick-week', 'This week'), findsOneWidget);
     expect(textIn('overview-revenue-today', '12.34'), findsOneWidget);
     expect(textIn('overview-client-trend', 'through today'), findsOneWidget);
