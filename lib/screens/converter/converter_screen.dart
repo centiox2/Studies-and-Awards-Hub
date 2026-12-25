@@ -431,8 +431,9 @@ class _Cards extends StatelessWidget {
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, box) {
       final scale = MediaQuery.textScalerOf(context).scale(1);
+      final few = math.min(least, children.length);
       final n = (box.maxWidth / (190 * scale)).floor().clamp(
-        math.min(least, children.length),
+        few,
         children.length,
       );
       // Not one alone on the last line.

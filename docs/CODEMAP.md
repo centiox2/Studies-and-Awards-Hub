@@ -570,6 +570,8 @@ The connection to Supabase and the sync engine.
 | File | What it is | Declares |
 | --- | --- | --- |
 | [ttf.dart](../lib/services/converter/word/ttf.dart) | A TrueType font: how wide its letters are, and a small copy with only the letters used, for a PDF. | Ttf |
+| [word_model.dart](../lib/services/converter/word/word_model.dart) | How letters look, everything worked out. | RunStyle, Inline, TextInline, TabInline, PlaceTabInline, BreakKind, BreakInline, PageInline, NoteInline, MarkInline, DrawingInline, Anchor, Drawing, Block +7 more |
+| [word_reader.dart](../lib/services/converter/word/word_reader.dart) | Reads a .docx into sections, paragraphs and tables. | WordWarning, WordReader, symbol(), mathText() |
 | [word_styles.dart](../lib/services/converter/word/word_styles.dart) | The document's styles, each with what it's based on worked in. | Props, isOn(), shading(), Edge, edges(), runProps(), TabStop, paragraphProps(), lay(), WordTheme, WordStyles, WordTableStyle, NumberLevel, WordNumbering +1 more |
 | [xml.dart](../lib/services/converter/word/xml.dart) | An element of an Office file. Names have the usual prefix whatever the file calls it ("w:p"), so nothing else has to know about namespaces. | Xml, parseXml() |
 | [zip_parts.dart](../lib/services/converter/word/zip_parts.dart) | The parts of a Word file (a zip), each unpacked when it's asked for and never past what the converter takes on. | ZipParts |
