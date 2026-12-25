@@ -484,8 +484,13 @@ void main() {
       // Writing one follows the record.
       expect(find.byTooltip('Stop following this record'), findsOneWidget);
 
+      // Another part of the record looked at meanwhile: it's still there.
       await tap(tester, 'grid-comment-edit-2');
       await type(tester, 'grid-comment-edit-field', 'All done');
+      await tap(tester, 'grid-record-details');
+      await tap(tester, 'grid-record-comments');
+      await tap(tester, 'grid-comment-edit-2');
+      expect(find.text('All done'), findsOneWidget);
       await tap(tester, 'grid-comment-edit-save');
       expect(cloud.named('grid_comment_edit').single['p_body'], 'All done');
       expect(find.textContaining('· edited'), findsOneWidget);

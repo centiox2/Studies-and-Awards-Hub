@@ -27,17 +27,19 @@ Future<String?> takeGridPhoto(
 }) async {
   final camera = ref.read(cameraPhotoProvider);
   final prefs = ref.read(uiPrefProvider);
-  prefs.set(_waitingKey, _mine(ref, cell));
+  final mine = _mine(ref, cell);
+  void waiting(bool on) => prefs.set(_waitingKey, on ? mine : '');
+  waiting(true);
   final Uint8List? taken;
   try {
     taken = await camera.take();
   } catch (e) {
     return describeCameraError(e);
   } finally {
-    prefs.set(_waitingKey, '');
+    waiting(false);
   }
   if (taken != null && context.mounted) {
-    await _show(context, camera, taken, add);
+    await _show(context, camera, taken, add, waiting: waiting);
   }
   return null;
 }
@@ -52,12 +54,14 @@ Future<void> findGridPhoto(
 }) async {
   final camera = ref.read(cameraPhotoProvider);
   final prefs = ref.read(uiPrefProvider);
-  if (prefs.get(_waitingKey) != _mine(ref, cell)) return;
-  prefs.set(_waitingKey, '');
+  final mine = _mine(ref, cell);
+  if (prefs.get(_waitingKey) != mine) return;
+  void waiting(bool on) => prefs.set(_waitingKey, on ? mine : '');
+  waiting(false);
   try {
     final photo = await camera.lost();
     if (photo != null && context.mounted) {
-      await _show(context, camera, photo, add);
+      await _show(context, camera, photo, add, waiting: waiting);
     }
   } catch (_) {
     // It can be taken again.
@@ -71,11 +75,13 @@ Future<void> _show(
   BuildContext context,
   CameraPhoto camera,
   Uint8List photo,
-  Future<void> Function(String name, Uint8List bytes) add,
-) => showAppDialog<void>(
+  Future<void> Function(String name, Uint8List bytes) add, {
+  required void Function(bool on) waiting,
+}) => showAppDialog<void>(
   context: context,
   barrierDismissible: false,
-  builder: (_) => _PhotoDialog(camera: camera, photo: photo, add: add),
+  builder: (_) =>
+      _PhotoDialog(camera: camera, photo: photo, add: add, waiting: waiting),
 );
 
 class _PhotoDialog extends StatefulWidget {
@@ -83,7 +89,12 @@ class _PhotoDialog extends StatefulWidget {
     required this.camera,
     required this.photo,
     required this.add,
+    required this.waiting,
   });
+
+  /// Notes that the camera is open for this cell, in case Android closes
+  /// the app meanwhile; and that it isn't any more.
+  final void Function(bool on) waiting;
   final CameraPhoto camera;
   final Uint8List photo;
   final Future<void> Function(String name, Uint8List bytes) add;
@@ -103,6 +114,7 @@ class _PhotoDialogState extends State<_PhotoDialog> {
 
   Future<void> _again() async {
     setState(() => _busy = true);
+    widget.waiting(true);
     try {
       final next = await widget.camera.take();
       if (!mounted || next == null) return;
@@ -115,6 +127,7 @@ class _PhotoDialogState extends State<_PhotoDialog> {
     } catch (e) {
       if (mounted) setState(() => _error = describeCameraError(e));
     } finally {
+      widget.waiting(false);
       if (mounted) setState(() => _busy = false);
     }
   }

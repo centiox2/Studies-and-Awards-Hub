@@ -122,8 +122,33 @@ bool gridMayHaveArrived(Object e) =>
 /// formula whose answer the file doesn't hold.
 typedef GridBook = ({Map<String, List<List<String>>> sheets, int formulas});
 
-/// Rows copied from a spreadsheet, or typed with commas.
-List<List<String>> gridRowsOf(String text) =>
+/// Rows copied from a spreadsheet, or typed with commas ([commas] false: a
+/// comma is part of the words). One column copied has no tabs, so commas
+/// only divide when every line has as many: “Doe, John” is one name.
+List<List<String>> gridRowsOf(String text, {bool commas = true}) {
+  if (text.contains('\t')) return _tidy(gridFromTsv(text));
+  if (commas) {
+    final rows = _tidy(gridFromCsv(text));
+    if (rows.isEmpty || gridCommas(text)) return rows;
+  }
+  return _tidy([
+    for (final line in text.split(RegExp(r'\r\n|\r|\n'))) [line],
+  ]);
+}
+
+/// Whether [text] has no tabs, and commas (or semicolons) that make the
+/// same number of cells on every line.
+bool gridCommas(String text) {
+  if (text.contains('\t')) return false;
+  final widths = {
+    for (final r in gridFromCsv(text))
+      if (r.any((v) => v.trim().isNotEmpty)) r.length,
+  };
+  return widths.length == 1 && widths.single > 1;
+}
+
+/// The rows of a CSV or text file, however many cells each line has.
+List<List<String>> gridRowsOfFile(String text) =>
     _tidy(text.contains('\t') ? gridFromTsv(text) : gridFromCsv(text));
 
 /// The rows of a CSV file: commas, semicolons or tabs between the cells,

@@ -345,6 +345,9 @@ class _GridTalkPanelState extends ConsumerState<GridTalkPanel> {
   int? _editing;
   MentionController? _edit;
 
+  /// Keeps it while it isn't saved, as the new comment's box does.
+  DraftKeeper? _editDraft;
+
   /// Goes up with every call: a read that was overtaken isn't shown.
   int _turn = 0;
 
@@ -367,6 +370,7 @@ class _GridTalkPanelState extends ConsumerState<GridTalkPanel> {
   void dispose() {
     _draft.dispose();
     _box.dispose();
+    _editDraft?.dispose();
     _edit?.dispose();
     _focus.dispose();
     super.dispose();
@@ -445,14 +449,34 @@ class _GridTalkPanelState extends ConsumerState<GridTalkPanel> {
     }
   }
 
-  void _startEdit(GridComment m) => setState(() {
-    _problem = null;
-    _edit?.dispose();
-    _edit = MentionController(text: m.body);
-    _editing = m.id;
-  });
+  Future<void> _startEdit(GridComment m) async {
+    // The one open before is kept for when it's edited again.
+    _editDraft?.dispose();
+    final edit = MentionController(text: m.body);
+    final draft = DraftKeeper(
+      store: ref.read(draftsProvider),
+      key: 'grid-comment-edit-${m.id}',
+      read: () => {'body': edit.text},
+    );
+    final before = _edit;
+    setState(() {
+      _problem = null;
+      _edit = edit;
+      _editDraft = draft;
+      _editing = m.id;
+    });
+    before?.dispose();
+    edit.addListener(draft.changed);
+    final kept = (await draft.load())?['body'];
+    if (!mounted || _edit != edit || kept == null || edit.text != m.body) {
+      return;
+    }
+    edit.text = kept;
+    draft.filled();
+  }
 
   void _stopEdit() {
+    unawaited(_editDraft?.done());
     setState(() {
       _editing = null;
       _problem = null;
@@ -462,14 +486,16 @@ class _GridTalkPanelState extends ConsumerState<GridTalkPanel> {
   }
 
   Future<void> _saveEdit(GridComment m) async {
-    final body = _edit!.text.trim();
+    final body = _edit!.text.trim(), draft = _editDraft;
     if (body.isEmpty || _busy) return;
     if (body == m.body) return _stopEdit();
     final done = await _change(
       () => _marks.editComment(widget.rec, m.id, body),
       kept: ' What you wrote is still here.',
     );
-    if (done && mounted) setState(() => _editing = null);
+    if (!done) return;
+    unawaited(draft?.done());
+    if (mounted) setState(() => _editing = null);
   }
 
   Future<void> _delete(GridComment m) async {

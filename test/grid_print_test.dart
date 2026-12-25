@@ -144,6 +144,15 @@ void main() {
     ]);
   });
 
+  test('long text says when it goes on in the app', () {
+    expect(gridPrintWhole('short', 3, 20), 'short');
+    expect(gridPrintWhole('a\nb\nc', 3, 20), 'a\nb\nc');
+    final cut = gridPrintWhole('word ' * 100, 3, 40);
+    expect(cut, endsWith('… (more in the app)'));
+    expect(cut.length, lessThanOrEqualTo(120));
+    expect(gridPrintWhole('a\nb\nc\nd', 3, 40), contains('more in the app'));
+  });
+
   test('columns: all on the page, or on to the next with the name again', () {
     final columns = [
       for (var i = 0; i < 9; i++) (name: 'C$i', width: 250.0, right: false),

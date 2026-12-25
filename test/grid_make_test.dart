@@ -48,6 +48,38 @@ void main() {
       expect(gridRowsOf('  \n '), isEmpty);
     });
 
+    test('one column copied keeps its commas, unless they divide it', () {
+      const names = 'Name\nDoe, Ellis\nTori';
+      expect(gridCommas(names), isFalse);
+      expect(gridRowsOf(names), [
+        ['Name'],
+        ['Doe, Ellis'],
+        ['Tori'],
+      ]);
+      const both = 'Doe, Ellis\nDoe, Tori';
+      expect(gridCommas(both), isTrue);
+      expect(gridRowsOf(both).first, hasLength(2));
+      expect(gridRowsOf(both, commas: false), [
+        ['Doe, Ellis'],
+        ['Doe, Tori'],
+      ]);
+      // A file's lines may be of any length.
+      expect(gridRowsOfFile('a,b\n1').last, ['1', '']);
+    });
+
+    test('money with a dot after its currency', () {
+      const f = GridField(
+        id: 1,
+        name: 'Paid',
+        type: GridType.money,
+        options: {'currency': 'KSh'},
+      );
+      for (final v in ['Ksh. 5,000', 'KSh.5000', 'ksh 5000', '5,000.00']) {
+        expect(gridParse(f, v), 5000, reason: v);
+      }
+      expect(gridParse(f, 'KSh 0.50'), .5);
+    });
+
     test('Excel: days, numbers and formulas; sheets with nothing left out', () {
       final book = Excel.createExcel();
       final s = book['People'];
@@ -238,6 +270,48 @@ void main() {
     expect(cells['5101'], startsWith('o1-'));
     expect(cells['5102'], 240);
     expect(find.textContaining('10 to check'), findsOneWidget);
+    debugDefaultTargetPlatformOverride = null;
+  });
+
+  testWidgets('a field’s name is typed without losing the box, commas can be '
+      'kept, and closing asks first', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    await pumpGrid(tester, db, FakeGrid());
+    await tapKey(tester, 'tables-new');
+    await tapKey(tester, 'grid-make-rows');
+    await tester.enterText(
+      byKey('grid-make-paste'),
+      'Doe, Ellis\nDoe, Tori\nDoe, Jem',
+    );
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(byKey('grid-make-commas'));
+    await tapKey(tester, 'grid-make-commas');
+    expect(byKey('grid-make-use-1'), findsNothing);
+
+    final box = find.widgetWithText(TextFormField, 'Name of the field').last;
+    await tester.ensureVisible(box);
+    await tester.tap(box);
+    await tester.pumpAndSettle();
+    for (final text in ['B', 'Bu', 'Bud']) {
+      tester.testTextInput.updateEditingValue(
+        TextEditingValue(
+          text: text,
+          selection: TextSelection.collapsed(offset: text.length),
+        ),
+      );
+      await tester.pump();
+      expect(tester.testTextInput.hasAnyClients, isTrue);
+    }
+    await tester.pumpAndSettle();
+    expect(find.text('Bud'), findsOneWidget);
+
+    await tapKey(tester, 'grid-make-cancel');
+    await tester.tap(find.text('Stay'));
+    await tester.pumpAndSettle();
+    expect(byKey('grid-make-dialog'), findsOneWidget);
+    await tapKey(tester, 'grid-make-cancel');
+    await tapKey(tester, 'grid-make-leave');
+    expect(byKey('grid-make-dialog'), findsNothing);
     debugDefaultTargetPlatformOverride = null;
   });
 

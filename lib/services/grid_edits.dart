@@ -61,7 +61,8 @@ Object? gridParse(GridField f, String typed) {
       var s = t.replaceAll('−', '-');
       if (f.currency.isNotEmpty) {
         s = s.replaceFirst(
-          RegExp(RegExp.escape(f.currency), caseSensitive: false),
+          // With its dot too: “Ksh. 5,000” isn't .5000.
+          RegExp('${RegExp.escape(f.currency)}\\.?', caseSensitive: false),
           '',
         );
       }

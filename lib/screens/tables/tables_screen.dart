@@ -731,6 +731,7 @@ class _TableViewState extends ConsumerState<_TableView> {
     void ask(GridRow r, Rect? near) =>
         unawaited(_editing.ask(context, r, by, near: near));
     return GridBoard(
+      table: _id,
       data: data,
       rows: rows,
       by: by,
@@ -1027,8 +1028,8 @@ class _TableViewState extends ConsumerState<_TableView> {
         data: data,
       );
       _steps.found(
-        // A calendar has no cells to go through.
-        _calendar(data) != null
+        // A calendar and a board have no cells to go through.
+        _calendar(data) != null || _board(data) != null
             ? const []
             : gridFoundCells(
                 _shownNow!.rows,
@@ -1207,8 +1208,19 @@ class _TableViewState extends ConsumerState<_TableView> {
     if (_search.text.trim().isNotEmpty) 'Search: ${_search.text.trim()}',
     if (ref.read(gridMineProvider(_id)) case final mine?)
       '${mine.whose} is ${ref.read(currentUserProvider)?.fullName ?? 'me'}',
+    if (_filtersIn(data, words) case final filters when filters.isNotEmpty)
+      if (_config.matchAny && filters.length > 1)
+        'Any of these: ${filters.join('; ')}'
+      else
+        ...filters,
+  ];
+
+  /// The filters that are filled in, in words: only those narrow anything.
+  List<String> _filtersIn(GridData data, GridWords words) => [
     for (final f in _config.filters)
-      if (data.fieldById[f.field] case final field?) _describe(field, f, words),
+      if (f.complete)
+        if (data.fieldById[f.field] case final field?)
+          _describe(field, f, words),
   ];
 
   /// The view as it is now on paper, or as a PDF. A board goes in the
@@ -1511,7 +1523,9 @@ class _TableViewState extends ConsumerState<_TableView> {
     final shown = _shown(data, words);
     final mine = ref.watch(gridMineOnProvider(_id));
     final steps =
-        gridSearchTerms(_search.text).isEmpty || _calendar(data) != null
+        gridSearchTerms(_search.text).isEmpty ||
+            _calendar(data) != null ||
+            _board(data) != null
         ? null
         : GridSteps(stepper: _steps, onStep: _step);
     final columns = _config.columns(data.fields);
@@ -1629,7 +1643,11 @@ class _TableViewState extends ConsumerState<_TableView> {
             words,
             open,
             top: top,
-            empty: shown.rows.isEmpty && narrowed ? empty : null,
+            empty:
+                shown.rows.isEmpty &&
+                    (narrowed || mine || _config.boardHideEmpty)
+                ? empty
+                : null,
           ),
         );
       }
@@ -1793,7 +1811,9 @@ class _TableViewState extends ConsumerState<_TableView> {
               shown.rows,
               words,
               open,
-              empty: shown.rows.isEmpty && (narrowed || _config.boardHideEmpty)
+              empty:
+                  shown.rows.isEmpty &&
+                      (narrowed || mine || _config.boardHideEmpty)
                   ? empty
                   : null,
               footer: footer,

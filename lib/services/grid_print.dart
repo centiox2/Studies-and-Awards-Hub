@@ -506,6 +506,25 @@ pw.Widget _footer(GridPrintJob job, pw.Context c) {
   );
 }
 
+/// [text], ending in words that say so when it needs more than [lines] of
+/// about [across] letters: a cell can't be longer than its page.
+String gridPrintWhole(String text, int lines, double across) {
+  const more = '… (more in the app)';
+  final wide = math.max(4, across.floor());
+  var left = lines, at = 0;
+  for (final line in text.split('\n')) {
+    final need = math.max(1, (line.length / wide).ceil());
+    if (need > left) {
+      final last = at + math.max(0, left) * wide - more.length;
+      return '${text.substring(0, last.clamp(0, text.length)).trimRight()}'
+          '$more';
+    }
+    left -= need;
+    at += line.length + 1;
+  }
+  return text;
+}
+
 void _table(
   pw.Document doc,
   GridPrintJob job,
@@ -559,7 +578,9 @@ void _table(
         : c.text.isEmpty
         ? null
         : pw.Text(
-            layout.whole ? c.text : GridWords.oneLine(c.text),
+            layout.whole
+                ? gridPrintWhole(c.text, lines, (w - side) / (size * .55))
+                : GridWords.oneLine(c.text),
             maxLines: lines,
             textAlign: job.columns[i].right ? pw.TextAlign.right : null,
             style: i == 0 ? strong : words,

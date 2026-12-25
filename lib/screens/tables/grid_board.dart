@@ -13,6 +13,7 @@ import '../../widgets/clarity.dart' show clarityHPad;
 import '../../widgets/motion.dart';
 import 'grid_cells.dart';
 import 'grid_editing.dart' show gridTouch, showGridNear;
+import 'grid_talk.dart' show GridCardMarks;
 
 /// A column of a board: the records with one choice, or with none.
 class GridBoardColumn {
@@ -78,6 +79,7 @@ List<GridField> gridBoardFields(
 class GridBoard extends StatefulWidget {
   const GridBoard({
     super.key,
+    required this.table,
     required this.data,
     required this.rows,
     required this.by,
@@ -96,6 +98,8 @@ class GridBoard extends StatefulWidget {
     this.footer,
   });
 
+  /// Whose marks (comments, changes) the cards show.
+  final int table;
   final GridData data;
 
   /// The records of the view: searched, filtered and sorted.
@@ -451,6 +455,7 @@ class _GridBoardState extends State<GridBoard> {
   Widget _card(GridRow r, List<GridField> fields, {bool lifted = false}) =>
       _BoardCard(
         key: lifted ? null : ValueKey('grid-board-card-${r.rec}'),
+        table: widget.table,
         row: r,
         name: widget.words.name(widget.data, r),
         fields: fields,
@@ -727,6 +732,7 @@ class _GridBoardState extends State<GridBoard> {
 class _BoardCard extends StatefulWidget {
   const _BoardCard({
     super.key,
+    required this.table,
     required this.row,
     required this.name,
     required this.fields,
@@ -739,6 +745,7 @@ class _BoardCard extends StatefulWidget {
     this.hold = false,
   });
 
+  final int table;
   final GridRow row;
   final String name;
   final List<GridField> fields;
@@ -811,13 +818,21 @@ class _BoardCardState extends State<_BoardCard> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          widget.name,
-                          maxLines: 3,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            fontWeight: FontWeight.w600,
-                          ),
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(
+                              child: Text(
+                                widget.name,
+                                maxLines: 3,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.bodyMedium?.copyWith(
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                            GridCardMarks(table: widget.table, rec: row.rec),
+                          ],
                         ),
                         for (final f in widget.fields)
                           if (row[f] case final v?)

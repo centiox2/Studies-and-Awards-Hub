@@ -77,6 +77,9 @@ class _MakeDialogState extends ConsumerState<_MakeDialog> {
   String? _file;
   String? _sheet;
   bool _headed = true;
+
+  /// Pasted: commas divide the cells.
+  bool _commas = true;
   List<GridDraftField> _read = [];
   int _rowCount = 0;
 
@@ -123,7 +126,7 @@ class _MakeDialogState extends ConsumerState<_MakeDialog> {
 
   List<List<String>> get _rows => _book != null
       ? _book!.sheets[_sheet] ?? const []
-      : gridRowsOf(_paste.text);
+      : gridRowsOf(_paste.text, commas: _commas);
 
   void _pasted(String text) {
     _book = null;
@@ -131,7 +134,7 @@ class _MakeDialogState extends ConsumerState<_MakeDialog> {
     if (text.trim().isEmpty) {
       setState(() => _read = []);
     } else {
-      _use(gridRowsOf(text));
+      _use(_rows);
     }
   }
 
@@ -167,7 +170,7 @@ class _MakeDialogState extends ConsumerState<_MakeDialog> {
         // Away from the screen: a big one takes a while.
         book = await compute(gridFromExcel, bytes);
       } else {
-        final rows = gridRowsOf(
+        final rows = gridRowsOfFile(
           // From Excel on Windows it may not be Unicode.
           _utf8(bytes) ?? latin1.decode(bytes),
         );
@@ -391,9 +394,47 @@ class _MakeDialogState extends ConsumerState<_MakeDialog> {
           '${_number.format(_added)} ${_added == 1 ? 'record' : 'records'} '
               'added.',
         if (_skipped > 0) '$_skipped to check.',
+        if (_todo.isNotEmpty)
+          '${_number.format(_todo.length)} not added.'
+        else if (_from == _From.rows && _all == 0 && _rowCount > 0)
+          'Its rows weren’t added.',
         if (_leftOut.isNotEmpty) 'Not copied: ${_leftOut.join(', ')}.',
       ].join(' '),
     ));
+  }
+
+  /// Something here would be lost by closing.
+  bool get _filled =>
+      _name.text.trim().isNotEmpty ||
+      _paste.text.trim().isNotEmpty ||
+      _book != null;
+
+  Future<void> _close() async {
+    if (_busy) return;
+    // The table is there: closing opens it, and says what isn't in it.
+    if (_stage == _Stage.rows) return _done();
+    if (_stage == _Stage.fill && _filled) {
+      final sure = await showAppDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Leave without making the table?'),
+          content: const Text('What you filled in here is lost.'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Stay'),
+            ),
+            FilledButton(
+              key: const ValueKey('grid-make-leave'),
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Leave'),
+            ),
+          ],
+        ),
+      );
+      if (sure != true) return;
+    }
+    if (mounted) Navigator.pop(context);
   }
 
   // ---- What it looks like ----------------------------------------------------------
@@ -430,7 +471,7 @@ class _MakeDialogState extends ConsumerState<_MakeDialog> {
     final phone = MediaQuery.sizeOf(context).width < 600;
     final rows = _from == _From.rows;
     final name = TextFormField(
-      key: ObjectKey((d, 'name')),
+      key: ValueKey((d, 'name')),
       initialValue: d.name,
       enabled: d.use,
       inputFormatters: [LengthLimitingTextInputFormatter(200)],
@@ -642,6 +683,18 @@ class _MakeDialogState extends ConsumerState<_MakeDialog> {
           value: _headed,
           onChanged: (v) => _use(_rows, headed: v),
         ),
+        if (_book == null && gridCommas(_paste.text))
+          SwitchListTile(
+            key: const ValueKey('grid-make-commas'),
+            contentPadding: EdgeInsets.zero,
+            dense: true,
+            title: const Text('Commas divide the fields'),
+            value: _commas,
+            onChanged: (v) {
+              _commas = v;
+              _use(_rows);
+            },
+          ),
         if (_read.length > 1) ...[
           const SizedBox(height: 6),
           AppSelect<GridDraftField>(
@@ -829,7 +882,10 @@ class _MakeDialogState extends ConsumerState<_MakeDialog> {
     final c = context.clarity;
     final rows = _stage == _Stage.rows, unsure = _stage == _Stage.unsure;
     return PopScope(
-      canPop: !_busy,
+      canPop: false,
+      onPopInvokedWithResult: (popped, _) {
+        if (!popped) unawaited(_close());
+      },
       child: AlertDialog(
         key: const ValueKey('grid-make-dialog'),
         title: const Text('New table'),
@@ -898,7 +954,7 @@ class _MakeDialogState extends ConsumerState<_MakeDialog> {
           else
             TextButton(
               key: const ValueKey('grid-make-cancel'),
-              onPressed: _busy ? null : () => Navigator.pop(context),
+              onPressed: _busy ? null : _close,
               child: Text(unsure ? 'Close' : 'Cancel'),
             ),
           if (_maybe)
