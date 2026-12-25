@@ -5,6 +5,7 @@ import 'package:client_tracker/database/database.dart';
 import 'package:client_tracker/screens/bar_actions.dart';
 import 'package:client_tracker/screens/home/home_actions.dart';
 import 'package:client_tracker/screens/home/home_data.dart';
+import 'package:client_tracker/services/ai_summary_service.dart';
 import 'package:client_tracker/services/app_links.dart';
 import 'package:client_tracker/services/cloud/cloud_api.dart';
 import 'package:client_tracker/services/daily_reports_service.dart';
@@ -727,10 +728,10 @@ void main() {
       addTearDown(sub.close);
       final recent = c.read(recentlyViewedProvider.notifier);
       recent
-        ..note(const AppLink(LinkKind.task, id: '4'), 'A task')
-        ..note(const AppLink(LinkKind.table, id: '2'), 'Old name')
-        ..note(const AppLink(LinkKind.table, id: '99'), 'Gone')
-        ..note(const AppLink(LinkKind.client, id: 'nobody'), 'Deleted client');
+        ..note(const AppLink(LinkKind.task, '4'), 'A task')
+        ..note(const AppLink(LinkKind.table, '2'), 'Old name')
+        ..note(const AppLink(LinkKind.table, '99'), 'Gone')
+        ..note(const AppLink(LinkKind.client, 'nobody'), 'Deleted client');
       // The table by its name now; what's gone isn't named.
       expect(sub.read().map((r) => r.title), ['Agents', 'A task']);
 
@@ -751,7 +752,7 @@ void main() {
       expect(key('home-recent'), findsNothing);
       container
           .read(recentlyViewedProvider.notifier)
-          .note(const AppLink(LinkKind.table, id: '1'), 'Universities');
+          .note(const AppLink(LinkKind.table, '1'), 'Universities');
       await tester.pumpAndSettle();
       expect(key('home-recent'), findsOneWidget);
       await tap(tester, 'home-recent-sahub://table/1');
@@ -877,17 +878,17 @@ void main() {
         ]);
         container.read(recentlyViewedProvider.notifier)
           ..note(
-            const AppLink(LinkKind.student, id: 'r1'),
+            const AppLink(LinkKind.student, 'r1'),
             'Doreen Kiptoo',
             subtitle: 'Student · Ongoing',
           )
           ..note(
-            const AppLink(LinkKind.task, id: '1'),
+            const AppLink(LinkKind.task, '1'),
             'Follow up outstanding university application documents',
             subtitle: 'Task',
           )
           ..note(
-            const AppLink(LinkKind.table, id: '1'),
+            const AppLink(LinkKind.table, '1'),
             'Universities',
             subtitle: 'Table',
           );
