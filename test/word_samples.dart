@@ -324,7 +324,9 @@ Uint8List docx(
         '</w:body></w:document>',
   );
   add('word/styles.xml', styles ?? wordStyles());
-  add('word/numbering.xml', _numbering);
+  if (!parts.containsKey('numbering.xml')) {
+    add('word/numbering.xml', _numbering);
+  }
   add(
     'word/settings.xml',
     '$_xml<w:settings $_spaces><w:defaultTabStop w:val="720"/><w:compat>'
