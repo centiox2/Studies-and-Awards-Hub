@@ -121,6 +121,13 @@ String floatingPicture(
   required double y,
 }) => floating(_graphic(id, w, h), w, h, x: x, y: y);
 
+/// A text box in the line.
+String textBox(double w, double h, String content) =>
+    '<w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0">'
+    '<wp:extent cx="${(w * _emu).round()}" cy="${(h * _emu).round()}"/>'
+    '<wp:docPr id="3" name="t"/>${_textBox(w, h, content)}</wp:inline>'
+    '</w:drawing>';
+
 String _textBox(
   double w,
   double h,

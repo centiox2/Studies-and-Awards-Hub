@@ -357,6 +357,37 @@ void main() {
       ]);
     });
 
+    test(
+      'a drawing written two ways for old and new Word shows once',
+      () async {
+        final page = (await lay(
+          docx(
+            p(
+              '<w:r><mc:AlternateContent><mc:Choice Requires="wps">'
+              '${textBox(150, 60, p('Only once'))}</mc:Choice><mc:Fallback>'
+              '<w:pict><v:shape style="width:150pt;height:60pt"><v:textbox>'
+              '<w:txbxContent>${p('Only once')}</w:txbxContent></v:textbox>'
+              '</v:shape></w:pict></mc:Fallback></mc:AlternateContent></w:r>',
+            ),
+          ),
+        )).pages.single;
+        expect('Only once'.allMatches(textOf(page)), hasLength(1));
+      },
+    );
+
+    test('a drawing only old Word knows shows its words too', () async {
+      final page = (await lay(
+        docx(
+          p(
+            '<w:r><w:pict><v:shape style="width:150pt;height:60pt">'
+            '<v:textbox><w:txbxContent>${p('From old Word')}'
+            '</w:txbxContent></v:textbox></v:shape></w:pict></w:r>',
+          ),
+        ),
+      )).pages.single;
+      expect(textOf(page), contains('From old Word'));
+    });
+
     test('page breaks, and headings stay with what follows', () async {
       final body = [
         for (var i = 0; i < 30; i++) p('Line $i'),
