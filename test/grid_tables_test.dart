@@ -3627,7 +3627,13 @@ void main() {
     await see(tester, 'table-access-give');
     expect(find.text('Give 2 tables to'), findsOneWidget);
     await see(tester, 'grid-who-everyone-0');
-    await see(tester, 'grid-who-person-5'); // A director.
+    // A director, further down the list than is built.
+    await tester.enterText(
+      find.byKey(const ValueKey('grid-who-find')),
+      'denzel',
+    );
+    await tester.pumpAndSettle();
+    await see(tester, 'grid-who-person-5');
     await see(tester, 'grid-who-done');
     final sent = cloud.calls.lastWhere((c) => c.$1 == 'grid_access_give').$2;
     expect(sent['p_tables'], [2, 3]);
