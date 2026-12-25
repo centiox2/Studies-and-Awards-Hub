@@ -1335,6 +1335,7 @@ suites: `test/cloud_sync_test.dart` (a fake online database in memory,
 | [news_reader_test.dart](../test/news_reader_test.dart) | Shaped like a GOV.UK news page (the layout USCIS and WordPress pages share in spirit): navigation, a header, the article, related links and a footer. |
 | [news_test.dart](../test/news_test.dart) | A small PNG (a two-colour gradient), so pictures can be shown without the network. |
 | [news_today_test.dart](../test/news_today_test.dart) | The online functions the Today tab and News AI settings use. |
+| [notifications_sheet_test.dart](../test/notifications_sheet_test.dart) | The list under the bell, and Settings › Notifications: the sound, the preview and the test. |
 | [numeric_field_test.dart](../test/numeric_field_test.dart) | A tracker cell is given a focus node that lives longer than the cell. |
 | [offline_queue_test.dart](../test/offline_queue_test.dart) | 45: quick edits made offline (comments, steps, snoozes, pins, student changes) wait on the device and are sent, in order, when the connection is back. |
 | [offline_signin_limits_test.dart](../test/offline_signin_limits_test.dart) | Signing in without internet: a limit on wrong passwords, and no offline |
