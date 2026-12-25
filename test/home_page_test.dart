@@ -576,6 +576,7 @@ void main() {
         });
       }
       await pumpHome(tester);
+      await tap(tester, 'home-needs-all'); // More than the card shows.
       expect(key('home-need-mention-7'), findsOneWidget);
       expect(key('home-need-mention-8'), findsOneWidget);
       expect(key('home-need-mention-9'), findsNothing);
