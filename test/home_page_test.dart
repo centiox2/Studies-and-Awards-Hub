@@ -125,6 +125,9 @@ class _Online {
     'submitted_today': false,
   };
   final approved = <int>{};
+
+  /// Besides the mention in a task.
+  final more = <Map<String, Object?>>[];
   bool offline = false;
 
   int count(String name) => calls.where((c) => c.$1 == name).length;
@@ -165,6 +168,7 @@ class _Online {
             'actor_name': 'Ellis',
             'task': 'Call the embassy about visa slots',
           },
+          ...more,
         ];
       case 'report_notifications_read':
         badge['unread'] = 0;
@@ -553,6 +557,28 @@ void main() {
       await tap(tester, 'home-read-mention-7');
       expect(online.count('report_notifications_read'), 1);
       expect(key('home-need-mention-7'), findsNothing);
+    });
+
+    testWidgets('mentions in Tables count, and comments don’t', (tester) async {
+      for (final (id, words) in [
+        (8, 'mentioned you on'),
+        (9, 'commented on'),
+      ]) {
+        online.more.add({
+          'id': id,
+          'kind': 'grid_comment',
+          'title': 'Jem $words Bank slip',
+          'link': 'sahub://table/1/rec00000000000001/comments',
+          'created_at': DateTime.now().toUtc().toIso8601String(),
+          'body': 'Is this one done?',
+          'read': false,
+          'actor_name': 'Jem',
+        });
+      }
+      await pumpHome(tester);
+      expect(key('home-need-mention-7'), findsOneWidget);
+      expect(key('home-need-mention-8'), findsOneWidget);
+      expect(key('home-need-mention-9'), findsNothing);
     });
 
     testWidgets('leave opens the approvals', (tester) async {
