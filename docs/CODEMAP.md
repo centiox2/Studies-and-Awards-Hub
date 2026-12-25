@@ -1332,6 +1332,7 @@ suites: `test/cloud_sync_test.dart` (a fake online database in memory,
 | [client_timeline_test.dart](../test/client_timeline_test.dart) | Batch H: a client's timeline, their documents' expiry dates (with the "Expiring soon" filter) and files dropped on their Drive folder. |
 | [cloud_sync_test.dart](../test/cloud_sync_test.dart) | An in-memory stand-in for the Supabase functions (same rules: anyone reads, a token is needed to write, the first password claims). |
 | [converter_engine_test.dart](../test/converter_engine_test.dart) | The file converter's engine: reading and writing PDFs, putting pages |
+| [converter_screen_test.dart](../test/converter_screen_test.dart) | The File converter page: adding files, choosing, converting, the results |
 | [daily_fixes_test.dart](../test/daily_fixes_test.dart) | The Daily reports fixes (3.9.0): every task reviewed, Assign a task for everyone, helpers, several students, the task panel's header and fields, notes of date changes, mentions, cards and Insights. |
 | [daily_redesign_test.dart](../test/daily_redesign_test.dart) | The redesigned Daily reports: My week by day, New task's day tiles, Team › People and Insights. |
 | [daily_reports_review_fixes_test.dart](../test/daily_reports_review_fixes_test.dart) | Fixes from the daily reports code review. |

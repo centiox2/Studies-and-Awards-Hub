@@ -13,7 +13,7 @@ class ConvertCancelled implements Exception {
 
 /// A job under way.
 class ConvertRun {
-  ConvertRun._(this.result, this._cancel);
+  ConvertRun(this.result, this._cancel);
   final Future<List<ConvertedFile>> result;
   final void Function() _cancel;
 
@@ -72,5 +72,5 @@ ConvertRun startConvert(
     }
   }
 
-  return ConvertRun._(go(), () => turns.stopped = true);
+  return ConvertRun(go(), () => turns.stopped = true);
 }

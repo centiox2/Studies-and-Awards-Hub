@@ -123,3 +123,25 @@ Uint8List stubbornPdf(int pages) {
   out.set(tree, {'Type': const PdfName('Pages'), 'Kids': kids, 'Count': pages});
   return out.save(out.add({'Type': const PdfName('Catalog'), 'Pages': tree}));
 }
+
+/// A page of made-up writing, as the page renderer would draw it.
+Pixels sheet(int w, int h, int page) {
+  final d = Uint8List(w * h * 4)..fillRange(0, w * h * 4, 255);
+  final rnd = math.Random(page);
+  void bar(int x, int y, int wide, int high, int shade) {
+    for (var v = y; v < y + high && v < h; v++) {
+      for (var u = x; u < x + wide && u < w; u++) {
+        final o = (v * w + u) * 4;
+        d[o] = d[o + 1] = d[o + 2] = shade;
+      }
+    }
+  }
+
+  final m = w ~/ 10;
+  bar(m, m, w ~/ 2, h ~/ 50 + 1, 60);
+  for (var y = m * 2; y < h - m; y += h ~/ 34 + 2) {
+    if (rnd.nextInt(7) == 0) continue;
+    bar(m, y, (w - 2 * m) * (60 + rnd.nextInt(40)) ~/ 100, 1 + h ~/ 200, 150);
+  }
+  return Pixels(w, h, d);
+}
