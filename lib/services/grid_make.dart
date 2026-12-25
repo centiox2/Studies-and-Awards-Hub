@@ -46,8 +46,9 @@ class GridMine {
 /// database knows of this: nothing more than before.
 final gridMineProvider = FutureProvider<GridMine>((ref) async {
   final me = ref.watch(currentUserProvider.select((u) => u?.id));
-  if (!ref.watch(accountsEnabledProvider) || me == null)
+  if (!ref.watch(accountsEnabledProvider) || me == null) {
     return const GridMine();
+  }
   try {
     return await ref.read(gridServiceProvider).mine();
   } catch (_) {

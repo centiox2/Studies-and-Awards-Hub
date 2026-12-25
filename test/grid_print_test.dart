@@ -192,7 +192,7 @@ void main() {
         ).groups!)
           (label: g.label, choice: g.choice, rows: g.rows),
       ];
-      for (final paper in GridPaper.values) {
+      for (final paper in GridPrintPaper.values) {
         for (final landscape in [true, false]) {
           final layout = GridPrintLayout(
             paper: paper,
@@ -256,7 +256,7 @@ void main() {
     expect(job.rows.first.heading, '(Empty)');
     expect(
       (layout.paper, layout.landscape, layout.fit),
-      (GridPaper.a4, true, true),
+      (GridPrintPaper.a4, true, true),
     );
     expect(byKey('grid-print-page-0'), findsOneWidget);
     expect(find.text('3 pages'), findsOneWidget);
@@ -337,7 +337,7 @@ void main() {
   });
 
   // The real pages, to look at (tool/shots/review/*.pdf).
-  test('pages to look at', skip: !captureShots, () async {
+  test('pictures of the pages', skip: !captureShots, () async {
     final cloud = FakeGrid(records: 90);
     final data = _data(cloud);
     Future<void> keep(String name, GridPrintJob job, GridPrintLayout l) async {

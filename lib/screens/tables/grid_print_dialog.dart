@@ -428,13 +428,13 @@ class _GridPrintDialogState extends ConsumerState<GridPrintDialog> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         label('Paper'),
-        AppSelect<GridPaper>(
+        AppSelect<GridPrintPaper>(
           key: const ValueKey('grid-print-paper'),
           value: _layout.paper,
           isExpanded: true,
           isDense: true,
           items: [
-            for (final p in GridPaper.values)
+            for (final p in GridPrintPaper.values)
               DropdownMenuItem(value: p, child: Text(p.label)),
           ],
           onChanged: (p) => _set(_layout.copyWith(paper: p)),

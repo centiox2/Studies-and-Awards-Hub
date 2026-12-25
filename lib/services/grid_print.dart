@@ -17,14 +17,14 @@ import 'receipts/receipt_pdf.dart' show printableOnReceipt;
 /// be made away from the screen.
 
 /// The paper it goes on.
-enum GridPaper {
+enum GridPrintPaper {
   a4('A4', PdfPageFormat.a4),
   a3('A3', PdfPageFormat.a3),
   a5('A5', PdfPageFormat.a5),
   letter('Letter', PdfPageFormat.letter),
   legal('Legal', PdfPageFormat.legal);
 
-  const GridPaper(this.label, this.format);
+  const GridPrintPaper(this.label, this.format);
   final String label;
   final PdfPageFormat format;
 }
@@ -225,13 +225,13 @@ GridPrintJob gridPrintRecord({
 /// How the pages are laid out.
 class GridPrintLayout {
   const GridPrintLayout({
-    this.paper = GridPaper.a4,
+    this.paper = GridPrintPaper.a4,
     this.landscape = true,
     this.fit = true,
     this.whole = false,
   });
 
-  final GridPaper paper;
+  final GridPrintPaper paper;
   final bool landscape;
 
   /// Every column on one page across; otherwise they go on to more pages.
@@ -244,7 +244,7 @@ class GridPrintLayout {
       landscape ? paper.format.landscape : paper.format.portrait;
 
   GridPrintLayout copyWith({
-    GridPaper? paper,
+    GridPrintPaper? paper,
     bool? landscape,
     bool? fit,
     bool? whole,

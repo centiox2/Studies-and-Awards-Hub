@@ -65,8 +65,10 @@ Nobody sees a table until they are given it; admins see all of them.
 | Edit | also add, change and delete records |
 | Manage | also change columns, choices and shared views |
 
-Only admins give a table to anyone (`grid_access_set`): someone who manages it can't
-pass it on. A director only views, whatever they are given.
+Admins give a table to anyone (`grid_access_set`). So does the person who made the
+table in the app, for that table only, and only View and Edit: giving or changing Manage
+stays with admins. Anyone else who manages a table can't pass it on. A director only
+views, whatever they are given.
 
 The first column names the records: it can't be deleted, moved or marked sensitive. A
 column's kind is fixed once it's added. A choice that is taken away is marked gone and
@@ -137,8 +139,8 @@ that day (its data side; the base has no automations or published forms and inte
 - **Searching** tints what matches and says how many were found by a hidden field.
 
 Left out: groups within groups, conditions within conditions, comments on a record,
-dragging records into another order, a week in the calendar, a view's description and
-printing. For later: searching every table at once, and opening a record in Airtable.
+dragging records into another order, a week in the calendar and a view's description.
+For later: searching every table at once, and opening a record in Airtable.
 
 ## Calendar
 
@@ -146,6 +148,50 @@ A view can show any table by one of its date columns (`calendar` in the view's
 settings). Search and filters stay; grouping, sorting and columns are the sheet's. A
 record takes the colour of its first single-choice column. Weeks start on Sunday, and
 with a mouse a record is dragged to another day (one with a time keeps it).
+
+## Board
+
+A view can also show its records as cards in columns, by a single-choice column
+(`board`, `boardCards` and `boardHideEmpty` in the view's settings; an app version that
+doesn't know them shows the sheet). The columns are the choices in their order and
+colour, with Empty first. Search, filters and sorting stay. A card shows the record's
+name and the fields picked for it.
+
+Dragging a card to another column changes that choice through the same path as the sheet
+(`GridEditing.save`), so clashes, undo, waiting offline and Airtable work as they do
+there. A record that can't be changed isn't dragged. The same without dragging: Move to…
+on the card's menu, or M. On phones one column shows at a time and a card is held to
+drag it.
+
+## Printing
+
+`grid_print.dart` lays out what the view shows (its columns, order, filter and groups) or
+one record, with the `pdf` package, away from the screen's own thread; the dialog shows
+the pages before they are printed, saved or shared. It needs the same right as copying
+and exporting. Up to 3,000 records at a time. A calendar or board prints as a list.
+
+## New tables
+
+Everyone who has the Tables page may make a table, except those who only view
+(`grid_table_make`): blank, from pasted, Excel or CSV rows, or with the fields of another
+table they may see (columns marked sensitive only for those who manage it). Whoever makes
+it manages it; admins see it; nobody else until access is given.
+
+- **In Airtable as well** (the usual choice, and the app says that everyone in the
+  Airtable base will see it there): made in Airtable first, with the scope
+  `schema.bases:write`, then added here. Without that scope the app says so and offers to
+  make it only here. What was asked for is kept in `private.grid_tables_expected`, with a
+  reference from the app: trying again after no answer looks in Airtable for the table
+  before making it, and the import takes it up instead of adding a second one.
+- **Only in the app:** the app is in charge from the start. The nightly copy and compare
+  leave it alone.
+- **Names** are unique whatever their capitals, and some names are not free to use.
+- **Limits:** 5 a day and 50 in all for each person (30 a day for admins).
+- **Rename and delete:** only for a table that is only in the app, by those who manage
+  it. Deleting hides it; an admin puts it back from All tables. A table in Airtable is
+  renamed and deleted there.
+
+A table made only in the app can't be moved into Airtable later.
 
 ## Changing a table that is in Airtable too
 

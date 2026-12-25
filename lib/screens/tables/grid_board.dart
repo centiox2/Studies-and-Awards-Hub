@@ -6,7 +6,6 @@ import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 
 import '../../design/app_theme.dart';
-import '../../services/grid_edits.dart';
 import '../../services/grid_tables.dart';
 import '../../services/grid_view_config.dart';
 import '../../widgets/app_select.dart';
@@ -240,8 +239,9 @@ class _GridBoardState extends State<GridBoard> {
 
     move(_across, pull(at.dx, box.size.width));
     if (_under() case final column?) {
-      if (_down[column.key] case final c?)
+      if (_down[column.key] case final c?) {
         move(c, pull(at.dy, box.size.height));
+      }
     }
     _aim();
   }
