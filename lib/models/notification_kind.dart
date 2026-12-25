@@ -169,6 +169,27 @@ enum NotificationKind {
     popsUp: true,
   ),
 
+  /// A record in Tables: someone names you in a comment, or comments on one
+  /// you follow.
+  gridComment(
+    'grid_comment',
+    Icons.mode_comment_outlined,
+    Tone.blue,
+    NotificationTopic.tables,
+    label: 'Comments on records in Tables',
+    hint: 'Someone mentions you, or comments on a record you follow',
+    popsUp: true,
+  ),
+  gridFollow(
+    'grid_follow',
+    Icons.notifications_active_outlined,
+    Tone.purple,
+    NotificationTopic.tables,
+    label: 'A record you follow changes',
+    hint: 'Who changed which fields, a few minutes after they finish',
+    popsUp: true,
+  ),
+
   /// One added to the server after this version: shown with the server's
   /// own title, words and link.
   other(
