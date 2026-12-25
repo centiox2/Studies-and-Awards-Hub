@@ -45,6 +45,32 @@ class _Start extends ReportStartNotifier {
   ReportsStart? build() => start;
 }
 
+/// Counts as read from [online] straight away, without its minute timer.
+class _Badge extends ReportBadgeNotifier {
+  _Badge(this.online);
+  final _Online online;
+
+  @override
+  ReportBadge? build() {
+    ref.watch(reportsChangedProvider);
+    if (online.offline) return null;
+    return ReportBadge.fromJson({
+      ...online.badge,
+      'to_review': 2 - online.approved.length,
+    });
+  }
+
+  @override
+  Future<void> refresh() async => ref.invalidateSelf();
+}
+
+class _Students extends StudentsCache {
+  _Students(this.data);
+  final StudentsData data;
+  @override
+  StudentsData? build() => data;
+}
+
 class _Tables extends GridTablesNotifier {
   _Tables(this.tables);
   final List<GridTable> tables;
@@ -103,8 +129,6 @@ class _Online {
             .toIso8601String()
             .substring(0, 10);
     switch (name) {
-      case 'report_badge':
-        return {...badge, 'to_review': 2 - approved.length};
       case 'report_list':
         return [
           for (final t in sampleTeamTasks())
@@ -230,14 +254,14 @@ void main() {
         'overdue-2',
         'overdue-7',
         'returned-4',
-        'dueToday-1',
         'dueToday-8',
+        'dueToday-1',
         'leave-3',
       ]);
       expect(needs[0].detail, 'Overdue · was due 13 Nov');
       expect(needs[2].detail, 'Overdue · was due 9 am');
       expect(needs[3].detail, 'Returned: Add the date');
-      expect(needs[5].detail, 'Due today, 3:30 pm');
+      expect(needs[4].detail, 'Due today, 3:30 pm');
       expect(needs[6].title, 'Tori asked for leave');
       expect(
         homeSummary(needs, reviews: 0, todos: 0),
@@ -330,6 +354,11 @@ void main() {
         onChanged: () => ref.read(reportsChangedProvider.notifier).bump(),
       ),
     ),
+    reportBadgeProvider.overrideWith(() => _Badge(online)),
+    if (students)
+      studentsCacheProvider.overrideWith(
+        () => _Students(StudentsData.fromJson(sampleStudents())),
+      ),
     leaveServiceProvider.overrideWithValue(LeaveService(online.call)),
     gridTablesProvider.overrideWith(() => _Tables(tables)),
     aiSummaryAccessProvider.overrideWith((ref) async => false),

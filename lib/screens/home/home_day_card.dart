@@ -42,12 +42,16 @@ class HomeDayCard extends ConsumerStatefulWidget {
 }
 
 class _HomeDayCardState extends ConsumerState<HomeDayCard> {
-  late final _input = TextEditingController(
-    text: ref.read(_draftProvider).text,
-  );
+  final _input = TextEditingController();
   final _focus = FocusNode(debugLabel: 'home to-do');
 
   TodoListNotifier get _list => ref.read(todoListProvider.notifier);
+
+  @override
+  void initState() {
+    super.initState();
+    _input.text = ref.read(_draftProvider).text;
+  }
 
   @override
   void dispose() {

@@ -80,27 +80,18 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           tabs.contains(AppTab.dailyReports) ||
           ref.watch(leaveAvailableProvider))
         const BoardCard('day', HomeDayCard(), column: 1, label: 'My day'),
-      const BoardCard(
-        'pages',
-        HomePagesCard(),
-        label: 'Everything in one place',
-      ),
+      const BoardCard('pages', HomePagesCard(), label: 'All your pages'),
       if (ref.watch(homeRecentProvider.select((r) => r.isNotEmpty)))
         const BoardCard(
           'recent',
           HomeRecentCard(),
           column: 1,
-          label: 'Continue where you left off',
+          label: 'Continue',
         ),
       if (tabs.contains(AppTab.week) ||
           tabs.contains(AppTab.reports) ||
           (tabs.contains(AppTab.revenue) && ref.watch(seesRevenueProvider)))
-        const BoardCard(
-          'figures',
-          HomeFiguresCard(),
-          column: 1,
-          label: 'Key figures',
-        ),
+        const BoardCard('figures', HomeFiguresCard(), label: 'Key figures'),
       if (ref.watch(starredCardShownProvider))
         const BoardCard(
           'starred',
@@ -112,7 +103,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           'news',
           NewsHeadlinesPanel(),
           column: 1,
-          label: 'Latest news',
+          label: 'Immigration news',
         ),
     ];
     const extras = [BoardExtra('actions', 'Quick actions')];
@@ -289,11 +280,12 @@ class _QuickActions extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final phone = !AppLayout.sidebar(context);
+    final touch = phone || touchLayout(context);
     final buttons = [
       for (final a in actions)
         OutlinedButton.icon(
           key: ValueKey('home-action-${a.key}'),
-          style: phone
+          style: touch
               ? OutlinedButton.styleFrom(minimumSize: const Size(0, 48))
               : null,
           onPressed: () => a.run(context, ref),

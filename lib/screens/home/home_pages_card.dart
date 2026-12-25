@@ -51,7 +51,7 @@ final homePageLineProvider = Provider.autoDispose.family<String?, AppTab>((
       final next = DateTime(start.year, start.month, start.day + 7);
       return today.isBefore(start) || !today.isBefore(next)
           ? 'Client numbers'
-          : '${_count(week.totals.total, 'client')} this week';
+          : '${week.totals.total} this week';
     case AppTab.revenue:
       // The device's own day, as Revenue goes by.
       final d = DateUtils.dateOnly(DateTime.now());
@@ -72,7 +72,7 @@ final homePageLineProvider = Provider.autoDispose.family<String?, AppTab>((
           (d) => d?.mine.where((s) => !s.finished).length,
         ),
       );
-      return n == null || n == 0 ? 'Every student’s progress' : '$n yours';
+      return n == null || n == 0 ? 'Their progress' : '$n yours';
     case AppTab.tables:
       final n = ref.watch(
         gridTablesProvider.select(
@@ -94,7 +94,7 @@ final homePageLineProvider = Provider.autoDispose.family<String?, AppTab>((
     case AppTab.news:
       return 'Study and visa news';
     case AppTab.settings:
-      return 'Your account and this app';
+      return 'You and this app';
     // Home itself, and pages this doesn't know yet.
     default:
       return null;
@@ -125,14 +125,14 @@ class HomePagesCard extends ConsumerWidget {
     ];
     return AppPanel(
       key: const ValueKey('home-pages'),
-      title: 'Everything in one place',
+      title: 'All your pages',
       compactHeader: true,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
         child: LayoutBuilder(
           builder: (context, box) {
             // As many as fit with their names whole, also in large text.
-            final wide = MediaQuery.textScalerOf(context).scale(170);
+            final wide = MediaQuery.textScalerOf(context).scale(150);
             final cols = (box.maxWidth / wide).floor().clamp(1, 4);
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -192,6 +192,7 @@ class _PageTile extends ConsumerWidget {
     key: ValueKey('home-page-${tab.name}'),
     icon: tab.icon,
     title: tab.label,
+    titleLines: 2,
     detail: ref.watch(homePageLineProvider(tab)),
     trailing: starred
         ? Icon(
