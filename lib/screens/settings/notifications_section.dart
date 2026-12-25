@@ -135,7 +135,7 @@ class _NotificationsSectionState extends ConsumerState<NotificationsSection> {
                   ],
                 ),
               ),
-              for (final (kind, label, hint) in notificationKinds)
+              for (final (kind, label, hint, popsUp) in s.kinds)
                 if (kind != 'digest')
                   _KindRow(
                     key: ValueKey('notify-row-$kind'),
@@ -143,7 +143,7 @@ class _NotificationsSectionState extends ConsumerState<NotificationsSection> {
                     label: label,
                     hint: hint,
                     bell: s.underBell(kind),
-                    popUp: popUpKinds.contains(kind) ? s.popsUp(kind) : null,
+                    popUp: popsUp ? s.wants(kind) : null,
                     onBell: _saving ? null : (v) => _bell(kind, v),
                     onPopUp: _saving || !s.underBell(kind)
                         ? null

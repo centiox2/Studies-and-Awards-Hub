@@ -7,8 +7,29 @@ export interface Waiting {
   body: string;
   actor_name: string | null;
   task: string | null;
-  tokens: string[] | null;
+  /** The phones as an older database gives them (no channel). */
+  tokens?: string[] | null;
+  devices?: Device[] | null;
+  /** The notification's own title: a kind this doesn't know is shown with
+   * what the server wrote. */
+  title?: string | null;
+  /** Another went to this person a moment ago: this one makes no sound. */
+  soon?: boolean | null;
 }
+
+export interface Device {
+  token: string;
+  /** Where the phone's app wants its notifications: Android keeps the sound
+   * with the channel. Null: an app from before there was a choice. */
+  channel: string | null;
+}
+
+/** The channel of apps from before sounds could be chosen. */
+export const oldChannel = "sahub_alerts";
+
+/** No sound: those that come right after another (made by the app; Android
+ * uses the app's usual one when it isn't there). */
+export const quietChannel = "sahub_quiet";
 
 export interface ServiceAccount {
   project_id: string;
@@ -16,8 +37,11 @@ export interface ServiceAccount {
   private_key: string;
 }
 
-/** The title and text, as the app words them (ReportNotification). */
+/** The title and text, as the app words them (ReportNotification). A kind
+ * added later needs nothing here: it brings its own title. */
 export function wording(n: Waiting): { title: string; body: string } {
+  const own = n.title?.trim();
+  if (own) return { title: own, body: n.body ?? "" };
   const who = n.actor_name?.trim() || "Someone";
   const task = n.task?.trim() ?? "";
   const body = n.body ?? "";
@@ -38,13 +62,15 @@ export function wording(n: Waiting): { title: string; body: string } {
         title: `${who} returned your task`,
         body: body ? (task ? `“${task}”: ${body}` : body) : task,
       };
-    case "mention":
+    case "mention": {
+      const text = body.replace(/^(Details|Checklist): /, "");
       return {
-        title: body.startsWith("Details: ")
-          ? `${who} mentioned you in a task`
-          : `${who} mentioned you in a comment`,
-        body: task || body.replace(/^Details: /, ""),
+        title: text === body
+          ? `${who} mentioned you in a comment`
+          : `${who} mentioned you in a task`,
+        body: text ? (task ? `“${task}”: ${text}` : text) : task,
       };
+    }
     case "overdue":
       // The server words it: "Not sent for review by 3 pm: <task>", or
       // "<name> hasn't sent it for review (due 3 pm): <task>".
@@ -83,39 +109,88 @@ export function wording(n: Waiting): { title: string; body: string } {
         body: body.replace(/^(Approved|Declined): /, ""),
       };
     default:
-      return { title: "New in Daily reports", body: task || body };
+      return { title: "New in S&A Hub", body: task || body };
   }
 }
 
-/** One message per phone, tagged with the notification (a repeat
- * replaces it rather than showing twice). */
-export function messages(waiting: Waiting[]) {
-  const out: { token: string; payload: unknown }[] = [];
-  for (const n of waiting) {
-    const { title, body } = wording(n);
-    for (const token of n.tokens ?? []) {
-      out.push({
-        token,
-        payload: {
-          message: {
-            token,
-            // Never half an emoji: Firebase refuses the whole message.
-            notification: {
-              title,
-              body: body.slice(0, 300).replace(/[\ud800-\udbff]$/, ""),
-            },
-            android: {
-              priority: "HIGH",
-              notification: {
-                tag: `report-${n.id}`,
-                channel_id: "sahub_alerts",
-                icon: "ic_stat_notify",
-              },
-            },
+/** At most [max] characters, never half an emoji: Firebase refuses the
+ * whole message. */
+export function cut(text: string, max: number): string {
+  return text.slice(0, max).replace(/[\ud800-\udbff]$/, "");
+}
+
+function message(
+  device: Device,
+  title: string,
+  body: string,
+  tag: string,
+  link: string,
+  quiet: boolean,
+) {
+  return {
+    token: device.token,
+    payload: {
+      message: {
+        token: device.token,
+        notification: { title: cut(title, 150), body: cut(body, 300) },
+        // Where a tap goes (MainActivity.kt).
+        data: { link },
+        android: {
+          priority: "HIGH",
+          // A phone that was off for days isn't sent old news.
+          ttl: "86400s",
+          notification: {
+            tag,
+            channel_id: device.channel
+              ? (quiet ? quietChannel : device.channel)
+              : oldChannel,
+            icon: "ic_stat_notify",
           },
         },
-      });
+      },
+    },
+  };
+}
+
+/** One message per phone and notification, tagged with it (a repeat, or
+ * the app's own, replaces it rather than showing twice). More than three
+ * at once for a phone come as one; only the first of several sounds. */
+export function messages(waiting: Waiting[]) {
+  const phones = new Map<string, { device: Device; notes: Waiting[] }>();
+  for (const n of waiting) {
+    const devices = n.devices ??
+      (n.tokens ?? []).map((token) => ({ token, channel: null }));
+    for (const device of devices) {
+      const phone = phones.get(device.token) ?? { device, notes: [] };
+      phone.notes.push(n);
+      phones.set(device.token, phone);
     }
+  }
+  const out: { token: string; payload: unknown }[] = [];
+  for (const { device, notes } of phones.values()) {
+    if (notes.length > 3) {
+      const newest = notes[notes.length - 1];
+      out.push(message(
+        device,
+        `${notes.length} new notifications`,
+        notes.slice(-3).reverse().map((n) => wording(n).title).join(" · "),
+        `report-${newest.id}`,
+        "sahub://notifications",
+        notes.some((n) => n.soon === true),
+      ));
+      continue;
+    }
+    notes.forEach((n, i) => {
+      const { title, body } = wording(n);
+      out.push(message(
+        device,
+        title,
+        body,
+        `report-${n.id}`,
+        `sahub://notification/${n.id}`,
+        i > 0 || n.soon === true,
+      ));
+    });
   }
   return out;
 }
@@ -180,7 +255,14 @@ export async function signedAssertion(
   return `${header}.${claims}.${base64url(signature)}`;
 }
 
-/** Firebase no longer knows this phone (the app was removed). */
+/** Firebase no longer knows this phone (the app was removed), or it belongs
+ * to another Firebase project. */
 export function isDeadToken(status: number, body: string): boolean {
-  return status === 404 || (status === 400 && body.includes("UNREGISTERED"));
+  return status === 404 || (status === 400 && body.includes("UNREGISTERED")) ||
+    (status === 403 && body.includes("SENDER_ID_MISMATCH"));
+}
+
+/** Google was busy: worth one more try. */
+export function worthAnotherTry(status: number): boolean {
+  return status === 429 || status >= 500;
 }

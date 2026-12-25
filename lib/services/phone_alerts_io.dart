@@ -169,6 +169,32 @@ Future<Object?> _rpc(String name, String token) async {
   return jsonDecode(reply.body);
 }
 
+/// As Firebase tags them (push-sender), so the same notification from the
+/// server and from the app is one.
+String alertTag(int id) => 'report-$id';
+
+/// Takes notifications [ids] (null: all of them) out of the phone's list.
+Future<void> clearShown(List<int>? ids) async {
+  final plugin = await phoneNotifications();
+  final android = plugin
+      ?.resolvePlatformSpecificImplementation<
+        AndroidFlutterLocalNotificationsPlugin
+      >();
+  if (android == null) return;
+  if (ids != null) {
+    for (final id in ids) {
+      await android.cancel(id: 0, tag: alertTag(id));
+    }
+    return;
+  }
+  for (final n in await android.getActiveNotifications()) {
+    final tag = n.tag;
+    if (n.id != null && tag != null && tag.startsWith('report-')) {
+      await android.cancel(id: n.id!, tag: tag);
+    }
+  }
+}
+
 Future<bool> askPermission() => askPhonePermission();
 
 /// Android shows this app's notifications (allowed, and not switched off).

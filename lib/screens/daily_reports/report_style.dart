@@ -3,12 +3,12 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../design/app_theme.dart';
+import '../../design/tone.dart';
+
+export '../../design/tone.dart';
 
 /// The Daily reports look: a dark "ink" main button, amber for adding,
 /// tinted tags, and a small icon for where each task stands.
-
-/// The tones a tag can take.
-enum Tone { neutral, amber, red, blue, purple, green }
 
 /// A tone's background and text colour, in light and dark.
 ({Color bg, Color fg}) toneColors(Tone t, ThemeData theme) {

@@ -3,12 +3,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../services/app_links.dart';
 import '../services/daily_reports_service.dart';
+import '../services/grid_tables.dart' show gridTablesProvider;
 import '../services/students_service.dart';
 import '../state/app_state.dart';
 import '../state/mobile_navigation.dart';
 import 'applications/applications_screen.dart' show showApplicationDetails;
+import 'daily_reports/notifications_sheet.dart' show showReportNotifications;
+import 'daily_reports/open_notification.dart' show openNotification;
 import 'daily_reports/report_editor.dart' show reportSnack;
 import 'daily_reports/task_detail.dart' show showReportDetails;
+import 'tables/grid_record.dart' show showGridRecord;
 import 'reports/reports_screen.dart' show showStaffProfile;
 import 'todo/quick_todo.dart' show showQuickTodo;
 
@@ -35,6 +39,8 @@ Future<bool> openAppLink(
   WidgetRef ref,
   AppLink link,
 ) async {
+  if (link.kind == LinkKind.notification)
+    return _openTapped(context, ref, link);
   final messenger = ScaffoldMessenger.maybeOf(context);
   void say(String text) {
     if (messenger != null) reportSnack(messenger, text);
@@ -55,6 +61,22 @@ Future<bool> openAppLink(
     case LinkKind.page:
       actions.selectTab(tab);
       return true;
+    case LinkKind.table:
+      final [table, ...record] = link.id.split('/');
+      final id = int.parse(table);
+      final tables = ref.read(gridTablesProvider).value ?? const [];
+      if (!tables.any((t) => t.id == id && !t.archived)) {
+        say('That table isn’t one you can see any more.');
+        return false;
+      }
+      ref.read(tableRequestProvider.notifier).set(id);
+      actions.selectTab(AppTab.tables);
+      if (record.isNotEmpty) {
+        await showGridRecord(context, table: id, rec: record.first);
+      }
+      return true;
+    case LinkKind.notification:
+      return false; // (above)
     case LinkKind.newTask:
       actions.selectTab(AppTab.dailyReports);
       ref.read(reportFocusProvider.notifier).request(ReportFocus.quickLine);
@@ -116,4 +138,35 @@ Future<bool> openAppLink(
         return false;
       }
   }
+}
+
+/// A notification tapped outside the app (Windows, the phone): read, and
+/// opened as from the list. The list itself when it isn't there any more
+/// (or is someone else's: the device is shared).
+Future<bool> _openTapped(
+  BuildContext context,
+  WidgetRef ref,
+  AppLink link,
+) async {
+  final id = int.tryParse(link.id);
+  if (id != null) {
+    try {
+      final n = (await ref.read(reportNotificationsProvider).load())
+          .where((n) => n.id == id)
+          .firstOrNull;
+      if (n != null) {
+        if (!context.mounted) return false;
+        if (!n.read) {
+          ref.read(reportBadgeProvider.notifier).markRead([n.id]).ignore();
+        }
+        await openNotification(context, ref, n);
+        return true;
+      }
+    } catch (_) {
+      // Offline: the list says so, and can be tried again.
+    }
+  }
+  if (!context.mounted) return false;
+  await showReportNotifications(context, ref);
+  return true;
 }

@@ -10,6 +10,7 @@ import {
   readServiceAccount,
   signedAssertion,
   type Waiting,
+  worthAnotherTry,
 } from "./send.ts";
 
 const url = Deno.env.get("SUPABASE_URL")!;
@@ -70,27 +71,37 @@ Deno.serve(async (req) => {
     return Response.json({ sent: 0, ready: false });
   }
 
+  const post = (payload: unknown) =>
+    fetch(
+      `https://fcm.googleapis.com/v1/projects/${account.project_id}/messages:send`,
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(10000),
+      },
+    );
+
   const dead: string[] = [];
   let sent = 0;
   for (const m of messages(waiting)) {
-    try {
-      const reply = await fetch(
-        `https://fcm.googleapis.com/v1/projects/${account.project_id}/messages:send`,
-        {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${token}`,
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify(m.payload),
-          signal: AbortSignal.timeout(10000),
-        },
-      );
-      const body = await reply.text();
-      if (reply.ok) sent++;
-      else if (isDeadToken(reply.status, body)) dead.push(m.token);
-    } catch {
-      // One phone's message didn't go: the others still do.
+    // It was taken from the list, so nothing sends it later: when Google is
+    // busy or out of reach for a moment, once more.
+    for (let attempt = 0; attempt < 2; attempt++) {
+      if (attempt > 0) await new Promise((done) => setTimeout(done, 1000));
+      try {
+        const reply = await post(m.payload);
+        const body = await reply.text();
+        if (reply.ok) sent++;
+        else if (worthAnotherTry(reply.status)) continue;
+        else if (isDeadToken(reply.status, body)) dead.push(m.token);
+        break;
+      } catch {
+        // One phone's message didn't go: the others still do.
+      }
     }
   }
   await rpc("push_report", { p_job_token: job, p_ready: true, p_dead: dead });

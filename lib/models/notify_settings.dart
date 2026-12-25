@@ -2,20 +2,7 @@
 /// your account; the server and this device both follow them.
 library;
 
-/// The kinds that can pop up on a phone or computer; the rest only wait
-/// under the bell. The same list as the server's push_claim.
-const popUpKinds = {
-  'assigned',
-  'returned',
-  'mention',
-  'overdue',
-  'reminder',
-  'follow_up',
-  'doc_expiry',
-  'digest',
-  'leave_request',
-  'leave_decision',
-};
+import 'notification_kind.dart';
 
 /// Your notification settings, kept for your account.
 class NotifySettings {
@@ -27,6 +14,7 @@ class NotifySettings {
     this.quietWeekends = false,
     this.digestMinute,
     this.quietNow = false,
+    this.serverKinds = const [],
   });
 
   /// Not under the bell (and so not popping up either).
@@ -48,13 +36,33 @@ class NotifySettings {
   /// In quiet hours right now, as the server reckons it.
   final bool quietNow;
 
+  /// Every kind the server has for this person: (kind, what, when, pops
+  /// up). Empty with an older online database.
+  final List<(String, String, String, bool)> serverKinds;
+
+  /// The kinds with a switch in Settings: the ones this version knows and
+  /// those added to the server since.
+  List<(String, String, String, bool)> get kinds {
+    final known = {for (final k in notificationKinds) k.$1};
+    final here = {for (final k in serverKinds) k.$1};
+    return [
+      for (final (kind, label, hint) in notificationKinds)
+        if (here.isEmpty || here.contains(kind))
+          (kind, label, hint, popUpKinds.contains(kind)),
+      for (final k in serverKinds)
+        if (!known.contains(k.$1)) k,
+    ];
+  }
+
   bool get hasQuietHours => quietFrom != null && quietTo != null;
 
   bool underBell(String kind) => !off.contains(kind);
 
   /// Pops up on a device (when it is a kind that can).
-  bool popsUp(String kind) =>
-      popUpKinds.contains(kind) && underBell(kind) && !pushOff.contains(kind);
+  bool popsUp(String kind) => popUpKinds.contains(kind) && wants(kind);
+
+  /// Not switched off for pop-ups (nor altogether).
+  bool wants(String kind) => underBell(kind) && !pushOff.contains(kind);
 
   /// Quiet at [at] (office time is East Africa, UTC+3, all year).
   bool quietAt(DateTime at) {
@@ -81,6 +89,7 @@ class NotifySettings {
     quietWeekends: quietWeekends ?? this.quietWeekends,
     digestMinute: digestMinute == null ? this.digestMinute : digestMinute(),
     quietNow: quietNow,
+    serverKinds: serverKinds,
   );
 
   static int? _minute(Object? v) => (v as num?)?.toInt();
@@ -93,6 +102,16 @@ class NotifySettings {
     quietWeekends: json['quiet_weekends'] as bool? ?? false,
     digestMinute: _minute(json['digest_minute']),
     quietNow: json['quiet_now'] as bool? ?? false,
+    serverKinds: [
+      for (final k in json['kinds'] as List? ?? const [])
+        if (k is Map && '${k['label'] ?? ''}'.isNotEmpty)
+          (
+            '${k['kind']}',
+            '${k['label']}',
+            '${k['hint'] ?? ''}',
+            k['pops_up'] as bool? ?? true,
+          ),
+    ],
   );
 
   Map<String, Object?> toJson() => {

@@ -8,15 +8,6 @@ import 'phone_alerts_stub.dart'
 import 'todo_service.dart';
 import 'app_diagnostic_log.dart';
 
-/// Which Daily reports notifications pop up on a device (the same as the
-/// server's instant ones): a task given to you or returned, an @mention, a
-/// task past its due time, a reminder, students to follow up and the
-/// morning summary.
-final alertKinds = {
-  for (final k in NotificationKind.values)
-    if (popUpKinds.contains(k.code)) k,
-};
-
 /// The notifications to show from [items], the newest list from online,
 /// given the newest one shown before ([last]; null the first time on a
 /// device, when nothing is shown so old ones don't all pop up at once).
@@ -37,15 +28,15 @@ List<({int id, String title, String body})> alertsToShow(
     for (final n in items)
       if (n.id > last &&
           !n.read &&
-          alertKinds.contains(n.kind) &&
-          (settings?.popsUp(n.kind.code) ?? true))
+          n.popsUp &&
+          (settings?.wants(n.code) ?? true))
         n,
   ];
   if (fresh.length > 3) {
     return [
       (
         id: fresh.first.id,
-        title: '${fresh.length} new in Tasks and reports',
+        title: '${fresh.length} new notifications',
         body: fresh.map((n) => n.title).take(3).join(' · '),
       ),
     ];
@@ -136,6 +127,18 @@ class PhoneAlerts {
       return await impl.notificationsAllowed();
     } catch (_) {
       return false;
+    }
+  }
+
+  /// Read here: gone from the phone's list of notifications too ([ids];
+  /// null: all of ours, also when signing out, so the next person on this
+  /// phone doesn't see them).
+  static Future<void> clearShown(List<int>? ids) async {
+    if (!enabled) return;
+    try {
+      await impl.clearShown(ids);
+    } catch (_) {
+      // They stay until swiped away.
     }
   }
 

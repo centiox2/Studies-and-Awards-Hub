@@ -38,9 +38,6 @@ final desktopToasterProvider = FutureProvider<DesktopToaster?>((ref) async {
 const desktopAlertsPref = 'notify.desktop';
 bool desktopAlertsOn(UiPrefs prefs) => prefs.get(desktopAlertsPref) != 'off';
 
-/// Which Daily reports notifications also show on the desktop or phone.
-final desktopKinds = alertKinds;
-
 /// Windows notifications for what shouldn't wait until someone looks: a
 /// task given to you or returned, an @mention, and (once a day) your offer
 /// letters that are overdue. To-dos whose time has come are shown by

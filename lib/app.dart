@@ -852,7 +852,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
             text: n.title,
             detail: n.detail.isEmpty ? null : n.detail,
             icon: n.kind.icon,
-            tone: notificationTone(n.kind),
+            tone: n.kind.tone,
           ),
           action: SnackBarAction(
             label: 'View',
