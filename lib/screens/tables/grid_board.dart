@@ -204,7 +204,10 @@ class _GridBoardState extends State<GridBoard> {
     final x = at.dx + (_across.hasClients ? _across.offset : 0) - _side;
     // The gap beside a column, and the board's edge, count as that column.
     final i = x < 0 ? 0 : (x / (_width + _gap)).floor();
-    return i < _shown.length ? _shown[i] : null;
+    if (i < _shown.length) return _shown[i];
+    return x < _shown.length * (_width + _gap) + _side
+        ? _shown.lastOrNull
+        : null;
   }
 
   void _aim() {
