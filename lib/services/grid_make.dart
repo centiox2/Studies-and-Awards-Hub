@@ -19,8 +19,8 @@ import 'grid_tables.dart';
 /// others; [change]: rename and delete it (one that is only in the app).
 typedef GridOwn = ({bool share, bool change});
 
-class GridMine {
-  const GridMine({this.make = false, this.tables = const {}});
+class GridMaker {
+  const GridMaker({this.make = false, this.tables = const {}});
 
   /// Whether they may make a table.
   final bool make;
@@ -29,7 +29,7 @@ class GridMine {
   bool share(int table) => tables[table]?.share ?? false;
   bool change(int table) => tables[table]?.change ?? false;
 
-  factory GridMine.fromJson(Map<String, Object?> j) => GridMine(
+  factory GridMaker.fromJson(Map<String, Object?> j) => GridMaker(
     make: j['make'] == true,
     tables: {
       for (final t in j['tables'] as List? ?? const [])
@@ -44,15 +44,15 @@ class GridMine {
 
 /// Read when the Tables page is opened. Offline, or before the online
 /// database knows of this: nothing more than before.
-final gridMineProvider = FutureProvider<GridMine>((ref) async {
+final gridMakerProvider = FutureProvider<GridMaker>((ref) async {
   final me = ref.watch(currentUserProvider.select((u) => u?.id));
   if (!ref.watch(accountsEnabledProvider) || me == null) {
-    return const GridMine();
+    return const GridMaker();
   }
   try {
     return await ref.read(gridServiceProvider).mine();
   } catch (_) {
-    return const GridMine();
+    return const GridMaker();
   }
 }, retry: (_, _) => null);
 
@@ -61,7 +61,7 @@ final gridMineProvider = FutureProvider<GridMine>((ref) async {
 typedef GridMade = ({int? table, bool airtable, List<String> leftOut});
 
 extension GridMaking on GridService {
-  Future<GridMine> mine() async => GridMine.fromJson(
+  Future<GridMaker> mine() async => GridMaker.fromJson(
     (await call('grid_tables_mine', {}) as Map).cast<String, Object?>(),
   );
 

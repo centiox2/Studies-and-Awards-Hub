@@ -96,8 +96,8 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
         if (!mounted) return;
         ref.read(gridTablesProvider.notifier).refresh();
         // One being read for the first time is new as it is.
-        if (ref.read(gridMineProvider).hasValue) {
-          ref.invalidate(gridMineProvider);
+        if (ref.read(gridMakerProvider).hasValue) {
+          ref.invalidate(gridMakerProvider);
         }
       });
     }
@@ -133,7 +133,7 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
       for (final t in all)
         if (!t.archived) t,
     ];
-    final mine = ref.watch(gridMineProvider).value ?? const GridMine();
+    final mine = ref.watch(gridMakerProvider).value ?? const GridMaker();
     final make = mine.make ? _new : null;
     final deleted =
         ref.watch(isAdminProvider) && gridDeletedTables(all, mine).isNotEmpty
@@ -2101,7 +2101,7 @@ class _TableViewState extends ConsumerState<_TableView> {
 
     final may = ref.watch(mayDoProvider(ActionRight.exportStudents));
     final admin = ref.watch(isAdminProvider);
-    final mine = ref.watch(gridMineProvider).value ?? const GridMine();
+    final mine = ref.watch(gridMakerProvider).value ?? const GridMaker();
     final practice = widget.practice;
     final undo = ref.watch(gridUndoProvider(_id));
     final grouped = _shownNow?.groups != null && _calendar(data) == null;

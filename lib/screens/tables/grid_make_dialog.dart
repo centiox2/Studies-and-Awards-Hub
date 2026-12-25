@@ -308,7 +308,7 @@ class _MakeDialogState extends ConsumerState<_MakeDialog> {
 
   /// The table is there: its rows, if it has any.
   Future<void> _fill() async {
-    ref.invalidate(gridMineProvider);
+    ref.invalidate(gridMakerProvider);
     unawaited(ref.read(gridTablesProvider.notifier).refresh());
     if (_from != _From.rows) return _done();
     setState(() {
@@ -1095,7 +1095,7 @@ Future<void> showGridDeletedTables(BuildContext context) => showAppDialog<void>(
 );
 
 /// Those of [tables] that were deleted here.
-List<GridTable> gridDeletedTables(List<GridTable> tables, GridMine mine) => [
+List<GridTable> gridDeletedTables(List<GridTable> tables, GridMaker mine) => [
   for (final t in tables)
     if (t.archived && mine.change(t.id)) t,
 ];
@@ -1142,7 +1142,7 @@ class _DeletedTablesState extends ConsumerState<_DeletedTables> {
     final c = context.clarity;
     final gone = gridDeletedTables(
       ref.watch(gridTablesProvider).value ?? const [],
-      ref.watch(gridMineProvider).value ?? const GridMine(),
+      ref.watch(gridMakerProvider).value ?? const GridMaker(),
     );
     return AlertDialog(
       key: const ValueKey('grid-deleted-tables'),
