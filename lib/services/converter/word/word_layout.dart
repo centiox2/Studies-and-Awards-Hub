@@ -80,9 +80,12 @@ class _Flow {
 }
 
 class _Placed {
-  _Placed(this.tok, this.x, this.width);
+  _Placed(this.tok, this.x, this.width) : at = x;
   final Tok tok;
   double x;
+
+  /// Where it was put first, before the line was widened or turned round.
+  final double at;
   double width;
 }
 
@@ -141,7 +144,8 @@ class WordLayout {
       for (final b in blocks) {
         switch (b) {
           case ParagraphBlock():
-            if (b.label case final l?) shaper.words(l.text, l.style);
+            // In one piece, as it's drawn.
+            if (b.label case final l?) shaper.shape(l.text, l.style);
             for (final i in b.items) {
               switch (i) {
                 case TextInline():
@@ -351,9 +355,18 @@ class WordLayout {
     var cutToks = 0;
     var cutEnd = 0.0;
     line.end = x;
-    var full = line.toks.isNotEmpty;
+    // Something of the text is on it: its number doesn't count.
+    var full = false;
 
     _Line finish(int to) {
+      // Whatever happens, a line takes something, or it would never end.
+      if (to <= from && from < toks.length) {
+        final t = toks[from];
+        line
+          ..toks.add(_Placed(t, x, t.width))
+          ..end = x + t.width;
+        to = from + 1;
+      }
       line
         ..to = to
         ..last = to >= toks.length;
@@ -393,9 +406,7 @@ class WordLayout {
               : _placeTab(para, i, t, x, line.left, limit);
           if (to == null) {
             // Past the end: it starts the next line.
-            if (line.toks.any((k) => k.tok.kind != TokKind.mark)) {
-              return finish(i);
-            }
+            if (full) return finish(i);
             line.toks.add(_Placed(t, x, 0));
           } else {
             line.toks.add(_Placed(t, x, to - x));
@@ -408,7 +419,11 @@ class WordLayout {
             if (_squeezes(para, line, i, x, limit, cutAt == null, cutEnd)) {
               line.tight = true;
               limit = x + t.width;
-            } else if (cutAt != null) {
+              line.toks.add(_Placed(t, x, t.width));
+              x = line.end = limit;
+              break;
+            }
+            if (cutAt != null) {
               line.toks.length = cutToks;
               line.end = cutEnd;
               final last = line.toks.lastOrNull;
@@ -733,7 +748,7 @@ class WordLayout {
     if (align == 'center') shift = math.max(0, room / 2);
 
     var placed = [
-      for (final t in line.toks.take(n)) _Placed(t.tok, t.x, t.width),
+      for (final t in line.toks.take(n)) _Placed(t.tok, t.at, t.width),
     ];
     if (each != 0) {
       var push = 0.0;
@@ -878,7 +893,7 @@ class WordLayout {
     var leader = tok.leader;
     if (tok.kind == TokKind.tab) {
       for (final s in p.tabs) {
-        if (s.at > t.x + .01) {
+        if (s.at > t.at + .01) {
           leader = s.leader;
           break;
         }
@@ -913,9 +928,44 @@ class WordLayout {
     );
   }
 
-  /// Right-to-left words put in the order they're seen.
+  /// Right-to-left words put in the order they're seen: between Tabs, each
+  /// part by itself, and the parts from the right in a paragraph that reads
+  /// that way.
   static List<_Placed> _visual(List<_Placed> toks, bool rtl) {
-    if (toks.any((t) => t.tok.kind == TokKind.tab)) return toks;
+    // Room before one that isn't a letter: after the paragraph's number.
+    final gaps = <_Placed, double>{};
+    for (var i = 1; i < toks.length; i++) {
+      final gap = toks[i].x - toks[i - 1].x - toks[i - 1].width;
+      if (gap > .01) gaps[toks[i]] = gap;
+    }
+    final parts = <List<_Placed>>[[]];
+    for (final t in toks) {
+      final tab = t.tok.kind == TokKind.tab || t.tok.kind == TokKind.placeTab;
+      if (tab) {
+        parts.addAll([
+          [t],
+          [],
+        ]);
+      } else {
+        parts.last.add(t);
+      }
+    }
+    final order = [
+      for (final part in rtl ? parts.reversed : parts)
+        if (part.length < 2) ...part else ..._reordered(part, rtl),
+    ];
+    var x = toks.map((t) => t.x).reduce(math.min);
+    for (final t in order) {
+      final gap = gaps[t] ?? 0;
+      if (!rtl) x += gap;
+      t.x = x;
+      x += t.width;
+      if (rtl) x += gap;
+    }
+    return order;
+  }
+
+  static List<_Placed> _reordered(List<_Placed> toks, bool rtl) {
     final runs = <(bool, List<_Placed>)>[];
     bool? wordAt(int i, int step) {
       for (var j = i; j >= 0 && j < toks.length; j += step) {
@@ -942,16 +992,10 @@ class WordLayout {
       }
       runs.last.$2.add(t);
     }
-    final order = [
+    return [
       for (final (way, list) in rtl ? runs.reversed : runs)
         ...way ? list.reversed : list,
     ];
-    var x = toks.map((t) => t.x).reduce(math.min);
-    for (final t in order) {
-      t.x = x;
-      x += t.width;
-    }
-    return order;
   }
 
   // ---- Drawings ----
@@ -1642,6 +1686,9 @@ class WordLayout {
   double _top = 0;
   double _foot = 0;
 
+  /// Where notes end: [_foot], which is higher where columns are made equal.
+  double _pageFoot = 0;
+
   /// Where this section starts on its first page, under the one before.
   double _under = 0;
   double _deepest = 0;
@@ -1654,9 +1701,22 @@ class WordLayout {
   double _notesHeight = 0;
   var _notesLeft = <_Piece>[];
 
+  /// Notes of the columns before this one, drawn when the page is full.
+  final _held = <(double x, List<_Piece> notes, double height)>[];
+
+  /// Those of a section further up the page, under all others.
+  var _upper = <_Piece>[];
+  double _upperHeight = 0;
+  double _upperLeft = 0;
+
   double get _left => _s.left + _s.gutter + _s.columns[_column].$1;
   double get _width => _s.columns[_column].$2;
-  double get _room => _foot - _notesHeight - _y;
+  double get _room =>
+      math.min(_foot, _pageFoot - _upperHeight - _notesHeight) - _y;
+
+  /// The text's place starts at the top of the page, not under a section
+  /// before it: what doesn't fit here fits nowhere.
+  bool get _whole => _top <= _pageTop() + .1;
 
   void run() {
     for (var go = 0; go < 2; go++) {
@@ -1679,6 +1739,9 @@ class WordLayout {
     _notes = [];
     _notesHeight = 0;
     _notesLeft = [];
+    _held.clear();
+    _upper = [];
+    _upperHeight = 0;
     for (final (i, s) in doc.sections.indexed) {
       final first = i == 0;
       final goes =
@@ -1687,13 +1750,32 @@ class WordLayout {
           s.pageWidth == _s.pageWidth &&
           s.pageHeight == _s.pageHeight;
       if (goes) {
-        _closeNotes();
+        // Its notes stay at the foot of the page, which isn't full yet.
+        final notes = [
+          ..._upper,
+          for (final (_, n, _) in _held) ...n,
+          ..._notes,
+          ..._notesLeft,
+        ];
+        _clearNotes();
+        _notesLeft = [];
         _s = s;
         _column = 0;
         _under = math.max(_deepest, _y);
         _top = _y = _under;
         _setFoot();
-        if (_room < 14) _newPage();
+        _addNotes(notes, _room);
+        if (s.columns.length > 1) {
+          _upper = _notes;
+          _upperHeight = _notesHeight;
+          _upperLeft = _left;
+          _notes = [];
+          _notesHeight = 0;
+        }
+        if (_room < 14) {
+          _closeNotes();
+          _newPage();
+        }
       } else {
         if (!first) _closeNotes(all: true);
         _s = s;
@@ -1765,6 +1847,7 @@ class WordLayout {
               math.max(s.bottom, f == null ? 0 : s.footerAt + f.height);
     // Nothing left between them: still a little, so it ends.
     if (_foot - _pageTop() < 36) _foot = _pageTop() + 36;
+    _pageFoot = _foot;
   }
 
   double _pageTop() {
@@ -1817,14 +1900,17 @@ class WordLayout {
   }
 
   void _newColumn() {
-    _closeNotes();
     if (_column + 1 < _s.columns.length) {
+      if (_notes.isNotEmpty) _held.add((_left, _notes, _notesHeight));
+      _notes = [];
+      _notesHeight = 0;
       _deepest = math.max(_deepest, _y);
       _column++;
       _y = _top;
       _fresh = true;
       _carryNotes();
     } else {
+      _closeNotes();
       _newPage();
     }
   }
@@ -1841,7 +1927,7 @@ class WordLayout {
     if (_notesLeft.isEmpty) return;
     final list = _notesLeft;
     _notesLeft = [];
-    _addNotes(list, _foot - _y - 30);
+    _addNotes(list, _room - 30);
   }
 
   /// Puts note lines at the foot, as many as [room] takes.
@@ -1864,23 +1950,34 @@ class WordLayout {
   }
 
   void _closeNotes({bool all = false}) {
-    if (_notes.isNotEmpty) {
-      var y = _foot - _notesHeight;
-      final x = _left;
+    final foot = _pageFoot - _upperHeight;
+    for (final (x, notes, y) in [
+      (_upperLeft, _upper, foot),
+      for (final (x, notes, height) in _held) (x, notes, foot - height),
+      (_left, _notes, foot - _notesHeight),
+    ]) {
+      if (notes.isEmpty) continue;
       _page.main.add(LineOp(x, y + 4, math.min(144, _width), 0, .5, 0));
-      y += _noteLine;
-      for (final p in _notes) {
-        p.paint(x, y, _page);
-        y += p.height;
+      var at = y + _noteLine;
+      for (final p in notes) {
+        p.paint(x, at, _page);
+        at += p.height;
       }
     }
-    _notes = [];
-    _notesHeight = 0;
+    _clearNotes();
     var guard = 0;
     while (all && _notesLeft.isNotEmpty && guard++ < 200) {
       _newPage();
       _closeNotes();
     }
+  }
+
+  void _clearNotes() {
+    _notes = [];
+    _notesHeight = 0;
+    _held.clear();
+    _upper = [];
+    _upperHeight = 0;
   }
 
   // ---- Putting blocks on pages ----
@@ -1935,7 +2032,7 @@ class WordLayout {
     final b = blocks[i];
     if (b is! ParagraphBlock || !b.keepNext || _fresh) return;
     if (before != null && before.keepNext) return;
-    final height = _foot - _notesHeight - _top;
+    final height = _whole ? _y + _room - _top : _foot - _pageTop();
     var need = _between(before, b);
     ParagraphBlock? last;
     for (var k = i; k < blocks.length && k < i + 40; k++) {
@@ -2089,7 +2186,11 @@ class WordLayout {
           if (ends && lines.length - n == 1) n--;
           if (n == 1 && !started && lines.length > 1) n = 0;
         }
-        if (n == 0 && _fresh) n = math.max(1, raw);
+        // Where it can't fit any better, some goes here all the same. Under a
+        // section further up, or past a picture as tall as the page, it can.
+        final (first, skip) = lines.first;
+        final stuck = raw > 0 || skip <= .01 || first.toks.isEmpty;
+        if (n == 0 && _fresh && _whole && stuck) n = math.max(1, raw);
       }
       for (var i = 0; i < n; i++) {
         final (l, skip) = lines[i];
@@ -2144,7 +2245,19 @@ class WordLayout {
     if (t.anchor case final a?) {
       final height = rows.fold<double>(0, (n, r) => n + r.height);
       if (height < (_foot - _pageTop()) * .9) {
-        if (a.fromY == 'paragraph' && height > _room && !_fresh) _newColumn();
+        final notes = [
+          for (final r in rows)
+            for (final n in r.notes) ..._noteLines(n),
+        ];
+        final under = notes.isEmpty
+            ? 0.0
+            : math.min(
+                notes.fold<double>(_noteLine, (h, p) => h + p.height),
+                _noteLine + 24,
+              );
+        if (a.fromY == 'paragraph' && height + under > _room && !_fresh) {
+          _newColumn();
+        }
         final own = <_Block>[];
         final (x, y) = _float(a, total, height, _y, _ground, own);
         for (final b in own) {
@@ -2163,6 +2276,7 @@ class WordLayout {
           r.paint(_left + x, at, _page);
           at += r.height;
         }
+        _addNotes(notes, _room - math.max(0, at - _y));
         return;
       }
     }
@@ -2176,7 +2290,7 @@ class WordLayout {
     final headHeight = heads.fold<double>(0, (n, r) => n + r.height);
     // A heading as tall as the page would leave no room for the rest.
     final repeat =
-        heads.length < rows.length && headHeight < (_foot - _top) / 2;
+        heads.length < rows.length && headHeight < (_foot - _pageTop()) / 2;
     void place(_Piece r) {
       r.paint(_left + inset, _y, _page);
       for (final n in r.notes) {
@@ -2203,7 +2317,7 @@ class WordLayout {
           need += rows[k].height;
           if (!rows[k].keep) break;
         }
-        if (need > _room && need <= _foot - _top) next(i);
+        if (need > _room && need <= _foot - _pageTop()) next(i);
       }
       _Piece left = row;
       var guard = 0;
@@ -2212,9 +2326,9 @@ class WordLayout {
           place(left);
           break;
         }
-        final full = _foot - _top - (repeat ? headHeight : 0);
+        final full = _foot - _pageTop() - (repeat ? headHeight : 0);
         final parts = row.whole && left.height <= full ? null : left.cut(_room);
-        final atTop = _y <= _top + (repeat ? headHeight : 0) + .1;
+        final atTop = _whole && _y <= _top + (repeat ? headHeight : 0) + .1;
         if (parts == null) {
           if (atTop) {
             // Taller than a page and in one piece: it runs off the foot.

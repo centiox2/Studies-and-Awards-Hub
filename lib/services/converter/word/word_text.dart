@@ -316,7 +316,8 @@ class Shaper {
     final all = t.chunks.fold(0, (a, c) => a + c.widths.length);
     for (final c in t.chunks) {
       for (final w in c.widths) {
-        if (n > 0 && x + w > room) {
+        // Added up another way, so it can differ by a hair.
+        if (n > 0 && x + w > room + .01) {
           return _cutAt(t, n);
         }
         x += w;
