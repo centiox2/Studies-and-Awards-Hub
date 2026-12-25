@@ -1414,6 +1414,13 @@ class ReportNotification {
   /// longer visible).
   final ActivityReport? report;
 
+  /// Someone wrote @you: in a task, or in a comment on a record.
+  bool get mentionsYou =>
+      kind == NotificationKind.mention ||
+      // (The server's title says which of the two it is.)
+      kind == NotificationKind.gridComment &&
+          ownTitle.contains(' mentioned you ');
+
   /// One line: who did what (the task's title is in [detail]).
   String get title {
     if (ownTitle.isNotEmpty) return ownTitle;

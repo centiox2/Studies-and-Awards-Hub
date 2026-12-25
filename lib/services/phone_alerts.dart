@@ -208,12 +208,22 @@ class PhoneAlerts {
   }
 
   /// Read here: gone from the phone's list of notifications too ([ids];
-  /// null: all of ours, also when signing out, so the next person on this
-  /// phone doesn't see them).
+  /// null: all of ours).
   static Future<void> clearShown(List<int>? ids) async {
     if (!enabled) return;
     try {
       await impl.clearShown(ids);
+    } catch (_) {
+      // They stay until swiped away.
+    }
+  }
+
+  /// Signed out: whatever of ours is still in the phone's list goes, so
+  /// the next person on this phone doesn't see it.
+  static Future<void> clearEverythingShown() async {
+    if (!enabled) return;
+    try {
+      await impl.clearEverythingShown();
     } catch (_) {
       // They stay until swiped away.
     }

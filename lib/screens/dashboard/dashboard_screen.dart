@@ -14,9 +14,12 @@ import '../../services/ai_summary_service.dart';
 import '../../services/leave_service.dart' show leaveAvailableProvider;
 import '../../state/app_state.dart';
 import '../../state/mobile_navigation.dart';
+import '../../widgets/app_layout.dart';
 import '../../widgets/app_page_header.dart';
 import '../../widgets/clarity.dart';
 import '../../widgets/empty_state.dart';
+import '../daily_reports/notifications_sheet.dart'
+    show ReportBell, bellEverywhereProvider;
 import 'people_cards.dart';
 import 'who_away_card.dart';
 import 'starred_card.dart';
@@ -198,6 +201,9 @@ class DashboardScreen extends ConsumerWidget {
               AppPageHeader(
                 tab: AppTab.home,
                 actions: [
+                  if (AppLayout.sidebar(context) &&
+                      ref.watch(bellEverywhereProvider))
+                    const ReportBell(),
                   if (cards.isNotEmpty)
                     IconButton(
                       key: const ValueKey('overview-cards'),

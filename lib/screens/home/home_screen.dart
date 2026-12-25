@@ -16,6 +16,8 @@ import '../../widgets/kept_pages.dart';
 import '../../widgets/menu_row.dart' show KeyCap;
 import '../../widgets/sync_status.dart';
 import '../bar_actions.dart' show BarAction;
+import '../daily_reports/notifications_sheet.dart'
+    show ReportBell, bellEverywhereProvider;
 import '../dashboard/overview_cards.dart' show NewsHeadlinesPanel;
 import '../dashboard/starred_card.dart';
 import '../quick_search/quick_search_dialog.dart' show showQuickSearch;
@@ -178,6 +180,7 @@ class _Header extends ConsumerWidget {
     actions: [
       if (ref.watch(cloudSyncProvider.select((s) => s.phase)) != SyncPhase.off)
         const SyncStatusBadge(),
+      if (ref.watch(bellEverywhereProvider)) const ReportBell(),
       IconButton(
         key: const ValueKey('home-customise'),
         tooltip: 'Customise Home',

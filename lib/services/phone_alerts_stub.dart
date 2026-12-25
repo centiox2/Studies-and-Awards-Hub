@@ -9,6 +9,7 @@ Future<void> scheduleTodos(List<({TodoItem todo, bool quiet})> todos) async {}
 Future<void> cancelTodo(int id) async {}
 
 Future<void> clearShown(List<int>? ids) async {}
+Future<void> clearEverythingShown() async {}
 
 Future<bool> askPermission() async => false;
 

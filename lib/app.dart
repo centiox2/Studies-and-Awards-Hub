@@ -728,10 +728,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
   /// The buttons in a page's header (the main one last). The bell is on
   /// Tasks and reports; without that page it is on every page.
   List<Widget> _headerActions(AppTab tab) => [
-    if (AppLayout.sidebar(context) &&
-        ref.watch(accountsEnabledProvider) &&
-        ref.watch(currentUserProvider) != null &&
-        !ref.watch(availableAppTabsProvider).contains(AppTab.dailyReports))
+    if (AppLayout.sidebar(context) && ref.watch(bellEverywhereProvider))
       const ReportBell(),
     ..._pageActions(tab),
   ];

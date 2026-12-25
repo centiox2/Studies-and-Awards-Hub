@@ -68,12 +68,10 @@ class _HomeNeedsCardState extends ConsumerState<HomeNeedsCard> {
 
   Future<void> _read(HomeNeed n, {bool open = false}) => _once(n, () async {
     final messenger = ScaffoldMessenger.of(context);
-    final service = ref.read(dailyReportsProvider);
     final badge = ref.read(reportBadgeProvider.notifier);
     final item = n.notification!;
     try {
-      await service.markRead([item.id]);
-      await badge.refresh();
+      await badge.markRead([item.id]);
     } catch (e) {
       // Opened anyway; it stays on the list.
       if (!open) reportSnack(messenger, describeReportError(e));

@@ -18,6 +18,15 @@ import 'report_ui.dart';
 ///
 /// [labelled]: a "Notifications" button with the count beside it (the
 /// page header on desktop); otherwise an icon with a badge.
+/// The bell is on Tasks and reports. Whoever doesn't have that page finds
+/// it in the header of every other one (on a phone it's in the bar's title).
+final bellEverywhereProvider = Provider<bool>(
+  (ref) =>
+      ref.watch(accountsEnabledProvider) &&
+      ref.watch(currentUserProvider.select((u) => u != null)) &&
+      !ref.watch(availableAppTabsProvider).contains(AppTab.dailyReports),
+);
+
 class ReportBell extends ConsumerWidget {
   const ReportBell({super.key, this.compact = false, this.labelled = false});
 
@@ -335,21 +344,21 @@ class _NotificationsState extends ConsumerState<_Notifications> {
     final service = ref.read(dailyReportsProvider);
     final badge = ref.read(reportBadgeProvider.notifier);
     setState(() => _items = [...?_items]..removeWhere((x) => x.id == n.id));
-    Future<void> put(DateTime? when) async {
+    Future<bool> put(DateTime? when) async {
+      var done = true;
       try {
         await service.remindLater(n.id, when);
         if (when != null) PhoneAlerts.clearShown([n.id]).ignore();
       } catch (e) {
+        done = false;
         reportSnack(messenger, describeReportError(e));
       }
       unawaited(badge.refresh());
       if (mounted) await _load();
+      return done;
     }
 
-    await put(at);
-    if (!messenger.mounted || (_items?.any((x) => x.id == n.id) ?? false)) {
-      return;
-    }
+    if (!await put(at) || !messenger.mounted) return;
     messenger.showSnackBar(
       SnackBar(
         key: const ValueKey('notification-later-said'),

@@ -35,6 +35,9 @@ Future<bool> openTableLink(
       return false;
     }
     if (!listed()) {
+      ref
+          .read(recentlyViewedProvider.notifier)
+          .forget(AppLink(LinkKind.table, '$table'));
       say(
         'That link is for a table you don’t have. An admin can give it to you.',
       );

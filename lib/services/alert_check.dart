@@ -77,7 +77,8 @@ final alertCheckProvider = Provider<Future<AlertCheck> Function()>(
       try {
         final show = await ref.read(desktopToasterProvider.future);
         await show?.call(
-          710000,
+          // A new one each time: Android says one it still shows only once.
+          710000 + DateTime.now().second,
           'This is a test',
           'Notifications from S&A Hub look like this.',
           link: AppLink.page(AppTab.settings).url,

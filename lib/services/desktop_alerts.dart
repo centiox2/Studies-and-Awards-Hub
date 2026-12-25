@@ -101,13 +101,24 @@ class DesktopAlerts extends Notifier<int> {
     ref.listen(currentUserProvider.select((u) => u?.id), (before, _) {
       // Someone else's turn on this device: not what the last person got.
       if (before != null) {
-        unawaited(PhoneAlerts.clearShown(null));
-        unawaited(toast.clearDesktopToasts());
+        unawaited(PhoneAlerts.clearEverythingShown());
+        unawaited(_clearToasts());
       }
       unawaited(checkOffers());
     });
     unawaited(checkOffers());
     return 0;
+  }
+
+  /// Also those shown before the app was last restarted: it has to be ready
+  /// to reach them.
+  Future<void> _clearToasts() async {
+    try {
+      await ref.read(desktopToasterProvider.future);
+    } catch (_) {
+      return;
+    }
+    await toast.clearDesktopToasts();
   }
 
   Future<DesktopToaster?> _toaster() async {
@@ -211,7 +222,9 @@ class DesktopAlerts extends Notifier<int> {
     ];
     if (unseen.isEmpty) return;
     final settings = await _settings(user);
-    if (!ref.mounted || (settings?.quietAt(clock()) ?? false)) return;
+    // (Or signed out while waiting: not shown to the next person.)
+    bool theirs() => ref.mounted && ref.read(currentUserProvider)?.id == user;
+    if (!theirs() || (settings?.quietAt(clock()) ?? false)) return;
     final said = [
       for (final n in unseen)
         if (settings?.wants(n.code) ?? true) n,
@@ -219,7 +232,7 @@ class DesktopAlerts extends Notifier<int> {
     if (said.isEmpty) return;
     final front = ref.read(appInFrontProvider);
     final show = front ? null : await _toaster();
-    if (!ref.mounted) return;
+    if (!theirs()) return;
     if (show == null) {
       ref.read(appAlertProvider.notifier).say(AppAlert(said));
       state++;
@@ -253,7 +266,9 @@ class DesktopAlerts extends Notifier<int> {
     final prefs = ref.read(uiPrefProvider);
     try {
       final s = await ref.read(notifyPrefsProvider).settings();
-      keepNotifySettings(prefs, user, s);
+      if (ref.mounted && ref.read(currentUserProvider)?.id == user) {
+        keepNotifySettings(prefs, user, s);
+      }
       return s;
     } catch (_) {
       return keptNotifySettings(prefs, user);

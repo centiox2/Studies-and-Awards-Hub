@@ -162,14 +162,20 @@ Future<void> showOnPhone(
 }) async {
   final plugin = await phoneNotifications();
   final report = link == AppLink.notification(id).url;
+  // Several said in one go: out of the list as soon as any is read.
+  final several = link == const AppLink(LinkKind.notification).url;
   await plugin?.show(
-    id: report ? 0 : id,
+    id: report || several ? 0 : id,
     title: title,
     body: body,
     notificationDetails: phoneDetails(
       await _chosenSound(),
       quiet: !sound,
-      tag: report ? alertTag(id) : null,
+      tag: report
+          ? alertTag(id)
+          : several
+          ? _several
+          : null,
     ),
     payload: link,
   );
@@ -317,6 +323,18 @@ Future<Object?> _rpc(String name, String token) async {
 /// server and from the app is one.
 String alertTag(int id) => 'report-$id';
 
+const _several = 'report-several';
+
+/// Signed out: everything of this app in the phone's list goes, whoever it
+/// was for.
+Future<void> clearEverythingShown() async {
+  final android = await _android();
+  if (android == null) return;
+  for (final n in await android.getActiveNotifications()) {
+    if (n.id case final id?) await android.cancel(id: id, tag: n.tag);
+  }
+}
+
 /// Takes notifications [ids] (null: all of them) out of the phone's list.
 Future<void> clearShown(List<int>? ids) async {
   final android = await _android();
@@ -325,6 +343,7 @@ Future<void> clearShown(List<int>? ids) async {
     for (final id in ids) {
       await android.cancel(id: 0, tag: alertTag(id));
     }
+    await android.cancel(id: 0, tag: _several);
     return;
   }
   for (final n in await android.getActiveNotifications()) {

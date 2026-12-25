@@ -360,13 +360,16 @@ const homeReviewsRead = 20;
 /// Mentions not read yet: asked for only when something's unread.
 final homeMentionsProvider =
     FutureProvider.autoDispose<List<ReportNotification>>((ref) async {
-      final n = ref.watch(reportBadgeProvider.select((b) => b?.unread ?? 0));
+      // (The newest too: one read as another came leaves the count.)
+      final (n, _) = ref.watch(
+        reportBadgeProvider.select((b) => (b?.unread ?? 0, b?.latest)),
+      );
       if (n == 0) return const [];
       try {
         final all = await ref.read(reportNotificationsProvider).load();
         return [
           for (final x in all)
-            if (x.kind == NotificationKind.mention && !x.read) x,
+            if (x.mentionsYou && !x.read) x,
         ];
       } catch (_) {
         return const [];
@@ -436,7 +439,8 @@ final homeDayProvider = Provider.autoDispose<HomeDay>((ref) {
   final reviews = hasTasks && toReview > 0
       ? ref.watch(homeReviewsProvider).value
       : const <ActivityReport>[];
-  final mentions = hasTasks
+  // (Also without Tasks and reports: a record's comments mention people.)
+  final mentions = ref.watch(accountsEnabledProvider)
       ? ref.watch(homeMentionsProvider).value ?? const <ReportNotification>[]
       : const <ReportNotification>[];
 

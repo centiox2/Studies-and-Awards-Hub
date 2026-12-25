@@ -50,6 +50,8 @@ class _NotificationsSectionState extends ConsumerState<NotificationsSection> {
   void _keep(NotifySettings s) {
     final user = ref.read(currentUserProvider)?.id;
     if (user != null) keepNotifySettings(ref.read(uiPrefProvider), user, s);
+    // To-do reminders already set on the phone are loud or quiet by them.
+    if (PhoneAlerts.enabled) ref.read(phoneAlertsProvider.notifier).apply();
   }
 
   Future<void> _load() async {
