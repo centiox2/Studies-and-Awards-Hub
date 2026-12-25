@@ -222,7 +222,7 @@ void main() {
       expect(textOf(made, 0), contains('Letter2'));
       expect(textOf(made, 1), contains('Statement3'));
       expect(made.pages[1].rotate, 90);
-      expect(textOf(made, 2), contains('Statement 1'));
+      expect(textOf(made, 2), contains('Statement1'));
       // The pages left out aren't in the file.
       expect(made.data.length, lessThan(a.data.length + b.data.length));
     });

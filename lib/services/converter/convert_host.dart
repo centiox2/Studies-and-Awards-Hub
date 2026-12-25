@@ -15,6 +15,16 @@ abstract class ConvertHost {
   /// Page [page] (from 0) at [scale] pixels a point, on white.
   Future<Pixels> render(int pdf, int page, double scale);
 
+  /// [text] written by the device, for letters the converter's fonts don't
+  /// have: 96 pixels tall letters on nothing, how wide it is, and how far it
+  /// reaches over and under the line, as parts of that size.
+  Future<(Pixels, double width, double ascent, double descent)> words(
+    String text, {
+    bool bold = false,
+    bool italic = false,
+    int color = 0,
+  });
+
   /// How far along (0 to 1) and what it's doing now.
   void progress(double done, String doing);
 }

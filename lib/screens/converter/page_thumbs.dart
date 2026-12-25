@@ -189,6 +189,9 @@ class _ThumbViewState extends State<ThumbView> {
   @override
   Widget build(BuildContext context) {
     final c = context.clarity;
+    if (widget.item.kind == FileKind.word) {
+      return Icon(Icons.description_outlined, color: c.textSecondary);
+    }
     final (w, h) = _pdf
         ? widget.item.pages[(widget.page ?? 0).clamp(
             0,

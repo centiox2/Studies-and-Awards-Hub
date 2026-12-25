@@ -65,8 +65,8 @@ abstract class ConvertJob {
 }
 
 /// Part of a longer job's progress.
-class _Part implements ConvertHost {
-  _Part(this.host, this.from, this.to, [this.name]);
+class PartHost implements ConvertHost {
+  PartHost(this.host, this.from, this.to, [this.name]);
   final ConvertHost host;
   final double from;
   final double to;
@@ -80,6 +80,13 @@ class _Part implements ConvertHost {
   @override
   Future<Pixels> render(int pdf, int page, double scale) =>
       host.render(pdf, page, scale);
+  @override
+  Future<(Pixels, double, double, double)> words(
+    String text, {
+    bool bold = false,
+    bool italic = false,
+    int color = 0,
+  }) => host.words(text, bold: bold, italic: italic, color: color);
   @override
   void progress(double done, String doing) => host.progress(
     from + (to - from) * done.clamp(0, 1),
@@ -251,7 +258,7 @@ class ShrinkJob extends ConvertJob {
     final out = <ConvertedFile>[];
     for (var i = 0; i < files.length; i++) {
       final f = files[i];
-      final part = _Part(
+      final part = PartHost(
         host,
         i / files.length,
         (i + 1) / files.length,

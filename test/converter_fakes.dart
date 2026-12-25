@@ -30,6 +30,14 @@ class TestHost implements ConvertHost {
   }
 
   @override
+  Future<(Pixels, double, double, double)> words(
+    String text, {
+    bool bold = false,
+    bool italic = false,
+    int color = 0,
+  }) => drawWords(text, bold: bold, italic: italic, color: color);
+
+  @override
   void progress(double done, String doing) {}
 }
 

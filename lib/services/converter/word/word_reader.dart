@@ -731,7 +731,7 @@ class WordReader {
         0,
         200,
       );
-      final total = column + cellsX.fold(0, (n, c) => n + spanOf(c));
+      final total = column + cellsX.fold<int>(0, (n, c) => n + spanOf(c));
       columns = math.max(columns, total);
       final cells = <CellBlock>[];
       for (final (ci, c) in cellsX.indexed) {

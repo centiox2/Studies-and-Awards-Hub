@@ -35,6 +35,8 @@ class ConverterOptionsCard extends ConsumerWidget {
     final pictures = s.items.any((i) => i.kind.picture);
     final pdfs = s.items.any((i) => i.kind == FileKind.pdf);
     final children = switch (s.tool!) {
+      // Nothing to choose: it looks as it does in Word.
+      ConverterTool.word => const <Widget>[],
       ConverterTool.pages => [
         _Fields([
           _Field('Name', _NameField(state: s)),
@@ -263,6 +265,10 @@ class ConverterOptionsCard extends ConsumerWidget {
           children: [
             _Presets(state: s),
             ...children,
+            const Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: _SavePreset(),
+            ),
           ],
         ),
       ),

@@ -541,7 +541,7 @@ The connection to Supabase and the sync engine.
 
 | File | What it is | Declares |
 | --- | --- | --- |
-| [app_convert_host.dart](../lib/services/converter/app_convert_host.dart) | The app's side of a conversion. | decodePicture(), pictureFacts(), drawPdfPage(), AppConvertHost |
+| [app_convert_host.dart](../lib/services/converter/app_convert_host.dart) | The app's side of a conversion. | decodePicture(), pictureFacts(), drawPdfPage(), drawWords(), AppConvertHost |
 | [convert_host.dart](../lib/services/converter/convert_host.dart) | What a conversion asks of the app around it: reading pictures and drawing PDF pages need the system, the rest is done by itself. | ConvertHost |
 | [convert_runner.dart](../lib/services/converter/convert_runner.dart) | Runs a [ConvertJob] away from the screen, with progress and Cancel: in its own isolate, or in turns with the screen in a browser. |  |
 | [convert_runner_io.dart](../lib/services/converter/convert_runner_io.dart) | The person pressed Cancel. | ConvertCancelled, ConvertRun, startConvert() |
@@ -549,7 +549,7 @@ The connection to Supabase and the sync engine.
 | [converter_files.dart](../lib/services/converter/converter_files.dart) | Saving, opening and sharing what the converter made. |  |
 | [converter_files_io.dart](../lib/services/converter/converter_files_io.dart) | Saves [file] where the person says; where, or null when they changed their mind. A file in [originals] (what it was made from) is never written over. | readFileAt(), saveConverted(), saveAllToFolder(), openConverted(), shareConverted(), clearSharedCopies() |
 | [converter_files_web.dart](../lib/services/converter/converter_files_web.dart) | Saves [file] where the person says; where, or null when they changed their mind. (A browser puts it with its downloads.) | readFileAt(), saveConverted(), saveAllToFolder(), openConverted(), shareConverted() |
-| [converter_jobs.dart](../lib/services/converter/converter_jobs.dart) | A file to convert. | SourceFile, baseNameOf(), ConvertedFile, ConvertJob, PagePaper, PageChoice, BuildPdfJob, ShrinkJob, PdfToPicturesJob, PictureCrop, PictureJob |
+| [converter_jobs.dart](../lib/services/converter/converter_jobs.dart) | A file to convert. | SourceFile, baseNameOf(), ConvertedFile, ConvertJob, PartHost, PagePaper, PageChoice, BuildPdfJob, ShrinkJob, PdfToPicturesJob, PictureCrop, PictureJob |
 | [converter_problem.dart](../lib/services/converter/converter_problem.dart) | Why a file couldn't be converted, in words for the person. | ConverterProblem, ConverterLimits, sizeInWords() |
 | [converter_state.dart](../lib/services/converter/converter_state.dart) | What the page shows. | ConverterTool, ConverterItem, PageSlot, SplitWay, SizeWay, ConverterOptions, ConverterPreset, ConverterResult, ConverterState, ConverterTools, converterToolsProvider, lookInside(), converterProvider, ConverterNotifier |
 | [deflate.dart](../lib/services/converter/deflate.dart) | Unpacking and packing zlib data with a ceiling on what comes out, so a small file that unpacks to gigabytes is stopped early. |  |
@@ -569,10 +569,19 @@ The connection to Supabase and the sync engine.
 
 | File | What it is | Declares |
 | --- | --- | --- |
+| [installed_fonts.dart](../lib/services/converter/word/installed_fonts.dart) | The computer's own fonts, so a document looks as it does in Word there. |  |
+| [installed_fonts_io.dart](../lib/services/converter/word/installed_fonts_io.dart) | Windows' fonts, found by family name. Only each file's first pages are read until one is wanted. | InstalledFonts |
+| [installed_fonts_none.dart](../lib/services/converter/word/installed_fonts_none.dart) | None can be read here. | InstalledFonts |
 | [ttf.dart](../lib/services/converter/word/ttf.dart) | A TrueType font: how wide its letters are, and a small copy with only the letters used, for a PDF. | Ttf |
+| [word_fonts.dart](../lib/services/converter/word/word_fonts.dart) | Finds a font for each name a document uses. | Face, WordFonts |
+| [word_job.dart](../lib/services/converter/word/word_job.dart) | Word files (.docx) made into PDFs, each on its own. | WordJob, LaidWord, layWord() |
+| [word_layout.dart](../lib/services/converter/word/word_layout.dart) | Where text can't go: a picture it flows round. | WordLayout |
 | [word_model.dart](../lib/services/converter/word/word_model.dart) | How letters look, everything worked out. | RunStyle, Inline, TextInline, TabInline, PlaceTabInline, BreakKind, BreakInline, PageInline, NoteInline, MarkInline, DrawingInline, Anchor, Drawing, Block +7 more |
+| [word_ops.dart](../lib/services/converter/word/word_ops.dart) | Something drawn on a page; places are in points from its top left. | Op, TextOp, FillOp, LineOp, PictureOp, ShapeOp, SignOp, WordPicture, WordPictureOp, LinkOp, MarkOp, TurnOp, WordPage |
+| [word_pdf.dart](../lib/services/converter/word/word_pdf.dart) | Writes laid out pages as a PDF: real text in small copies of its fonts, pictures, links. | WordPdf |
 | [word_reader.dart](../lib/services/converter/word/word_reader.dart) | Reads a .docx into sections, paragraphs and tables. | WordWarning, WordReader, symbol(), mathText() |
 | [word_styles.dart](../lib/services/converter/word/word_styles.dart) | The document's styles, each with what it's based on worked in. | Props, isOn(), shading(), Edge, edges(), runProps(), TabStop, paragraphProps(), lay(), WordTheme, WordStyles, WordTableStyle, NumberLevel, WordNumbering +1 more |
+| [word_text.dart](../lib/services/converter/word/word_text.dart) | Letters in one font and style, side by side. | Chunk, TokKind, Tok, Rise, Shaper |
 | [xml.dart](../lib/services/converter/word/xml.dart) | An element of an Office file. Names have the usual prefix whatever the file calls it ("w:p"), so nothing else has to know about namespaces. | Xml, parseXml() |
 | [zip_parts.dart](../lib/services/converter/word/zip_parts.dart) | The parts of a Word file (a zip), each unpacked when it's asked for and never past what the converter takes on. | ZipParts |
 

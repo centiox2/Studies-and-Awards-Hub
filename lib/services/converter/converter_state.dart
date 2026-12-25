@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../state/app_state.dart';
@@ -14,9 +15,12 @@ import 'converter_problem.dart';
 import 'jpeg.dart';
 import 'pdf_reader.dart';
 import 'pictures.dart';
+import 'word/word_fonts.dart' show officeFonts;
+import 'word/word_job.dart';
 
 /// What the converter can do with files.
 enum ConverterTool {
+  word('Word to PDF', 'Ready to send, no Word needed'),
   pages('Make or arrange a PDF', 'Merge, split, reorder and turn pages'),
   shrink('Make smaller', 'Under a portal’s size limit'),
   toPictures('PDF to pictures', 'A JPG or PNG of each page'),
@@ -28,6 +32,7 @@ enum ConverterTool {
 
   /// Whether it works on this [kind] of file.
   bool takes(FileKind kind) => switch (this) {
+    word => kind == FileKind.word,
     pages || shrink => kind == FileKind.pdf || kind.picture,
     toPictures => kind == FileKind.pdf,
     picture => kind.picture,
@@ -337,6 +342,13 @@ class ConverterTools {
     void Function(double done, String doing) onProgress,
   ) => startConvert(job, AppConvertHost(), onProgress: onProgress);
 
+  /// The fonts for Word files.
+  Future<Map<String, Uint8List>> fonts() async => {
+    for (final f in officeFonts)
+      f: (await rootBundle.load('assets/fonts/office/$f.ttf')).buffer
+          .asUint8List(),
+  };
+
   /// A page of a PDF for the screen.
   Future<Pixels> drawPage(Uint8List pdf, int page, double dpi) =>
       drawPdfPage(pdf, page, dpi);
@@ -372,6 +384,15 @@ Future<ConverterItem> lookInside(
       notes: notes,
     );
   }
+  if (kind == FileKind.word) {
+    return ConverterItem(
+      id: id,
+      name: name,
+      bytes: bytes,
+      kind: kind,
+      path: path,
+    );
+  }
   if (kind.picture) {
     final (now, w, h) = await pictureFacts(bytes);
     return ConverterItem(
@@ -385,7 +406,9 @@ Future<ConverterItem> lookInside(
     );
   }
   throw ConverterProblem(switch (kind) {
-    FileKind.oldWord || FileKind.word => 'Word files can’t be converted here.',
+    FileKind.oldWord =>
+      'it’s an old Word file (.doc). Open it in Word and save it as .docx '
+          'first.',
     _ => 'this kind of file can’t be converted here.',
   });
 }
@@ -677,6 +700,7 @@ class ConverterNotifier extends Notifier<ConverterState> {
     if (tool == null || clean.isEmpty) return;
     final all = state.options.toJson();
     final keep = switch (tool) {
+      ConverterTool.word => const <String>[],
       ConverterTool.pages => const ['paper', 'margin', 'full'],
       ConverterTool.shrink => const ['limit', 'flatten'],
       ConverterTool.toPictures => const ['png', 'dpi'],
@@ -728,12 +752,14 @@ class ConverterNotifier extends Notifier<ConverterState> {
         ],
       };
 
-  ConvertJob? _job() {
+  Future<ConvertJob?> _job() async {
     final s = state, o = s.options;
     final items = s.taken;
     if (items.isEmpty) return null;
     final files = [for (final i in items) i.source];
     switch (s.tool!) {
+      case ConverterTool.word:
+        return WordJob(files, await ref.read(converterToolsProvider).fonts());
       case ConverterTool.pages:
         if (s.slots.isEmpty) return null;
         final at = {for (final (n, i) in items.indexed) i.id: n};
@@ -800,16 +826,23 @@ class ConverterNotifier extends Notifier<ConverterState> {
   /// How many bytes of results are kept at once.
   static int get _room => _phone ? 200 * 1000 * 1000 : 800 * 1000 * 1000;
 
+  /// The latest start: an older one that was cancelled goes no further.
+  int _turn = 0;
+
   /// Starts what's chosen. True when it made something.
   Future<bool> run() async {
     if (state.busy) return false;
-    final job = _job();
-    if (job == null) return false;
+    if (state.tool == null || state.taken.isEmpty) return false;
+    if (state.tool == ConverterTool.pages && state.slots.isEmpty) return false;
     state = state.copyWith(
       progress: () => 0,
       doing: 'Starting',
       problems: const [],
     );
+    final turn = ++_turn;
+    final job = await _job();
+    // Cancelled, or someone else signed in, meanwhile.
+    if (!ref.mounted || turn != _turn || job == null) return false;
     final originals = {for (final i in state.taken) ?i.path};
     final run = _run = ref.read(converterToolsProvider).start(job, (d, what) {
       if (_run != null && state.busy) {
@@ -849,6 +882,7 @@ class ConverterNotifier extends Notifier<ConverterState> {
   }
 
   void cancel() {
+    _turn++;
     final run = _run;
     _run = null;
     run?.cancel();

@@ -118,6 +118,41 @@ Future<Pixels> drawPdfPage(Uint8List pdf, int page, double dpi) async {
   return px..onWhite();
 }
 
+/// [text] as the device writes it, 96 pixels tall on nothing.
+Future<(Pixels, double, double, double)> drawWords(
+  String text, {
+  bool bold = false,
+  bool italic = false,
+  int color = 0,
+}) async {
+  const size = 96.0;
+  final b = ui.ParagraphBuilder(ui.ParagraphStyle(fontSize: size, maxLines: 1))
+    ..pushStyle(
+      ui.TextStyle(
+        color: ui.Color(0xff000000 | color),
+        fontSize: size,
+        fontWeight: bold ? ui.FontWeight.w700 : ui.FontWeight.w400,
+        fontStyle: italic ? ui.FontStyle.italic : ui.FontStyle.normal,
+      ),
+    )
+    ..addText(text);
+  final p = b.build()
+    ..layout(const ui.ParagraphConstraints(width: double.infinity));
+  final wide = p.maxIntrinsicWidth.clamp(1.0, 8000.0);
+  final tall = p.height.clamp(1.0, 600.0);
+  final up = p.alphabeticBaseline;
+  final recorder = ui.PictureRecorder();
+  ui.Canvas(recorder).drawParagraph(p, ui.Offset.zero);
+  final picture = recorder.endRecording();
+  final image = await picture.toImage(wide.ceil(), tall.ceil());
+  final data = await image.toByteData();
+  final px = Pixels(image.width, image.height, data!.buffer.asUint8List());
+  image.dispose();
+  picture.dispose();
+  p.dispose();
+  return (px, wide / size, up / size, (tall - up) / size);
+}
+
 /// The app's side of a conversion.
 class AppConvertHost implements ConvertHost {
   final _pdfs = <Uint8List>[];
@@ -135,6 +170,14 @@ class AppConvertHost implements ConvertHost {
   @override
   Future<Pixels> render(int pdf, int page, double scale) =>
       drawPdfPage(_pdfs[pdf], page, scale * 72);
+
+  @override
+  Future<(Pixels, double, double, double)> words(
+    String text, {
+    bool bold = false,
+    bool italic = false,
+    int color = 0,
+  }) => drawWords(text, bold: bold, italic: italic, color: color);
 
   @override
   void progress(double done, String doing) {}

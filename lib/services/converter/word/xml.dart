@@ -175,8 +175,9 @@ class _Parser {
         } else if (s.startsWith('![CDATA[', i)) {
           final end = s.indexOf(']]>', i);
           if (end < 0) _bad();
-          if (open.isNotEmpty)
+          if (open.isNotEmpty) {
             open.last.$2.content.add(s.substring(i + 8, end));
+          }
           i = end + 3;
         } else {
           // Office files have no DOCTYPE: only something hostile does.

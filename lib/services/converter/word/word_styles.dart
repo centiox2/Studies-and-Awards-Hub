@@ -211,9 +211,12 @@ Props paragraphProps(Xml? p) {
           out['first'] = first;
         }
       case 'w:spacing':
-        if (twips(x['w:before']) case final n?)
+        if (twips(x['w:before']) case final n?) {
           out['before'] = math.max(0.0, n);
-        if (twips(x['w:after']) case final n?) out['after'] = math.max(0.0, n);
+        }
+        if (twips(x['w:after']) case final n?) {
+          out['after'] = math.max(0.0, n);
+        }
         bool? auto(String k) =>
             x[k] == null ? null : !const {'0', 'false', 'off'}.contains(x[k]);
         if (auto('w:beforeAutospacing') case final a?) out['beforeAuto'] = a;
@@ -604,8 +607,9 @@ class WordNumbering {
       if (r != 0 && (r == null || at < r)) counts[i] = null;
     }
     if (level.format == 'bullet') return level.picture ? '•' : level.text;
-    if (level.format == 'none')
+    if (level.format == 'none') {
       return level.text.replaceAll(RegExp('%[1-9]'), '');
+    }
     return level.text.replaceAllMapped(RegExp('%([1-9])'), (m) {
       final i = int.parse(m[1]!) - 1;
       final other = l.$2[i];

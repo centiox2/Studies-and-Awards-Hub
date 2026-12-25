@@ -74,6 +74,19 @@ class _FromWorker implements ConvertHost {
       _pixels(await _ask('render', [pdf, page, scale]));
 
   @override
+  Future<(Pixels, double, double, double)> words(
+    String text, {
+    bool bold = false,
+    bool italic = false,
+    int color = 0,
+  }) async {
+    final (Object? p, double w, double up, double down) =
+        (await _ask('words', [text, bold, italic, color]))!
+            as (Object?, double, double, double);
+    return (_pixels(p), w, up, down);
+  }
+
+  @override
   void progress(double done, String doing) {
     final now = DateTime.now();
     if (now.difference(_said).inMilliseconds < 60) return;
@@ -134,6 +147,15 @@ ConvertRun startConvert(
           await host.decode(bytes(w[0]), maxSide: w[1] as int?),
         ),
         'open' => await host.openPdf(bytes(w[0])),
+        'words' => await () async {
+          final (p, wide, up, down) = await host.words(
+            w[0]! as String,
+            bold: w[1]! as bool,
+            italic: w[2]! as bool,
+            color: w[3]! as int,
+          );
+          return (sendable(p), wide, up, down);
+        }(),
         _ => sendable(
           await host.render(w[0]! as int, w[1]! as int, w[2]! as double),
         ),

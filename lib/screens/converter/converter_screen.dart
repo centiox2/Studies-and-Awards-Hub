@@ -23,7 +23,17 @@ import 'page_thumbs.dart';
 
 /// Endings the file chooser offers.
 const converterEndings = [
-  'pdf', 'jpg', 'jpeg', 'png', 'webp', 'heic', 'heif', 'gif', 'bmp', //
+  'docx',
+  'doc',
+  'pdf',
+  'jpg',
+  'jpeg',
+  'png',
+  'webp',
+  'heic',
+  'heif',
+  'gif',
+  'bmp', //
 ];
 
 /// File converter: PDFs and pictures changed on the device itself, so
@@ -58,9 +68,16 @@ class _ConverterScreenState extends ConsumerState<ConverterScreen> {
         withData: kIsWeb,
         type: FileType.custom,
         allowedExtensions: switch (tool) {
+          ConverterTool.word => const ['docx', 'doc'],
           ConverterTool.toPictures => const ['pdf'],
           ConverterTool.picture =>
-            converterEndings.where((e) => e != 'pdf').toList(),
+            converterEndings
+                .where((e) => !const {'pdf', 'docx', 'doc'}.contains(e))
+                .toList(),
+          ConverterTool.pages || ConverterTool.shrink =>
+            converterEndings
+                .where((e) => !const {'docx', 'doc'}.contains(e))
+                .toList(),
           _ => converterEndings,
         },
         dialogTitle: 'Choose files to convert',
@@ -277,7 +294,8 @@ class _ConverterScreenState extends ConsumerState<ConverterScreen> {
       ...problems,
       box(_Files(state: s, thumbs: _thumbs, onAdd: _pick)),
       if (s.tools.isNotEmpty) box(_ToolPicker(state: s)),
-      if (s.tool != null) box(ConverterOptionsCard(state: s, thumbs: _thumbs)),
+      if (s.tool != null && s.tool != ConverterTool.word)
+        box(ConverterOptionsCard(state: s, thumbs: _thumbs)),
       if (s.tool == ConverterTool.pages) ...[
         PageGrid(state: s, thumbs: _thumbs),
       ],
@@ -342,7 +360,7 @@ class _Welcome extends StatelessWidget {
               ),
               const SizedBox(height: 6),
               Text(
-                'PDF, JPG, PNG, WebP and iPhone HEIC photos. One or many.',
+                'Word, PDF, JPG, PNG, WebP and iPhone HEIC photos. One or many.',
                 textAlign: TextAlign.center,
                 style: theme.textTheme.bodyMedium?.copyWith(color: c.textMuted),
               ),
@@ -394,6 +412,7 @@ class _Promise extends StatelessWidget {
 }
 
 IconData converterToolIcon(ConverterTool t) => switch (t) {
+  ConverterTool.word => Icons.description_outlined,
   ConverterTool.pages => Icons.auto_awesome_motion_outlined,
   ConverterTool.shrink => Icons.compress,
   ConverterTool.toPictures => Icons.photo_library_outlined,
@@ -675,6 +694,7 @@ class _FileRow extends StatelessWidget {
     final pages = item.pages.length;
     final facts = [
       sizeInWords(item.bytes.length),
+      if (item.kind == FileKind.word) 'Word',
       if (item.kind == FileKind.pdf) pages == 1 ? '1 page' : '$pages pages',
       if (item.kind.picture) '${item.width} × ${item.height}',
       if (!used) 'not used here',
@@ -812,6 +832,11 @@ class _RunBar extends ConsumerWidget {
     ).length;
     final pages = s.taken.fold(0, (a, i) => a + i.pages.length);
     final (label, sub, ok) = switch (s.tool!) {
+      ConverterTool.word => (
+        n == 1 ? 'Make PDF' : 'Make $n PDFs',
+        n == 1 ? '1 Word file' : '$n Word files',
+        true,
+      ),
       ConverterTool.pages => (
         parts == 1 ? 'Make PDF' : 'Make $parts PDFs',
         s.slots.isEmpty

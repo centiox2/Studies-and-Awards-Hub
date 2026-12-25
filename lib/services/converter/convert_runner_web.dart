@@ -43,6 +43,14 @@ class _Turns implements ConvertHost {
   Future<Pixels> render(int pdf, int page, double scale) =>
       _then(() => inner.render(pdf, page, scale));
   @override
+  Future<(Pixels, double, double, double)> words(
+    String text, {
+    bool bold = false,
+    bool italic = false,
+    int color = 0,
+  }) =>
+      _then(() => inner.words(text, bold: bold, italic: italic, color: color));
+  @override
   void progress(double done, String doing) {
     if (stopped) throw const ConvertCancelled();
     onProgress(done, doing);

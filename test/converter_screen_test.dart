@@ -1,5 +1,6 @@
 // The File converter page: adding files, choosing, converting, the results
 // and where they can go. Everything here is made up.
+import 'dart:math' as math;
 import 'dart:async';
 import 'dart:typed_data';
 
@@ -672,10 +673,11 @@ Future<void> seen(WidgetTester tester, Finder what) async {
         matching: find.byType(Scrollable),
       )
       .first;
-  tester.state<ScrollableState>(page).position.jumpTo(0);
+  final place = tester.state<ScrollableState>(page).position..jumpTo(0);
   await tester.pump();
-  if (what.evaluate().isEmpty) {
-    await tester.scrollUntilVisible(what, 150, scrollable: page);
+  while (what.evaluate().isEmpty && place.pixels < place.maxScrollExtent) {
+    place.jumpTo(math.min(place.maxScrollExtent, place.pixels + 200));
+    await tester.pump();
   }
   await tester.ensureVisible(what);
   await tester.pump();
