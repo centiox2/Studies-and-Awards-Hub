@@ -570,6 +570,8 @@ void main() {
       ]);
       await type(tester, 'grid-find-text', 'devo');
       expect(find.text('30 more in this table'), findsNWidgets(2));
+      await tester.ensureVisible(key('grid-find-more-2'));
+      await tester.pump();
       await tap(tester, 'grid-find-more-2');
       expect(cloud.calls.last.$2['p_table'], 2);
       expect(key('grid-find-2-${_rec(59)}'), findsOneWidget);
@@ -577,6 +579,7 @@ void main() {
       expect(key('grid-find-more-1'), findsOneWidget);
 
       await tester.ensureVisible(key('grid-find-2-${_rec(40)}'));
+      await tester.pump();
       await tap(tester, 'grid-find-2-${_rec(40)}');
       expect(key('grid-find'), findsNothing);
       // The other table, and the record in it, added since it was read.
