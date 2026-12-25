@@ -524,6 +524,30 @@ The connection to Supabase and the sync engine.
 | [supabase_cloud_api.dart](../lib/services/cloud/supabase_cloud_api.dart) | [CloudApi] on Supabase: database functions for reading, pushing and the admin password, and Realtime for live changes. | SupabaseCloudApi |
 | [sync_engine.dart](../lib/services/cloud/sync_engine.dart) | Keeps the local database and the online one in step. The local database stays the one the screens read (instant, and it works offline). This class: | SyncEngine, HeldBackChange |
 
+### `lib/services/converter/`
+
+| File | What it is | Declares |
+| --- | --- | --- |
+| [app_convert_host.dart](../lib/services/converter/app_convert_host.dart) | The app's side of a conversion. | decodePicture(), drawPdfPage(), AppConvertHost |
+| [convert_host.dart](../lib/services/converter/convert_host.dart) | What a conversion asks of the app around it: reading pictures and drawing PDF pages need the system, the rest is done by itself. | ConvertHost |
+| [convert_runner.dart](../lib/services/converter/convert_runner.dart) | Runs a [ConvertJob] away from the screen, with progress and Cancel: in its own isolate, or in turns with the screen in a browser. |  |
+| [convert_runner_io.dart](../lib/services/converter/convert_runner_io.dart) | The person pressed Cancel. | ConvertCancelled, ConvertRun, startConvert() |
+| [convert_runner_web.dart](../lib/services/converter/convert_runner_web.dart) | The person pressed Cancel. | ConvertCancelled, ConvertRun, startConvert() |
+| [converter_jobs.dart](../lib/services/converter/converter_jobs.dart) | A file to convert. | SourceFile, baseNameOf(), ConvertedFile, ConvertJob, PagePaper, PageChoice, BuildPdfJob, ShrinkJob, PdfToPicturesJob, PictureCrop, PictureJob |
+| [converter_problem.dart](../lib/services/converter/converter_problem.dart) | Why a file couldn't be converted, in words for the person. | ConverterProblem, ConverterLimits, sizeInWords() |
+| [deflate.dart](../lib/services/converter/deflate.dart) | Unpacking and packing zlib data with a ceiling on what comes out, so a small file that unpacks to gigabytes is stopped early. |  |
+| [deflate_io.dart](../lib/services/converter/deflate_io.dart) | Unpacks [data] (with [raw], deflate without the zlib header, as in zip files). Damaged data gives what could be read; more than [max] bytes is refused. | inflate(), deflate() |
+| [deflate_web.dart](../lib/services/converter/deflate_web.dart) | Unpacks [data] (with [raw], deflate without the zlib header, as in zip files). Damaged data gives what could be read; more than [max] bytes is refused. | inflate(), deflate() |
+| [iphone_photo.dart](../lib/services/converter/iphone_photo.dart) | iPhone photos (HEIC) on a system whose pictures reader doesn't know them. |  |
+| [iphone_photo_io.dart](../lib/services/converter/iphone_photo_io.dart) | [heic] as a JPEG, read by Windows itself (when it has the free HEIF extension); null when it can't. The two temporary files are deleted. | iphonePhotoAsJpeg() |
+| [iphone_photo_stub.dart](../lib/services/converter/iphone_photo_stub.dart) | Not in a browser. | iphonePhotoAsJpeg() |
+| [jpeg.dart](../lib/services/converter/jpeg.dart) | What a JPEG file says about itself. | Pixels, JpegFacts, encodeJpeg() |
+| [pdf_objects.dart](../lib/services/converter/pdf_objects.dart) | The pieces a PDF is made of, as plain Dart values: null, bool, num, [PdfName], [PdfText], lists, maps (dictionaries, keys without the slash), [PdfRef] and [PdfStreamObject]. | PdfName, PdfText, PdfRef, PdfDictMap, PdfStreamObject, PdfLexer, PdfWord, PdfOut, PdfDocumentWriter |
+| [pdf_pages.dart](../lib/services/converter/pdf_pages.dart) | A page chosen for a new PDF: from a PDF, or a picture filling a page. | PageSource, PdfPageSource, JpegPageSource, buildPdf(), rewritePdf() |
+| [pdf_reader.dart](../lib/services/converter/pdf_reader.dart) | Reads a PDF: its objects, its pages, and unpacked data. A file whose table of contents is broken is read by looking through all of it. | PdfPageInfo, PdfReader, PdfNotes, PdfLockedProblem, pdfDebug() |
+| [pdf_shrink.dart](../lib/services/converter/pdf_shrink.dart) | How a file got under its limit. | ShrinkWay, ShrinkResult, shrinkPdf(), pageAsPicture(), shrinkPicture() |
+| [pictures.dart](../lib/services/converter/pictures.dart) | What a file is, by looking inside it (its name can be wrong). | FileKind, kindOfFile(), encodePng(), crc32(), zipOf(), PhotoSize |
+
 ### `lib/services/receipts/`
 
 | File | What it is | Declares |
@@ -1290,6 +1314,7 @@ suites: `test/cloud_sync_test.dart` (a fake online database in memory,
 | [clarity_test.dart](../test/clarity_test.dart) | A page's entry in the sidebar (the page's name can also appear on the Overview, e.g. at the start of a week). |
 | [client_timeline_test.dart](../test/client_timeline_test.dart) | Batch H: a client's timeline, their documents' expiry dates (with the "Expiring soon" filter) and files dropped on their Drive folder. |
 | [cloud_sync_test.dart](../test/cloud_sync_test.dart) | An in-memory stand-in for the Supabase functions (same rules: anyone reads, a token is needed to write, the first password claims). |
+| [converter_engine_test.dart](../test/converter_engine_test.dart) | The file converter's engine: reading and writing PDFs, putting pages |
 | [daily_fixes_test.dart](../test/daily_fixes_test.dart) | The Daily reports fixes (3.9.0): every task reviewed, Assign a task for everyone, helpers, several students, the task panel's header and fields, notes of date changes, mentions, cards and Insights. |
 | [daily_redesign_test.dart](../test/daily_redesign_test.dart) | The redesigned Daily reports: My week by day, New task's day tiles, Team › People and Insights. |
 | [daily_reports_review_fixes_test.dart](../test/daily_reports_review_fixes_test.dart) | Fixes from the daily reports code review. |
