@@ -38,6 +38,8 @@ Future<FlutterLocalNotificationsPlugin?> phoneNotifications() async {
 }
 
 const _name = 'Tasks and reminders';
+const _quietName = '$_name, without a sound';
+const _quietAbout = 'More of the same moment, and in quiet hours.';
 const _about = 'Tasks given to you or returned, @mentions and to-do reminders.';
 
 /// How a notification is shown: in the channel of [sound], or without a
@@ -50,8 +52,8 @@ NotificationDetails phoneDetails(
   android: quiet
       ? AndroidNotificationDetails(
           quietChannel,
-          '$_name, without a sound',
-          channelDescription: 'More of the same moment, and in quiet hours.',
+          _quietName,
+          channelDescription: _quietAbout,
           importance: Importance.low,
           priority: Priority.low,
           tag: tag,
@@ -85,14 +87,30 @@ Future<AndroidFlutterLocalNotificationsPlugin?> _android() async =>
 
 bool _withSound(String channel) => channel.startsWith('sahub_alerts');
 
-/// Makes [sound]'s channel. Android keeps what the person set for a
+/// Makes [sound]'s channel, and the one without a sound (the server sends
+/// to both, and Android would use its own for one that isn't there).
+/// Android keeps what the person set for a
 /// channel (switched off, or less loud): the new one starts the same.
 Future<void> useChannel(AlertSound sound) async {
   final android = await _android();
   if (android == null) return;
   final there = await android.getNotificationChannels() ?? const [];
-  if (there.any((c) => c.id == sound.channel)) return;
   final before = there.where((c) => _withSound(c.id)).firstOrNull;
+  if (!there.any((c) => c.id == quietChannel)) {
+    await android.createNotificationChannel(
+      AndroidNotificationChannel(
+        quietChannel,
+        _quietName,
+        description: _quietAbout,
+        // (Notifications switched off stay off.)
+        importance: before?.importance == Importance.none
+            ? Importance.none
+            : Importance.low,
+        playSound: false,
+      ),
+    );
+  }
+  if (there.any((c) => c.id == sound.channel)) return;
   await android.createNotificationChannel(
     AndroidNotificationChannel(
       sound.channel,
