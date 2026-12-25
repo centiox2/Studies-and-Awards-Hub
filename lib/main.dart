@@ -90,6 +90,9 @@ Future<void> main() async {
   // background makes its sound.)
   ReportBadgeNotifier.checkWhileHidden = windows || kIsWeb;
   GraphicsCache.enabled = windows;
+  // Pictures no longer on the screen: half of what's usual (100 MB) is
+  // plenty for avatars, news photos and files.
+  PaintingBinding.instance.imageCache.maximumSizeBytes = 48 << 20;
   // Recorded with each revenue change, so the history says where it came
   // from.
   RevenueRepository.deviceLabel = kIsWeb

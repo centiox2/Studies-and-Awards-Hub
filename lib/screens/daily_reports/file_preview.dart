@@ -2,12 +2,12 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:printing/printing.dart';
 
 import '../../design/app_theme.dart';
 import '../../services/photo_text_types.dart' show maxPhotoEdge;
 import '../../state/app_state.dart';
 import '../../widgets/motion.dart';
+import '../../widgets/pdf_pages.dart';
 
 /// What a file can be looked at as, inside the app.
 enum PreviewKind { image, pdf, text, none }
@@ -69,8 +69,8 @@ class _PreviewState extends State<_Preview> {
   Uint8List? _bytes;
   Object? _error;
 
-  /// A PDF's pages, drawn as they come.
-  final _pages = <ImageProvider>[];
+  /// How many pages a PDF has, as they're counted.
+  int _pages = 0;
 
   /// A photo, decoded no bigger than [maxPhotoEdge] a side.
   ImageProvider? _photo;
@@ -106,10 +106,7 @@ class _PreviewState extends State<_Preview> {
   @override
   void dispose() {
     _zoom.dispose();
-    // Closed: its pictures leave memory now, not when the cache fills.
-    for (final page in _pages) {
-      page.evict();
-    }
+    // Closed: its picture leaves memory now, not when the cache fills.
     _photo?.evict();
     super.dispose();
   }
@@ -129,23 +126,8 @@ class _PreviewState extends State<_Preview> {
           );
         }
       });
-      if (_kind == PreviewKind.pdf) await _render(bytes);
     } catch (e) {
       if (mounted) setState(() => _error = e);
-    }
-  }
-
-  Future<void> _render(Uint8List bytes) async {
-    try {
-      await for (final page in Printing.raster(bytes, dpi: 110)) {
-        final png = await page.toPng();
-        if (!mounted) return;
-        setState(() => _pages.add(MemoryImage(png)));
-      }
-    } catch (e) {
-      if (mounted && _pages.isEmpty) setState(() => _error = e);
-    } finally {
-      if (mounted) setState(() => _pdfDone = true);
     }
   }
 
@@ -190,8 +172,8 @@ class _PreviewState extends State<_Preview> {
                             widget.file.sizeText,
                             if (widget.file.userName.isNotEmpty)
                               widget.file.userName,
-                            if (_kind == PreviewKind.pdf && _pages.isNotEmpty)
-                              '${_pages.length} page${_pages.length == 1 ? '' : 's'}'
+                            if (_kind == PreviewKind.pdf && _pages > 0)
+                              '$_pages page${_pages == 1 ? '' : 's'}'
                                   '${_pdfDone ? '' : '…'}',
                           ].join(' · '),
                           maxLines: 1,
@@ -334,9 +316,15 @@ class _PreviewState extends State<_Preview> {
           ),
         );
       case PreviewKind.pdf:
-        if (_pages.isEmpty && _pdfDone) {
+        return PdfPages(
+          key: const ValueKey('file-preview-pdf'),
+          bytes: bytes,
+          onPages: (pages, all) => setState(() {
+            _pages = pages;
+            _pdfDone = all;
+          }),
           // Read, but no pages came out of it.
-          return Center(
+          empty: Center(
             child: Padding(
               padding: const EdgeInsets.all(24),
               child: Text(
@@ -346,36 +334,7 @@ class _PreviewState extends State<_Preview> {
                 style: theme.textTheme.bodyMedium?.copyWith(color: c.textMuted),
               ),
             ),
-          );
-        }
-        if (_pages.isEmpty) {
-          return const Center(child: CircularProgressIndicator());
-        }
-        return ListView.separated(
-          key: const ValueKey('file-preview-pdf'),
-          padding: const EdgeInsets.all(20),
-          itemCount: _pages.length + (_pdfDone ? 0 : 1),
-          separatorBuilder: (_, _) => const SizedBox(height: 16),
-          itemBuilder: (context, i) => i == _pages.length
-              ? const Center(child: CircularProgressIndicator())
-              : Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 860),
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: .18),
-                            blurRadius: 6,
-                            offset: const Offset(0, 2),
-                          ),
-                        ],
-                      ),
-                      child: Image(image: _pages[i]),
-                    ),
-                  ),
-                ),
+          ),
         );
       case PreviewKind.text:
         return SingleChildScrollView(
