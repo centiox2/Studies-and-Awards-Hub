@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../design/app_theme.dart';
+import '../../services/app_links.dart';
 import '../../services/grid_edits.dart';
 import '../../services/grid_tables.dart';
 import '../../services/grid_view_config.dart';
@@ -67,6 +68,9 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
       _table = asked;
       _opened = true;
       _asked();
+      Future.microtask(() {
+        if (mounted) _note(asked);
+      });
     }
   }
 
@@ -91,10 +95,32 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
         if (mounted) ref.read(gridTablesProvider.notifier).refresh();
       });
     }
+    // Left before the table came: a record isn't added to it later on.
+    if (!active && _active) {
+      Future.microtask(() {
+        if (mounted && !_active) {
+          ref.read(tableAddRequestProvider.notifier).set(null);
+        }
+      });
+    }
     _active = active;
   }
 
   void _open(GridTable t) => _show(t.id);
+
+  /// Kept under Recently viewed (search, and Home's "Continue").
+  void _note(int table) {
+    final name = ref
+        .read(gridTablesProvider)
+        .value
+        ?.where((t) => t.id == table)
+        .firstOrNull
+        ?.name;
+    if (name == null) return;
+    ref
+        .read(recentlyViewedProvider.notifier)
+        .note(AppLink(LinkKind.table, '$table'), name, subtitle: 'Table');
+  }
 
   void _show(int table) {
     setState(() {
@@ -102,6 +128,7 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
       _opened = true;
     });
     ref.read(uiPrefProvider).set(_openKey, '$table');
+    _note(table);
   }
 
   @override
@@ -581,6 +608,13 @@ class _TableViewState extends ConsumerState<_TableView> {
     }
     _show(_config.copyWith(order: order));
   }
+
+  /// "Add a record" was chosen on Home: once, now the table is here.
+  void _addAsked(bool editable) => Future.microtask(() {
+    if (!mounted || ref.read(tableAddRequestProvider) != _id) return;
+    ref.read(tableAddRequestProvider.notifier).set(null);
+    if (editable) _addAndOpen();
+  });
 
   Future<void> _addAndOpen([Map<GridField, Object?> cells = const {}]) async {
     final rec = await _editing.add(cells);
@@ -1194,6 +1228,7 @@ class _TableViewState extends ConsumerState<_TableView> {
     final columns = _config.columns(data.fields);
     final editable = data.mayEdit;
     final calendar = _calendar(data);
+    if (ref.watch(tableAddRequestProvider) == _id) _addAsked(editable);
     void open(GridRow r) => showGridRecord(
       context,
       table: _id,

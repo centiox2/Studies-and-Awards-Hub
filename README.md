@@ -329,6 +329,8 @@ client policies. Supabase's corresponding advisor notices are expected for this
 architecture; worker claim and persistence RPCs are service-role-only. The manual
 request RPC validates the signed-in Admin token before queuing any work.
 
+The app opens on **Home** (`AppTab.start`, `lib/screens/home/`): what needs the person (tasks, reviews, returned work, mentions, leave, students, documents), their day, every page they have, and what they opened last on this device. Everyone always has it, so it is not one of the pages given to a role or account. The Overview, the page of figures, keeps its older name `AppTab.home`, which accounts and roles store online.
+
 Overview retains its client KPIs, daily chart/table and client-mix graph, plus revenue, applications, AI summary, one staff count and one card with the current user’s open personal and shared team to-do items. It omits separate History, Reports, Settings and staff-performance summaries.
 
 AI reports now default to `gemini-3.5-flash-lite`, verified with this project’s key. Temporary provider overload/network failures receive at most three attempts with bounded backoff within an 85-second generation budget. Authentication, model-access and quota failures fail promptly with safe, actionable messages. Raw provider bodies and credentials are never included in app errors.

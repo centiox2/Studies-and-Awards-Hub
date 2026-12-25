@@ -16,7 +16,7 @@ const _shortcuts = <(String, String)>[
     'Search and commands: clients, students, tasks, staff, weeks, payments, '
         'pages; type > for commands only',
   ),
-  ('Ctrl 1 – 7', 'Open the pages in the menu, top to bottom'),
+  ('Ctrl 1 – 8', 'Open the pages in the menu, top to bottom (1 is Home)'),
   ('/', 'Quick search · Tasks and reports: search tasks'),
   (
     'N',

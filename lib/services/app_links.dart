@@ -24,6 +24,9 @@ enum LinkKind {
   /// A staff member's record: sahub://staff/4
   staff,
 
+  /// A table: sahub://table/12
+  table,
+
   /// Straight to the new task box: sahub://new/task
   newTask,
 
@@ -84,12 +87,14 @@ class AppLink {
         return link.tab == null ? null : link;
       case 'task':
       case 'staff':
+      case 'table':
         final n = int.tryParse(id);
         if (n == null || n <= 0) return null;
-        return AppLink(
-          uri.host == 'task' ? LinkKind.task : LinkKind.staff,
-          '$n',
-        );
+        return AppLink(switch (uri.host) {
+          'task' => LinkKind.task,
+          'staff' => LinkKind.staff,
+          _ => LinkKind.table,
+        }, '$n');
       case 'student':
         return RegExp(r'^rec[A-Za-z0-9]{3,30}$').hasMatch(id)
             ? AppLink(LinkKind.student, id)
@@ -164,7 +169,7 @@ final appLinksProvider = Provider<void>((ref) {
 
 // ------------------------------------------------------- recently viewed ---
 
-/// Something opened lately: a task, student, client or staff record.
+/// Something opened lately: a task, student, client, staff record or table.
 class RecentItem {
   const RecentItem({
     required this.link,
@@ -297,10 +302,11 @@ Future<void> copyAppLink(AppLink link) =>
 
 /// Whether [link] opens [tab]'s content (for access checks).
 AppTab linkTab(AppLink link) => switch (link.kind) {
-  LinkKind.page => link.tab ?? AppTab.home,
+  LinkKind.page => link.tab ?? AppTab.start,
   LinkKind.task || LinkKind.newTask => AppTab.dailyReports,
   LinkKind.student => AppTab.students,
   LinkKind.client => AppTab.applications,
   LinkKind.staff => AppTab.staff,
+  LinkKind.table => AppTab.tables,
   LinkKind.newTodo => AppTab.todo,
 };

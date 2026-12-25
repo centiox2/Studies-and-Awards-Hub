@@ -155,6 +155,7 @@ class _QuickSearchDialogState extends ConsumerState<_QuickSearchDialog> {
             LinkKind.student => Icons.person_search_outlined,
             LinkKind.client => Icons.school_outlined,
             LinkKind.staff => Icons.person_outline,
+            LinkKind.table => Icons.table_chart_outlined,
             _ => Icons.link_rounded,
           },
           title: switch (link.kind) {
@@ -162,6 +163,7 @@ class _QuickSearchDialogState extends ConsumerState<_QuickSearchDialog> {
             LinkKind.student => 'Open this student',
             LinkKind.client => 'Open ${link.id}',
             LinkKind.staff => 'Open this staff record',
+            LinkKind.table => 'Open this table',
             LinkKind.page => 'Go to ${link.tab?.label ?? 'the page'}',
             LinkKind.newTask => 'New task',
             LinkKind.newTodo => 'New to-do',
@@ -215,6 +217,7 @@ class _QuickSearchDialogState extends ConsumerState<_QuickSearchDialog> {
               LinkKind.student => Icons.person_search_outlined,
               LinkKind.client => Icons.school_outlined,
               LinkKind.staff => Icons.person_outline,
+              LinkKind.table => Icons.table_chart_outlined,
               _ => Icons.history,
             },
             title: r.title,

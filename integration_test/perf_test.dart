@@ -49,7 +49,7 @@ void main() {
           overrides: [
             databaseProvider.overrideWithValue(db),
             adminSessionProvider.overrideWith(SignedInSession.new),
-            navTabProvider.overrideWith(() => InitialTab(AppTab.home)),
+            navTabProvider.overrideWith(() => InitialTab(AppTab.start)),
             accountsEnabledProvider.overrideWithValue(true),
             reportViewProvider.overrideWithValue(bigReportsStart()),
             dailyReportsProvider.overrideWithValue(

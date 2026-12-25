@@ -207,13 +207,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       _Entry(
         'cards',
         'Card layout',
-        'overview applications drag reorder move reset cards',
+        'home overview applications drag reorder move reset cards',
         _Section(
           title: 'Card layout',
           icon: Icons.dashboard_customize_outlined,
           description:
-              'Cards on Overview and Applications can be dragged into any '
-              'order (press and hold on a phone or tablet). This puts them '
+              'Cards on Home, Overview and Applications can be dragged into '
+              'any order (press and hold on a phone or tablet). This puts them '
               'back the way they started.',
           child: Align(
             alignment: Alignment.centerLeft,

@@ -9,6 +9,7 @@ import '../services/students_service.dart';
 import '../state/app_state.dart';
 import '../widgets/motion.dart';
 import 'daily_reports/notifications_sheet.dart' show showReportNotifications;
+import 'home/home_actions.dart' show homeActionsProvider;
 import 'open_link.dart';
 import 'quick_search/quick_search_dialog.dart' show showQuickSearch, viewedAgo;
 import 'settings/navigation_section.dart' show NavigationEditor;
@@ -35,6 +36,7 @@ List<BarAction> barActions(WidgetRef ref, AppTab? tab) {
   final role = ref.read(sessionProvider);
   final meta = ref.read(reportStartProvider)?.meta;
   return switch (tab) {
+    AppTab.start => ref.read(homeActionsProvider),
     AppTab.dailyReports => [
       BarAction(
         'new-task',

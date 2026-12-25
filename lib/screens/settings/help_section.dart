@@ -8,6 +8,10 @@ import '../../widgets/panels.dart';
 
 /// Short how-tos for each page, a few lines each.
 const pageHowTos = <AppTab, List<String>>{
+  AppTab.start: [
+    'The app opens here: what needs you, your day, and every page you have. Tick, approve or open things straight from the list.',
+    'Customise shows, hides and moves its parts, on this device.',
+  ],
   AppTab.home: [
     'The week at a glance: clients seen, who is seeing them, the latest updates and money in.',
     'Pick a week in the header and every card moves to it.',
