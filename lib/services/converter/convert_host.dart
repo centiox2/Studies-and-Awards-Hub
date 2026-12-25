@@ -9,7 +9,8 @@ abstract class ConvertHost {
   /// smaller so neither side is over [maxSide].
   Future<Pixels> decode(Uint8List bytes, {int? maxSide});
 
-  /// Keeps a PDF for [render]; the number to call it by.
+  /// Keeps a PDF for [render], instead of the one before it; the number to
+  /// call it by.
   Future<int> openPdf(Uint8List bytes);
 
   /// Page [page] (from 0) at [scale] pixels a point, on white.

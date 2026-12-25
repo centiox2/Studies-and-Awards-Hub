@@ -220,8 +220,17 @@ int crc32(Uint8List d) {
 Uint8List zipOf(List<(String name, Uint8List bytes)> files) {
   final out = BytesBuilder(copy: false);
   final list = BytesBuilder(copy: false);
+  final taken = <String>{};
   for (final (name, bytes) in files) {
-    final n = utf8.encode(name);
+    // Two of the same name: unpacking would keep only one.
+    var own = name;
+    final dot = name.lastIndexOf('.');
+    for (var i = 2; !taken.add(own.toLowerCase()); i++) {
+      own = dot > 0
+          ? '${name.substring(0, dot)} ($i)${name.substring(dot)}'
+          : '$name ($i)';
+    }
+    final n = utf8.encode(own);
     final crc = crc32(bytes);
     final at = out.length;
     final h = ByteData(30)

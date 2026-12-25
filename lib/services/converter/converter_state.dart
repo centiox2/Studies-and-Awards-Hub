@@ -12,6 +12,7 @@ import 'convert_runner.dart';
 import 'converter_jobs.dart';
 import 'converter_problem.dart';
 import 'jpeg.dart';
+import 'pdf_pages.dart';
 import 'pdf_reader.dart';
 import 'pictures.dart';
 import 'word/word_job.dart';
@@ -265,6 +266,7 @@ class ConverterState {
     this.progress,
     this.doing = '',
     this.results = const [],
+    this.gone = 0,
     this.presets = const [],
   });
 
@@ -289,6 +291,9 @@ class ConverterState {
 
   /// This session's, newest first. Gone when the app closes.
   final List<ConverterResult> results;
+
+  /// How many of the oldest were taken away to save memory.
+  final int gone;
   final List<ConverterPreset> presets;
 
   bool get busy => progress != null;
@@ -319,6 +324,7 @@ class ConverterState {
     double? Function()? progress,
     String? doing,
     List<ConverterResult>? results,
+    int? gone,
     List<ConverterPreset>? presets,
   }) => ConverterState(
     items: items ?? this.items,
@@ -332,6 +338,7 @@ class ConverterState {
     progress: progress == null ? this.progress : progress(),
     doing: doing ?? this.doing,
     results: results ?? this.results,
+    gone: gone ?? this.gone,
     presets: presets ?? this.presets,
   );
 }
@@ -346,8 +353,17 @@ class ConverterTools {
   ) => startConvert(job, AppConvertHost(), onProgress: onProgress);
 
   /// A page of a PDF for the screen.
-  Future<Pixels> drawPage(Uint8List pdf, int page, double dpi) =>
-      drawPdfPage(pdf, page, dpi);
+  Future<Pixels> drawPage(Uint8List pdf, int page, double dpi) async {
+    // The system copies what it's given several times over: of a big file
+    // only the page itself.
+    if (pdf.length < 4000000 || kIsWeb) return drawPdfPage(pdf, page, dpi);
+    final one = await compute(_onePage, (pdf, page));
+    if (one != null) return drawPdfPage(one, 0, dpi);
+    if (pdf.length > 80000000) {
+      throw const ConverterProblem('This page is too big to show here.');
+    }
+    return drawPdfPage(pdf, page, dpi);
+  }
 
   /// A look inside a file before it's added.
   Future<ConverterItem> look(int id, String name, Uint8List bytes) =>
@@ -357,6 +373,16 @@ class ConverterTools {
 final converterToolsProvider = Provider<ConverterTools>(
   (_) => const ConverterTools(),
 );
+
+/// Page [$2] of a PDF by itself, or null when that's no smaller.
+Uint8List? _onePage((Uint8List, int) of) {
+  try {
+    final one = buildPdf([PdfPageSource(PdfReader(of.$1), of.$2)]);
+    return one.length < of.$1.length ~/ 2 ? one : null;
+  } catch (_) {
+    return null;
+  }
+}
 
 /// Reads what a file is, off the screen's thread; throws a
 /// [ConverterProblem] when nothing can be done with it.
@@ -430,6 +456,9 @@ class ConverterNotifier extends Notifier<ConverterState> {
   int _next = 1;
   ConvertRun? _run;
   Future<void> _adding = Future.value();
+
+  /// Goes up as the files are cleared: those still being read stay out.
+  int _cleared = 0;
   late String _key;
 
   @override
@@ -499,9 +528,10 @@ class ConverterNotifier extends Notifier<ConverterState> {
       reading: state.reading + files.length,
       problems: const [],
     );
-    final user = _key;
+    final user = _key, turn = _cleared;
     return _adding = _adding.then((_) async {
       for (final f in files) {
+        if (!ref.mounted || _key != user || _cleared != turn) return;
         ConverterItem? item;
         String? problem;
         try {
@@ -545,8 +575,8 @@ class ConverterNotifier extends Notifier<ConverterState> {
         } catch (_) {
           problem = 'it couldn’t be read.';
         }
-        // Someone else signed in meanwhile.
-        if (!ref.mounted || _key != user) return;
+        // Someone else signed in meanwhile, or the files were cleared.
+        if (!ref.mounted || _key != user || _cleared != turn) return;
         final made = item;
         state = state.copyWith(
           reading: math.max(0, state.reading - 1),
@@ -607,7 +637,9 @@ class ConverterNotifier extends Notifier<ConverterState> {
   /// Takes the files away; the results stay.
   void startAgain() {
     if (state.busy) return;
+    _cleared++;
     state = state.copyWith(
+      reading: 0,
       items: const [],
       slots: const [],
       crops: const {},
@@ -791,15 +823,22 @@ class ConverterNotifier extends Notifier<ConverterState> {
           paper: o.paper,
           margin: o.margin ? 28.35 : 0,
           fullQuality: o.fullQuality,
+          room: _most,
         );
       case ConverterTool.shrink:
-        return ShrinkJob(files, o.limit, flatten: o.flatten);
+        return ShrinkJob(
+          files,
+          o.limit,
+          flatten: o.flatten,
+          drawsForms: !_phone,
+        );
       case ConverterTool.toPictures:
         return PdfToPicturesJob(
           files,
           png: o.png,
           dpi: o.dpi,
-          room: _phone ? 120 * 1000 * 1000 : 500 * 1000 * 1000,
+          drawsForms: !_phone,
+          room: _most,
         );
       case ConverterTool.picture:
         return PictureJob(
@@ -812,9 +851,13 @@ class ConverterNotifier extends Notifier<ConverterState> {
           turns: {for (final (n, i) in items.indexed) n: ?s.turns[i.id]},
           limit: o.underLimit ? o.limit : null,
           dpi: o.size == SizeWay.exact ? 300 : null,
+          room: _most,
         );
     }
   }
+
+  /// How many bytes one go may make.
+  static int get _most => _phone ? 120 * 1000 * 1000 : 400 * 1000 * 1000;
 
   static bool get _phone =>
       !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
@@ -856,11 +899,15 @@ class ConverterNotifier extends Notifier<ConverterState> {
       ];
       // The oldest go when memory would run out.
       var size = results.fold(0, (n, r) => n + r.size);
+      final all = results.length;
       while (results.length > 1 && (size > _room || results.length > 40)) {
         size -= results.last.size;
         results = results.sublist(0, results.length - 1);
       }
-      state = state.copyWith(results: results);
+      state = state.copyWith(
+        results: results,
+        gone: state.gone + all - results.length,
+      );
       return true;
     } on ConvertCancelled {
       return false;

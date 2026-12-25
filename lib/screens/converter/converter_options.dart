@@ -585,23 +585,40 @@ class _NumberFieldState extends State<_NumberField> {
   }
 
   @override
-  Widget build(BuildContext context) => TextField(
-    controller: _text,
-    keyboardType: TextInputType.number,
-    inputFormatters: [
-      FilteringTextInputFormatter.digitsOnly,
-      LengthLimitingTextInputFormatter(5),
-    ],
-    decoration: InputDecoration(
-      isDense: true,
-      errorText: _wrong ? '${widget.from} to ${widget.to}' : null,
+  Widget build(BuildContext context) => _Checked(
+    wrong: () => _wrong,
+    child: TextField(
+      controller: _text,
+      keyboardType: TextInputType.number,
+      inputFormatters: [
+        FilteringTextInputFormatter.digitsOnly,
+        LengthLimitingTextInputFormatter(5),
+      ],
+      decoration: InputDecoration(
+        isDense: true,
+        errorText: _wrong ? '${widget.from} to ${widget.to}' : null,
+      ),
+      onChanged: (v) {
+        final n = int.tryParse(v);
+        final ok = n != null && n >= widget.from && n <= widget.to;
+        setState(() => _wrong = !ok);
+        if (ok) widget.onChanged(n);
+      },
     ),
-    onChanged: (v) {
-      final n = int.tryParse(v);
-      final ok = n != null && n >= widget.from && n <= widget.to;
-      setState(() => _wrong = !ok);
-      if (ok) widget.onChanged(n);
-    },
+  );
+}
+
+/// A field the page's [Form] asks before anything is made, so a refused
+/// number doesn't quietly run with the one before it.
+class _Checked extends StatelessWidget {
+  const _Checked({required this.wrong, required this.child});
+  final bool Function() wrong;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => FormField<void>(
+    validator: (_) => wrong() ? '' : null,
+    builder: (_) => child,
   );
 }
 
@@ -658,38 +675,49 @@ class _LimitFieldState extends State<_LimitField> {
   Widget build(BuildContext context) => Row(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      SizedBox(
-        width: 150,
-        child: TextField(
-          controller: _text,
-          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          inputFormatters: [
-            FilteringTextInputFormatter.allow(RegExp('[0-9.,]')),
-            LengthLimitingTextInputFormatter(6),
-          ],
-          decoration: InputDecoration(
-            isDense: true,
-            errorText: _wrong ? '10 KB to 100 MB' : null,
+      Flexible(
+        flex: 3,
+        child: _Checked(
+          wrong: () => _wrong,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 150),
+            child: TextField(
+              controller: _text,
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              inputFormatters: [
+                FilteringTextInputFormatter.allow(RegExp('[0-9.,]')),
+                LengthLimitingTextInputFormatter(6),
+              ],
+              decoration: InputDecoration(
+                isDense: true,
+                errorText: _wrong ? '10 KB to 100 MB' : null,
+              ),
+              onChanged: (_) => _changed(),
+            ),
           ),
-          onChanged: (_) => _changed(),
         ),
       ),
       const SizedBox(width: 8),
-      SizedBox(
-        width: 100,
-        child: AppSelect<bool>(
-          key: const ValueKey('converter-limit-unit'),
-          value: _mb,
-          isExpanded: true,
-          decoration: const InputDecoration(isDense: true),
-          items: const [
-            DropdownMenuItem(value: true, child: Text('MB')),
-            DropdownMenuItem(value: false, child: Text('KB')),
-          ],
-          onChanged: (v) {
-            _mb = v ?? _mb;
-            _changed();
-          },
+      Flexible(
+        flex: 2,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 100),
+          child: AppSelect<bool>(
+            key: const ValueKey('converter-limit-unit'),
+            value: _mb,
+            isExpanded: true,
+            decoration: const InputDecoration(isDense: true),
+            items: const [
+              DropdownMenuItem(value: true, child: Text('MB')),
+              DropdownMenuItem(value: false, child: Text('KB')),
+            ],
+            onChanged: (v) {
+              _mb = v ?? _mb;
+              _changed();
+            },
+          ),
         ),
       ),
     ],
@@ -848,7 +876,7 @@ class _CropCell extends ConsumerWidget {
                           height: h * scale,
                           child: RotatedBox(
                             quarterTurns: turn ~/ 90,
-                            child: _picture(item, 900),
+                            child: ItemPicture(item, side: 900),
                           ),
                         ),
                       ],
@@ -920,18 +948,6 @@ class _CropCell extends ConsumerWidget {
       ),
     );
   }
-
-  static Widget _picture(ConverterItem item, int side) => Image(
-    image: ResizeImage(
-      MemoryImage(item.bytes),
-      width: side,
-      height: side,
-      policy: ResizeImagePolicy.fit,
-    ),
-    fit: BoxFit.fill,
-    gaplessPlayback: true,
-    filterQuality: FilterQuality.medium,
-  );
 }
 
 /// A drag that wins at once, over any scrolling around it.

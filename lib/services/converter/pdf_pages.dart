@@ -161,7 +161,17 @@ Uint8List buildPdf(List<PageSource> pages, {String? title}) {
     if (layers != null) {
       final all = pdf.resolve(layers['OCGs']);
       if (all is List) layersAll.addAll(copier.value(all)! as List);
-      final off = pdf.resolve(pdf.dictOf(layers['D'])?['OFF']);
+      final how = pdf.dictOf(layers['D']);
+      var off = pdf.resolve(how?['OFF']);
+      // "All off, but these."
+      if (all is List &&
+          pdf.resolve(how?['BaseState']) == const PdfName('OFF')) {
+        final on = pdf.resolve(how?['ON']);
+        off = [
+          for (final l in all)
+            if (on is! List || !on.contains(l)) l,
+        ];
+      }
       if (off is List) layersOff.addAll(copier.value(off)! as List);
     }
     _formFields(pdf, copier, pages, out, fields, fieldNames, formLooks);
@@ -297,6 +307,10 @@ void _formFields(
   if (roots.isEmpty) return;
   for (final k in const ['DR', 'DA', 'Q']) {
     if (form[k] != null) looks[k] ??= copier.value(form[k]);
+  }
+  // Whoever filled it in left drawing the answers to the reader.
+  if (pdf.resolve(form['NeedAppearances']) == true) {
+    looks['NeedAppearances'] = true;
   }
   final mine = <String>{};
   for (final n in roots) {

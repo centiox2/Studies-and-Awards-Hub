@@ -36,3 +36,7 @@ Future<int?> saveAllToFolder(List<ConvertedFile> files) async => null;
 Future<bool> openConverted(ConvertedFile file) async => false;
 
 Future<bool> shareConverted(List<ConvertedFile> files) async => false;
+
+Future<void> forgetPicked(Iterable<String> paths) async {}
+
+bool get picksCopies => false;

@@ -59,6 +59,30 @@ class Pixels {
     return Pixels(nw, nh, Uint8List.sublistView(to));
   }
 
+  /// [resized], keeping what's see-through see-through.
+  Pixels resizedClear(int w, int h) {
+    // Colours weighed by how solid they are, so nothing hidden bleeds in.
+    final solid = Uint8List(rgba.length), shade = Uint8List(rgba.length);
+    for (var i = 0; i < rgba.length; i += 4) {
+      final a = rgba[i + 3];
+      for (var k = 0; k < 3; k++) {
+        solid[i + k] = (rgba[i + k] * a + 127) ~/ 255;
+        shade[i + k] = a;
+      }
+    }
+    final colour = Pixels(width, height, solid).resized(w, h).rgba;
+    final clear = Pixels(width, height, shade).resized(w, h).rgba;
+    final out = Uint8List(w * h * 4);
+    for (var i = 0; i < out.length; i += 4) {
+      final a = out[i + 3] = clear[i];
+      if (a == 0) continue;
+      for (var k = 0; k < 3; k++) {
+        out[i + k] = math.min(255, (colour[i + k] * 255 + a ~/ 2) ~/ a);
+      }
+    }
+    return Pixels(w, h, out);
+  }
+
   /// Made [w] x [h], each new pixel the average of those under it (or a
   /// smooth blend when it's bigger), from the part [left],[top] with size
   /// [fromW] x [fromH]. Outside the picture is white.
@@ -271,9 +295,17 @@ class JpegFacts {
   }
 
   /// [d] without what the camera wrote about it (place, time, thumbnail,
-  /// make): the picture itself isn't touched. Colour information stays.
-  static Uint8List stripped(Uint8List d) {
+  /// make): the picture itself isn't touched. Colour information stays; so does
+  /// which way up it was [held] (its [orientation]), when that's given.
+  static Uint8List stripped(Uint8List d, {int held = 1}) {
     final out = BytesBuilder(copy: false)..add(const [0xff, 0xd8]);
+    if (held > 1) {
+      out.add([
+        0xff, 0xe1, 0, 34, 0x45, 0x78, 0x69, 0x66, 0, 0, // Exif
+        0x4d, 0x4d, 0, 42, 0, 0, 0, 8, 0, 1, //
+        1, 0x12, 0, 3, 0, 0, 0, 1, 0, held, 0, 0, 0, 0, 0, 0,
+      ]);
+    }
     var rest = 2;
     for (final (m, from, to) in _parts(d)) {
       final keep =

@@ -131,6 +131,7 @@ class BuildPdfJob extends ConvertJob {
     this.paper = PagePaper.a4,
     this.margin = 0,
     this.fullQuality = false,
+    this.room = 400 * 1000 * 1000,
   });
 
   final List<SourceFile> files;
@@ -145,12 +146,15 @@ class BuildPdfJob extends ConvertJob {
   /// Pictures exactly as they are, instead of made right for paper.
   final bool fullQuality;
 
+  /// How many bytes of new files may be held at once.
+  final int room;
+
   @override
   Future<List<ConvertedFile>> run(ConvertHost host) async {
     final pdfs = <int, PdfReader>{};
     final out = <ConvertedFile>[];
     final all = parts.fold(0, (n, p) => n + p.$2.length);
-    var done = 0;
+    var done = 0, held = 0;
     for (final (name, pages) in parts) {
       final sources = <PageSource>[];
       final used = <int>{};
@@ -167,10 +171,18 @@ class BuildPdfJob extends ConvertJob {
       }
       host.progress(.92, 'Writing the PDF');
       final notes = [for (final i in used) ?pdfs[i]?.notes];
+      final bytes = buildPdf(sources, title: name);
+      held += bytes.length;
+      if (held > room && parts.length > 1) {
+        throw const ConverterProblem(
+          'These parts together are more than fits in memory at once. Take '
+          'some pages out and do it in two goes, or make bigger parts.',
+        );
+      }
       out.add(
         ConvertedFile(
           '$name.pdf',
-          buildPdf(sources, title: name),
+          bytes,
           before: parts.length > 1
               ? 0
               : used.fold(0, (n, i) => n + files[i].bytes.length),
@@ -178,6 +190,7 @@ class BuildPdfJob extends ConvertJob {
           warnings: [
             if (notes.any((n) => n.adobeOnly)) adobeOnlyWarning,
             if (notes.any((n) => n.signed)) signedWarning,
+            if (notes.any((n) => n.lost > 0)) lostPagesWarning,
           ],
         ),
       );
@@ -252,15 +265,28 @@ const signedWarning =
     'It was digitally signed. The signature doesn’t count in the new file: '
     'send the original where a signed one is asked for.';
 
+const lostPagesWarning =
+    'Some of its pages are damaged and couldn’t be read, so they’re missing '
+    'here. Compare it with the original, or download that again.';
+
 /// Files made to fit under a size limit.
 class ShrinkJob extends ConvertJob {
-  const ShrinkJob(this.files, this.limit, {this.flatten = true});
+  const ShrinkJob(
+    this.files,
+    this.limit, {
+    this.flatten = true,
+    this.drawsForms = true,
+  });
 
   final List<SourceFile> files;
   final int limit;
 
   /// Pages of a PDF may become pictures when nothing else is enough.
   final bool flatten;
+
+  /// Whether this device draws filled-in boxes and notes with a page
+  /// (Android's own reader leaves them out).
+  final bool drawsForms;
 
   @override
   Future<List<ConvertedFile>> run(ConvertHost host) async {
@@ -281,9 +307,10 @@ class ShrinkJob extends ConvertJob {
   }
 
   Future<ConvertedFile> _pdf(ConvertHost host, SourceFile f) async {
-    final r = await shrinkPdf(host, f.bytes, limit, flatten: flatten);
-    final pdf = PdfReader(r.bytes);
     final notes = PdfReader(f.bytes).notes;
+    final kept = flatten && !drawsForms && notes.drawnOver;
+    final r = await shrinkPdf(host, f.bytes, limit, flatten: flatten && !kept);
+    final pdf = PdfReader(r.bytes);
     final changed = r.way != ShrinkWay.none;
     return ConvertedFile(
       changed ? '${f.baseName} (small).pdf' : f.name,
@@ -303,12 +330,19 @@ class ShrinkJob extends ConvertJob {
         },
       ],
       warnings: [
-        if (!r.fits) _tooBig(r.bytes.length, pdf: true),
+        if (!r.fits && kept)
+          'It couldn’t be made smaller than ${sizeInWords(r.bytes.length)}, '
+              'which is over ${sizeInWords(limit)}. This device can’t draw its '
+              'filled-in boxes and notes, so its pages weren’t made into '
+              'pictures: do this one on a computer.'
+        else if (!r.fits)
+          _tooBig(r.bytes.length, pdf: true),
         if (r.way == ShrinkWay.flattened)
           'Its text is a picture now: it can’t be searched, selected or '
               'filled in. Check that small print can still be read.',
         if (changed && notes.adobeOnly) adobeOnlyWarning,
         if (changed && notes.signed) signedWarning,
+        if (changed && notes.lost > 0) lostPagesWarning,
       ],
     );
   }
@@ -321,8 +355,8 @@ class ShrinkJob extends ConvertJob {
   Future<ConvertedFile> _photo(ConvertHost host, SourceFile f) async {
     host.progress(.1, 'Reading the picture');
     final facts = f.kind == FileKind.jpeg ? JpegFacts.read(f.bytes) : null;
-    if (facts != null && facts.orientation == 1) {
-      final plain = JpegFacts.stripped(f.bytes);
+    if (facts != null) {
+      final plain = JpegFacts.stripped(f.bytes, held: facts.orientation);
       if (plain.length <= limit) {
         return ConvertedFile(
           f.name,
@@ -337,7 +371,16 @@ class ShrinkJob extends ConvertJob {
         );
       }
     }
-    final px = await host.decode(f.bytes, maxSide: 4000);
+    if (f.bytes.length <= limit) {
+      return ConvertedFile(
+        f.name,
+        f.bytes,
+        before: f.bytes.length,
+        notes: ['Already under ${sizeInWords(limit)}: nothing was changed.'],
+      );
+    }
+    const most = 4000;
+    final px = await host.decode(f.bytes, maxSide: most);
     px.onWhite();
     final r = shrinkPicture(
       px,
@@ -352,7 +395,7 @@ class ShrinkJob extends ConvertJob {
       width: now.width,
       height: now.height,
       notes: [
-        now.width == px.width
+        now.width == px.width && math.max(px.width, px.height) < most
             ? 'Same number of pixels, packed tighter.'
             : 'Now ${now.width} × ${now.height} pixels.',
         'Place and camera details were taken out.',
@@ -369,6 +412,7 @@ class PdfToPicturesJob extends ConvertJob {
     this.png = false,
     this.dpi = 200,
     this.only,
+    this.drawsForms = true,
     this.room = 400 * 1000 * 1000,
   });
 
@@ -378,6 +422,9 @@ class PdfToPicturesJob extends ConvertJob {
 
   /// The pages to do (from 0), or all; for a single file.
   final List<int>? only;
+
+  /// As in [ShrinkJob].
+  final bool drawsForms;
 
   /// How many bytes of pictures may be held at once.
   final int room;
@@ -390,9 +437,16 @@ class PdfToPicturesJob extends ConvertJob {
     var made = 0;
     for (var i = 0; i < files.length; i++) {
       final pages = pdfs[i].pages;
-      final id = await host.openPdf(files[i].bytes);
+      final drawer = PageDrawer(host, files[i].bytes, pdfs[i]);
       final digits = '${pages.length}'.length;
-      final warnings = [if (pdfs[i].notes.adobeOnly) adobeOnlyWarning];
+      final notes = pdfs[i].notes;
+      final warnings = [
+        if (notes.adobeOnly) adobeOnlyWarning,
+        if (notes.lost > 0) lostPagesWarning,
+        if (notes.drawnOver && !drawsForms)
+          'Filled-in boxes, stamps and notes may be missing: this device '
+              'doesn’t draw them. Check the pictures, or do it on a computer.',
+      ];
       for (final n in only ?? List.generate(pages.length, (k) => k)) {
         host.progress(out.length / all, 'Page ${out.length + 1} of $all');
         final p = pages[n];
@@ -400,7 +454,7 @@ class PdfToPicturesJob extends ConvertJob {
           dpi / 72,
           math.sqrt(20e6 / (p.width * p.height)),
         );
-        final px = await host.render(id, n, scale);
+        final px = await drawer.draw(n, scale);
         final bytes = png
             ? encodePng(px, dpi: (scale * 72).round())
             : encodeJpeg(
@@ -427,7 +481,7 @@ class PdfToPicturesJob extends ConvertJob {
             bytes,
             width: px.width,
             height: px.height,
-            warnings: out.isEmpty ? warnings : const [],
+            warnings: n == (only?.first ?? 0) ? warnings : const [],
           ),
         );
       }
@@ -470,6 +524,7 @@ class PictureJob extends ConvertJob {
     this.turns = const {},
     this.limit,
     this.dpi,
+    this.room = 400 * 1000 * 1000,
   });
 
   final List<SourceFile> files;
@@ -493,9 +548,13 @@ class PictureJob extends ConvertJob {
   final int? limit;
   final int? dpi;
 
+  /// How many bytes of new files may be held at once.
+  final int room;
+
   @override
   Future<List<ConvertedFile>> run(ConvertHost host) async {
     final out = <ConvertedFile>[];
+    var held = 0;
     for (var i = 0; i < files.length; i++) {
       final f = files[i];
       host.progress(i / files.length, f.name);
@@ -535,12 +594,10 @@ class PictureJob extends ConvertJob {
         }
       } else if (longSide != null &&
           longSide! < math.max(px.width, px.height)) {
-        if (clear) px.onWhite();
         final s = longSide! / math.max(px.width, px.height);
-        px = px.resized(
-          math.max(1, (px.width * s).round()),
-          math.max(1, (px.height * s).round()),
-        );
+        final w = math.max(1, (px.width * s).round());
+        final h = math.max(1, (px.height * s).round());
+        px = clear ? px.resizedClear(w, h) : px.resized(w, h);
       } else if (reduced) {
         notes.add('A very large picture: its longer side is $most pixels now.');
       }
@@ -582,6 +639,13 @@ class PictureJob extends ConvertJob {
             );
           }
         }
+      }
+      held += bytes.length;
+      if (held > room && files.length > 1) {
+        throw ConverterProblem(
+          'These pictures together are more than fits in memory at once. Do '
+          'fewer at a time${png ? ', or choose JPG' : ''}.',
+        );
       }
       notes.add('Place and camera details were taken out.');
       final ext = png ? 'png' : 'jpg';

@@ -66,6 +66,7 @@ import 'widgets/sync_status.dart';
 import 'widgets/numeric_field.dart';
 import 'widgets/app_page_header.dart';
 import 'widgets/clarity.dart';
+import 'services/converter/converter_state.dart' show converterProvider;
 import 'services/export_actions.dart';
 import 'services/change_history.dart';
 import 'services/favourites_service.dart';
@@ -77,9 +78,15 @@ final _rootNavigator = GlobalKey<NavigatorState>();
 
 /// Signed out (or someone else signed in): whatever was open over the
 /// last person's screens goes with them, not left over the sign-in page.
-void _closeOpenRoutes() {
+void _closeOpenRoutes(WidgetRef ref) {
   WidgetsBinding.instance.addPostFrameCallback((_) {
     _rootNavigator.currentState?.popUntil((r) => r.isFirst);
+    // Nobody may look at the converter again: reading it lets the last
+    // person's files go now. Their pictures too.
+    if (ref.context.mounted && ref.exists(converterProvider)) {
+      ref.read(converterProvider);
+    }
+    PaintingBinding.instance.imageCache.clear();
   });
 }
 
@@ -96,10 +103,10 @@ class ClientTrackerApp extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     ref.listen(sessionProvider, (before, after) {
-      if (before != null && after == null) _closeOpenRoutes();
+      if (before != null && after == null) _closeOpenRoutes(ref);
     });
     ref.listen(currentUserProvider.select((u) => u?.id), (before, after) {
-      if (before != null && after != before) _closeOpenRoutes();
+      if (before != null && after != before) _closeOpenRoutes(ref);
     });
     final themeMode = ref.watch(themeModeProvider);
     final scale = ref.watch(textScaleProvider);

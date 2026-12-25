@@ -202,7 +202,7 @@ Reading and writing the device database.
 | [converter_screen.dart](../lib/screens/converter/converter_screen.dart) | File converter: PDFs and pictures changed on the device itself, so nobody takes a client's passport to a converter site. | ConverterScreen, converterToolIcon() |
 | [converter_send.dart](../lib/screens/converter/converter_send.dart) | Where this person may put what was made: only what works for them is offered (the online database checks again). | converterTargetsProvider, showConverterSend() |
 | [page_grid.dart](../lib/screens/converter/page_grid.dart) | Every page of the new PDF, in order: drag to move (hold first on a phone), tap to select, turn or take out. A sliver, so long files only draw what's in view. | PageGrid |
-| [page_thumbs.dart](../lib/screens/converter/page_thumbs.dart) | Small pictures of PDF pages, drawn one at a time as they come into view and kept while their file is on the page. | PageThumbs, ThumbView |
+| [page_thumbs.dart](../lib/screens/converter/page_thumbs.dart) | Small pictures of PDF pages, drawn one at a time as they come into view and kept while their file is on the page. | PageThumbs, ThumbView, ItemPicture |
 
 ### `lib/screens/daily_reports/`
 
@@ -591,8 +591,8 @@ The connection to Supabase and the sync engine.
 | [convert_runner_io.dart](../lib/services/converter/convert_runner_io.dart) | The person pressed Cancel. | ConvertCancelled, ConvertRun, startConvert() |
 | [convert_runner_web.dart](../lib/services/converter/convert_runner_web.dart) | The person pressed Cancel. | ConvertCancelled, ConvertRun, startConvert() |
 | [converter_files.dart](../lib/services/converter/converter_files.dart) | Saving, opening and sharing what the converter made. |  |
-| [converter_files_io.dart](../lib/services/converter/converter_files_io.dart) | Saves [file] where the person says; where, or null when they changed their mind. A file in [originals] (what it was made from) is never written over. | readFileAt(), saveConverted(), saveAllToFolder(), openConverted(), shareConverted(), clearSharedCopies() |
-| [converter_files_web.dart](../lib/services/converter/converter_files_web.dart) | Saves [file] where the person says; where, or null when they changed their mind. (A browser puts it with its downloads.) | readFileAt(), saveConverted(), saveAllToFolder(), openConverted(), shareConverted() |
+| [converter_files_io.dart](../lib/services/converter/converter_files_io.dart) | Saves [file] where the person says; where, or null when they changed their mind. A file in [originals] (what it was made from) is never written over. | readFileAt(), saveConverted(), withEnding(), forgetPicked(), saveAllToFolder(), openConverted(), shareConverted(), clearSharedCopies() |
+| [converter_files_web.dart](../lib/services/converter/converter_files_web.dart) | Saves [file] where the person says; where, or null when they changed their mind. (A browser puts it with its downloads.) | readFileAt(), saveConverted(), saveAllToFolder(), openConverted(), shareConverted(), forgetPicked() |
 | [converter_jobs.dart](../lib/services/converter/converter_jobs.dart) | A file to convert. | SourceFile, baseNameOf(), ConvertedFile, ConvertJob, PartHost, PagePaper, PageChoice, BuildPdfJob, ShrinkJob, PdfToPicturesJob, PictureCrop, PictureJob |
 | [converter_problem.dart](../lib/services/converter/converter_problem.dart) | Why a file couldn't be converted, in words for the person. | ConverterProblem, ConverterLimits, sizeInWords() |
 | [converter_state.dart](../lib/services/converter/converter_state.dart) | What the page shows. | ConverterTool, ConverterItem, PageSlot, SplitWay, SizeWay, ConverterOptions, ConverterPreset, ConverterResult, ConverterState, ConverterTools, converterToolsProvider, lookInside(), converterProvider, ConverterNotifier |
@@ -606,7 +606,7 @@ The connection to Supabase and the sync engine.
 | [pdf_objects.dart](../lib/services/converter/pdf_objects.dart) | The pieces a PDF is made of, as plain Dart values: null, bool, num, [PdfName], [PdfText], lists, maps (dictionaries, keys without the slash), [PdfRef] and [PdfStreamObject]. | PdfName, PdfText, PdfRef, PdfDictMap, PdfStreamObject, PdfLexer, PdfWord, PdfOut, PdfDocumentWriter |
 | [pdf_pages.dart](../lib/services/converter/pdf_pages.dart) | A page chosen for a new PDF: from a PDF, or a picture filling a page. | PageSource, PdfPageSource, JpegPageSource, buildPdf(), rewritePdf() |
 | [pdf_reader.dart](../lib/services/converter/pdf_reader.dart) | Reads a PDF: its objects, its pages, and unpacked data. A file whose table of contents is broken is read by looking through all of it. | PdfPageInfo, PdfReader, PdfNotes, PdfLockedProblem, pdfDebug() |
-| [pdf_shrink.dart](../lib/services/converter/pdf_shrink.dart) | How a file got under its limit. | ShrinkWay, ShrinkResult, shrinkPdf(), pageAsPicture(), shrinkPicture() |
+| [pdf_shrink.dart](../lib/services/converter/pdf_shrink.dart) | How a file got under its limit. | ShrinkWay, ShrinkResult, shrinkPdf(), PageDrawer, shrinkPicture() |
 | [pictures.dart](../lib/services/converter/pictures.dart) | What a file is, by looking inside it (its name can be wrong). | FileKind, kindOfFile(), encodePng(), crc32(), zipOf(), PhotoSize |
 | [source_bytes.dart](../lib/services/converter/source_bytes.dart) | Reads a chosen file where the conversion runs, so it isn't kept in memory before or after. |  |
 | [source_bytes_io.dart](../lib/services/converter/source_bytes_io.dart) |  | readSource() |

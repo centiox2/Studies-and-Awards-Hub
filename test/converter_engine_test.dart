@@ -8,6 +8,8 @@ import 'package:client_tracker/services/converter/convert_runner_io.dart'
     as io_runner;
 import 'package:client_tracker/services/converter/convert_runner_web.dart'
     as web_runner;
+import 'package:client_tracker/services/converter/converter_files_io.dart'
+    show withEnding;
 import 'package:client_tracker/services/converter/converter_jobs.dart';
 import 'package:client_tracker/services/converter/converter_problem.dart';
 import 'package:client_tracker/services/converter/deflate_io.dart' as packed;
@@ -205,6 +207,100 @@ void main() {
       expect(pdf.pages, hasLength(1));
       expect((pdf.pages.single.width, pdf.pages.single.height), (100, 200));
     });
+
+    /// A PDF whose page tree is [kids] of one page, saying it has [count].
+    Uint8List tree(int kids, int count, {PdfDictMap more = const {}}) {
+      final out = PdfDocumentWriter();
+      final pages = out.reserve();
+      final page = out.add({
+        'Type': const PdfName('Page'),
+        'Parent': pages,
+        'MediaBox': [0, 0, 200, 100],
+        ...more,
+      });
+      out.set(pages, {
+        'Type': const PdfName('Pages'),
+        'Kids': [for (var i = 0; i < kids; i++) page],
+        'Count': count,
+      });
+      return out.save(
+        out.add({'Type': const PdfName('Catalog'), 'Pages': pages}),
+      );
+    }
+
+    test('one page there twice is two pages', () {
+      final pdf = PdfReader(tree(2, 2));
+      expect(pdf.pages, hasLength(2));
+      expect(pdf.notes.lost, 0);
+    });
+
+    test('pages that can’t be found are told about', () async {
+      final f = source('Broken.pdf', tree(1, 3));
+      expect(PdfReader(f.bytes).notes.lost, 2);
+      final built = await BuildPdfJob(
+        [f],
+        const [
+          ('New', [PageChoice(0, page: 0)]),
+        ],
+      ).run(host);
+      expect(built.single.warnings, contains(lostPagesWarning));
+      final pictures = await PdfToPicturesJob([f], dpi: 72).run(host);
+      expect(pictures.single.warnings, contains(lostPagesWarning));
+    });
+
+    test('filled-in boxes a phone can’t draw: said, and never lost', () async {
+      final boxes = {
+        'Annots': [
+          {
+            'Subtype': const PdfName('Widget'),
+            'Rect': [0, 0, 50, 20],
+          },
+        ],
+      };
+      final f = source('Form.pdf', tree(1, 1, more: boxes));
+      expect(PdfReader(f.bytes).notes.drawnOver, isTrue);
+      final links = {
+        'Annots': [
+          {
+            'Subtype': const PdfName('Link'),
+            'Rect': [0, 0, 50, 20],
+          },
+        ],
+      };
+      expect(PdfReader(tree(1, 1, more: links)).notes.drawnOver, isFalse);
+      for (final (draws, said) in [(true, isEmpty), (false, isNotEmpty)]) {
+        final made = await PdfToPicturesJob(
+          [f],
+          dpi: 72,
+          drawsForms: draws,
+        ).run(host);
+        expect(made.single.warnings, said);
+      }
+      final small = (await ShrinkJob([f], 50, drawsForms: false).run(host))
+          .single;
+      expect(small.warnings.join(), contains('on a computer'));
+      expect(small.warnings.join(), isNot(contains('text is a picture now')));
+    });
+
+    test('rebuilt from nothing, what was saved last wins', () {
+      final first = latin1.decode(tree(1, 1));
+      final body = first.substring(0, first.lastIndexOf('xref'));
+      final number = RegExp(r'(\d+) 0 obj\s*<<[^>]*/MediaBox')
+          .firstMatch(first)!
+          .group(1);
+      final both =
+          '$body\n$number 0 obj\n<</Type/Page'
+          '/MediaBox[0 0 500 400]>>\nendobj\n';
+      final pdf = PdfReader(Uint8List.fromList(latin1.encode(both)));
+      expect(pdf.pages.single.width, 500);
+    });
+
+    test('small numbers keep what they say', () {
+      final out = pdfDebug({'M': 0.00048828, 'W': 123.456789, 'I': 5.0});
+      expect(out, contains('0.00048828'));
+      expect(out, contains('123.456789'));
+      expect(out, contains('/I 5'));
+    });
   });
 
   group('pages', () {
@@ -358,6 +454,25 @@ void main() {
       expect(wide.rgba[50 * 4], flat.rgba[0]);
     });
 
+    test('see-through stays see-through when resized', () {
+      final d = Uint8List(40 * 40 * 4);
+      for (var y = 0; y < 40; y++) {
+        for (var x = 0; x < 40; x++) {
+          final o = (y * 40 + x) * 4;
+          // Red, and a hidden green where nothing shows.
+          final solid = x < 20;
+          d[o + (solid ? 0 : 1)] = 255;
+          d[o + 3] = solid ? 255 : 0;
+        }
+      }
+      final s = Pixels(40, 40, d).resizedClear(10, 10).rgba;
+      expect(s.sublist(4, 8), [255, 0, 0, 255]);
+      expect(s[9 * 4 + 3], 0);
+      for (var i = 0; i < s.length; i += 4) {
+        if (s[i + 3] > 0) expect(s[i + 1], 0, reason: 'green came through');
+      }
+    });
+
     test('how it was held is read, and the place it was taken goes', () async {
       final plain = encodeJpeg(photo(80, 60), quality: 90);
       final held = withExif(plain, orientation: 6, place: 'GPS-SECRET');
@@ -417,6 +532,70 @@ void main() {
         expect(pdf.pages[2].height, greaterThan(pdf.pages[2].width));
         expect(latin1.decode(made.single.bytes), isNot(contains('Exif')));
       }
+    });
+
+    test('more than fits in memory is stopped, with what to do', () async {
+      final pdf = source('Long.pdf', await textPdf(2));
+      final shots = [
+        for (final n in ['a', 'b'])
+          source('$n.jpg', encodeJpeg(photo(300, 200))),
+      ];
+      for (final job in <ConvertJob>[
+        BuildPdfJob(
+          [pdf],
+          const [
+            ('One', [PageChoice(0, page: 0)]),
+            ('Two', [PageChoice(0, page: 1)]),
+          ],
+          room: 900,
+        ),
+        PictureJob(shots, png: true, room: 900),
+      ]) {
+        await expectLater(
+          job.run(host),
+          throwsA(
+            isA<ConverterProblem>().having(
+              (e) => '$e',
+              'words',
+              contains('fits in memory'),
+            ),
+          ),
+        );
+      }
+    });
+
+    test('a photo already small enough is left alone', () async {
+      final f = source('a.png', encodePng(photo(300, 200)));
+      final made = (await ShrinkJob([f], 5000000).run(host)).single;
+      expect(made.bytes, f.bytes);
+      expect(made.notes.single, contains('nothing was changed'));
+      // One from a phone: still the right way up, without the place.
+      final plain = encodeJpeg(photo(90, 60));
+      final held = source(
+        'b.jpg',
+        withExif(plain, orientation: 6, place: 'Home'),
+      );
+      final kept = (await ShrinkJob([held], 5000000).run(host)).single;
+      expect(latin1.decode(kept.bytes), isNot(contains('Home')));
+      expect(JpegFacts.read(kept.bytes)!.turn, 90);
+      final up = await host.decode(kept.bytes);
+      expect((up.width, up.height), (60, 90));
+      expect(JpegFacts.stripped(kept.bytes), JpegFacts.stripped(plain));
+    });
+
+    test('two files of one name in a ZIP are both kept', () {
+      final one = Uint8List.fromList([1]);
+      final zip = latin1.decode(
+        zipOf([('Scan.jpg', one), ('scan.jpg', one), ('Scan.jpg', one)]),
+      );
+      expect(zip, contains('scan (2).jpg'));
+      expect(zip, contains('Scan (3).jpg'));
+    });
+
+    test('a saved file always gets its ending', () {
+      expect(withEnding(r'C:\x\Offer Mr. Ellis', 'pdf'), endsWith('Ellis.pdf'));
+      expect(withEnding(r'C:\x\Offer.PDF', 'pdf'), endsWith('Offer.PDF'));
+      expect(withEnding(r'C:\x\Offer 1.2', 'jpg'), endsWith('1.2.jpg'));
     });
 
     test('splitting gives a file for each part', () async {

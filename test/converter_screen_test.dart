@@ -380,6 +380,87 @@ void main() {
       expect(c.read(converterProvider).presets.single.name, 'Embassy');
     });
 
+    testWidgets('a number that can’t be used stops it, and says so', (
+      tester,
+    ) async {
+      final c = await show(tester);
+      await add(tester, c, [('Letter.pdf', letter)]);
+      await tester.tap(key('converter-tool-shrink'));
+      await tester.pump();
+      final field = find.descendant(
+        of: key('converter-limit'),
+        matching: find.byType(TextField),
+      );
+      await tester.enterText(field, '0');
+      await tester.tap(key('converter-run'));
+      await tester.pump();
+      expect(tools.job, isNull);
+      expect(find.textContaining('can’t be used'), findsOneWidget);
+      await tester.enterText(field, '2');
+      await tester.tap(key('converter-run'));
+      await tester.pump();
+      expect(tools.job, isNotNull);
+      tools.finish(const []);
+      await settle(tester);
+    });
+
+    testWidgets('files still being read when cleared stay out', (tester) async {
+      final c = await show(tester);
+      final wait = Completer<Uint8List>();
+      final n = c.read(converterProvider.notifier);
+      final adding = n.add([
+        for (final name in ['Slow.pdf', 'Next.pdf'])
+          (
+            name: name,
+            path: null,
+            size: letter.length,
+            read: () => wait.future,
+          ),
+      ]);
+      await tester.pump();
+      expect(c.read(converterProvider).reading, 2);
+      n.startAgain();
+      wait.complete(letter);
+      await tester.runAsync(() => adding);
+      await tester.pump();
+      expect(c.read(converterProvider).items, isEmpty);
+      expect(c.read(converterProvider).reading, 0);
+      // And the next ones are read as ever.
+      await add(tester, c, [('Letter.pdf', letter)]);
+      expect(c.read(converterProvider).items, hasLength(1));
+      expect(c.read(converterProvider).reading, 0);
+    });
+
+    testWidgets('older results that go to save memory are told about', (
+      tester,
+    ) async {
+      final c = await show(tester);
+      await add(tester, c, [('Letter.pdf', letter)]);
+      for (var i = 0; i < 4; i++) {
+        await tester.tap(key('converter-run'));
+        await tester.pump();
+        tools.finish([ConvertedFile('Big $i.pdf', Uint8List(90000000))]);
+        await settle(tester);
+      }
+      final s = c.read(converterProvider);
+      expect(s.gone, greaterThan(0));
+      expect(s.results.length + s.gone, 4);
+      expect(key('converter-results-gone'), findsOneWidget);
+    });
+
+    testWidgets('a small phone: everything fits', (tester) async {
+      final c = await show(tester, size: const Size(320, 640), text: 1.3);
+      await add(tester, c, [('Letter.pdf', letter), ('Photo.jpg', portrait)]);
+      for (final t in ['shrink', 'picture', 'pages']) {
+        final tool = key('converter-tool-$t');
+        if (tool.evaluate().isEmpty) continue;
+        await seen(tester, tool);
+        await tester.tap(tool);
+        await settle(tester);
+        expect(tester.takeException(), isNull, reason: t);
+      }
+    });
+
     testWidgets('passport photo: dragged into place', (tester) async {
       final c = await show(tester);
       await add(tester, c, [('Photo.jpg', portrait)]);

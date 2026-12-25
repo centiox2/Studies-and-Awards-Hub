@@ -118,7 +118,7 @@ Future<ShrinkResult> shrinkPdf(
   }
   if (!flatten) return ShrinkResult(best, bestWay, fits: false);
 
-  final id = await host.openPdf(data);
+  final drawer = PageDrawer(host, data, pdf);
   final pages = pdf.pages;
   var round = 0;
   final (bytes, fits) = await _firstThatFits(_pageSteps.length, limit, (
@@ -132,9 +132,7 @@ Future<ShrinkResult> shrinkPdf(
         'Turning pages into pictures',
       );
       final p = pages[i];
-      out.add(
-        await pageAsPicture(host, id, i, p.width, p.height, dpi, quality),
-      );
+      out.add(await _pageAsPicture(drawer, i, p.width, p.height, dpi, quality));
     }
     round++;
     return buildPdf(out);
@@ -146,10 +144,39 @@ Future<ShrinkResult> shrinkPdf(
   return ShrinkResult(best, bestWay, fits: fits);
 }
 
-/// Page [index] of [pdf] drawn as a JPEG page of the same size.
-Future<JpegPageSource> pageAsPicture(
-  ConvertHost host,
-  int pdf,
+/// Has pages of a PDF drawn. Of a big one, only the page itself is handed
+/// over: the system copies what it's given several times over.
+class PageDrawer {
+  PageDrawer(this.host, this.data, this.pdf);
+
+  final ConvertHost host;
+  final Uint8List data;
+  final PdfReader pdf;
+  int? _whole;
+  late bool _apart = data.length > 3000000 && pdf.pages.length > 1;
+
+  Future<Pixels> draw(int page, double scale) async {
+    if (_apart) {
+      Uint8List? one;
+      try {
+        one = buildPdf([PdfPageSource(pdf, page)]);
+      } catch (_) {
+        // The whole file, then.
+      }
+      if (one != null && one.length < data.length ~/ 2) {
+        _whole = null; // Only the last one opened is kept.
+        return host.render(await host.openPdf(one), 0, scale);
+      }
+      // Its pages share everything.
+      _apart = false;
+    }
+    return host.render(_whole ??= await host.openPdf(data), page, scale);
+  }
+}
+
+/// Page [index] drawn as a JPEG page of the same size.
+Future<JpegPageSource> _pageAsPicture(
+  PageDrawer drawer,
   int index,
   double width,
   double height,
@@ -158,7 +185,7 @@ Future<JpegPageSource> pageAsPicture(
 ) async {
   // A poster-sized page mustn't fill the memory.
   final scale = math.min(dpi / 72, math.sqrt(12e6 / (width * height)));
-  final px = await host.render(pdf, index, scale);
+  final px = await drawer.draw(index, scale);
   final gray = px.gray;
   return JpegPageSource(
     jpeg: encodeJpeg(px, quality: quality, gray: gray),
@@ -265,6 +292,9 @@ Future<PdfStreamObject?> _smaller(
     if (facts == null || (facts.channels != 1 && facts.channels != 3)) {
       return null;
     }
+    // Ink (Separation) and palettes aren't what they look like by themselves.
+    final space = pdf.resolve(p.stream.dict['ColorSpace']);
+    if (_channelsOf(pdf, space) != facts.channels) return null;
     final decode = pdf.resolve(p.stream.dict['Decode']);
     if (decode is List && !_plainDecode(decode)) return null;
     try {

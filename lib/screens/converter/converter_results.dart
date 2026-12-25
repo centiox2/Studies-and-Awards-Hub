@@ -14,8 +14,11 @@ import 'converter_send.dart';
 /// What was made this session, newest first. It's only kept here: nothing
 /// is on the device until it's saved.
 class ConverterResults extends StatelessWidget {
-  const ConverterResults({super.key, required this.results});
+  const ConverterResults({super.key, required this.results, this.gone = 0});
   final List<ConverterResult> results;
+
+  /// How many older ones went to save memory.
+  final int gone;
 
   @override
   Widget build(BuildContext context) {
@@ -32,13 +35,24 @@ class ConverterResults extends StatelessWidget {
               style: theme.textTheme.titleSmall,
               children: [
                 TextSpan(
-                  text: '  Kept until you close the app',
+                  text: '  Save what you need: closing the app clears them',
                   style: theme.textTheme.bodySmall,
                 ),
               ],
             ),
           ),
         ),
+        if (gone > 0)
+          Padding(
+            key: const ValueKey('converter-results-gone'),
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Text(
+              gone == 1
+                  ? 'The oldest result was taken away to save memory.'
+                  : 'The $gone oldest results were taken away to save memory.',
+              style: theme.textTheme.bodySmall?.copyWith(color: c.warningFg),
+            ),
+          ),
         if (results.isEmpty)
           ClarityCard(
             key: const ValueKey('converter-no-results'),

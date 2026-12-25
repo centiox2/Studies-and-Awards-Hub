@@ -192,6 +192,8 @@ class PdfReader {
     final old = trailer;
     trailer = {};
     final groups = <int>[];
+    // The newest list of what's in the file has the say.
+    var newest = -1;
     var i = 0;
     while (true) {
       i = _find(data, 'obj', i);
@@ -235,20 +237,31 @@ class PdfReader {
         groups.add(number);
       } else if (type == const PdfName('XRef')) {
         if (d['Encrypt'] != null) trailer['Encrypt'] = d['Encrypt'];
-        trailer['Root'] ??= d['Root'];
+        if (place.offset > newest && d['Root'] != null) {
+          newest = place.offset;
+          trailer['Root'] = d['Root'];
+        }
       }
     }
+    // What was saved last is last in the file, packed in a group or not.
+    final at = {
+      for (final MapEntry(key: n, value: p) in _places.entries) n: p.offset,
+    };
+    final packed = <int, ({int offset, int group, int index})>{};
     for (final g in groups) {
       try {
+        final from = at[g]!;
         final inside = _group(g);
         for (var k = 0; k < inside.length; k++) {
-          _places.putIfAbsent(
-            inside[k].$1,
-            () => (offset: 0, group: g, index: k),
-          );
+          final n = inside[k].$1;
+          if ((at[n] ?? -1) > from) continue;
+          at[n] = from;
+          packed[n] = (offset: 0, group: g, index: k);
         }
       } catch (_) {}
     }
+    _places.addAll(packed);
+    _loaded.clear();
     var t = 0;
     while ((t = _find(data, 'trailer', t)) >= 0) {
       t += 7;
@@ -409,7 +422,6 @@ class PdfReader {
     final stack = <(Object?, PdfDictMap)>[(catalog['Pages'], const {})];
     while (stack.isNotEmpty) {
       final (node, above) = stack.removeLast();
-      if (node is PdfRef && !seen.add(node.number)) continue;
       final d = resolve(node);
       if (d is! Map) continue;
       final dict = d as PdfDictMap;
@@ -420,6 +432,9 @@ class PdfReader {
       };
       final kids = resolve(dict['Kids']);
       if (kids is List && dict['Type'] != const PdfName('Page')) {
+        // One page may be there twice; a part of the tree that holds itself
+        // would never end.
+        if (node is PdfRef && !seen.add(node.number)) continue;
         for (final k in kids.reversed) {
           stack.add((k, passed));
         }
@@ -520,6 +535,11 @@ class PdfReader {
     final all = filters(s);
     for (var i = 0; i < all.length; i++) {
       final (name, params) = all[i];
+      // A way of packing (TIFF's, not a byte a colour) that's left as it is.
+      if (resolve(params['Predictor']) == 2 &&
+          (resolve(params['BitsPerComponent']) ?? 8) != 8) {
+        return (bytes, [for (final (n, _) in all.skip(i)) n]);
+      }
       switch (name) {
         case 'FlateDecode':
           bytes = _predict(inflate(bytes), params);
@@ -664,7 +684,7 @@ class PdfReader {
     if (kind < 2) return d;
     final colors = value('Colors', 1).clamp(1, 32);
     final depth = value('BitsPerComponent', 8);
-    final columns = value('Columns', 1);
+    final columns = value('Columns', 1).clamp(1, 1 << 24);
     final step = math.max(1, colors * depth ~/ 8);
     final row = (colors * depth * columns + 7) ~/ 8;
     if (row <= 0) return d;
@@ -727,7 +747,23 @@ class PdfReader {
           (resolve(catalog['NeedsRendering']) == true || fields.isEmpty),
       signed: flags is int && flags & 1 != 0,
       form: fields.isNotEmpty,
+      lost: switch (resolve((_pagesNode()! as Map)['Count'])) {
+        final int n when n > pages.length => n - pages.length,
+        _ => 0,
+      },
+      drawnOver: pages.any(_drawnOver),
     );
+  }
+
+  bool _drawnOver(PdfPageInfo page) {
+    final all = resolve(page.dict['Annots']);
+    return all is List &&
+        all.any((a) {
+          final kind = dictOf(a)?['Subtype'];
+          return kind != null &&
+              kind != const PdfName('Link') &&
+              kind != const PdfName('Popup');
+        });
   }
 }
 
@@ -737,6 +773,8 @@ class PdfNotes {
     this.adobeOnly = false,
     this.signed = false,
     this.form = false,
+    this.lost = 0,
+    this.drawnOver = false,
   });
 
   /// A form only Adobe Reader shows ("Please wait..." anywhere else).
@@ -747,6 +785,12 @@ class PdfNotes {
 
   /// Has fields to fill in.
   final bool form;
+
+  /// Pages it says it has that can't be found.
+  final int lost;
+
+  /// Filled-in boxes, stamps or notes lie over its pages.
+  final bool drawnOver;
 }
 
 /// The PDF needs a password, or its maker locked it against changes.

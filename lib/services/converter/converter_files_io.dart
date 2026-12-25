@@ -46,14 +46,19 @@ Future<String?> saveConverted(
     allowedExtensions: [if (ending.isNotEmpty) ending],
   );
   if (target == null) return null;
-  if (ending.isNotEmpty && p.extension(target).isEmpty) {
-    target = '$target.$ending';
-  }
+  final asked = target;
+  target = withEnding(target, ending);
   final chosen = p.canonicalize(target);
   if (originals.any((o) => p.canonicalize(o) == chosen)) {
     throw const ConverterProblem(
       'That’s the original file, which is never written over. Choose '
       'another name.',
+    );
+  }
+  // Windows asked about the name as it was typed, not about this one.
+  if (target != asked && File(target).existsSync()) {
+    throw ConverterProblem(
+      'There’s already a “${p.basename(target)}” there. Choose another name.',
     );
   }
   try {
@@ -66,6 +71,28 @@ Future<String?> saveConverted(
   }
   return target;
 }
+
+/// [path] ending in .[ending], whatever other dots are in it ("Mr. Khan").
+String withEnding(String path, String ending) =>
+    ending.isEmpty || path.toLowerCase().endsWith('.${ending.toLowerCase()}')
+    ? path
+    : '$path.$ending';
+
+/// Android's file chooser hands over copies: gone once they've been read.
+/// (Files on a computer are read where they are, and left alone.)
+Future<void> forgetPicked(Iterable<String> paths) async {
+  if (!Platform.isAndroid) return;
+  for (final path in paths) {
+    try {
+      await File(path).delete();
+    } on FileSystemException {
+      // Gone already.
+    }
+  }
+}
+
+/// Whether what's chosen are copies (see [forgetPicked]).
+bool get picksCopies => Platform.isAndroid;
 
 /// Saves [files] in a folder; how many, or null when none was chosen. A
 /// name that's taken gets a number: nothing there is written over.

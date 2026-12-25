@@ -130,100 +130,108 @@ class _PageGridState extends ConsumerState<PageGrid> {
       onPressed: can ? onPressed : null,
       icon: Icon(icon, size: 19),
     );
+    final label = Text.rich(
+      TextSpan(
+        text: n > 0
+            ? '$n selected'
+            : s.slots.length == 1
+            ? '1 page'
+            : '${s.slots.length} pages',
+        style: theme.textTheme.titleSmall,
+        children: [
+          if (n == 0)
+            TextSpan(
+              text: hold
+                  ? '  Hold a page to move it. Tap to select.'
+                  : '  Drag a page to move it. Click to select.',
+              style: theme.textTheme.bodySmall,
+            ),
+        ],
+      ),
+      maxLines: 2,
+    );
+    final buttons = [
+      if (n > 0) ...[
+        icon(
+          'earlier',
+          'Move earlier',
+          Icons.arrow_back,
+          () => _notifier.nudgePages(_chosen, -1),
+        ),
+        icon(
+          'later',
+          'Move later',
+          Icons.arrow_forward,
+          () => _notifier.nudgePages(_chosen, 1),
+        ),
+        icon(
+          'turn',
+          'Turn right',
+          Icons.rotate_right,
+          () => _notifier.turnPages(_chosen, 90),
+        ),
+        icon(
+          'remove',
+          'Take out',
+          Icons.delete_outline,
+          () => _notifier.removePages({..._chosen}),
+        ),
+        if (!touch)
+          TextButton(
+            key: const ValueKey('converter-pages-only'),
+            onPressed: can
+                ? () => _notifier.removePages({
+                    for (final x in s.slots)
+                      if (!_chosen.contains(x.id)) x.id,
+                  })
+                : null,
+            child: const Text('Keep only these'),
+          )
+        else
+          icon(
+            'only',
+            'Keep only these',
+            Icons.filter_none,
+            () => _notifier.removePages({
+              for (final x in s.slots)
+                if (!_chosen.contains(x.id)) x.id,
+            }),
+          ),
+        icon('none', 'Select none', Icons.close, () => setState(_chosen.clear)),
+      ] else ...[
+        icon(
+          'turn-all',
+          'Turn every page right',
+          Icons.rotate_right,
+          () => _notifier.turnPages({for (final x in s.slots) x.id}, 90),
+        ),
+        TextButton(
+          key: const ValueKey('converter-pages-reset'),
+          onPressed: can ? _notifier.resetPages : null,
+          child: const Text('Start over'),
+        ),
+      ],
+    ];
     return Padding(
       padding: const EdgeInsets.only(bottom: 6),
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: 48),
-        child: Row(
-          children: [
-            Expanded(
-              child: Text.rich(
-                TextSpan(
-                  text: n > 0
-                      ? '$n selected'
-                      : s.slots.length == 1
-                      ? '1 page'
-                      : '${s.slots.length} pages',
-                  style: theme.textTheme.titleSmall,
+        child: LayoutBuilder(
+          // The buttons go under the words when there's no room beside them.
+          builder: (context, box) => box.maxWidth < (n > 0 ? 440 : 320)
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    if (n == 0)
-                      TextSpan(
-                        text: hold
-                            ? '  Hold a page to move it. Tap to select.'
-                            : '  Drag a page to move it. Click to select.',
-                        style: theme.textTheme.bodySmall,
-                      ),
+                    label,
+                    Wrap(children: buttons),
+                  ],
+                )
+              : Row(
+                  children: [
+                    Expanded(child: label),
+                    ...buttons,
                   ],
                 ),
-                maxLines: 2,
-              ),
-            ),
-            if (n > 0) ...[
-              icon(
-                'earlier',
-                'Move earlier',
-                Icons.arrow_back,
-                () => _notifier.nudgePages(_chosen, -1),
-              ),
-              icon(
-                'later',
-                'Move later',
-                Icons.arrow_forward,
-                () => _notifier.nudgePages(_chosen, 1),
-              ),
-              icon(
-                'turn',
-                'Turn right',
-                Icons.rotate_right,
-                () => _notifier.turnPages(_chosen, 90),
-              ),
-              icon(
-                'remove',
-                'Take out',
-                Icons.delete_outline,
-                () => _notifier.removePages({..._chosen}),
-              ),
-              if (!touch)
-                TextButton(
-                  key: const ValueKey('converter-pages-only'),
-                  onPressed: can
-                      ? () => _notifier.removePages({
-                          for (final x in s.slots)
-                            if (!_chosen.contains(x.id)) x.id,
-                        })
-                      : null,
-                  child: const Text('Keep only these'),
-                )
-              else
-                icon(
-                  'only',
-                  'Keep only these',
-                  Icons.filter_none,
-                  () => _notifier.removePages({
-                    for (final x in s.slots)
-                      if (!_chosen.contains(x.id)) x.id,
-                  }),
-                ),
-              icon(
-                'none',
-                'Select none',
-                Icons.close,
-                () => setState(_chosen.clear),
-              ),
-            ] else ...[
-              icon(
-                'turn-all',
-                'Turn every page right',
-                Icons.rotate_right,
-                () => _notifier.turnPages({for (final x in s.slots) x.id}, 90),
-              ),
-              TextButton(
-                key: const ValueKey('converter-pages-reset'),
-                onPressed: can ? _notifier.resetPages : null,
-                child: const Text('Start over'),
-              ),
-            ],
-          ],
         ),
       ),
     );

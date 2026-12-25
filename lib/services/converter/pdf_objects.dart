@@ -394,7 +394,8 @@ class PdfOut {
     if (n is int) return '$n';
     if (!n.isFinite) return '0';
     if (n == n.roundToDouble() && n.abs() < 1e15) return '${n.toInt()}';
-    var s = n.toStringAsFixed(4);
+    // Small ones matter: a font's letters are drawn 1/2048 their size.
+    var s = n.toStringAsFixed(n.abs() < 1 ? 10 : 6);
     s = s.replaceFirst(RegExp(r'0+$'), '');
     if (s.endsWith('.')) s = s.substring(0, s.length - 1);
     return s == '-0' ? '0' : s;

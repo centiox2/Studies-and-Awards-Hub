@@ -9,6 +9,9 @@ import '../../services/converter/converter_state.dart';
 import '../../services/converter/jpeg.dart';
 import '../../services/converter/pictures.dart';
 
+/// Who asked for a page: whether they still want it, and where it goes.
+typedef _Asked = (bool Function() wanted, Completer<ui.Image?> to);
+
 /// Small pictures of PDF pages, drawn one at a time as they come into view
 /// and kept while their file is on the page.
 class PageThumbs {
@@ -18,8 +21,7 @@ class PageThumbs {
 
   /// Newest use last; the oldest go when there are many.
   final _kept = <(int, int), ui.Image>{};
-  final _waiting =
-      <(int, int), (Uint8List, double, List<Completer<ui.Image?>>)>{};
+  final _waiting = <(int, int), (Uint8List, double, List<_Asked>)>{};
   bool _drawing = false;
   bool _closed = false;
 
@@ -36,32 +38,41 @@ class PageThumbs {
     return image;
   }
 
-  /// The picture of [page] of [item]; null when it can't be drawn.
-  Future<ui.Image?> get(ConverterItem item, int page) {
+  /// The picture of [page] of [item]; null when it can't be drawn, or is no
+  /// longer [wanted] when its turn comes. What was asked for last is first.
+  Future<ui.Image?> get(
+    ConverterItem item,
+    int page, {
+    bool Function()? wanted,
+  }) {
     final done = now(item.id, page);
     if (done != null) return Future.value(done);
     final (w, h) = item.pages[page];
     final c = Completer<ui.Image?>();
-    _waiting
-        .putIfAbsent((
-          item.id,
-          page,
-        ), () => (item.bytes, side / (w > h ? w : h) * 72, []))
-        .$3
-        .add(c);
+    final key = (item.id, page);
+    final before = _waiting.remove(key)?.$3 ?? const [];
+    _waiting[key] = (
+      item.bytes,
+      side / (w > h ? w : h) * 72,
+      [...before, (wanted ?? () => true, c)],
+    );
     unawaited(_work());
     return c.future;
   }
-
-  /// Scrolled away before its turn: not drawn.
-  void forget(int item, int page) => _waiting.remove((item, page));
 
   Future<void> _work() async {
     if (_drawing) return;
     _drawing = true;
     while (_waiting.isNotEmpty && !_closed) {
-      final key = _waiting.keys.first;
+      final key = _waiting.keys.last;
       final (pdf, dpi, asked) = _waiting.remove(key)!;
+      // Scrolled away before its turn: not drawn.
+      if (!asked.any((a) => a.$1())) {
+        for (final (_, c) in asked) {
+          c.complete(null);
+        }
+        continue;
+      }
       ui.Image? image;
       try {
         final px = await _draw(pdf, key.$2, dpi);
@@ -87,7 +98,7 @@ class PageThumbs {
           _kept.remove(_kept.keys.first)!.dispose();
         }
       }
-      for (final c in asked) {
+      for (final (_, c) in asked) {
         c.complete(image);
       }
     }
@@ -175,10 +186,10 @@ class _ThumbViewState extends State<ThumbView> {
       _image = now.clone();
       return;
     }
-    widget.thumbs.get(widget.item, page).then((image) {
-      if (!mounted || widget.item.id != item || (widget.page ?? 0) != page) {
-        return;
-      }
+    bool here() =>
+        mounted && widget.item.id == item && (widget.page ?? 0) == page;
+    widget.thumbs.get(widget.item, page, wanted: here).then((image) {
+      if (!here()) return;
       setState(() {
         _image = image?.clone();
         _failed = image == null;
@@ -216,21 +227,7 @@ class _ThumbViewState extends State<ThumbView> {
             )
           : const SizedBox.expand();
     } else {
-      picture = Image(
-        image: ResizeImage(
-          MemoryImage(widget.item.bytes),
-          width: widget.thumbs.side.toInt(),
-          height: widget.thumbs.side.toInt(),
-          policy: ResizeImagePolicy.fit,
-        ),
-        fit: BoxFit.fill,
-        gaplessPlayback: true,
-        errorBuilder: (_, _, _) => Icon(
-          Icons.image_outlined,
-          size: 18,
-          color: Clarity.light.textMuted,
-        ),
-      );
+      picture = ItemPicture(widget.item, side: widget.thumbs.side.toInt());
     }
     return Center(
       child: AspectRatio(
@@ -245,4 +242,52 @@ class _ThumbViewState extends State<ThumbView> {
       ),
     );
   }
+}
+
+/// A picture that was added, no bigger than [side] pixels. Let go with the
+/// widget: the cache of pictures would keep the whole file as well.
+class ItemPicture extends StatefulWidget {
+  const ItemPicture(this.item, {super.key, required this.side});
+  final ConverterItem item;
+  final int side;
+
+  @override
+  State<ItemPicture> createState() => _ItemPictureState();
+}
+
+class _ItemPictureState extends State<ItemPicture> {
+  late ImageProvider _image = _make();
+
+  ImageProvider _make() => ResizeImage(
+    MemoryImage(widget.item.bytes),
+    width: widget.side,
+    height: widget.side,
+    policy: ResizeImagePolicy.fit,
+  );
+
+  @override
+  void didUpdateWidget(ItemPicture old) {
+    super.didUpdateWidget(old);
+    if (!identical(old.item.bytes, widget.item.bytes) ||
+        old.side != widget.side) {
+      _image.evict().ignore();
+      _image = _make();
+    }
+  }
+
+  @override
+  void dispose() {
+    _image.evict().ignore();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Image(
+    image: _image,
+    fit: BoxFit.fill,
+    gaplessPlayback: true,
+    filterQuality: FilterQuality.medium,
+    errorBuilder: (_, _, _) =>
+        Icon(Icons.image_outlined, size: 18, color: Clarity.light.textMuted),
+  );
 }

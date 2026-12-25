@@ -53,6 +53,13 @@ class _ConverterScreenState extends ConsumerState<ConverterScreen> {
   );
   bool _dragging = false;
 
+  /// The options' fields.
+  final _form = GlobalKey<FormState>();
+
+  /// The results move between the side and the list as the page's width
+  /// changes: what's being saved or shown goes with them.
+  final _results = GlobalKey();
+
   @override
   void dispose() {
     _scroll.dispose();
@@ -89,12 +96,17 @@ class _ConverterScreenState extends ConsumerState<ConverterScreen> {
       );
       return;
     }
-    if (picked == null || !mounted) return;
+    if (picked == null) return;
+    final copies = [
+      if (picksCopies)
+        for (final f in picked.files) ?f.path,
+    ];
+    if (!mounted) return forgetPicked(copies);
     await ref.read(converterProvider.notifier).add([
       for (final f in picked.files)
         (
           name: f.name,
-          path: kIsWeb ? null : f.path,
+          path: kIsWeb || picksCopies ? null : f.path,
           size: f.size,
           read: () async =>
               f.bytes ??
@@ -103,6 +115,7 @@ class _ConverterScreenState extends ConsumerState<ConverterScreen> {
                   : await readFileAt(f.path!)),
         ),
     ], tool: tool);
+    await forgetPicked(copies);
   }
 
   Future<void> _dropped(DropDoneDetails details) async {
@@ -147,6 +160,10 @@ class _ConverterScreenState extends ConsumerState<ConverterScreen> {
   }
 
   Future<void> _run() async {
+    if (!(_form.currentState?.validate() ?? true)) {
+      _say('One of the numbers can’t be used. It says which ones can.');
+      return;
+    }
     final made = await ref.read(converterProvider.notifier).run();
     if (!mounted || !made) return;
     // One column: what was made is at the top.
@@ -171,38 +188,41 @@ class _ConverterScreenState extends ConsumerState<ConverterScreen> {
     final page = LayoutBuilder(
       builder: (context, box) {
         final wide = _wide = box.maxWidth >= 1000;
-        final body = Column(
-          children: [
-            Expanded(
-              child: Scrollbar(
-                controller: _scroll,
-                child: CustomScrollView(
-                  key: const ValueKey('converter-scroll'),
+        final body = Form(
+          key: _form,
+          child: Column(
+            children: [
+              Expanded(
+                child: Scrollbar(
                   controller: _scroll,
-                  slivers: [
-                    SliverPadding(
-                      padding: EdgeInsets.fromLTRB(
-                        pad.left,
-                        AppLayout.sidebar(context) ? 4 : pad.top,
-                        wide ? Dt.gap : pad.right,
-                        pad.bottom,
+                  child: CustomScrollView(
+                    key: const ValueKey('converter-scroll'),
+                    controller: _scroll,
+                    slivers: [
+                      SliverPadding(
+                        padding: EdgeInsets.fromLTRB(
+                          pad.left,
+                          AppLayout.sidebar(context) ? 4 : pad.top,
+                          wide ? Dt.gap : pad.right,
+                          pad.bottom,
+                        ),
+                        sliver: SliverMainAxisGroup(
+                          slivers: _sections(s, wide: wide),
+                        ),
                       ),
-                      sliver: SliverMainAxisGroup(
-                        slivers: _sections(s, wide: wide),
-                      ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
-            ),
-            if (s.tool != null && s.items.isNotEmpty)
-              _RunBar(
-                state: s,
-                left: pad.left,
-                right: wide ? Dt.gap : pad.right,
-                onRun: _run,
-              ),
-          ],
+              if (s.tool != null && s.items.isNotEmpty)
+                _RunBar(
+                  state: s,
+                  left: pad.left,
+                  right: wide ? Dt.gap : pad.right,
+                  onRun: _run,
+                ),
+            ],
+          ),
         );
         if (!wide) return body;
         return Row(
@@ -214,7 +234,13 @@ class _ConverterScreenState extends ConsumerState<ConverterScreen> {
               child: ListView(
                 key: const ValueKey('converter-side'),
                 padding: EdgeInsets.fromLTRB(0, 4, pad.right, pad.bottom),
-                children: [ConverterResults(results: s.results)],
+                children: [
+                  ConverterResults(
+                    key: _results,
+                    results: s.results,
+                    gone: s.gone,
+                  ),
+                ],
               ),
             ),
           ],
@@ -279,7 +305,7 @@ class _ConverterScreenState extends ConsumerState<ConverterScreen> {
     ];
     final results = [
       if (!wide && s.results.isNotEmpty)
-        box(ConverterResults(results: s.results)),
+        box(ConverterResults(key: _results, results: s.results, gone: s.gone)),
     ];
     if (s.items.isEmpty) {
       return [

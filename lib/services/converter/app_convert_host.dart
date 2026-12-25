@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:printing/printing.dart';
 
@@ -13,6 +14,7 @@ import 'pictures.dart';
 /// Reads a picture with the system's own reader (off the screen's thread),
 /// the way up it was taken and no bigger than [maxSide] on its longer side.
 Future<Pixels> decodePicture(Uint8List bytes, {int? maxSide}) async {
+  if (kIsWeb) return _decodeInBrowser(bytes, maxSide);
   final buffer = await ui.ImmutableBuffer.fromUint8List(bytes);
   ui.ImageDescriptor about;
   try {
@@ -77,6 +79,10 @@ Future<Pixels> decodePicture(Uint8List bytes, {int? maxSide}) async {
 /// [bytes] and the size it is the right way up. An iPhone photo this
 /// system's reader doesn't know comes back as a JPEG.
 Future<(Uint8List, int, int)> pictureFacts(Uint8List bytes) async {
+  if (kIsWeb) {
+    final (w, h) = await _sizeInBrowser(bytes);
+    return (bytes, w, h);
+  }
   final buffer = await ui.ImmutableBuffer.fromUint8List(bytes);
   ui.ImageDescriptor? about;
   try {
@@ -103,6 +109,57 @@ Future<(Uint8List, int, int)> pictureFacts(Uint8List bytes) async {
     about?.dispose();
     buffer.dispose();
   }
+}
+
+/// Browsers don't tell a picture's size before it's opened.
+Future<(int, int)> _sizeInBrowser(Uint8List bytes) async {
+  final image = await _openInBrowser(bytes);
+  final size = (image.width, image.height);
+  image.dispose();
+  return size;
+}
+
+Future<ui.Image> _openInBrowser(Uint8List bytes, {int? wide, int? tall}) async {
+  final ui.Image image;
+  try {
+    final codec = await ui.instantiateImageCodec(
+      bytes,
+      targetWidth: wide,
+      targetHeight: tall,
+    );
+    image = (await codec.getNextFrame()).image;
+    codec.dispose();
+  } catch (_) {
+    throw ConverterProblem(switch (kindOfFile(bytes, '')) {
+      FileKind.heic => iphonePhotoProblem,
+      FileKind.tiff =>
+        'TIFF pictures can’t be read here. Save it as JPG or PNG first.',
+      _ => 'this picture can’t be read: it may be damaged.',
+    });
+  }
+  if (image.width * image.height > ConverterLimits.pixels) {
+    final size = '${image.width} × ${image.height}';
+    image.dispose();
+    throw ConverterProblem('it’s $size pixels, too big to open here.');
+  }
+  return image;
+}
+
+Future<Pixels> _decodeInBrowser(Uint8List bytes, int? maxSide) async {
+  var image = await _openInBrowser(bytes);
+  final side = image.width > image.height ? image.width : image.height;
+  if (maxSide != null && side > maxSide) {
+    final wide = (image.width * maxSide / side).round().clamp(1, maxSide);
+    final tall = (image.height * maxSide / side).round().clamp(1, maxSide);
+    image.dispose();
+    image = await _openInBrowser(bytes, wide: wide, tall: tall);
+  }
+  final data = await image.toByteData(
+    format: ui.ImageByteFormat.rawStraightRgba,
+  );
+  final px = Pixels(image.width, image.height, data!.buffer.asUint8List());
+  image.dispose();
+  return px;
 }
 
 /// Page [page] of [pdf], [dpi] dots an inch, on white paper.
@@ -156,7 +213,8 @@ Future<(Pixels, double, double, double)> drawWords(
 
 /// The app's side of a conversion.
 class AppConvertHost implements ConvertHost {
-  final _pdfs = <Uint8List>[];
+  Uint8List? _pdf;
+  int _opened = 0;
 
   @override
   Future<Pixels> decode(Uint8List bytes, {int? maxSide}) =>
@@ -164,13 +222,18 @@ class AppConvertHost implements ConvertHost {
 
   @override
   Future<int> openPdf(Uint8List bytes) async {
-    _pdfs.add(bytes);
-    return _pdfs.length - 1;
+    _pdf = bytes;
+    return ++_opened;
   }
 
   @override
-  Future<Pixels> render(int pdf, int page, double scale) =>
-      drawPdfPage(_pdfs[pdf], page, scale * 72);
+  Future<Pixels> render(int pdf, int page, double scale) {
+    final bytes = _pdf;
+    if (bytes == null || pdf != _opened) {
+      throw StateError('Not the PDF opened last');
+    }
+    return drawPdfPage(bytes, page, scale * 72);
+  }
 
   @override
   Future<(Pixels, double, double, double)> words(

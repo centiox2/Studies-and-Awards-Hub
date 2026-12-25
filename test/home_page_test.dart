@@ -471,6 +471,7 @@ void main() {
       expect(container.read(availableAppTabsProvider), [
         AppTab.start,
         AppTab.todo,
+        AppTab.converter,
         AppTab.settings,
       ]);
       expect(key('home-day'), findsOneWidget);
