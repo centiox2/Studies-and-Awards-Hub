@@ -107,6 +107,7 @@ void main() {
     double text = 1,
     Brightness brightness = Brightness.light,
     List<Object> overrides = const [],
+    ({bool task, bool client}) targets = (task: false, client: false),
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = ratio;
@@ -119,10 +120,7 @@ void main() {
         overrides: [
           databaseProvider.overrideWithValue(db),
           converterToolsProvider.overrideWithValue(tools),
-          converterTargetsProvider.overrideWithValue((
-            task: false,
-            client: false,
-          )),
+          converterTargetsProvider.overrideWithValue(targets),
           ...overrides.cast(),
         ],
         child: MaterialApp(
@@ -399,11 +397,8 @@ void main() {
       final calls = <(String, Map<String, Object?>)>[];
       final c = await show(
         tester,
+        targets: (task: true, client: drive),
         overrides: [
-          converterTargetsProvider.overrideWithValue((
-            task: true,
-            client: drive,
-          )),
           reportStartProvider.overrideWith(_Start.new),
           availableAppTabsProvider.overrideWithValue(AppTab.values),
           dailyReportsProvider.overrideWithValue(
@@ -583,12 +578,7 @@ void main() {
           ratio: ratio,
           text: text,
           brightness: brightness,
-          overrides: [
-            converterTargetsProvider.overrideWithValue((
-              task: true,
-              client: true,
-            )),
-          ],
+          targets: (task: true, client: true),
         );
         final n = c.read(converterProvider.notifier);
         await shot('1-empty');

@@ -2,8 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../design/app_theme.dart';
-import '../../models/daily_report.dart';
-import '../../models/task_rights.dart';
 import '../../services/converter/converter_jobs.dart';
 import '../../services/daily_reports_service.dart';
 import '../../services/drive_service.dart';

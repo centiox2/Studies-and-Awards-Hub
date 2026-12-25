@@ -282,8 +282,10 @@ void main() {
             pages: {},
           ),
         );
-    expect(container.read(availableAppTabsProvider), [AppTab.settings]);
-    expect(container.read(mobileBarTabsProvider), [AppTab.settings]);
+    // The File converter works on the device itself: everyone has it.
+    const left = [AppTab.converter, AppTab.settings];
+    expect(container.read(availableAppTabsProvider), left);
+    expect(container.read(mobileBarTabsProvider), left);
 
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
@@ -303,7 +305,7 @@ void main() {
     await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
     await tester.pumpAndSettle();
     expect(find.byType(AlertDialog), findsNothing);
-    expect(find.byType(NavigationBar), findsNothing);
+    expect(find.byType(NavigationBar), findsOneWidget);
     await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
     await tester.sendKeyEvent(LogicalKeyboardKey.keyK);
     await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
