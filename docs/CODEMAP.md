@@ -1422,6 +1422,7 @@ suites: `test/cloud_sync_test.dart` (a fake online database in memory,
 | [visa_board_test.dart](../test/visa_board_test.dart) | Five open visa tasks: two countries, three people, one folder gone, one never checked, one ticked by hand, one with every document in. |
 | [visa_tasks_test.dart](../test/visa_tasks_test.dart) | What students_read sends: three clients. |
 | [week_weekend_test.dart](../test/week_weekend_test.dart) | At the weekend My week shows the next week: work due before it (overdue, or due this weekend) is on its Monday, not lost. |
+| [word_engine_test.dart](../test/word_engine_test.dart) | The converter's own Word engine: made-up documents laid out page by page, |
 
 ### `integration_test/`
 
@@ -1477,6 +1478,7 @@ suites: `test/cloud_sync_test.dart` (a fake online database in memory,
 | [windows-ocr-check.yml](../.github/workflows/windows-ocr-check.yml) | Windows photo reading check |
 | [windows-runner-check.yml](../.github/workflows/windows-runner-check.yml) | Windows window check |
 | [windows-update-check.yml](../.github/workflows/windows-update-check.yml) | Windows update check |
+| [word-look.yml](../.github/workflows/word-look.yml) | S&A Hub – Word look |
 
 ## Other docs (`docs/`)
 

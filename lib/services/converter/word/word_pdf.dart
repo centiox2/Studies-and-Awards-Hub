@@ -518,7 +518,7 @@ class WordPdf {
     'Height': px.height,
     'BitsPerComponent': 8,
     'ColorSpace': PdfName(space),
-    if (mask != null) 'SMask': mask,
+    'SMask': ?mask,
   };
 
   // ---- Fonts ----

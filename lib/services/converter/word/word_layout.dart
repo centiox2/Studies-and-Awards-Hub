@@ -874,9 +874,26 @@ class WordLayout {
   static List<_Placed> _visual(List<_Placed> toks, bool rtl) {
     if (toks.any((t) => t.tok.kind == TokKind.tab)) return toks;
     final runs = <(bool, List<_Placed>)>[];
-    for (final t in toks) {
+    bool? wordAt(int i, int step) {
+      for (var j = i; j >= 0 && j < toks.length; j += step) {
+        if (toks[j].tok.kind == TokKind.word) return toks[j].tok.rtl;
+      }
+      return null;
+    }
+
+    for (final (i, t) in toks.indexed) {
+      // A space goes with its neighbours, or with the line where they differ.
+      final before = wordAt(i, -1), after = wordAt(i, 1);
+      final way = before == after ? before ?? rtl : rtl;
       final word = t.tok.kind == TokKind.word;
-      final way = word ? t.tok.rtl : (runs.lastOrNull?.$1 ?? rtl);
+      if (word && runs.isNotEmpty && runs.last.$1 == t.tok.rtl) {
+        runs.last.$2.add(t);
+        continue;
+      }
+      if (word) {
+        runs.add((t.tok.rtl, [t]));
+        continue;
+      }
       if (runs.isEmpty || runs.last.$1 != way) {
         runs.add((way, []));
       }
