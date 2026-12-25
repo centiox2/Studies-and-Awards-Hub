@@ -276,10 +276,11 @@ class _Cloud {
   }
 }
 
-/// A 2 by 2 picture.
+/// A small picture: a sheet of paper on a table.
 final _picture = base64Decode(
-  'iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAEklEQVR4nGP4z8DwHwyB'
-  'NAMAR9MH+ZcUMKEAAAAASUVORK5CYII=',
+  'iVBORw0KGgoAAAANSUhEUgAAADAAAABACAIAAADTQmMRAAAAZUlEQVR42u3ZsQkAIRAEQKv7'
+  'IsTwY2OrNhJjLeLwhR/YAgbc5QJTK89VSUBAQJ+A5uhnAgQEtJPfGhtPBqTUVgYE5JZ5MiC3'
+  'zMqAgKxMh5TaLdMhILO3MiCldsv+1iGfwEBAcaAF3qtBeAYzPKMAAAAASUVORK5CYII=',
 );
 
 class _Camera extends CameraPhoto {
@@ -551,7 +552,10 @@ void main() {
       expect(key('grid-find-table-2'), findsOneWidget);
       // Which field it was in, the name itself aside.
       expect(
-        find.textContaining('+254 700 555 010', findRichText: true),
+        find.descendant(
+          of: key('grid-find-1-${_rec(0)}'),
+          matching: find.textContaining('+254 700 555 010'),
+        ),
         findsOneWidget,
       );
 
@@ -1054,6 +1058,10 @@ void main() {
       await tap(tester, 'grid-steps-next');
       await tap(tester, 'grid-steps-next');
       await shot('steps');
+      if (phone) {
+        await tester.drag(key('grid-cards'), const Offset(0, 4000));
+        await tester.pumpAndSettle();
+      }
       await tap(tester, 'grid-search-clear');
       await tap(tester, 'grid-mine');
       await shot('mine');

@@ -790,7 +790,7 @@ class _QuickSearchDialogState extends ConsumerState<_QuickSearchDialog> {
                     decoration: InputDecoration(
                       hintText: phone
                           ? 'Search everything'
-                          : 'Search clients, students, tables, tasks, staff, '
+                          : 'Search clients, students, tasks, to-dos, staff, '
                                 'payments… (> for commands)',
                       prefixIcon: const Icon(Icons.search, size: 18),
                       isDense: !phone,

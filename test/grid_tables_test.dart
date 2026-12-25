@@ -3584,6 +3584,19 @@ void main() {
   /// By its number: the records in it open themselves.
   Future<void> openDay(WidgetTester tester, int d) async {
     final at = find.byKey(ValueKey('grid-cal-${day(d)}'));
+    if (at.evaluate().isEmpty) {
+      // A small phone with large text: under all the buttons.
+      await tester.scrollUntilVisible(
+        at,
+        120,
+        scrollable: find
+            .descendant(
+              of: find.byKey(const ValueKey('grid-cards')),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
+    }
     await tester.ensureVisible(at);
     await tester.pumpAndSettle();
     await tester.tapAt(tester.getTopLeft(at) + const Offset(14, 14));

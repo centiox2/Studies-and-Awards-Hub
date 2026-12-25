@@ -22,7 +22,8 @@ Future<void> toggleGridMine(
   Object? wrong;
   try {
     // Asked again each time: a field, or a name in it, may be new.
-    await ref.refresh(about.future);
+    ref.invalidate(about);
+    await ref.read(about.future);
   } catch (e) {
     wrong = e;
   }
