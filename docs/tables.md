@@ -245,7 +245,8 @@ it manages it; admins see it; nobody else until access is given.
 - **Limits:** 5 a day and 50 in all for each person (30 a day for admins).
 - **Rename and delete:** only for a table that is only in the app, by those who manage
   it. Deleting hides it; an admin puts it back from All tables. A table in Airtable is
-  renamed and deleted there.
+  renamed there, and the new name comes here with the next reading. One deleted there
+  stays here until whoever manages it puts it away.
 
 A table made only in the app can't be moved into Airtable later.
 

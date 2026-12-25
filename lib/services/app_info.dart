@@ -7,7 +7,7 @@ import 'package:flutter/foundation.dart'
 /// pubspec.yaml (a test checks), so Settings, the "What's new" window and
 /// the installers all say the same.
 abstract final class AppInfo {
-  static const version = '3.32.0';
+  static const version = '3.33.0';
 
   /// Show "What's new" after an update (the real app only; tests leave it
   /// off so it never covers the screen under test).
@@ -39,6 +39,20 @@ abstract final class AppInfo {
 
   /// Newest first.
   static const releases = <Release>[
+    Release('3.33.0', 'December 2026', [
+      'The app now opens on Home: what needs you, your day and every page you have, in one place. Tick, approve or open things straight from it, and use Customise to choose its parts. The Overview is still there, as its own page.',
+      'New page, File converter: Word files to PDF, photos and scans to one PDF, merge and split PDFs, get a file under a portal’s size limit, and passport photo sizes. It all happens on your device; no file is sent to a website.',
+      'Notifications have a sound of their own, and you can choose which one. Tapping one opens what it is about, and problems with some not showing or not going away are fixed.',
+      'You can make a table yourself with New table: blank, from pasted, Excel or CSV rows, or with the fields of another table. Make it in Airtable too, or only in the app.',
+      'Search every table at once with Ctrl+Shift+F, go from match to match with Enter, and see only the records that are yours with My records.',
+      'Comment on a record and name someone with @, follow a record to hear when it changes, and see a dot on records others changed since you last looked.',
+      'Board view shows a table’s records as cards in columns; drag a card to change its choice.',
+      'Print a table or one record, or save it as a PDF.',
+      'Pick several number cells to see their total and average, rest the mouse on a cut-off cell to read all of it, copy a link to a record, and open a record in Airtable.',
+      'On Android, take a photo with the camera straight into a record.',
+      'Admins: Settings › People has Tables staff can use, to give many tables to staff at once.',
+      'Lighter on memory: a PDF you look at only takes memory for the pages on the screen, and fewer pictures are kept.',
+    ]),
     Release('3.32.0', 'December 2026', [
       'On Android, new versions now come inside the app. It downloads one by itself on Wi-Fi, then tap Install; Android asks you to confirm. This version needs installing by hand one last time. The app is about a quarter of its former download size and needs a 64-bit phone or tablet.',
       'Tables: Undo and Redo buttons under the sheet (Ctrl+Z, Ctrl+Y; on a phone, in the ⋯ menu). They cover new and deleted records too, and are kept when you open another table.',
