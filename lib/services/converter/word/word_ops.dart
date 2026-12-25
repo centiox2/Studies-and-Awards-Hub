@@ -1,3 +1,6 @@
+import 'dart:typed_data';
+
+import '../deflate.dart';
 import '../jpeg.dart';
 import 'word_fonts.dart';
 
@@ -118,8 +121,69 @@ class SignOp extends Op {
 /// Letters no font here has, or that join up in ways this can't: drawn by
 /// the device as a picture.
 class WordPicture {
-  const WordPicture(this.pixels, this.width, this.ascent, this.descent);
-  final Pixels pixels;
+  /// Packs [px], written in [ink]: a document can have thousands of these.
+  factory WordPicture(
+    Pixels px,
+    int ink, {
+    required double width,
+    required double ascent,
+    required double descent,
+  }) {
+    final n = px.width * px.height, d = px.rgba;
+    final alpha = Uint8List(n);
+    var plain = true;
+    for (var i = 0; i < n; i++) {
+      final a = alpha[i] = d[4 * i + 3];
+      for (var k = 0; plain && k < 3; k++) {
+        // Pale edges are less exact.
+        final off = d[4 * i + k] - (ink >> (16 - 8 * k) & 255);
+        if (off.abs() * a > 3 * 255) plain = false;
+      }
+    }
+    Uint8List? colors;
+    if (!plain) {
+      colors = Uint8List(3 * n);
+      for (var i = 0; i < n; i++) {
+        for (var k = 0; k < 3; k++) {
+          colors[3 * i + k] = d[4 * i + k];
+        }
+      }
+    }
+    return WordPicture._(
+      px.width,
+      px.height,
+      ink,
+      deflate(alpha),
+      colors == null ? null : deflate(colors),
+      width,
+      ascent,
+      descent,
+    );
+  }
+
+  const WordPicture._(
+    this.across,
+    this.down,
+    this.ink,
+    this.alpha,
+    this.colors,
+    this.width,
+    this.ascent,
+    this.descent,
+  );
+
+  /// In dots.
+  final int across;
+  final int down;
+
+  /// Their colour, when it has no [colors] of its own.
+  final int ink;
+
+  /// How solid each dot is, packed.
+  final Uint8List alpha;
+
+  /// Red, green and blue of each dot, packed: emoji.
+  final Uint8List? colors;
 
   /// As parts of the letters' size.
   final double width;
