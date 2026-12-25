@@ -580,6 +580,7 @@ void main() {
       expect(JpegFacts.read(kept.bytes)!.turn, 90);
       final up = await host.decode(kept.bytes);
       expect((up.width, up.height), (60, 90));
+      expect((kept.width, kept.height), (60, 90));
       expect(JpegFacts.stripped(kept.bytes), JpegFacts.stripped(plain));
     });
 

@@ -362,8 +362,8 @@ class ShrinkJob extends ConvertJob {
           f.name,
           plain,
           before: f.bytes.length,
-          width: facts.width,
-          height: facts.height,
+          width: facts.orientation > 4 ? facts.height : facts.width,
+          height: facts.orientation > 4 ? facts.width : facts.height,
           notes: [
             'Already under ${sizeInWords(limit)}. Only the place and camera '
                 'details were taken out.',
