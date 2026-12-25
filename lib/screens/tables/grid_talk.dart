@@ -65,10 +65,8 @@ class _Dot extends StatelessWidget {
   final String says;
 
   @override
-  Widget build(BuildContext context) => Tooltip(
-    message: says,
-    child: MeaningDot(context.clarity.accent, size: 7),
-  );
+  Widget build(BuildContext context) =>
+      Tooltip(message: says, child: MeaningDot(context.clarity.accent));
 }
 
 /// A record's number in the sheet ([child]), with a dot before it when
@@ -80,9 +78,12 @@ class GridRowDot extends ConsumerWidget {
     required this.rec,
     required this.padding,
     required this.alignment,
+    this.long = false,
     required this.child,
   });
 
+  /// The number is a long one: it makes a little room for the dot.
+  final bool long;
   final int? table;
   final String rec;
   final EdgeInsets padding;
@@ -97,20 +98,23 @@ class GridRowDot extends ConsumerWidget {
     final on = ref.watch(
       gridMarksProvider(t).select((m) => m.changed.contains(rec)),
     );
-    // The same shape with and without it: the number stays.
+    // The same shape with and without it: what is under the pointer stays.
     return Stack(
       fit: StackFit.expand,
       children: [
-        inner,
+        Padding(
+          padding: EdgeInsets.only(left: on && long ? 6 : 0),
+          child: inner,
+        ),
         if (on)
           Padding(
-            padding: padding + const EdgeInsets.only(left: 4),
+            padding: padding + const EdgeInsets.only(left: 2),
             child: Align(
               alignment: Alignment(-1, alignment.y),
               child: SizedBox(
                 key: ValueKey('grid-changed-$rec'),
                 height: 16,
-                width: 7,
+                width: 6,
                 child: const Center(child: _Dot(_changedWords)),
               ),
             ),
@@ -411,8 +415,9 @@ class _GridTalkPanelState extends ConsumerState<GridTalkPanel> {
       }
       return true;
     } catch (e) {
-      if (mounted)
+      if (mounted) {
         setState(() => _problem = '${describeGridSocialError(e)}$kept');
+      }
       return false;
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -663,6 +668,7 @@ class _GridTalkPanelState extends ConsumerState<GridTalkPanel> {
                   focusedBorder: InputBorder.none,
                   disabledBorder: InputBorder.none,
                   hintText: hint,
+                  contentPadding: const EdgeInsets.symmetric(vertical: 12),
                 ),
               ),
             ),
@@ -778,6 +784,7 @@ class _GridTalkPanelState extends ConsumerState<GridTalkPanel> {
                 Padding(
                   padding: const EdgeInsets.only(top: 4, left: 2, right: 2),
                   child: Wrap(
+                    alignment: m.mine ? WrapAlignment.end : WrapAlignment.start,
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
                       Text(
@@ -795,7 +802,11 @@ class _GridTalkPanelState extends ConsumerState<GridTalkPanel> {
               ],
             ),
           ),
-          if (m.mine) ...[const SizedBox(width: 10), avatar],
+          // A phone has better use for the room; the dark bubble says it.
+          if (m.mine && MediaQuery.sizeOf(context).width >= 600) ...[
+            const SizedBox(width: 10),
+            avatar,
+          ],
         ],
       ),
     );

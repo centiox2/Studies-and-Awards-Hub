@@ -156,7 +156,7 @@ class _Cloud {
                     'cells': {
                       '11': _names[i % _names.length],
                       '12': 'Waiting for the reply to letter ${i + 1}',
-                      '13': '2027-01-${'${i + 1}'.padLeft(2, '0')}',
+                      '13': '2027-01-${'${i % 28 + 1}'.padLeft(2, '0')}',
                     },
                     'updated_at': '2026-12-22T06:36:00Z',
                   },
@@ -725,8 +725,8 @@ void main() {
       }
       try {
         final now = DateTime.now();
-        final cloud = _Cloud(records: 30)
-          ..changed = {_rec(0), _rec(2), _rec(5), _rec(11)}
+        final cloud = _Cloud(records: 1230)
+          ..changed = {_rec(0), _rec(2), _rec(5), _rec(11), _rec(1215)}
           ..news = {2}
           ..say(
             0,
@@ -765,6 +765,19 @@ void main() {
           await tester.tap(find.text('Aria Holt').first);
           await tester.pumpAndSettle();
         } else {
+          await tester.drag(
+            key('grid-cell-${_rec(4)}-11'),
+            const Offset(0, -500000),
+            kind: PointerDeviceKind.touch,
+          );
+          await tester.pumpAndSettle();
+          await shot('table-end');
+          await tester.drag(
+            key('grid-cell-${_rec(1229)}-11'),
+            const Offset(0, 500000),
+            kind: PointerDeviceKind.touch,
+          );
+          await tester.pumpAndSettle();
           await tap(tester, 'grid-open-${_rec(0)}');
         }
         await tap(tester, 'grid-record-follow');
