@@ -48,6 +48,7 @@ class MainActivity : FlutterActivity() {
         PushSetup.createChannel(this)
         PushSetup.register(applicationContext, flutterEngine.dartExecutor.binaryMessenger)
         UpdateInstall.register(this, flutterEngine.dartExecutor.binaryMessenger)
+        ShareOut.register(this, flutterEngine.dartExecutor.binaryMessenger)
         channel = MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
             "client_tracker/share",

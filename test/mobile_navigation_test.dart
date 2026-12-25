@@ -301,8 +301,9 @@ void main() {
             pages: {},
           ),
         );
-    // Home and Settings are everyone's.
-    const own = [AppTab.start, AppTab.settings];
+    // Home and Settings are everyone's, and the File converter: it works on
+    // the device itself.
+    const own = [AppTab.start, AppTab.converter, AppTab.settings];
     expect(container.read(availableAppTabsProvider), own);
     expect(container.read(mobileBarTabsProvider), own);
 

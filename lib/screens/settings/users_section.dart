@@ -1521,7 +1521,7 @@ List<(String, String)> pagesForRole(UserRole role) => [
   ('staff', 'Staff'),
   ('reports', 'Reports'),
   ('news', 'News'),
-  // Home and Settings are always open: everyone has their own.
+  // Home, File converter and Settings are always open to everyone.
 ];
 
 /// Shows a username and temporary password once, to pass on in person.

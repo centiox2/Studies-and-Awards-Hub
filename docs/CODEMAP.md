@@ -69,6 +69,7 @@ Each `AppTab` (`lib/state/app_state.dart`) and the screen `HomeShell._page` in `
 | `reports` | Reports | `ReportsScreen` | [lib/screens/reports/reports_screen.dart](../lib/screens/reports/reports_screen.dart) |
 | `aiSummary` | AI summary | `AiSummaryScreen` | [lib/screens/ai_summary/ai_summary_screen.dart](../lib/screens/ai_summary/ai_summary_screen.dart) |
 | `news` | News | `NewsScreen` | [lib/screens/news/news_screen.dart](../lib/screens/news/news_screen.dart) |
+| `converter` | File converter | `ConverterScreen` | [lib/screens/converter/converter_screen.dart](../lib/screens/converter/converter_screen.dart) |
 | `settings` | Settings | `SettingsScreen` | [lib/screens/settings/settings_screen.dart](../lib/screens/settings/settings_screen.dart) |
 
 ## App source (`lib/`)
@@ -190,6 +191,18 @@ Reading and writing the device database.
 | [login_screen.dart](../lib/screens/auth/login_screen.dart) | The first screen when nobody is signed in: username, password and "Remember me". A brand-new online database (no accounts yet) asks for the first admin account instead; | LoginScreen, PasswordField, newPasswordProblem(), showChangeOwnPassword() |
 | [profile_picker.dart](../lib/screens/auth/profile_picker.dart) | The first screen at every launch: who is using the app. Admin opens the admin portal (its password); the other profiles open straight away, or with the password the admin gave them. | ProfilePickerScreen |
 | [sign_in_screen.dart](../lib/screens/auth/sign_in_screen.dart) | Admin sign-in for the workspace. The first time (no admin password yet) it asks you to create one instead. | showAdminSignIn(), SignInScreen |
+
+### `lib/screens/converter/`
+
+| File | What it is | Declares |
+| --- | --- | --- |
+| [converter_options.dart](../lib/screens/converter/converter_options.dart) | The chosen tool's choices, with good ones made already. | ConverterOptionsCard |
+| [converter_preview.dart](../lib/screens/converter/converter_preview.dart) | A look at what was made, before it's saved or sent. Pages are drawn as they're scrolled to, so a long PDF is fine on a phone. | showConverterPreview(), convertedFacts() |
+| [converter_results.dart](../lib/screens/converter/converter_results.dart) | What was made this session, newest first. It's only kept here: nothing is on the device until it's saved. | ConverterResults |
+| [converter_screen.dart](../lib/screens/converter/converter_screen.dart) | File converter: PDFs and pictures changed on the device itself, so nobody takes a client's passport to a converter site. | ConverterScreen, converterToolIcon() |
+| [converter_send.dart](../lib/screens/converter/converter_send.dart) | Where this person may put what was made: only what works for them is offered (the online database checks again). | converterTargetsProvider, showConverterSend() |
+| [page_grid.dart](../lib/screens/converter/page_grid.dart) | Every page of the new PDF, in order: drag to move (hold first on a phone), tap to select, turn or take out. A sliver, so long files only draw what's in view. | PageGrid |
+| [page_thumbs.dart](../lib/screens/converter/page_thumbs.dart) | Small pictures of PDF pages, drawn one at a time as they come into view and kept while their file is on the page. | PageThumbs, ThumbView |
 
 ### `lib/screens/daily_reports/`
 
@@ -567,6 +580,57 @@ The connection to Supabase and the sync engine.
 | [connection_error.dart](../lib/services/cloud/connection_error.dart) | Whether [e] means "couldn't reach the server" (no internet, timed out, connection dropped) rather than a fault worth showing. Read by type name and message so it works the same on every platform, web included. | isConnectionError() |
 | [supabase_cloud_api.dart](../lib/services/cloud/supabase_cloud_api.dart) | [CloudApi] on Supabase: database functions for reading, pushing and the admin password, and Realtime for live changes. | SupabaseCloudApi |
 | [sync_engine.dart](../lib/services/cloud/sync_engine.dart) | Keeps the local database and the online one in step. The local database stays the one the screens read (instant, and it works offline). This class: | SyncEngine, HeldBackChange |
+
+### `lib/services/converter/`
+
+| File | What it is | Declares |
+| --- | --- | --- |
+| [app_convert_host.dart](../lib/services/converter/app_convert_host.dart) | The app's side of a conversion. | decodePicture(), pictureFacts(), drawPdfPage(), drawWords(), AppConvertHost |
+| [convert_host.dart](../lib/services/converter/convert_host.dart) | What a conversion asks of the app around it: reading pictures and drawing PDF pages need the system, the rest is done by itself. | ConvertHost |
+| [convert_runner.dart](../lib/services/converter/convert_runner.dart) | Runs a [ConvertJob] away from the screen, with progress and Cancel: in its own isolate, or in turns with the screen in a browser. |  |
+| [convert_runner_io.dart](../lib/services/converter/convert_runner_io.dart) | The person pressed Cancel. | ConvertCancelled, ConvertRun, startConvert() |
+| [convert_runner_web.dart](../lib/services/converter/convert_runner_web.dart) | The person pressed Cancel. | ConvertCancelled, ConvertRun, startConvert() |
+| [converter_files.dart](../lib/services/converter/converter_files.dart) | Saving, opening and sharing what the converter made. |  |
+| [converter_files_io.dart](../lib/services/converter/converter_files_io.dart) | Saves [file] where the person says; where, or null when they changed their mind. A file in [originals] (what it was made from) is never written over. | readFileAt(), saveConverted(), saveAllToFolder(), openConverted(), shareConverted(), clearSharedCopies() |
+| [converter_files_web.dart](../lib/services/converter/converter_files_web.dart) | Saves [file] where the person says; where, or null when they changed their mind. (A browser puts it with its downloads.) | readFileAt(), saveConverted(), saveAllToFolder(), openConverted(), shareConverted() |
+| [converter_jobs.dart](../lib/services/converter/converter_jobs.dart) | A file to convert. | SourceFile, baseNameOf(), ConvertedFile, ConvertJob, PartHost, PagePaper, PageChoice, BuildPdfJob, ShrinkJob, PdfToPicturesJob, PictureCrop, PictureJob |
+| [converter_problem.dart](../lib/services/converter/converter_problem.dart) | Why a file couldn't be converted, in words for the person. | ConverterProblem, ConverterLimits, sizeInWords() |
+| [converter_state.dart](../lib/services/converter/converter_state.dart) | What the page shows. | ConverterTool, ConverterItem, PageSlot, SplitWay, SizeWay, ConverterOptions, ConverterPreset, ConverterResult, ConverterState, ConverterTools, converterToolsProvider, lookInside(), converterProvider, ConverterNotifier |
+| [deflate.dart](../lib/services/converter/deflate.dart) | Unpacking and packing zlib data with a ceiling on what comes out, so a small file that unpacks to gigabytes is stopped early. |  |
+| [deflate_io.dart](../lib/services/converter/deflate_io.dart) | Unpacks [data] (with [raw], deflate without the zlib header, as in zip files). Damaged data gives what could be read; more than [max] bytes is refused. | inflate(), deflate() |
+| [deflate_web.dart](../lib/services/converter/deflate_web.dart) | Unpacks [data] (with [raw], deflate without the zlib header, as in zip files). Damaged data gives what could be read; more than [max] bytes is refused. | inflate(), deflate() |
+| [iphone_photo.dart](../lib/services/converter/iphone_photo.dart) | iPhone photos (HEIC) on a system whose pictures reader doesn't know them. |  |
+| [iphone_photo_io.dart](../lib/services/converter/iphone_photo_io.dart) | [heic] as a JPEG, read by Windows itself (when it has the free HEIF extension); null when it can't. The two temporary files are deleted. | iphonePhotoAsJpeg() |
+| [iphone_photo_stub.dart](../lib/services/converter/iphone_photo_stub.dart) | Not in a browser. | iphonePhotoAsJpeg() |
+| [jpeg.dart](../lib/services/converter/jpeg.dart) | What a JPEG file says about itself. | Pixels, JpegFacts, encodeJpeg() |
+| [pdf_objects.dart](../lib/services/converter/pdf_objects.dart) | The pieces a PDF is made of, as plain Dart values: null, bool, num, [PdfName], [PdfText], lists, maps (dictionaries, keys without the slash), [PdfRef] and [PdfStreamObject]. | PdfName, PdfText, PdfRef, PdfDictMap, PdfStreamObject, PdfLexer, PdfWord, PdfOut, PdfDocumentWriter |
+| [pdf_pages.dart](../lib/services/converter/pdf_pages.dart) | A page chosen for a new PDF: from a PDF, or a picture filling a page. | PageSource, PdfPageSource, JpegPageSource, buildPdf(), rewritePdf() |
+| [pdf_reader.dart](../lib/services/converter/pdf_reader.dart) | Reads a PDF: its objects, its pages, and unpacked data. A file whose table of contents is broken is read by looking through all of it. | PdfPageInfo, PdfReader, PdfNotes, PdfLockedProblem, pdfDebug() |
+| [pdf_shrink.dart](../lib/services/converter/pdf_shrink.dart) | How a file got under its limit. | ShrinkWay, ShrinkResult, shrinkPdf(), pageAsPicture(), shrinkPicture() |
+| [pictures.dart](../lib/services/converter/pictures.dart) | What a file is, by looking inside it (its name can be wrong). | FileKind, kindOfFile(), encodePng(), crc32(), zipOf(), PhotoSize |
+| [source_bytes.dart](../lib/services/converter/source_bytes.dart) | Reads a chosen file where the conversion runs, so it isn't kept in memory before or after. |  |
+| [source_bytes_io.dart](../lib/services/converter/source_bytes_io.dart) |  | readSource() |
+| [source_bytes_none.dart](../lib/services/converter/source_bytes_none.dart) | A browser gives a file's contents, never its place. | readSource() |
+
+### `lib/services/converter/word/`
+
+| File | What it is | Declares |
+| --- | --- | --- |
+| [installed_fonts.dart](../lib/services/converter/word/installed_fonts.dart) | The computer's own fonts, so a document looks as it does in Word there. |  |
+| [installed_fonts_io.dart](../lib/services/converter/word/installed_fonts_io.dart) | Windows' fonts, found by family name. Only each file's first pages are read until one is wanted. | InstalledFonts |
+| [installed_fonts_none.dart](../lib/services/converter/word/installed_fonts_none.dart) | None can be read here. | InstalledFonts |
+| [ttf.dart](../lib/services/converter/word/ttf.dart) | A TrueType font: how wide its letters are, and a small copy with only the letters used, for a PDF. | Ttf |
+| [word_fonts.dart](../lib/services/converter/word/word_fonts.dart) | Finds a font for each name a document uses. | FontWanted, Face, WordFonts |
+| [word_job.dart](../lib/services/converter/word/word_job.dart) | Word files (.docx) made into PDFs, each on its own. | WordJob, LaidWord, layWord() |
+| [word_layout.dart](../lib/services/converter/word/word_layout.dart) | Where text can't go: a picture it flows round. | WordLayout |
+| [word_model.dart](../lib/services/converter/word/word_model.dart) | How letters look, everything worked out. | RunStyle, Inline, TextInline, TabInline, PlaceTabInline, BreakKind, BreakInline, PageInline, NoteInline, MarkInline, DrawingInline, Anchor, Drawing, Block +7 more |
+| [word_ops.dart](../lib/services/converter/word/word_ops.dart) | Something drawn on a page; places are in points from its top left. | Op, TextOp, FillOp, LineOp, PictureOp, ShapeOp, SignOp, WordPicture, WordPictureOp, LinkOp, MarkOp, TurnOp, WordPage |
+| [word_pdf.dart](../lib/services/converter/word/word_pdf.dart) | Writes laid out pages as a PDF: real text in small copies of its fonts, pictures, links. | WordPdf |
+| [word_reader.dart](../lib/services/converter/word/word_reader.dart) | Reads a .docx into sections, paragraphs and tables. | WordWarning, WordReader, symbol(), mathText() |
+| [word_styles.dart](../lib/services/converter/word/word_styles.dart) | The document's styles, each with what it's based on worked in. | Props, isOn(), shading(), Edge, edges(), runProps(), TabStop, paragraphProps(), lay(), WordTheme, WordStyles, WordTableStyle, NumberLevel, WordNumbering +1 more |
+| [word_text.dart](../lib/services/converter/word/word_text.dart) | Letters in one font and style, side by side. | Chunk, TokKind, Tok, Rise, Shaper |
+| [xml.dart](../lib/services/converter/word/xml.dart) | An element of an Office file. Names have the usual prefix whatever the file calls it ("w:p"), so nothing else has to know about namespaces. | Xml, parseXml() |
+| [zip_parts.dart](../lib/services/converter/word/zip_parts.dart) | The parts of a Word file (a zip), each unpacked when it's asked for and never past what the converter takes on. | ZipParts |
 
 ### `lib/services/receipts/`
 
@@ -1393,6 +1457,8 @@ suites: `test/cloud_sync_test.dart` (a fake online database in memory,
 | [clarity_test.dart](../test/clarity_test.dart) | A page's entry in the sidebar (the page's name can also appear on the Overview, e.g. at the start of a week). |
 | [client_timeline_test.dart](../test/client_timeline_test.dart) | Batch H: a client's timeline, their documents' expiry dates (with the "Expiring soon" filter) and files dropped on their Drive folder. |
 | [cloud_sync_test.dart](../test/cloud_sync_test.dart) | An in-memory stand-in for the Supabase functions (same rules: anyone reads, a token is needed to write, the first password claims). |
+| [converter_engine_test.dart](../test/converter_engine_test.dart) | The file converter's engine: reading and writing PDFs, putting pages |
+| [converter_screen_test.dart](../test/converter_screen_test.dart) | The File converter page: adding files, choosing, converting, the results |
 | [daily_fixes_test.dart](../test/daily_fixes_test.dart) | The Daily reports fixes (3.9.0): every task reviewed, Assign a task for everyone, helpers, several students, the task panel's header and fields, notes of date changes, mentions, cards and Insights. |
 | [daily_redesign_test.dart](../test/daily_redesign_test.dart) | The redesigned Daily reports: My week by day, New task's day tiles, Team › People and Insights. |
 | [daily_reports_review_fixes_test.dart](../test/daily_reports_review_fixes_test.dart) | Fixes from the daily reports code review. |
@@ -1470,6 +1536,7 @@ suites: `test/cloud_sync_test.dart` (a fake online database in memory,
 | [visa_board_test.dart](../test/visa_board_test.dart) | Five open visa tasks: two countries, three people, one folder gone, one never checked, one ticked by hand, one with every document in. |
 | [visa_tasks_test.dart](../test/visa_tasks_test.dart) | What students_read sends: three clients. |
 | [week_weekend_test.dart](../test/week_weekend_test.dart) | At the weekend My week shows the next week: work due before it (overdue, or due this weekend) is on its Monday, not lost. |
+| [word_engine_test.dart](../test/word_engine_test.dart) | The converter's own Word engine: made-up documents laid out page by page, |
 
 ### `integration_test/`
 
@@ -1531,6 +1598,7 @@ suites: `test/cloud_sync_test.dart` (a fake online database in memory,
 | [windows-ocr-check.yml](../.github/workflows/windows-ocr-check.yml) | Windows photo reading check |
 | [windows-runner-check.yml](../.github/workflows/windows-runner-check.yml) | Windows window check |
 | [windows-update-check.yml](../.github/workflows/windows-update-check.yml) | Windows update check |
+| [word-look.yml](../.github/workflows/word-look.yml) | S&A Hub – Word look |
 
 ## Other docs (`docs/`)
 

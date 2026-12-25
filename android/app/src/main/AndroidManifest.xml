@@ -99,6 +99,17 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/update_files" />
         </provider>
+        <!-- File converter: lends what it made to the app picked in Share
+             (ShareOut.kt). -->
+        <provider
+            android:name=".ConvertedFiles"
+            android:authorities="${applicationId}.converted"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/converted_files" />
+        </provider>
         <!-- My day: the home-screen widget (TodayWidget.kt). -->
         <receiver
             android:name=".TodayWidget"

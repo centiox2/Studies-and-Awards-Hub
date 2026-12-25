@@ -38,6 +38,8 @@ dependencies:
   supabase: ^2.16.5
   google_mlkit_text_recognition: ^0.17.1
   desktop_drop: ^0.8.4
+  # Packs and unpacks PDF and Word files where dart:io can't (the browser).
+  archive: ^3.6.1
   pdf: ^3.12.0
   pasteboard: ^0.6.0
   flutter_secure_storage: ^10.3.4
@@ -76,6 +78,8 @@ flutter:
 
   assets:
     - assets/fonts/
+    # For Word files turned into PDF (their licences are beside them).
+    - assets/fonts/office/
     - assets/branding/
     - assets/sounds/
 

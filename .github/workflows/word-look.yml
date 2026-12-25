@@ -1,0 +1,65 @@
+name: S&A Hub – Word look
+
+# Compares the app's own Word-to-PDF pages with LibreOffice's, side by side,
+# for the made-up Word files in test/word_samples.dart. Runs on a push whose
+# message has [word-look] in it, or on request. Nothing here ships.
+on:
+  workflow_dispatch:
+  push:
+
+permissions:
+  contents: read
+
+jobs:
+  look:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[word-look]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+
+      - uses: subosito/flutter-action@fd55f4c5af5b953cc57a2be44cb082c8f6635e8e # v2.21.0
+        with:
+          channel: stable
+          flutter-version: 3.47.9
+          cache: true
+
+      - name: Get packages
+        run: flutter pub get
+
+      - name: The app's PDFs
+        env:
+          WORD_LOOK: build/word-look
+        run: flutter test test/word_engine_test.dart --name samples
+
+      - name: Memory and time for a hundred pages
+        run: flutter test test/word_engine_test.dart --name 'about a hundred pages' -r expanded
+
+      - name: LibreOffice's PDFs, side by side
+        run: |
+          mkdir -p ~/.fonts && cp assets/fonts/office/*.ttf ~/.fonts/ && fc-cache -f
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends libreoffice-writer poppler-utils imagemagick
+          cd build/word-look
+          soffice --headless --convert-to pdf --outdir office *.docx
+          for f in *.docx; do
+            n="${f%.docx}"
+            pdftoppm -r 80 -png "$n.pdf" "a-$n"
+            pdftoppm -r 80 -png "office/$n.pdf" "b-$n"
+            pdftotext -layout "$n.pdf" "$n.ours.txt"
+            pdftotext -layout "office/$n.pdf" "$n.office.txt"
+            echo "$n: ours $(pdfinfo "$n.pdf" | grep Pages) / office $(pdfinfo "office/$n.pdf" | grep Pages)"
+            montage $(ls a-"$n"-*.png) -tile x1 -geometry +4+4 -background gray "top.png"
+            montage $(ls b-"$n"-*.png) -tile x1 -geometry +4+4 -background gray "low.png"
+            convert top.png low.png -append "look-$n.png"
+          done
+          rm -f a-*.png b-*.png top.png low.png
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: word-look
+          path: build/word-look/
+          retention-days: 7

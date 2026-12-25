@@ -38,6 +38,7 @@ final availableAppTabsProvider = Provider<List<AppTab>>((ref) {
           AppTab.staff,
           AppTab.aiSummary,
           AppTab.news,
+          AppTab.converter,
           AppTab.settings,
         ];
   final byRole = [
@@ -60,6 +61,9 @@ final availableAppTabsProvider = Provider<List<AppTab>>((ref) {
       if (tab == AppTab.start ||
           tab == AppTab.aiSummary ||
           tab == AppTab.tables ||
+          // Everyone's, whatever pages they were given: so nobody takes
+          // a client's passport to a converter site.
+          tab == AppTab.converter ||
           tab == AppTab.settings ||
           (user?.mayOpen(tab.name) ?? true) ||
           // Staff allowed to see all transactions, whatever their pages.
