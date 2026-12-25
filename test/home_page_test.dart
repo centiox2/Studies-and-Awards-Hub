@@ -85,6 +85,16 @@ class _Documents extends ExpiringDocuments {
   List<StudentDocument>? build() => documents;
 }
 
+/// The sample students, theirs with no note since long ago.
+Map<String, Object?> _quietStudents() {
+  final data = sampleStudents();
+  for (final s in data['students']! as List) {
+    final more = (s as Map)['x'];
+    if (more is Map) more['Notes'] = '01/02/2026 Admin - rang the student.';
+  }
+  return data;
+}
+
 AppUser _user(
   UserRole role, {
   int id = 1,
@@ -357,7 +367,7 @@ void main() {
     reportBadgeProvider.overrideWith(() => _Badge(online)),
     if (students)
       studentsCacheProvider.overrideWith(
-        () => _Students(StudentsData.fromJson(sampleStudents())),
+        () => _Students(StudentsData.fromJson(_quietStudents())),
       ),
     leaveServiceProvider.overrideWithValue(LeaveService(online.call)),
     gridTablesProvider.overrideWith(() => _Tables(tables)),
@@ -533,7 +543,8 @@ void main() {
       await pumpHome(tester);
       online.offline = true;
       await tap(tester, 'home-approve-review-25');
-      expect(find.byType(SnackBar), findsOneWidget);
+      expect(find.textContaining('That didn’t work'), findsOneWidget);
+      expect(key('home-need-review-25'), findsOneWidget);
       expect(online.approved, isEmpty);
     });
 
