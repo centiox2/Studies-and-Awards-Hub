@@ -1,5 +1,5 @@
 import { PGlite } from "npm:@electric-sql/pglite@0.5.16";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 
 // Comments on a record, following one, and what others changed since a
@@ -16,6 +16,7 @@ create table private.account_roles(id bigint primary key, name text);
 create table public.departments(id bigint primary key, name text);
 create table private.app_users(id bigint primary key, username text, full_name text,
   role text default 'team', active boolean default true, role_id bigint, department_id bigint,
+  pages text[], quiet_from int, quiet_to int, quiet_weekends boolean, digest_minute int,
   notify_off text[] not null default '{}', notify_push_off text[] not null default '{}');
 create function private.token_user(p_token text) returns bigint language sql as
   $$ select substr(p_token, 2)::bigint $$;
@@ -26,17 +27,17 @@ create table private.airtable_usage(month date primary key, calls int);
 create function private.airtable_budget() returns jsonb language sql as $$ select '{}'::jsonb $$;
 create function private.airtable_get(p_path text) returns jsonb language sql as $$ select null::jsonb $$;
 create table vault.decrypted_secrets(name text, decrypted_secret text);
-insert into vault.decrypted_secrets values ('push_job_token', 'job'),
-  ('push_sender_url', 'https://x.example/functions/v1/push-sender');
+insert into vault.decrypted_secrets values ('push_job_token', 'job');
 create table private.drive_account(id boolean primary key default true, secret_id uuid);
-create table private.woken(n serial);
 create function net.http_post(url text, headers jsonb, body jsonb, timeout_milliseconds int) returns bigint
-  language sql as $$ insert into private.woken default values returning 1::bigint $$;
-create table private.push_devices(user_id bigint, token_hash text, fcm_token text);
+  language sql as $$ select 1::bigint $$;
+create table private.push_devices(user_id bigint, token_hash text, fcm_token text, platform text, updated_at timestamptz);
+create table private.push_config(ready boolean);
 create table private.admin_tokens(token_hash text, expires_at timestamptz);
 create function private.in_quiet_hours(p bigint) returns boolean language sql as $$ select false $$;
 create function private.require_page(p text, q text) returns void language sql as $$ select $$;
-create table public.activity_reports(id bigint primary key, description text, urgency text);
+create table public.activity_reports(id bigint primary key, description text, urgency text, user_id bigint,
+  review text, status text, due_date date, reviewer_id bigint, report_date date);
 create function private.can_see_task(u bigint, r public.activity_reports) returns boolean language sql as $$ select true $$;
 create function private.report_json(r public.activity_reports) returns jsonb language sql as $$ select '{}'::jsonb $$;
 create table public.report_notifications(id bigint generated always as identity primary key,
@@ -53,25 +54,33 @@ insert into private.push_devices select id, 'h', 'phone' || id from private.app_
 insert into private.admin_tokens values ('h', now() + interval '1 day');
 `);
 const sql = (name) => readFileSync(`supabase/migrations/${name}.sql`, "utf8");
-/** One function as migration [file] has it. */
-const from = (file, name) => {
-  const text = sql(file).replaceAll("\r", "");
-  const at = text.lastIndexOf(`create or replace function ${name}(`);
-  assert.ok(at >= 0, name);
-  const mark = /as (\$[a-z]*\$)/.exec(text.slice(at))[1];
-  const end = text.indexOf(mark, text.indexOf(mark, at) + mark.length) + mark.length;
-  return text.slice(at, end) + ";";
-};
-for (const f of ["private.notify_kinds", "private.push_wake", "public.push_claim"]) {
-  await db.exec(from("20270106100000_leave_calendar", f));
-}
-await db.exec(from("20261211090000_sign_ins_notify_prefs_sync_health", "private.notify"));
-await db.exec(from("20261220090000_students_write_back", "public.report_notifications"));
-await db.exec(`create trigger report_notifications_push after insert on public.report_notifications
-  referencing new table as new_rows for each statement execute function private.push_wake()`);
+// The notifications' own list and private.notify_open: the real migration, or
+// as much of it as is needed here.
+await db.exec(`create function extensions.digest(p text, a text) returns bytea language sql as $$ select ''::bytea $$;
+  create function private.can_review(u bigint, r public.activity_reports) returns boolean language sql as $$ select false $$;
+  create function private.today() returns date language sql as $$ select current_date $$;`);
+const real = "20270114090000_notifications";
+const kinds0 = `create table private.notification_kinds (kind text primary key, label text not null,
+  hint text not null default '', pops_up boolean not null default true, page text, sort int not null default 100);
+alter table public.report_notifications drop constraint report_notifications_kind_check,
+  add column title text not null default '', add column link text not null default '';
+insert into private.notification_kinds (kind, label) values ('mention', 'x');
+alter table public.report_notifications add foreign key (kind) references private.notification_kinds (kind);
+create function private.notify_open(p_user bigint, p_kind text, p_actor bigint, p_title text,
+  p_body text default '', p_link text default '', p_dedupe text default null)
+returns void language sql security definer set search_path = '' as $$
+  insert into public.report_notifications (user_id, kind, actor_id, title, body, link, dedupe)
+  select p_user, p_kind, p_actor, left(p_title, 150), left(p_body, 300), p_link, p_dedupe
+   where p_user is distinct from p_actor and exists (select 1 from private.app_users
+     where id = p_user and active and not (p_kind = any (notify_off)))
+  on conflict (dedupe) do nothing;
+$$;`;
 for (const m of ["20270108090000_grid_tables", "20270108100000_grid_import", "20270109090000_grid_practice",
   "20270110090000_grid_manage", "20270111090000_grid_links_files", "20270112090000_grid_row_order",
-  "20270112100000_grid_write_back", "20270115090000_grid_social", "20270115090000_grid_social"]) await db.exec(sql(m));
+  "20270112100000_grid_write_back"]) await db.exec(sql(m));
+const whole = existsSync(`supabase/migrations/${real}.sql`);
+await db.exec(whole ? sql(real) : kinds0);
+for (let i = 0; i < 2; i++) await db.exec(sql("20270115090000_grid_social"));
 
 const scalar = async (q, args = []) => Object.values((await db.query(q, args)).rows[0] ?? { x: null })[0];
 const call = (name, ...args) =>
@@ -83,8 +92,8 @@ const A = rec(1), B = rec(2), C = rec(3);
 /** What the bell got since the last look. */
 const told = async () => {
   const { rows } = await db.query(
-    "select user_id as u, kind, body, actor_id as by, grid_table as t, grid_rec as r from public.report_notifications order by id");
-  await db.exec("update public.report_notifications set dedupe = dedupe || ':old' where dedupe not like '%:old'; delete from public.report_notifications");
+    "select user_id as u, kind, title, body, actor_id as by, link from public.report_notifications order by id");
+  await db.exec("delete from public.report_notifications");
   return rows;
 };
 const peek = async () => (await db.query("select user_id as u, body from public.report_notifications order by id")).rows;
@@ -105,13 +114,7 @@ for (const [r, n] of [[A, "Wren Hale"], [B, "Ola Birch"], [C, "Kit Marsh"]]) awa
 const put = async (who, r, column, to) => call("grid_save", who, t, r, { [column]: {
   from: (await scalar("select cells from private.grid_rows where table_id = $1 and rec = $2", [t, r]))[column] ?? null, to } });
 
-// ---- The kinds are known everywhere, beside those there were
-const kinds = await scalar("select to_json(private.notify_kinds())");
-assert.ok(["assigned", "leave_decision", "grid_comment", "grid_follow"].every((k) => kinds.includes(k)));
-assert.equal(new Set(kinds).size, kinds.length);
-await db.exec("insert into public.report_notifications(user_id, kind) values (1, 'follow_up')");
-await fails(db.exec("insert into public.report_notifications(user_id, kind) values (1, 'nonsense')"), "kind_check");
-await told();
+const to = (table, r) => `sahub://table/${table}${r ? "/" + r : ""}`;
 
 // ---- Comments: whoever sees the table; nobody else learns it's there
 const said = (x) => x.comments.map((c) => c.body);
@@ -122,8 +125,8 @@ assert.deepEqual([out.comments[0].who, out.comments[0].mine, out.comments[0].may
 assert.equal(out.following, true);
 // Only those who see the table can be mentioned; not oneself, nor who left.
 assert.deepEqual(out.people.map((p) => p.username), ["ada", "ellis", "tori.w"]);
-assert.deepEqual(await told(), [{ u: 2, kind: "grid_comment", by: 3, t, r: A,
-  body: "Mention: Wren Hale · Applications: Called the school, @ELLIS please check." }]);
+assert.deepEqual(await told(), [{ u: 2, kind: "grid_comment", by: 3, link: to(t, A),
+  title: "Devon Moss mentioned you on Wren Hale (Applications)", body: "Called the school, @ELLIS please check." }]);
 // Sent twice: there once, and nobody is told again.
 out = await call("grid_comment_add", "t3", t, A, "Called the school, @ELLIS please check.", "k1");
 assert.equal(out.comments.length, 1);
@@ -131,8 +134,8 @@ assert.deepEqual(await told(), []);
 // A director may too, though they can change nothing else.
 await call("grid_comment_add", "t4", t, A, "Thanks. Not an @ in x@jem or @jem, @gone, @nobody.", "k1");
 // Devon wrote and Ellis was mentioned, so both follow; Jem and Gil hear nothing.
-assert.deepEqual((await told()).map((n) => [n.u, n.body.slice(0, 27)]).sort(),
-  [[2, "Wren Hale · Applications: T"], [3, "Wren Hale · Applications: T"]]);
+assert.deepEqual((await told()).map((n) => [n.u, n.title]).sort(),
+  [2, 3].map((u) => [u, "Tori Wells commented on Wren Hale (Applications)"]));
 for (const f of [["grid_comments", t, A], ["grid_comment_add", t, A, "Hi"], ["grid_marks", t],
   ["grid_seen_set", t, A], ["grid_follow_set", t, A, true]]) {
   await fails(call(f[0], "t5", ...f.slice(1)), "unknown_table");
@@ -153,8 +156,7 @@ const own = (await call("grid_comments", "t1", t, B)).comments[1];
 out = await call("grid_comment_edit", "t1", own.id, "For @ellis and @devon: nothing");
 assert.equal(out.comments[1].edited, true);
 assert.deepEqual((await told()).map((n) => [n.u, n.body]), [
-  [2, "Mention: Ola Birch · Applications: For @ellis and @devon: nothing"],
-  [3, "Mention: Ola Birch · Applications: For @ellis and @devon: nothing"]]);
+  [2, "For @ellis and @devon: nothing"], [3, "For @ellis and @devon: nothing"]]);
 await call("grid_comment_edit", "t1", own.id, "For @ellis and @devon: nothing"); // The same.
 await fails(call("grid_comment_edit", "t1", mine.id, "Mine now"), "not_allowed");
 await fails(call("grid_comment_edit", "t5", mine.id, "Mine now"), "unknown_comment");
@@ -242,9 +244,9 @@ await put("t1", A, secret, "9999");
 assert.equal(await scalar("select private.grid_follow_run()"), 0);
 assert.equal(await run(), 2);
 const sent = await told();
-assert.deepEqual(sent.map((n) => [n.u, n.kind, n.t, n.r, n.body]).sort(), [
-  [2, "grid_follow", t, A, "Wren H · Applications: Ada Admin changed Status and Notes."],
-  [3, "grid_follow", t, A, "Wren H · Applications: Ada Admin changed Status and Notes. Ellis Ndege changed Name."]]);
+assert.deepEqual(sent.map((n) => [n.u, n.kind, n.link, n.title, n.body]).sort(), [
+  [2, "grid_follow", to(t, A), "Wren H (Applications) was changed", "Ada Admin changed Status and Notes."],
+  [3, "grid_follow", to(t, A), "Wren H (Applications) was changed", "Ada Admin changed Status and Notes. Ellis Ndege changed Name."]]);
 assert.equal(await run(), 0);
 // Only a sensitive column: those who can't see it hear nothing at all.
 await put("t1", A, secret, "8888");
@@ -284,7 +286,7 @@ assert.deepEqual((await told()).map((n) => n.u), [2]);
 await access({ user: 2, level: 2 }, { user: 3, level: 1 });
 await put("t1", A, notes, "Back");
 await run();
-assert.match((await told()).find((n) => n.u === 3).body, /: Ada Admin changed Notes\.$/);
+assert.match((await told()).find((n) => n.u === 3).body, /^Ada Admin changed Notes\.$/);
 // An archived table is quiet.
 await call("grid_table_save", "t1", { id: t, archived: true });
 await put("t1", A, notes, "Archived");
@@ -297,14 +299,17 @@ await run();
 assert.deepEqual((await told()).map((n) => n.u), [2]);
 await db.exec("update private.app_users set notify_off = '{}' where id = 3");
 
-// ---- Pop-ups, and the list, say the record
-await call("grid_comment_add", "t1", t, A, "Look @devon", "k7");
-assert.ok((await scalar("select count(*)::int from private.woken")) > 0);
-const list = await call("report_notifications", "t3");
-assert.deepEqual([list[0].kind, list[0].grid_table, list[0].grid_rec, list[0].actor_name], ["grid_comment", t, A, "Ada Admin"]);
-const claimed = await call("push_claim", "job");
-assert.deepEqual(claimed.map((c) => c.kind), ["grid_comment", "grid_comment"]);
-await told();
+// ---- The list and the pop-ups have them, until the table is taken away
+if (whole) {
+  await call("grid_comment_add", "t1", t, A, "Look @devon", "k7");
+  const list = await call("report_notifications", "t3");
+  assert.deepEqual([list[0].kind, list[0].link, list[0].pops_up], ["grid_comment", to(t, A), true]);
+  await access({ user: 2, level: 2 });
+  assert.deepEqual(await call("report_notifications", "t3"), []);
+  assert.deepEqual((await call("push_claim", "job")).map((c) => [c.kind, c.link]), [["grid_comment", to(t, A)]]);
+  await access({ user: 2, level: 2 }, { user: 3, level: 1 });
+  await told();
+}
 
 // ---- A record deleted keeps its comments, and has them again when put back
 const before = (await call("grid_comments", "t2", t, A)).comments;
@@ -350,13 +355,14 @@ assert.deepEqual(await call("grid_news", "t3"), [t, air]); // The first: put bac
 assert.equal(await run(), 1);
 const many = await told();
 assert.equal(many.length, 1);
-assert.deepEqual([many[0].r, many[0].t], [null, air]);
-assert.match(many[0].body, /^6 records you follow in Visas changed: File \d, File \d and 4 more$/);
+assert.deepEqual([many[0].link, many[0].title], [to(air), "6 records you follow in Visas changed"]);
+assert.match(many[0].body, /^File \d, File \d and 4 more$/);
 // One by one it's Airtable that did it.
 await copy(8, "File ");
 await db.query("select private.grid_take($1, $2, '{\"fldN\": \"Solo\"}', now())", [air, rec(2)]);
 assert.equal(await run(), 1);
-assert.equal((await told())[0].body, "Solo · Visas: Airtable changed Name.");
+const solo = (await told())[0];
+assert.deepEqual([solo.title, solo.body], ["Solo (Visas) was changed", "Airtable changed Name."]);
 assert.equal(await scalar("select cells->>$2 from private.grid_rows where table_id = $1 and rec = $3", [air, fName, rec(2)]), "Solo");
 
 // ---- Practice started again: a new copy, without what was said in the old one
@@ -370,7 +376,7 @@ assert.equal(await scalar("select count(*)::int from private.grid_comments where
 assert.ok((await call("grid_comments", "t1", t, A)).comments.length > 0);
 
 // ---- Nobody reaches the tables or the helpers but through these
-for (const f of ["grid_follow_run()", "grid_notify(bigint, text, bigint, text, bigint, text, text)", "grid_unseen(bigint, int, bigint, bigint, int)"]) {
+for (const f of ["grid_follow_run()", "grid_follow_auto(bigint, bigint, text)", "grid_unseen(bigint, int, bigint, bigint, int)"]) {
   assert.equal(await scalar(`select has_function_privilege('anon', 'private.${f}', 'execute')`), false);
 }
 assert.equal(await scalar("select has_function_privilege('anon', 'public.grid_comment_add(text, bigint, text, text, text)', 'execute')"), true);

@@ -17,8 +17,8 @@
 --   after the last change (private.grid_follow_run, every minute): one
 --   notification a record, or one for all of them when more than 3 of a
 --   table's changed together.
--- * Two kinds of notification: 'grid_comment' and 'grid_follow', which say
---   the record they're about (report_notifications.grid_table, grid_rec).
+-- * Two kinds of notification, 'grid_comment' and 'grid_follow', with a link
+--   to the record. Needs 20270114090000_notifications.sql.
 -- Safe to run again.
 
 create table if not exists private.grid_comments (
@@ -80,12 +80,6 @@ create table if not exists private.grid_follow_due (
 
 create index if not exists grid_history_table_idx on private.grid_history (table_id, id);
 
-alter table public.report_notifications
-  add column if not exists grid_table bigint references private.grid_tables (id) on delete cascade,
-  add column if not exists grid_rec text;
-create index if not exists report_notifications_grid_idx
-  on public.report_notifications (grid_table) where grid_table is not null;
-
 do $$
 declare t text;
 begin
@@ -98,49 +92,13 @@ end $$;
 
 -- ---- 1. The new kinds ------------------------------------------------------
 
--- Added to whatever kinds there are by now, wherever they're listed.
-do $$
-declare
-  v_def text;
-  v_kinds text[];
-begin
-  select pg_get_constraintdef(oid) into v_def from pg_constraint
-   where conrelid = 'public.report_notifications'::regclass
-     and conname = 'report_notifications_kind_check';
-  if v_def is not null and position('grid_follow' in v_def) = 0 then
-    v_kinds := array(select distinct m[1] from regexp_matches(v_def, '''([a-z_]+)''', 'g') m)
-               || array['grid_comment', 'grid_follow'];
-    alter table public.report_notifications drop constraint report_notifications_kind_check;
-    execute format('alter table public.report_notifications
-      add constraint report_notifications_kind_check check (kind = any (array[%s]))',
-      (select string_agg(quote_literal(k), ', ') from unnest(v_kinds) k));
-  end if;
-  v_kinds := private.notify_kinds();
-  if not 'grid_follow' = any (v_kinds) then
-    execute format('create or replace function private.notify_kinds()
-      returns text[] language sql immutable set search_path = '''' as %L',
-      format('select array[%s]', (
-        select string_agg(quote_literal(k), ', ' order by n)
-          from unnest(v_kinds || array['grid_comment', 'grid_follow']) with ordinality x(k, n))));
-  end if;
-  -- They pop up on phones like the kinds beside them.
-  v_def := pg_get_functiondef('private.push_wake()'::regprocedure);
-  if position('''grid_follow''' in v_def) = 0 then
-    execute replace(v_def, '''leave_decision'')',
-                    '''leave_decision'', ''grid_comment'', ''grid_follow'')');
-  end if;
-  v_def := pg_get_functiondef('public.push_claim(text)'::regprocedure);
-  if position('''grid_follow''' in v_def) = 0 then
-    execute replace(v_def, '''leave_decision'')',
-                    '''leave_decision'', ''grid_comment'', ''grid_follow'')');
-  end if;
-  -- And the list says which record they're about.
-  v_def := pg_get_functiondef('public.report_notifications(text)'::regprocedure);
-  if position('''grid_rec''' in v_def) = 0 then
-    execute replace(v_def, '''student_id'', n.student_id,',
-                    '''student_id'', n.student_id, ''grid_table'', n.grid_table, ''grid_rec'', n.grid_rec,');
-  end if;
-end $$;
+insert into private.notification_kinds (kind, label, hint, pops_up, page, sort) values
+  ('grid_comment', 'Comments on records in Tables',
+   'Someone mentions you, or comments on a record you follow', true, null, 20),
+  ('grid_follow', 'A record you follow changes',
+   'Who changed which fields, a few minutes after they finish', true, null, 21)
+on conflict (kind) do update set label = excluded.label, hint = excluded.hint,
+  pops_up = excluded.pops_up, page = excluded.page, sort = excluded.sort;
 
 -- ---- 2. Helpers ------------------------------------------------------------
 
@@ -188,16 +146,11 @@ begin
   end if;
 end $$;
 
--- One notification about a record (null: the table), through private.notify
--- like all others.
-create or replace function private.grid_notify(
-  p_user bigint, p_kind text, p_table bigint, p_rec text, p_actor bigint, p_body text, p_dedupe text)
-returns void language plpgsql security definer set search_path = '' as $$
-begin
-  perform private.notify(p_user, p_kind, null, p_actor, p_body, p_dedupe);
-  update public.report_notifications set grid_table = p_table, grid_rec = p_rec
-   where dedupe = p_dedupe and user_id = p_user and grid_table is null;
-end $$;
+-- The link that opens a record in the app (null: its table).
+create or replace function private.grid_link(p_table bigint, p_rec text)
+returns text language sql immutable set search_path = '' as $$
+  select 'sahub://table/' || p_table || coalesce('/' || p_rec, '');
+$$;
 
 -- ---- 3. Following ----------------------------------------------------------
 
@@ -348,17 +301,19 @@ begin
       end if;
     end loop;
     if v_count > 3 then
-      perform private.grid_notify(g.user_id, 'grid_follow', g.table_id, null, null,
-        v_count || ' records you follow in ' || g.name || ' changed: '
-          || (v_told#>>'{0,name}') || ', ' || (v_told#>>'{1,name}')
+      perform private.notify_open(g.user_id, 'grid_follow', null,
+        v_count || ' records you follow in ' || g.name || ' changed',
+        (v_told#>>'{0,name}') || ', ' || (v_told#>>'{1,name}')
           || ' and ' || (v_count - 2) || ' more',
+        private.grid_link(g.table_id, null),
         'grid_follow:' || g.user_id || ':' || g.table_id || '::' || v_last);
       v_n := v_n + 1;
     else
       for r in select e->>'rec' as rec, e->>'upto' as upto, e->>'text' as text, e->>'name' as name
                  from jsonb_array_elements(v_told) e loop
-        perform private.grid_notify(g.user_id, 'grid_follow', g.table_id, r.rec, null,
-          r.name || ' · ' || g.name || ': ' || r.text,
+        perform private.notify_open(g.user_id, 'grid_follow', null,
+          r.name || ' (' || g.name || ') was changed', r.text,
+          private.grid_link(g.table_id, r.rec),
           'grid_follow:' || g.user_id || ':' || g.table_id || ':' || r.rec || ':' || r.upto);
         v_n := v_n + 1;
       end loop;
@@ -546,10 +501,10 @@ begin
     if p.named then
       perform private.grid_follow_auto(p.user_id, c.table_id, c.rec);
     end if;
-    perform private.grid_notify(p.user_id, 'grid_comment', c.table_id, c.rec, c.user_id,
-      case when p.named then 'Mention: ' else '' end
-        || private.grid_rec_name(c.table_id, c.rec, p.level) || ' · ' || v_table
-        || ': ' || c.body,
+    perform private.notify_open(p.user_id, 'grid_comment', c.user_id,
+      c.who || case when p.named then ' mentioned you on ' else ' commented on ' end
+        || private.grid_rec_name(c.table_id, c.rec, p.level) || ' (' || v_table || ')',
+      c.body, private.grid_link(c.table_id, c.rec),
       'grid_comment:' || c.id || ':' || p.user_id);
   end loop;
 end $$;
@@ -624,13 +579,9 @@ begin
       raise exception 'unknown_comment' using errcode = '22023';
     end if;
     -- What was taken out of it isn't left under the bell either.
-    update public.report_notifications n
-       set body = left(case when n.body like 'Mention: %' then 'Mention: ' else '' end
-             || private.grid_rec_name(c.table_id, c.rec, private.grid_level(n.user_id, c.table_id))
-             || ' · ' || (select name from private.grid_tables where id = c.table_id)
-             || ': ' || v_body, 300)
-     where n.kind = 'grid_comment' and n.grid_table = c.table_id and n.grid_rec = c.rec
-       and n.dedupe like 'grid_comment:' || c.id || ':%';
+    update public.report_notifications set body = left(v_body, 300)
+     where kind = 'grid_comment' and link = private.grid_link(c.table_id, c.rec)
+       and dedupe like 'grid_comment:' || c.id || ':%';
     perform private.grid_comment_tell(c, false);
   end if;
   return private.grid_comments_json(me, v_level, c.table_id, c.rec);
@@ -656,7 +607,7 @@ begin
   perform private.grid_bump(c.table_id);
   delete from private.grid_comments where id = c.id;
   delete from public.report_notifications
-   where kind = 'grid_comment' and grid_table = c.table_id and grid_rec = c.rec
+   where kind = 'grid_comment' and link = private.grid_link(c.table_id, c.rec)
      and dedupe like 'grid_comment:' || c.id || ':%';
   return private.grid_comments_json(me, v_level, c.table_id, c.rec);
 end $$;
@@ -669,10 +620,10 @@ begin
   for f in select p.oid::regprocedure as sig, n.nspname
              from pg_proc p join pg_namespace n on n.oid = p.pronamespace
             where n.nspname = 'private' and p.proname in ('grid_told_level', 'grid_columns_seen',
-                    'grid_rec_name', 'grid_require_rec', 'grid_notify', 'grid_follow_auto',
+                    'grid_rec_name', 'grid_require_rec', 'grid_link', 'grid_follow_auto',
                     'grid_follow_note', 'grid_follow_text', 'grid_follow_run', 'grid_unseen',
                     'grid_comments_json', 'grid_mentioned', 'grid_comment_tell',
-                    'grid_comment_body', 'notify_kinds')
+                    'grid_comment_body')
                or n.nspname = 'public' and p.proname in ('grid_follow_set', 'grid_marks',
                     'grid_seen_set', 'grid_news', 'grid_comments', 'grid_comment_add',
                     'grid_comment_edit', 'grid_comment_delete')
