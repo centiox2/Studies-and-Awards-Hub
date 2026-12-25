@@ -13,7 +13,6 @@ import 'package:client_tracker/services/grid_tables.dart';
 import 'package:client_tracker/services/profile_service.dart'
     show staffDirectoryProvider;
 import 'package:client_tracker/state/app_state.dart';
-import 'package:client_tracker/state/mobile_navigation.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart' show kSecondaryButton;
 import 'package:flutter/material.dart';
@@ -602,7 +601,8 @@ void main() {
       final container = await pump(tester, cloud);
       await tap(tester, 'grid-open-${_rec(0)}');
       await tap(tester, 'grid-record-comments');
-      await tester.tapOnText(find.textRange.ofSubstring('sahub://task/4'));
+      // The middle of it is in the link.
+      await tester.tap(find.byType(GridCommentText));
       await tester.pumpAndSettle();
       expect(key('grid-record-dialog'), findsNothing);
       expect(container.read(pendingLinkProvider), AppLink.task(4));
@@ -702,6 +702,21 @@ void main() {
     marks.seen(_rec(1));
     await marks.load();
     expect(container.read(gridMarksProvider(1)).changed, isEmpty);
+    // Following it, the same.
+    unawaited(marks.load());
+    await marks.follow(_rec(1), true);
+    expect(container.read(gridMarksProvider(1)).follows, {_rec(1)});
+    // Something newer came with that read: asked again once it's cleared.
+    cloud
+      ..changed = {_rec(2)}
+      ..version = 6;
+    await marks.load();
+    unawaited(marks.load());
+    marks.seen(_rec(2));
+    cloud.version = 7;
+    await tester.pumpAndSettle();
+    expect(container.read(gridMarksProvider(1)).changed, isEmpty);
+    expect(container.read(gridMarksProvider(1)).upto, 7);
   });
 
   for (final (mode, size, text, ratio, brightness) in [
@@ -784,11 +799,15 @@ void main() {
         await shot('record');
         await tap(tester, 'grid-record-comments');
         await shot('comments');
+        await tester.ensureVisible(key('grid-comment-edit-2'));
+        await tester.pumpAndSettle();
         await tap(tester, 'grid-comment-edit-2');
         await tester.ensureVisible(key('grid-comment-edit-save'));
         await tester.pumpAndSettle();
         await shot('comment-edit');
         await tap(tester, 'grid-comment-edit-cancel');
+        await tester.ensureVisible(key('grid-comment-field'));
+        await tester.pumpAndSettle();
         await type(tester, 'grid-comment-field', 'Ask @');
         expect(key('grid-mention-tori').hitTestable(), findsOneWidget);
         await shot('mention');

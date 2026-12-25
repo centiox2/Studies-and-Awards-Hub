@@ -2100,6 +2100,7 @@ class _GridSheetState extends State<GridSheet> {
                                 rec: r.rec,
                                 padding: room,
                                 alignment: up,
+                                long: _numberOf[r]! > 99,
                                 child: Align(
                                   alignment: up,
                                   // Under the pointer: a box to tick.

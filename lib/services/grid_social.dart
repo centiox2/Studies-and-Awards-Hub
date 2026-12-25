@@ -137,6 +137,11 @@ class GridMarksNotifier extends Notifier<GridMarks> {
   Future<void> _line = Future.value();
   bool _waiting = false;
 
+  /// Dots cleared here that the server isn't told of yet (null: all of
+  /// them), and whether a read since then may have brought something newer.
+  final _clearing = <(String?, int)>[];
+  bool _again = false;
+
   /// How many show the table itself (not only a record of it).
   int _open = 0;
 
@@ -180,12 +185,22 @@ class GridMarksNotifier extends Notifier<GridMarks> {
           await _call('grid_marks', {'p_open': open}),
         );
         if (!ref.mounted || ref.read(currentUserProvider)?.id != me) return;
-        state = marks;
+        state = _cleared(marks);
         if (open) ref.read(gridNewsProvider.notifier).opened(table);
       } catch (_) {
         // As they were.
       }
     });
+  }
+
+  GridMarks _cleared(GridMarks marks) {
+    final left = {
+      for (final rec in marks.changed)
+        if (!_clearing.any((c) => c.$1 == null || c.$1 == rec)) rec,
+    };
+    if (left.length == marks.changed.length) return marks;
+    if (_clearing.any((c) => c.$2 < marks.upto)) _again = true;
+    return marks.copyWith(changed: left);
   }
 
   /// The table came on the screen ([on]), or left it.
@@ -202,14 +217,25 @@ class GridMarksNotifier extends Notifier<GridMarks> {
     unawaited(_seen(rec, upto));
   }
 
-  Future<void> _seen(String? rec, int upto) => _next(() async {
-    if (!ref.mounted) return;
-    try {
-      await _call('grid_seen_set', {'p_rec': ?rec, 'p_upto': upto});
-    } catch (_) {
-      // It shows again after the next read.
-    }
-  });
+  Future<void> _seen(String? rec, int upto) {
+    final mark = (rec, upto);
+    _clearing.add(mark);
+    return _next(() async {
+      try {
+        if (ref.mounted) {
+          await _call('grid_seen_set', {'p_rec': ?rec, 'p_upto': upto});
+        }
+      } catch (_) {
+        // It shows again after the next read.
+      } finally {
+        _clearing.remove(mark);
+      }
+      if (_again && _clearing.isEmpty && ref.mounted) {
+        _again = false;
+        unawaited(load());
+      }
+    });
+  }
 
   /// "Mark all as seen".
   Future<void> seenAll() {
@@ -224,6 +250,8 @@ class GridMarksNotifier extends Notifier<GridMarks> {
     _follows(rec, on);
     try {
       await _next(() => _call('grid_follow_set', {'p_rec': rec, 'p_on': on}));
+      // A read that was on its way may have put it back.
+      if (ref.mounted) _follows(rec, on);
     } catch (_) {
       if (ref.mounted) _follows(rec, !on);
       rethrow;
