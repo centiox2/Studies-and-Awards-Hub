@@ -10,6 +10,8 @@ import '../services/app_info.dart';
 import '../services/cloud/cloud_api.dart';
 import '../services/cloud/supabase_cloud_api.dart';
 import '../services/cloud/sync_engine.dart';
+import '../services/phone_alerts.dart' show PhoneAlerts;
+import '../services/session_secrets.dart' show SessionSecrets;
 import 'app_state.dart';
 import 'app_visibility.dart';
 
@@ -285,6 +287,7 @@ class CloudSyncController extends Notifier<CloudSyncState> {
       final claimed = _accounts
           ? (await api.usersStatus()) == 'ready'
           : (await api.adminStatus()) == 'claimed';
+      if (_accounts) unawaited(_endLeftSignIns(api));
       if (_accounts && !await _finishOfflineSignIn(api)) return;
       final read = _readToken;
       final push = _pushToken;
@@ -713,7 +716,36 @@ class CloudSyncController extends Notifier<CloudSyncState> {
     if (token != null && api != null) {
       try {
         await api.userLogout(token);
-      } catch (_) {}
+      } catch (_) {
+        // No internet: kept until there is, or this device would stay
+        // signed in online (and a phone would go on getting their
+        // notifications).
+        if (!ref.mounted) return;
+        final auth = ref.read(authRepositoryProvider);
+        final left = auth.profileToken(SessionSecrets.endedKey);
+        auth.setProfileToken(
+          SessionSecrets.endedKey,
+          left == null ? token : '$left\n$token',
+        );
+        unawaited(PhoneAlerts.endSignInLater());
+      }
+    }
+  }
+
+  /// Connected again: sign-ins ended here without internet end online too.
+  Future<void> _endLeftSignIns(CloudApi api) async {
+    final auth = ref.read(authRepositoryProvider);
+    final left = auth.profileToken(SessionSecrets.endedKey);
+    if (left == null) return;
+    try {
+      for (final token in left.split('\n')) {
+        await api.userLogout(token);
+      }
+      if (ref.mounted && auth.profileToken(SessionSecrets.endedKey) == left) {
+        auth.setProfileToken(SessionSecrets.endedKey, null);
+      }
+    } catch (_) {
+      // Next time it connects.
     }
   }
 

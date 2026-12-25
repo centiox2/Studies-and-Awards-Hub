@@ -318,7 +318,7 @@ void main() {
           {'id': 2, 'kind': 'assigned', 'created_at': '2026-12-09T06:00:00Z'},
         ],
         fetchSettings: (_) async => settings,
-        show: (id, _, _) async => shown.add(id),
+        show: (id, _, _, {link, sound = true}) async => shown.add(id),
         now: DateTime.utc(2026, 12, 9, 9),
         lastShown: (_) async => last,
         setLastShown: (_, id) async => last = id,

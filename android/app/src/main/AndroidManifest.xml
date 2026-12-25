@@ -64,10 +64,19 @@
              closed: S&A Hub's channel and icon. -->
         <meta-data
             android:name="com.google.firebase.messaging.default_notification_channel_id"
-            android:value="sahub_alerts" />
+            android:value="sahub_alerts_v2_chime" />
         <meta-data
             android:name="com.google.firebase.messaging.default_notification_icon"
             android:resource="@drawable/ic_stat_notify" />
+        <!-- With the app open: Firebase hands the app what came instead of
+             showing it (PushSetup.kt). -->
+        <service
+            android:name=".PushMessages"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>
         <!-- To-dos with a time: shown by Android when it comes, with the app
              closed (flutter_local_notifications). -->
         <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver" />

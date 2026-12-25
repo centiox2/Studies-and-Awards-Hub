@@ -9,6 +9,7 @@ import 'cloud/cloud_api.dart';
 import 'error_reporter.dart';
 import 'todo_model.dart' show cutText;
 
+export '../models/notification_kind.dart';
 export '../models/notify_settings.dart';
 
 typedef _Call = Future<Object?> Function(
@@ -134,46 +135,6 @@ final accountSignInsProvider = Provider<AccountSignInsService>(
 );
 
 // ------------------------------------------------------- notifications ---
-
-/// The Daily reports notifications a person can switch off, in the order
-/// Settings lists them: (kind, what, when).
-const notificationKinds = <(String, String, String)>[
-  ('assigned', 'A task is given to you', 'Or a task of yours is updated'),
-  ('reassigned', 'Your task is given to someone else', ''),
-  ('submitted', 'A task you gave is sent for review', ''),
-  ('approved', 'Your task is approved', ''),
-  ('returned', 'Your task is returned', 'With what to fix'),
-  ('comment', 'Comments on your tasks', ''),
-  ('mention', 'Someone mentions you', 'With @ in a comment or a task'),
-  ('blocked', 'Someone is blocked on a task', 'Tasks you gave or oversee'),
-  (
-    'overdue',
-    'A task isn’t sent for review by its due time',
-    'Yours, or one you gave (5 pm when it has no time)',
-  ),
-  ('reminder', 'Daily report reminder', 'When a manager reminds you'),
-  (
-    'follow_up',
-    'Students to follow up',
-    'Each morning, yours with no dated note in Airtable for 30 days',
-  ),
-  (
-    'doc_expiry',
-    'A client’s document expires soon',
-    'Passport, visa and the like: 30, 14 and 7 days before, and on the day',
-  ),
-  (
-    'digest',
-    'Morning summary',
-    'What’s due, overdue, to review and unread, at the time you choose',
-  ),
-  (
-    'leave_request',
-    'Someone asks for leave',
-    'When you approve their leave (department heads and admins)',
-  ),
-  ('leave_decision', 'Your leave is approved or declined', ''),
-];
 
 class NotifyPrefsService {
   NotifyPrefsService(this._call);

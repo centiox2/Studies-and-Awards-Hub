@@ -1,18 +1,18 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../design/app_theme.dart';
 import '../../services/daily_reports_service.dart';
-import '../../services/students_service.dart'
-    show StudentsFocus, studentsFocusProvider;
+import '../../services/phone_alerts.dart' show PhoneAlerts;
 import '../../state/app_state.dart';
 import '../../state/mobile_navigation.dart';
-import '../leave/leave_screen.dart' show LeaveTab, showLeaveDialog;
+import '../../widgets/mentions.dart';
+import 'open_notification.dart';
 import 'report_editor.dart';
 import 'report_style.dart';
 import 'report_ui.dart';
-import 'task_detail.dart';
-import '../../widgets/mentions.dart';
 
 /// The bell: the number of unread notifications. Opens the list.
 ///
@@ -97,11 +97,21 @@ class ReportBell extends ConsumerWidget {
 
 /// The newest notifications: a panel under the button on wide screens, a
 /// sheet on phones. Unread ones are marked; tapping one reads it and
-/// opens its task.
-Future<void> showReportNotifications(BuildContext context, WidgetRef ref) {
+/// opens what it's about in place of the list.
+Future<void> showReportNotifications(
+  BuildContext context,
+  WidgetRef ref,
+) async {
+  final chosen = await _pickNotification(context);
+  if (chosen != null && context.mounted) {
+    await openNotification(context, ref, chosen);
+  }
+}
+
+Future<ReportNotification?> _pickNotification(BuildContext context) {
   final size = MediaQuery.sizeOf(context);
   if (size.width < 600) {
-    return showModalBottomSheet<void>(
+    return showModalBottomSheet<ReportNotification>(
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
@@ -111,7 +121,7 @@ Future<void> showReportNotifications(BuildContext context, WidgetRef ref) {
       ),
     );
   }
-  return showGeneralDialog<void>(
+  return showGeneralDialog<ReportNotification>(
     context: context,
     barrierDismissible: true,
     barrierLabel: 'Close',
@@ -137,38 +147,34 @@ Future<void> showReportNotifications(BuildContext context, WidgetRef ref) {
   );
 }
 
-/// The task a notification is about, as it is now; null when it was
-/// deleted or can no longer be seen. Usually it comes with the
-/// notification, so it opens at once.
-Future<ActivityReport?> notificationTask(
-  DailyReportsService service,
-  ReportNotification n,
-) async {
-  final id = n.reportId;
-  if (id == null) return null;
-  if (n.report case final task?) return task;
-  if (n.task.isEmpty) return null;
-  final found = await service.list(ReportFilter(search: '#$id', limit: 1));
-  return found.where((t) => t.id == id).firstOrNull;
-}
-
 /// Which notifications the centre shows.
-enum NotificationFilter { all, unread, mentions, tasks, students, leave }
+enum NotificationFilter {
+  all,
+  unread,
+  mentions,
+  tasks,
+  students,
+  tables,
+  leave,
+}
 
 /// Leave asked for, cancelled, approved or declined.
 bool isLeaveNotification(ReportNotification n) =>
-    n.kind == NotificationKind.leaveRequest ||
-    n.kind == NotificationKind.leaveDecision;
+    n.kind.topic == NotificationTopic.leave;
+
+/// About a table or a record in it (also a kind newer than this version).
+bool isTableNotification(ReportNotification n) =>
+    n.kind.topic == NotificationTopic.tables ||
+    n.link.startsWith('sahub://table/');
 
 bool notificationShown(ReportNotification n, NotificationFilter f) =>
     switch (f) {
       NotificationFilter.all => true,
       NotificationFilter.unread => !n.read,
-      NotificationFilter.mentions => n.kind == NotificationKind.mention,
+      NotificationFilter.mentions => n.code.endsWith('mention'),
       NotificationFilter.tasks => n.reportId != null,
-      NotificationFilter.students =>
-        n.kind == NotificationKind.followUp ||
-            n.kind == NotificationKind.docExpiry,
+      NotificationFilter.students => n.kind.topic == NotificationTopic.students,
+      NotificationFilter.tables => isTableNotification(n),
       NotificationFilter.leave => isLeaveNotification(n),
     };
 
@@ -184,20 +190,52 @@ String notificationGroup(DateTime at, DateTime now) {
       : 'Earlier';
 }
 
-/// A kind's colour in the list.
-Tone notificationTone(NotificationKind k) => switch (k) {
-  NotificationKind.returned ||
-  NotificationKind.blocked ||
-  NotificationKind.overdue => Tone.red,
-  NotificationKind.approved => Tone.green,
-  NotificationKind.submitted || NotificationKind.leaveRequest => Tone.purple,
-  NotificationKind.leaveDecision => Tone.blue,
-  NotificationKind.mention || NotificationKind.comment => Tone.blue,
-  NotificationKind.dueToday ||
-  NotificationKind.reminder ||
-  NotificationKind.digest => Tone.amber,
-  _ => Tone.neutral,
-};
+/// What several notifications in a row can be about: one task, or one
+/// record. Null: this one stands alone.
+String? notificationSubject(ReportNotification n) => n.reportId != null
+    ? 'task ${n.reportId}'
+    : n.link.isEmpty
+    ? null
+    : n.link;
+
+/// [items] (newest first) by day, and in each day those about the same
+/// thing together, where the newest of them is.
+List<(String day, List<List<ReportNotification>>)> notificationDays(
+  List<ReportNotification> items,
+  DateTime now,
+) {
+  final days = <(String, List<List<ReportNotification>>)>[];
+  final bySubject = <String, List<ReportNotification>>{};
+  for (final n in items) {
+    final day = notificationGroup(n.createdAt, now);
+    if (days.isEmpty || days.last.$1 != day) {
+      days.add((day, []));
+      bySubject.clear();
+    }
+    final subject = notificationSubject(n);
+    final together = subject == null ? null : bySubject[subject];
+    if (together != null) {
+      together.add(n);
+      continue;
+    }
+    final alone = [n];
+    if (subject != null) bySubject[subject] = alone;
+    days.last.$2.add(alone);
+  }
+  return days;
+}
+
+/// When "Remind me" can bring one back: in an hour, tomorrow morning, and
+/// next Monday morning (unless that's tomorrow).
+List<(String label, DateTime at)> remindTimes(DateTime now) {
+  DateTime at8(int days) => DateTime(now.year, now.month, now.day + days, 8);
+  final toMonday = 8 - now.weekday;
+  return [
+    ('In 1 hour', now.add(const Duration(hours: 1))),
+    ('Tomorrow at 8:00', at8(1)),
+    if (toMonday != 1) ('On Monday at 8:00', at8(toMonday)),
+  ];
+}
 
 class _Notifications extends ConsumerStatefulWidget {
   const _Notifications({required this.sheet});
@@ -212,18 +250,32 @@ class _NotificationsState extends ConsumerState<_Notifications> {
   Object? _error;
   var _filter = NotificationFilter.all;
 
+  /// Read here, but perhaps not online yet: still read when the list is
+  /// loaded again meanwhile.
+  final _readHere = <int>{};
+
+  /// The tasks and records whose older ones are shown too.
+  final _open = <String>{};
+
   @override
   void initState() {
     super.initState();
     _load();
+    // A new one while the list is open.
+    ref.listenManual(reportBadgeProvider, (before, after) {
+      if (before != null && after != null && after.newSince(before)) _load();
+    });
   }
 
   Future<void> _load() async {
+    if (_error != null) setState(() => _error = null);
     try {
       final items = await ref.read(reportNotificationsProvider).load();
       if (!mounted) return;
       setState(() {
-        _items = items;
+        _items = [
+          for (final n in items) _readHere.contains(n.id) ? n.asRead() : n,
+        ];
         _error = null;
       });
     } catch (e) {
@@ -231,6 +283,7 @@ class _NotificationsState extends ConsumerState<_Notifications> {
     }
   }
 
+  /// [ids]: null for all of them.
   Future<void> _markRead([List<int>? ids]) async {
     final items = _items;
     if (items == null) return;
@@ -239,93 +292,71 @@ class _NotificationsState extends ConsumerState<_Notifications> {
       for (final n in items)
         if (!n.read && (ids == null || ids.contains(n.id))) n.id: n,
     };
+    if (before.isEmpty) return;
+    _readHere.addAll(before.keys);
     setState(() {
       _items = [
-        for (final n in items)
-          ids == null || ids.contains(n.id) ? n.asRead() : n,
+        for (final n in items) before.containsKey(n.id) ? n.asRead() : n,
       ];
     });
+    final messenger = ScaffoldMessenger.of(context);
     try {
-      await ref.read(dailyReportsProvider).markRead(ids);
-      if (mounted) ref.read(reportBadgeProvider.notifier).refresh();
+      await ref
+          .read(reportBadgeProvider.notifier)
+          .markRead(ids == null ? null : before.keys.toList());
     } catch (e) {
+      _readHere.removeAll(before.keys);
+      // (Said also when the list has closed: it is still unread.)
+      reportSnack(messenger, describeReportError(e));
       if (mounted) {
         setState(
           () => _items = [for (final n in _items ?? items) before[n.id] ?? n],
         );
-        reportSnack(ScaffoldMessenger.of(context), describeReportError(e));
       }
     }
   }
 
-  Future<void> _open(ReportNotification n) async {
-    if (!n.read) await _markRead([n.id]);
-    if (!mounted) return;
-    final id = n.reportId;
-    final appActions = ref.read(appActionsProvider);
-    final navigator = Navigator.of(context);
-    // Students to follow up: My students, only those, or the one.
-    // A document expiring: that client.
-    if (n.kind == NotificationKind.followUp ||
-        n.kind == NotificationKind.docExpiry) {
-      navigator.pop();
-      ref
-          .read(studentsFocusProvider.notifier)
-          .request(
-            StudentsFocus(
-              followUps: n.kind == NotificationKind.followUp,
-              studentId: n.studentId,
-            ),
-          );
-      appActions.selectTab(AppTab.students);
-      return;
-    }
-    // Leave: the requests waiting for an answer; one's own leave once
-    // answered; the calendar when approved leave was cancelled.
-    if (isLeaveNotification(n)) {
-      final host = navigator.context;
-      navigator.pop();
-      if (host.mounted) {
-        await showLeaveDialog(
-          host,
-          tab: n.kind == NotificationKind.leaveDecision
-              ? LeaveTab.mine
-              : n.body.startsWith('Cancelled: ')
-              ? LeaveTab.calendar
-              : LeaveTab.approvals,
-        );
-      }
-      return;
-    }
-    // The 4 pm reminder: straight to the add box, ready to type.
-    if (n.kind == NotificationKind.reminder || id == null) {
-      navigator.pop();
-      if (n.kind == NotificationKind.reminder) {
-        ref.read(reportFocusProvider.notifier).request(ReportFocus.quickLine);
-      }
-      appActions.selectTab(AppTab.dailyReports);
-      return;
-    }
-    final service = ref.read(dailyReportsProvider);
+  /// Opens at once: marking it read (with the others about the same task)
+  /// doesn't hold it up.
+  void _choose(ReportNotification n) {
+    final subject = notificationSubject(n);
+    _markRead([
+      for (final x in _items ?? [n])
+        if (x.id == n.id ||
+            (subject != null && notificationSubject(x) == subject))
+          x.id,
+    ]);
+    Navigator.of(context).pop(n);
+  }
+
+  /// Away until [at], when it comes back as a new one.
+  Future<void> _later(ReportNotification n, String label, DateTime at) async {
     final messenger = ScaffoldMessenger.of(context);
-    try {
-      final start = ref.read(reportStartProvider);
-      final meta = start?.meta ?? await service.meta();
-      final task = await notificationTask(service, n);
-      if (!mounted) return;
-      if (task == null) {
-        reportSnack(messenger, 'That task has been deleted.');
-        return;
+    final service = ref.read(dailyReportsProvider);
+    final badge = ref.read(reportBadgeProvider.notifier);
+    setState(() => _items = [...?_items]..removeWhere((x) => x.id == n.id));
+    Future<void> put(DateTime? when) async {
+      try {
+        await service.remindLater(n.id, when);
+        if (when != null) PhoneAlerts.clearShown([n.id]).ignore();
+      } catch (e) {
+        reportSnack(messenger, describeReportError(e));
       }
-      // The task opens in place of this list.
-      final host = navigator.context;
-      navigator.pop();
-      if (host.mounted) {
-        await showReportDetails(host, meta: meta, report: task);
-      }
-    } catch (e) {
-      reportSnack(messenger, describeReportError(e));
+      unawaited(badge.refresh());
+      if (mounted) await _load();
     }
+
+    await put(at);
+    if (!messenger.mounted || (_items?.any((x) => x.id == n.id) ?? false)) {
+      return;
+    }
+    messenger.showSnackBar(
+      SnackBar(
+        key: const ValueKey('notification-later-said'),
+        content: Text('You’ll be reminded ${label.toLowerCase()}'),
+        action: SnackBarAction(label: 'Undo', onPressed: () => put(null)),
+      ),
+    );
   }
 
   void _settings() {
@@ -344,6 +375,9 @@ class _NotificationsState extends ConsumerState<_Notifications> {
     final students = ref
         .watch(availableAppTabsProvider)
         .contains(AppTab.students);
+    final tables =
+        _filter == NotificationFilter.tables ||
+        (items?.any(isTableNotification) ?? false);
     final leave =
         _filter == NotificationFilter.leave ||
         (items?.any(isLeaveNotification) ?? false);
@@ -351,33 +385,29 @@ class _NotificationsState extends ConsumerState<_Notifications> {
       for (final n in items ?? const <ReportNotification>[])
         if (notificationShown(n, _filter)) n,
     ];
-    final now = DateTime.now();
     final rows = <Widget>[];
-    String? group;
-    for (final n in shown) {
-      final g = notificationGroup(n.createdAt, now);
-      if (g != group) {
-        group = g;
+    for (final (day, bundles) in notificationDays(shown, DateTime.now())) {
+      rows.add(
+        Padding(
+          padding: EdgeInsets.fromLTRB(4, rows.isEmpty ? 2 : 14, 4, 6),
+          child: Text(
+            day.toUpperCase(),
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: c.textMuted,
+              fontWeight: FontWeight.w700,
+              letterSpacing: .8,
+            ),
+          ),
+        ),
+      );
+      for (final bundle in bundles) {
         rows.add(
           Padding(
-            padding: EdgeInsets.fromLTRB(4, rows.isEmpty ? 2 : 14, 4, 6),
-            child: Text(
-              g.toUpperCase(),
-              style: theme.textTheme.labelSmall?.copyWith(
-                color: c.textMuted,
-                fontWeight: FontWeight.w700,
-                letterSpacing: .8,
-              ),
-            ),
+            padding: const EdgeInsets.only(bottom: 6),
+            child: _bundle(theme, c, day, bundle),
           ),
         );
       }
-      rows.add(
-        Padding(
-          padding: const EdgeInsets.only(bottom: 6),
-          child: _item(theme, c, n),
-        ),
-      );
     }
     final list = items == null
         ? Center(
@@ -385,7 +415,22 @@ class _NotificationsState extends ConsumerState<_Notifications> {
               padding: const EdgeInsets.all(24),
               child: _error == null
                   ? const CircularProgressIndicator()
-                  : Text(describeReportError(_error!), style: muted),
+                  : Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          describeReportError(_error!),
+                          textAlign: TextAlign.center,
+                          style: muted,
+                        ),
+                        const SizedBox(height: 12),
+                        OutlinedButton(
+                          key: const ValueKey('notifications-retry'),
+                          onPressed: _load,
+                          child: const Text('Try again'),
+                        ),
+                      ],
+                    ),
             ),
           )
         : shown.isEmpty
@@ -457,20 +502,25 @@ class _NotificationsState extends ConsumerState<_Notifications> {
           padding: EdgeInsets.fromLTRB(16, widget.sheet ? 0 : 8, 6, 2),
           child: Row(
             children: [
-              Flexible(
-                child: Text(
-                  'Notifications',
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
+              Expanded(
+                child: Row(
+                  children: [
+                    Flexible(
+                      child: Text(
+                        'Notifications',
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    if (unread > 0) ...[
+                      const SizedBox(width: 8),
+                      ToneTag('$unread new', tone: Tone.red),
+                    ],
+                  ],
                 ),
               ),
-              if (unread > 0) ...[
-                const SizedBox(width: 8),
-                ToneTag('$unread new', tone: Tone.red),
-              ],
-              const Spacer(),
               IconButton(
                 key: const ValueKey('notifications-close'),
                 tooltip: 'Close',
@@ -515,6 +565,12 @@ class _NotificationsState extends ConsumerState<_Notifications> {
                           'Students',
                           const ValueKey('notifications-filter-students'),
                         ),
+                      if (tables)
+                        (
+                          NotificationFilter.tables,
+                          'Tables',
+                          const ValueKey('notifications-filter-tables'),
+                        ),
                       if (leave)
                         (
                           NotificationFilter.leave,
@@ -546,8 +602,8 @@ class _NotificationsState extends ConsumerState<_Notifications> {
                   style: TextButton.styleFrom(foregroundColor: c.textSecondary),
                   onPressed: _settings,
                   icon: const Icon(Icons.tune_rounded, size: 16),
-                  label: const Text(
-                    'Notification settings',
+                  label: Text(
+                    widget.sheet ? 'Settings' : 'Notification settings',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -597,8 +653,85 @@ class _NotificationsState extends ConsumerState<_Notifications> {
     );
   }
 
+  /// The newest about one task or record, with the day's others about it a
+  /// tap away.
+  Widget _bundle(
+    ThemeData theme,
+    Clarity c,
+    String day,
+    List<ReportNotification> bundle,
+  ) {
+    final [first, ...rest] = bundle;
+    if (rest.isEmpty) return _item(theme, c, first);
+    final key = '$day ${notificationSubject(first)}';
+    final open = _open.contains(key);
+    final unread = rest.where((n) => !n.read).length;
+    final count = rest.length;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _item(theme, c, first),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(
+            key: ValueKey('notifications-more-${first.id}'),
+            style: TextButton.styleFrom(foregroundColor: c.textSecondary),
+            onPressed: () =>
+                setState(() => open ? _open.remove(key) : _open.add(key)),
+            icon: Icon(open ? Icons.expand_less : Icons.expand_more, size: 18),
+            label: Text(
+              open
+                  ? 'Show less'
+                  : '$count more about this'
+                        '${unread == 0 ? '' : ' ($unread unread)'}',
+            ),
+          ),
+        ),
+        if (open)
+          for (final n in rest)
+            Padding(
+              padding: const EdgeInsets.only(left: 16, bottom: 6),
+              child: _item(theme, c, n),
+            ),
+      ],
+    );
+  }
+
+  /// Read it, or be reminded of it later.
+  Widget _more(Clarity c, ReportNotification n) =>
+      PopupMenuButton<VoidCallback>(
+        key: ValueKey('notification-menu-${n.id}'),
+        tooltip: 'More',
+        icon: Icon(Icons.more_horiz, size: 18, color: c.textMuted),
+        onSelected: (run) => run(),
+        itemBuilder: (_) => [
+          PopupMenuItem(value: () => _choose(n), child: const Text('Open')),
+          if (!n.read)
+            PopupMenuItem(
+              value: () => _markRead([n.id]),
+              child: const Text('Mark as read'),
+            ),
+          const PopupMenuDivider(),
+          PopupMenuItem(
+            enabled: false,
+            height: 32,
+            child: Text(
+              'Remind me',
+              style: Theme.of(context).textTheme.labelMedium
+                  ?.copyWith(color: c.textMuted),
+            ),
+          ),
+          for (final (i, (label, at)) in remindTimes(DateTime.now()).indexed)
+            PopupMenuItem(
+              key: ValueKey('notification-later-$i'),
+              value: () => _later(n, label, at),
+              child: Text(label),
+            ),
+        ],
+      );
+
   Widget _item(ThemeData theme, Clarity c, ReportNotification n) {
-    final tone = toneColors(notificationTone(n.kind), theme);
+    final tone = toneColors(n.kind.tone, theme);
     final accent = c.accent;
     return Material(
       color: n.read ? c.surface : accent.withValues(alpha: .06),
@@ -611,9 +744,9 @@ class _NotificationsState extends ConsumerState<_Notifications> {
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         key: ValueKey('notification-${n.id}'),
-        onTap: () => _open(n),
+        onTap: () => _choose(n),
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 12, 6, 12),
+          padding: const EdgeInsets.fromLTRB(12, 12, 2, 12),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -663,7 +796,8 @@ class _NotificationsState extends ConsumerState<_Notifications> {
                 IconButton(
                   key: ValueKey('notification-read-${n.id}'),
                   tooltip: 'Mark read',
-                  visualDensity: VisualDensity.compact,
+                  // (Easier to hit with a finger on the phone's sheet.)
+                  visualDensity: widget.sheet ? null : VisualDensity.compact,
                   onPressed: () => _markRead([n.id]),
                   icon: Semantics(
                     label: 'Unread',
@@ -677,9 +811,8 @@ class _NotificationsState extends ConsumerState<_Notifications> {
                       ),
                     ),
                   ),
-                )
-              else
-                const SizedBox(width: 8),
+                ),
+              _more(c, n),
             ],
           ),
         ),

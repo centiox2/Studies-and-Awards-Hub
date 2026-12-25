@@ -109,13 +109,24 @@ class MainActivity : FlutterActivity() {
         readLink(intent, initial = true)
     }
 
-    /** A sahub:// link (another app, a chat, the home-screen widget). */
+    /**
+     * A sahub:// link (another app, a chat, the home-screen widget), or a
+     * tapped notification's: "link" from Firebase, "payload" from the app's
+     * own (flutter_local_notifications).
+     */
     private fun readLink(intent: Intent?, initial: Boolean) {
-        if (intent?.action != Intent.ACTION_VIEW) return
-        val data = intent.dataString ?: return
+        if (intent == null) return
+        // Opened again from the recent apps: that tap was handled before.
+        if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
+        val data = when (intent.action) {
+            Intent.ACTION_VIEW -> intent.dataString
+            "SELECT_NOTIFICATION" -> intent.getStringExtra("payload")
+            else -> intent.getStringExtra("link")
+        } ?: return
         if (!data.startsWith("sahub://") || data.length > MAX_LINK) return
         // Handled: not again (e.g. on rotate).
         intent.action = null
+        intent.removeExtra("link")
         if (initial || links == null) {
             initialLink = data
         } else {

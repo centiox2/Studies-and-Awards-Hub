@@ -7,6 +7,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../design/app_theme.dart';
+import '../../services/alert_sound.dart';
+import '../../services/app_links.dart' show AppLink;
 import '../../services/desktop_alerts.dart';
 import '../../services/phone_alerts.dart';
 import '../../services/todo_service.dart';
@@ -280,6 +282,9 @@ class TodoReminder {
       if (await PhoneAlerts.showsReminders()) await markSaid();
       return;
     }
+    unawaited(
+      ref.read(alertSoundsProvider).alert(front: ref.read(appInFrontProvider)),
+    );
     // Said here: Android doesn't say it again.
     for (final t in due) {
       unawaited(PhoneAlerts.cancelTodo(t));
@@ -295,6 +300,7 @@ class TodoReminder {
           due.length == 1
               ? first.title
               : '${first.title}, and ${due.length - 1} more',
+          link: AppLink.page(AppTab.todo).url,
         );
       } catch (_) {
         // Windows refused it: shown in the app when it's back.

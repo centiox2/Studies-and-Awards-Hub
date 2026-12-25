@@ -114,6 +114,7 @@ final desktopShellProvider = Provider<void>((ref) {
         'S&A Hub is still running',
         'It’s in the tray, by the clock, so notifications keep coming. '
             'Right-click its icon to quit.',
+        sound: false,
       );
     } catch (_) {
       // Windows refused the notification: the tray icon is still there.

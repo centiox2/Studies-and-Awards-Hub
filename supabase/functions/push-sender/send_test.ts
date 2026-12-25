@@ -12,6 +12,7 @@ import {
   readServiceAccount,
   signedAssertion,
   wording,
+  worthAnotherTry,
 } from "./send.ts";
 
 const note = (kind: string, extra: Record<string, unknown> = {}) => ({
@@ -56,8 +57,12 @@ Deno.test("worded as in the app", () => {
     wording(note("mention", { actor_name: null })).title,
     "Someone mentioned you in a comment",
   );
+  assertEquals(wording(note("mention", { body: "Details: @mary check it" })), {
+    title: "Grace mentioned you in a task",
+    body: "“Visa file”: @mary check it",
+  });
   assertEquals(
-    wording(note("mention", { body: "Details: @mary check it" })).title,
+    wording(note("mention", { body: "Checklist: @mary ring them" })).title,
     "Grace mentioned you in a task",
   );
   assertEquals(
@@ -174,4 +179,74 @@ Deno.test("a phone Firebase no longer knows", () => {
   assert(isDeadToken(404, ""));
   assert(isDeadToken(400, '{"error":{"details":[{"errorCode":"UNREGISTERED"}]}}'));
   assert(!isDeadToken(500, ""));
+});
+
+type Sent = {
+  message: {
+    notification: { title: string; body: string };
+    data: { link: string };
+    android: { notification: { channel_id: string; tag: string } };
+  };
+};
+const sent = (waiting: Parameters<typeof messages>[0]) =>
+  messages(waiting).map((m) => ({
+    token: m.token,
+    ...(m.payload as Sent).message,
+  }));
+
+Deno.test("a kind this doesn't know shows what the server wrote", () => {
+  assertEquals(
+    wording(note("something_new", {
+      title: "Ellis commented on Jem",
+      body: "Have a look",
+    })),
+    { title: "Ellis commented on Jem", body: "Have a look" },
+  );
+  assertEquals(
+    wording(note("something_new", { body: "Have a look", task: null })),
+    { title: "New in S&A Hub", body: "Have a look" },
+  );
+});
+
+Deno.test("each phone's own channel, and where a tap goes", () => {
+  const devices = [
+    { token: "phone-a", channel: "sahub_alerts_v2_bell" },
+    { token: "phone-b", channel: null },
+  ];
+  const out = sent([note("assigned", { devices })]);
+  assertEquals(out.map((m) => m.android.notification.channel_id), [
+    "sahub_alerts_v2_bell",
+    "sahub_alerts",
+  ]);
+  assertEquals(out[0].data.link, "sahub://notification/7");
+});
+
+Deno.test("a burst sounds once, and more than three come as one", () => {
+  const devices = [{ token: "phone-a", channel: "sahub_alerts_v2_bell" }];
+  const of = (n: number, extra = {}) =>
+    Array.from({ length: n }, (_, i) => ({
+      ...note("assigned", { devices, ...extra }),
+      id: i + 1,
+    }));
+  assertEquals(
+    sent(of(3)).map((m) => m.android.notification.channel_id),
+    ["sahub_alerts_v2_bell", "sahub_quiet", "sahub_quiet"],
+  );
+  assertEquals(
+    sent(of(1, { soon: true }))[0].android.notification.channel_id,
+    "sahub_quiet",
+  );
+  const [one, ...none] = sent(of(5));
+  assertEquals(none, []);
+  assertEquals(one.notification.title, "5 new notifications");
+  assertEquals(one.data.link, "sahub://notifications");
+  assertEquals(one.android.notification.tag, "report-5");
+});
+
+Deno.test("Google busy: once more; a phone of another project: dead", () => {
+  assert(worthAnotherTry(503));
+  assert(worthAnotherTry(429));
+  assert(!worthAnotherTry(404));
+  assert(isDeadToken(403, "SENDER_ID_MISMATCH"));
+  assert(!isDeadToken(403, "denied"));
 });

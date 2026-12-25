@@ -5,17 +5,11 @@ import '../models/notify_settings.dart';
 import 'phone_alerts_stub.dart'
     if (dart.library.io) 'phone_alerts_io.dart'
     as impl;
+import 'alert_sound.dart';
+import 'app_links.dart';
 import 'todo_service.dart';
 import 'app_diagnostic_log.dart';
-
-/// Which Daily reports notifications pop up on a device (the same as the
-/// server's instant ones): a task given to you or returned, an @mention, a
-/// task past its due time, a reminder, students to follow up and the
-/// morning summary.
-final alertKinds = {
-  for (final k in NotificationKind.values)
-    if (popUpKinds.contains(k.code)) k,
-};
+import 'toaster.dart';
 
 /// The notifications to show from [items], the newest list from online,
 /// given the newest one shown before ([last]; null the first time on a
@@ -23,7 +17,7 @@ final alertKinds = {
 /// More than three come as one. With the person's [settings]: only the
 /// kinds they let pop up, and nothing in their quiet hours (those wait
 /// under the bell).
-List<({int id, String title, String body})> alertsToShow(
+List<({int id, String title, String body, String link})> alertsToShow(
   List<ReportNotification> items,
   int? last, {
   NotifySettings? settings,
@@ -37,20 +31,29 @@ List<({int id, String title, String body})> alertsToShow(
     for (final n in items)
       if (n.id > last &&
           !n.read &&
-          alertKinds.contains(n.kind) &&
-          (settings?.popsUp(n.kind.code) ?? true))
+          n.popsUp &&
+          (settings?.wants(n.code) ?? true))
         n,
   ];
   if (fresh.length > 3) {
     return [
       (
         id: fresh.first.id,
-        title: '${fresh.length} new in Tasks and reports',
+        title: '${fresh.length} new notifications',
         body: fresh.map((n) => n.title).take(3).join(' · '),
+        link: const AppLink(LinkKind.notification).url,
       ),
     ];
   }
-  return [for (final n in fresh) (id: n.id, title: n.title, body: n.detail)];
+  return [
+    for (final n in fresh)
+      (
+        id: n.id,
+        title: n.title,
+        body: n.detail,
+        link: AppLink.notification(n.id).url,
+      ),
+  ];
 }
 
 int newestId(List<ReportNotification> items) =>
@@ -66,6 +69,9 @@ class PhoneAlerts {
 
   /// What the background check reads (it can't open the app's database).
   static const onKey = 'phone_alerts.on';
+
+  /// The sound chosen in Settings, for the background check too.
+  static const soundKey = 'phone_alerts.sound';
 
   /// Instant notifications (Firebase) reach this phone, so the background
   /// check isn't needed (and the app doesn't repeat what came while it was
@@ -109,10 +115,16 @@ class PhoneAlerts {
     Iterable<TodoItem> items, {
     required bool on,
     required DateTime now,
+    NotifySettings? settings,
   }) async {
     if (!enabled) return;
     try {
-      await impl.scheduleTodos(on ? upcomingTodos(items, now: now) : const []);
+      await impl.scheduleTodos([
+        if (on)
+          for (final t in upcomingTodos(items, now: now))
+            // In quiet hours it still comes (they chose the time), silently.
+            (todo: t, quiet: settings?.quietAt(t.due!) ?? false),
+      ]);
     } catch (_) {
       // Android refused: the app still reminds while it's open.
     }
@@ -136,6 +148,74 @@ class PhoneAlerts {
       return await impl.notificationsAllowed();
     } catch (_) {
       return false;
+    }
+  }
+
+  /// Notifications come with [sound] from now on. Returns its channel, or
+  /// null when Android wouldn't.
+  static Future<String?> useSound(AlertSound sound) async {
+    if (!enabled) return null;
+    try {
+      await SharedPreferencesAsync().setString(soundKey, sound.name);
+      await impl.useChannel(sound);
+      return sound.channel;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Takes the channels of other sounds out of Android's settings, once
+  /// nothing is sent to them any more.
+  static Future<void> dropOtherChannels(String keep) async {
+    if (!enabled) return;
+    try {
+      await impl.dropOtherChannels(keep);
+    } catch (_) {
+      // Listed in Android's settings until the next time.
+    }
+  }
+
+  /// This app's notifications are switched off in Android for its channel.
+  static Future<bool> channelOff(AlertSound sound) async {
+    if (!enabled) return false;
+    try {
+      return await impl.channelOff(sound);
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// The app's notifications in Android's settings.
+  static Future<void> openSettings() async {
+    if (!enabled) return;
+    try {
+      await impl.openSettings();
+    } catch (_) {
+      // Android has no such page.
+    }
+  }
+
+  /// Signed out without internet: Android ends the sign-in online as soon
+  /// as there is some, also with the app closed (else the phone would go
+  /// on getting that person's notifications).
+  static Future<void> endSignInLater() async {
+    if (!enabled) return;
+    try {
+      await impl.endSignInLater();
+    } catch (_) {
+      // The app does it when it next connects.
+    }
+  }
+
+  /// Read here: gone from the phone's list of notifications too ([ids];
+  /// null: all of ours, also when signing out, so the next person on this
+  /// phone doesn't see them).
+  static Future<void> clearShown(List<int>? ids) async {
+    if (!enabled) return;
+    try {
+      await impl.clearShown(ids);
+    } catch (_) {
+      // They stay until swiped away.
     }
   }
 
@@ -187,7 +267,7 @@ Future<void> backgroundCheck({
   required Future<bool> Function() isOn,
   required Future<String?> Function() account,
   required Future<Object?> Function(String token) fetch,
-  required Future<void> Function(int id, String title, String body) show,
+  required DesktopToaster show,
   Future<Object?> Function(String token)? fetchSettings,
   DateTime? now,
   Future<int?> Function(String username) lastShown = PhoneAlerts.lastShown,
@@ -219,8 +299,17 @@ Future<void> backgroundCheck({
   ];
   final last = await lastShown(username);
   final newest = newestId(items);
-  if (newest > (last ?? 0)) await setLastShown(username, newest);
+  // (Noted even with none yet, so the very first one is shown.)
+  if (last == null || newest > last) await setLastShown(username, newest);
+  var sound = true;
   for (final alert in alertsToShow(items, last, settings: settings, now: now)) {
-    await show(alert.id, alert.title, alert.body);
+    await show(
+      alert.id,
+      alert.title,
+      alert.body,
+      link: alert.link,
+      sound: sound,
+    );
+    sound = false;
   }
 }

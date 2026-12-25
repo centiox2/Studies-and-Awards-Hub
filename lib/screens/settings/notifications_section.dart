@@ -6,10 +6,12 @@ import '../daily_reports/week_view.dart' show clockText;
 import '../../services/account_services.dart';
 import '../../services/desktop_alerts.dart';
 import '../../services/desktop_shell.dart';
+import '../../services/kept_notify_settings.dart';
 import '../../services/phone_alerts.dart';
 import '../../state/app_state.dart';
 import '../../state/mobile_navigation.dart';
 import '../../widgets/panels.dart';
+import 'notification_sound_section.dart';
 
 /// On this device: whether to-dos with a time pop up a reminder.
 const todoRemindersPref = 'todo.time_reminders';
@@ -35,16 +37,28 @@ class _NotificationsSectionState extends ConsumerState<NotificationsSection> {
   @override
   void initState() {
     super.initState();
-    if (ref.read(availableAppTabsProvider).contains(AppTab.dailyReports)) {
-      _load();
-    }
+    if (_hasBell) _load();
+  }
+
+  /// Everyone with an account has the bell, whatever their pages.
+  bool get _hasBell =>
+      ref.read(availableAppTabsProvider).contains(AppTab.dailyReports) ||
+      (ref.read(accountsEnabledProvider) &&
+          ref.read(currentUserProvider) != null);
+
+  /// Quiet hours count at once on this device too, also offline.
+  void _keep(NotifySettings s) {
+    final user = ref.read(currentUserProvider)?.id;
+    if (user != null) keepNotifySettings(ref.read(uiPrefProvider), user, s);
   }
 
   Future<void> _load() async {
     setState(() => _failed = false);
     try {
       final s = await ref.read(notifyPrefsProvider).settings();
-      if (mounted) setState(() => _s = s);
+      if (!mounted) return;
+      _keep(s);
+      setState(() => _s = s);
     } catch (_) {
       if (mounted) setState(() => _failed = true);
     }
@@ -59,7 +73,9 @@ class _NotificationsSectionState extends ConsumerState<NotificationsSection> {
     });
     try {
       final saved = await ref.read(notifyPrefsProvider).save(next);
-      if (mounted) setState(() => _s = saved);
+      if (!mounted) return;
+      _keep(saved);
+      setState(() => _s = saved);
     } catch (_) {
       if (!mounted) return;
       setState(() => _s = before);
@@ -135,7 +151,7 @@ class _NotificationsSectionState extends ConsumerState<NotificationsSection> {
                   ],
                 ),
               ),
-              for (final (kind, label, hint) in notificationKinds)
+              for (final (kind, label, hint, popsUp) in s.kinds)
                 if (kind != 'digest')
                   _KindRow(
                     key: ValueKey('notify-row-$kind'),
@@ -143,7 +159,7 @@ class _NotificationsSectionState extends ConsumerState<NotificationsSection> {
                     label: label,
                     hint: hint,
                     bell: s.underBell(kind),
-                    popUp: popUpKinds.contains(kind) ? s.popsUp(kind) : null,
+                    popUp: popsUp ? s.wants(kind) : null,
                     onBell: _saving ? null : (v) => _bell(kind, v),
                     onPopUp: _saving || !s.underBell(kind)
                         ? null
@@ -221,6 +237,15 @@ class _NotificationsSectionState extends ConsumerState<NotificationsSection> {
               ? null
               : (v) => _save(s.copyWith(quietWeekends: v)),
         ),
+        if (quiet && s.quietFrom == s.quietTo)
+          Padding(
+            padding: const EdgeInsets.only(left: 28, top: 4),
+            child: Text(
+              'Both times are the same, so there are no quiet hours.',
+              key: const ValueKey('notify-quiet-same'),
+              style: muted,
+            ),
+          ),
         if (s.quietNow) ...[
           const SizedBox(height: 8),
           Row(
@@ -296,7 +321,7 @@ class _NotificationsSectionState extends ConsumerState<NotificationsSection> {
     );
     final tabs = ref.watch(availableAppTabsProvider);
     final prefs = ref.watch(uiPrefProvider);
-    final reportsTab = tabs.contains(AppTab.dailyReports);
+    final reportsTab = _hasBell;
     final todoTab = tabs.contains(AppTab.todo);
 
     Widget body;
@@ -392,6 +417,10 @@ class _NotificationsSectionState extends ConsumerState<NotificationsSection> {
                     ref.read(phoneAlertsProvider.notifier).apply();
                   },
                 ),
+              ],
+              if (reportsTab || todoTab) ...[
+                const Divider(height: 24),
+                const NotificationSoundSection(),
               ],
               // Windows: they keep coming with the window closed.
               if (DesktopShell.enabled) ...[

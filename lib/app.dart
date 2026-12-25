@@ -5,12 +5,14 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'design/app_theme.dart';
+import 'design/tone.dart';
 import 'screens/news/news_screen.dart';
 import 'screens/students/students_screen.dart';
 import 'screens/tables/tables_screen.dart';
 import 'screens/ai_summary/ai_summary_screen.dart';
 import 'screens/daily_reports/daily_reports_screen.dart';
 import 'screens/daily_reports/notifications_sheet.dart';
+import 'screens/daily_reports/open_notification.dart';
 import 'services/diagnostic_trail.dart';
 import 'services/home_widget.dart';
 import 'services/daily_reports_service.dart';
@@ -259,9 +261,10 @@ class _HomeShellState extends ConsumerState<HomeShell> {
         _today = now;
         ref.read(dataVersionProvider.notifier).bump();
         ref.read(autoBackupProvider.notifier).ensureToday();
-        // Windows: today's overdue offer letters, once.
-        ref.read(desktopAlertsProvider.notifier).checkOffers();
       }
+      // Notifications: today's overdue offer letters, once, and any that
+      // couldn't be fetched.
+      ref.read(desktopAlertsProvider.notifier).tick();
     });
     ref.listenManual(appVisibleProvider, (before, visible) {
       if (visible && before == false) {
@@ -718,8 +721,18 @@ class _HomeShellState extends ConsumerState<HomeShell> {
     );
   }
 
-  /// The buttons in a page's header (the main one last).
-  List<Widget> _headerActions(AppTab tab) {
+  /// The buttons in a page's header (the main one last). The bell is on
+  /// Tasks and reports; without that page it is on every page.
+  List<Widget> _headerActions(AppTab tab) => [
+    if (AppLayout.sidebar(context) &&
+        ref.watch(accountsEnabledProvider) &&
+        ref.watch(currentUserProvider) != null &&
+        !ref.watch(availableAppTabsProvider).contains(AppTab.dailyReports))
+      const ReportBell(),
+    ..._pageActions(tab),
+  ];
+
+  List<Widget> _pageActions(AppTab tab) {
     final canEdit = ref.read(canEditProvider);
     final narrow = MediaQuery.sizeOf(context).width < 920;
     Widget newWeek() => FilledButton.icon(
@@ -839,32 +852,34 @@ class _HomeShellState extends ConsumerState<HomeShell> {
         : Badge(smallSize: 8, child: icon);
   }
 
-  /// Shows the newest unread notification for a few seconds.
-  Future<void> _announceNotification() async {
-    try {
-      final items = await ref.read(reportNotificationsProvider).load();
-      final n = items.where((i) => !i.read).firstOrNull;
-      if (n == null || !mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          key: const ValueKey('notification-snack'),
-          content: AppNotice(
-            text: n.title,
-            detail: n.detail.isEmpty ? null : n.detail,
-            icon: n.kind.icon,
-            tone: notificationTone(n.kind),
-          ),
-          action: SnackBarAction(
-            label: 'View',
-            onPressed: () {
-              if (mounted) showReportNotifications(context, ref);
-            },
-          ),
+  /// Says what's new for a few seconds (desktop_alerts.dart decides when).
+  void _announce(AppAlert alert) {
+    if (!mounted) return;
+    final n = alert.items.first;
+    final one = alert.single != null;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        key: const ValueKey('notification-snack'),
+        content: AppNotice(
+          text: one ? n.title : '${alert.items.length} new notifications',
+          detail: one ? (n.detail.isEmpty ? null : n.detail) : n.title,
+          icon: one ? n.kind.icon : Icons.notifications_none,
+          tone: one ? n.kind.tone : Tone.blue,
         ),
-      );
-    } catch (_) {
-      // Offline for a moment: the bell still shows the count.
-    }
+        action: SnackBarAction(
+          label: one ? 'Open' : 'View',
+          onPressed: () {
+            if (!mounted) return;
+            if (!one) {
+              showReportNotifications(context, ref);
+              return;
+            }
+            ref.read(reportBadgeProvider.notifier).markRead([n.id]).ignore();
+            openNotification(context, ref, n);
+          },
+        ),
+      ),
+    );
   }
 
   /// A link that came in: opened once the shell is up (over whatever is
@@ -920,9 +935,8 @@ class _HomeShellState extends ConsumerState<HomeShell> {
       }
     });
     // A new notification: say so, wherever the person is.
-    ref.listen(reportBadgeProvider, (before, after) {
-      if (before == null || after == null) return;
-      if (after.unread > before.unread) _announceNotification();
+    ref.listen(appAlertProvider, (_, alert) {
+      if (alert != null) _announce(alert);
     });
     // Never render a page this profile may not see, whatever the nav state.
     final tab = _visibleTab(requested, allowed, isViewer);

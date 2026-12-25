@@ -215,7 +215,7 @@ class _DailyReportsScreenState extends ConsumerState<DailyReportsScreen> {
     // or assigned): reload what's shown.
     ref.listen(reportBadgeProvider, (before, after) {
       if (before == null || after == null) return;
-      if (before.toReview != after.toReview || after.unread > before.unread) {
+      if (before.toReview != after.toReview || after.newSince(before)) {
         ref.read(reportsChangedProvider.notifier).bump();
       }
     });

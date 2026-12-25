@@ -74,7 +74,7 @@ void main() {
         databaseProvider.overrideWithValue(db),
         desktopToasterProvider.overrideWith(
           (ref) async =>
-              (id, title, body) async => shown.add(title),
+              (id, title, body, {link, sound = true}) async => shown.add(title),
         ),
       ],
     );
@@ -109,7 +109,7 @@ void main() {
           databaseProvider.overrideWithValue(db),
           availableAppTabsProvider.overrideWithValue(const [AppTab.todo]),
           desktopToasterProvider.overrideWith(
-            (ref) async => (id, title, body) async {},
+            (ref) async => (id, title, body, {link, sound = true}) async {},
           ),
         ],
         child: MaterialApp(

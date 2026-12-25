@@ -14,6 +14,7 @@ import 'cloud/connection_error.dart';
 import 'app_diagnostic_log.dart';
 import 'edit_queue.dart';
 import 'error_reporter.dart';
+import 'phone_alerts.dart';
 import 'uploads.dart';
 
 /// What Daily reports opens with (see [DailyReportsService.start]).
@@ -591,6 +592,15 @@ class DailyReportsService {
     await _call('report_notifications_read', {'p_ids': ids});
   }
 
+  /// Puts notification [id] off until [at], when it comes back as new
+  /// (null: back now, unread).
+  Future<void> remindLater(int id, DateTime? at) async {
+    await _call('report_notification_later', {
+      'p_id': id,
+      'p_at': at?.toUtc().toIso8601String(),
+    });
+  }
+
   /// Admin: creates (no [id]) or changes a department.
   Future<Department> saveDepartment({
     int? id,
@@ -663,11 +673,19 @@ final _reportsPerson = Provider<int?>((ref) {
   return user == null || !user.mayOpen('dailyReports') ? null : user.id;
 });
 
+/// Who is signed in: everyone has the bell (leave and tables come to it
+/// too), also without the Tasks and reports page.
+final _bellPerson = Provider<int?>(
+  (ref) => ref.watch(currentUserProvider.select((u) => u?.id)),
+);
+
 /// Whether daily reports can be asked for now: accounts on, someone signed
 /// in, and the connection up. The signed-in id, else null.
-int? _reportsUser(Ref ref) {
+int? _reportsUser(Ref ref) => _online(ref, _reportsPerson);
+
+int? _online(Ref ref, Provider<int?> person) {
   if (!ref.watch(accountsEnabledProvider)) return null;
-  final me = ref.watch(_reportsPerson);
+  final me = ref.watch(person);
   if (me == null) return null;
   if (!ref.watch(cloudSyncProvider.select((s) => s.phase == SyncPhase.live))) {
     return null;
@@ -736,12 +754,14 @@ class ReportStartNotifier extends Notifier<ReportsStart?> {
     try {
       await ref.read(reportOutboxProvider.notifier).flush();
       await ref.read(editQueueProvider.notifier).flush();
+      final badge = ref.read(reportBadgeProvider.notifier);
+      final asked = badge.reads;
       final start = await ref.read(dailyReportsProvider).start();
       // Someone else signed in meanwhile: it isn't theirs.
       if (seq != _seq || ref.read(_reportsPerson) != me) return;
       _error = null;
       state = start;
-      ref.read(reportBadgeProvider.notifier).set(start.badge);
+      badge.set(start.badge, asked: asked);
       final prefs = await SharedPreferences.getInstance();
       final key = _key(start.meta.myId), text = jsonEncode(start.toJson());
       // Saving writes all of the settings file: only when there's news.
@@ -777,7 +797,7 @@ class ReportBadgeNotifier extends Notifier<ReportBadge?> {
   @override
   ReportBadge? build() {
     ref.watch(reportsChangedProvider);
-    final me = _reportsUser(ref);
+    final me = _online(ref, _bellPerson);
     _timer?.cancel();
     ref.onDispose(() => _timer?.cancel());
     if (me == null) return null;
@@ -795,14 +815,53 @@ class ReportBadgeNotifier extends Notifier<ReportBadge?> {
     return stateOrNull;
   }
 
-  void set(ReportBadge badge) => state = badge;
+  /// Goes up as notifications start being marked read and when that's
+  /// done: counts asked for before are out of date after it.
+  int get reads => _reads;
+  int _reads = 0;
+  int _reading = 0;
+
+  /// The newest check whose counts are shown: a slower, older one doesn't
+  /// put its counts back.
+  int _asked = 0;
+  int _shown = 0;
+
+  /// [badge], asked for when [reads] was [asked].
+  void set(ReportBadge badge, {required int asked}) {
+    if (asked == _reads && _reading == 0) state = badge;
+  }
+
+  /// Marks [ids] read (null: all of them). The count goes down at once, and
+  /// is checked again after (so it's right too when this fails).
+  Future<void> markRead(List<int>? ids) async {
+    final service = ref.read(dailyReportsProvider);
+    final now = state;
+    _reads++;
+    _reading++;
+    if (now != null) {
+      state = now.withUnread(ids == null ? 0 : max(0, now.unread - ids.length));
+    }
+    try {
+      await service.markRead(ids);
+      unawaited(PhoneAlerts.clearShown(ids));
+    } finally {
+      _reads++;
+      _reading--;
+      if (ref.mounted) unawaited(refresh());
+    }
+  }
 
   Future<void> refresh() async {
-    final me = ref.read(_reportsPerson);
+    // (Being marked read: checked once that's done.)
+    if (_reading > 0) return;
+    final me = ref.read(_bellPerson);
+    final asked = _reads, turn = ++_asked;
     try {
       final counts = await ref.read(dailyReportsProvider).badge();
       // Someone else signed in meanwhile: they aren't theirs.
-      if (ref.mounted && ref.read(_reportsPerson) == me) state = counts;
+      if (!ref.mounted || ref.read(_bellPerson) != me || turn < _shown) return;
+      _shown = turn;
+      set(counts, asked: asked);
     } catch (_) {
       // Offline for a moment: keep the last counts.
     }

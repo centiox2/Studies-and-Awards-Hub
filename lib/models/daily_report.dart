@@ -12,8 +12,10 @@ library;
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 
+import 'notification_kind.dart';
 import 'visa.dart';
 
+export 'notification_kind.dart';
 export 'task_template.dart';
 export 'visa.dart';
 
@@ -1289,6 +1291,7 @@ class ReportsMeta {
 class ReportBadge {
   const ReportBadge({
     this.unread = 0,
+    this.latest,
     this.toReview = 0,
     this.submittedToday = false,
     this.needsReport = false,
@@ -1296,6 +1299,25 @@ class ReportBadge {
 
   /// Notifications not read yet.
   final int unread;
+
+  /// The newest unread one's number, 0 for none: goes up with each new one,
+  /// also when others are read meanwhile. Null: an older online database.
+  final int? latest;
+
+  /// Whether something new came since [before]. [unread] alone would miss
+  /// one that came as another was read.
+  bool newSince(ReportBadge before) => latest != null && before.latest != null
+      ? latest! > before.latest!
+      : unread > before.unread;
+
+  /// The same, with [count] unread.
+  ReportBadge withUnread(int count) => ReportBadge(
+    unread: count,
+    latest: latest,
+    toReview: toReview,
+    submittedToday: submittedToday,
+    needsReport: needsReport,
+  );
 
   /// Submitted work waiting for this person to review.
   final int toReview;
@@ -1309,6 +1331,7 @@ class ReportBadge {
 
   factory ReportBadge.fromJson(Map<String, Object?> json) => ReportBadge(
     unread: (json['unread'] as num?)?.toInt() ?? 0,
+    latest: (json['latest'] as num?)?.toInt(),
     toReview: (json['to_review'] as num?)?.toInt() ?? 0,
     submittedToday: json['submitted_today'] as bool? ?? false,
     needsReport: json['needs_report'] as bool? ?? false,
@@ -1316,6 +1339,7 @@ class ReportBadge {
 
   Map<String, Object?> toJson() => {
     'unread': unread,
+    'latest': ?latest,
     'to_review': toReview,
     'submitted_today': submittedToday,
     'needs_report': needsReport,
@@ -1327,50 +1351,14 @@ class ReportBadge {
   bool operator ==(Object other) =>
       other is ReportBadge &&
       other.unread == unread &&
+      other.latest == latest &&
       other.toReview == toReview &&
       other.submittedToday == submittedToday &&
       other.needsReport == needsReport;
 
   @override
   int get hashCode =>
-      Object.hash(unread, toReview, submittedToday, needsReport);
-}
-
-/// What a notification is about.
-enum NotificationKind {
-  assigned('assigned', Icons.assignment_ind_outlined),
-  reassigned('reassigned', Icons.swap_horiz),
-  submitted('submitted', Icons.outbox_outlined),
-  approved('approved', Icons.verified_outlined),
-  returned('returned', Icons.undo),
-  comment('comment', Icons.chat_bubble_outline),
-  blocked('blocked', Icons.block),
-  dueToday('due_today', Icons.today_outlined),
-  overdue('overdue', Icons.warning_amber_outlined),
-  reminder('reminder', Icons.edit_note_outlined),
-  mention('mention', Icons.alternate_email),
-
-  /// Students with no dated note in 30 days (Student tracker).
-  followUp('follow_up', Icons.person_search_outlined),
-
-  /// A client's passport, visa or other document expires soon.
-  docExpiry('doc_expiry', Icons.event_busy_outlined),
-
-  /// The morning summary: what waits today, in one line.
-  digest('digest', Icons.wb_sunny_outlined),
-
-  /// Someone asks for leave that you approve (or cancels approved leave).
-  leaveRequest('leave_request', Icons.luggage_outlined),
-
-  /// Your leave is approved or declined.
-  leaveDecision('leave_decision', Icons.event_available_outlined);
-
-  const NotificationKind(this.code, this.icon);
-  final String code;
-  final IconData icon;
-
-  static NotificationKind fromCode(String? code) =>
-      values.firstWhere((k) => k.code == code, orElse: () => comment);
+      Object.hash(unread, latest, toReview, submittedToday, needsReport);
 }
 
 class ReportNotification {
@@ -1386,10 +1374,29 @@ class ReportNotification {
     this.urgency,
     this.report,
     this.studentId,
+    this._code,
+    this.ownTitle = '',
+    this.link = '',
+    this._popsUp,
   });
 
   final int id;
   final NotificationKind kind;
+
+  /// The server's name for the kind ([kind] is `other` for one this
+  /// version doesn't know).
+  String get code => _code ?? kind.code;
+  final String? _code;
+
+  /// The title the server wrote (empty: worded by its kind).
+  final String ownTitle;
+
+  /// Where a tap goes, a sahub:// link (empty: by its kind).
+  final String link;
+
+  /// Shown on a phone or computer straight away, unless switched off.
+  bool get popsUp => _popsUp ?? kind.popsUp;
+  final bool? _popsUp;
 
   /// The student a follow-up or document reminder is about.
   final String? studentId;
@@ -1409,6 +1416,7 @@ class ReportNotification {
 
   /// One line: who did what (the task's title is in [detail]).
   String get title {
+    if (ownTitle.isNotEmpty) return ownTitle;
     final who = actorName.isEmpty ? 'Someone' : actorName;
     return switch (kind) {
       NotificationKind.assigned =>
@@ -1430,7 +1438,7 @@ class ReportNotification {
             : 'A task you gave is past its due time',
       NotificationKind.reminder => 'Daily report reminder',
       NotificationKind.mention =>
-        body.startsWith('Details: ')
+        body.startsWith('Details: ') || body.startsWith('Checklist: ')
             ? '$who mentioned you in a task'
             : '$who mentioned you in a comment',
       NotificationKind.followUp => 'Students to follow up',
@@ -1444,6 +1452,7 @@ class ReportNotification {
         body.startsWith('Declined: ')
             ? '$who declined your leave'
             : '$who approved your leave',
+      NotificationKind.other => 'New in S&A Hub',
     };
   }
 
@@ -1460,31 +1469,41 @@ class ReportNotification {
     urgency: urgency,
     report: report,
     studentId: studentId,
+    code: _code,
+    ownTitle: ownTitle,
+    link: link,
+    popsUp: _popsUp,
   );
+
+  /// What the server puts before the text to say which case it is; the
+  /// title says that already.
+  static final _lead = RegExp(r'^(Updated|Helping|Details|Checklist): ');
 
   /// The detail under the title: the note or comment, else the task.
   String get detail {
+    if (ownTitle.isNotEmpty || kind == NotificationKind.other) return body;
     // Leave: what and when ("Annual leave, 4 Jan – 8 Jan 2027…").
     if (kind == NotificationKind.leaveRequest ||
         kind == NotificationKind.leaveDecision) {
       return body.replaceFirst(RegExp(r'^(Cancelled|Approved|Declined): '), '');
     }
-    if (kind == NotificationKind.returned ||
-        kind == NotificationKind.comment ||
-        kind == NotificationKind.blocked ||
-        kind == NotificationKind.approved ||
-        kind == NotificationKind.overdue ||
-        kind == NotificationKind.reminder ||
-        kind == NotificationKind.digest) {
-      if (body.isEmpty) return task;
-      return task.isEmpty ||
-              kind == NotificationKind.reminder ||
-              kind == NotificationKind.overdue ||
-              kind == NotificationKind.digest
-          ? body
-          : '“$task”: $body';
+    final text = body.replaceFirst(_lead, '');
+    switch (kind) {
+      case NotificationKind.reminder ||
+          NotificationKind.overdue ||
+          NotificationKind.digest:
+        return body.isEmpty ? task : body;
+      case NotificationKind.returned ||
+          NotificationKind.comment ||
+          NotificationKind.blocked ||
+          NotificationKind.approved ||
+          NotificationKind.mention:
+        // (Without its task, the server gives the text as the task too.)
+        if (text.isEmpty) return task;
+        return task.isEmpty || task == body ? text : '“$task”: $text';
+      default:
+        return task.isEmpty || task == body ? text : task;
     }
-    return task.isNotEmpty ? task : body.replaceFirst('Updated: ', '');
   }
 
   factory ReportNotification.fromJson(Map<String, Object?> json) =>
@@ -1506,6 +1525,10 @@ class ReportNotification {
               )
             : null,
         studentId: json['student_id'] as String?,
+        code: json['kind'] as String?,
+        ownTitle: json['title'] as String? ?? '',
+        link: json['link'] as String? ?? '',
+        popsUp: json['pops_up'] as bool?,
       );
 }
 
