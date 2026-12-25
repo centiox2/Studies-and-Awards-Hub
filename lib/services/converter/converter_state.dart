@@ -829,7 +829,7 @@ class ConverterNotifier extends Notifier<ConverterState> {
   }
 
   /// How many bytes of results are kept at once.
-  static int get _room => _phone ? 200 * 1000 * 1000 : 800 * 1000 * 1000;
+  static int get _room => _phone ? 100 * 1000 * 1000 : 250 * 1000 * 1000;
 
   /// Starts what's chosen. True when it made something.
   Future<bool> run() async {

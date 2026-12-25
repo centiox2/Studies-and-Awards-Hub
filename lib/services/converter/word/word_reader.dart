@@ -1,5 +1,4 @@
 import 'dart:math' as math;
-import 'dart:typed_data';
 
 import '../converter_problem.dart';
 import 'word_model.dart';
@@ -1390,9 +1389,6 @@ class WordReader {
       'maroon': 0x800000,
     }[c];
   }
-
-  /// A picture's bytes.
-  static Uint8List? pictureIn(ZipParts zip, String part) => zip[part];
 }
 
 class _Field {
