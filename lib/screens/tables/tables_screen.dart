@@ -12,6 +12,8 @@ import '../../services/app_links.dart';
 import '../../services/grid_edits.dart';
 import '../../services/grid_social.dart';
 import '../../services/grid_search.dart';
+import '../../services/grid_make.dart';
+import '../../services/grid_print.dart';
 import '../../services/grid_tables.dart';
 import '../../services/grid_view_config.dart';
 import '../../services/grid_words.dart';
@@ -28,6 +30,7 @@ import '../../widgets/table_columns.dart';
 import '../quick_search/shortcuts_dialog.dart';
 import 'grid_access_dialog.dart';
 import 'grid_airtable.dart';
+import 'grid_board.dart';
 import 'grid_calendar.dart';
 import 'grid_cells.dart';
 import 'grid_contact.dart';
@@ -35,8 +38,10 @@ import 'grid_dialogs.dart';
 import 'grid_editing.dart';
 import 'grid_find.dart';
 import 'grid_import_dialog.dart';
+import 'grid_make_dialog.dart';
 import 'grid_manage.dart';
 import 'grid_mine.dart';
+import 'grid_print_dialog.dart';
 import 'grid_record.dart';
 import 'grid_sheet.dart';
 import 'grid_steps.dart';
@@ -102,6 +107,10 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
         if (!mounted) return;
         ref.read(gridTablesProvider.notifier).refresh();
         ref.read(gridNewsProvider.notifier).refresh();
+        // One being read for the first time is new as it is.
+        if (ref.read(gridMakerProvider).hasValue) {
+          ref.invalidate(gridMakerProvider);
+        }
       });
     }
     // Left before the table came: a record isn't added to it later on.
@@ -131,6 +140,13 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
         .note(AppLink(LinkKind.table, '$table'), name, subtitle: 'Table');
   }
 
+  Future<void> _new() async {
+    final made = await showGridMake(context);
+    if (made == null || !mounted) return;
+    _show(made.table);
+    gridSay(context, made.said);
+  }
+
   void _show(int table) {
     setState(() {
       _table = table;
@@ -147,16 +163,24 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
       _show(asked);
       _asked();
     });
+    final all = ref.watch(gridTablesProvider).value ?? const <GridTable>[];
     final tables = [
-      for (final t
-          in ref.watch(gridTablesProvider).value ?? const <GridTable>[])
+      for (final t in all)
         if (!t.archived) t,
     ];
+    final maker = ref.watch(gridMakerProvider).value ?? const GridMaker();
+    final make = maker.make ? _new : null;
+    final deleted =
+        ref.watch(isAdminProvider) && gridDeletedTables(all, maker).isNotEmpty
+        ? () => unawaited(showGridDeletedTables(context))
+        : null;
     if (tables.isEmpty) {
-      return const EmptyState(
+      return EmptyState(
         icon: Icons.table_chart_outlined,
         title: 'No tables yet',
         message: 'Tables you are given show here.',
+        actionLabel: make == null ? null : 'New table',
+        onAction: make,
       );
     }
     final current = tables.where((t) => t.id == _table).firstOrNull;
@@ -175,7 +199,28 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
                   key: const ValueKey('tables-list'),
                   physics: const AlwaysScrollableScrollPhysics(),
                   padding: EdgeInsets.fromLTRB(pad, 12, pad, 28),
-                  children: _list(tables),
+                  children: [
+                    ..._list(tables),
+                    for (final (key, icon, label, run) in [
+                      ('tables-new', Icons.add, 'New table', make),
+                      (
+                        'tables-all-deleted',
+                        Icons.restore_from_trash_outlined,
+                        'Deleted tables',
+                        deleted,
+                      ),
+                    ])
+                      if (run != null)
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: TextButton.icon(
+                            key: ValueKey(key),
+                            onPressed: run,
+                            icon: Icon(icon, size: 18),
+                            label: Text(label),
+                          ),
+                        ),
+                  ],
                 ),
               )
             : _TableView(
@@ -199,7 +244,13 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
               : Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    GridTabs(tables: tables, open: table, onOpen: _open),
+                    GridTabs(
+                      tables: tables,
+                      open: table,
+                      onOpen: _open,
+                      onNew: make,
+                      onDeleted: deleted,
+                    ),
                     Expanded(child: page),
                   ],
                 ),
@@ -658,6 +709,57 @@ class _TableViewState extends ConsumerState<_TableView> {
         _ => null,
       };
 
+  /// The choice column the board goes by; null: it isn't shown as one.
+  GridField? _board(GridData data) => _calendar(data) != null
+      ? null
+      : switch (data.fieldById[_config.board]) {
+          final f? when f.type == GridType.choice => f,
+          _ => null,
+        };
+
+  Widget _boardOf(
+    GridData data,
+    GridField by,
+    List<GridRow> rows,
+    GridWords words,
+    ValueChanged<GridRow> open, {
+    Widget? top,
+    Widget? empty,
+    Widget? footer,
+  }) {
+    final may = data.mayEdit && gridCanEdit(by);
+    void ask(GridRow r, Rect? near) =>
+        unawaited(_editing.ask(context, r, by, near: near));
+    return GridBoard(
+      data: data,
+      rows: rows,
+      by: by,
+      config: _config,
+      words: words,
+      phone: widget.phone,
+      colorBy: _colorBy(data),
+      onConfig: _show,
+      onOpen: open,
+      onMenu: (r, at) => _cardMenu(
+        data,
+        r,
+        at,
+        () => open(r),
+        move: may
+            ? () => ask(r, widget.phone ? null : at & const Size(1, 1))
+            : null,
+      ),
+      onAdd: data.mayEdit
+          ? (id) => _addAndOpen({if (id != null && may) by: id})
+          : null,
+      onMove: may ? (r, id) => _editing.save(r, {by: id}) : null,
+      onAsk: may ? ask : null,
+      top: top,
+      empty: empty,
+      footer: footer,
+    );
+  }
+
   /// The choice column records take their colour from, if there is one.
   GridField? _colorBy(GridData data) => switch (data.fieldById[_config.color]) {
     final f? when f.type == GridType.choice => f,
@@ -794,6 +896,20 @@ class _TableViewState extends ConsumerState<_TableView> {
     }
   }
 
+  Future<void> _rename() async {
+    final said = await renameGridTable(context, widget.table);
+    if (said != null && mounted) _say(said);
+  }
+
+  Future<void> _deleteTable() async {
+    final messenger = ScaffoldMessenger.of(context);
+    final said = await deleteGridTable(context, ref, widget.table);
+    // This page goes with its table.
+    if (said != null && messenger.mounted) {
+      messenger.showSnackBar(SnackBar(content: Text(said)));
+    }
+  }
+
   Future<void> _access() async {
     final saved = await showGridAccess(context, widget.table);
     if (saved && mounted) _say('Access saved');
@@ -897,7 +1013,8 @@ class _TableViewState extends ConsumerState<_TableView> {
       _shownFor = from;
       _shownNow = gridShown(
         data,
-        _config,
+        // The board's own columns are its groups.
+        _board(data) == null ? _config : _config.copyWith(group: () => null),
         search: _search.text,
         words: words,
         today: today,
@@ -1063,14 +1180,7 @@ class _TableViewState extends ConsumerState<_TableView> {
     context,
     ExportTable(
       title: widget.table.name,
-      filters: [
-        if (_search.text.trim().isNotEmpty) 'Search: ${_search.text.trim()}',
-        if (ref.read(gridMineProvider(_id)) case final mine?)
-          '${mine.whose} is ${ref.read(currentUserProvider)?.fullName ?? 'me'}',
-        for (final f in _config.filters)
-          if (data.fieldById[f.field] case final field?)
-            _describe(field, f, words),
-      ],
+      filters: _narrowed(data, words),
       headers: [for (final f in columns) f.name],
       rows: [
         for (final r in rows)
@@ -1091,6 +1201,59 @@ class _TableViewState extends ConsumerState<_TableView> {
     ),
     fileBase: widget.table.name.replaceAll(RegExp(r'[^A-Za-z0-9]+'), '_'),
   );
+
+  /// What the records are narrowed to, in words.
+  List<String> _narrowed(GridData data, GridWords words) => [
+    if (_search.text.trim().isNotEmpty) 'Search: ${_search.text.trim()}',
+    if (ref.read(gridMineProvider(_id)) case final mine?)
+      '${mine.whose} is ${ref.read(currentUserProvider)?.fullName ?? 'me'}',
+    for (final f in _config.filters)
+      if (data.fieldById[f.field] case final field?) _describe(field, f, words),
+  ];
+
+  /// The view as it is now on paper, or as a PDF. A board goes in the
+  /// groups its columns are.
+  Future<void> _print(
+    GridData data,
+    List<GridField> columns,
+    List<GridRow> rows,
+    GridWords words,
+  ) {
+    final board = _board(data), colorBy = _colorBy(data);
+    final job = gridPrintView(
+      table: widget.table.name,
+      view:
+          data.views.where((v) => v.id == _view).firstOrNull?.name ??
+          (board == null ? 'All records' : 'By ${board.name}'),
+      about: _narrowed(data, words),
+      by: ref.read(currentUserProvider)?.fullName ?? '',
+      at: DateTime.now(),
+      columns: columns,
+      widths: {
+        for (final (i, f) in columns.indexed)
+          f.id: _config.widths[f.id] ?? gridColumnWidth(f, name: i == 0),
+      },
+      rows: rows,
+      groups: board != null
+          ? [
+              for (final c in gridBoardColumns(board, rows, hideEmpty: true))
+                (label: c.name, choice: c.choice, rows: c.rows),
+            ]
+          : switch (_calendar(data) == null ? _shownNow?.groups : null) {
+              final groups? => [
+                for (final g in groups)
+                  (label: g.label, choice: g.choice, rows: g.rows),
+              ],
+              null => null,
+            },
+      words: words,
+      colour: colorBy == null
+          ? null
+          : (r) => gridRowColor(colorBy, r)?.toARGB32(),
+      lines: _config.height.lines,
+    );
+    return showGridPrint(context, (_) => job);
+  }
 
   /// "Status is any of On hold, Refunded".
   static String _describe(GridField f, GridFilter filter, GridWords words) {
@@ -1355,6 +1518,7 @@ class _TableViewState extends ConsumerState<_TableView> {
     final editable = data.mayEdit;
     final calendar = _calendar(data);
     if (ref.watch(tableAddRequestProvider) == _id) _addAsked(editable);
+    final board = _board(data);
     void open(GridRow r) => showGridRecord(
       context,
       table: _id,
@@ -1452,6 +1616,20 @@ class _TableViewState extends ConsumerState<_TableView> {
               top,
               _calendarOf(data, calendar, shown.rows, words, open),
             ],
+          ),
+        );
+      }
+      if (board != null) {
+        return RefreshIndicator(
+          onRefresh: _refresh,
+          child: _boardOf(
+            data,
+            board,
+            shown.rows,
+            words,
+            open,
+            top: top,
+            empty: shown.rows.isEmpty && narrowed ? empty : null,
           ),
         );
       }
@@ -1608,6 +1786,18 @@ class _TableViewState extends ConsumerState<_TableView> {
       key: _sheetKey,
       child: calendar != null
           ? _calendarOf(data, calendar, shown.rows, words, open, footer: footer)
+          : board != null
+          ? _boardOf(
+              data,
+              board,
+              shown.rows,
+              words,
+              open,
+              empty: shown.rows.isEmpty && (narrowed || _config.boardHideEmpty)
+                  ? empty
+                  : null,
+              footer: footer,
+            )
           : GridSheet(
               // Grouped another way: from the top, nothing folded.
               key: ValueKey(
@@ -1765,13 +1955,15 @@ class _TableViewState extends ConsumerState<_TableView> {
     );
   }
 
-  /// What can be done with a record held on a phone.
+  /// What can be done with a record held on a phone, or a card of a board
+  /// ([move]: to another of its columns).
   Future<void> _cardMenu(
     GridData data,
     GridRow r,
     Offset at,
-    VoidCallback open,
-  ) async {
+    VoidCallback open, {
+    VoidCallback? move,
+  }) async {
     unawaited(Feedback.forLongPress(context));
     final over = Overlay.of(context).context.findRenderObject()! as RenderBox;
     PopupMenuItem<VoidCallback> item(
@@ -1808,6 +2000,7 @@ class _TableViewState extends ConsumerState<_TableView> {
             'Open in Airtable',
             () => openGridInAirtable(context, ref, _id, r.rec),
           ),
+        if (move != null) item('move', Icons.arrow_forward, 'Move to…', move),
         for (final a in contact.values)
           item(a.key, a.icon, a.label, () => a.run(context)),
         item('copy', Icons.copy_outlined, 'Copy as text', () {
@@ -2020,7 +2213,8 @@ class _TableViewState extends ConsumerState<_TableView> {
 
   Widget _count(GridData data, List<GridRow> rows) {
     final number = NumberFormat.decimalPattern('en');
-    final hidden = _foundHidden == 0 || _calendar(data) != null
+    final hidden =
+        _foundHidden == 0 || _calendar(data) != null || _board(data) != null
         ? ''
         : ' · ${number.format(_foundHidden)} found in hidden fields';
     return Text(
@@ -2106,6 +2300,7 @@ class _TableViewState extends ConsumerState<_TableView> {
     final mine = ref.watch(gridMineProvider(_id));
     final may = ref.watch(mayDoProvider(ActionRight.exportStudents));
     final admin = ref.watch(isAdminProvider);
+    final maker = ref.watch(gridMakerProvider).value ?? const GridMaker();
     final practice = widget.practice;
     final undo = ref.watch(gridUndoProvider(_id));
     final grouped = _shownNow?.groups != null && _calendar(data) == null;
@@ -2166,6 +2361,12 @@ class _TableViewState extends ConsumerState<_TableView> {
           label: 'Download Excel',
           onTap: () => _download(data, columns, rows, words),
         ),
+        (
+          key: const ValueKey('grid-print-view'),
+          icon: Icons.print_outlined,
+          label: 'Print or save as PDF',
+          onTap: () => _print(data, columns, rows, words),
+        ),
       ],
       if (ref.read(gridMarksProvider(_id)).changed.isNotEmpty)
         (
@@ -2188,13 +2389,27 @@ class _TableViewState extends ConsumerState<_TableView> {
           label: 'Fields',
           onTap: () => showGridFields(context, _id),
         ),
-      if (admin)
+      if (admin || maker.share(_id))
         (
           key: const ValueKey('grid-access'),
           icon: Icons.group_outlined,
           label: 'Who has access',
           onTap: _access,
         ),
+      if (maker.change(_id)) ...[
+        (
+          key: const ValueKey('grid-table-rename'),
+          icon: Icons.edit_outlined,
+          label: 'Rename the table',
+          onTap: _rename,
+        ),
+        (
+          key: const ValueKey('grid-table-delete'),
+          icon: Icons.delete_outline,
+          label: 'Delete the table',
+          onTap: _deleteTable,
+        ),
+      ],
       if (admin && widget.table.practiceOf != null) ...[
         (
           key: const ValueKey('grid-practice-again'),
@@ -2235,8 +2450,10 @@ class _TableViewState extends ConsumerState<_TableView> {
       for (final f in data.fields)
         if (f.type == GridType.choice) f,
     ];
-    // A calendar has no columns, groups or order to choose.
-    final sheet = _calendar(data) == null;
+    // A calendar has no columns, groups or order to choose, and a board no
+    // columns or groups.
+    final board = _board(data) != null;
+    final sheet = _calendar(data) == null && !board;
     return [
       if (sheet)
         tool(
@@ -2304,7 +2521,7 @@ class _TableViewState extends ConsumerState<_TableView> {
             if (next != null && mounted) _show(next);
           },
         ),
-      if (sheet)
+      if (sheet || board)
         tool(
           key: 'grid-sort',
           icon: Icons.swap_vert,
@@ -2329,7 +2546,7 @@ class _TableViewState extends ConsumerState<_TableView> {
             if (next != null && mounted) _show(next);
           },
         ),
-      if (sheet && choices.isNotEmpty)
+      if ((sheet || board) && choices.isNotEmpty)
         Builder(
           builder: (context) => tool(
             key: 'grid-color',
@@ -2423,10 +2640,14 @@ class _TableViewState extends ConsumerState<_TableView> {
     _show(_config.copyWith(color: () => picked == 0 ? null : picked));
   }
 
-  static const _gridBlue = Color(0xFF166EE1), _calendarRed = Color(0xFFD54402);
+  static const _gridBlue = Color(0xFF166EE1),
+      _calendarRed = Color(0xFFD54402),
+      _boardGreen = Color(0xFF048A0E);
 
-  Widget _viewIcon(bool calendar) => calendar
+  Widget _viewIcon({bool calendar = false, bool board = false}) => calendar
       ? const Icon(Icons.calendar_month_outlined, size: 17, color: _calendarRed)
+      : board
+      ? const Icon(Icons.view_kanban_outlined, size: 17, color: _boardGreen)
       : const Icon(Icons.grid_on, size: 16, color: _gridBlue);
 
   /// The views down the side, as in Airtable.
@@ -2446,7 +2667,7 @@ class _TableViewState extends ConsumerState<_TableView> {
     final plain = shared.isEmpty ? 'Grid view' : 'All records';
     final open = data.views.any((v) => v.id == _view) ? _view : null;
 
-    Widget view(int? id, String name, bool calendar, VoidCallback onTap) =>
+    Widget view(int? id, String name, Widget icon, VoidCallback onTap) =>
         Padding(
           padding: const EdgeInsets.only(bottom: 1),
           child: Material(
@@ -2465,7 +2686,7 @@ class _TableViewState extends ConsumerState<_TableView> {
                   ),
                   child: Row(
                     children: [
-                      _viewIcon(calendar),
+                      icon,
                       const SizedBox(width: 9),
                       Expanded(
                         child: Text(
@@ -2496,7 +2717,10 @@ class _TableViewState extends ConsumerState<_TableView> {
     Widget of(GridSavedView v) => view(
       v.id,
       v.name,
-      data.fieldById[v.config.calendar]?.type.isDate ?? false,
+      _viewIcon(
+        calendar: data.fieldById[v.config.calendar]?.type.isDate ?? false,
+        board: data.fieldById[v.config.board]?.type == GridType.choice,
+      ),
       () => _show(v.config, view: () => v.id),
     );
     final line = BorderSide(color: c.border);
@@ -2536,7 +2760,7 @@ class _TableViewState extends ConsumerState<_TableView> {
             view(
               null,
               plain,
-              false,
+              _viewIcon(),
               () => _show(GridViewConfig.standard, view: () => null),
             ),
           if (shared.any((v) => has(v.name))) ...[
@@ -2576,6 +2800,11 @@ class _TableViewState extends ConsumerState<_TableView> {
       ..._config.columns(data.fields),
       ...data.fields,
     ].where((f) => f.type.isDate).firstOrNull;
+    final board = _board(data);
+    final choice = [
+      ..._config.columns(data.fields),
+      ...data.fields,
+    ].where((f) => f.type == GridType.choice).firstOrNull;
     // A shared view is the managers' to change.
     final may = view != null && (!view.shared || data.level >= 3);
 
@@ -2636,19 +2865,32 @@ class _TableViewState extends ConsumerState<_TableView> {
           for (final v in mine) pick(v),
         ],
         const PopupMenuDivider(),
-        if (calendar != null)
+        if (calendar != null || board != null)
           item(
             'grid-view-sheet',
             Icons.grid_on,
             'Show as a grid',
-            () => _show(_config.copyWith(calendar: () => null)),
-          )
-        else if (date != null)
+            () => _show(
+              _config.copyWith(calendar: () => null, board: () => null),
+            ),
+          ),
+        if (calendar == null && date != null)
           item(
             'grid-view-calendar',
             Icons.calendar_month_outlined,
             'Show as a calendar',
-            () => _show(_config.copyWith(calendar: () => date.id)),
+            () => _show(
+              _config.copyWith(calendar: () => date.id, board: () => null),
+            ),
+          ),
+        if (board == null && choice != null)
+          item(
+            'grid-view-board',
+            Icons.view_kanban_outlined,
+            'Show as a board',
+            () => _show(
+              _config.copyWith(calendar: () => null, board: () => choice.id),
+            ),
           ),
         if (changed && may)
           item(
@@ -2696,11 +2938,16 @@ class _TableViewState extends ConsumerState<_TableView> {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              _viewIcon(calendar != null),
+              _viewIcon(calendar: calendar != null, board: board != null),
               const SizedBox(width: 8),
               Flexible(
                 child: Text(
-                  view?.name ?? (calendar == null ? plain : 'Calendar'),
+                  view?.name ??
+                      (calendar != null
+                          ? 'Calendar'
+                          : board != null
+                          ? 'Board'
+                          : plain),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.labelLarge,

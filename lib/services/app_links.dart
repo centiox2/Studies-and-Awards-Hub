@@ -106,11 +106,6 @@ class AppLink {
           uri.host == 'task' ? LinkKind.task : LinkKind.staff,
           '$n',
         );
-      case 'table':
-        final path = rest.join('/');
-        return RegExp(r'^[1-9]\d{0,14}(/rec[A-Za-z0-9]{14})?$').hasMatch(path)
-            ? AppLink(LinkKind.table, path)
-            : null;
       case 'notifications':
         return const AppLink(LinkKind.notification);
       case 'notification':

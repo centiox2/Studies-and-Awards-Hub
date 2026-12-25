@@ -6,9 +6,11 @@ import 'package:intl/intl.dart';
 import '../../design/app_theme.dart';
 import '../../services/edit_queue.dart';
 import '../../services/grid_edits.dart';
+import '../../services/grid_print.dart';
 import '../../services/grid_tables.dart';
 import '../../services/grid_view_config.dart';
 import '../../services/grid_words.dart';
+import '../../state/app_state.dart';
 import '../../widgets/detail_pane.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/motion.dart';
@@ -22,6 +24,7 @@ import 'grid_editing.dart';
 import 'grid_files.dart';
 import 'grid_links.dart';
 import 'grid_talk.dart';
+import 'grid_print_dialog.dart';
 
 /// Everything in one record of [table], and its history; changed here too
 /// by whoever may ([editing]: as the page it's opened from does). [among]:
@@ -124,6 +127,25 @@ class _RecordDialogState extends ConsumerState<_RecordDialog> {
       _error = null;
     });
     if (_history) _load();
+  }
+
+  Future<void> _print(GridData data, GridRow row) {
+    final tables = ref.read(gridTablesProvider).value ?? const <GridTable>[];
+    final at = DateTime.now();
+    return showGridPrint(
+      context,
+      (empty) => gridPrintRecord(
+        table:
+            tables.where((t) => t.id == widget.table).firstOrNull?.name ??
+            'Record',
+        data: data,
+        row: row,
+        words: _words,
+        by: ref.read(currentUserProvider)?.fullName ?? '',
+        at: at,
+        empty: empty,
+      ),
+    );
   }
 
   List<GridChange>? _changes;
@@ -297,6 +319,13 @@ class _RecordDialogState extends ConsumerState<_RecordDialog> {
                     label: 'Open in Airtable',
                     onTap: () =>
                         openGridInAirtable(context, ref, widget.table, _rec),
+                  ),
+                if (ref.watch(mayDoProvider(ActionRight.exportStudents)))
+                  (
+                    key: const ValueKey('grid-record-print'),
+                    icon: Icons.print_outlined,
+                    label: 'Print or save as PDF',
+                    onTap: () => _print(data, row),
                   ),
                 if (editing != null)
                   (

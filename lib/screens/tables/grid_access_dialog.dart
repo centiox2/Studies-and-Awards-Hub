@@ -3,13 +3,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../design/app_theme.dart';
 import '../../services/grid_tables.dart';
+import '../../state/app_state.dart';
 import '../../widgets/app_select.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/motion.dart';
 import '../people/person_avatar.dart';
 
-/// Who has a table, and what each may do with it (admins only: someone
-/// given a table to manage can't pass it on). True when it was saved.
+/// Who has a table, and what each may do with it (admins, and whoever made
+/// the table: someone given one to manage can't pass it on). Only admins
+/// say who manages it. True when it was saved.
 Future<bool> showGridAccess(BuildContext context, GridTable table) async =>
     await showAppDialog<bool>(
       context: context,
@@ -203,6 +205,7 @@ class _AccessDialogState extends ConsumerState<_AccessDialog> {
     final access = _access;
     final muted = theme.textTheme.bodySmall?.copyWith(color: c.textMuted);
     final phone = MediaQuery.sizeOf(context).width < 600;
+    final admin = ref.watch(isAdminProvider);
 
     Widget rule(GridAccessWho who, int level) {
       final (name, sub) = _words(access!, who);
@@ -219,6 +222,8 @@ class _AccessDialogState extends ConsumerState<_AccessDialog> {
         ],
       );
       final views = _onlyViews(access, who);
+      // Who manages it is the admins' to say.
+      final fixed = !admin && level == 3;
       final select = AppSelect<int>(
         key: ValueKey('grid-access-level-${who.kind.name}-${who.id}'),
         value: views ? 1 : level,
@@ -227,10 +232,10 @@ class _AccessDialogState extends ConsumerState<_AccessDialog> {
         decoration: const InputDecoration(isDense: true),
         items: [
           for (final MapEntry(:key, :value) in _levels.entries)
-            if (!views || key == 1)
+            if ((!views || key == 1) && (admin || fixed || key < 3))
               DropdownMenuItem(value: key, child: Text(value)),
         ],
-        onChanged: (v) => setState(() => _rules[who] = v!),
+        onChanged: fixed ? null : (v) => setState(() => _rules[who] = v!),
       );
       return Container(
         key: ValueKey('grid-access-${who.kind.name}-${who.id}'),
@@ -262,7 +267,9 @@ class _AccessDialogState extends ConsumerState<_AccessDialog> {
             IconButton(
               key: ValueKey('grid-access-remove-${who.kind.name}-${who.id}'),
               tooltip: 'Take it away from $name',
-              onPressed: () => setState(() => _rules.remove(who)),
+              onPressed: fixed
+                  ? null
+                  : () => setState(() => _rules.remove(who)),
               icon: Icon(Icons.close, size: 18, color: c.textMuted),
             ),
           ],
@@ -331,6 +338,14 @@ class _AccessDialogState extends ConsumerState<_AccessDialog> {
                           'most counts.',
                 style: muted,
               ),
+              if (!admin) ...[
+                const SizedBox(height: 6),
+                Text(
+                  'You made this table, so you can share it. Only an admin '
+                  'can let someone else manage it.',
+                  style: muted,
+                ),
+              ],
               const SizedBox(height: 6),
               Text(
                 hidden.isEmpty

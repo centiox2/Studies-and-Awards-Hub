@@ -32,11 +32,19 @@ class GridTabs extends StatefulWidget {
     required this.tables,
     required this.open,
     required this.onOpen,
+    this.onNew,
+    this.onDeleted,
   });
 
   final List<GridTable> tables;
   final GridTable open;
   final ValueChanged<GridTable> onOpen;
+
+  /// Makes a table (null: not theirs to do).
+  final VoidCallback? onNew;
+
+  /// Shows the tables that were deleted (null: none, or not theirs to see).
+  final VoidCallback? onDeleted;
 
   @override
   State<GridTabs> createState() => _GridTabsState();
@@ -76,14 +84,25 @@ class _GridTabsState extends State<GridTabs> {
   Future<void> _all(BuildContext context) async {
     final box = context.findRenderObject()! as RenderBox;
     final end = box.localToGlobal(Offset(box.size.width, 0));
-    final picked = await showGridNear<GridTable>(
+    final picked = await showGridNear<Object>(
       context,
       near: Rect.fromLTWH(end.dx - 44, end.dy, 44, box.size.height),
       width: 320,
       height: 560,
-      builder: (_) => _AllTables(tables: widget.tables, open: widget.open),
+      builder: (_) => _AllTables(
+        tables: widget.tables,
+        open: widget.open,
+        onNew: widget.onNew,
+        onDeleted: widget.onDeleted,
+      ),
     );
-    if (picked != null && mounted) widget.onOpen(picked);
+    if (!mounted) return;
+    switch (picked) {
+      case final GridTable t:
+        widget.onOpen(t);
+      case final VoidCallback run:
+        run();
+    }
   }
 
   @override
@@ -164,6 +183,23 @@ class _GridTabsState extends State<GridTabs> {
                       ),
                     tab(t),
                   ],
+                  if (widget.onNew case final add?)
+                    Tooltip(
+                      message: 'New table',
+                      child: InkWell(
+                        key: const ValueKey('tables-new'),
+                        onTap: add,
+                        child: SizedBox(
+                          width: 44,
+                          height: height,
+                          child: Icon(
+                            Icons.add,
+                            size: 18,
+                            color: c.textSecondary,
+                          ),
+                        ),
+                      ),
+                    ),
                 ],
               ),
             ),
@@ -212,9 +248,16 @@ class _GridTabsState extends State<GridTabs> {
 
 /// Every table by group, and a box to find one.
 class _AllTables extends StatefulWidget {
-  const _AllTables({required this.tables, required this.open});
+  const _AllTables({
+    required this.tables,
+    required this.open,
+    this.onNew,
+    this.onDeleted,
+  });
   final List<GridTable> tables;
   final GridTable open;
+  final VoidCallback? onNew;
+  final VoidCallback? onDeleted;
 
   @override
   State<_AllTables> createState() => _AllTablesState();
@@ -329,6 +372,25 @@ class _AllTablesState extends State<_AllTables> {
               ),
             ),
           ),
+          for (final (key, icon, label, run) in [
+            ('tables-all-new', Icons.add, 'New table', widget.onNew),
+            (
+              'tables-all-deleted',
+              Icons.restore_from_trash_outlined,
+              'Deleted tables',
+              widget.onDeleted,
+            ),
+          ])
+            if (run != null)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  key: ValueKey(key),
+                  onPressed: () => Navigator.pop(context, run),
+                  icon: Icon(icon, size: 16),
+                  label: Text(label),
+                ),
+              ),
         ],
       ),
     );

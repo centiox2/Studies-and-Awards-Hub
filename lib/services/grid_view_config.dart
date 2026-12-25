@@ -147,6 +147,9 @@ class GridViewConfig {
     this.summary = const {},
     this.height = GridRowHeight.short,
     this.calendar,
+    this.board,
+    this.boardCards,
+    this.boardHideEmpty = false,
   });
 
   static const standard = GridViewConfig();
@@ -180,6 +183,15 @@ class GridViewConfig {
   /// Shown as a calendar, by this date column.
   final int? calendar;
 
+  /// Shown as a board, by this choice column (a calendar comes first).
+  final int? board;
+
+  /// The columns its cards say; null: the first few of the view.
+  final List<int>? boardCards;
+
+  /// The board leaves out columns without records.
+  final bool boardHideEmpty;
+
   GridViewConfig copyWith({
     List<GridFilter>? filters,
     bool? matchAny,
@@ -193,6 +205,9 @@ class GridViewConfig {
     Map<int, String>? summary,
     GridRowHeight? height,
     int? Function()? calendar,
+    int? Function()? board,
+    List<int>? boardCards,
+    bool? boardHideEmpty,
   }) => GridViewConfig(
     filters: filters ?? this.filters,
     matchAny: matchAny ?? this.matchAny,
@@ -209,6 +224,9 @@ class GridViewConfig {
     summary: summary ?? this.summary,
     height: height ?? this.height,
     calendar: calendar == null ? this.calendar : calendar(),
+    board: board == null ? this.board : board(),
+    boardCards: boardCards ?? this.boardCards,
+    boardHideEmpty: boardHideEmpty ?? this.boardHideEmpty,
   );
 
   Map<String, Object?> toJson() => {
@@ -231,6 +249,9 @@ class GridViewConfig {
       },
     if (height != GridRowHeight.short) 'height': height.name,
     'calendar': ?calendar,
+    'board': ?board,
+    'boardCards': ?boardCards,
+    if (boardHideEmpty) 'boardHideEmpty': true,
   };
 
   factory GridViewConfig.fromJson(Map<String, Object?> j) {
@@ -270,6 +291,14 @@ class GridViewConfig {
         orElse: () => GridRowHeight.short,
       ),
       calendar: (j['calendar'] is num) ? (j['calendar']! as num).toInt() : null,
+      board: (j['board'] is num) ? (j['board']! as num).toInt() : null,
+      boardCards: j['boardCards'] is List
+          ? [
+              for (final f in list('boardCards'))
+                if (f is num) f.toInt(),
+            ]
+          : null,
+      boardHideEmpty: j['boardHideEmpty'] == true,
     );
   }
 
