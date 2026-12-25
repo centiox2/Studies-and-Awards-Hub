@@ -49,6 +49,9 @@ dependencies:
   workmanager: ^0.10.10
   timezone: ^0.11.2
   printing: ^5.14.3
+  # The camera, for a photo on a record (Android: the phone's own camera app).
+  image_picker_android: ^0.8.13
+  image_picker_platform_interface: ^2.11.0
 # SQLite with encryption (SQLite3 Multiple Ciphers, used in its SQLCipher
 # format): the database on each device is encrypted with a key kept in the
 # system's secure storage.

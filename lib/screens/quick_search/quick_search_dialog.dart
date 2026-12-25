@@ -29,8 +29,10 @@ import 'package:intl/intl.dart';
 
 import '../../repositories/revenue_repository.dart' show formatMoney;
 import '../../services/search_text.dart';
-import '../../services/grid_tables.dart' show GridTable, gridTablesProvider;
+import '../../services/grid_search.dart';
+import '../../services/grid_tables.dart';
 import '../applications/applications_screen.dart' show showApplicationDetails;
+import '../tables/grid_find.dart' show showGridFind;
 import '../reports/reports_screen.dart'
     show reportFavouriteLabel, showStaffProfile;
 import '../../services/favourites_service.dart';
@@ -86,6 +88,33 @@ class _QuickSearchDialogState extends ConsumerState<_QuickSearchDialog> {
   String _tasksFor = '';
   Timer? _taskTimer;
 
+  /// Records found in the tables for [_recordsFor], the same way.
+  List<GridFoundTable> _records = const [];
+  String _recordsFor = '';
+  Timer? _recordTimer;
+
+  void _findRecords(String raw) {
+    _recordTimer?.cancel();
+    final q = raw.trim();
+    if (q.length < gridSearchLetters ||
+        q.startsWith('>') ||
+        !ref.read(availableAppTabsProvider).contains(AppTab.tables)) {
+      return;
+    }
+    _recordTimer = Timer(const Duration(milliseconds: 350), () async {
+      try {
+        final found = await ref.read(gridServiceProvider).search(q, limit: 3);
+        if (!mounted || _controller.text.trim() != q) return;
+        setState(() {
+          _records = found;
+          _recordsFor = q;
+        });
+      } catch (_) {
+        // Offline: records are left out of the results.
+      }
+    });
+  }
+
   @override
   void initState() {
     super.initState();
@@ -130,6 +159,7 @@ class _QuickSearchDialogState extends ConsumerState<_QuickSearchDialog> {
   @override
   void dispose() {
     _taskTimer?.cancel();
+    _recordTimer?.cancel();
     _controller.dispose();
     _scroll.dispose();
     super.dispose();
@@ -313,6 +343,43 @@ class _QuickSearchDialogState extends ConsumerState<_QuickSearchDialog> {
               ref.read(tableRequestProvider.notifier).set(t.id);
               ref.read(appActionsProvider).selectTab(AppTab.tables);
             },
+          ),
+        );
+      }
+    }
+
+    final typed = rawQuery.trim();
+    if (_records.isNotEmpty && typed == _recordsFor && may(AppTab.tables)) {
+      const most = 6;
+      // The best of each table, before more of any one.
+      final found = [
+        for (var i = 0; i < most; i++)
+          for (final t in _records)
+            if (i < t.records.length) (t, t.records[i]),
+      ];
+      for (final (t, r) in found.take(most)) {
+        final hit = r.hits.where((h) => h.text != r.name).firstOrNull;
+        results.add(
+          _Result(
+            group: 'Table records',
+            icon: Icons.table_rows_outlined,
+            title: r.name,
+            subtitle: [
+              t.name,
+              if (hit != null) '${hit.name}: ${hit.text}',
+            ].join(' · '),
+            run: (_, ref) => openGridRecordAt(ref, t.id, r.rec),
+          ),
+        );
+      }
+      final all = _records.fold<int>(0, (n, t) => n + t.total);
+      if (all > most) {
+        results.add(
+          _Result(
+            group: 'Table records',
+            icon: Icons.manage_search,
+            title: 'See all $all in every table',
+            run: (context, _) => showGridFind(context, query: typed),
           ),
         );
       }
@@ -718,11 +785,12 @@ class _QuickSearchDialogState extends ConsumerState<_QuickSearchDialog> {
                       setState(() => _highlight = 0);
                       if (_scroll.hasClients) _scroll.jumpTo(0);
                       _findTasks(text);
+                      _findRecords(text);
                     },
                     decoration: InputDecoration(
                       hintText: phone
                           ? 'Search everything'
-                          : 'Search clients, students, tasks, to-dos, staff, '
+                          : 'Search clients, students, tables, tasks, staff, '
                                 'payments… (> for commands)',
                       prefixIcon: const Icon(Icons.search, size: 18),
                       isDense: !phone,

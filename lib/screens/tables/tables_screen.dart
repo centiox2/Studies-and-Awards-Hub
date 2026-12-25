@@ -9,6 +9,7 @@ import 'package:intl/intl.dart';
 
 import '../../design/app_theme.dart';
 import '../../services/grid_edits.dart';
+import '../../services/grid_search.dart';
 import '../../services/grid_tables.dart';
 import '../../services/grid_view_config.dart';
 import '../../services/grid_words.dart';
@@ -24,15 +25,19 @@ import '../../widgets/phone_bits.dart';
 import '../../widgets/table_columns.dart';
 import '../quick_search/shortcuts_dialog.dart';
 import 'grid_access_dialog.dart';
+import 'grid_airtable.dart';
 import 'grid_calendar.dart';
 import 'grid_cells.dart';
 import 'grid_contact.dart';
 import 'grid_dialogs.dart';
 import 'grid_editing.dart';
+import 'grid_find.dart';
 import 'grid_import_dialog.dart';
 import 'grid_manage.dart';
+import 'grid_mine.dart';
 import 'grid_record.dart';
 import 'grid_sheet.dart';
+import 'grid_steps.dart';
 import 'grid_tabs.dart';
 import 'grid_undo.dart';
 
@@ -178,6 +183,13 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
     final theme = Theme.of(context);
     final c = context.clarity;
     return [
+      OutlinedButton.icon(
+        key: const ValueKey('tables-search-all'),
+        onPressed: () => showGridFind(context),
+        icon: const Icon(Icons.manage_search, size: 20),
+        label: const Text('Search every table'),
+      ),
+      const SizedBox(height: 10),
       if (tables.length > gridFindTables) ...[
         TextField(
           key: const ValueKey('tables-find'),
@@ -311,6 +323,13 @@ class _TableViewState extends ConsumerState<_TableView> {
 
   final _link = GridSheetLink();
 
+  /// Going through what the search found, and the person's own records.
+  final _steps = GridStepper();
+  final _mineRows = GridMineRows();
+
+  /// Phones: the cards and group headings, as last laid out.
+  List<Object> _cards = const [];
+
   /// Phones: groups folded away, by what they're grouped by and their key.
   final _foldedCards = <String>{};
 
@@ -341,7 +360,7 @@ class _TableViewState extends ConsumerState<_TableView> {
 
   /// What [_shown] was worked out from, so typing elsewhere or a rebuild
   /// doesn't sort everything again.
-  (GridData, GridViewConfig, String, DateTime, GridWords)? _shownFor;
+  (GridData, GridViewConfig, String, DateTime, GridWords, bool)? _shownFor;
   ({List<GridRow> rows, List<GridGroup>? groups})? _shownNow;
 
   int get _id => widget.table.id;
@@ -449,13 +468,20 @@ class _TableViewState extends ConsumerState<_TableView> {
   bool _key(KeyEvent event) {
     if (event is! KeyDownEvent || !mounted || !_active) return false;
     final keyboard = HardwareKeyboard.instance;
+    if (event.logicalKey == LogicalKeyboardKey.f3 &&
+        ModalRoute.of(context)?.isCurrent != false) {
+      _search.text.trim().isEmpty
+          ? _openSearch()
+          : _step(keyboard.isShiftPressed ? -1 : 1);
+      return true;
+    }
     if (!keyboard.isControlPressed && !keyboard.isMetaPressed ||
         keyboard.isAltPressed ||
         ModalRoute.of(context)?.isCurrent == false) {
       return false;
     }
     if (event.logicalKey == LogicalKeyboardKey.keyF) {
-      _openSearch();
+      keyboard.isShiftPressed ? showGridFind(context) : _openSearch();
       return true;
     }
     final typing =
@@ -487,10 +513,73 @@ class _TableViewState extends ConsumerState<_TableView> {
 
   void _closeSearch() => setState(() {
     _search.clear();
+    _steps.clear();
     _searching = false;
   });
 
+  /// The next cell the search found, or the one before.
+  void _step(int by) {
+    final to = _steps.go(by);
+    if (to == null) return;
+    final (rec, field) = to;
+    if (!widget.phone) {
+      setState(() {});
+      return _link.goTo(rec, field);
+    }
+    bool here(Object x) => x is GridRow && x.rec == rec;
+    setState(() {
+      // In a group folded away: opened.
+      for (final g in _shownNow?.groups ?? const <GridGroup>[]) {
+        if (g.rows.any(here)) _foldedCards.remove(_foldKey(g));
+      }
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final at = mounted ? _cards.indexWhere(here) : -1;
+      // The first in the list is what's over the cards.
+      if (at >= 0) gridShowItem(context, const ValueKey('grid-cards'), at + 1);
+    });
+  }
+
+  /// A record found from elsewhere in the app: shown in the table, and
+  /// opened.
+  void _openFound(String rec) =>
+      WidgetsBinding.instance.addPostFrameCallback((_) async {
+        if (!mounted || ref.read(gridRecordRequestProvider)?.rec != rec) return;
+        ref.read(gridRecordRequestProvider.notifier).set(null);
+        if (!(_data?.rowByRec.containsKey(rec) ?? false)) {
+          // Added since this table was last read.
+          try {
+            await ref.read(gridDataProvider(_id).notifier).refresh();
+          } catch (e) {
+            if (mounted) _say(describeGridError(e));
+            return;
+          }
+          if (!mounted) return;
+        }
+        final data = _data, row = data?.rowByRec[rec];
+        if (data == null || row == null) {
+          return _say('That record isn’t in this table any more.');
+        }
+        if (!widget.phone) _link.goTo(rec, data.fields.first.id);
+        unawaited(
+          showGridRecord(
+            context,
+            table: _id,
+            rec: rec,
+            editing: data.mayEdit ? _editing : null,
+            among: _recsNow,
+          ),
+        );
+      });
+
   KeyEventResult _searchKey(FocusNode node, KeyEvent event) {
+    final enter =
+        event.logicalKey == LogicalKeyboardKey.enter ||
+        event.logicalKey == LogicalKeyboardKey.numpadEnter;
+    if (enter && event is! KeyUpEvent && _steps.cells.isNotEmpty) {
+      _step(HardwareKeyboard.instance.isShiftPressed ? -1 : 1);
+      return KeyEventResult.handled;
+    }
     if (event is! KeyDownEvent) return KeyEventResult.ignored;
     switch (event.logicalKey) {
       case LogicalKeyboardKey.escape:
@@ -498,7 +587,7 @@ class _TableViewState extends ConsumerState<_TableView> {
         // Back to the records.
         WidgetsBinding.instance.addPostFrameCallback((_) => _link.resume());
       case LogicalKeyboardKey.arrowDown:
-        _link.start();
+        _steps.at == null ? _link.start() : _link.resume();
       default:
         return KeyEventResult.ignored;
     }
@@ -520,6 +609,7 @@ class _TableViewState extends ConsumerState<_TableView> {
     final anywhere =
         widget.phone ||
         _search.text.trim().isNotEmpty ||
+        ref.read(gridMineOnProvider(_id)) ||
         _config.filters.any((f) => f.complete) ||
         _config.sorts.isNotEmpty;
     if (!anywhere) return rec;
@@ -759,7 +849,10 @@ class _TableViewState extends ConsumerState<_TableView> {
   ) {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
-    final from = (data, _config, _search.text.trim(), today, words);
+    final mine = ref.watch(gridMineProvider(_id));
+    data = _mineRows.of(data, mine);
+    final search = _search.text.trim(), phone = widget.phone;
+    final from = (data, _config, search, today, words, phone);
     if (_shownFor != from) {
       _shownFor = from;
       _shownNow = gridShown(
@@ -775,6 +868,19 @@ class _TableViewState extends ConsumerState<_TableView> {
         gridSearchTerms(_search.text),
         words,
         data: data,
+      );
+      _steps.found(
+        // A calendar has no cells to go through.
+        _calendar(data) != null
+            ? const []
+            : gridFoundCells(
+                _shownNow!.rows,
+                _config.columns(data.fields),
+                gridSearchTerms(_search.text),
+                words,
+                data: data,
+                each: phone,
+              ),
       );
     }
     return _shownNow!;
@@ -919,6 +1025,8 @@ class _TableViewState extends ConsumerState<_TableView> {
       title: widget.table.name,
       filters: [
         if (_search.text.trim().isNotEmpty) 'Search: ${_search.text.trim()}',
+        if (ref.read(gridMineProvider(_id)) case final mine?)
+          '${mine.whose} is ${ref.read(currentUserProvider)?.fullName ?? 'me'}',
         for (final f in _config.filters)
           if (data.fieldById[f.field] case final field?)
             _describe(field, f, words),
@@ -1189,8 +1297,17 @@ class _TableViewState extends ConsumerState<_TableView> {
       );
     }
 
+    if (ref.watch(gridRecordRequestProvider) case final asked?
+        when asked.table == _id) {
+      _openFound(asked.rec);
+    }
     final words = ref.watch(gridWordsProvider(_id));
     final shown = _shown(data, words);
+    final mine = ref.watch(gridMineOnProvider(_id));
+    final steps =
+        gridSearchTerms(_search.text).isEmpty || _calendar(data) != null
+        ? null
+        : GridSteps(stepper: _steps, onStep: _step);
     final columns = _config.columns(data.fields);
     final editable = data.mayEdit;
     final calendar = _calendar(data);
@@ -1203,15 +1320,29 @@ class _TableViewState extends ConsumerState<_TableView> {
     );
     final narrowed =
         _search.text.trim().isNotEmpty || _config.filters.isNotEmpty;
-    final empty = narrowed
+    void all() => ref.read(gridMineOnProvider(_id).notifier).set(false);
+    final empty = mine && !narrowed
+        ? PanelEmpty(
+            icon: Icons.person_outline,
+            title: 'No records of yours',
+            message:
+                'None has you as its ${ref.watch(gridMineProvider(_id))?.whose}.',
+            actions: [('Show all records', all)],
+          )
+        : narrowed
         ? PanelEmpty(
             icon: Icons.filter_alt_off_outlined,
             title: 'Nothing matches',
-            message: 'No record has all of this. Try fewer words or filters.',
+            message: mine
+                ? 'None of your records has all of this. Try fewer words or '
+                      'filters, or look at everyone’s.'
+                : 'No record has all of this. Try fewer words or filters.',
             actions: [
               (
                 'Clear search and filters',
                 () {
+                  all();
+                  _steps.clear();
                   _search.clear();
                   _show(_config.copyWith(filters: const []));
                 },
@@ -1280,7 +1411,7 @@ class _TableViewState extends ConsumerState<_TableView> {
           ),
         );
       }
-      final cards = <Object>[
+      final cards = _cards = <Object>[
         if (shown.groups case final groups?)
           for (final g in groups) ...[
             g,
@@ -1295,7 +1426,12 @@ class _TableViewState extends ConsumerState<_TableView> {
           key: const ValueKey('grid-cards'),
           physics: const AlwaysScrollableScrollPhysics(),
           // The last card can be moved clear of the round button.
-          padding: EdgeInsets.fromLTRB(pad, 12, pad, editable ? 88 : 28),
+          padding: EdgeInsets.fromLTRB(
+            pad,
+            12,
+            pad,
+            editable || steps != null ? 88 : 28,
+          ),
           itemCount: 1 + math.max(1, cards.length),
           itemBuilder: (context, i) => i == 0
               ? top
@@ -1310,6 +1446,7 @@ class _TableViewState extends ConsumerState<_TableView> {
                     columns: columns.skip(1).toList(),
                     words: words,
                     color: gridRowColor(_colorBy(data), r),
+                    found: _steps.at?.$1 == r.rec,
                     onTap: () => open(r),
                     onHold: (at) => _cardMenu(data, r, at, () => open(r)),
                   ),
@@ -1326,7 +1463,7 @@ class _TableViewState extends ConsumerState<_TableView> {
             }
             return false;
           },
-          child: list,
+          child: GridStepsOver(steps: steps, child: list),
         ),
         // At the top there's a button for it already.
         fab: editable && _far
@@ -1382,9 +1519,10 @@ class _TableViewState extends ConsumerState<_TableView> {
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   ..._tools(data, words, columns, shown.rows, tight: tight),
-                  if (_searching || _search.text.isNotEmpty)
-                    SizedBox(width: 230, child: _searchBox())
-                  else
+                  if (_searching || _search.text.isNotEmpty) ...[
+                    SizedBox(width: 230, child: _searchBox()),
+                    ?steps,
+                  ] else
                     IconButton(
                       key: const ValueKey('grid-search-open'),
                       tooltip: gridTouch
@@ -1456,7 +1594,11 @@ class _TableViewState extends ConsumerState<_TableView> {
                   : null,
               mayDelete: data.mayDelete,
               inAirtable: data.fromAirtable,
+              onAirtable: data.fromAirtable
+                  ? (r) => openGridInAirtable(context, ref, _id, r.rec)
+                  : null,
               terms: gridSearchTerms(_search.text),
+              found: _steps.at,
               link: _link,
               onFit: _fit,
               onOpenLinked: (f, rec) => showGridRecord(
@@ -1613,6 +1755,13 @@ class _TableViewState extends ConsumerState<_TableView> {
       ),
       items: [
         item('open', Icons.open_in_full, 'Open', open),
+        if (data.fromAirtable)
+          item(
+            'airtable',
+            Icons.open_in_new,
+            'Open in Airtable',
+            () => openGridInAirtable(context, ref, _id, r.rec),
+          ),
         for (final a in contact.values)
           item(a.key, a.icon, a.label, () => a.run(context)),
         item('copy', Icons.copy_outlined, 'Copy as text', () {
@@ -1798,8 +1947,8 @@ class _TableViewState extends ConsumerState<_TableView> {
     key: const ValueKey('grid-search'),
     controller: _search,
     focusNode: _searchFocus,
-    onChanged: (_) => setState(() {}),
-    onSubmitted: (_) => _link.start(),
+    onChanged: (_) => setState(_steps.clear),
+    onSubmitted: (_) => _steps.cells.isEmpty ? _link.start() : _step(1),
     decoration: InputDecoration(
       isDense: true,
       hintText: 'Search this table',
@@ -1904,6 +2053,7 @@ class _TableViewState extends ConsumerState<_TableView> {
       );
     }
 
+    final mine = ref.watch(gridMineProvider(_id));
     final may = ref.watch(mayDoProvider(ActionRight.exportStudents));
     final admin = ref.watch(isAdminProvider);
     final practice = widget.practice;
@@ -1915,6 +2065,13 @@ class _TableViewState extends ConsumerState<_TableView> {
     }
 
     List<PhoneMenuItem> menu() => [
+      if (widget.phone && widget.onBack != null)
+        (
+          key: const ValueKey('grid-search-all'),
+          icon: Icons.manage_search,
+          label: 'Search every table',
+          onTap: () => showGridFind(context),
+        ),
       // On a phone there are no buttons for it.
       if (widget.phone && data.mayEdit) ...[
         if (undo.last case final last?)
@@ -2055,6 +2212,21 @@ class _TableViewState extends ConsumerState<_TableView> {
               _describe(field, f, words),
         ],
         onPressed: () => _filter(data),
+      ),
+      tool(
+        key: 'grid-mine',
+        icon: Icons.person_outline,
+        label: tight ? 'Mine' : 'My records',
+        use: mine == null ? null : GridUse.filtered,
+        about: [
+          if (mine == null)
+            'Only the records that are yours'
+          else ...[
+            'Only the records with you as ${mine.whose}.',
+            'Just for you, and never saved in a view.',
+          ],
+        ],
+        onPressed: () => toggleGridMine(context, ref, _id),
       ),
       if (sheet)
         tool(
@@ -2506,9 +2678,13 @@ class _Card extends StatelessWidget {
     required this.onTap,
     required this.onHold,
     this.color,
+    this.found = false,
   });
 
   final Color? color;
+
+  /// The one being looked at of those a search found.
+  final bool found;
   final GridRow row;
   final String name;
   final List<GridField> columns;
@@ -2536,6 +2712,7 @@ class _Card extends StatelessWidget {
         onLongPressStart: (d) => onHold(d.globalPosition),
         child: ClarityCard(
           onTap: onTap,
+          borderColor: found ? c.accent : null,
           padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
           child: IntrinsicHeight(
             child: Row(

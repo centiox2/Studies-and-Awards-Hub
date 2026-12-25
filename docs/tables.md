@@ -97,7 +97,10 @@ isn't connected, it opens straight from Airtable. A file that fails to copy is l
 for admins and tried again; a table cannot be switched over while any are missing.
 
 Whoever may change the record adds files (20 MB each, 100 in a cell, no programs) or
-takes them off. Taking one off leaves it in Drive, so History can put it back. The
+takes them off. On Android a photo can be taken for a record (`grid_photo.dart`): with
+the device's own camera app, so no permission is asked for, made no larger than 2400
+pixels a side, shown before it is added, and kept to try again when it can't be sent.
+Taking one off leaves it in Drive, so History can put it back. The
 server accepts only files that this record has, or had, in that column.
 
 ### The sheet, as in Airtable
@@ -138,7 +141,31 @@ that day (its data side; the base has no automations or published forms and inte
 
 Left out: groups within groups, conditions within conditions, comments on a record,
 dragging records into another order, a week in the calendar, a view's description and
-printing. For later: searching every table at once, and opening a record in Airtable.
+printing.
+
+## Finding things
+
+- **Every table at once** (`grid_find.dart`, from the tables' tabs or list, Ctrl+Shift+F,
+  and as "Table records" in the app's own Ctrl+K search). `grid_search` looks on the
+  server, two letters or more: all the words must be in the record; a phone number is
+  found however it's spaced, and as 07… or +254 7…. Dates, ticks and links aren't
+  searched. Only tables the person may see, no sensitive column without Manage, nothing
+  deleted or archived. Five records a table, then up to 50 of one. The one picked opens
+  its table at that record (`gridRecordRequestProvider`).
+- **Inside a table** (`grid_steps.dart`): Enter or F3 goes to the next cell found, with
+  Shift to the one before, round the ends and into groups folded away. A phone goes from
+  record to record.
+- **My records** (`grid_mine.dart`): on top of the view and never saved in it. The
+  server says (`grid_about`) which fields hold whose a record is (people fields, and ones
+  called POC, Contact, Assigned to and the like) and which of their values mean the
+  signed-in person, matched as the Student tracker's contacts are.
+- **Totals** (`grid_totals.dart`): several cells picked show their count and, for numbers
+  of one kind, sum, average, least and most in the line under the sheet; a click copies
+  one. Shillings and dollars aren't added up.
+- **A cell cut off** (`grid_peek.dart`) shows all it says when the mouse rests on it.
+- **Open in Airtable** (`grid_airtable.dart`): in a record's menu and the right click,
+  for tables that are there. The base and table ids come with `grid_about`.
+
 
 ## Calendar
 

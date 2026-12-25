@@ -370,6 +370,7 @@ Reading and writing the device database.
 | File | What it is | Declares |
 | --- | --- | --- |
 | [grid_access_dialog.dart](../lib/screens/tables/grid_access_dialog.dart) | Who has a table, and what each may do with it (admins only: someone given a table to manage can't pass it on). True when it was saved. | showGridAccess() |
+| [grid_airtable.dart](../lib/screens/tables/grid_airtable.dart) | Opens record [rec] of [table] in Airtable, or says why it couldn't. Where the table is there comes from the online database. | openGridInAirtable() |
 | [grid_calendar.dart](../lib/screens/tables/grid_calendar.dart) | The table's records on the days of a month, Sunday first. Wide: a calendar that fills the space, each record by its name. On a [phone]: | gridCellDay(), gridOnDay(), gridMoved(), gridMonthDays(), GridCalendar |
 | [grid_cells.dart](../lib/screens/tables/grid_cells.dart) | An option exactly as Airtable shows it. | gridTypeIcon(), GridTag, GridLinkChip, GridUse, gridRowColor(), gridUseFill(), gridUseTint(), gridColumnWidth(), gridFitWidth(), GridCell |
 | [grid_change.dart](../lib/screens/tables/grid_change.dart) | Puts one value in the same field of several records. True: it did. | showGridChange() |
@@ -378,12 +379,18 @@ Reading and writing the device database.
 | [grid_dialogs.dart](../lib/screens/tables/grid_dialogs.dart) | What a tool's panel does with a change: shown at once, as in Airtable. None (phones): a dialog of its own, with Apply. | GridLive, showGridFilters(), showGridSorting(), showGridGrouping(), showGridHide(), gridCanGroup(), GridViewName, showGridViewName() |
 | [grid_editing.dart](../lib/screens/tables/grid_editing.dart) | Changing the records of one table: asks for a value where one isn't typed, saves it, says what went wrong, and undoes the last change. Shared by the sheet, the cards and the record. | gridSay(), GridEditing, showGridPick(), GridKeepPicks, gridKeyboard(), GridTextBox, showGridDeleted() |
 | [grid_files.dart](../lib/screens/tables/grid_files.dart) | The files a cell holds: each opens; with [editing], files are added (from this device, or ones already in the office Drive) and taken off. | describeGridFileError(), showGridFiles(), GridFilesBox |
+| [grid_find.dart](../lib/screens/tables/grid_find.dart) | [text] with the words looked for tinted, as the cells of a sheet are. | showGridFind(), gridTintPattern(), GridTinted |
 | [grid_import_dialog.dart](../lib/screens/tables/grid_import_dialog.dart) | Admins: how [table]'s copy from Airtable is doing, and copying it again. | showGridImport(), gridWhen() |
 | [grid_links.dart](../lib/screens/tables/grid_links.dart) | The records a cell of [field] links to, as a list that opens them; with [onChange], links are added and taken off too. | GridLinksBox, showGridLinks() |
 | [grid_manage.dart](../lib/screens/tables/grid_manage.dart) | A kind of field, in Airtable's words. | gridTypeName(), showGridFields(), showGridField(), deleteGridField() |
+| [grid_mine.dart](../lib/screens/tables/grid_mine.dart) | The records of a table that are the person's own, worked out once. | toggleGridMine(), GridMineRows |
+| [grid_peek.dart](../lib/screens/tables/grid_peek.dart) | All of what a cell says, beside it, when the mouse rests on one that is cut off. It goes away with a click, a key, scrolling, or the mouse leaving both; what it says can be picked and copied. | GridPeeked, GridPeek, gridCutOff(), gridPeekText() |
+| [grid_photo.dart](../lib/screens/tables/grid_photo.dart) | Takes a photo for the cell named [cell] and shows it, to [add]. What went wrong, or null. | takeGridPhoto(), findGridPhoto() |
 | [grid_record.dart](../lib/screens/tables/grid_record.dart) | Everything in one record of [table], and its history; changed here too by whoever may ([editing]: as the page it's opened from does). [among]: the records of the view, to go to the one before or after. [another]: | showGridRecord() |
 | [grid_sheet.dart](../lib/screens/tables/grid_sheet.dart) | Lets the page around a sheet reach into it. | GridSheetLink, GridSheet |
+| [grid_steps.dart](../lib/screens/tables/grid_steps.dart) | "3 of 12", and going to the next one or the one before. | GridStepper, GridSteps, GridStepsOver, gridShowItem() |
 | [grid_tabs.dart](../lib/screens/tables/grid_tabs.dart) | The tables as tabs along the top, as in Airtable, with a list of them all at the end once there are several. | gridTableGroups(), GridTabs |
+| [grid_totals.dart](../lib/screens/tables/grid_totals.dart) | The totals of the cells picked, at the end of the line under the sheet ([footer]), or in its place where there's no room for both. A click copies one. | GridTotal, GridTotalsBar |
 | [grid_undo.dart](../lib/screens/tables/grid_undo.dart) | What was done to one table since the app was started. It outlives the table's page: opened again, the last change can still be taken back. | GridStep, GridCellsStep, GridAddedStep, GridDeletedStep, GridBefore, GridDid, GridUndo, gridUndoProvider |
 | [tables_screen.dart](../lib/screens/tables/tables_screen.dart) | Tables: what used to be in Airtable, one sheet per table, laid out as people know it from there: the tables as tabs along the top, then the view with its buttons, then the sheet. | TablesScreen |
 
@@ -435,6 +442,9 @@ Work that isn't UI: online calls, sync, notifications, logs, exports.
 | [auto_backup_types.dart](../lib/services/auto_backup_types.dart) | One automatic backup. | AutoBackupEntry, AutoBackupStore, DisabledAutoBackupStore |
 | [backup_crypto.dart](../lib/services/backup_crypto.dart) | Encrypted backups. With a backup password, every backup is sealed with ML-KEM-768 (FIPS 203): | BackupCrypto, BackupLock, SealedBackup, BackupCryptoException |
 | [backup_service.dart](../lib/services/backup_service.dart) | Creates and restores backups of all staff, weeks, counts, revenue, applications and settings: one file that can be moved to another computer. Backups are encrypted. | BackupResult, BackupService |
+| [camera_photo.dart](../lib/services/camera_photo.dart) | Photos from the phone's or tablet's own camera app. This app never sees the camera itself, so it needs no permission for it. | cameraPhotoProvider, CameraPhoto, describeCameraError() |
+| [camera_photo_io.dart](../lib/services/camera_photo_io.dart) | Deletes the copy the camera left for this app. | deletePhotoFile() |
+| [camera_photo_stub.dart](../lib/services/camera_photo_stub.dart) | No files to delete here. | deletePhotoFile() |
 | [change_history.dart](../lib/services/change_history.dart) | The part of the app a change was made in (for the icon and the filter in Recent changes). | ChangeArea, UndoOutcome, UndoHandler, RecentChange, changeHistoryProvider, ChangeHistory, undoMessage() |
 | [daily_report_export.dart](../lib/services/daily_report_export.dart) | One exported operations report: the period, the filters it was made with, the dashboard's figures and every entry. Every figure comes from submitted reports; nothing is estimated. | OperationsReport, operationsReportToExcel(), operationsReportToPdf() |
 | [daily_reports_service.dart](../lib/services/daily_reports_service.dart) | Daily reports, read and written online as the signed-in person. The online database decides what each person may see and change. | ReportsStart, DailyReportsService, dailyReportsProvider, reportsChangedProvider, ReportsChangedNotifier, reportStartProvider, ReportStartNotifier, reportBadgeProvider, ReportBadgeNotifier, reportNotificationsProvider, ReportNotificationsLoader, describeReportError(), QueuedTask, newClientOp() +19 more |
@@ -457,9 +467,10 @@ Work that isn't UI: online calls, sync, notifications, logs, exports.
 | [file_delivery_stub.dart](../lib/services/file_delivery_stub.dart) | Fallback for unsupported targets; replaced by the conditional import. | saveFileBytes(), openFileBytes(), launchFileBytes() |
 | [file_delivery_web.dart](../lib/services/file_delivery_web.dart) | Saves [bytes] by triggering a browser download of [defaultName]. Returns the suggested filename (browsers don't report the chosen path), or null if the download was blocked or failed. | saveFileBytes(), openFileBytes(), launchFileBytes() |
 | [grid_edits.dart](../lib/services/grid_edits.dart) | A change on its way to the online database, or waiting on this device. | gridCanEdit(), gridTyped(), gridEditText(), gridNewRecord(), gridDayCell(), gridTimeCell(), gridParse(), gridTsv(), gridFromTsv(), gridSameCell(), GridEdit, gridWithEdits(), GridChoiceDraft, gridNextColour() +1 more |
+| [grid_search.dart](../lib/services/grid_search.dart) | Where a record had the words looked for. | GridHit, GridFoundRecord, GridFoundTable, GridAbout, GridFinding, describeGridSearchError(), gridAboutProvider, gridMineOnProvider, GridMineOn, gridMineProvider, gridRecordRequestProvider, GridRecordRequest, openGridRecordAt() |
 | [grid_summary.dart](../lib/services/grid_summary.dart) | What can be said about a whole column under the sheet, as in Airtable's summary bar. | GridSum, gridSummary() |
 | [grid_tables.dart](../lib/services/grid_tables.dart) | What a column holds. The online database knows these by [code]. | GridType, GridFile, GridChoice, GridField, GridRow, GridSavedView, GridTable, GridData, GridChange, GridAccessKind, GridAccessWho, GridAccessPerson, GridAccess, GridDeletedField +12 more |
-| [grid_view_config.dart](../lib/services/grid_view_config.dart) | What a filter asks of a cell. | GridOp, GridFilter, GridSort, GridRowHeight, GridViewConfig, GridWords, gridMatches(), GridGroup, gridSearchTerms(), gridCellHas(), gridFoundHidden() |
+| [grid_view_config.dart](../lib/services/grid_view_config.dart) | What a filter asks of a cell. | GridOp, GridFilter, GridSort, GridRowHeight, GridViewConfig, GridWords, gridMatches(), GridGroup, gridSearchTerms(), gridCellHas(), gridFoundHidden(), gridFoundCells() |
 | [grid_words.dart](../lib/services/grid_words.dart) | What the records of a table are called, by their id. Null while they aren't read, or can't be. | gridNamesProvider, gridNames(), gridLinkedTables(), gridWordsProvider |
 | [home_widget.dart](../lib/services/home_widget.dart) | Android's "My day" home-screen widget (TodayWidget.kt): the app hands over your open tasks whenever they change, and nothing (signed out) once you sign out. The widget works out "today" and "overdue" itself. | HomeWidget, homeWidgetProvider |
 | [leave_service.dart](../lib/services/leave_service.dart) | Leave, read and changed online as the signed-in person. The online database checks who may see and decide what. | LeaveService, leaveServiceProvider, leaveAvailableProvider, leaveVersionProvider, LeaveVersion, weekLeaveProvider, upcomingLeaveProvider, leaveStaffByDay(), describeLeaveError() |
@@ -671,6 +682,7 @@ first (`p_token`) and checks access with `private.` helpers.
 | `error_list` | [20261112090000_sessions_audit_errors.sql](../supabase/migrations/20261112090000_sessions_audit_errors.sql) |  | [account_services.dart](../lib/services/account_services.dart) |
 | `favourite_set` | [20270107100000_favourites.sql](../supabase/migrations/20270107100000_favourites.sql) |  | [favourites_service.dart](../lib/services/favourites_service.dart) |
 | `favourites_list` | [20270107100000_favourites.sql](../supabase/migrations/20270107100000_favourites.sql) |  | [favourites_service.dart](../lib/services/favourites_service.dart) |
+| `grid_about` | [20270116090000_grid_find.sql](../supabase/migrations/20270116090000_grid_find.sql) |  | [grid_search.dart](../lib/services/grid_search.dart) |
 | `grid_access_list` | [20270108090000_grid_tables.sql](../supabase/migrations/20270108090000_grid_tables.sql) |  |  |
 | `grid_access_read` | [20270110090000_grid_manage.sql](../supabase/migrations/20270110090000_grid_manage.sql) |  | [grid_tables.dart](../lib/services/grid_tables.dart) |
 | `grid_access_set` | [20270108090000_grid_tables.sql](../supabase/migrations/20270108090000_grid_tables.sql) |  | [grid_tables.dart](../lib/services/grid_tables.dart) |
@@ -689,6 +701,7 @@ first (`p_token`) and checks access with `private.` helpers.
 | `grid_read` | [20270112100000_grid_write_back.sql](../supabase/migrations/20270112100000_grid_write_back.sql) |  | [grid_tables.dart](../lib/services/grid_tables.dart) |
 | `grid_record_history` | [20270108090000_grid_tables.sql](../supabase/migrations/20270108090000_grid_tables.sql) |  | [grid_tables.dart](../lib/services/grid_tables.dart) |
 | `grid_save` | [20270112100000_grid_write_back.sql](../supabase/migrations/20270112100000_grid_write_back.sql) |  | [edit_queue.dart](../lib/services/edit_queue.dart), [grid_edits.dart](../lib/services/grid_edits.dart), [grid_tables.dart](../lib/services/grid_tables.dart) |
+| `grid_search` | [20270116090000_grid_find.sql](../supabase/migrations/20270116090000_grid_find.sql) |  | [grid_search.dart](../lib/services/grid_search.dart) |
 | `grid_table_save` | [20270108090000_grid_tables.sql](../supabase/migrations/20270108090000_grid_tables.sql) |  |  |
 | `grid_view_delete` | [20270108090000_grid_tables.sql](../supabase/migrations/20270108090000_grid_tables.sql) |  | [grid_tables.dart](../lib/services/grid_tables.dart) |
 | `grid_view_save` | [20270108090000_grid_tables.sql](../supabase/migrations/20270108090000_grid_tables.sql) |  | [grid_tables.dart](../lib/services/grid_tables.dart) |
@@ -899,16 +912,20 @@ first (`p_token`) and checks access with `private.` helpers.
 | `grid_level` | [20270108090000_grid_tables.sql](../supabase/migrations/20270108090000_grid_tables.sql) |  |
 | `grid_link_back` | [20270112100000_grid_write_back.sql](../supabase/migrations/20270112100000_grid_write_back.sql) |  |
 | `grid_locked` | [20270112100000_grid_write_back.sql](../supabase/migrations/20270112100000_grid_write_back.sql) |  |
+| `grid_mine_values` | [20270116090000_grid_find.sql](../supabase/migrations/20270116090000_grid_find.sql) |  |
+| `grid_names_user` | [20270116090000_grid_find.sql](../supabase/migrations/20270116090000_grid_find.sql) |  |
 | `grid_note` | [20270108090000_grid_tables.sql](../supabase/migrations/20270108090000_grid_tables.sql) |  |
 | `grid_open` | [20270108090000_grid_tables.sql](../supabase/migrations/20270108090000_grid_tables.sql) |  |
 | `grid_options_of` | [20270112100000_grid_write_back.sql](../supabase/migrations/20270112100000_grid_write_back.sql) |  |
 | `grid_other_side` | [20270111090000_grid_links_files.sql](../supabase/migrations/20270111090000_grid_links_files.sql) |  |
+| `grid_person` | [20270116090000_grid_find.sql](../supabase/migrations/20270116090000_grid_find.sql) |  |
 | `grid_require` | [20270108090000_grid_tables.sql](../supabase/migrations/20270108090000_grid_tables.sql) |  |
 | `grid_require_admin` | [20270108090000_grid_tables.sql](../supabase/migrations/20270108090000_grid_tables.sql) |  |
 | `grid_require_link` | [20270111090000_grid_links_files.sql](../supabase/migrations/20270111090000_grid_links_files.sql) |  |
 | `grid_row_json` | [20270108090000_grid_tables.sql](../supabase/migrations/20270108090000_grid_tables.sql) |  |
 | `grid_same` | [20270108100000_grid_import.sql](../supabase/migrations/20270108100000_grid_import.sql) |  |
 | `grid_save_airtable` | [20270112100000_grid_write_back.sql](../supabase/migrations/20270112100000_grid_write_back.sql) |  |
+| `grid_says_whose` | [20270116090000_grid_find.sql](../supabase/migrations/20270116090000_grid_find.sql) |  |
 | `grid_take` | [20270112100000_grid_write_back.sql](../supabase/migrations/20270112100000_grid_write_back.sql) |  |
 | `grid_to_airtable` | [20270112100000_grid_write_back.sql](../supabase/migrations/20270112100000_grid_write_back.sql) |  |
 | `grid_type_of` | [20270108100000_grid_import.sql](../supabase/migrations/20270108100000_grid_import.sql) |  |
@@ -1227,6 +1244,7 @@ first (`p_token`) and checks access with `private.` helpers.
 - [20270113090200_task_students_kept.sql](../supabase/migrations/20270113090200_task_students_kept.sql): The students on a task given by someone else stay as that person set them when whoever does it saves it, as the app already shows them (locked). Kept rather than refused, so every app version still saves.
 - [20270113090300_file_types.sql](../supabase/migrations/20270113090300_file_types.sql): More kinds of file that aren't documents, so aren't attached: the same list as the app's (lib/services/risky_files.dart) and the Drive function's (drive.ts). Files already there stay.
 - [20270113090400_staff_photo_version.sql](../supabase/migrations/20270113090400_staff_photo_version.sql): A staff photo's version starts from the time it was added, not from 1. Devices keep a photo under its version.
+- [20270116090000_grid_find.sql](../supabase/migrations/20270116090000_grid_find.sql): Finding things in Tables (docs/tables.md): * public.grid_search: every record holding the words looked for, from every table the caller may see, a few per table with how many more there are; or more of one table.
 
 ## Edge functions (`supabase/functions/`)
 
@@ -1306,6 +1324,7 @@ suites: `test/cloud_sync_test.dart` (a fake online database in memory,
 | [fast_reads_test.dart](../test/fast_reads_test.dart) | The quicker reads (History's totals in one go, the report's dates and cells) give exactly what the old, slower ones gave. |
 | [features_test.dart](../test/features_test.dart) | Future-day guard, daily summary, comparisons, staff profiles, Trends, year reports, change history, automatic backups, Excel import and the brand colours. |
 | [google_drive_test.dart](../test/google_drive_test.dart) | Picks [files] (name, bytes) when asked. |
+| [grid_find_test.dart](../test/grid_find_test.dart) | Finding things in tables: every table at once, going through what a search found, one's own records, totals, reading a cell cut off, a record in Airtable, and a photo from the camera (docs/tables.md). |
 | [grid_tables_test.dart](../test/grid_tables_test.dart) | The Tables tab (docs/tables.md, T3): searching, filtering, sorting and grouping records, saved views, a record with its history, and how the copy from Airtable is doing. |
 | [home_widget_test.dart](../test/home_widget_test.dart) | Android's My day widget: what the app hands it, and when. |
 | [improvements_test.dart](../test/improvements_test.dart) | The batch of fixes and features: staff joining open weeks, browsing that doesn't create weeks, shortcuts while typing, +1, saved indicator, open on today, copying time off, notes, targets, report files and backups. |
@@ -1382,6 +1401,7 @@ suites: `test/cloud_sync_test.dart` (a fake online database in memory,
 | [drive_task_rights_sql_test.mjs](../tool/drive_task_rights_sql_test.mjs) | What Drive knows of the person, and whose word the students on a task |
 | [favourites_sql_test.mjs](../tool/favourites_sql_test.mjs) | Favourites on their own: the accounts table and the token check are |
 | [grid_field_add_sql_test.mjs](../tool/grid_field_add_sql_test.mjs) | Adding a field to a table Airtable is in charge of: made there first, kept |
+| [grid_find_sql_test.mjs](../tool/grid_find_sql_test.mjs) | Searching every table at once (only what the person may see: tables, |
 | [grid_import_sql_test.mjs](../tool/grid_import_sql_test.mjs) | Copying Airtable's tables into the app's, with a stand-in for Airtable |
 | [grid_links_files_sql_test.mjs](../tool/grid_links_files_sql_test.mjs) | Links between tables (both ends change together, only where the app is |
 | [grid_manage_sql_test.mjs](../tool/grid_manage_sql_test.mjs) | Managing the app's tables: the first column always stays, names aren't |
