@@ -6,6 +6,7 @@ import 'dart:ui' show PointerDeviceKind;
 import 'package:client_tracker/database/database.dart';
 import 'package:client_tracker/design/airtable_tags.dart';
 import 'package:client_tracker/design/app_theme.dart';
+import 'package:client_tracker/screens/settings/table_access_section.dart';
 import 'package:client_tracker/screens/tables/grid_calendar.dart';
 import 'package:client_tracker/screens/tables/grid_cells.dart';
 import 'package:client_tracker/screens/tables/grid_contact.dart';
@@ -54,6 +55,28 @@ class _Role extends AdminSessionNotifier {
 
 AppUser _user(UserRole role) =>
     AppUser(id: 1, username: 'mwangi', fullName: 'Mwangi Kariuki', role: role);
+
+/// Who a table can be given to.
+Map<String, Object?> get _who => {
+  'people': [
+    for (final (i, n) in _people.indexed)
+      {
+        'id': i + 2,
+        'name': n,
+        'role': i == 3 ? 'director' : 'team',
+        'role_id': i == 6 ? 1 : null,
+        'department_id': i % 3 + 1,
+      },
+  ],
+  'roles': [
+    {'id': 1, 'name': 'Visa desk'},
+  ],
+  'departments': [
+    {'id': 1, 'name': 'Admissions'},
+    {'id': 2, 'name': 'Finance'},
+    {'id': 3, 'name': 'Marketing'},
+  ],
+};
 
 const _people = [
   'Amina Hassan',
@@ -277,6 +300,9 @@ class _Cloud {
   late final columns = [...fields];
   int schema = 1;
   final goneColumns = <Map<String, Object?>>[];
+
+  /// Who has the other tables.
+  final given = <int, List<Object?>>{};
 
   var rules = <Map<String, Object?>>[
     {'department': 1, 'level': 2},
@@ -551,27 +577,28 @@ class _Cloud {
             {...f, 'deleted_at': '2026-12-23T08:00:00Z', 'records': 27},
         ];
       case 'grid_access_read':
+        return {'rules': rules, ..._who};
+      case 'grid_access_all':
         return {
-          'rules': rules,
-          'people': [
-            for (final (i, n) in _people.indexed)
-              {
-                'id': i + 2,
-                'name': n,
-                'role': i == 3 ? 'director' : 'team',
-                'role_id': i == 6 ? 1 : null,
-                'department_id': i % 3 + 1,
-              },
+          'tables': [
+            for (final t in await call('grid_list') as List)
+              if ((t as Map)['practice_of'] == null)
+                {
+                  ...t,
+                  'rules': t['id'] == 1 ? rules : given[t['id']] ?? const [],
+                },
           ],
-          'roles': [
-            {'id': 1, 'name': 'Visa desk'},
-          ],
-          'departments': [
-            {'id': 1, 'name': 'Admissions'},
-            {'id': 2, 'name': 'Finance'},
-            {'id': 3, 'name': 'Marketing'},
-          ],
+          ..._who,
         };
+      case 'grid_access_give':
+        for (final id in p!['p_tables']! as List) {
+          given[id as int] = [
+            if (p['p_clear'] != true) ...?given[id],
+            ...p['p_rules']! as List,
+          ];
+          if (id == 1) rules = given[id]!.cast();
+        }
+        return null;
       case 'grid_access_set':
         rules = [
           for (final r in p!['p_rules']! as List)
@@ -929,6 +956,7 @@ void main() {
     UserRole role = UserRole.admin,
     double ratio = 1,
     bool fresh = false,
+    Widget home = const TablesScreen(),
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = ratio;
@@ -953,7 +981,7 @@ void main() {
                 .copyWith(textScaler: TextScaler.linear(text)),
             child: child!,
           ),
-          home: const Scaffold(body: TablesScreen()),
+          home: Scaffold(body: home),
         ),
       ),
     );
@@ -3572,6 +3600,116 @@ void main() {
     await tester.tap(at);
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull, reason: key);
+  }
+
+  // ---- Giving many tables at once (Settings) ------------------------------------
+
+  const giving = SingleChildScrollView(child: TableAccessSection());
+
+  testWidgets('admins give several tables at once, and close them again', (
+    tester,
+  ) async {
+    final cloud = _Cloud()..more = 10;
+    await pump(tester, cloud, home: giving);
+    String who(int id) =>
+        tester.widget<Text>(find.byKey(ValueKey('table-access-who-$id'))).data!;
+    expect(find.text('1 of 13 open to staff'), findsOneWidget);
+    expect(who(1), '4 people');
+    expect(who(2), 'Admins only');
+    // A long list is short until it's asked for.
+    expect(find.byKey(const ValueKey('table-access-who-110')), findsNothing);
+    await see(tester, 'table-access-more');
+    expect(find.byKey(const ValueKey('table-access-who-110')), findsOneWidget);
+
+    await see(tester, 'table-access-tick-2');
+    await see(tester, 'table-access-tick-3');
+    expect(find.text('Give access to 2 tables'), findsOneWidget);
+    await see(tester, 'table-access-give');
+    expect(find.text('Give 2 tables to'), findsOneWidget);
+    await see(tester, 'grid-who-everyone-0');
+    await see(tester, 'grid-who-person-5'); // A director.
+    await see(tester, 'grid-who-done');
+    final sent = cloud.calls.lastWhere((c) => c.$1 == 'grid_access_give').$2;
+    expect(sent['p_tables'], [2, 3]);
+    expect(sent['p_clear'], false);
+    expect(sent['p_rules'], [
+      {'everyone': true, 'level': 2},
+      {'user': 5, 'level': 1},
+    ]);
+    expect(find.text('Access given to 2 tables'), findsOneWidget);
+    expect(who(2), 'Everyone can edit, 1 with their own');
+    expect(find.text('3 of 13 open to staff'), findsOneWidget);
+    expect(find.text('Give access'), findsOneWidget, reason: 'unticked');
+
+    await see(tester, 'table-access-all');
+    expect(find.text('Give access to 13 tables'), findsOneWidget);
+    await see(tester, 'table-access-close');
+    await see(tester, 'table-access-close-yes');
+    expect(find.text('0 of 13 open to staff'), findsOneWidget);
+    expect(who(1), 'Admins only');
+  });
+
+  testWidgets('a failed change keeps what was ticked, and one table opens '
+      'its own window', (tester) async {
+    final cloud = _Cloud();
+    await pump(tester, cloud, home: giving);
+    await see(tester, 'table-access-tick-2');
+    await see(tester, 'table-access-give');
+    await see(tester, 'grid-who-department-2');
+    cloud.fail = CloudException('unreachable');
+    await see(tester, 'grid-who-done');
+    expect(find.text('Give access to 1 table'), findsOneWidget);
+    cloud.fail = null;
+    await see(tester, 'table-access-open-1');
+    expect(find.byKey(const ValueKey('grid-access-dialog')), findsOneWidget);
+  });
+
+  testWidgets('the list of tables can be asked for again', (tester) async {
+    final cloud = _Cloud()..fail = CloudException('unreachable');
+    await pump(tester, cloud, home: giving);
+    cloud.fail = null;
+    await see(tester, 'table-access-again');
+    expect(find.byKey(const ValueKey('table-access-who-1')), findsOneWidget);
+  });
+
+  for (final (mode, size, text, ratio, brightness) in [
+    ('phone', const Size(375, 812), 1.0, 1.0, Brightness.light),
+    ('small', const Size(320, 640), 2.0, 1.0, Brightness.light),
+    ('tablet', const Size(720, 1152), 1.15, 1.0, Brightness.dark),
+    ('desktop', const Size(1440, 900), 1.0, 1.0, Brightness.light),
+    ('hires', const Size(3000, 2000), 1.0, 2.0, Brightness.light),
+  ]) {
+    testWidgets('giving tables fits, and its pictures at $mode', (
+      tester,
+    ) async {
+      Future<void> shot(String name) async {
+        if (!capture) return;
+        await expectLater(
+          find.byType(MaterialApp),
+          matchesGoldenFile('../tool/shots/review/$mode-table-access$name.png'),
+        );
+      }
+
+      await pump(
+        tester,
+        _Cloud()..more = 10,
+        size: size,
+        text: text,
+        ratio: ratio,
+        brightness: brightness,
+        home: const SingleChildScrollView(
+          padding: EdgeInsets.all(16),
+          child: TableAccessSection(),
+        ),
+      );
+      await see(tester, 'table-access-tick-2');
+      await see(tester, 'table-access-tick-3');
+      await shot('');
+      await see(tester, 'table-access-give');
+      await see(tester, 'grid-who-everyone-0');
+      await shot('-give');
+      expect(tester.takeException(), isNull);
+    });
   }
 
   /// This month, so the calendar opens on it.

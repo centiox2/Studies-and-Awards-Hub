@@ -342,6 +342,7 @@ Reading and writing the device database.
 | [notifications_section.dart](../lib/screens/settings/notifications_section.dart) | Settings › Your account › Notifications: which Daily reports notifications you get (kept online, for every device), and to-do reminders on this device. | todoRemindersOn(), NotificationsSection |
 | [roles_dialog.dart](../lib/screens/settings/roles_dialog.dart) | Settings › Users › Roles: the named roles, with how many people have each. Add one, change one (everyone who has it changes with it) or delete one (its people keep their settings). Returns whether anything changed. | describeRole(), RolesDialog, RoleEditor |
 | [settings_screen.dart](../lib/screens/settings/settings_screen.dart) | The online database: status, waiting changes, sync now, and the way out when something can't be sent. | SettingsScreen |
+| [table_access_section.dart](../lib/screens/settings/table_access_section.dart) | Settings › People › Tables staff can use (admins only): every table with who has it. Tick some to give them all to the same people at once, or open one to change just that one. | TableAccessSection |
 | [tour_dialog.dart](../lib/screens/settings/tour_dialog.dart) | One page of the 3.0 tour. | TourPage, showTour() |
 | [user_sign_ins.dart](../lib/screens/settings/user_sign_ins.dart) | Settings › Users › ⋯ › Sign-ins and devices: where an account is signed in now, its recent sign-ins (wrong passwords too), and signing it out everywhere. For the admin. | showUserSignIns() |
 | [users_section.dart](../lib/screens/settings/users_section.dart) | Settings › Users (admins only): everyone's account. The admin adds people with a temporary password, gives out roles, resets forgotten passwords and switches accounts off when someone leaves. | UsersSection, pagesForRole(), generateTemporaryPassword(), describeAccountError(), staffLinkSuggestions() |
@@ -369,7 +370,7 @@ Reading and writing the device database.
 
 | File | What it is | Declares |
 | --- | --- | --- |
-| [grid_access_dialog.dart](../lib/screens/tables/grid_access_dialog.dart) | Who has a table, and what each may do with it (admins only: someone given a table to manage can't pass it on). True when it was saved. | showGridAccess() |
+| [grid_access_dialog.dart](../lib/screens/tables/grid_access_dialog.dart) | Who has a table, and what each may do with it (admins only: someone given a table to manage can't pass it on). True when it was saved. | showGridAccess(), askGridAccess(), gridAccessSummary() |
 | [grid_calendar.dart](../lib/screens/tables/grid_calendar.dart) | The table's records on the days of a month, Sunday first. Wide: a calendar that fills the space, each record by its name. On a [phone]: | gridCellDay(), gridOnDay(), gridMoved(), gridMonthDays(), GridCalendar |
 | [grid_cells.dart](../lib/screens/tables/grid_cells.dart) | An option exactly as Airtable shows it. | gridTypeIcon(), GridTag, GridLinkChip, GridUse, gridRowColor(), gridUseFill(), gridUseTint(), gridColumnWidth(), gridFitWidth(), GridCell |
 | [grid_change.dart](../lib/screens/tables/grid_change.dart) | Puts one value in the same field of several records. True: it did. | showGridChange() |
@@ -671,6 +672,8 @@ first (`p_token`) and checks access with `private.` helpers.
 | `error_list` | [20261112090000_sessions_audit_errors.sql](../supabase/migrations/20261112090000_sessions_audit_errors.sql) |  | [account_services.dart](../lib/services/account_services.dart) |
 | `favourite_set` | [20270107100000_favourites.sql](../supabase/migrations/20270107100000_favourites.sql) |  | [favourites_service.dart](../lib/services/favourites_service.dart) |
 | `favourites_list` | [20270107100000_favourites.sql](../supabase/migrations/20270107100000_favourites.sql) |  | [favourites_service.dart](../lib/services/favourites_service.dart) |
+| `grid_access_all` | [20270120090000_grid_access_many.sql](../supabase/migrations/20270120090000_grid_access_many.sql) |  | [grid_tables.dart](../lib/services/grid_tables.dart) |
+| `grid_access_give` | [20270120090000_grid_access_many.sql](../supabase/migrations/20270120090000_grid_access_many.sql) |  | [grid_tables.dart](../lib/services/grid_tables.dart) |
 | `grid_access_list` | [20270108090000_grid_tables.sql](../supabase/migrations/20270108090000_grid_tables.sql) |  |  |
 | `grid_access_read` | [20270110090000_grid_manage.sql](../supabase/migrations/20270110090000_grid_manage.sql) |  | [grid_tables.dart](../lib/services/grid_tables.dart) |
 | `grid_access_set` | [20270108090000_grid_tables.sql](../supabase/migrations/20270108090000_grid_tables.sql) |  | [grid_tables.dart](../lib/services/grid_tables.dart) |
@@ -1227,6 +1230,7 @@ first (`p_token`) and checks access with `private.` helpers.
 - [20270113090200_task_students_kept.sql](../supabase/migrations/20270113090200_task_students_kept.sql): The students on a task given by someone else stay as that person set them when whoever does it saves it, as the app already shows them (locked). Kept rather than refused, so every app version still saves.
 - [20270113090300_file_types.sql](../supabase/migrations/20270113090300_file_types.sql): More kinds of file that aren't documents, so aren't attached: the same list as the app's (lib/services/risky_files.dart) and the Drive function's (drive.ts). Files already there stay.
 - [20270113090400_staff_photo_version.sql](../supabase/migrations/20270113090400_staff_photo_version.sql): A staff photo's version starts from the time it was added, not from 1. Devices keep a photo under its version.
+- [20270120090000_grid_access_many.sql](../supabase/migrations/20270120090000_grid_access_many.sql): Table access for many tables at once (Settings › People › Tables), so an admin doesn't open each table to let staff in: * grid_access_all: who has each table, and everyone they can be given to. * grid_access_give:
 
 ## Edge functions (`supabase/functions/`)
 
@@ -1381,6 +1385,7 @@ suites: `test/cloud_sync_test.dart` (a fake online database in memory,
 | [drive_links_sql_test.mjs](../tool/drive_links_sql_test.mjs) | Drive files linked to a task (nothing uploaded): the helpers they use |
 | [drive_task_rights_sql_test.mjs](../tool/drive_task_rights_sql_test.mjs) | What Drive knows of the person, and whose word the students on a task |
 | [favourites_sql_test.mjs](../tool/favourites_sql_test.mjs) | Favourites on their own: the accounts table and the token check are |
+| [grid_access_many_sql_test.mjs](../tool/grid_access_many_sql_test.mjs) | Table access for many tables at once: admins only, whoever else has a |
 | [grid_field_add_sql_test.mjs](../tool/grid_field_add_sql_test.mjs) | Adding a field to a table Airtable is in charge of: made there first, kept |
 | [grid_import_sql_test.mjs](../tool/grid_import_sql_test.mjs) | Copying Airtable's tables into the app's, with a stand-in for Airtable |
 | [grid_links_files_sql_test.mjs](../tool/grid_links_files_sql_test.mjs) | Links between tables (both ends change together, only where the app is |

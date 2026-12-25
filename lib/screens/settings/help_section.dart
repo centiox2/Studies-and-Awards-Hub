@@ -50,7 +50,7 @@ const pageHowTos = <AppTab, List<String>>{
     'Right-click a cell or a record (on a phone or tablet, press and hold) for what can be done with it: copy, clear, call, WhatsApp, duplicate.',
     'Tick records by their number to copy, change or delete several at once.',
     'Managers: Fields (the ⋯ menu) adds, changes, orders and deletes fields and their options, and keeps a field to managers only.',
-    'Admins: Who has access (the ⋯ menu) gives a table to people, roles, departments or everyone.',
+    'Admins: Who has access (the ⋯ menu) gives a table to people, roles, departments or everyone. For many tables at once: Settings › People › Tables staff can use.',
     'Admins: Make a practice copy (the ⋯ menu) to try changes that reach neither Airtable nor the real table.',
   ],
   AppTab.history: [

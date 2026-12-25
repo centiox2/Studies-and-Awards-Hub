@@ -19,6 +19,47 @@ Future<bool> showGridAccess(BuildContext context, GridTable table) async =>
     ) ??
     false;
 
+/// Who to give something to and what they may do with it, chosen in one
+/// window. A director given more than viewing only ever views.
+Future<Map<GridAccessWho, int>?> askGridAccess(
+  BuildContext context,
+  GridAccess access, {
+  required String title,
+}) async {
+  final picked = await showAppDialog<_Picked>(
+    context: context,
+    barrierDismissible: false,
+    builder: (_) =>
+        _WhoDialog(access: access, taken: const {}, title: title, level: 2),
+  );
+  if (picked == null) return null;
+  return {
+    for (final who in picked.who)
+      who: _onlyViews(access, who) ? 1 : picked.level,
+  };
+}
+
+/// "Everyone can edit", "3 people", "Admins only".
+String gridAccessSummary(GridAccess access) {
+  final rules = access.rules;
+  if (rules.isEmpty) return 'Admins only';
+  final everyone = rules[GridAccess.everyone];
+  final others = rules.length - (everyone == null ? 0 : 1);
+  if (everyone != null) {
+    final all = 'Everyone ${_levels[everyone]!.toLowerCase()}';
+    return others == 0 ? all : '$all, $others with their own';
+  }
+  if (others == 1) {
+    final MapEntry(key: who, :value) = rules.entries.single;
+    final can = _onlyViews(access, who) ? 1 : value;
+    return '${_words(access, who).$1} ${_levels[can]!.toLowerCase()}';
+  }
+  final n = access.people.where((p) => GridAccess.levelOf(p, rules) > 0).length;
+  return n == 1 ? '1 person' : '$n people';
+}
+
+typedef _Picked = ({Set<GridAccessWho> who, int level});
+
 const _levels = {1: 'Can view', 2: 'Can edit', 3: 'Can manage'};
 
 IconData _icon(GridAccessKind k) => switch (k) {
@@ -121,13 +162,13 @@ class _AccessDialogState extends ConsumerState<_AccessDialog> {
   }
 
   Future<void> _add() async {
-    final picked = await showAppDialog<Set<GridAccessWho>>(
+    final picked = await showAppDialog<_Picked>(
       context: context,
       builder: (_) => _WhoDialog(access: _access!, taken: _rules.keys.toSet()),
     );
     if (picked == null || !mounted) return;
     setState(() {
-      for (final who in picked) {
+      for (final who in picked.who) {
         _rules[who] = _onlyViews(_access!, who) ? 1 : 2;
       }
     });
@@ -356,9 +397,18 @@ class _AccessDialogState extends ConsumerState<_AccessDialog> {
 /// Who to give it to: everyone, departments, roles and people, found by
 /// name.
 class _WhoDialog extends StatefulWidget {
-  const _WhoDialog({required this.access, required this.taken});
+  const _WhoDialog({
+    required this.access,
+    required this.taken,
+    this.title = 'Give access',
+    this.level,
+  });
   final GridAccess access;
   final Set<GridAccessWho> taken;
+  final String title;
+
+  /// What they may do is chosen here too, starting with this.
+  final int? level;
 
   @override
   State<_WhoDialog> createState() => _WhoDialogState();
@@ -367,6 +417,7 @@ class _WhoDialog extends StatefulWidget {
 class _WhoDialogState extends State<_WhoDialog> {
   final _find = TextEditingController();
   final _chosen = <GridAccessWho>{};
+  late int _level = widget.level ?? 2;
 
   late final _all = <GridAccessWho>[
     for (final who in [
@@ -407,7 +458,7 @@ class _WhoDialogState extends State<_WhoDialog> {
     ];
     return AlertDialog(
       key: const ValueKey('grid-who-dialog'),
-      title: const Text('Give access'),
+      title: Text(widget.title),
       content: SizedBox(
         width: 420,
         height: (MediaQuery.sizeOf(context).height * .58).clamp(220.0, 520.0),
@@ -484,6 +535,24 @@ class _WhoDialogState extends State<_WhoDialog> {
                       },
                     ),
             ),
+            if (widget.level != null) ...[
+              const SizedBox(height: 12),
+              AppSelect<int>(
+                key: const ValueKey('grid-who-level'),
+                value: _level,
+                isExpanded: true,
+                isDense: true,
+                decoration: const InputDecoration(
+                  isDense: true,
+                  labelText: 'What they may do',
+                ),
+                items: [
+                  for (final MapEntry(:key, :value) in _levels.entries)
+                    DropdownMenuItem(value: key, child: Text(value)),
+                ],
+                onChanged: (v) => setState(() => _level = v!),
+              ),
+            ],
           ],
         ),
       ),
@@ -496,8 +565,12 @@ class _WhoDialogState extends State<_WhoDialog> {
           key: const ValueKey('grid-who-done'),
           onPressed: _chosen.isEmpty
               ? null
-              : () => Navigator.pop(context, _chosen),
-          child: Text(_chosen.isEmpty ? 'Add' : 'Add ${_chosen.length}'),
+              : () => Navigator.pop(context, (who: _chosen, level: _level)),
+          child: Text(switch ((widget.level == null, _chosen.length)) {
+            (true, 0) => 'Add',
+            (true, final n) => 'Add $n',
+            _ => 'Give access',
+          }),
         ),
       ],
     );

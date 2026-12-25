@@ -712,6 +712,29 @@ class GridService {
     {'p_table': table, 'p_rules': GridAccess.rulesJson(rules)},
   );
 
+  /// Every table with who has it (admins).
+  Future<List<({GridTable table, GridAccess access})>> accessAll() async {
+    final all = (await _call('grid_access_all') as Map).cast<String, Object?>();
+    return [
+      for (final t in _list(all['tables']))
+        (
+          table: GridTable.fromJson(t),
+          access: GridAccess.fromJson({...all, 'rules': t['rules']}),
+        ),
+    ];
+  }
+
+  /// Gives [tables] to these too; with [only], nobody else keeps them.
+  Future<void> giveAccess(
+    Iterable<int> tables,
+    Map<GridAccessWho, int> rules, {
+    bool only = false,
+  }) => _call('grid_access_give', {
+    'p_tables': tables.toList(),
+    'p_rules': GridAccess.rulesJson(rules),
+    'p_clear': only,
+  });
+
   /// Saves a view (a new one without [id]) and returns its id.
   Future<int> saveView(
     int table, {

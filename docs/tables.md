@@ -65,7 +65,8 @@ Nobody sees a table until they are given it; admins see all of them.
 | Edit | also add, change and delete records |
 | Manage | also change columns, choices and shared views |
 
-Only admins give a table to anyone (`grid_access_set`): someone who manages it can't
+Only admins give a table to anyone (`grid_access_set`, or `grid_access_give` for
+several at once, from Settings › People): someone who manages it can't
 pass it on. A director only views, whatever they are given.
 
 The first column names the records: it can't be deleted, moved or marked sensitive. A
