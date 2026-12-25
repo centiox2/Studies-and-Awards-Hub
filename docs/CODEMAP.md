@@ -369,7 +369,7 @@ Reading and writing the device database.
 
 | File | What it is | Declares |
 | --- | --- | --- |
-| [grid_access_dialog.dart](../lib/screens/tables/grid_access_dialog.dart) | Who has a table, and what each may do with it (admins only: someone given a table to manage can't pass it on). True when it was saved. | showGridAccess() |
+| [grid_access_dialog.dart](../lib/screens/tables/grid_access_dialog.dart) | Who has a table, and what each may do with it (admins, and whoever made the table: someone given one to manage can't pass it on). Only admins say who manages it. True when it was saved. | showGridAccess() |
 | [grid_board.dart](../lib/screens/tables/grid_board.dart) | A column of a board: the records with one choice, or with none. | GridBoardColumn, gridBoardColumns(), gridBoardFields(), GridBoard |
 | [grid_calendar.dart](../lib/screens/tables/grid_calendar.dart) | The table's records on the days of a month, Sunday first. Wide: a calendar that fills the space, each record by its name. On a [phone]: | gridCellDay(), gridOnDay(), gridMoved(), gridMonthDays(), GridCalendar |
 | [grid_cells.dart](../lib/screens/tables/grid_cells.dart) | An option exactly as Airtable shows it. | gridTypeIcon(), GridTag, GridLinkChip, GridUse, gridRowColor(), gridUseFill(), gridUseTint(), gridColumnWidth(), gridFitWidth(), GridCell |
@@ -381,6 +381,7 @@ Reading and writing the device database.
 | [grid_files.dart](../lib/screens/tables/grid_files.dart) | The files a cell holds: each opens; with [editing], files are added (from this device, or ones already in the office Drive) and taken off. | describeGridFileError(), showGridFiles(), GridFilesBox |
 | [grid_import_dialog.dart](../lib/screens/tables/grid_import_dialog.dart) | Admins: how [table]'s copy from Airtable is doing, and copying it again. | showGridImport(), gridWhen() |
 | [grid_links.dart](../lib/screens/tables/grid_links.dart) | The records a cell of [field] links to, as a list that opens them; with [onChange], links are added and taken off too. | GridLinksBox, showGridLinks() |
+| [grid_make_dialog.dart](../lib/screens/tables/grid_make_dialog.dart) | Renames [table], which is only in the app. What to say, or null. | showGridMake(), renameGridTable(), deleteGridTable(), showGridDeletedTables(), gridDeletedTables() |
 | [grid_manage.dart](../lib/screens/tables/grid_manage.dart) | A kind of field, in Airtable's words. | gridTypeName(), showGridFields(), showGridField(), deleteGridField() |
 | [grid_print_dialog.dart](../lib/screens/tables/grid_print_dialog.dart) | The pages on the left; the paper, what fits on it and the buttons on the right (under each other on phones). | showGridPrint(), GridPrintOutput, gridPrintOutputProvider, GridPrintDialog |
 | [grid_record.dart](../lib/screens/tables/grid_record.dart) | Everything in one record of [table], and its history; changed here too by whoever may ([editing]: as the page it's opened from does). [among]: the records of the view, to go to the one before or after. [another]: | showGridRecord() |
@@ -459,6 +460,7 @@ Work that isn't UI: online calls, sync, notifications, logs, exports.
 | [file_delivery_stub.dart](../lib/services/file_delivery_stub.dart) | Fallback for unsupported targets; replaced by the conditional import. | saveFileBytes(), openFileBytes(), launchFileBytes() |
 | [file_delivery_web.dart](../lib/services/file_delivery_web.dart) | Saves [bytes] by triggering a browser download of [defaultName]. Returns the suggested filename (browsers don't report the chosen path), or null if the download was blocked or failed. | saveFileBytes(), openFileBytes(), launchFileBytes() |
 | [grid_edits.dart](../lib/services/grid_edits.dart) | A change on its way to the online database, or waiting on this device. | gridCanEdit(), gridTyped(), gridEditText(), gridNewRecord(), gridDayCell(), gridTimeCell(), gridParse(), gridTsv(), gridFromTsv(), gridSameCell(), GridEdit, gridWithEdits(), GridChoiceDraft, gridNextColour() +1 more |
+| [grid_make.dart](../lib/services/grid_make.dart) | A field of the table being made. [values]: what the rows hold for it. | GridOwn, GridMine, gridMineProvider, GridMade, GridMaking, gridMakeRef(), gridMayHaveArrived(), GridBook, gridRowsOf(), gridFromCsv(), gridFromExcel(), GridDraftField, gridGuess(), gridDraft() +5 more |
 | [grid_print.dart](../lib/services/grid_print.dart) | A record's cells, or ([cells] null) the heading of a group. | GridPaper, GridPrintTag, GridPrintCell, GridPrintColumn, GridPrintRow, GridPrintJob, gridPrintTag(), gridPrintView(), gridPrintRecord(), GridPrintLayout, GridPrintFonts, GridPrinted, gridPrintPdf(), gridPrintPages() |
 | [grid_summary.dart](../lib/services/grid_summary.dart) | What can be said about a whole column under the sheet, as in Airtable's summary bar. | GridSum, gridSummary() |
 | [grid_tables.dart](../lib/services/grid_tables.dart) | What a column holds. The online database knows these by [code]. | GridType, GridFile, GridChoice, GridField, GridRow, GridSavedView, GridTable, GridData, GridChange, GridAccessKind, GridAccessWho, GridAccessPerson, GridAccess, GridDeletedField +12 more |
@@ -691,11 +693,11 @@ first (`p_token`) and checks access with `private.` helpers.
 | `grid_practice_remove` | [20270109090000_grid_practice.sql](../supabase/migrations/20270109090000_grid_practice.sql) |  | [grid_tables.dart](../lib/services/grid_tables.dart) |
 | `grid_read` | [20270112100000_grid_write_back.sql](../supabase/migrations/20270112100000_grid_write_back.sql) |  | [grid_tables.dart](../lib/services/grid_tables.dart) |
 | `grid_record_history` | [20270108090000_grid_tables.sql](../supabase/migrations/20270108090000_grid_tables.sql) |  | [grid_tables.dart](../lib/services/grid_tables.dart) |
-| `grid_rows_add` | [20270117090000_grid_table_make.sql](../supabase/migrations/20270117090000_grid_table_make.sql) |  |  |
+| `grid_rows_add` | [20270117090000_grid_table_make.sql](../supabase/migrations/20270117090000_grid_table_make.sql) |  | [grid_make.dart](../lib/services/grid_make.dart) |
 | `grid_save` | [20270112100000_grid_write_back.sql](../supabase/migrations/20270112100000_grid_write_back.sql) |  | [edit_queue.dart](../lib/services/edit_queue.dart), [grid_edits.dart](../lib/services/grid_edits.dart), [grid_tables.dart](../lib/services/grid_tables.dart) |
-| `grid_table_make` | [20270117090000_grid_table_make.sql](../supabase/migrations/20270117090000_grid_table_make.sql) |  |  |
-| `grid_table_save` | [20270117090000_grid_table_make.sql](../supabase/migrations/20270117090000_grid_table_make.sql) |  |  |
-| `grid_tables_mine` | [20270117090000_grid_table_make.sql](../supabase/migrations/20270117090000_grid_table_make.sql) |  |  |
+| `grid_table_make` | [20270117090000_grid_table_make.sql](../supabase/migrations/20270117090000_grid_table_make.sql) |  | [grid_make.dart](../lib/services/grid_make.dart) |
+| `grid_table_save` | [20270117090000_grid_table_make.sql](../supabase/migrations/20270117090000_grid_table_make.sql) |  | [grid_make.dart](../lib/services/grid_make.dart) |
+| `grid_tables_mine` | [20270117090000_grid_table_make.sql](../supabase/migrations/20270117090000_grid_table_make.sql) |  | [grid_make.dart](../lib/services/grid_make.dart) |
 | `grid_view_delete` | [20270108090000_grid_tables.sql](../supabase/migrations/20270108090000_grid_tables.sql) |  | [grid_tables.dart](../lib/services/grid_tables.dart) |
 | `grid_view_save` | [20270108090000_grid_tables.sql](../supabase/migrations/20270108090000_grid_tables.sql) |  | [grid_tables.dart](../lib/services/grid_tables.dart) |
 | `leave_allowances` | [20270106100000_leave_calendar.sql](../supabase/migrations/20270106100000_leave_calendar.sql) |  | [activity_log.dart](../lib/screens/settings/activity_log.dart), [account_services.dart](../lib/services/account_services.dart), [leave_service.dart](../lib/services/leave_service.dart) |

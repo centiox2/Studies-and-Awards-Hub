@@ -9,6 +9,7 @@ import 'package:intl/intl.dart';
 
 import '../../design/app_theme.dart';
 import '../../services/grid_edits.dart';
+import '../../services/grid_make.dart';
 import '../../services/grid_print.dart';
 import '../../services/grid_tables.dart';
 import '../../services/grid_view_config.dart';
@@ -32,6 +33,7 @@ import 'grid_contact.dart';
 import 'grid_dialogs.dart';
 import 'grid_editing.dart';
 import 'grid_import_dialog.dart';
+import 'grid_make_dialog.dart';
 import 'grid_manage.dart';
 import 'grid_print_dialog.dart';
 import 'grid_record.dart';
@@ -91,13 +93,25 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
     if (active && !_active) {
       // Tables given (or taken away) since the last look.
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) ref.read(gridTablesProvider.notifier).refresh();
+        if (!mounted) return;
+        ref.read(gridTablesProvider.notifier).refresh();
+        // One being read for the first time is new as it is.
+        if (ref.read(gridMineProvider).hasValue) {
+          ref.invalidate(gridMineProvider);
+        }
       });
     }
     _active = active;
   }
 
   void _open(GridTable t) => _show(t.id);
+
+  Future<void> _new() async {
+    final made = await showGridMake(context);
+    if (made == null || !mounted) return;
+    _show(made.table);
+    gridSay(context, made.said);
+  }
 
   void _show(int table) {
     setState(() {
@@ -114,16 +128,24 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
       _show(asked);
       _asked();
     });
+    final all = ref.watch(gridTablesProvider).value ?? const <GridTable>[];
     final tables = [
-      for (final t
-          in ref.watch(gridTablesProvider).value ?? const <GridTable>[])
+      for (final t in all)
         if (!t.archived) t,
     ];
+    final mine = ref.watch(gridMineProvider).value ?? const GridMine();
+    final make = mine.make ? _new : null;
+    final deleted =
+        ref.watch(isAdminProvider) && gridDeletedTables(all, mine).isNotEmpty
+        ? () => unawaited(showGridDeletedTables(context))
+        : null;
     if (tables.isEmpty) {
-      return const EmptyState(
+      return EmptyState(
         icon: Icons.table_chart_outlined,
         title: 'No tables yet',
         message: 'Tables you are given show here.',
+        actionLabel: make == null ? null : 'New table',
+        onAction: make,
       );
     }
     final current = tables.where((t) => t.id == _table).firstOrNull;
@@ -142,7 +164,28 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
                   key: const ValueKey('tables-list'),
                   physics: const AlwaysScrollableScrollPhysics(),
                   padding: EdgeInsets.fromLTRB(pad, 12, pad, 28),
-                  children: _list(tables),
+                  children: [
+                    ..._list(tables),
+                    for (final (key, icon, label, run) in [
+                      ('tables-new', Icons.add, 'New table', make),
+                      (
+                        'tables-all-deleted',
+                        Icons.restore_from_trash_outlined,
+                        'Deleted tables',
+                        deleted,
+                      ),
+                    ])
+                      if (run != null)
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: TextButton.icon(
+                            key: ValueKey(key),
+                            onPressed: run,
+                            icon: Icon(icon, size: 18),
+                            label: Text(label),
+                          ),
+                        ),
+                  ],
                 ),
               )
             : _TableView(
@@ -166,7 +209,13 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
               : Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    GridTabs(tables: tables, open: table, onOpen: _open),
+                    GridTabs(
+                      tables: tables,
+                      open: table,
+                      onOpen: _open,
+                      onNew: make,
+                      onDeleted: deleted,
+                    ),
                     Expanded(child: page),
                   ],
                 ),
@@ -715,6 +764,20 @@ class _TableViewState extends ConsumerState<_TableView> {
       if (mounted) _say(describeGridError(e));
     } finally {
       _busy = false;
+    }
+  }
+
+  Future<void> _rename() async {
+    final said = await renameGridTable(context, widget.table);
+    if (said != null && mounted) _say(said);
+  }
+
+  Future<void> _deleteTable() async {
+    final messenger = ScaffoldMessenger.of(context);
+    final said = await deleteGridTable(context, ref, widget.table);
+    // This page goes with its table.
+    if (said != null && messenger.mounted) {
+      messenger.showSnackBar(SnackBar(content: Text(said)));
     }
   }
 
@@ -2038,6 +2101,7 @@ class _TableViewState extends ConsumerState<_TableView> {
 
     final may = ref.watch(mayDoProvider(ActionRight.exportStudents));
     final admin = ref.watch(isAdminProvider);
+    final mine = ref.watch(gridMineProvider).value ?? const GridMine();
     final practice = widget.practice;
     final undo = ref.watch(gridUndoProvider(_id));
     final grouped = _shownNow?.groups != null && _calendar(data) == null;
@@ -2112,13 +2176,27 @@ class _TableViewState extends ConsumerState<_TableView> {
           label: 'Fields',
           onTap: () => showGridFields(context, _id),
         ),
-      if (admin)
+      if (admin || mine.share(_id))
         (
           key: const ValueKey('grid-access'),
           icon: Icons.group_outlined,
           label: 'Who has access',
           onTap: _access,
         ),
+      if (mine.change(_id)) ...[
+        (
+          key: const ValueKey('grid-table-rename'),
+          icon: Icons.edit_outlined,
+          label: 'Rename the table',
+          onTap: _rename,
+        ),
+        (
+          key: const ValueKey('grid-table-delete'),
+          icon: Icons.delete_outline,
+          label: 'Delete the table',
+          onTap: _deleteTable,
+        ),
+      ],
       if (admin && widget.table.practiceOf != null) ...[
         (
           key: const ValueKey('grid-practice-again'),

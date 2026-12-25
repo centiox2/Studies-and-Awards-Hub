@@ -1228,6 +1228,22 @@ String describeGridError(Object e) => switch (e is CloudException
   'airtable_field_refused' =>
     'Airtable didn’t accept this field, so nothing was added. It may already '
         'have one with that name, or two options may be called the same.',
+  'airtable_table_denied' || 'no_airtable_token' =>
+    'Airtable didn’t allow a new table, so nothing was made: the app’s '
+        'Airtable token may not add tables. An admin can add the '
+        'schema.bases:write scope to it in Airtable (Builder hub → Personal '
+        'access tokens).',
+  'airtable_table_refused' =>
+    'Airtable didn’t accept this table, so nothing was made. Try simpler '
+        'names for the fields and options.',
+  'table_name_taken' => 'There is already a table with that name.',
+  'name_not_allowed' => 'That name can’t be used. Try another one.',
+  'bad_field_name' => 'Give every field a name, up to 200 letters.',
+  'bad_type' => 'One of the fields can’t be made that way here.',
+  'too_many_tables' =>
+    'You’ve made as many tables as one person can for now. Try again '
+        'tomorrow, or ask an admin.',
+  'manage_by_admin' => 'Only an admin can change who manages the table.',
   'no_choices' => 'Add at least one option.',
   'link_not_in_airtable' =>
     'That table isn’t in Airtable, so this one can’t link to it.',
