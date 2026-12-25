@@ -74,7 +74,7 @@ class Dormancy extends Notifier<bool> {
 
 /// The drawing engine keeps textures it may draw again. By default it may
 /// keep twelve screens' worth; on a 3000×2000 screen that's about 290 MB,
-/// which on a laptop's shared graphics memory comes out of the RAM. Six
+/// which on a laptop's shared graphics memory comes out of the RAM. Four
 /// screens' worth is plenty for scrolling back and forth.
 abstract final class GraphicsCache {
   /// Set by main() on Windows.
@@ -86,7 +86,7 @@ abstract final class GraphicsCache {
     final pixels = size == null
         ? 1920 * 1080
         : (size.width * size.height).round();
-    return (pixels * 4 * 6).clamp(48 << 20, 160 << 20);
+    return (pixels * 4 * 4).clamp(24 << 20, 96 << 20);
   }
 
   /// The cap while the window is showing.

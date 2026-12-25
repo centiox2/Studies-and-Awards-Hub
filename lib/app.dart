@@ -969,7 +969,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
         // The last few pages stay open: hidden ones are paused (no
         // rebuilds, timers or animations), and coming back is instant.
         // Older ones are built again when next opened.
-        keep: 6,
+        keep: 4,
         // The tracker's grid of editors: going back to it is the most
         // common switch, and pausing it made that slow.
         keepRunning: const {AppTab.week},
