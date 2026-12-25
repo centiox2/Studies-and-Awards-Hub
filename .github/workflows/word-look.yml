@@ -34,6 +34,9 @@ jobs:
           WORD_LOOK: build/word-look
         run: flutter test test/word_engine_test.dart --name samples
 
+      - name: Memory and time for a hundred pages
+        run: flutter test test/word_engine_test.dart --name 'about a hundred pages' -r expanded
+
       - name: LibreOffice's PDFs, side by side
         run: |
           mkdir -p ~/.fonts && cp assets/fonts/office/*.ttf ~/.fonts/ && fc-cache -f
