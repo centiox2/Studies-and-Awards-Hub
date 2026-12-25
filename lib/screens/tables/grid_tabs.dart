@@ -4,6 +4,7 @@ import '../../design/app_theme.dart';
 import '../../services/grid_tables.dart';
 import 'grid_editing.dart' show gridTouch, showGridNear;
 import 'grid_talk.dart' show GridNewsDot;
+import 'grid_find.dart';
 
 /// More tables than this get a box to find one by name.
 const gridFindTables = 8;
@@ -167,7 +168,25 @@ class _GridTabsState extends State<GridTabs> {
               ),
             ),
           ),
-          if (widget.tables.length > 1)
+          if (widget.tables.length > 1) ...[
+            Tooltip(
+              message: gridTouch
+                  ? 'Search every table'
+                  : 'Search every table (Ctrl+Shift+F)',
+              child: InkWell(
+                key: const ValueKey('tables-search-all'),
+                onTap: () => showGridFind(context),
+                child: SizedBox(
+                  width: 44,
+                  height: height,
+                  child: Icon(
+                    Icons.manage_search,
+                    size: 20,
+                    color: c.textSecondary,
+                  ),
+                ),
+              ),
+            ),
             Tooltip(
               message: 'All tables',
               child: InkWell(
@@ -184,6 +203,7 @@ class _GridTabsState extends State<GridTabs> {
                 ),
               ),
             ),
+          ],
         ],
       ),
     );

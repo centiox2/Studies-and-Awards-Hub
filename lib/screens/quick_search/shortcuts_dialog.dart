@@ -51,6 +51,8 @@ const _heading = ('', 'In a table');
 const _tables = <(String, String)>[
   ('Enter, F2', 'Change the cell · Enter saves and goes down, Tab right'),
   ('Ctrl F', 'Search this table (↓ goes to the records, Esc closes it)'),
+  ('F3', 'Next match (Enter in the search box) · with Shift, the one before'),
+  ('Ctrl Shift F', 'Search every table'),
   ('Ctrl Z, Ctrl Y', 'Undo, redo'),
   ('Ctrl C, X, V', 'Copy, cut, paste: one cell or many'),
   ('Ctrl D', 'Fill down: the first cell into those under it'),

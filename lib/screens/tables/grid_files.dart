@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../design/app_theme.dart';
+import '../../services/camera_photo.dart' show cameraPhotoSupported;
 import '../../services/cloud/cloud_api.dart' show CloudException;
 import '../../services/drive_service.dart';
 import '../../services/grid_edits.dart';
@@ -19,6 +20,7 @@ import '../../widgets/motion.dart';
 import '../daily_reports/drive_link_picker.dart';
 import '../drive/drive_files.dart';
 import 'grid_editing.dart';
+import 'grid_photo.dart';
 
 /// Why a file on a record couldn't be opened or added, in words.
 String describeGridFileError(Object e) => switch (e is CloudException
@@ -206,6 +208,49 @@ class _GridFilesBoxState extends ConsumerState<GridFilesBox> {
       ),
   ]);
 
+  /// Android: whether a photo waiting from before was looked for.
+  bool _photoSought = false;
+
+  String get _cell => '${widget.table}/${widget.rec}/$_column';
+
+  Future<void> _photo() async {
+    setState(() => _error = null);
+    final wrong = await takeGridPhoto(
+      context,
+      ref,
+      cell: _cell,
+      add: _addPhoto,
+    );
+    if (mounted && wrong != null) setState(() => _error = wrong);
+  }
+
+  /// Adds a photo, or throws. Tried again after no answer came: it may have
+  /// got there all the same.
+  Future<void> _addPhoto(String name, Uint8List bytes) async {
+    final data = ref.read(gridDataProvider(widget.table).notifier);
+    final drive = _drive;
+    if (bytes.length > _maxBytes) throw CloudException('file_too_big');
+    await data.arrived;
+    if (_photoTried == name) {
+      await data.refresh();
+      final row = gridDataShown(ref.read(gridDataProvider(widget.table)))
+          ?.rowByRec[widget.rec];
+      if (GridFile.of(row?[widget.field]).any((f) => f.name == name)) return;
+    }
+    _photoTried = name;
+    data.took(
+      await drive.gridAdd(
+        widget.table,
+        widget.rec,
+        _column,
+        name: name,
+        bytes: bytes,
+      ),
+    );
+  }
+
+  String? _photoTried;
+
   Future<void> _fromDrive(int room) async {
     final picked = await pickDriveFiles(
       context,
@@ -314,11 +359,20 @@ class _GridFilesBoxState extends ConsumerState<GridFilesBox> {
     final connected = drive?.value?.connected ?? false;
     final may = edit && connected && row != null;
     final sending = _sending;
+    final what = cameraPhotoSupported ? 'Files and photos' : 'Files';
     final room = _most - files.length;
     // Browsing the office Drive comes with Tasks and reports.
     final browse =
         may &&
         ref.watch(availableAppTabsProvider).contains(AppTab.dailyReports);
+
+    final photos = may && cameraPhotoSupported;
+    if (photos && !_photoSought) {
+      _photoSought = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) findGridPhoto(context, ref, cell: _cell, add: _addPhoto);
+      });
+    }
 
     final list = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -358,6 +412,13 @@ class _GridFilesBoxState extends ConsumerState<GridFilesBox> {
                 icon: const Icon(Icons.attach_file, size: 16),
                 label: const Text('Add files'),
               ),
+              if (photos)
+                TextButton.icon(
+                  key: ValueKey('grid-files-photo-${widget.field.id}'),
+                  onPressed: sending != null || room <= 0 ? null : _photo,
+                  icon: const Icon(Icons.photo_camera_outlined, size: 16),
+                  label: const Text('Take photo'),
+                ),
               if (browse)
                 TextButton.icon(
                   key: ValueKey('grid-files-drive-${widget.field.id}'),
@@ -375,8 +436,8 @@ class _GridFilesBoxState extends ConsumerState<GridFilesBox> {
             padding: const EdgeInsets.symmetric(vertical: 6),
             child: Text(
               drive.hasError
-                  ? 'Files can be added when you’re online.'
-                  : 'Files can be added once an admin connects Google Drive '
+                  ? '$what can be added when you’re online.'
+                  : '$what can be added once an admin connects Google Drive '
                         'in Settings › Connections.',
               key: ValueKey('grid-files-off-${widget.field.id}'),
               style: muted,

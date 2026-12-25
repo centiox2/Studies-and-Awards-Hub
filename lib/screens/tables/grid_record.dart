@@ -15,6 +15,7 @@ import '../../widgets/motion.dart';
 import '../../widgets/phone_bits.dart';
 import '../../widgets/queued_edits.dart';
 import '../daily_reports/report_style.dart' show SoftSegments;
+import 'grid_airtable.dart';
 import 'grid_cells.dart';
 import 'grid_contact.dart';
 import 'grid_editing.dart';
@@ -289,6 +290,14 @@ class _RecordDialogState extends ConsumerState<_RecordDialog> {
                     setState(() => _note = gridLinkCopied);
                   },
                 ),
+                if (data.fromAirtable)
+                  (
+                    key: const ValueKey('grid-record-airtable'),
+                    icon: Icons.open_in_new,
+                    label: 'Open in Airtable',
+                    onTap: () =>
+                        openGridInAirtable(context, ref, widget.table, _rec),
+                  ),
                 if (editing != null)
                   (
                     key: const ValueKey('grid-record-duplicate'),

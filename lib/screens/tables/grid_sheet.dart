@@ -17,12 +17,15 @@ import 'grid_change.dart';
 import 'grid_contact.dart';
 import 'grid_editing.dart';
 import 'grid_talk.dart';
+import 'grid_peek.dart';
+import 'grid_totals.dart';
 
 /// Lets the page around a sheet reach into it.
 class GridSheetLink {
   VoidCallback? _start;
   VoidCallback? _resume;
   ValueChanged<bool>? _fold;
+  void Function(String rec, int field)? _go;
 
   /// Picks the first cell, to go on with the keyboard.
   void start() => _start?.call();
@@ -32,6 +35,10 @@ class GridSheetLink {
 
   /// Folds every group away, or opens them all.
   void foldAll(bool folded) => _fold?.call(folded);
+
+  /// Brings a cell into sight, opening its group, and picks it; whoever has
+  /// the keyboard keeps it.
+  void goTo(String rec, int field) => _go?.call(rec, field);
 }
 
 /// A table as a sheet, laid out as in Airtable: the record's name stays in
@@ -69,7 +76,9 @@ class GridSheet extends StatefulWidget {
     this.onCopy,
     this.mayDelete = false,
     this.inAirtable = false,
+    this.onAirtable,
     this.terms = const [],
+    this.found,
     this.link,
     this.table,
     this.onFit,
@@ -125,6 +134,12 @@ class GridSheet extends StatefulWidget {
 
   /// The words searched for: cells holding one stand out.
   final List<String> terms;
+
+  /// The one of them being looked at: it stands out more.
+  final (String, int)? found;
+
+  /// Opens a record in Airtable.
+  final ValueChanged<GridRow>? onAirtable;
 
   final GridSheetLink? link;
 
@@ -311,7 +326,65 @@ class _GridSheetState extends State<GridSheet> {
     widget.link
       ?.._start = _start
       .._resume = _resume
-      .._fold = _foldAll;
+      .._fold = _foldAll
+      .._go = _goToCell;
+    _across.addListener(_peek.close);
+    _down.addListener(_peek.close);
+  }
+
+  /// All of what a cell cut off says, once the mouse rests on it.
+  late final _peek = GridPeek(context, _peekAt);
+
+  GridPeeked? _peekAt(Offset at) {
+    final rows = _keys.context;
+    final box = rows?.findRenderObject();
+    if (rows == null || box is! RenderBox || _typing != null) return null;
+    final hit = _cellAt(box.globalToLocal(at));
+    if (hit == null) return null;
+    final r = _rowsNow[hit.$1], f = widget.columns[hit.$2];
+    final key = ValueKey('grid-cell-${r.rec}-${f.id}');
+    Element? cell;
+    void look(Element e) {
+      if (cell != null) return;
+      e.widget.key == key ? cell = e : e.visitChildren(look);
+    }
+
+    (rows as Element).visitChildren(look);
+    final seen = cell?.findRenderObject();
+    if (seen is! RenderBox || !gridCutOff(cell!, f)) return null;
+    return (
+      at: seen.localToGlobal(Offset.zero) & seen.size,
+      title: f.name,
+      text: gridPeekText(f, r[f], widget.words),
+    );
+  }
+
+  @override
+  void didUpdateWidget(GridSheet old) {
+    super.didUpdateWidget(old);
+    // What it says may have changed, or moved.
+    if (!identical(old.rows, widget.rows)) _peek.close();
+  }
+
+  void _goToCell(String rec, int field) {
+    if (_typing != null) _finish();
+    final folded = widget.groups
+        ?.where(
+          (g) => _folded.contains(g.key) && g.rows.any((r) => r.rec == rec),
+        )
+        .firstOrNull;
+    setState(() {
+      if (folded != null) _folded.remove(folded.key);
+      if (widget.editing != null) {
+        _at = (rec, field);
+        _to = null;
+      }
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final y = _rowAt[rec], x = _columnAt(field);
+      if (y != null && x >= 0) _show(y, x);
+    });
   }
 
   void _start() {
@@ -486,6 +559,7 @@ class _GridSheetState extends State<GridSheet> {
       _fieldsOf(a).any((f) => gridCanEdit(f) && f.type != GridType.files);
 
   void _pointerDown(PointerDownEvent e) {
+    _peek.pressed(e.position);
     _dragged = false;
     _press = null;
     if (widget.editing == null ||
@@ -788,6 +862,13 @@ class _GridSheetState extends State<GridSheet> {
           'Expand record',
           () => widget.onOpen(r),
         ),
+        if (widget.onAirtable case final there?)
+          item(
+            'grid-do-airtable',
+            Icons.open_in_new,
+            'Open in Airtable',
+            () => there(r),
+          ),
         if (f != null)
           for (final a in gridActions(f, r[f]))
             item('grid-do-${a.key}', a.icon, a.label, () => a.run(context)),
@@ -1415,8 +1496,10 @@ class _GridSheetState extends State<GridSheet> {
       link
         .._start = null
         .._resume = null
-        .._fold = null;
+        .._fold = null
+        .._go = null;
     }
+    _peek.dispose();
     _text.dispose();
     _textFocus.dispose();
     _keys.dispose();
@@ -1642,7 +1725,11 @@ class _GridSheetState extends State<GridSheet> {
           (y > range.bottom && y <= fillTo || y < range.top && y >= fillTo);
       if (gridCellHas(f, r[f], widget.terms, widget.words)) {
         colour = Color.alphaBlend(
-          const Color(0xFFFFC93C).withValues(alpha: dark ? .24 : .34),
+          const Color(0xFFFFC93C).withValues(
+            alpha: widget.found == (r.rec, f.id)
+                ? (dark ? .55 : .85)
+                : (dark ? .24 : .34),
+          ),
           colour ?? c.surface,
         );
       }
@@ -2477,6 +2564,7 @@ class _GridSheetState extends State<GridSheet> {
                                     onPointerMove: _pointerMove,
                                     onPointerUp: _pointerUp,
                                     onPointerCancel: _pointerUp,
+                                    onPointerHover: _peek.hover,
                                     child: GestureDetector(
                                       // A mouse has its right button, and
                                       // picks cells while it is held.
@@ -2589,7 +2677,18 @@ class _GridSheetState extends State<GridSheet> {
             padding: const EdgeInsets.symmetric(horizontal: 14),
             alignment: Alignment.centerLeft,
             decoration: BoxDecoration(border: Border(top: line)),
-            child: _tickedNow.isEmpty ? widget.footer : _tickedBar(c, theme),
+            child: _tickedNow.isNotEmpty
+                ? _tickedBar(c, theme)
+                : several
+                ? GridTotalsBar(
+                    rows: _rowsNow,
+                    top: range.top,
+                    bottom: range.bottom,
+                    fields: _fieldsOf(range),
+                    words: widget.words,
+                    footer: widget.footer,
+                  )
+                : widget.footer,
           ),
         ],
       ),

@@ -672,6 +672,31 @@ int gridFoundHidden(
   }).length;
 }
 
+/// The cells of [rows] that hold one of [terms]: record by record as they
+/// show, each from left to right. With [each], only the first of a record.
+List<(String, int)> gridFoundCells(
+  List<GridRow> rows,
+  List<GridField> shown,
+  List<String> terms,
+  GridWords words, {
+  required GridData data,
+  bool each = false,
+}) {
+  if (terms.isEmpty) return const [];
+  final at = {for (final (i, f) in data.fields.indexed) f.id: i};
+  final found = <(String, int)>[];
+  for (final r in rows) {
+    final texts = _searchable(data, r, words);
+    for (final f in shown) {
+      final text = texts[at[f.id]!];
+      if (text.isEmpty || !terms.any(text.contains)) continue;
+      found.add((r.rec, f.id));
+      if (each) break;
+    }
+  }
+  return found;
+}
+
 /// What the cells of the tables searched now say, so each letter typed
 /// doesn't make the words of every cell again. Gone with the search, or
 /// with the table.
