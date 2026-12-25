@@ -49,8 +49,8 @@ class ConverterItem {
     this.width = 0,
     this.height = 0,
     this.notes = const PdfNotes(),
-    int? size,
-  }) : _size = size;
+    this._size,
+  });
 
   final int id;
   final String name;

@@ -588,7 +588,14 @@ class WordReader {
         case 'w:sym':
           final c = int.tryParse(x['w:char'] ?? '', radix: 16);
           if (c != null) {
-            out.add(TextInline(symbol(x['w:font'] ?? '', c), style, link: to));
+            final font = x['w:font'];
+            final look = font == null
+                ? style
+                : RunStyle({
+                    ..._run(base, runProps(r.child('w:rPr'), _theme)),
+                    'font': font,
+                  });
+            out.add(TextInline(String.fromCharCode(c), look, link: to));
           }
         case 'w:pgNum':
           out.add(PageInline('page', style));

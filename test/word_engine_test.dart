@@ -104,7 +104,7 @@ void main() {
       // Calibri 11 at 1.08 lines is 14.5 points.
       expect(one[3].y - one[2].y, closeTo(14.5, .1));
       expect(one.last.text, 'Page 1 of 2');
-      expect(two.first.text, startsWith('embankment is tested before'));
+      expect(two.first.text, startsWith('Thank you for considering'));
       expect(two.last.text, 'Page 2 of 2');
     });
 

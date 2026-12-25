@@ -206,20 +206,27 @@ class _ResultCardState extends ConsumerState<_ResultCard> {
                       ),
                       const SizedBox(width: 8),
                       Expanded(
-                        child: Text(
-                          f.name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.bodyMedium,
+                        // The size goes under the name where it's narrow.
+                        child: Wrap(
+                          alignment: WrapAlignment.spaceBetween,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          spacing: 8,
+                          children: [
+                            Text(
+                              f.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.bodyMedium,
+                            ),
+                            Text(
+                              f.before > 0 && f.before != f.bytes.length
+                                  ? '${sizeInWords(f.before)} → '
+                                        '${sizeInWords(f.bytes.length)}'
+                                  : sizeInWords(f.bytes.length),
+                              style: Dt.tab(theme.textTheme.bodySmall!),
+                            ),
+                          ],
                         ),
-                      ),
-                      const SizedBox(width: 8),
-                      Text(
-                        f.before > 0 && f.before != f.bytes.length
-                            ? '${sizeInWords(f.before)} → '
-                                  '${sizeInWords(f.bytes.length)}'
-                            : sizeInWords(f.bytes.length),
-                        style: Dt.tab(theme.textTheme.bodySmall!),
                       ),
                       IconButton(
                         tooltip: 'Save ${f.name}',

@@ -5,6 +5,7 @@ import '../jpeg.dart';
 import 'word_fonts.dart';
 import 'word_model.dart';
 import 'word_ops.dart';
+import 'word_reader.dart' show symbol;
 
 /// Letters in one font and style, side by side.
 class Chunk {
@@ -84,6 +85,8 @@ class Shaper {
   /// Stands in until the device has drawn it.
   static final _asked = WordPicture(Pixels(1, 1, Uint8List(4)), 1, .9, .3);
 
+  static const _symbols = ['symbol', 'wingdings', 'webdings'];
+
   static const _signs = {'☐', '☑', '☒', '✓', '✔', '✗', '✘', '➢', '❖', '◆'};
 
   static bool complex(int c) =>
@@ -158,8 +161,26 @@ class Shaper {
       if (c == 0x200b || c == 0x200c || c == 0x200d || c == 0x2060) continue;
       if (c == 0xfe0f || c == 0xfe0e || c == 0x200e || c == 0x200f) continue;
       if (c < 0x20) continue;
-      final s = String.fromCharCode(c);
       Face? face = main;
+      var s = String.fromCharCode(c);
+      // Bullets and ticks of Symbol and Wingdings: from that font where the
+      // device has it, or else the ordinary letter that looks the same.
+      final odd = _symbols.any(style.font.toLowerCase().startsWith);
+      if (odd || c >= 0xf000 && c < 0xf100) {
+        s = symbol(style.font, c);
+        final own = odd
+            ? fonts.installed(
+                style.font,
+                bold: style.bold,
+                italic: style.italic,
+              )
+            : null;
+        if (own != null && own.ttf.glyph(c) != 0) {
+          face = own;
+        } else {
+          c = s.runes.first;
+        }
+      }
       if (wide(c) && style.fontEast != null) {
         final own = fonts.installed(
           style.fontEast!,
