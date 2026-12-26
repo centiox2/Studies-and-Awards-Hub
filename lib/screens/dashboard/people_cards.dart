@@ -335,7 +335,7 @@ class StudentsOverviewPanel extends ConsumerWidget {
     if (data == null) {
       body = load.hasError
           ? const InlineEmpty(
-              'The students couldn’t be read. Open it to try again.',
+              'The students couldn’t be read. Open Students to try again.',
               icon: Icons.cloud_off_outlined,
             )
           : const InlineEmpty(

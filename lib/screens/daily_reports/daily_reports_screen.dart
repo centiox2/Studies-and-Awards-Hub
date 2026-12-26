@@ -166,7 +166,9 @@ class _DailyReportsScreenState extends ConsumerState<DailyReportsScreen> {
       });
     } else if (f == ReportFocus.team || f == ReportFocus.reporting) {
       final meta = ref.read(reportStartProvider)?.meta;
-      if (meta != null && meta.seesOthers) {
+      // (Someone who reviews has Team, without the whole office's figures.)
+      if (meta != null &&
+          (meta.seesOthers || f == ReportFocus.team && meta.reviews)) {
         _tab = f == ReportFocus.team ? SectionTab.team : SectionTab.insights;
       }
       WidgetsBinding.instance.addPostFrameCallback((_) {

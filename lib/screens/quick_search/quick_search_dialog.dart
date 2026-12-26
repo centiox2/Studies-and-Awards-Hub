@@ -566,22 +566,22 @@ class _QuickSearchDialogState extends ConsumerState<_QuickSearchDialog> {
           run: (_, ref) => ref.read(appActionsProvider).selectTab(AppTab.staff),
         ),
       for (final e in menu)
-        if (_oldPageNames[e.page] case final was?)
+        if (_oldNames[e.lead] case final was?)
           if (!search.matches(e.label) && search.matches(was))
             page(e, was: was),
       for (final (e, t) in tabs)
-        if (t == SectionTab.pastWeeks &&
-            !search.matches(t.label) &&
-            search.matches('History'))
-          tab(e, t, was: 'History'),
+        if (t == SectionTab.pastWeeks && !search.matches(t.label))
+          if (_oldNames[t.view] case final was? when search.matches(was))
+            tab(e, t, was: was),
     ];
   }
 
-  /// What pages were called before the menu was put together (3.34).
-  static const _oldPageNames = {
-    MenuPage.tasks: 'Tasks and reports',
-    MenuPage.tracker: 'Weekly tracker',
-    MenuPage.students: 'Student tracker',
+  /// What views were called before the menu was put together (3.34).
+  static const _oldNames = {
+    AppTab.dailyReports: 'Tasks and reports',
+    AppTab.week: 'Weekly tracker',
+    AppTab.students: 'Student tracker',
+    AppTab.history: 'History',
   };
 
   void _choose(_Result result) {

@@ -2,9 +2,10 @@
 // pages of their own, and that nothing got harder to find.
 import 'package:client_tracker/app.dart';
 import 'package:client_tracker/database/database.dart';
+import 'package:client_tracker/models/daily_report.dart';
 import 'package:client_tracker/screens/home/home_moved_note.dart';
 import 'package:client_tracker/screens/menu_stars.dart';
-import 'package:client_tracker/screens/staff_management_screen.dart';
+import 'package:client_tracker/screens/staff_management/staff_management_screen.dart';
 import 'package:client_tracker/services/ai_summary_service.dart';
 import 'package:client_tracker/services/daily_reports_service.dart';
 import 'package:client_tracker/services/favourites_service.dart';
@@ -12,6 +13,8 @@ import 'package:client_tracker/services/grid_tables.dart';
 import 'package:client_tracker/state/app_state.dart';
 import 'package:client_tracker/state/menu_pages.dart';
 import 'package:client_tracker/state/mobile_navigation.dart';
+import 'package:client_tracker/widgets/clarity.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -20,6 +23,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'ai_summary_test.dart' show summaryFixture;
 import 'app_fixtures.dart';
+import 'review_fonts.dart';
 import 'test_helpers.dart';
 
 class _Person extends CurrentUserNotifier {
@@ -30,8 +34,28 @@ class _Person extends CurrentUserNotifier {
 }
 
 class _Start extends ReportStartNotifier {
+  _Start(this.scope);
+  final ReportScope scope;
+
   @override
-  ReportsStart? build() => sampleReportsStart();
+  ReportsStart? build() {
+    final s = sampleReportsStart();
+    return ReportsStart(
+      meta: ReportsMeta(
+        today: s.meta.today,
+        myId: s.meta.myId,
+        myName: s.meta.myName,
+        myDepartmentId: s.meta.myDepartmentId,
+        scope: scope,
+        canAssign: true,
+        departments: s.meta.departments,
+        people: s.meta.people,
+      ),
+      badge: s.badge,
+      tasks: s.tasks,
+      submissions: s.submissions,
+    );
+  }
 }
 
 class _Tables extends GridTablesNotifier {
@@ -55,6 +79,8 @@ List<String> _menu(List<AppTab> views) => [
 ];
 
 void main() {
+  setUpAll(loadReviewFonts);
+
   group('who has what in the menu', () {
     test('everything: eleven pages, in their groups', () {
       final menu = menuEntriesFor(AppTab.values);
@@ -121,9 +147,11 @@ void main() {
     AppUser? user,
     Size size = const Size(1440, 1000),
     double text = 1,
+    double ratio = 1,
+    ReportScope scope = ReportScope.all,
   }) async {
     tester.view.physicalSize = size;
-    tester.view.devicePixelRatio = 1;
+    tester.view.devicePixelRatio = ratio;
     addTearDown(tester.view.reset);
     tester.platformDispatcher.textScaleFactorTestValue = text;
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
@@ -135,7 +163,7 @@ void main() {
           currentUserProvider.overrideWith(
             () => _Person(user ?? _user(UserRole.admin)),
           ),
-          reportStartProvider.overrideWith(_Start.new),
+          reportStartProvider.overrideWith(() => _Start(scope)),
           dailyReportsProvider.overrideWithValue(
             DailyReportsService(sampleReportCalls),
           ),
@@ -223,6 +251,19 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('someone who only reviews: To-do’s Team tab opens Team', (
+    tester,
+  ) async {
+    final container = await pump(tester, scope: ReportScope.own);
+    await tap(tester, 'menu-dailyReports');
+    expect(tabs(tester), ['My week', 'To-do', 'Team']);
+    await tap(tester, 'tab-To-do');
+    await tap(tester, 'tab-Team');
+    expect(container.read(navTabProvider), AppTab.dailyReports);
+    final row = tester.widget<UnderlineTabs<SectionTab>>(key('section-tabs'));
+    expect(row.selected, SectionTab.team);
+  });
+
   testWidgets('looking only: past weeks are among the reports', (tester) async {
     await pump(tester, user: _user(UserRole.director));
     expect(key('menu-week'), findsNothing);
@@ -299,7 +340,7 @@ void main() {
     for (final (typed, found, opens) in const [
       ('weekly tracker', 'Tracker', AppTab.week),
       ('student tracker', 'Students', AppTab.students),
-      ('daily reports', 'Tasks', AppTab.dailyReports),
+      ('tasks and reports', 'Tasks', AppTab.dailyReports),
       ('history', 'Past weeks', AppTab.history),
       ('overview', 'Overview', AppTab.home),
       ('staff', 'Staff', AppTab.staff),
@@ -394,4 +435,66 @@ void main() {
       expect(key('menu-moved'), findsNothing);
     });
   });
+
+  // UI_REVIEW_CAPTURE=1: pictures of the menu and of every tab.
+  for (final (mode, size, text, ratio, dark) in [
+    ('desktop', const Size(1440, 900), 1.0, 1.0, false),
+    ('desktop-dark', const Size(1440, 900), 1.0, 1.0, true),
+    ('tablet-dark', const Size(720, 1152), 1.15, 1.0, true),
+    ('phone', const Size(375, 812), 1.0, 1.0, false),
+    ('phone-dark', const Size(390, 844), 1.0, 1.0, true),
+    ('hi-res', const Size(3000, 2000), 1.0, 2.0, false),
+  ]) {
+    testWidgets('pictures at $mode', skip: !reviewCapture, (tester) async {
+      if (size.width > 1000) {
+        debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      }
+      SharedPreferences.setMockInitialValues({
+        'themeMode': (dark ? ThemeMode.dark : ThemeMode.light).index,
+      });
+      final container = await pump(
+        tester,
+        size: size,
+        text: text,
+        ratio: ratio,
+      );
+      Future<void> shot(String name) => expectLater(
+        find.byType(MaterialApp),
+        matchesGoldenFile('../tool/shots/review/$mode-menu-$name.png'),
+      );
+      container.read(menuMovedProvider.notifier).updatedFrom('3.33.0');
+      final stars = container.read(favouritesProvider.notifier);
+      await stars.toggle(FavouriteKind.page, starredTableRef(2));
+      await stars.toggle(FavouriteKind.page, AppTab.todo.name);
+      await tester.pumpAndSettle();
+      await shot('home');
+      for (final view in [
+        AppTab.dailyReports,
+        AppTab.todo,
+        AppTab.week,
+        AppTab.history,
+        AppTab.home,
+        AppTab.reports,
+        AppTab.aiSummary,
+        AppTab.staff,
+      ]) {
+        container.read(navTabProvider.notifier).set(view);
+        await tester.pumpAndSettle();
+        await shot(view.name);
+      }
+      if (find.text('More').evaluate().isNotEmpty) {
+        await tester.tap(find.text('More').last);
+        await tester.pumpAndSettle();
+        await shot('more');
+      } else if (size.width > 1000) {
+        await tap(tester, 'sidebar-collapse');
+        await shot('rail');
+      } else {
+        await tap(tester, 'sidebar-expand');
+        await shot('open');
+      }
+      expect(tester.takeException(), isNull);
+      debugDefaultTargetPlatformOverride = null;
+    });
+  }
 }

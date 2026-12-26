@@ -90,9 +90,10 @@ class SectionTabs extends ConsumerWidget {
     final open = ref.watch(
       reportViewProvider.select((s) => s?.tasks.length ?? 0),
     );
-    final review =
+    final int review =
         ref.watch(reportBadgeProvider.select((b) => b?.toReview)) ??
-        ref.watch(reportViewProvider.select((s) => s?.badge.toReview ?? 0));
+        ref.watch(reportViewProvider.select((s) => s?.badge.toReview)) ??
+        0;
     final given = tabs.contains(SectionTab.todo)
         ? ref.watch(
             todoListProvider.select((l) => l.where((t) => t.isNew).length),
