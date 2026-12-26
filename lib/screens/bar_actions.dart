@@ -7,6 +7,7 @@ import '../services/app_links.dart';
 import '../services/daily_reports_service.dart';
 import '../services/students_service.dart';
 import '../state/app_state.dart';
+import '../state/menu_pages.dart';
 import '../widgets/motion.dart';
 import 'daily_reports/notifications_sheet.dart' show showReportNotifications;
 import 'home/home_actions.dart' show homeActionsProvider;
@@ -29,9 +30,14 @@ class BarAction {
   final void Function(BuildContext context, WidgetRef ref) run;
 }
 
-/// What a page's button offers when held: its quick actions (null: the
-/// More button, which offers only changing the bar).
-List<BarAction> barActions(WidgetRef ref, AppTab? tab) {
+/// What a page's button offers when held: the quick actions of all its views
+/// (null: the More button, which offers only changing the bar).
+List<BarAction> barActions(WidgetRef ref, MenuEntry? entry) => [
+  for (final view in entry?.views ?? const <AppTab>[])
+    ..._viewActions(ref, view),
+];
+
+List<BarAction> _viewActions(WidgetRef ref, AppTab tab) {
   void go(WidgetRef ref, AppTab t) => ref.read(appActionsProvider).selectTab(t);
   final role = ref.read(sessionProvider);
   final meta = ref.read(reportStartProvider)?.meta;
@@ -118,15 +124,19 @@ List<BarAction> barActions(WidgetRef ref, AppTab? tab) {
 }
 
 /// Holding a bottom-bar button: that page's quick actions, what was
-/// opened there lately, and changing the bar. [tab] null: the More button.
-Future<void> showBarActions(BuildContext context, WidgetRef ref, AppTab? tab) {
+/// opened there lately, and changing the bar. [entry] null: the More button.
+Future<void> showBarActions(
+  BuildContext context,
+  WidgetRef ref,
+  MenuEntry? entry,
+) {
   HapticFeedback.mediumImpact();
-  final actions = barActions(ref, tab);
-  final recent = tab == null
+  final actions = barActions(ref, entry);
+  final recent = entry == null
       ? const <RecentItem>[]
       : [
           for (final r in ref.read(recentlyViewedProvider))
-            if (linkTab(r.link) == tab) r,
+            if (entry.has(linkTab(r.link))) r,
         ].take(4).toList();
   return showModalBottomSheet<void>(
     context: context,
@@ -193,12 +203,12 @@ Future<void> showBarActions(BuildContext context, WidgetRef ref, AppTab? tab) {
                 padding: const EdgeInsets.fromLTRB(12, 0, 12, 4),
                 child: Row(
                   children: [
-                    if (tab != null) ...[
-                      Icon(tab.icon, size: 20, color: c.text),
+                    if (entry != null) ...[
+                      Icon(entry.icon, size: 20, color: c.text),
                       const SizedBox(width: 10),
                     ],
                     Text(
-                      tab?.label ?? 'Bottom bar',
+                      entry?.label ?? 'Bottom bar',
                       style: theme.textTheme.titleMedium?.copyWith(
                         fontWeight: FontWeight.w700,
                       ),
@@ -225,7 +235,7 @@ Future<void> showBarActions(BuildContext context, WidgetRef ref, AppTab? tab) {
                   onTap: () =>
                       run((context, ref) => openAppLink(context, ref, r.link)),
                 ),
-              if (tab != null) ...[
+              if (entry != null) ...[
                 const SizedBox(height: 4),
                 row(
                   key: const ValueKey('bar-action-search'),

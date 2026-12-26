@@ -345,7 +345,7 @@ class TodoReminder {
     await prefs.setString(key, stamp);
     show(
       'You finished ${ready.length} thing${ready.length == 1 ? '' : 's'} '
-          'today. Send ${ready.length == 1 ? 'it' : 'them'} to Tasks and reports?',
+          'today. Send ${ready.length == 1 ? 'it' : 'them'} to My week?',
       'Review',
       () {
         ref.read(appActionsProvider).selectTab(AppTab.todo);

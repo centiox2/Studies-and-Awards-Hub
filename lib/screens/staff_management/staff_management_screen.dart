@@ -18,8 +18,15 @@ import '../../widgets/dispose_with.dart';
 ///
 /// [readOnly] (the boss's view): just the team list, with no editing.
 class StaffManagementScreen extends ConsumerStatefulWidget {
-  const StaffManagementScreen({super.key, this.readOnly = false});
+  const StaffManagementScreen({
+    super.key,
+    this.readOnly = false,
+    this.embedded = false,
+  });
   final bool readOnly;
+
+  /// Inside Settings, which has its own edges.
+  final bool embedded;
 
   @override
   ConsumerState<StaffManagementScreen> createState() =>
@@ -65,7 +72,8 @@ class _StaffManagementScreenState extends ConsumerState<StaffManagementScreen> {
 
     return LayoutBuilder(
       builder: (context, viewport) {
-        final pad = clarityHPad(context);
+        final pad = widget.embedded ? 0.0 : clarityHPad(context);
+        final top = widget.embedded ? 0.0 : 18.0;
         final wide = viewport.maxWidth >= 1080;
 
         final team = _Panel(
@@ -83,7 +91,7 @@ class _StaffManagementScreenState extends ConsumerState<StaffManagementScreen> {
         );
         if (widget.readOnly) {
           return Padding(
-            padding: EdgeInsets.fromLTRB(pad, 18, pad, 18),
+            padding: EdgeInsets.fromLTRB(pad, top, pad, 18),
             child: Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 760),
@@ -109,7 +117,7 @@ class _StaffManagementScreenState extends ConsumerState<StaffManagementScreen> {
         );
 
         return Padding(
-          padding: EdgeInsets.fromLTRB(pad, 18, pad, 18),
+          padding: EdgeInsets.fromLTRB(pad, top, pad, 18),
           // Top, not centred: a short page mustn't float mid-screen.
           child: Align(
             alignment: Alignment.topCenter,

@@ -760,7 +760,7 @@ class TodoEditorState extends ConsumerState<TodoEditor> {
       section('Steps', steps),
       if (outputs.isNotEmpty)
         section(
-          'Counts (sent with it to Tasks and reports)',
+          'Counts (sent with it to My week)',
           Wrap(
             spacing: 10,
             runSpacing: 8,
@@ -1079,10 +1079,7 @@ class _TodoSettings extends ConsumerWidget {
           children: [
             Text('End-of-day reminder', style: theme.textTheme.titleSmall),
             const SizedBox(height: 4),
-            Text(
-              'Offers to send what you finished to Tasks and reports.',
-              style: muted,
-            ),
+            Text('Offers to send what you finished to My week.', style: muted),
             const SizedBox(height: 8),
             Wrap(
               spacing: 6,

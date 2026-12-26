@@ -17,7 +17,6 @@ import '../../services/file_delivery.dart';
 import '../../services/search_text.dart';
 import '../../state/app_state.dart';
 import 'help_section.dart';
-import '../../widgets/attention_line.dart' show settingsCategoryRequestProvider;
 import '../../state/cloud_sync.dart';
 import '../../widgets/card_board.dart';
 import '../../widgets/clarity.dart';
@@ -28,6 +27,10 @@ import '../../widgets/motion.dart';
 import '../auth/login_screen.dart' show showChangeOwnPassword;
 import '../history/change_history_dialog.dart';
 import '../reports/reports_screen.dart' show showStaffProfile;
+import '../staff_management/staff_management_screen.dart';
+import '../../services/favourites_service.dart' show FavouriteKind;
+import '../../state/mobile_navigation.dart' show availableAppTabsProvider;
+import '../../widgets/star_button.dart';
 import '../revenue/receipt_settings.dart' show ReceiptDetailsSection;
 import '../../services/backup_crypto.dart';
 import '../../services/backup_service.dart';
@@ -492,6 +495,23 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         _Group.personal,
         appearance,
       ),
+      if (ref.watch(availableAppTabsProvider).contains(AppTab.staff))
+        const _Category(
+          'staff',
+          'Staff',
+          Icons.badge_outlined,
+          'The names on the tracker, their order and records.',
+          _Group.organisation,
+          [
+            _Entry(
+              'staff',
+              'Staff',
+              'staff team names tracker add rename remove inactive order '
+                  'record people',
+              SizedBox.shrink(),
+            ),
+          ],
+        ),
       if (admin) ...[
         _Category(
           'people',
@@ -598,6 +618,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         ],
       ),
     ];
+    // The part open, if it's still one of theirs.
     final current = categories.firstWhere(
       (cat) => cat.id == _category,
       orElse: () => categories.first,
@@ -681,16 +702,40 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            cat.label,
-            key: const ValueKey('settings-heading'),
-            style: theme.textTheme.titleLarge,
+          Row(
+            children: [
+              Flexible(
+                child: Text(
+                  cat.label,
+                  key: const ValueKey('settings-heading'),
+                  style: theme.textTheme.titleLarge,
+                ),
+              ),
+              // It was a page of the menu: its star still puts it there.
+              if (cat.id == 'staff') ...[
+                const SizedBox(width: 4),
+                StarButton(
+                  kind: FavouriteKind.page,
+                  id: AppTab.staff.name,
+                  what: 'Staff (it shows under Starred in the menu)',
+                ),
+              ],
+            ],
           ),
           const SizedBox(height: 2),
           Text(cat.blurb, style: muted),
         ],
       ),
     );
+
+    // Staff scrolls by itself (its list is dragged into order), so it takes
+    // the whole part rather than a place in the list of settings.
+    final staff = current.id == 'staff' && query.isEmpty
+        ? StaffManagementScreen(
+            readOnly: !ref.watch(canEditProvider),
+            embedded: true,
+          )
+        : null;
 
     return LayoutBuilder(
       builder: (context, viewport) {
@@ -731,34 +776,48 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             children: [
               SizedBox(width: 232 + pad, child: nav),
               const SizedBox(width: 24),
-              Expanded(
-                child: Scrollbar(
-                  controller: _scroll,
-                  thumbVisibility: true,
-                  child: ListView(
+              if (staff != null)
+                Expanded(
+                  child: Padding(
+                    padding: EdgeInsets.only(top: 18, right: pad),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        heading(current),
+                        Expanded(child: staff),
+                      ],
+                    ),
+                  ),
+                )
+              else
+                Expanded(
+                  child: Scrollbar(
                     controller: _scroll,
-                    padding: EdgeInsets.fromLTRB(0, 18, pad, 28),
-                    children: [
-                      Align(
-                        alignment: Alignment.topLeft,
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 860),
-                          child: query.isEmpty
-                              ? Column(
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.stretch,
-                                  children: [
-                                    heading(current),
-                                    sections(current),
-                                  ],
-                                )
-                              : results(),
+                    thumbVisibility: true,
+                    child: ListView(
+                      controller: _scroll,
+                      padding: EdgeInsets.fromLTRB(0, 18, pad, 28),
+                      children: [
+                        Align(
+                          alignment: Alignment.topLeft,
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 860),
+                            child: query.isEmpty
+                                ? Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    children: [
+                                      heading(current),
+                                      sections(current),
+                                    ],
+                                  )
+                                : results(),
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
-              ),
             ],
           );
         }
@@ -791,6 +850,18 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             ],
           ],
         );
+        final back = Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(
+            key: const ValueKey('settings-back'),
+            onPressed: () {
+              setState(() => _phoneOpen = false);
+              if (_scroll.hasClients) _scroll.jumpTo(0);
+            },
+            icon: const Icon(Icons.arrow_back, size: 18),
+            label: const Text('All settings'),
+          ),
+        );
         return PopScope(
           // Behind another page, "back" is that one's.
           canPop: !(_phoneOpen && PageActivity.of(context)),
@@ -799,41 +870,43 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               setState(() => _phoneOpen = false);
             }
           },
-          child: Scrollbar(
-            controller: _scroll,
-            child: ListView(
-              controller: _scroll,
-              padding: EdgeInsets.fromLTRB(pad, 14, pad, 28),
-              children: [
-                if (!_phoneOpen) ...[
-                  search,
-                  const SizedBox(height: 6),
-                  if (query.isEmpty)
-                    menu
-                  else ...[
-                    const SizedBox(height: 8),
-                    results(),
-                  ],
-                ] else ...[
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: TextButton.icon(
-                      key: const ValueKey('settings-back'),
-                      onPressed: () {
-                        setState(() => _phoneOpen = false);
-                        if (_scroll.hasClients) _scroll.jumpTo(0);
-                      },
-                      icon: const Icon(Icons.arrow_back, size: 18),
-                      label: const Text('All settings'),
-                    ),
+          child: _phoneOpen && staff != null
+              ? Padding(
+                  padding: EdgeInsets.fromLTRB(pad, 14, pad, 0),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      back,
+                      const SizedBox(height: 4),
+                      heading(current),
+                      Expanded(child: staff),
+                    ],
                   ),
-                  const SizedBox(height: 4),
-                  heading(current),
-                  sections(current),
-                ],
-              ],
-            ),
-          ),
+                )
+              : Scrollbar(
+                  controller: _scroll,
+                  child: ListView(
+                    controller: _scroll,
+                    padding: EdgeInsets.fromLTRB(pad, 14, pad, 28),
+                    children: [
+                      if (!_phoneOpen) ...[
+                        search,
+                        const SizedBox(height: 6),
+                        if (query.isEmpty)
+                          menu
+                        else ...[
+                          const SizedBox(height: 8),
+                          results(),
+                        ],
+                      ] else ...[
+                        back,
+                        const SizedBox(height: 4),
+                        heading(current),
+                        sections(current),
+                      ],
+                    ],
+                  ),
+                ),
         );
       },
     );

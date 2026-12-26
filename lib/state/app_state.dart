@@ -88,7 +88,7 @@ class CurrentUserNotifier extends Notifier<AppUser?> {
     if (real == null || real.role != UserRole.admin) return;
     _real = real;
     ref.read(rolePreviewProvider.notifier)._set(r);
-    ref.read(navTabProvider.notifier).set(AppTab.start);
+    ref.read(navTabProvider.notifier).reset();
     state = real.copyWith(
       role: r.base,
       reportAccess: r.reportAccess,
@@ -105,7 +105,7 @@ class CurrentUserNotifier extends Notifier<AppUser?> {
     if (real == null) return;
     _real = null;
     ref.read(rolePreviewProvider.notifier)._set(null);
-    ref.read(navTabProvider.notifier).set(AppTab.start);
+    ref.read(navTabProvider.notifier).reset();
     state = real;
   }
 
@@ -120,7 +120,7 @@ class CurrentUserNotifier extends Notifier<AppUser?> {
     _dropPreview();
     // Ctrl+Z never takes back the last person's counts.
     ref.invalidate(undoProvider);
-    ref.read(navTabProvider.notifier).set(AppTab.start);
+    ref.read(navTabProvider.notifier).reset();
     state = user;
   }
 
@@ -141,7 +141,7 @@ class CurrentUserNotifier extends Notifier<AppUser?> {
   void signedOut() {
     _dropPreview();
     ref.invalidate(undoProvider);
-    ref.read(navTabProvider.notifier).set(AppTab.start);
+    ref.read(navTabProvider.notifier).reset();
     state = null;
   }
 }
@@ -254,7 +254,7 @@ class SessionNotifier extends Notifier<UserRole?> {
 
   /// Opens [role] (its password, if any, already checked).
   void open(UserRole role) {
-    ref.read(navTabProvider.notifier).set(AppTab.start);
+    ref.read(navTabProvider.notifier).reset();
     state = role;
   }
 
@@ -268,12 +268,13 @@ class SessionNotifier extends Notifier<UserRole?> {
       return;
     }
     ref.read(authRepositoryProvider).forgetProfile();
-    ref.read(navTabProvider.notifier).set(AppTab.start);
+    ref.read(navTabProvider.notifier).reset();
     state = null;
   }
 }
 
-/// Navigation sections, shared by sidebar (desktop) and bottom bar (mobile).
+/// The app's views: what an account is given, a link opens and a star
+/// keeps. The menu groups them into pages (menu_pages.dart).
 enum AppTab {
   /// Home: the page the app opens on, the person's own. Everyone has it, so
   /// it isn't among the pages an account or a role is given.
@@ -282,16 +283,18 @@ enum AppTab {
   /// The Overview (figures). Its name is stored online in accounts and
   /// roles, so it stays "home".
   home('Overview', Icons.grid_view_outlined),
-  dailyReports('Tasks and reports', Icons.description_outlined, 'Tasks'),
+  dailyReports('Tasks', Icons.description_outlined),
   todo('To-do', Icons.checklist),
-  week('Weekly tracker', Icons.calendar_today_outlined, 'Tracker'),
+  week('Tracker', Icons.calendar_today_outlined),
   revenue('Revenue', Icons.payments_outlined),
   applications('Applications', Icons.school_outlined, 'Apps'),
-  students('Student tracker', Icons.person_search_outlined, 'Students'),
+  students('Students', Icons.person_search_outlined),
 
   /// What used to be in Airtable (docs/tables.md).
   tables('Tables', Icons.table_chart_outlined),
-  history('History', Icons.history),
+  history('Past weeks', Icons.history),
+
+  /// The team's names, a part of Settings.
   staff('Staff', Icons.people_outline),
   reports('Reports', Icons.show_chart),
   aiSummary('AI summary', Icons.auto_awesome_outlined),
@@ -331,10 +334,48 @@ final navTabProvider = NotifierProvider<NavTabNotifier, AppTab>(
 );
 
 class NavTabNotifier extends Notifier<AppTab> {
+  /// Opened this session, the latest last.
+  final _opened = <AppTab>[];
+
   @override
   AppTab build() => AppTab.start;
 
-  void set(AppTab tab) => state = tab;
+  void set(AppTab tab) {
+    // Staff is a part of Settings: wherever it's opened from, it opens there.
+    if (tab == AppTab.staff) {
+      ref.read(settingsCategoryRequestProvider.notifier).open('staff');
+      tab = AppTab.settings;
+    }
+    _opened
+      ..remove(tab)
+      ..add(tab);
+    state = tab;
+  }
+
+  /// Back to Home with nothing remembered (someone else signs in next).
+  void reset() {
+    _opened.clear();
+    state = AppTab.start;
+  }
+
+  /// The one of [views] opened last; the first when none was.
+  AppTab latestOf(List<AppTab> views) =>
+      _opened.reversed.where(views.contains).firstOrNull ?? views.first;
+}
+
+/// The part of Settings to open: the category with this id (Settings
+/// clears it once it has).
+final settingsCategoryRequestProvider =
+    NotifierProvider<SettingsCategoryRequest, String?>(
+      SettingsCategoryRequest.new,
+    );
+
+class SettingsCategoryRequest extends Notifier<String?> {
+  @override
+  String? build() => null;
+
+  void open(String id) => state = id;
+  void done() => state = null;
 }
 
 /// A starred report ("students", "revenue|month") Reports should open on

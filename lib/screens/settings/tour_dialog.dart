@@ -28,7 +28,7 @@ const tour30 = <TourPage>[
     title: 'Applications and students',
     text:
         'Save the filters you use, see each institution’s timeline, and jump '
-        'from an application to the student in Student tracker. Reports has '
+        'from an application to the student in Students. Reports has '
         'a Students tab.',
   ),
   (

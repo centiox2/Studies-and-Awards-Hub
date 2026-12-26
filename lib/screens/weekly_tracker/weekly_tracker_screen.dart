@@ -68,7 +68,7 @@ class _WeeklyTrackerScreenState extends ConsumerState<WeeklyTrackerScreen> {
       return EmptyState(
         icon: Icons.calendar_today,
         title: 'No week selected',
-        message: 'Create a new week or open one from History.',
+        message: 'Create a new week or open one from Past weeks.',
         actionLabel: 'New week',
         onAction: () => showNewWeekDialog(context, ref),
       );

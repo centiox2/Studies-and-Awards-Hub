@@ -22,9 +22,11 @@ import 'screens/history/history_screen.dart';
 import 'screens/home/home_data.dart' show homeGreetingProvider, refreshHome;
 import 'screens/home/home_screen.dart';
 import 'screens/bar_actions.dart';
+import 'screens/menu_stars.dart';
 import 'screens/open_link.dart';
 import 'services/app_links.dart';
 import 'widgets/role_preview_banner.dart';
+import 'widgets/section_tabs.dart';
 import 'widgets/detail_pane.dart';
 import 'widgets/app_layout.dart';
 import 'widgets/app_toast.dart';
@@ -46,11 +48,11 @@ import 'services/desktop_alerts.dart';
 import 'services/desktop_shell.dart';
 import 'services/todo_service.dart';
 import 'widgets/attention_line.dart';
-import 'screens/staff_management/staff_management_screen.dart';
 import 'screens/weekly_tracker/new_week_dialog.dart';
 import 'screens/weekly_tracker/weekly_tracker_screen.dart';
 import 'state/app_state.dart';
 import 'state/app_visibility.dart';
+import 'state/menu_pages.dart';
 import 'state/mobile_navigation.dart';
 import 'services/auto_backup.dart';
 import 'services/error_reporter.dart';
@@ -69,7 +71,6 @@ import 'widgets/clarity.dart';
 import 'services/converter/converter_state.dart' show converterProvider;
 import 'services/export_actions.dart';
 import 'services/change_history.dart';
-import 'services/favourites_service.dart';
 import 'services/grid_tables.dart' show gridTablesProvider;
 import 'screens/recent_changes/recent_changes_dialog.dart';
 
@@ -585,9 +586,9 @@ class _HomeShellState extends ConsumerState<HomeShell> {
       LogicalKeyboardKey.digit8,
     ];
     final index = keys.indexOf(event.logicalKey);
-    if (index >= 0 && index < _tabs.length) {
-      ref.read(navTabProvider.notifier).set(_tabs[index]);
-    }
+    // In the menu's order.
+    final menu = ref.read(menuEntriesProvider);
+    if (index >= 0 && index < menu.length) openMenuEntry(ref, menu[index]);
     return KeyEventResult.ignored;
   }
 
@@ -604,7 +605,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
         ref.read(isAdminProvider),
         ref.read(seesRevenueProvider),
       ),
-      AppTab.applications || AppTab.history || AppTab.staff => _isViewer,
+      AppTab.applications || AppTab.history => _isViewer,
       _ => null,
     };
     final cached = _pageCache[tab];
@@ -618,26 +619,38 @@ class _HomeShellState extends ConsumerState<HomeShell> {
     AppTab.start => const HomeScreen(),
     AppTab.home => const DashboardScreen(),
     AppTab.dailyReports => const DailyReportsScreen(),
-    AppTab.todo => const TodoScreen(),
-    AppTab.week => const WeeklyTrackerScreen(),
+    AppTab.todo => const WithSectionTabs(
+      tab: SectionTab.todo,
+      child: TodoScreen(),
+    ),
+    AppTab.week => const WithSectionTabs(
+      tab: SectionTab.thisWeek,
+      child: WeeklyTrackerScreen(),
+    ),
     AppTab.revenue => RevenueScreen(
       readOnly: !ref.read(isAdminProvider),
       transactionsOnly: !ref.read(seesRevenueProvider),
     ),
     AppTab.applications => ApplicationsScreen(canUpload: !_isViewer),
-    AppTab.history => HistoryScreen(readOnly: _isViewer),
-    AppTab.staff => StaffManagementScreen(readOnly: _isViewer),
+    AppTab.history => WithSectionTabs(
+      tab: SectionTab.pastWeeks,
+      child: HistoryScreen(readOnly: _isViewer),
+    ),
     AppTab.reports => const ReportsScreen(),
-    AppTab.settings => const SettingsScreen(),
-    AppTab.aiSummary => const AiSummaryScreen(),
+    // (Staff is a part of Settings: NavTabNotifier opens it there.)
+    AppTab.settings || AppTab.staff => const SettingsScreen(),
+    AppTab.aiSummary => const WithSectionTabs(
+      tab: SectionTab.aiSummary,
+      child: AiSummaryScreen(),
+    ),
     AppTab.news => const NewsScreen(),
     AppTab.converter => const ConverterScreen(),
     AppTab.students => const StudentsScreen(),
     AppTab.tables => const TablesScreen(),
   };
 
-  /// Every page starts with its Clarity header (title, date, sync). The
-  /// Overview and Home draw their own, with their toolbar.
+  /// Every page starts with its Clarity header (title, date, sync). Home
+  /// draws its own, with its toolbar.
   Widget _withHeader(AppTab tab) => _pullToRefresh(tab, _withHeaderOnly(tab));
 
   /// Pages that refresh themselves when pulled (their own lists), and
@@ -705,8 +718,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
   Widget _withHeaderOnly(AppTab tab) {
     final page = _page(tab);
     if (!AppLayout.sidebar(context)) {
-      // Phones: the large title over every page (the Overview keeps its
-      // own buttons, under it on the page).
+      // Phones: the large title over every page.
       final actions = _headerActions(tab);
       return _ScrollEdgeHeader(
         header: (tucked) =>
@@ -714,9 +726,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
         page: page,
       );
     }
-    if (tab == AppTab.start || tab == AppTab.home || tab == AppTab.aiSummary) {
-      return page;
-    }
+    if (tab == AppTab.start) return page;
     final padding = clarityPagePadding(MediaQuery.sizeOf(context).width);
     return _ScrollEdgeHeader(
       header: (_) => Padding(
@@ -726,7 +736,11 @@ class _HomeShellState extends ConsumerState<HomeShell> {
             constraints: const BoxConstraints(maxWidth: Dt.contentMaxWidth),
             child: SizedBox(
               width: double.infinity,
-              child: AppPageHeader(tab: tab, actions: _headerActions(tab)),
+              child: AppPageHeader(
+                tab: tab,
+                title: menuEntryOf(ref.watch(menuEntriesProvider), tab).label,
+                actions: _headerActions(tab),
+              ),
             ),
           ),
         ),
@@ -736,7 +750,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
   }
 
   /// The buttons in a page's header (the main one last). The bell is on
-  /// Tasks and reports; without that page it is on every page.
+  /// Tasks; without that page it is on every page.
   List<Widget> _headerActions(AppTab tab) => [
     if (AppLayout.sidebar(context) && ref.watch(bellEverywhereProvider))
       const ReportBell(),
@@ -775,15 +789,16 @@ class _HomeShellState extends ConsumerState<HomeShell> {
     };
   }
 
-  /// The phone's "More" sheet: the pages that don't fit the bottom bar,
-  /// marked like the sidebar (the open page highlighted, the same badges).
-  /// Tall enough for every page; it scrolls only when they don't fit.
+  /// The phone's "More" sheet: what's starred, then the pages that don't fit
+  /// the bottom bar under the menu's own headings, two beside each other.
+  /// Marked like the sidebar (the open page highlighted, the same badges).
   void _showMore(
-    List<AppTab> tabs,
+    List<MenuEntry> entries,
     AppTab current, {
     int reportCount = 0,
     bool reportDue = false,
   }) {
+    final stars = ref.read(menuStarsProvider);
     showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
@@ -794,60 +809,135 @@ class _HomeShellState extends ConsumerState<HomeShell> {
       builder: (sheet) {
         final theme = Theme.of(sheet);
         final c = sheet.clarity;
+        Widget tile({
+          required String id,
+          required String label,
+          required Widget icon,
+          required VoidCallback onTap,
+          bool selected = false,
+        }) => ListTile(
+          key: ValueKey(id),
+          leading: icon,
+          title: Text(
+            label,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.bodyLarge?.copyWith(
+              fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+              color: c.text,
+            ),
+          ),
+          selected: selected,
+          selectedTileColor: c.selectedBg,
+          iconColor: c.textMuted,
+          selectedColor: c.text,
+          horizontalTitleGap: 12,
+          contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+          minTileHeight: 52,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(Dt.rMd),
+          ),
+          onTap: () {
+            Navigator.of(sheet).pop();
+            onTap();
+          },
+        );
+        final groups = <(String, List<Widget>)>[
+          if (stars.isNotEmpty)
+            (
+              'Starred',
+              [
+                for (final s in stars)
+                  tile(
+                    id: 'more-star-${s.id}',
+                    label: s.label,
+                    icon: Icon(s.icon, size: 22),
+                    onTap: () => s.open(ref),
+                  ),
+              ],
+            ),
+          for (final g in MenuGroup.values)
+            (
+              g.label,
+              [
+                for (final e in entries)
+                  if (e.page.group == g)
+                    tile(
+                      id: 'more-${e.lead.name}',
+                      label: e.label,
+                      icon: _entryBadge(
+                        e,
+                        reportCount,
+                        reportDue,
+                        Icon(e.icon, size: 22),
+                      ),
+                      selected: e.has(current),
+                      onTap: () => openMenuEntry(ref, e),
+                    ),
+              ],
+            ),
+        ].where((g) => g.$2.isNotEmpty).toList();
         return SafeArea(
           child: SingleChildScrollView(
             key: const ValueKey('more-sheet'),
             padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-                  child: Text('More pages', style: theme.textTheme.titleSmall),
-                ),
-                for (final item in tabs)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 2),
-                    child: ListTile(
-                      key: ValueKey('more-${item.name}'),
-                      leading: item == AppTab.todo
-                          ? TodoNewBadge(child: Icon(item.icon, size: 22))
-                          : _reportBadge(
-                              item == AppTab.dailyReports,
-                              reportCount,
-                              reportDue,
-                              Icon(item.icon, size: 22),
-                            ),
-                      title: Text(
-                        item.label,
-                        style: theme.textTheme.bodyLarge?.copyWith(
-                          fontWeight: item == current
-                              ? FontWeight.w600
-                              : FontWeight.w400,
-                          color: c.text,
+            child: LayoutBuilder(
+              builder: (context, box) {
+                // Two beside each other, with room for the names whole.
+                final cols =
+                    box.maxWidth >= MediaQuery.textScalerOf(context).scale(320)
+                    ? 2
+                    : 1;
+                return Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (final (i, (label, tiles)) in groups.indexed) ...[
+                      if (label.isNotEmpty)
+                        Padding(
+                          padding: EdgeInsets.fromLTRB(
+                            12,
+                            i == 0 ? 0 : 12,
+                            12,
+                            4,
+                          ),
+                          child: Text(
+                            label.toUpperCase(),
+                            style: microLabel(theme),
+                          ),
+                        )
+                      else if (i > 0)
+                        Divider(height: 17, color: c.borderSubtle),
+                      for (var t = 0; t < tiles.length; t += cols)
+                        Row(
+                          children: [
+                            for (var k = t; k < t + cols; k++)
+                              Expanded(
+                                child: k < tiles.length
+                                    ? tiles[k]
+                                    : const SizedBox.shrink(),
+                              ),
+                          ],
                         ),
-                      ),
-                      selected: item == current,
-                      selectedTileColor: c.selectedBg,
-                      iconColor: c.textMuted,
-                      selectedColor: c.text,
-                      minTileHeight: 52,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(Dt.rMd),
-                      ),
-                      onTap: () {
-                        Navigator.of(sheet).pop();
-                        ref.read(navTabProvider.notifier).set(item);
-                      },
-                    ),
-                  ),
-              ],
+                    ],
+                  ],
+                );
+              },
             ),
           ),
         );
       },
     );
+  }
+
+  /// A page's icon with what's waiting on it: Tasks counts notifications and
+  /// reviews (or a dot when nothing is submitted yet), then to-dos given by
+  /// a colleague.
+  static Widget _entryBadge(MenuEntry e, int count, bool due, Widget icon) {
+    if (e.has(AppTab.dailyReports) && (count > 0 || due)) {
+      return _reportBadge(true, count, due, icon);
+    }
+    return e.has(AppTab.todo) ? TodoNewBadge(child: icon) : icon;
   }
 
   /// The Daily reports menu item's badge: a count, else a dot when
@@ -976,6 +1066,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
       child: KeptPages<AppTab>(
         current: tab,
         allowed: allowed,
+        together: (a, b) => menuPageOf(a, allowed) == menuPageOf(b, allowed),
         // The last few pages stay open: hidden ones are paused (no
         // rebuilds, timers or animations), and coming back is instant.
         // Older ones are built again when next opened.
@@ -997,13 +1088,14 @@ class _HomeShellState extends ConsumerState<HomeShell> {
     );
 
     if (!desktop) {
-      final barTabs = ref.watch(mobileBarTabsProvider);
-      final moreTabs = [
-        for (final item in allowed)
-          if (!barTabs.contains(item)) item,
+      final menu = ref.watch(menuEntriesProvider);
+      final bar = ref.watch(mobileBarProvider);
+      final more = [
+        for (final e in menu)
+          if (!bar.any((b) => b.page == e.page)) e,
       ];
-      final useMore = moreTabs.isNotEmpty;
-      final barIndex = barTabs.indexOf(tab);
+      final useMore = more.isNotEmpty;
+      final barIndex = bar.indexWhere((e) => e.has(tab));
       return Scaffold(
         body: SafeArea(
           child: Column(
@@ -1014,7 +1106,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
             ],
           ),
         ),
-        bottomNavigationBar: allowed.length < 2
+        bottomNavigationBar: menu.length < 2
             ? null
             : DecoratedBox(
                 position: DecorationPosition.foreground,
@@ -1029,25 +1121,25 @@ class _HomeShellState extends ConsumerState<HomeShell> {
                   builder: (context, box) => GestureDetector(
                     key: const ValueKey('bottom-bar-hold'),
                     onLongPressStart: (d) {
-                      final count = barTabs.length + (useMore ? 1 : 0);
+                      final count = bar.length + (useMore ? 1 : 0);
                       final i = (d.localPosition.dx / (box.maxWidth / count))
                           .floor()
                           .clamp(0, count - 1);
                       showBarActions(
                         this.context,
                         ref,
-                        i < barTabs.length ? barTabs[i] : null,
+                        i < bar.length ? bar[i] : null,
                       );
                     },
                     child: NavigationBar(
                       // A page under "More" lights up the More button.
-                      selectedIndex: barIndex >= 0 ? barIndex : barTabs.length,
+                      selectedIndex: barIndex >= 0 ? barIndex : bar.length,
                       onDestinationSelected: (index) {
-                        if (index < barTabs.length) {
-                          ref.read(navTabProvider.notifier).set(barTabs[index]);
+                        if (index < bar.length) {
+                          openMenuEntry(ref, bar[index]);
                         } else {
                           _showMore(
-                            moreTabs,
+                            more,
                             tab,
                             reportCount: reportCount,
                             reportDue: reportDue,
@@ -1055,31 +1147,32 @@ class _HomeShellState extends ConsumerState<HomeShell> {
                         }
                       },
                       destinations: [
-                        for (final item in barTabs)
+                        for (final e in bar)
                           NavigationDestination(
-                            icon: item == AppTab.todo
-                                ? TodoNewBadge(child: Icon(item.icon))
-                                : _reportBadge(
-                                    item == AppTab.dailyReports,
-                                    reportCount,
-                                    reportDue,
-                                    Icon(item.icon),
-                                  ),
-                            selectedIcon: Icon(item.icon),
-                            label: item.shortLabel,
+                            icon: _entryBadge(
+                              e,
+                              reportCount,
+                              reportDue,
+                              Icon(e.icon),
+                            ),
+                            selectedIcon: Icon(e.icon),
+                            label: e.shortLabel,
                             // Holding opens quick actions, not a tooltip.
                             tooltip: '',
                           ),
                         if (useMore)
                           NavigationDestination(
-                            icon: _reportBadge(
-                              moreTabs.contains(AppTab.dailyReports),
-                              reportCount,
-                              reportDue,
-                              moreTabs.contains(AppTab.todo)
-                                  ? const TodoNewBadge(child: Icon(Icons.menu))
-                                  : const Icon(Icons.menu),
-                            ),
+                            icon: switch (more
+                                .where((e) => e.page == MenuPage.tasks)
+                                .firstOrNull) {
+                              final tasks? => _entryBadge(
+                                tasks,
+                                reportCount,
+                                reportDue,
+                                const Icon(Icons.menu),
+                              ),
+                              null => const Icon(Icons.menu),
+                            },
                             selectedIcon: const Icon(Icons.menu),
                             label: 'More',
                             tooltip: '',
@@ -1181,10 +1274,9 @@ class _HomeShellState extends ConsumerState<HomeShell> {
               child: _AppSidebar(
                 reportDue: reportDue,
                 reportCount: reportCount,
-                tabs: allowed,
+                menu: ref.watch(menuEntriesProvider),
                 selected: tab,
-                onSelect: (value) {
-                  ref.read(navTabProvider.notifier).set(value);
+                onOpened: () {
                   if (overPage) _moveSidebar(ref, collapsed: true);
                 },
                 onSearch: () {
@@ -1206,12 +1298,12 @@ class _AppSidebar extends ConsumerWidget {
   const _AppSidebar({
     this.reportDue = false,
     this.reportCount = 0,
-    required this.tabs,
+    required this.menu,
     required this.selected,
-    required this.onSelect,
+    required this.onOpened,
     required this.onSearch,
   });
-  final List<AppTab> tabs;
+  final List<MenuEntry> menu;
 
   /// Nothing recorded today yet: a dot on Daily reports.
   final bool reportDue;
@@ -1219,7 +1311,9 @@ class _AppSidebar extends ConsumerWidget {
   /// Unread notifications plus work to review.
   final int reportCount;
   final AppTab selected;
-  final ValueChanged<AppTab> onSelect;
+
+  /// Something in it was opened (a menu over the page closes).
+  final VoidCallback onOpened;
 
   /// Null hides the search box (signed out there's nothing to search).
   final VoidCallback? onSearch;
@@ -1318,72 +1412,77 @@ class _AppSidebar extends ConsumerWidget {
     );
   }
 
-  Widget _navItem(BuildContext context, AppTab item, {bool strip = false}) {
-    final theme = Theme.of(context);
-    final c = context.clarity;
-    final active = selected == item;
-    final dot = item == AppTab.dailyReports && reportCount > 0
-        ? Tooltip(
-            message: 'New notifications or work to review',
-            child: Badge.count(
-              key: const ValueKey('report-count'),
-              count: reportCount,
-            ),
-          )
-        : item == AppTab.dailyReports && reportDue
-        ? Tooltip(
-            message: 'Nothing submitted today yet',
-            child: Container(
-              key: const ValueKey('report-due-dot'),
-              width: 8,
-              height: 8,
-              decoration: BoxDecoration(
-                color: c.seriesNew,
-                shape: BoxShape.circle,
-              ),
-            ),
-          )
-        : item == AppTab.todo
-        ? const TodoNewBadge()
-        : null;
-    final icon = Icon(
-      item.icon,
-      size: 18,
-      color: active ? c.text : c.textMuted,
-    );
-    if (strip) return _railItem(context, item, icon, dot, active);
-    final content = strip
-        ? Stack(
-            clipBehavior: Clip.none,
-            alignment: Alignment.center,
-            children: [
-              icon,
-              if (dot != null) Positioned(right: -8, top: -6, child: dot),
+  /// What's waiting on a page of the menu: a count, or a dot when nothing
+  /// has been submitted today.
+  Widget? _waiting(BuildContext context, MenuEntry e) {
+    if (e.has(AppTab.dailyReports) && reportCount > 0) {
+      return Tooltip(
+        message: 'New notifications or work to review',
+        child: Badge.count(
+          key: const ValueKey('report-count'),
+          count: reportCount,
+        ),
+      );
+    }
+    if (e.has(AppTab.dailyReports) && reportDue) {
+      return Tooltip(
+        message: 'Nothing submitted today yet',
+        child: Container(
+          key: const ValueKey('report-due-dot'),
+          width: 8,
+          height: 8,
+          decoration: BoxDecoration(
+            color: context.clarity.seriesNew,
+            shape: BoxShape.circle,
+          ),
+        ),
+      );
+    }
+    return e.has(AppTab.todo) ? const TodoNewBadge() : null;
+  }
+
+  /// One page of the menu.
+  Widget _navItem(
+    BuildContext context,
+    WidgetRef ref,
+    MenuEntry e, {
+    bool strip = false,
+  }) {
+    final active = e.has(selected);
+    void open() {
+      openMenuEntry(ref, e);
+      onOpened();
+    }
+
+    final dot = _waiting(context, e);
+    return strip
+        ? _railItem(context, e, dot, active, open)
+        : _line(
+            context,
+            key: ValueKey('menu-${e.lead.name}'),
+            icon: e.icon,
+            label: e.label,
+            active: active,
+            onTap: open,
+            trailing: [
+              ?dot,
+              if (e.has(AppTab.todo)) const QuickTodoButton(compact: true),
             ],
-          )
-        : Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            child: Row(
-              children: [
-                icon,
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    item.label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.labelMedium?.copyWith(
-                      fontWeight: active ? FontWeight.w600 : FontWeight.w500,
-                      color: active ? c.text : c.textSecondary,
-                    ),
-                  ),
-                ),
-                ?dot,
-                if (item == AppTab.todo) const QuickTodoButton(compact: true),
-              ],
-            ),
           );
-    final tile = Padding(
+  }
+
+  /// A line of the full menu: an icon and a name.
+  Widget _line(
+    BuildContext context, {
+    required Key key,
+    required IconData icon,
+    required String label,
+    required VoidCallback onTap,
+    bool active = false,
+    List<Widget> trailing = const [],
+  }) {
+    final c = context.clarity;
+    return Padding(
       padding: const EdgeInsets.only(bottom: 1),
       child: AnimatedHighlight(
         on: active,
@@ -1394,23 +1493,44 @@ class _AppSidebar extends ConsumerWidget {
           borderRadius: BorderRadius.circular(Dt.rSm),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
-            key: strip ? ValueKey('strip-${item.name}') : null,
+            key: key,
             borderRadius: BorderRadius.circular(Dt.rSm),
             hoverColor: c.text.withValues(alpha: 0.05),
-            onTap: () => onSelect(item),
+            onTap: onTap,
             child: Semantics(
               selected: active,
               button: true,
-              label: strip ? item.label : null,
               child: ConstrainedBox(
                 constraints: BoxConstraints(
-                  minHeight: strip
-                      ? 40
-                      : MediaQuery.textScalerOf(context).scale(13) + 21,
+                  minHeight: MediaQuery.textScalerOf(context).scale(13) + 21,
                 ),
-                child: Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: content,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  child: Row(
+                    children: [
+                      Icon(
+                        icon,
+                        size: 18,
+                        color: active ? c.text : c.textMuted,
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(
+                          label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.labelMedium
+                              ?.copyWith(
+                                fontWeight: active
+                                    ? FontWeight.w600
+                                    : FontWeight.w500,
+                                color: active ? c.text : c.textSecondary,
+                              ),
+                        ),
+                      ),
+                      ...trailing,
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -1418,40 +1538,30 @@ class _AppSidebar extends ConsumerWidget {
         ),
       ),
     );
-    // In the strip the name shows on hover.
-    return strip
-        ? Tooltip(
-            message: item.label,
-            preferBelow: false,
-            verticalOffset: 0,
-            margin: const EdgeInsets.only(left: 64),
-            child: tile,
-          )
-        : tile;
   }
 
-  /// One page in the icon rail: a 36px square, the icon in gold on a soft
-  /// gold tile when it's the open page; the name shows on hover.
+  /// One page in the icon rail: a 36px square on a soft tile when it's the
+  /// open page; the name shows on hover.
   Widget _railItem(
     BuildContext context,
-    AppTab item,
-    Icon icon,
+    MenuEntry e,
     Widget? dot,
     bool active,
+    VoidCallback onTap,
   ) {
     final c = context.clarity;
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Center(
         child: Tooltip(
-          message: item.label,
+          message: e.label,
           preferBelow: false,
           verticalOffset: 0,
           margin: const EdgeInsets.only(left: 56),
           child: Semantics(
             selected: active,
             button: true,
-            label: item.label,
+            label: e.label,
             child: AnimatedHighlight(
               on: active,
               color: c.selectedBg,
@@ -1461,9 +1571,9 @@ class _AppSidebar extends ConsumerWidget {
                 borderRadius: BorderRadius.circular(Dt.rSm),
                 clipBehavior: Clip.antiAlias,
                 child: InkWell(
-                  key: ValueKey('strip-${item.name}'),
+                  key: ValueKey('strip-${e.lead.name}'),
                   hoverColor: c.text.withValues(alpha: 0.06),
-                  onTap: () => onSelect(item),
+                  onTap: onTap,
                   child: SizedBox.square(
                     dimension: 36,
                     child: Stack(
@@ -1471,9 +1581,9 @@ class _AppSidebar extends ConsumerWidget {
                       alignment: Alignment.center,
                       children: [
                         Icon(
-                          item.icon,
+                          e.icon,
                           size: 19,
-                          color: active ? c.text : icon.color,
+                          color: active ? c.text : c.textMuted,
                         ),
                         if (dot != null)
                           Positioned(right: 2, top: 2, child: dot),
@@ -1489,103 +1599,77 @@ class _AppSidebar extends ConsumerWidget {
     );
   }
 
-  /// The menu in the middle, scrolling only if the window is very short.
-  Widget _menu(BuildContext context, {required bool strip}) => Expanded(
-    child: ScrollConfiguration(
-      behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
-      child: SingleChildScrollView(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            for (final item in tabs)
-              if (item != AppTab.settings)
-                _navItem(context, item, strip: strip),
-          ],
-        ),
-      ),
-    ),
-  );
-
-  /// Starred pages and reports, above the rest of the menu (nothing when
-  /// none are starred).
-  Widget _favourites(BuildContext context, WidgetRef ref) {
+  /// The menu in the middle, scrolling only if the window is very short:
+  /// Home, what's starred, then the pages under their headings. The rail has
+  /// a thin line where a heading would be.
+  Widget _menu(BuildContext context, WidgetRef ref, {required bool strip}) {
     final theme = Theme.of(context);
     final c = context.clarity;
-    final pages = ref.watch(favouriteRefsProvider(FavouriteKind.page));
-    final reports = ref.watch(favouriteRefsProvider(FavouriteKind.report));
-    final starredTabs = [
-      for (final t in tabs)
-        if (t != AppTab.settings && pages.contains(t.name)) t,
+    Widget heading(String text) => Padding(
+      padding: const EdgeInsets.fromLTRB(12, 14, 12, 6),
+      child: Text(text.toUpperCase(), style: microLabel(theme)),
+    );
+    final top = [
+      for (final e in menu)
+        if (e.page.group == MenuGroup.top)
+          _navItem(context, ref, e, strip: strip),
     ];
-    final starredReports = [
-      if (tabs.contains(AppTab.reports))
-        for (final r in reports)
-          if (reportFavouriteLabel(r) case final label?) (r, label),
-    ];
-    if (starredTabs.isEmpty && starredReports.isEmpty) {
-      return const SizedBox.shrink();
-    }
-    return Padding(
-      key: const ValueKey('menu-favourites'),
-      padding: const EdgeInsets.only(bottom: 14),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(12, 0, 12, 6),
-            child: Text('FAVOURITES', style: microLabel(theme)),
+    return Expanded(
+      child: ScrollConfiguration(
+        behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
+        child: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              ...top,
+              if (!strip) _stars(context, ref, heading('Starred')),
+              for (final g in MenuGroup.values)
+                if (g != MenuGroup.top && g != MenuGroup.foot)
+                  if ([
+                        for (final e in menu)
+                          if (e.page.group == g)
+                            _navItem(context, ref, e, strip: strip),
+                      ]
+                      case final items when items.isNotEmpty) ...[
+                    if (strip)
+                      Container(
+                        margin: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+                        height: 1,
+                        color: c.border,
+                      )
+                    else
+                      heading(g.label),
+                    ...items,
+                  ],
+            ],
           ),
-          for (final t in starredTabs) _navItem(context, t),
-          for (final (r, label) in starredReports)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 1),
-              child: Material(
-                color: Colors.transparent,
-                borderRadius: BorderRadius.circular(Dt.rSm),
-                clipBehavior: Clip.antiAlias,
-                child: InkWell(
-                  key: ValueKey('favourite-report-$r'),
-                  borderRadius: BorderRadius.circular(Dt.rSm),
-                  hoverColor: c.text.withValues(alpha: 0.05),
-                  onTap: () {
-                    ref.read(reportViewRequestProvider.notifier).set(r);
-                    onSelect(AppTab.reports);
-                  },
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(
-                      minHeight:
-                          MediaQuery.textScalerOf(context).scale(13) + 21,
-                    ),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                      child: Row(
-                        children: [
-                          Icon(
-                            Icons.insights_outlined,
-                            size: 18,
-                            color: c.textMuted,
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Text(
-                              label,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: theme.textTheme.labelMedium?.copyWith(
-                                fontWeight: FontWeight.w500,
-                                color: c.textSecondary,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-        ],
+        ),
       ),
+    );
+  }
+
+  /// Starred pages, tables and reports (nothing when none are starred).
+  Widget _stars(BuildContext context, WidgetRef ref, Widget heading) {
+    final stars = ref.watch(menuStarsProvider);
+    if (stars.isEmpty) return const SizedBox.shrink();
+    return Column(
+      key: const ValueKey('menu-favourites'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        heading,
+        for (final s in stars)
+          _line(
+            context,
+            key: ValueKey('favourite-${s.id}'),
+            icon: s.icon,
+            label: s.label,
+            active: s.view == selected,
+            onTap: () {
+              s.open(ref);
+              onOpened();
+            },
+          ),
+      ],
     );
   }
 
@@ -1615,15 +1699,7 @@ class _AppSidebar extends ConsumerWidget {
             _SearchBox(onTap: onSearch!),
             const SizedBox(height: 18),
           ],
-          _favourites(context, ref),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(12, 0, 12, 6),
-            child: Text(
-              onSearch == null ? 'VIEW ONLY' : 'WORKSPACE',
-              style: microLabel(theme),
-            ),
-          ),
-          _menu(context, strip: false),
+          _menu(context, ref, strip: false),
           const SizedBox(height: 12),
           if (backupDue) ...[
             NoticeBox(
@@ -1641,8 +1717,8 @@ class _AppSidebar extends ConsumerWidget {
             const SizedBox(height: 12),
           ],
           // Settings at the foot of the menu, above who's signed in.
-          for (final item in tabs)
-            if (item == AppTab.settings) _navItem(context, item),
+          for (final e in menu)
+            if (e.page.group == MenuGroup.foot) _navItem(context, ref, e),
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 10),
             child: Divider(height: 1, color: c.border),
@@ -1689,7 +1765,7 @@ class _AppSidebar extends ConsumerWidget {
         children: [
           const Center(child: _BrandMark(size: 36)),
           const SizedBox(height: 18),
-          _menu(context, strip: true),
+          _menu(context, ref, strip: true),
           if (backupDue)
             Center(
               child: Padding(
@@ -1714,8 +1790,9 @@ class _AppSidebar extends ConsumerWidget {
               icon: Icons.search,
               onPressed: onSearch!,
             ),
-          for (final item in tabs)
-            if (item == AppTab.settings) _navItem(context, item, strip: true),
+          for (final e in menu)
+            if (e.page.group == MenuGroup.foot)
+              _navItem(context, ref, e, strip: true),
           railButton(
             key: const ValueKey('sidebar-expand'),
             tooltip: 'Open sidebar',
@@ -2049,7 +2126,7 @@ class _PhoneHeader extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final c = context.clarity;
-    final title = tab.label;
+    final title = menuEntryOf(ref.watch(menuEntriesProvider), tab).label;
     final motion = Motion.of(context, const Duration(milliseconds: 200));
     final slim = AnimatedSwitcher(
       duration: motion,

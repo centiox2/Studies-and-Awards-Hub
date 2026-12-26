@@ -899,7 +899,7 @@ class ReportNotificationsLoader {
 String describeReportError(Object e) {
   ErrorReporter.shown('daily_reports', e);
   if (e is! CloudException) {
-    return 'Couldn’t reach the online database. Tasks and reports need an '
+    return 'Couldn’t reach the online database. Tasks need an '
         'internet connection — check it and try again.';
   }
   return switch (e.code) {
@@ -1462,7 +1462,7 @@ class TeamLayoutNotifier extends Notifier<TeamLayout> {
 /// (the N key, the 4 pm reminder) or the search (the / key).
 /// What Daily reports is asked to show: a new task (N), its search (/),
 /// the team board, Reporting, or a task to give someone (Ctrl+K).
-enum ReportFocus { quickLine, search, team, reporting, assign }
+enum ReportFocus { quickLine, search, mine, team, reporting, assign }
 
 final reportFocusProvider = NotifierProvider<ReportFocusNotifier, ReportFocus?>(
   ReportFocusNotifier.new,

@@ -137,7 +137,7 @@ class _PickStudentDialogState extends ConsumerState<_PickStudentDialog> {
                   ),
                   title: Text(f.name),
                   trailing: Text(
-                    f.tracker ? 'Student tracker' : 'Applications',
+                    f.tracker ? 'Students' : 'Applications',
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: c.textMuted,
                     ),
@@ -148,7 +148,7 @@ class _PickStudentDialogState extends ConsumerState<_PickStudentDialog> {
               Padding(
                 padding: const EdgeInsets.only(top: 8),
                 child: Text(
-                  'Not on Student tracker or Applications: press Enter to '
+                  'Not in Students or Applications: press Enter to '
                   'add it as typed.',
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: c.textMuted,

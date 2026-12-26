@@ -9,6 +9,7 @@ import 'package:intl/intl.dart';
 
 import '../../design/app_theme.dart';
 import '../../services/app_links.dart';
+import '../../services/favourites_service.dart';
 import '../../services/grid_edits.dart';
 import '../../services/grid_social.dart';
 import '../../services/grid_search.dart';
@@ -20,12 +21,14 @@ import '../../services/grid_words.dart';
 import '../../services/table_copy.dart';
 import '../../services/table_export.dart';
 import '../../state/app_state.dart';
+import '../../state/menu_pages.dart' show starredTableRef;
 import '../../widgets/clarity.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/kept_pages.dart';
 import '../../widgets/menu_row.dart';
 import '../../widgets/motion.dart';
 import '../../widgets/phone_bits.dart';
+import '../../widgets/star_button.dart' show toggleStar;
 import '../../widgets/table_columns.dart';
 import '../quick_search/shortcuts_dialog.dart';
 import 'grid_access_dialog.dart';
@@ -348,6 +351,7 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
                           ),
                         ),
                         GridNewsDot(t.id),
+                        GridTableStar(t),
                         const SizedBox(width: 8),
                         Text(
                           NumberFormat.decimalPattern('en').format(t.records),
@@ -2329,7 +2333,18 @@ class _TableViewState extends ConsumerState<_TableView> {
       if (what != null && mounted) _say('$did: $what');
     }
 
+    final star = starredTableRef(_id);
+    final starred = ref
+        .watch(favouriteRefsProvider(FavouriteKind.page))
+        .contains(star);
     List<PhoneMenuItem> menu() => [
+      if (ref.read(favouritesAvailableProvider))
+        (
+          key: const ValueKey('grid-star'),
+          icon: starred ? Icons.star : Icons.star_border,
+          label: starred ? 'Unstar this table' : 'Star this table',
+          onTap: () => toggleStar(context, ref, FavouriteKind.page, star),
+        ),
       if (widget.phone && widget.onBack != null)
         (
           key: const ValueKey('grid-search-all'),

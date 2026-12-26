@@ -24,13 +24,14 @@ import '../quick_search/quick_search_dialog.dart' show showQuickSearch;
 import 'home_actions.dart';
 import 'home_data.dart';
 import 'home_day_card.dart';
+import 'home_moved_note.dart';
 import 'home_needs_card.dart';
 import 'home_pages_card.dart';
 import 'home_side_cards.dart';
 
 /// Home, the page the app opens on: hello and the day in a line, search,
-/// what to start, then what needs the person, their day, every page they
-/// have and where they left off. Each part can be moved or hidden
+/// what to start, then what needs the person, their day and where they left
+/// off (on a phone, every page they have too). Each part can be moved or hidden
 /// (Customise). Shown at once from what's on the device; anything asked
 /// online fills in after.
 class HomeScreen extends ConsumerStatefulWidget {
@@ -82,7 +83,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           tabs.contains(AppTab.dailyReports) ||
           ref.watch(leaveAvailableProvider))
         const BoardCard('day', HomeDayCard(), column: 1, label: 'My day'),
-      const BoardCard('pages', HomePagesCard(), label: 'All your pages'),
+      // Beside the menu itself they'd only be said twice.
+      if (!AppLayout.sidebar(context))
+        const BoardCard('pages', HomePagesCard(), label: 'All your pages'),
       if (ref.watch(homeRecentProvider.select((r) => r.isNotEmpty)))
         const BoardCard(
           'recent',
@@ -136,6 +139,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 const SizedBox(height: Dt.s8),
               ],
               const _DayLine(),
+              const MenuMovedNote(),
               const SizedBox(height: Dt.s20),
               const _SearchBox(),
               if (actions.isNotEmpty) ...[

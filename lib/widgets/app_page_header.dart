@@ -87,7 +87,7 @@ class _AppPageHeaderState extends ConsumerState<AppPageHeader> {
           StarButton(
             kind: FavouriteKind.page,
             id: widget.tab.name,
-            what: '${widget.tab.label} (it shows under Favourites in the menu)',
+            what: '${widget.tab.label} (it shows under Starred in the menu)',
           ),
         if (sync) const SyncStatusBadge(),
         ...widget.actions,
@@ -97,7 +97,7 @@ class _AppPageHeaderState extends ConsumerState<AppPageHeader> {
 }
 
 /// "📅 9 – 13 Nov 2026 ▾": the week shown on the Overview and in the
-/// Weekly tracker; opens the recent weeks, all weeks and "New week".
+/// Tracker; opens the recent weeks, all weeks and "New week".
 class WeekRangeButton extends ConsumerWidget {
   const WeekRangeButton({super.key, this.canStart = true, this.prefix = ''});
 
@@ -141,7 +141,7 @@ class WeekRangeButton extends ConsumerWidget {
           MenuItemButton(
             onPressed: () =>
                 ref.read(appActionsProvider).selectTab(AppTab.history),
-            child: const Text('All weeks…'),
+            child: const Text('Past weeks…'),
           ),
         if (canStart)
           MenuItemButton(

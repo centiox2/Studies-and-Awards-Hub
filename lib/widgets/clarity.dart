@@ -1240,9 +1240,9 @@ class UnderlineTabs<T> extends StatelessWidget {
     ];
     final row = wrapTabs
         ? Wrap(children: buttons)
-        : SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(children: buttons),
+        : _TabRow(
+            selected: tabs.indexWhere((t) => t.$1 == selected),
+            children: buttons,
           );
     return DecoratedBox(
       decoration: BoxDecoration(
@@ -1276,6 +1276,66 @@ class UnderlineTabs<T> extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Tabs that scroll sideways when they don't all fit, the open one in sight.
+class _TabRow extends StatefulWidget {
+  const _TabRow({required this.selected, required this.children});
+
+  final int selected;
+  final List<Widget> children;
+
+  @override
+  State<_TabRow> createState() => _TabRowState();
+}
+
+class _TabRowState extends State<_TabRow> {
+  /// Each tab's place, kept as the open one changes (its focus and ripple
+  /// stay with it).
+  final _keys = <int, GlobalKey>{};
+
+  @override
+  void initState() {
+    super.initState();
+    _reveal(Duration.zero);
+  }
+
+  @override
+  void didUpdateWidget(_TabRow old) {
+    super.didUpdateWidget(old);
+    if (old.selected != widget.selected ||
+        old.children.length != widget.children.length) {
+      _reveal(const Duration(milliseconds: 200));
+    }
+  }
+
+  void _reveal(Duration duration) =>
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final tab = _keys[widget.selected]?.currentContext;
+        if (!mounted || tab == null) return;
+        // This row only: never the page it's on.
+        final row = Scrollable.maybeOf(tab)?.position;
+        final box = tab.findRenderObject();
+        if (row == null || box == null || !box.attached) return;
+        if (!row.hasContentDimensions || row.maxScrollExtent <= 0) return;
+        row.ensureVisible(
+          box,
+          alignment: .5,
+          duration: Motion.of(context, duration),
+          curve: Curves.easeOut,
+        );
+      });
+
+  @override
+  Widget build(BuildContext context) => SingleChildScrollView(
+    scrollDirection: Axis.horizontal,
+    child: Row(
+      children: [
+        for (final (i, tab) in widget.children.indexed)
+          KeyedSubtree(key: _keys.putIfAbsent(i, GlobalKey.new), child: tab),
+      ],
+    ),
+  );
 }
 
 enum _TabsSlot { tabs, tools }

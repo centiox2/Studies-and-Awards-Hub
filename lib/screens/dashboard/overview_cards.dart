@@ -126,7 +126,7 @@ class TopStaffPanel extends ConsumerWidget {
       compactHeader: true,
       trailingWidget: OverviewViewAll(
         key: const ValueKey('overview-open-staff-week'),
-        tooltip: canTrack ? 'Open Weekly tracker' : 'Open Reports',
+        tooltip: canTrack ? 'Open the tracker' : 'Open Reports',
         onPressed: () => ref
             .read(appActionsProvider)
             .selectTab(canTrack ? AppTab.week : AppTab.reports),

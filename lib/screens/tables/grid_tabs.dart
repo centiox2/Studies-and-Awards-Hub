@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 
 import '../../design/app_theme.dart';
+import '../../services/favourites_service.dart' show FavouriteKind;
 import '../../services/grid_tables.dart';
+import '../../state/menu_pages.dart' show starredTableRef;
+import '../../widgets/star_button.dart';
 import 'grid_editing.dart' show gridTouch, showGridNear;
 import 'grid_talk.dart' show GridNewsDot;
 import 'grid_find.dart';
@@ -362,6 +365,7 @@ class _AllTablesState extends State<_AllTables> {
                                   ),
                                 ),
                                 GridNewsDot(t.id),
+                                GridTableStar(t),
                               ],
                             ),
                           ),
@@ -395,4 +399,18 @@ class _AllTablesState extends State<_AllTables> {
       ),
     );
   }
+}
+
+/// Keeps [table] in the menu, under Starred.
+class GridTableStar extends StatelessWidget {
+  const GridTableStar(this.table, {super.key});
+
+  final GridTable table;
+
+  @override
+  Widget build(BuildContext context) => StarButton(
+    kind: FavouriteKind.page,
+    id: starredTableRef(table.id),
+    what: '${table.name} (it shows under Starred in the menu)',
+  );
 }

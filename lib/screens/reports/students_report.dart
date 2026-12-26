@@ -36,10 +36,10 @@ class _StudentsReport extends ConsumerWidget {
     final data = ref.watch(studentsCacheProvider);
     if (data == null) {
       return _Panel(
-        title: 'Student tracker',
+        title: 'Students',
         icon: Icons.school_outlined,
         child: loading.hasError
-            ? const _Note('Couldn’t load Student tracker. Check the internet.')
+            ? const _Note('Couldn’t load the students. Check the internet.')
             : const Padding(
                 padding: EdgeInsets.all(20),
                 child: LinearProgressIndicator(minHeight: 2),
@@ -138,7 +138,7 @@ class _StudentsReport extends ConsumerWidget {
       icon: Icons.groups_outlined,
       trailing: '${work.where((x) => x.contact.isNotEmpty).length} people',
       child: work.isEmpty
-          ? const _Note('No students in Student tracker.')
+          ? const _Note('No students yet.')
           // The panel's width; a phone scrolls sideways to see every stage.
           : LayoutBuilder(
               builder: (context, box) => SingleChildScrollView(
@@ -227,7 +227,7 @@ class _StudentsReport extends ConsumerWidget {
             onPressed: () =>
                 ref.read(appActionsProvider).selectTab(AppTab.students),
             icon: const Icon(Icons.open_in_new, size: 16),
-            label: const Text('Open Student tracker'),
+            label: const Text('Open Students'),
           ),
         ),
       ],

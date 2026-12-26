@@ -1,3 +1,4 @@
+import '../../widgets/section_tabs.dart';
 import '../../widgets/phone_bits.dart';
 import '../../widgets/mentions.dart';
 import '../../widgets/motion.dart';
@@ -15,6 +16,7 @@ import '../../services/daily_report_export.dart';
 import '../../services/daily_reports_service.dart';
 import '../../services/edit_queue.dart';
 import '../../services/export_actions.dart';
+import '../../state/menu_pages.dart';
 import '../../state/app_state.dart';
 import '../../state/app_visibility.dart';
 import '../../widgets/clarity.dart';
@@ -55,14 +57,12 @@ class DailyReportsScreen extends ConsumerStatefulWidget {
   ConsumerState<DailyReportsScreen> createState() => _DailyReportsScreenState();
 }
 
-enum _Tab { mine, team, reporting }
-
 /// From this content width the side panel sits beside your board (two
 /// thirds and one third, as on the Overview); narrower, there's no panel.
 const double _panelFrom = 1200;
 
 class _DailyReportsScreenState extends ConsumerState<DailyReportsScreen> {
-  _Tab? _tab;
+  SectionTab? _tab;
 
   /// The page's scroll: back to the top on another tab.
   final _scroll = ScrollController();
@@ -143,7 +143,7 @@ class _DailyReportsScreenState extends ConsumerState<DailyReportsScreen> {
   /// /: search.
   void _onFocusRequest(ReportFocus? f) {
     if (f == ReportFocus.quickLine) {
-      _tab = _Tab.mine;
+      _tab = SectionTab.mine;
       _query = '';
       _search.clear();
       _searchOpen = false;
@@ -159,10 +159,15 @@ class _DailyReportsScreenState extends ConsumerState<DailyReportsScreen> {
         _searchFocus.requestFocus();
         ref.read(reportFocusProvider.notifier).done();
       });
+    } else if (f == ReportFocus.mine) {
+      _tab = SectionTab.mine;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) ref.read(reportFocusProvider.notifier).done();
+      });
     } else if (f == ReportFocus.team || f == ReportFocus.reporting) {
       final meta = ref.read(reportStartProvider)?.meta;
       if (meta != null && meta.seesOthers) {
-        _tab = f == ReportFocus.team ? _Tab.team : _Tab.reporting;
+        _tab = f == ReportFocus.team ? SectionTab.team : SectionTab.insights;
       }
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) ref.read(reportFocusProvider.notifier).done();
@@ -182,8 +187,10 @@ class _DailyReportsScreenState extends ConsumerState<DailyReportsScreen> {
   void _showTasks() =>
       ref.read(teamLayoutProvider.notifier).set(TeamLayout.tasks);
 
-  static _Tab _firstTab(ReportsMeta meta) =>
-      meta.seesOthers && meta.myDepartmentId == null ? _Tab.team : _Tab.mine;
+  static SectionTab _firstTab(ReportsMeta meta) =>
+      meta.seesOthers && meta.myDepartmentId == null
+      ? SectionTab.team
+      : SectionTab.mine;
 
   void _onSearch(String text) {
     _searchDebounce?.cancel();
@@ -224,15 +231,18 @@ class _DailyReportsScreenState extends ConsumerState<DailyReportsScreen> {
     if (start == null) {
       final error = ref.read(reportStartProvider.notifier).error;
       if (error != null) {
-        return EmptyState(
-          icon: Icons.cloud_off_outlined,
-          title: 'Tasks and reports aren’t available right now',
-          message: describeReportError(error),
-          actionLabel: 'Try again',
-          onAction: () => ref.read(reportStartProvider.notifier).refresh(),
+        return WithSectionTabs(
+          tab: SectionTab.mine,
+          child: EmptyState(
+            icon: Icons.cloud_off_outlined,
+            title: 'Tasks aren’t available right now',
+            message: describeReportError(error),
+            actionLabel: 'Try again',
+            onAction: () => ref.read(reportStartProvider.notifier).refresh(),
+          ),
         );
       }
-      return const _Skeleton();
+      return const WithSectionTabs(tab: SectionTab.mine, child: _Skeleton());
     }
     final meta = start.meta;
 
@@ -240,15 +250,12 @@ class _DailyReportsScreenState extends ConsumerState<DailyReportsScreen> {
       builder: (context, viewport) {
         final phone = viewport.maxWidth < 600;
         final waiting = badge?.toReview ?? 0;
-        // Team, with how much is waiting for this person.
-        final tabs = <(_Tab, String)>[
-          (_Tab.mine, 'My week'),
-          if (meta.reviews || meta.seesOthers) (_Tab.team, 'Team'),
-          // How reporting went, the figures and the exports.
-          if (meta.seesOthers) (_Tab.reporting, 'Insights'),
-        ];
         var tab = _tab ?? _firstTab(meta);
-        if (!tabs.any((t) => t.$1 == tab)) tab = _Tab.mine;
+        // (Shown by SectionTabs, by the same rules.)
+        if (tab == SectionTab.team && !meta.reviews && !meta.seesOthers ||
+            tab == SectionTab.insights && !meta.seesOthers) {
+          tab = SectionTab.mine;
+        }
         final pad = clarityHPad(context);
         final frame = (viewport.maxWidth - pad * 2).clamp(
           0.0,
@@ -260,7 +267,7 @@ class _DailyReportsScreenState extends ConsumerState<DailyReportsScreen> {
         final withPanel =
             !phone &&
             frame >= _panelFrom &&
-            tab == _Tab.mine &&
+            tab == SectionTab.mine &&
             ref.watch(myWeekLayoutProvider) == MyWeekLayout.board;
         final showSearch = _searchOpen || _query.isNotEmpty;
         final searchField = TextField(
@@ -286,10 +293,9 @@ class _DailyReportsScreenState extends ConsumerState<DailyReportsScreen> {
         );
         final theme = Theme.of(context);
         final layout = ref.watch(myWeekLayoutProvider);
-        final openCount = start.tasks.length;
         void newTask() {
           setState(() {
-            _tab = _Tab.mine;
+            _tab = SectionTab.mine;
             _query = '';
             _search.clear();
             _searchOpen = false;
@@ -305,7 +311,7 @@ class _DailyReportsScreenState extends ConsumerState<DailyReportsScreen> {
             meta: meta,
             assign: true,
             // On Team: for the person being looked at, if one is picked.
-            assignTo: tab == _Tab.team
+            assignTo: tab == SectionTab.team
                 ? ref.read(_teamFiltersProvider).userId
                 : null,
           );
@@ -318,7 +324,7 @@ class _DailyReportsScreenState extends ConsumerState<DailyReportsScreen> {
 
         // Assign a task, for everyone: beside New task on My week, and the
         // main button on Team (where work is given out).
-        final assignButton = tab == _Tab.team
+        final assignButton = tab == SectionTab.team
             ? FilledButton.icon(
                 key: const ValueKey('assign-task-top'),
                 style: amberButton(theme),
@@ -333,11 +339,12 @@ class _DailyReportsScreenState extends ConsumerState<DailyReportsScreen> {
                 label: const Text('Assign a task'),
               );
 
-        // Tablets: the tools get a line of their own under the tabs (the
-        // view switch on the left, the actions on the right).
-        final toolsBelow = !phone && frame < 900;
+        // Without the room for both, the tools get a line of their own under
+        // the tabs (the view switch on the left, the actions on the right).
+        final toolsBelow =
+            !phone && frame < MediaQuery.textScalerOf(context).scale(1120);
         final views = [
-          if (tab == _Tab.mine && !phone && _query.isEmpty)
+          if (tab == SectionTab.mine && !phone && _query.isEmpty)
             SoftSegments<MyWeekLayout>(
               key: const ValueKey('layout-switch'),
               options: const [
@@ -350,11 +357,12 @@ class _DailyReportsScreenState extends ConsumerState<DailyReportsScreen> {
             ),
           // Team's People/Tasks sits where My week's Week/Board does, so
           // switching tabs keeps the header the same shape.
-          if (tab == _Tab.team && !phone && _query.isEmpty) const _TeamSwitch(),
+          if (tab == SectionTab.team && !phone && _query.isEmpty)
+            const _TeamSwitch(),
         ];
         final actions = [
           // Every open visa task and its documents.
-          if (tab == _Tab.team) VisaBoardButton(meta: meta),
+          if (tab == SectionTab.team) VisaBoardButton(meta: meta),
           if (!showSearch)
             IconButton(
               key: const ValueKey('search-open'),
@@ -370,7 +378,7 @@ class _DailyReportsScreenState extends ConsumerState<DailyReportsScreen> {
               icon: const Icon(Icons.refresh, size: 20),
             ),
           if (!phone && meta.canAssign) assignButton,
-          if (!phone && tab != _Tab.team)
+          if (!phone && tab != SectionTab.team)
             Tooltip(
               message: 'New task (N)',
               child: FilledButton(
@@ -416,13 +424,13 @@ class _DailyReportsScreenState extends ConsumerState<DailyReportsScreen> {
         );
         final fab = !phone || _query.isNotEmpty
             ? null
-            : tab == _Tab.mine
+            : tab == SectionTab.mine
             ? PhoneFab(
                 key: const ValueKey('add-activity'),
                 tooltip: 'New task',
                 onPressed: newTask,
               )
-            : tab == _Tab.team && meta.canAssign
+            : tab == SectionTab.team && meta.canAssign
             ? PhoneFab(
                 key: const ValueKey('assign-task-top'),
                 tooltip: 'Assign a task',
@@ -430,7 +438,8 @@ class _DailyReportsScreenState extends ConsumerState<DailyReportsScreen> {
                 onPressed: assignTask,
               )
             : null;
-        return WithPhoneFab(
+        // The tabs, the tools and the search stay; the work scrolls.
+        final scroller = WithPhoneFab(
           fab: fab,
           page: RefreshIndicator(
             onRefresh: () => ref.read(reportStartProvider.notifier).refresh(),
@@ -438,35 +447,12 @@ class _DailyReportsScreenState extends ConsumerState<DailyReportsScreen> {
               controller: _scroll,
               physics: const AlwaysScrollableScrollPhysics(),
               // Phones: room under the last task for the round button.
-              padding: EdgeInsets.fromLTRB(pad, 4, pad, fab == null ? 48 : 96),
+              padding: EdgeInsets.fromLTRB(pad, 20, pad, fab == null ? 48 : 96),
               // Full width under the page title, as on the app's other pages.
               child: _Frame(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    UnderlineTabs<_Tab>(
-                      key: const ValueKey('reports-tab'),
-                      wrapTabs: phone,
-                      tabs: tabs,
-                      selected: tab,
-                      badges: {
-                        if (openCount > 0) _Tab.mine: ('$openCount', false),
-                        if (waiting > 0 && tabs.any((t) => t.$1 == _Tab.team))
-                          _Tab.team: ('$waiting to review', true),
-                      },
-                      trailing: toolsBelow ? null : tools,
-                      segmentedWithTrailing: true,
-                      onChanged: (v) {
-                        setState(() => _tab = v);
-                        if (_scroll.hasClients) _scroll.jumpTo(0);
-                      },
-                    ),
-                    if (toolsBelow) ...[const SizedBox(height: 14), toolbar],
-                    if (showSearch) ...[
-                      const SizedBox(height: 12),
-                      searchField,
-                    ],
-                    const SizedBox(height: 20),
                     _WithPanel(
                       panel: !withPanel
                           ? null
@@ -476,7 +462,7 @@ class _DailyReportsScreenState extends ConsumerState<DailyReportsScreen> {
                               onOpen: (t) => _openTask(context, ref, meta, t),
                               onReview: () => setState(() {
                                 _showTasks();
-                                _tab = _Tab.team;
+                                _tab = SectionTab.team;
                                 if (_query.isNotEmpty || _searchOpen) {
                                   _searchDebounce?.cancel();
                                   _search.clear();
@@ -488,17 +474,17 @@ class _DailyReportsScreenState extends ConsumerState<DailyReportsScreen> {
                       child: _query.isNotEmpty
                           ? _SearchResults(meta: meta, query: _query)
                           : switch (tab) {
-                              _Tab.mine => _MyBoard(
+                              SectionTab.mine => _MyBoard(
                                 start: start,
                                 phone: phone,
                                 newTask: _newTask,
                               ),
-                              _Tab.team => _TeamPage(
+                              SectionTab.team => _TeamPage(
                                 meta: meta,
                                 phone: phone,
                                 toReview: waiting,
                               ),
-                              _Tab.reporting => Column(
+                              _ => Column(
                                 crossAxisAlignment: CrossAxisAlignment.stretch,
                                 children: [
                                   ReportInsights(meta: meta),
@@ -517,7 +503,7 @@ class _DailyReportsScreenState extends ConsumerState<DailyReportsScreen> {
                                     reporting: true,
                                     onShowBoard: () {
                                       _showTasks();
-                                      setState(() => _tab = _Tab.team);
+                                      setState(() => _tab = SectionTab.team);
                                     },
                                   ),
                                 ],
@@ -529,6 +515,26 @@ class _DailyReportsScreenState extends ConsumerState<DailyReportsScreen> {
               ),
             ),
           ),
+        );
+        Widget line(double gap, Widget child) => Padding(
+          padding: EdgeInsets.fromLTRB(pad, gap, pad, 0),
+          child: _Frame(child: child),
+        );
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SectionTabs(
+              tab: tab,
+              trailing: toolsBelow ? null : tools,
+              onPart: (v) {
+                setState(() => _tab = v);
+                if (_scroll.hasClients) _scroll.jumpTo(0);
+              },
+            ),
+            if (toolsBelow) line(14, toolbar),
+            if (showSearch) line(12, searchField),
+            Expanded(child: scroller),
+          ],
         );
       },
     );

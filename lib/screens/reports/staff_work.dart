@@ -181,7 +181,7 @@ class StaffWorkPanel extends ConsumerWidget {
             'Students',
             key: const ValueKey('staff-work-students'),
             theirs.isEmpty
-                ? Text('No students in Student tracker.', style: muted)
+                ? Text('No students yet.', style: muted)
                 : Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [

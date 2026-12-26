@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../services/app_info.dart';
 import '../../state/app_state.dart';
+import '../../state/menu_pages.dart';
 import '../../state/mobile_navigation.dart';
 import '../../design/app_theme.dart';
 import '../../widgets/panels.dart';
@@ -15,7 +16,7 @@ class NavigationSection extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final pinned = ref.watch(mobileBarTabsProvider);
+    final pinned = ref.watch(mobileBarProvider);
     return AppPanel(
       title: 'Mobile and tablet navigation',
       subtitle:
@@ -27,7 +28,7 @@ class NavigationSection extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              pinned.map((tab) => tab.label).join(' · '),
+              pinned.map((e) => e.label).join(' · '),
               style: Theme.of(context).textTheme.bodyMedium,
             ),
             const SizedBox(height: 12),
@@ -55,7 +56,7 @@ Future<void> maybeAskBottomBar(BuildContext context, WidgetRef ref) async {
   if (!AppInfo.showWhatsNew) return;
   if (AppLayout.sidebar(context)) return;
   if (ref.read(sessionProvider) == null) return;
-  if (ref.read(availableAppTabsProvider).length <= 4) return;
+  if (ref.read(menuEntriesProvider).length <= 4) return;
   if (ref.read(mobileNavigationAskedProvider)) return;
   markMobileNavigationAsked(ref);
   await showAppDialog<void>(
@@ -75,27 +76,27 @@ class NavigationEditor extends ConsumerStatefulWidget {
 }
 
 class _NavigationEditorState extends ConsumerState<NavigationEditor> {
-  late List<AppTab> _pinned = widget.firstTime
-      ? suggestedMobileBarTabs(
-          ref.read(availableAppTabsProvider),
+  late List<MenuEntry> _pinned = widget.firstTime
+      ? suggestedMobileBar(
+          ref.read(menuEntriesProvider),
           ref.read(sessionProvider),
         )
-      : [...ref.read(mobileBarTabsProvider)];
+      : [...ref.read(mobileBarProvider)];
   bool _defaults = false;
 
-  static const _max = 4;
+  static const _max = MobileNavigationNotifier.maxPinned;
 
   void _move(int from, int to) => setState(() {
     _pinned.insert(to, _pinned.removeAt(from));
     _defaults = false;
   });
 
-  void _remove(AppTab tab) => setState(() {
+  void _remove(MenuEntry tab) => setState(() {
     _pinned.remove(tab);
     _defaults = false;
   });
 
-  void _add(AppTab tab) => setState(() {
+  void _add(MenuEntry tab) => setState(() {
     _pinned.add(tab);
     _defaults = false;
   });
@@ -104,9 +105,12 @@ class _NavigationEditorState extends ConsumerState<NavigationEditor> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final c = Clarity.of(theme);
-    final allowed = ref.watch(availableAppTabsProvider);
-    _pinned.removeWhere((t) => !allowed.contains(t));
-    final remaining = allowed.where((t) => !_pinned.contains(t)).toList();
+    final menu = ref.watch(menuEntriesProvider);
+    // As they are now: a page taken away goes, one with another part stays.
+    _pinned = [for (final p in _pinned) ...menu.where((e) => e.page == p.page)];
+    final remaining = menu
+        .where((e) => !_pinned.any((p) => p.page == e.page))
+        .toList();
     final full = _pinned.length >= _max;
     final phone = MediaQuery.sizeOf(context).width < 600;
     final section = theme.textTheme.labelMedium?.copyWith(
@@ -176,7 +180,10 @@ class _NavigationEditorState extends ConsumerState<NavigationEditor> {
                   key: const ValueKey('nav-reset'),
                   onPressed: () => setState(() {
                     // Read defaults without changing the saved choice until Save.
-                    _pinned = defaultMobileBarTabs(allowed);
+                    _pinned = suggestedMobileBar(
+                      menu,
+                      ref.read(sessionProvider),
+                    );
                     _defaults = true;
                   }),
                   style: TextButton.styleFrom(
@@ -192,7 +199,7 @@ class _NavigationEditorState extends ConsumerState<NavigationEditor> {
               children: [
                 for (final (index, tab) in _pinned.indexed)
                   _PinnedRow(
-                    key: ValueKey('pinned-${tab.name}'),
+                    key: ValueKey('pinned-${tab.lead.name}'),
                     tab: tab,
                     index: index,
                     count: _pinned.length,
@@ -224,7 +231,7 @@ class _NavigationEditorState extends ConsumerState<NavigationEditor> {
                       label: tab.label,
                       faded: full,
                       trailing: TextButton.icon(
-                        key: ValueKey('nav-add-${tab.name}'),
+                        key: ValueKey('nav-add-${tab.lead.name}'),
                         onPressed: full ? null : () => _add(tab),
                         style: TextButton.styleFrom(
                           visualDensity: VisualDensity.compact,
@@ -252,7 +259,9 @@ class _NavigationEditorState extends ConsumerState<NavigationEditor> {
               ? null
               : () {
                   final settings = ref.read(mobileNavigationProvider.notifier);
-                  _defaults ? settings.reset() : settings.save(_pinned);
+                  _defaults
+                      ? settings.reset()
+                      : settings.save([for (final e in _pinned) e.page]);
                   Navigator.pop(context);
                 },
           child: const Text('Save'),
@@ -266,7 +275,7 @@ class _NavigationEditorState extends ConsumerState<NavigationEditor> {
 class _BarPreview extends StatelessWidget {
   const _BarPreview({required this.tabs});
 
-  final List<AppTab> tabs;
+  final List<MenuEntry> tabs;
 
   @override
   Widget build(BuildContext context) {
@@ -415,7 +424,7 @@ class _PinnedRow extends StatelessWidget {
     required this.onRemove,
   });
 
-  final AppTab tab;
+  final MenuEntry tab;
   final int index;
   final int count;
   final VoidCallback? onUp;
@@ -445,21 +454,21 @@ class _PinnedRow extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           IconButton(
-            key: ValueKey('nav-up-${tab.name}'),
+            key: ValueKey('nav-up-${tab.lead.name}'),
             tooltip: 'Move ${tab.label} earlier',
             style: small,
             onPressed: onUp,
             icon: const Icon(Icons.arrow_upward, size: 16),
           ),
           IconButton(
-            key: ValueKey('nav-down-${tab.name}'),
+            key: ValueKey('nav-down-${tab.lead.name}'),
             tooltip: 'Move ${tab.label} later',
             style: small,
             onPressed: onDown,
             icon: const Icon(Icons.arrow_downward, size: 16),
           ),
           IconButton(
-            key: ValueKey('nav-remove-${tab.name}'),
+            key: ValueKey('nav-remove-${tab.lead.name}'),
             tooltip: onRemove == null
                 ? 'The bar needs at least one page'
                 : 'Remove ${tab.label} from the bar',

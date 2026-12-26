@@ -250,7 +250,7 @@ class _DriveSectionState extends ConsumerState<DriveSection> {
           s.rootId == null
               ? 'Pick the folder that holds the destination folders. Only '
                     'it and what’s inside can be seen in the app.'
-              : 'Everyone who opens Student tracker sees each client’s '
+              : 'Everyone who opens Students sees each client’s '
                     'folder on their page, and can search and upload. Only '
                     'this folder and what’s inside can be seen.',
           style: muted,

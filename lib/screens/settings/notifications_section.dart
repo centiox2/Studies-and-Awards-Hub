@@ -128,7 +128,7 @@ class _NotificationsSectionState extends ConsumerState<NotificationsSection> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
-          'Tasks and reports, kept for your account on every device. Under the '
+          'Tasks, kept for your account on every device. Under the '
           'bell: listed when you open it. Pop-up: also shown on your phone '
           'or computer straight away.',
           style: muted,
@@ -399,11 +399,11 @@ class _NotificationsSectionState extends ConsumerState<NotificationsSection> {
                   ),
                   subtitle: Text(
                     PhoneAlerts.enabled
-                        ? 'The Tasks and reports pop-ups chosen above, to-dos '
+                        ? 'The Tasks pop-ups chosen above, to-dos '
                               'whose time has come and your overdue offer '
                               'letters, also with the app closed while you '
                               'stay signed in. On this phone.'
-                        : 'The Tasks and reports pop-ups chosen above, to-dos '
+                        : 'The Tasks pop-ups chosen above, to-dos '
                               'whose time has come and your overdue offer '
                               'letters, even while S&A Hub is minimised or in '
                               'the tray. On this computer.',

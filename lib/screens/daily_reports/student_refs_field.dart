@@ -168,7 +168,7 @@ class _StudentRefsFieldState extends ConsumerState<StudentRefsField> {
             children: [
               for (final s in chips)
                 Tooltip(
-                  message: s.tracker ? 'In Student tracker' : 'In Applications',
+                  message: s.tracker ? 'In Students' : 'In Applications',
                   child: InputChip(
                     key: ValueKey('${widget.keyPrefix}-chip-${s.name}'),
                     avatar: Icon(
@@ -289,7 +289,7 @@ class _StudentRefsFieldState extends ConsumerState<StudentRefsField> {
                               ),
                               const SizedBox(width: 8),
                               Text(
-                                o.tracker ? 'Student tracker' : 'Applications',
+                                o.tracker ? 'Students' : 'Applications',
                                 style: theme.textTheme.bodySmall?.copyWith(
                                   color: c.textMuted,
                                 ),

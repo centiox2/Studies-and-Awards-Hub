@@ -130,10 +130,10 @@ class _AirtableSectionState extends ConsumerState<AirtableSection> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              'Applications and Student tracker both read from Airtable: '
+              'Applications and Students both read from Airtable: '
               'what changed every 5 minutes, 8 am to 7 pm, Monday to '
               'Saturday. Applications is read in full every night at 2 am, '
-              'Student tracker early every Monday. '
+              'Students early every Monday. '
               'They share the workspace’s ${_n(s?.limit ?? 100000)} API calls '
               'a month; above ${_n(s?.slowAt ?? 70000)} Applications reads '
               'once an hour, and above ${_n(s?.stopAt ?? 85000)} it waits for '
@@ -195,7 +195,7 @@ class _AirtableSectionState extends ConsumerState<AirtableSection> {
               ),
               if (s.students case final st?)
                 health(
-                  'Student tracker',
+                  'Students',
                   'students',
                   failing: st.failing,
                   ok: st.lastOkAt,

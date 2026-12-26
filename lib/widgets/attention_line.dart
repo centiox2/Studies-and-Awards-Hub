@@ -35,20 +35,6 @@ class Attention {
   final void Function(WidgetRef ref)? onDismiss;
 }
 
-/// Where a line's "Open settings" goes: the Settings category with [id].
-final settingsCategoryRequestProvider =
-    NotifierProvider<SettingsCategoryRequest, String?>(
-      SettingsCategoryRequest.new,
-    );
-
-class SettingsCategoryRequest extends Notifier<String?> {
-  @override
-  String? build() => null;
-
-  void open(String id) => state = id;
-  void done() => state = null;
-}
-
 void _openSettings(WidgetRef ref, String category) {
   ref.read(settingsCategoryRequestProvider.notifier).open(category);
   ref.read(navTabProvider.notifier).set(AppTab.settings);

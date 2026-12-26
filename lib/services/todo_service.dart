@@ -463,7 +463,7 @@ class TodoListNotifier extends Notifier<List<TodoItem>> {
             task.status == ReportStatus.done;
         if (done && !finished) {
           await service.submit(task);
-          notice.say('“${t.title}” was sent for review in Tasks and reports.');
+          notice.say('“${t.title}” was sent for review in Tasks.');
         } else if (!done && waiting) {
           await service.withdraw(id);
           notice.say('“${t.title}” was taken back. It’s in Doing again.');

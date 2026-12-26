@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../home/home_moved_note.dart' show menuMovedProvider;
 import '../../design/app_theme.dart';
 import '../../services/account_services.dart';
 import '../../services/app_info.dart';
@@ -35,7 +36,9 @@ String _when(DateTime? t) {
 Future<void> maybeShowWhatsNew(BuildContext context, WidgetRef ref) async {
   if (!AppInfo.showWhatsNew) return;
   final prefs = ref.read(uiPrefProvider);
-  if (prefs.get('seen_version') == AppInfo.version) return;
+  final before = prefs.get('seen_version');
+  if (before == AppInfo.version) return;
+  ref.read(menuMovedProvider.notifier).updatedFrom(before);
   prefs.set('seen_version', AppInfo.version);
   if (!context.mounted) return;
   // 3.0: a short tour first; the full list if asked for.

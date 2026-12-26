@@ -436,7 +436,7 @@ class _StudentLinkSectionState extends ConsumerState<StudentLinkSection> {
     final Widget body;
     if (data == null) {
       body = _failed
-          ? Text('Couldn’t load Student tracker.', style: muted)
+          ? Text('Couldn’t load the students.', style: muted)
           : const LinearProgressIndicator(minHeight: 2);
     } else {
       final links = ref.watch(studentLinksProvider);
@@ -474,7 +474,7 @@ class _StudentLinkSectionState extends ConsumerState<StudentLinkSection> {
                 Text(
                   byHand
                       ? 'Not linked to a student.'
-                      : 'No student with this name in Student tracker.',
+                      : 'No student with this name in Students.',
                   style: muted,
                 ),
                 actions,
@@ -531,7 +531,7 @@ class _StudentLinkSectionState extends ConsumerState<StudentLinkSection> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('In Student tracker', style: theme.textTheme.titleSmall),
+          Text('In Students', style: theme.textTheme.titleSmall),
           const SizedBox(height: 4),
           body,
         ],

@@ -36,7 +36,7 @@ const newcomerTour = <TourPage>[
     icon: Icons.school_outlined,
     title: 'Applications and students',
     text:
-        'Applications and Student tracker follow each client. Save the '
+        'Applications and Students follow each client. Save the '
         'filters you use, and jump from an application to the student.',
   ),
   (

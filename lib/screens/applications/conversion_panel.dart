@@ -291,10 +291,7 @@ class _ConversionPanelState extends ConsumerState<ConversionPanel> {
                       style: muted,
                     ),
                   if (all.visas == null)
-                    Text(
-                      'Visas show for those who see Student tracker',
-                      style: muted,
-                    ),
+                    Text('Visas show for those who see Students', style: muted),
                 ],
               ),
               if (people.length > 1) ...[

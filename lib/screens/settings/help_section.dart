@@ -2,34 +2,35 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../state/app_state.dart';
-import '../../state/mobile_navigation.dart';
+import '../../state/menu_pages.dart';
 import '../../design/app_theme.dart';
 import '../../widgets/panels.dart';
 
-/// Short how-tos for each page, a few lines each.
+/// Short how-tos for each part of a page, a few lines each.
 const pageHowTos = <AppTab, List<String>>{
   AppTab.start: [
-    'The app opens here: what needs you, your day, and every page you have. Tick, approve or open things straight from the list.',
+    'The app opens here: what needs you, your day and where you left off. Tick, approve or open things straight from the list.',
     'Customise shows, hides and moves its parts, on this device.',
   ],
   AppTab.home: [
-    'The week at a glance: clients seen, who is seeing them, the latest updates and money in.',
-    'Pick a week in the header and every card moves to it.',
+    'The first tab of Reports: clients seen this week, who is seeing them, the latest updates and money in.',
+    'Pick a week at the top and every card moves to it.',
   ],
   AppTab.dailyReports: [
+    'My week, To-do, Team and Insights are the tabs along the top.',
     'Type a task in the add box and press Enter; it goes on Today’s list.',
     'Drag finished work to In review (or use its ⋯ menu) to send it to the person who reviews your work.',
     'Reviewers approve it or return it with a comment. On a phone, swipe a card right to approve, left to return.',
     'Type @ and a name in a comment to tell that person. A task can repeat every week or month.',
   ],
   AppTab.todo: [
-    'Type and press Enter to add. Star what matters; tick it when done.',
+    'It is a tab of Tasks. Type and press Enter to add. Star what matters; tick it when done.',
     'Give an item a time for a reminder (switch reminders off in Settings › Your account › Notifications).',
     'Press T on any page to add a to-do without leaving it.',
   ],
   AppTab.week: [
     'Enter new and existing clients for each person and day. Enter moves to the next box; Ctrl Z undoes the last number.',
-    'Start a new week with New week (or Ctrl N).',
+    'Start a new week with New week (or Ctrl N). Earlier weeks are under Past weeks.',
   ],
   AppTab.revenue: [
     'Add a payment with its amount and purpose. Paste a screenshot or payment message (Ctrl V) and it is read for you.',
@@ -42,7 +43,7 @@ const pageHowTos = <AppTab, List<String>>{
     'Applications are read from Airtable.',
   ],
   AppTab.students: [
-    'Everyone in the Student tracker you may see, read from Airtable.',
+    'Every student you may see, read from Airtable.',
     'Table, Workload (students per contact person) and Check data (likely mistakes) are along the top.',
   ],
   AppTab.tables: [
@@ -60,13 +61,15 @@ const pageHowTos = <AppTab, List<String>>{
   AppTab.history: [
     'Every week by month, with each month’s total. Open a week to see or correct it.',
   ],
-  AppTab.staff: ['Each person’s record and this week at a glance.'],
+  AppTab.staff: [
+    'In Settings › Staff: who is on the tracker, their order, and each person’s record.',
+  ],
   AppTab.reports: [
     'Choose Day, Week, Month, Year or your own dates with Custom.',
     'Hover over a chart (or press and hold on a phone) to see its numbers.',
   ],
   AppTab.aiSummary: [
-    'A written summary of each day’s figures.',
+    'The last tab of Reports: a written summary of each day’s figures.',
     'Admins and managers can ask a question about the totals; answers never name anyone.',
   ],
   AppTab.news: [
@@ -82,13 +85,24 @@ const pageHowTos = <AppTab, List<String>>{
   ],
 };
 
-/// Settings › Help › How-tos: the pages this person can open.
+/// A tab's own name can say little by itself.
+String _howToTitle(AppTab tab) => switch (tab) {
+  AppTab.home => 'Reports: Overview',
+  AppTab.todo => 'Tasks: To-do',
+  AppTab.history => 'Tracker: Past weeks',
+  AppTab.aiSummary => 'Reports: AI summary',
+  AppTab.staff => 'Settings: Staff',
+  _ => tab.label,
+};
+
+/// Settings › Help › How-tos: the pages this person can open, a page's tabs
+/// together.
 class HowTosSection extends ConsumerWidget {
   const HowTosSection({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final tabs = ref.watch(availableAppTabsProvider);
+    final tabs = [for (final e in ref.watch(menuEntriesProvider)) ...e.views];
     final theme = Theme.of(context);
     final c = context.clarity;
     return AppPanel(
@@ -110,7 +124,7 @@ class HowTosSection extends ConsumerWidget {
                     child: ExpansionTile(
                       key: ValueKey('help-${tab.name}'),
                       leading: Icon(tab.icon, size: 20, color: c.textSecondary),
-                      title: Text(tab.label),
+                      title: Text(_howToTitle(tab)),
                       childrenPadding: const EdgeInsets.fromLTRB(56, 0, 20, 12),
                       expandedCrossAxisAlignment: CrossAxisAlignment.start,
                       children: [

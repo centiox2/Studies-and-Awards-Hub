@@ -542,9 +542,9 @@ class _UsersSectionState extends ConsumerState<UsersSection> {
                         Text(
                           links.length == 1
                               ? '1 account has the same first name as a '
-                                    'Weekly tracker name.'
+                                    'tracker name.'
                               : '${links.length} accounts have the same first '
-                                    'name as a Weekly tracker name.',
+                                    'name as a tracker name.',
                           style: theme.textTheme.bodyMedium,
                         ),
                         FilledButton.tonalIcon(
@@ -1510,17 +1510,17 @@ const overviewCardChoices = [('department', 'Department')];
 /// The pages an account with [role] can be given, as (AppTab name, label),
 /// in menu order.
 List<(String, String)> pagesForRole(UserRole role) => [
-  ('home', 'Overview'),
-  ('dailyReports', 'Tasks and reports'),
+  ('dailyReports', 'Tasks'),
   ('todo', 'To-do'),
-  if (role.canEdit) ('week', 'Weekly tracker'),
-  if (role.seesRevenue) ('revenue', 'Revenue'),
+  if (role.canEdit) ('week', 'Tracker'),
+  ('history', 'Past weeks'),
   ('applications', 'Applications'),
-  ('students', 'Student tracker'),
-  ('history', 'History'),
-  ('staff', 'Staff'),
+  ('students', 'Students'),
+  if (role.seesRevenue) ('revenue', 'Revenue'),
+  ('home', 'Overview'),
   ('reports', 'Reports'),
   ('news', 'News'),
+  ('staff', 'Staff'),
   // Home, File converter and Settings are always open to everyone.
 ];
 
@@ -1872,7 +1872,7 @@ class _StaffLinksDialogState extends State<_StaffLinksDialog> {
               Text(
                 'Matched by first name. Untick any that aren’t the same '
                 'person. A linked person sees their own row marked “You” in '
-                'the Weekly tracker, and their own numbers on Overview.',
+                'the tracker, and their own numbers on Overview.',
                 style: theme.textTheme.bodySmall,
               ),
               const SizedBox(height: 8),
@@ -1885,7 +1885,7 @@ class _StaffLinksDialogState extends State<_StaffLinksDialog> {
                     () => v == true ? _on.add(u.id) : _on.remove(u.id),
                   ),
                   title: Text('${u.fullName} (${u.username})'),
-                  subtitle: Text('Weekly tracker: ${s.name}'),
+                  subtitle: Text('On the tracker: ${s.name}'),
                 ),
             ],
           ),

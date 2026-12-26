@@ -335,7 +335,7 @@ class StudentsOverviewPanel extends ConsumerWidget {
     if (data == null) {
       body = load.hasError
           ? const InlineEmpty(
-              'The Student tracker couldn’t be read. Open it to try again.',
+              'The students couldn’t be read. Open it to try again.',
               icon: Icons.cloud_off_outlined,
             )
           : const InlineEmpty(
@@ -414,7 +414,7 @@ class StudentsOverviewPanel extends ConsumerWidget {
       compactHeader: true,
       trailingWidget: OverviewViewAll(
         key: const ValueKey('overview-open-students'),
-        tooltip: 'Open Student tracker',
+        tooltip: 'Open Students',
         onPressed: open,
       ),
       child: Padding(
@@ -576,7 +576,7 @@ class DepartmentPanel extends ConsumerWidget {
       compactHeader: true,
       trailingWidget: OverviewViewAll(
         key: const ValueKey('overview-open-department'),
-        tooltip: 'Open Tasks and reports',
+        tooltip: 'Open Tasks',
         onPressed: () => go(AppTab.dailyReports),
       ),
       child: Padding(

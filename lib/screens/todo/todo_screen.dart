@@ -244,7 +244,7 @@ class _TodoScreenState extends ConsumerState<TodoScreen> {
     final gone = _list.archive([for (final t in done) t.key]);
     reportSnack(
       ScaffoldMessenger.of(context),
-      'Cleared ${gone.length} done (still in History)',
+      'Cleared ${gone.length} done (still under History)',
       onUndo: () => _list.restore(gone),
     );
   }
@@ -256,7 +256,7 @@ class _TodoScreenState extends ConsumerState<TodoScreen> {
     messenger.showSnackBar(
       SnackBar(
         content: Text(
-          'Sent $sent to Tasks and reports. They stay on this list too, '
+          'Sent $sent to My week. They stay on this list too, '
           'marked as sent.',
         ),
         persist: false,
@@ -683,7 +683,7 @@ class _TodoScreenState extends ConsumerState<TodoScreen> {
               TodoSync.saved =>
                 canSend
                     ? 'Only you see your to-dos (the same on all your '
-                          'devices) until you send them to Tasks and reports.'
+                          'devices) until you send them to My week.'
                     : 'The same on all your devices.',
               TodoSync.pending => 'Saving…',
               TodoSync.offline =>
@@ -1177,7 +1177,7 @@ class _TodoScreenState extends ConsumerState<TodoScreen> {
                       key: const ValueKey('todo-send'),
                       onPressed: () => _send(unsent),
                       icon: const Icon(Icons.outbox_outlined, size: 16),
-                      label: const Text('Send to Tasks and reports'),
+                      label: const Text('Send to My week'),
                     )
                   : null;
               // Narrow: the bar gets the whole width, the button goes below.
@@ -1565,7 +1565,7 @@ class _History extends StatelessWidget {
                       [
                         DateFormat('HH:mm').format(t.doneAt!),
                         if (t.team) 'Team list · ${t.doneBy}',
-                        if (t.sent) 'Sent to Tasks and reports',
+                        if (t.sent) 'Sent to My week',
                       ].join(' · '),
                       style: muted,
                     ),

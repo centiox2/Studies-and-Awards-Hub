@@ -91,7 +91,7 @@ class _SendState extends ConsumerState<_Send> {
         setState(
           () => _error = widget.toTask
               ? describeReportError(e)
-              : 'Student tracker couldn’t be read. Check the connection.',
+              : 'The students couldn’t be read. Check the connection.',
         );
       }
     } finally {

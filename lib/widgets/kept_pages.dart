@@ -48,6 +48,7 @@ class KeptPages<T extends Object> extends StatefulWidget {
     this.keepRunning = const {},
     this.paused = false,
     this.dormant = false,
+    this.together,
   });
 
   final T current;
@@ -75,6 +76,10 @@ class KeptPages<T extends Object> extends StatefulWidget {
   /// Hidden for a while (in the tray): only the current page is kept, to
   /// give the memory back. The others are built again when next opened.
   final bool dormant;
+
+  /// Whether two pages are parts of the same one (tabs in the same row):
+  /// going between them moves nothing.
+  final bool Function(T a, T b)? together;
 
   @override
   State<KeptPages<T>> createState() => _KeptPagesState<T>();
@@ -128,8 +133,12 @@ class _KeptPagesState<T extends Object> extends State<KeptPages<T>>
     }
     if (old.current != widget.current) {
       _show(widget.current);
-      _fade.duration = Motion.of(context, const Duration(milliseconds: 240));
-      _fade.forward(from: 0);
+      if (widget.together?.call(old.current, widget.current) ?? false) {
+        _fade.value = 1;
+      } else {
+        _fade.duration = Motion.of(context, const Duration(milliseconds: 240));
+        _fade.forward(from: 0);
+      }
     }
   }
 

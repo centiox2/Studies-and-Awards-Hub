@@ -7,10 +7,10 @@ import '../../services/favourites_service.dart';
 import '../../services/grid_tables.dart';
 import '../../services/students_service.dart';
 import '../../state/app_state.dart';
-import '../../state/mobile_navigation.dart';
+import '../../state/menu_pages.dart';
 import '../../widgets/panels.dart';
 import '../dashboard/overview_cards.dart' show overviewApplicationsProvider;
-import '../reports/reports_screen.dart' show reportFavouriteLabel;
+import '../menu_stars.dart';
 import 'home_data.dart';
 import 'home_rows.dart';
 
@@ -86,7 +86,7 @@ final homePageLineProvider = Provider.autoDispose.family<String?, AppTab>((
       );
       return '$n active';
     case AppTab.history:
-      return 'Past weeks';
+      return 'Every week by month';
     case AppTab.reports:
       return 'Charts and trends';
     case AppTab.aiSummary:
@@ -102,8 +102,9 @@ final homePageLineProvider = Provider.autoDispose.family<String?, AppTab>((
 });
 
 /// Every page this person has, in the menu's order (starred ones first),
-/// each with a live line; then the reports they starred. Made from the
-/// menu's own list, so a new page is here by itself.
+/// each with a live line; then the other things they starred (a tab of a
+/// page, a table, a report). Made from the menu's own list, so a new page is
+/// here by itself.
 class HomePagesCard extends ConsumerWidget {
   const HomePagesCard({super.key});
 
@@ -111,17 +112,15 @@ class HomePagesCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final c = context.clarity;
-    final tabs = ref.watch(availableAppTabsProvider);
     final starred = ref.watch(favouriteRefsProvider(FavouriteKind.page));
     final pages = starredFirst(
-      tabs.where((t) => t != AppTab.start),
+      ref.watch(menuEntriesProvider).where((e) => e.page != MenuPage.home),
       starred,
-      (t) => t.name,
+      (e) => e.lead.name,
     );
-    final reports = [
-      if (tabs.contains(AppTab.reports))
-        for (final r in ref.watch(favouriteRefsProvider(FavouriteKind.report)))
-          if (reportFavouriteLabel(r) case final label?) (r, label),
+    final stars = [
+      for (final s in ref.watch(menuStarsProvider))
+        if (!pages.any((e) => e.lead == s.view)) s,
     ];
     return AppPanel(
       key: const ValueKey('home-pages'),
@@ -145,30 +144,27 @@ class HomePagesCard extends ConsumerWidget {
                           child: j < pages.length
                               ? _PageTile(
                                   pages[j],
-                                  starred: starred.contains(pages[j].name),
+                                  starred: starred.contains(pages[j].lead.name),
                                 )
                               : const SizedBox.shrink(),
                         ),
                     ],
                   ),
-                if (reports.isNotEmpty) ...[
+                if (stars.isNotEmpty) ...[
                   Padding(
                     padding: const EdgeInsets.fromLTRB(8, 12, 8, 2),
-                    child: Text('STARRED REPORTS', style: microLabel(theme)),
+                    child: Text('STARRED', style: microLabel(theme)),
                   ),
-                  for (final (id, label) in reports)
+                  for (final s in stars)
                     HomeRow(
-                      key: ValueKey('home-report-$id'),
-                      icon: Icons.insights_outlined,
-                      title: label,
+                      key: ValueKey('home-${s.id}'),
+                      icon: s.icon,
+                      title: s.label,
                       trailing: Padding(
                         padding: const EdgeInsets.only(right: 8),
                         child: Icon(Icons.star, size: 15, color: c.warningFg),
                       ),
-                      onTap: () {
-                        ref.read(reportViewRequestProvider.notifier).set(id);
-                        ref.read(appActionsProvider).selectTab(AppTab.reports);
-                      },
+                      onTap: () => s.open(ref),
                     ),
                 ],
               ],
@@ -182,18 +178,18 @@ class HomePagesCard extends ConsumerWidget {
 
 /// One page; by itself, so a figure changing redraws only its tile.
 class _PageTile extends ConsumerWidget {
-  const _PageTile(this.tab, {required this.starred});
+  const _PageTile(this.entry, {required this.starred});
 
-  final AppTab tab;
+  final MenuEntry entry;
   final bool starred;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) => HomeRow(
-    key: ValueKey('home-page-${tab.name}'),
-    icon: tab.icon,
-    title: tab.label,
+    key: ValueKey('home-page-${entry.lead.name}'),
+    icon: entry.icon,
+    title: entry.label,
     titleLines: 2,
-    detail: ref.watch(homePageLineProvider(tab)),
+    detail: ref.watch(homePageLineProvider(entry.lead)),
     trailing: starred
         ? Icon(
             Icons.star,
@@ -202,6 +198,6 @@ class _PageTile extends ConsumerWidget {
             semanticLabel: 'Starred',
           )
         : null,
-    onTap: () => ref.read(appActionsProvider).selectTab(tab),
+    onTap: () => openMenuEntry(ref, entry),
   );
 }

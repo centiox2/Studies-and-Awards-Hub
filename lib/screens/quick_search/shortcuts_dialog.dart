@@ -17,11 +17,10 @@ const _shortcuts = <(String, String)>[
         'pages; type > for commands only',
   ),
   ('Ctrl 1 – 8', 'Open the pages in the menu, top to bottom (1 is Home)'),
-  ('/', 'Quick search · Tasks and reports: search tasks'),
+  ('/', 'Quick search · Tasks: search tasks'),
   (
     'N',
-    'Revenue: new payment · Weekly tracker, History: new week · Daily '
-        'reports: new task',
+    'Revenue: new payment · Tracker: new week · Tasks: new task',
   ),
   ('Ctrl N', 'New week'),
   (
@@ -34,13 +33,13 @@ const _shortcuts = <(String, String)>[
   ('?', 'This list of shortcuts'),
   (
     'Enter',
-    'Weekly tracker: move to the next field · Tasks and reports: put it on '
+    'Tracker: move to the next field · Tasks: put it on '
         'Today’s list',
   ),
-  ('Esc', 'Close a dialog · Tasks and reports: stop choosing cards'),
+  ('Esc', 'Close a dialog · Tasks: stop choosing cards'),
   ('@', 'In a comment or details: pick someone to tell (↑ ↓, Enter)'),
-  ('Ctrl Enter', 'Tasks and reports: submit Today’s list · Save a task'),
-  ('↑ ↓, Space', 'Tasks and reports: move between tasks, tick one'),
+  ('Ctrl Enter', 'Tasks: submit Today’s list · Save a task'),
+  ('↑ ↓, Space', 'Tasks: move between tasks, tick one'),
   ('↑ ↓, Space, E', 'To-do: move, tick, open an item'),
   ('S, X, Delete', 'To-do: star, select, delete the item you are on'),
 ];

@@ -677,7 +677,7 @@ String describeStudentsError(Object e) {
   final code = e is CloudException ? e.code : '$e';
   return switch (code) {
     'no_access' =>
-      'You don’t have access to Student tracker. Ask an admin to add it to '
+      'You don’t have access to Students. Ask an admin to add it to '
           'your pages.',
     'airtable_token_rejected' =>
       'Airtable refused the connection (the token may have expired).',

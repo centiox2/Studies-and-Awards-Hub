@@ -13,17 +13,16 @@ import '../../services/todo_service.dart';
 import '../../services/ai_summary_service.dart';
 import '../../services/leave_service.dart' show leaveAvailableProvider;
 import '../../state/app_state.dart';
+import '../../state/menu_pages.dart';
 import '../../state/mobile_navigation.dart';
-import '../../widgets/app_layout.dart';
 import '../../widgets/app_page_header.dart';
 import '../../widgets/clarity.dart';
 import '../../widgets/empty_state.dart';
-import '../daily_reports/notifications_sheet.dart'
-    show ReportBell, bellEverywhereProvider;
 import 'people_cards.dart';
 import 'who_away_card.dart';
 import 'starred_card.dart';
 import '../../widgets/panels.dart';
+import '../../widgets/section_tabs.dart';
 import '../../widgets/card_board.dart';
 import '../ai_summary/ai_summary_screen.dart';
 import '../applications/applications_screen.dart' show showApplicationDetails;
@@ -189,47 +188,53 @@ class DashboardScreen extends ConsumerWidget {
         ),
       ],
     ];
-    return SingleChildScrollView(
+    final page = SingleChildScrollView(
       key: const ValueKey('overview-page'),
-      padding: clarityPagePadding(width),
+      padding: clarityPagePadding(width).copyWith(top: 16),
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: Dt.contentMaxWidth),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              AppPageHeader(
-                tab: AppTab.home,
-                actions: [
-                  if (AppLayout.sidebar(context) &&
-                      ref.watch(bellEverywhereProvider))
-                    const ReportBell(),
-                  if (cards.isNotEmpty)
-                    IconButton(
-                      key: const ValueKey('overview-cards'),
-                      tooltip: 'Customise the Overview',
-                      onPressed: () => showBoardCardPicker(
-                        context,
-                        ref,
-                        boardKey: 'overview',
-                        cards: cards,
-                        extras: extras,
-                        maxColumns: 2,
-                      ),
-                      icon: const Icon(Icons.tune, size: 20),
-                    ),
-                  if (clients)
-                    OutlinedButton.icon(
-                      key: const ValueKey('share-summary'),
-                      onPressed: () => showDailySummary(context),
-                      icon: const Icon(Icons.ios_share, size: 16),
-                      label: Text(width < 600 ? 'Share' : 'Share summary'),
-                    ),
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 8,
+                runSpacing: 8,
+                children: [
                   if (tracker)
                     WeekRangeButton(canStart: ref.watch(canEditProvider)),
+                  Wrap(
+                    spacing: 8,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      if (cards.isNotEmpty)
+                        IconButton(
+                          key: const ValueKey('overview-cards'),
+                          tooltip: 'Customise the Overview',
+                          onPressed: () => showBoardCardPicker(
+                            context,
+                            ref,
+                            boardKey: 'overview',
+                            cards: cards,
+                            extras: extras,
+                            maxColumns: 2,
+                          ),
+                          icon: const Icon(Icons.tune, size: 20),
+                        ),
+                      if (clients)
+                        OutlinedButton.icon(
+                          key: const ValueKey('share-summary'),
+                          onPressed: () => showDailySummary(context),
+                          icon: const Icon(Icons.ios_share, size: 16),
+                          label: Text(width < 600 ? 'Share' : 'Share summary'),
+                        ),
+                    ],
+                  ),
                 ],
               ),
-              const SizedBox(height: Dt.s20),
+              const SizedBox(height: Dt.s16),
               if (shows('top-summary')) ...[
                 const QuickSummary(),
                 const SizedBox(height: Dt.gap),
@@ -275,6 +280,7 @@ class DashboardScreen extends ConsumerWidget {
         ),
       ),
     );
+    return WithSectionTabs(tab: SectionTab.overview, child: page);
   }
 }
 
@@ -306,7 +312,7 @@ class _WeekPanel extends ConsumerWidget {
     void openWeek() => ref.read(appActionsProvider).selectTab(AppTab.week);
     final open = OverviewViewAll(
       key: const ValueKey('overview-open-week'),
-      tooltip: 'Open Weekly tracker',
+      tooltip: 'Open the tracker',
       onPressed: openWeek,
     );
     if (data == null) {
@@ -317,8 +323,8 @@ class _WeekPanel extends ConsumerWidget {
         child: PanelEmpty(
           icon: Icons.calendar_view_week_outlined,
           title: 'No week yet',
-          message: 'Start one on the Weekly tracker to begin tracking clients.',
-          actions: [('Open the Weekly tracker', openWeek)],
+          message: 'Start one on the tracker to begin tracking clients.',
+          actions: [('Open the tracker', openWeek)],
         ),
       );
     }

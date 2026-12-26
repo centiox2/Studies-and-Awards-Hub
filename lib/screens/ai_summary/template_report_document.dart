@@ -3,7 +3,6 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RenderAbstractViewport;
 
-import '../../widgets/app_layout.dart';
 import '../../design/app_theme.dart';
 import '../../repositories/application_repository.dart';
 import '../../widgets/clarity.dart';
@@ -144,20 +143,10 @@ class _ReportReaderState extends State<ReportReader> {
         final wide =
             viewport.maxWidth >= scaler.scale(760) &&
             viewport.maxHeight >= scaler.scale(460);
-        final pad = viewport.maxWidth >= 1080 ? 36.0 : clarityHPad(context);
+        final pad = clarityHPad(context);
         final colors = context.clarity;
         final header = Padding(
-          padding: EdgeInsets.fromLTRB(
-            pad,
-            // Phones: right under the page's large title.
-            !AppLayout.sidebar(context)
-                ? 4
-                : viewport.maxHeight < 460
-                ? 14
-                : 24,
-            pad,
-            16,
-          ),
+          padding: EdgeInsets.fromLTRB(pad, 16, pad, 16),
           child: widget.header,
         );
         final cards = [
@@ -205,7 +194,9 @@ class _ReportReaderState extends State<ReportReader> {
         if (wide) {
           return Center(
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 1320),
+              constraints: const BoxConstraints(
+                maxWidth: Dt.contentMaxWidth + 2 * 32,
+              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [

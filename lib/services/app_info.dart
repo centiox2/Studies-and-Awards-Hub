@@ -7,7 +7,7 @@ import 'package:flutter/foundation.dart'
 /// pubspec.yaml (a test checks), so Settings, the "What's new" window and
 /// the installers all say the same.
 abstract final class AppInfo {
-  static const version = '3.33.0';
+  static const version = '3.34.0';
 
   /// Show "What's new" after an update (the real app only; tests leave it
   /// off so it never covers the screen under test).
@@ -39,6 +39,12 @@ abstract final class AppInfo {
 
   /// Newest first.
   static const releases = <Release>[
+    Release('3.34.0', 'December 2026', [
+      'A shorter menu. Pages that belong together are now tabs of one page, and nothing was removed: To-do is in Tasks, History is Past weeks in the Tracker, the Overview and AI summary are in Reports, and Staff is in Settings.',
+      'The menu is in groups: Work, Clients, Numbers and Tools. On a phone, More has the same groups.',
+      'Star a table (its ⋯ menu, or the list of all tables) and it opens straight from the menu, under Starred.',
+      'Shorter names: Tasks and reports is now Tasks, Weekly tracker is Tracker, and Student tracker is Students. Search still finds them by their old names.',
+    ]),
     Release('3.33.0', 'December 2026', [
       'The app now opens on Home: what needs you, your day and every page you have, in one place. Tick, approve or open things straight from it, and use Customise to choose its parts. The Overview is still there, as its own page.',
       'New page, File converter: Word files to PDF, photos and scans to one PDF, merge and split PDFs, get a file under a portal’s size limit, and passport photo sizes. It all happens on your device; no file is sent to a website.',

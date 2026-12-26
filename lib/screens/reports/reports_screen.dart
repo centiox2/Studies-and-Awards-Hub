@@ -18,6 +18,7 @@ import '../../services/print_views.dart';
 import '../../services/report_export.dart';
 import '../../services/table_export.dart';
 import '../../state/app_state.dart';
+import '../../state/menu_pages.dart';
 import '../../state/mobile_navigation.dart';
 import '../../widgets/card_board.dart';
 import '../../widgets/chart_tip.dart';
@@ -26,8 +27,7 @@ import '../../widgets/detail_pane.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/motion.dart';
 import '../../widgets/panels.dart';
-import '../../services/ai_summary_service.dart';
-import '../ai_summary/ai_summary_screen.dart' show AiSummaryScreen;
+import '../../widgets/section_tabs.dart';
 import '../applications/applications_screen.dart' show ApplicationUpdateRow;
 import '../../services/student_history.dart';
 import '../../services/students_checks.dart';
@@ -54,7 +54,9 @@ enum ReportPeriod { day, week, month, year, custom }
 /// Null for one this version doesn't know.
 String? reportFavouriteLabel(String ref) {
   final parts = ref.split('|');
-  final view = _View.values.where((v) => v.name == parts.first).firstOrNull;
+  final view = SectionTab.reports
+      .where((v) => v.name == parts.first)
+      .firstOrNull;
   if (view == null) return null;
   final period = parts.length > 1
       ? ReportPeriod.values.where((p) => p.name == parts[1]).firstOrNull
@@ -62,22 +64,6 @@ String? reportFavouriteLabel(String ref) {
   if (period == null) return '${view.label} report';
   final p = period.name;
   return '${view.label} · ${p[0].toUpperCase()}${p.substring(1)}';
-}
-
-/// What Reports covers: clients (the period report), applications,
-/// revenue, longer-term trends and the AI summary. "What's going on now"
-/// is on the Overview.
-enum _View {
-  details('Clients'),
-  applications('Applications'),
-  students('Students'),
-  revenue('Revenue'),
-  trends('Trends'),
-  compare('Compare'),
-  aiSummary('AI summary');
-
-  const _View(this.label);
-  final String label;
 }
 
 /// Who saw how many clients, for a day, a week or a month. Open to anyone
@@ -90,14 +76,15 @@ class ReportsScreen extends ConsumerStatefulWidget {
 }
 
 class _ReportsScreenState extends ConsumerState<ReportsScreen> {
-  /// Quick view (what's going on now), the detailed period report, or
-  /// longer-term trends.
+  /// The report open: clients (the period report), applications, students,
+  /// revenue, longer-term trends or a comparison. "What's going on now" is
+  /// the Overview, the first tab.
   // Remembered on this device (Settings-free): the page reopens as left.
-  late _View _viewSaved = ref
+  late SectionTab _viewSaved = ref
       .read(uiPrefProvider)
-      .pick('reports.view', _View.values, _View.details);
-  _View get _view => _viewSaved;
-  set _view(_View v) {
+      .pick('reports.view', SectionTab.reports, SectionTab.details);
+  SectionTab get _view => _viewSaved;
+  set _view(SectionTab v) {
     _viewSaved = v;
     ref.read(uiPrefProvider).set('reports.view', v.name);
   }
@@ -186,7 +173,9 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
   /// Opens a starred report (its part and, for those with one, period).
   void _openStarred(String starred) {
     final parts = starred.split('|');
-    final view = _View.values.where((v) => v.name == parts.first).firstOrNull;
+    final view = SectionTab.reports
+        .where((v) => v.name == parts.first)
+        .firstOrNull;
     if (view != null) _view = view;
     if (parts.length > 1) {
       final p = ReportPeriod.values.where((p) => p.name == parts[1]);
@@ -199,7 +188,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
   }
 
   void _openWeek(DateTime day) {
-    _view = _View.details;
+    _view = SectionTab.details;
     _period = ReportPeriod.week;
     _anchor = day;
     // Cleared after the build, so the request is only acted on once.
@@ -210,7 +199,8 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
 
   /// Money and applications come in on any day, so their week runs to
   /// Sunday; client numbers are tracked Monday to Friday.
-  bool get _wholeWeek => _view == _View.revenue || _view == _View.applications;
+  bool get _wholeWeek =>
+      _view == SectionTab.revenue || _view == SectionTab.applications;
 
   (DateTime, DateTime) get _range {
     final a = DateTime(_anchor.year, _anchor.month, _anchor.day);
@@ -321,26 +311,16 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
     final prior = previous.days.isEmpty ? null : previous;
 
     // Only the parts this person may see.
-    final allowed = ref.watch(availableAppTabsProvider);
-    final views = [
-      _View.details,
-      if (allowed.contains(AppTab.applications)) _View.applications,
-      if (allowed.contains(AppTab.students)) _View.students,
-      if (ref.watch(seesRevenueProvider)) _View.revenue,
-      _View.trends,
-      _View.compare,
-      if (ref.watch(aiSummaryAccessProvider.select(summaryAccessGranted)))
-        _View.aiSummary,
-    ];
+    final views = ref.watch(sectionTabsProvider(AppTab.reports));
     // Reports already open: a starred one picked from the menu.
     ref.listen(reportViewRequestProvider, (_, next) {
       if (next != null) setState(() => _openStarred(next));
     });
-    final view = views.contains(_view) ? _view : _View.details;
+    final view = views.contains(_view) ? _view : SectionTab.details;
     final periodic =
-        view == _View.details ||
-        view == _View.applications ||
-        view == _View.revenue;
+        view == SectionTab.details ||
+        view == SectionTab.applications ||
+        view == SectionTab.revenue;
     // What a star here keeps: the part, and its period (not custom dates).
     final starRef = !periodic
         ? view.name
@@ -352,33 +332,6 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
       builder: (context, viewport) {
         final compact = viewport.maxWidth < 760;
         final pad = clarityHPad(context);
-        final tabs = UnderlineTabs<_View>(
-          key: const ValueKey('reports-view'),
-          tabs: [for (final v in views) (v, v.label)],
-          selected: view,
-          onChanged: (v) => setState(() => _view = v),
-          segmentedWithTrailing: compact,
-        );
-        // The AI summary scrolls on its own, under the tabs.
-        if (view == _View.aiSummary) {
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Padding(
-                padding: EdgeInsets.fromLTRB(pad, 18, pad, 0),
-                child: Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(
-                      maxWidth: Dt.contentMaxWidth,
-                    ),
-                    child: tabs,
-                  ),
-                ),
-              ),
-              const Expanded(child: AiSummaryScreen()),
-            ],
-          );
-        }
         final toolbar = _Toolbar(
           period: _period,
           label: _label,
@@ -402,13 +355,13 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
           }),
           editWeekId:
               isAdmin &&
-                  view == _View.details &&
+                  view == SectionTab.details &&
                   (_period == ReportPeriod.day || _period == ReportPeriod.week)
               ? report.days.firstOrNull?.weekId
               : null,
           report: report,
           previous: prior,
-          forClients: view == _View.details,
+          forClients: view == SectionTab.details,
           onSideBySide: () {
             final f = DateFormat('yyyy-MM-dd');
             final (a, b) = (_range, _previousRange);
@@ -418,11 +371,13 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                   'reports.compare',
                   [a.$1, a.$2, b.$1, b.$2].map(f.format).join('|'),
                 );
-            setState(() => _view = _View.compare);
+            setState(() => _view = SectionTab.compare);
           },
         );
-        return ListView(
-          padding: EdgeInsets.fromLTRB(pad, 18, pad, 28),
+        final body = ListView(
+          // Another report starts at its top.
+          key: ValueKey('report-${view.name}'),
+          padding: EdgeInsets.fromLTRB(pad, 16, pad, 28),
           children: [
             Center(
               child: ConstrainedBox(
@@ -430,37 +385,23 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Row(
-                      children: [
-                        Expanded(child: tabs),
-                        if (starRef != null) ...[
-                          const SizedBox(width: 8),
-                          StarButton(
-                            kind: FavouriteKind.report,
-                            id: starRef,
-                            what: 'this report (it shows in the menu)',
-                          ),
-                        ],
-                      ],
-                    ),
-                    const SizedBox(height: 16),
                     if (periodic) ...[toolbar, const SizedBox(height: 14)],
-                    if (view == _View.students)
+                    if (view == SectionTab.students)
                       _StudentsReport(
                         key: const ValueKey('students-report'),
                         compact: compact,
                       )
-                    else if (view == _View.trends)
+                    else if (view == SectionTab.trends)
                       _TrendsView(
                         key: const ValueKey('trends'),
                         compact: compact,
                       )
-                    else if (view == _View.compare)
+                    else if (view == SectionTab.compare)
                       _CompareView(
                         key: const ValueKey('compare'),
                         compact: compact,
                       )
-                    else if (view == _View.applications)
+                    else if (view == SectionTab.applications)
                       _ApplicationsReport(
                         key: const ValueKey('applications-report'),
                         from: _range.$1,
@@ -470,7 +411,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                         against: _previousLabel,
                         compact: compact,
                       )
-                    else if (view == _View.revenue)
+                    else if (view == SectionTab.revenue)
                       _RevenueReport(
                         key: const ValueKey('revenue-report'),
                         from: _range.$1,
@@ -562,7 +503,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                       ],
                     ],
                     // About the tracker's numbers: not the students'.
-                    if (view != _View.students) ...[
+                    if (view != SectionTab.students) ...[
                       const SizedBox(height: 10),
                       Text(
                         'Numbers for staff marked off are excluded. The daily '
@@ -578,6 +519,23 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                 ),
               ),
             ),
+          ],
+        );
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SectionTabs(
+              tab: view,
+              onPart: (v) => setState(() => _view = v),
+              beside: starRef == null || !ref.watch(favouritesAvailableProvider)
+                  ? null
+                  : StarButton(
+                      kind: FavouriteKind.report,
+                      id: starRef,
+                      what: 'this report (it shows in the menu)',
+                    ),
+            ),
+            Expanded(child: body),
           ],
         );
       },
@@ -1158,11 +1116,11 @@ class _Empty extends ConsumerWidget {
       title: 'Nothing tracked for $what yet',
       message:
           'Step back with the arrows above to see an earlier period'
-          '${canEdit ? ', or enter client numbers on the Weekly tracker' : ''}.',
+          '${canEdit ? ', or enter client numbers on the tracker' : ''}.',
       actions: [
         if (canEdit)
           (
-            'Open the Weekly tracker',
+            'Open the tracker',
             () => ref.read(navTabProvider.notifier).set(AppTab.week),
           ),
       ],

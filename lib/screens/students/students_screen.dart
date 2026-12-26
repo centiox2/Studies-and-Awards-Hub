@@ -1975,7 +1975,7 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
         shown,
         data,
         title: [
-          'Student tracker · $scope',
+          'Students · $scope',
           if (what.isNotEmpty) what.join(', '),
         ].join(' · '),
       ),
@@ -1989,9 +1989,8 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
       builder: (_) => _ManageDialog(data: data),
     );
     if (saved == true && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Student tracker access saved')),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Students access saved')));
       await _load();
     }
   }
@@ -2433,7 +2432,7 @@ Future<void> showStudentDetails(
     ProviderScope.containerOf(context, listen: false),
     AppLink(LinkKind.student, s.id),
     s.name,
-    subtitle: s.status.isEmpty ? 'Student tracker' : s.status,
+    subtitle: s.status.isEmpty ? 'Students' : s.status,
   );
   return showDetails<void>(
     context: context,
@@ -3586,7 +3585,7 @@ class _ManageDialogState extends ConsumerState<_ManageDialog> {
                 const SizedBox(height: 8),
                 Text(
                   '${NumberFormat.decimalPattern('en').format(calls)} of '
-                  '100,000 Airtable calls used this month (Student tracker '
+                  '100,000 Airtable calls used this month (Students '
                   'and Applications together).',
                   key: const ValueKey('students-calls'),
                   style: muted,

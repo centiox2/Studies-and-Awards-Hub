@@ -1,4 +1,3 @@
-import '../../widgets/app_layout.dart';
 import '../../widgets/motion.dart';
 
 import 'dart:async';
@@ -340,64 +339,48 @@ class _ReportHeader extends StatelessWidget {
     final factsStyle = theme.textTheme.bodySmall?.copyWith(
       color: colors.textMuted,
     );
-    final title = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    final title = Row(
+      mainAxisSize: MainAxisSize.min,
       children: [
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            // Phones have the title in the page's large header.
-            if (AppLayout.sidebar(context))
-              Flexible(
-                // The same title as every other page's header.
-                child: Semantics(
-                  header: true,
+        Flexible(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (cutoff != null) Text('Data as of $cutoff', style: factsStyle),
+              if (cutoff != null && status != null) const SizedBox(height: 4),
+              if (status != null)
+                Semantics(
+                  liveRegion: true,
                   child: Text(
-                    'AI summary',
-                    style: theme.textTheme.headlineMedium?.copyWith(
-                      fontSize: MediaQuery.sizeOf(context).width < 640
-                          ? 22
-                          : 24,
-                    ),
+                    status,
+                    key: const ValueKey('summary-page-status'),
+                    style:
+                        !refreshFailed &&
+                            reportState != null &&
+                            summaryMissed(reportState)
+                        ? factsStyle?.copyWith(
+                            color: colors.warningFg,
+                            fontWeight: FontWeight.w600,
+                          )
+                        : factsStyle,
                   ),
                 ),
-              ),
-            if (onRefresh != null)
-              IconButton(
-                key: const ValueKey('refresh-ai-reports'),
-                tooltip: 'Refresh reports',
-                visualDensity: VisualDensity.compact,
-                onPressed: refreshing ? null : onRefresh,
-                icon: refreshing
-                    ? const SizedBox.square(
-                        dimension: 16,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(Icons.refresh, size: 18),
-              ),
-          ],
+            ],
+          ),
         ),
-        if (cutoff != null) ...[
-          const SizedBox(height: 5),
-          Text('Data as of $cutoff', style: factsStyle),
-        ],
-        if (status != null) ...[
-          const SizedBox(height: 4),
-          Semantics(
-            liveRegion: true,
-            child: Text(
-              status,
-              key: const ValueKey('summary-page-status'),
-              style:
-                  !refreshFailed &&
-                      reportState != null &&
-                      summaryMissed(reportState)
-                  ? factsStyle?.copyWith(
-                      color: colors.warningFg,
-                      fontWeight: FontWeight.w600,
-                    )
-                  : factsStyle,
-            ),
+        if (onRefresh != null) ...[
+          const SizedBox(width: 4),
+          IconButton(
+            key: const ValueKey('refresh-ai-reports'),
+            tooltip: 'Refresh reports',
+            visualDensity: VisualDensity.compact,
+            onPressed: refreshing ? null : onRefresh,
+            icon: refreshing
+                ? const SizedBox.square(
+                    dimension: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.refresh, size: 18),
           ),
         ],
       ],

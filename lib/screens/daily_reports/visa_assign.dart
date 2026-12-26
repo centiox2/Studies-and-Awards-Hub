@@ -545,7 +545,7 @@ class _VisaFieldsState extends ConsumerState<VisaFields> {
       body = Text(
         _v.folderNote ??
             'No Drive folder is linked to ${_v.client!.name} yet. Paste its '
-                'link, or open them in Student tracker to make one.',
+                'link, or open them in Students to make one.',
         key: const ValueKey('visa-folder-none'),
         style: theme.textTheme.bodySmall?.copyWith(
           color: state == VisaFolderState.failed ? c.negativeFg : c.textMuted,
@@ -771,7 +771,7 @@ class _ClientFieldState extends ConsumerState<_ClientField> {
     // Clients come from Student tracker: without it, say so.
     if (!ref.watch(availableAppTabsProvider).contains(AppTab.students)) {
       return Text(
-        'Visa tasks are for clients in Student tracker, which this account '
+        'Visa tasks are for clients in Students, which this account '
         'can’t open. An admin can give access in Settings › Users.',
         key: const ValueKey('visa-client-no-access'),
         style: theme.textTheme.bodySmall?.copyWith(color: c.textMuted),
@@ -785,7 +785,7 @@ class _ClientFieldState extends ConsumerState<_ClientField> {
         children: [
           Expanded(
             child: Text(
-              'Student tracker couldn’t be read. Check the connection.',
+              'The students couldn’t be read. Check the connection.',
               style: theme.textTheme.bodySmall?.copyWith(color: c.negativeFg),
             ),
           ),
@@ -833,8 +833,8 @@ class _ClientFieldState extends ConsumerState<_ClientField> {
         decoration: InputDecoration(
           isDense: true,
           hintText: loading
-              ? 'Loading Student tracker…'
-              : 'Type the client’s name (Student tracker)',
+              ? 'Loading students…'
+              : 'Type the client’s name (Students)',
           prefixIcon: const Icon(Icons.person_search_outlined, size: 18),
         ),
       ),

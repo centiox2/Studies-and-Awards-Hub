@@ -1,0 +1,124 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../design/app_theme.dart';
+import '../services/daily_reports_service.dart';
+import '../services/todo_service.dart';
+import '../state/menu_pages.dart';
+import 'clarity.dart';
+
+/// The tabs along the top of a page of the menu, the same row in the same
+/// place whichever of its views is open: going from Tasks' My week to To-do
+/// only changes what's under it. Nothing for someone with a single part.
+class SectionTabs extends ConsumerWidget {
+  const SectionTabs({
+    super.key,
+    required this.tab,
+    this.onPart,
+    this.trailing,
+    this.beside,
+  });
+
+  /// The open one.
+  final SectionTab tab;
+
+  /// The open view's own parts, when it has several (My week, Team…): it
+  /// shows the one picked. The others open their view.
+  final ValueChanged<SectionTab>? onPart;
+
+  /// The view's tools, at the right of the row (or above it, when there
+  /// isn't the room).
+  final Widget? trailing;
+
+  /// Something small that always stays beside the row (a star).
+  final Widget? beside;
+
+  /// Under the page's title, above whatever scrolls.
+  static const top = 4.0;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final tabs = ref.watch(sectionTabsProvider(tab.view));
+    if (tabs.length < 2 && trailing == null && beside == null) {
+      return const SizedBox.shrink();
+    }
+    final pad = clarityHPad(context);
+    final row = UnderlineTabs<SectionTab>(
+      key: const ValueKey('section-tabs'),
+      tabs: [for (final t in tabs) (t, t.label)],
+      selected: tab,
+      badges: _badges(ref, tabs),
+      trailing: trailing,
+      segmentedWithTrailing: true,
+      onChanged: (t) {
+        if (t == tab) return;
+        final part = onPart;
+        if (part != null && t.view == tab.view) {
+          part(t);
+        } else {
+          openSectionTab(ref, t);
+        }
+      },
+    );
+    return Padding(
+      padding: EdgeInsets.fromLTRB(pad, top, pad, 0),
+      child: Center(
+        heightFactor: 1,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: Dt.contentMaxWidth),
+          child: beside == null
+              ? SizedBox(width: double.infinity, child: row)
+              : Row(
+                  children: [
+                    Expanded(child: row),
+                    const SizedBox(width: 8),
+                    beside!,
+                  ],
+                ),
+        ),
+      ),
+    );
+  }
+
+  /// Tasks: how many are open, wait for a review, or are new on the to-do
+  /// list; the same whichever of them is open.
+  Map<SectionTab, (String, bool)> _badges(
+    WidgetRef ref,
+    List<SectionTab> tabs,
+  ) {
+    if (!tabs.contains(SectionTab.mine)) return const {};
+    final open = ref.watch(
+      reportViewProvider.select((s) => s?.tasks.length ?? 0),
+    );
+    final review =
+        ref.watch(reportBadgeProvider.select((b) => b?.toReview)) ??
+        ref.watch(reportViewProvider.select((s) => s?.badge.toReview ?? 0));
+    final given = tabs.contains(SectionTab.todo)
+        ? ref.watch(
+            todoListProvider.select((l) => l.where((t) => t.isNew).length),
+          )
+        : 0;
+    return {
+      if (open > 0) SectionTab.mine: ('$open', false),
+      if (given > 0) SectionTab.todo: ('$given new', true),
+      if (review > 0) SectionTab.team: ('$review to review', true),
+    };
+  }
+}
+
+/// A view with its page's tabs above it.
+class WithSectionTabs extends StatelessWidget {
+  const WithSectionTabs({super.key, required this.tab, required this.child});
+
+  final SectionTab tab;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      SectionTabs(tab: tab),
+      Expanded(child: child),
+    ],
+  );
+}

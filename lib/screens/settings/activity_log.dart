@@ -18,7 +18,7 @@ const auditAreas = <(String, String, List<String>)>[
   ('money', 'Payments & receipts', ['revenue_entries', 'payment_receipts']),
   (
     'tracker',
-    'Weekly tracker',
+    'Tracker',
     ['weeks', 'staff', 'staff_day_off', 'day_notes', 'client_counts'],
   ),
   ('tasks', 'Tasks & reports', ['activity_reports', 'report_comments']),

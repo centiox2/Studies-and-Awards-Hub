@@ -18,6 +18,7 @@ import '../../services/students_service.dart';
 import '../daily_reports/task_detail.dart' show showReportDetails;
 import '../students/students_screen.dart' show showStudentDetails;
 import '../../state/app_state.dart';
+import '../../state/menu_pages.dart';
 import '../../state/mobile_navigation.dart';
 import '../../widgets/week_label.dart';
 import '../history/history_screen.dart' show weekMatchesQuery;
@@ -33,9 +34,8 @@ import '../../services/grid_search.dart';
 import '../../services/grid_tables.dart';
 import '../applications/applications_screen.dart' show showApplicationDetails;
 import '../tables/grid_find.dart' show showGridFind;
-import '../reports/reports_screen.dart'
-    show reportFavouriteLabel, showStaffProfile;
-import '../../services/favourites_service.dart';
+import '../menu_stars.dart';
+import '../reports/reports_screen.dart' show showStaffProfile;
 
 /// Opens the Ctrl+K quick search: find a client (and open their card), a
 /// student, a Daily reports task, a staff member's record, a week, a
@@ -205,40 +205,18 @@ class _QuickSearchDialogState extends ConsumerState<_QuickSearchDialog> {
         ),
       );
     }
-    // With nothing typed: starred pages and reports, what you opened
+    // With nothing typed: what's starred, what you opened
     // lately, then the commands.
     if (query.isEmpty) {
-      final allowedTabs = ref.watch(availableAppTabsProvider);
-      final pages = ref.watch(favouriteRefsProvider(FavouriteKind.page));
-      for (final t in allowedTabs) {
-        if (t == AppTab.settings || !pages.contains(t.name)) continue;
+      for (final star in ref.watch(menuStarsProvider)) {
         results.add(
           _Result(
-            group: 'Favourites',
-            icon: t.icon,
-            title: t.label,
-            run: (_, ref) => ref.read(appActionsProvider).selectTab(t),
+            group: 'Starred',
+            icon: star.icon,
+            title: star.label,
+            run: (_, ref) => star.open(ref),
           ),
         );
-      }
-      if (allowedTabs.contains(AppTab.reports)) {
-        for (final r in ref.watch(
-          favouriteRefsProvider(FavouriteKind.report),
-        )) {
-          final label = reportFavouriteLabel(r);
-          if (label == null) continue;
-          results.add(
-            _Result(
-              group: 'Favourites',
-              icon: Icons.insights_outlined,
-              title: label,
-              run: (_, ref) {
-                ref.read(reportViewRequestProvider.notifier).set(r);
-                ref.read(appActionsProvider).selectTab(AppTab.reports);
-              },
-            ),
-          );
-        }
       }
       for (final r in ref.watch(recentlyViewedProvider).take(6)) {
         results.add(
@@ -323,7 +301,7 @@ class _QuickSearchDialogState extends ConsumerState<_QuickSearchDialog> {
               group: 'Students',
               icon: Icons.person_search_outlined,
               title: s.name,
-              subtitle: s.status.isEmpty ? 'Student tracker' : s.status,
+              subtitle: s.status.isEmpty ? 'Students' : s.status,
               run: (context, _) => showStudentDetails(context, s, data),
             ),
           );
@@ -463,19 +441,7 @@ class _QuickSearchDialogState extends ConsumerState<_QuickSearchDialog> {
     }
 
     if (query.isNotEmpty) results.addAll(_commands(query));
-    for (final tab in AppTab.values) {
-      if (!may(tab)) continue;
-      if (query.isEmpty || search.matches(tab.label)) {
-        results.add(
-          _Result(
-            group: 'Pages',
-            icon: tab.icon,
-            title: tab.label,
-            run: (_, ref) => ref.read(appActionsProvider).selectTab(tab),
-          ),
-        );
-      }
-    }
+    if (!accounts || user != null) results.addAll(_pages(search));
 
     if ((role?.canEdit ?? false) &&
         may(AppTab.week) &&
@@ -517,7 +483,7 @@ class _QuickSearchDialogState extends ConsumerState<_QuickSearchDialog> {
             title: weekRangeLabel(w.week.startDate, w.week.endDate),
             subtitle:
                 '${w.totals.total} clients · open in '
-                '${openWeekIn == AppTab.week ? 'tracker' : 'History'}',
+                '${openWeekIn == AppTab.week ? 'the tracker' : 'Past weeks'}',
             run: (_, ref) => ref
                 .read(appActionsProvider)
                 .selectTab(openWeekIn, weekId: w.week.id),
@@ -548,6 +514,75 @@ class _QuickSearchDialogState extends ConsumerState<_QuickSearchDialog> {
     }
     return results;
   }
+
+  /// The menu's pages, then the tabs on them, by name. What a page was
+  /// called before still finds it, and says what it's called now.
+  List<_Result> _pages(TextSearch search) {
+    final menu = ref.watch(menuEntriesProvider);
+    if (search.isEmpty) {
+      return [
+        for (final e in menu)
+          _Result(
+            group: 'Pages',
+            icon: e.icon,
+            title: e.label,
+            run: (_, ref) => openMenuEntry(ref, e),
+          ),
+      ];
+    }
+    final tabs = [
+      for (final e in menu)
+        if (e.views.length > 1 || e.page == MenuPage.reports)
+          for (final t in ref.watch(sectionTabsProvider(e.lead)))
+            // (My week and Team are among the commands.)
+            if (t != SectionTab.mine && t != SectionTab.team) (e, t),
+    ];
+    _Result page(MenuEntry e, {String? was}) => _Result(
+      group: 'Pages',
+      icon: e.icon,
+      title: e.label,
+      subtitle: was == null ? null : 'Was called $was',
+      run: (_, ref) => openMenuEntry(ref, e),
+    );
+    _Result tab(MenuEntry e, SectionTab t, {String? was}) => _Result(
+      group: 'Pages',
+      icon: t.view == AppTab.reports ? Icons.insights_outlined : t.view.icon,
+      title: t.label,
+      subtitle: 'In ${e.label}${was == null ? '' : ' · was called $was'}',
+      run: (_, ref) => openSectionTab(ref, t),
+    );
+    // Its name first, then what it was called.
+    return [
+      for (final e in menu)
+        if (search.matches(e.label)) page(e),
+      for (final (e, t) in tabs)
+        if (search.matches(t.label)) tab(e, t),
+      if (menu.any((e) => e.has(AppTab.staff)) && search.matches('Staff'))
+        _Result(
+          group: 'Pages',
+          icon: AppTab.staff.icon,
+          title: 'Staff',
+          subtitle: 'In Settings',
+          run: (_, ref) => ref.read(appActionsProvider).selectTab(AppTab.staff),
+        ),
+      for (final e in menu)
+        if (_oldPageNames[e.page] case final was?)
+          if (!search.matches(e.label) && search.matches(was))
+            page(e, was: was),
+      for (final (e, t) in tabs)
+        if (t == SectionTab.pastWeeks &&
+            !search.matches(t.label) &&
+            search.matches('History'))
+          tab(e, t, was: 'History'),
+    ];
+  }
+
+  /// What pages were called before the menu was put together (3.34).
+  static const _oldPageNames = {
+    MenuPage.tasks: 'Tasks and reports',
+    MenuPage.tracker: 'Weekly tracker',
+    MenuPage.students: 'Student tracker',
+  };
 
   void _choose(_Result result) {
     // Run against the shell's context: this dialog's context is gone once

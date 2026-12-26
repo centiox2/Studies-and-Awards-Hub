@@ -43,7 +43,7 @@ Future<void> openTodoClient(
 
   if (!ref.read(availableAppTabsProvider).contains(AppTab.students)) {
     messenger.showSnackBar(
-      const SnackBar(content: Text('You don’t have Student tracker.')),
+      const SnackBar(content: Text('You don’t have the Students page.')),
     );
     return;
   }
@@ -56,7 +56,7 @@ Future<void> openTodoClient(
     } catch (_) {
       messenger.showSnackBar(
         const SnackBar(
-          content: Text('Couldn’t open Student tracker. Check the internet.'),
+          content: Text('Couldn’t open Students. Check the internet.'),
         ),
       );
       return;
@@ -71,13 +71,13 @@ Future<void> openTodoClient(
     } catch (_) {
       messenger.showSnackBar(
         const SnackBar(
-          content: Text('Couldn’t open Student tracker. Check the internet.'),
+          content: Text('Couldn’t open Students. Check the internet.'),
         ),
       );
       return;
     }
     student = data.students.where((s) => s.id == studentId).firstOrNull;
-    if (student == null) return gone('Student tracker');
+    if (student == null) return gone('Students');
   }
   if (!context.mounted) return;
   await showStudentDetails(context, student, data);
