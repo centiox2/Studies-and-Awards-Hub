@@ -417,7 +417,8 @@ void main() {
     ]) {
       container.read(navTabProvider.notifier).set(AppTab.start);
       await tester.pumpAndSettle();
-      await searchFor(tester, name);
+      // (In lower case: the box itself isn't what's found.)
+      await searchFor(tester, name.toLowerCase());
       await tester.tap(found(name).first);
       await tester.pumpAndSettle();
       expect(openTab(tester), tab, reason: name);
