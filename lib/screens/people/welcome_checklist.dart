@@ -21,14 +21,14 @@ const newcomerTour = <TourPage>[
     icon: Icons.waving_hand_outlined,
     title: 'Welcome to S&A Hub',
     text:
-        'It opens on Home: what needs you today, your to-dos, and every page '
-        'you have. Here’s a quick look around.',
+        'It opens on Home: what needs you today, your to-dos and where you '
+        'left off. Here’s a quick look around.',
   ),
   (
     icon: Icons.description_outlined,
     title: 'Your tasks',
     text:
-        'Daily reports holds your tasks. Send one for review when it’s done; '
+        'They are in Tasks. Send one for review when it’s done; '
         'the person who gave it, or your head, approves it. @mention someone '
         'to tell them about a task.',
   ),

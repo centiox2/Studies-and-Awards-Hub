@@ -85,6 +85,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       if (id == null) return;
       _category = id;
       _phoneOpen = true;
+      // A search typed earlier would cover it.
+      _query.clear();
       Future.microtask(() {
         if (mounted) ref.read(settingsCategoryRequestProvider.notifier).done();
       });

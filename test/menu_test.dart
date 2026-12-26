@@ -391,6 +391,59 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  Future<void> searchFor(WidgetTester tester, String text) async {
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyK);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await tester.pumpAndSettle();
+    await tester.enterText(key('quick-search-field'), text);
+    await tester.pumpAndSettle();
+  }
+
+  Finder found(String text) =>
+      find.descendant(of: key('quick-search'), matching: find.text(text));
+
+  SectionTab openTab(WidgetTester tester) =>
+      tester.widget<UnderlineTabs<SectionTab>>(key('section-tabs')).selected;
+
+  testWidgets('search opens My week and Team, whichever was open last', (
+    tester,
+  ) async {
+    // (Someone who only reviews has Team too.)
+    final container = await pump(tester, scope: ReportScope.own);
+    for (final (name, tab) in const [
+      ('Team', SectionTab.team),
+      ('My week', SectionTab.mine),
+    ]) {
+      container.read(navTabProvider.notifier).set(AppTab.start);
+      await tester.pumpAndSettle();
+      await searchFor(tester, name);
+      await tester.tap(found(name).first);
+      await tester.pumpAndSettle();
+      expect(openTab(tester), tab, reason: name);
+    }
+  });
+
+  testWidgets('a page of one part is found once', (tester) async {
+    await pump(tester, user: _user(UserRole.team, pages: {'home'}));
+    await searchFor(tester, 'overview');
+    expect(found('In Overview'), findsNothing);
+  });
+
+  testWidgets('Staff opens over a search left in Settings', (tester) async {
+    final container = await pump(tester);
+    container.read(navTabProvider.notifier).set(AppTab.settings);
+    await tester.pumpAndSettle();
+    await tester.enterText(key('settings-search'), 'backup');
+    await tester.pumpAndSettle();
+    expect(key('settings-results'), findsOneWidget);
+    container.read(navTabProvider.notifier).set(AppTab.start);
+    await tester.pumpAndSettle();
+    container.read(navTabProvider.notifier).set(AppTab.staff);
+    await tester.pumpAndSettle();
+    expect(find.byType(StaffManagementScreen), findsOneWidget);
+  });
+
   testWidgets('Staff is in Settings, and its old links open it there', (
     tester,
   ) async {

@@ -109,7 +109,7 @@ class _AiAskDialogState extends ConsumerState<AiAskDialog> {
               Text(
                 'Answers come from the figures: clients per person for '
                 'this and last week, month and year; applications, offers '
-                'and COEs; Daily reports; Student tracker; and revenue for '
+                'and COEs; Tasks; Students; and revenue for '
                 'admins and directors. Gemini sees people only as codes, '
                 'never their names.',
                 style: muted,

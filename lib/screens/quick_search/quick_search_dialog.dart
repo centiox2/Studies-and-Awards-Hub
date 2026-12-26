@@ -532,8 +532,10 @@ class _QuickSearchDialogState extends ConsumerState<_QuickSearchDialog> {
     }
     final tabs = [
       for (final e in menu)
-        if (e.views.length > 1 || e.page == MenuPage.reports)
-          for (final t in ref.watch(sectionTabsProvider(e.lead)))
+        // (With a single tab, the page is that tab.)
+        if (ref.watch(sectionTabsProvider(e.lead)) case final tabs
+            when tabs.length > 1)
+          for (final t in tabs)
             // (My week and Team are among the commands.)
             if (t != SectionTab.mine && t != SectionTab.team) (e, t),
     ];
@@ -636,12 +638,11 @@ class _QuickSearchDialogState extends ConsumerState<_QuickSearchDialog> {
             group: 'Commands',
             icon: Icons.view_kanban_outlined,
             title: 'My week',
-            run: (_, ref) =>
-                ref.read(appActionsProvider).selectTab(AppTab.dailyReports),
+            run: (_, ref) => toReports(ref, ReportFocus.mine),
           ),
           'my week board tasks daily reports',
         ),
-        if (meta?.seesOthers ?? false) ...[
+        if ((meta?.seesOthers ?? false) || (meta?.reviews ?? false))
           (
             _Result(
               group: 'Commands',
@@ -654,6 +655,7 @@ class _QuickSearchDialogState extends ConsumerState<_QuickSearchDialog> {
             ),
             'team board people review approve',
           ),
+        if (meta?.seesOthers ?? false)
           (
             _Result(
               group: 'Commands',
@@ -664,7 +666,6 @@ class _QuickSearchDialogState extends ConsumerState<_QuickSearchDialog> {
             ),
             'week summary weekly reporting manager late',
           ),
-        ],
       ],
       if (may(AppTab.todo))
         (

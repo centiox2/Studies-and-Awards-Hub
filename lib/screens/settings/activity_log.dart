@@ -21,7 +21,7 @@ const auditAreas = <(String, String, List<String>)>[
     'Tracker',
     ['weeks', 'staff', 'staff_day_off', 'day_notes', 'client_counts'],
   ),
-  ('tasks', 'Tasks & reports', ['activity_reports', 'report_comments']),
+  ('tasks', 'Tasks', ['activity_reports', 'report_comments']),
   ('applications', 'Applications', ['applications', 'application_imports']),
   ('students', 'Students', ['student_documents']),
   ('todo', 'To-do', ['todo_items', 'todo_team_items']),
