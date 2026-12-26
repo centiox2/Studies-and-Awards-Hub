@@ -525,7 +525,7 @@ void main() {
 
   Future<void> tab(WidgetTester tester, String label) async {
     final f = find.descendant(
-      of: find.byKey(const ValueKey('reports-tab')),
+      of: find.byKey(const ValueKey('section-tabs')),
       matching: find.byWidgetPredicate(
         (w) => w is Text && (w.data ?? '').startsWith(label),
       ),

@@ -15,6 +15,7 @@ import 'package:client_tracker/state/app_state.dart';
 import 'package:client_tracker/services/cloud/cloud_api.dart';
 import 'package:client_tracker/state/app_visibility.dart';
 import 'package:client_tracker/widgets/kept_pages.dart';
+import 'package:client_tracker/state/menu_pages.dart';
 import 'package:client_tracker/state/mobile_navigation.dart';
 import 'package:client_tracker/widgets/app_select.dart';
 import 'package:flutter/material.dart';
@@ -262,9 +263,12 @@ void main() {
         );
         if (granted) {
           container.read(mobileNavigationProvider.notifier).save([
-            AppTab.aiSummary,
+            MenuPage.reports,
           ]);
-          expect(container.read(mobileBarTabsProvider), [AppTab.aiSummary]);
+          // The only report they have: the button is called what it is.
+          final only = container.read(mobileBarProvider).single;
+          expect(only.lead, AppTab.aiSummary);
+          expect(only.label, 'AI summary');
         }
       });
     }

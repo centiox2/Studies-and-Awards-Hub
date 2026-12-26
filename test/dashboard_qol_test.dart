@@ -171,7 +171,7 @@ void main() {
   });
 
   Future<void> openMondayDayOff(WidgetTester tester) async {
-    await tester.tap(find.text('Weekly tracker').first);
+    await tester.tap(find.byKey(const ValueKey('menu-week')));
     await tester.pumpAndSettle();
     final monday = WeekRepository.mondayOf(DateTime.now());
     await tester.tap(find.text('Mon ${monday.day}'));
@@ -326,7 +326,7 @@ void main() {
     weeks.createWeekFor(now.add(const Duration(days: 7)));
     await pumpApp(tester);
 
-    await tester.tap(find.text('Weekly tracker').first);
+    await tester.tap(find.byKey(const ValueKey('menu-week')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('week-picker')));
     await tester.pumpAndSettle();

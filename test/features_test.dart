@@ -164,7 +164,7 @@ void main() {
         existingClients: 2,
       );
       await pumpApp(tester);
-      await tester.tap(find.text('Weekly tracker').first);
+      await tester.tap(find.byKey(const ValueKey('menu-week')));
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('More'));
       await tester.pumpAndSettle();

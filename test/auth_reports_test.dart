@@ -59,7 +59,7 @@ void main() {
     if (tab != null) {
       await tester.tap(
         find.descendant(
-          of: find.byKey(const ValueKey('reports-view')),
+          of: find.byKey(const ValueKey('section-tabs')),
           matching: find.text(tab),
         ),
       );
@@ -119,7 +119,7 @@ void main() {
     expect(find.text('Revenue'), findsWidgets); // the director sees it
     // Nothing that changes data.
     for (final hidden in [
-      'Weekly tracker',
+      'Tracker',
       'New week',
       'Edit in tracker',
       // Settings is open to everyone, but only with their own part.
@@ -138,9 +138,13 @@ void main() {
     expect(find.text('Revenue'), findsNothing);
     expect(find.text('Revenue today'), findsNothing);
     expect(find.byKey(const ValueKey('quick-revenue')), findsNothing);
-    expect(find.text('History'), findsOneWidget);
-    expect(find.text('Staff'), findsOneWidget);
-    expect(find.text('Weekly tracker'), findsNothing);
+    // Past weeks are with the reports for whoever has no tracker.
+    expect(find.byKey(const ValueKey('tab-Past weeks')), findsOneWidget);
+    expect(find.byKey(const ValueKey('menu-week')), findsNothing);
+    expect(find.text('Tracker'), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('menu-settings')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('settings-cat-staff')), findsOneWidget);
   });
 
   testWidgets('Admin team edits everything except revenue and settings', (
@@ -155,8 +159,8 @@ void main() {
       ),
       findsOneWidget,
     );
-    expect(find.text('Weekly tracker'), findsWidgets);
-    expect(find.text('Overview'), findsWidgets);
+    expect(find.byKey(const ValueKey('menu-week')), findsOneWidget);
+    expect(find.byKey(const ValueKey('menu-reports')), findsOneWidget);
     expect(find.text('Revenue'), findsNothing);
     // Settings holds only their own part (theme, password…), no workspace.
     await tester.tap(find.text('Settings').first);
@@ -343,7 +347,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('View'));
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('reports-view')), findsOneWidget);
+    expect(find.byKey(const ValueKey('section-tabs')), findsOneWidget);
     expect(find.text('Mon – Fri'), findsNothing); // History's column
     expect(find.text('Clients by staff'), findsOneWidget); // Clients tab
     expect(
@@ -394,7 +398,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('switch-profile')));
     await tester.pumpAndSettle();
     expect(find.text('Who’s using the app?'), findsOneWidget);
-    expect(find.text('Weekly tracker'), findsNothing);
+    expect(find.text('Tracker'), findsNothing);
   });
 
   testWidgets('wrong password is rejected, and Back returns to the profiles', (
@@ -683,7 +687,7 @@ void main() {
     WeekRepository(db).createWeekFor(DateTime.now());
     await pumpApp(tester, size: const Size(390, 844));
     await openReports(tester);
-    final tabs = find.byKey(const ValueKey('reports-view'));
+    final tabs = find.byKey(const ValueKey('section-tabs'));
     // Phones show the tabs as one segmented control beside Share.
     Future<void> open(String tab) async {
       await tester.tap(find.byKey(ValueKey('tab-$tab')));

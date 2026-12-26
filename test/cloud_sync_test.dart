@@ -3702,7 +3702,7 @@ void main() {
 
   /// The Daily reports tab whose label starts with [label].
   Finder reportsTab(String label) => find.descendant(
-    of: find.byKey(const ValueKey('reports-tab')),
+    of: find.byKey(const ValueKey('section-tabs')),
     matching: find.byWidgetPredicate(
       (w) => w is Text && (w.data ?? '').startsWith(label),
     ),
@@ -5381,7 +5381,7 @@ void main() {
     await settle(tester);
     expect(find.byKey(const ValueKey('todo-reminder')), findsOneWidget);
     expect(
-      find.text('You finished 1 thing today. Send it to Tasks and reports?'),
+      find.text('You finished 1 thing today. Send it to My week?'),
       findsOneWidget,
     );
     await tester.tap(find.text('Review'));

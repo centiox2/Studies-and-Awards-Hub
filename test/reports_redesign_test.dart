@@ -107,7 +107,7 @@ void main() {
     Future<void> openTab(WidgetTester tester, String tab) async {
       await tester.tap(
         find.descendant(
-          of: find.byKey(const ValueKey('reports-view')),
+          of: find.byKey(const ValueKey('section-tabs')),
           matching: find.text(tab),
         ),
       );
@@ -140,7 +140,7 @@ void main() {
       tester,
     ) async {
       await pumpReports(tester);
-      final tabs = find.byKey(const ValueKey('reports-view'));
+      final tabs = find.byKey(const ValueKey('section-tabs'));
       for (final label in ['Clients', 'Applications', 'Revenue', 'Trends']) {
         expect(
           find.descendant(of: tabs, matching: find.text(label)),
@@ -166,7 +166,7 @@ void main() {
       final container = await pumpReports(tester, admin: false);
       final hasTab = find
           .descendant(
-            of: find.byKey(const ValueKey('reports-view')),
+            of: find.byKey(const ValueKey('section-tabs')),
             matching: find.text('Revenue'),
           )
           .evaluate()

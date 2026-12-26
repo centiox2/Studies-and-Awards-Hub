@@ -79,7 +79,14 @@ void main() {
     await openSearch(tester);
     await tester.enterText(find.byType(TextField).last, 'obrien');
     await tester.pumpAndSettle();
-    expect(find.text('CLIENTS'), findsOneWidget);
+    // (The menu has a heading of that name too.)
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('quick-search')),
+        matching: find.text('CLIENTS'),
+      ),
+      findsOneWidget,
+    );
     expect(find.text("Siobhan O'Brien"), findsOneWidget);
     expect(find.text('Ben Otieno'), findsNothing);
 

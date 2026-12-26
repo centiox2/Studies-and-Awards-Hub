@@ -108,7 +108,7 @@ void main() {
     weeks.createWeekFor(now.subtract(const Duration(days: 14)));
     weeks.createWeekFor(now);
     await pumpApp(tester);
-    await tester.tap(find.text('Weekly tracker').first);
+    await tester.tap(find.byKey(const ValueKey('menu-week')));
     await tester.pumpAndSettle();
 
     // Back skips the missing week in between, creating nothing.
@@ -132,8 +132,7 @@ void main() {
     tester,
   ) async {
     await pumpApp(tester);
-    await tester.tap(find.text('Staff').first);
-    await tester.pumpAndSettle();
+    await openView(tester, AppTab.staff);
     final name = find.widgetWithText(TextField, 'Name');
     await tester.tap(name);
     await tester.enterText(name, 'Faith');
@@ -149,7 +148,7 @@ void main() {
   testWidgets('+1 adds a client', (tester) async {
     final week = WeekRepository(db).createWeekFor(DateTime.now());
     await pumpApp(tester);
-    await tester.tap(find.text('Weekly tracker').first);
+    await tester.tap(find.byKey(const ValueKey('menu-week')));
     await tester.pumpAndSettle();
 
     // Hover a cell to reveal its "+", then tap it twice.
@@ -178,7 +177,7 @@ void main() {
     if (now.weekday > DateTime.friday) return; // no "today" column at weekends
     WeekRepository(db).createWeekFor(now);
     await pumpApp(tester);
-    await tester.tap(find.text('Weekly tracker').first);
+    await tester.tap(find.byKey(const ValueKey('menu-week')));
     await tester.pumpAndSettle();
     final focused = FocusManager.instance.primaryFocus?.context;
     expect(

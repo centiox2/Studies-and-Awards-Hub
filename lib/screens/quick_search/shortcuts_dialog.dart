@@ -18,10 +18,7 @@ const _shortcuts = <(String, String)>[
   ),
   ('Ctrl 1 – 8', 'Open the pages in the menu, top to bottom (1 is Home)'),
   ('/', 'Quick search · Tasks: search tasks'),
-  (
-    'N',
-    'Revenue: new payment · Tracker: new week · Tasks: new task',
-  ),
+  ('N', 'Revenue: new payment · Tracker: new week · Tasks: new task'),
   ('Ctrl N', 'New week'),
   (
     'Ctrl Z',

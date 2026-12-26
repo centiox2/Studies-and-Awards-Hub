@@ -1,6 +1,7 @@
 import 'package:client_tracker/app.dart';
 import 'package:client_tracker/services/app_info.dart';
 import 'package:client_tracker/state/app_state.dart';
+import 'package:client_tracker/state/menu_pages.dart';
 import 'package:client_tracker/state/mobile_navigation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -30,6 +31,13 @@ const _other = AppUser(
   role: UserRole.admin,
 );
 
+const _adminBar = [
+  MenuPage.home,
+  MenuPage.tasks,
+  MenuPage.revenue,
+  MenuPage.reports,
+];
+
 void main() {
   late ProviderContainer container;
   setUp(() {
@@ -46,37 +54,49 @@ void main() {
     addTearDown(container.dispose);
   });
 
+  List<MenuPage> bar() => [
+    for (final e in container.read(mobileBarProvider)) e.page,
+  ];
+
   test('each role is offered its own four pages', () {
-    final all = AppTab.values;
-    expect(suggestedMobileBarTabs(all, UserRole.admin), [
-      AppTab.start,
-      AppTab.dailyReports,
-      AppTab.revenue,
-      AppTab.applications,
+    final all = menuEntriesFor(AppTab.values);
+    List<MenuPage> suggested(List<MenuEntry> menu, UserRole role) => [
+      for (final e in suggestedMobileBar(menu, role)) e.page,
+    ];
+    expect(suggested(all, UserRole.admin), _adminBar);
+    expect(suggested(all, UserRole.adminTeam), [
+      MenuPage.home,
+      MenuPage.tasks,
+      MenuPage.tracker,
+      MenuPage.applications,
     ]);
-    expect(suggestedMobileBarTabs(all, UserRole.adminTeam), [
-      AppTab.start,
-      AppTab.week,
-      AppTab.dailyReports,
-      AppTab.applications,
+    expect(suggested(all, UserRole.team), [
+      MenuPage.home,
+      MenuPage.tasks,
+      MenuPage.students,
+      MenuPage.applications,
     ]);
-    expect(suggestedMobileBarTabs(all, UserRole.team), [
-      AppTab.start,
-      AppTab.dailyReports,
-      AppTab.todo,
-      AppTab.applications,
+    expect(suggested(all, UserRole.director), [
+      MenuPage.home,
+      MenuPage.tasks,
+      MenuPage.reports,
+      MenuPage.revenue,
     ]);
     // Only pages the person may open, filled up from the others.
     expect(
-      suggestedMobileBarTabs([
-        AppTab.start,
-        AppTab.home,
-        AppTab.reports,
-        AppTab.history,
-        AppTab.staff,
-        AppTab.settings,
-      ], UserRole.director),
-      [AppTab.start, AppTab.reports, AppTab.home, AppTab.history],
+      suggested(
+        menuEntriesFor([
+          AppTab.start,
+          AppTab.home,
+          AppTab.reports,
+          AppTab.history,
+          AppTab.converter,
+          AppTab.staff,
+          AppTab.settings,
+        ]),
+        UserRole.director,
+      ),
+      [MenuPage.home, MenuPage.reports, MenuPage.converter, MenuPage.settings],
     );
   });
 
@@ -102,12 +122,7 @@ void main() {
     // The admin's suggestion, saved as it is.
     await tester.tap(find.byKey(const ValueKey('nav-save')));
     await tester.pumpAndSettle();
-    expect(container.read(mobileBarTabsProvider), [
-      AppTab.start,
-      AppTab.dailyReports,
-      AppTab.revenue,
-      AppTab.applications,
-    ]);
+    expect(bar(), _adminBar);
     expect(container.read(mobileNavigationAskedProvider), isTrue);
 
     // Opening the app again asks nothing.
@@ -134,7 +149,7 @@ void main() {
     AppInfo.showWhatsNew = true;
     addTearDown(() => AppInfo.showWhatsNew = false);
     container.read(uiPrefProvider).set('seen_version', AppInfo.version);
-    final before = container.read(mobileBarTabsProvider);
+    final before = bar();
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
@@ -144,7 +159,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('nav-cancel')));
     await tester.pumpAndSettle();
-    expect(container.read(mobileBarTabsProvider), before);
+    expect(bar(), before);
     expect(container.read(mobileNavigationAskedProvider), isTrue);
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pumpAndSettle();
@@ -196,30 +211,47 @@ void main() {
     await tester.pumpAndSettle();
   });
 
-  test('a bar saved before Home opens Home where it had the Overview', () {
-    final prefs = container.read(uiPrefProvider);
+  group('a bar saved by an older version', () {
     const key = 'navigation.bottom.user.1';
-    prefs.set(key, '["home","todo","history"]');
-    container.invalidate(mobileNavigationProvider);
-    const now = [AppTab.start, AppTab.todo, AppTab.history];
-    expect(container.read(mobileBarTabsProvider), now);
-    // Saved since: the Overview is the Overview.
-    const chosen = [AppTab.home, AppTab.start];
-    container.read(mobileNavigationProvider.notifier).save(chosen);
-    container.invalidate(mobileNavigationProvider);
-    expect(container.read(mobileBarTabsProvider), chosen);
-    // Not something this app wrote: the usual bar.
-    prefs.set(key, '{"tabs":3}');
-    container.invalidate(mobileNavigationProvider);
-    expect(container.read(mobileNavigationProvider), isNull);
+    List<MenuPage> saved(String json) {
+      container.read(uiPrefProvider).set(key, json);
+      container.invalidate(mobileNavigationProvider);
+      return bar();
+    }
+
+    test('before Home: its Overview button opens Home', () {
+      expect(saved('["home","week","revenue"]'), [
+        MenuPage.home,
+        MenuPage.tracker,
+        MenuPage.revenue,
+      ]);
+    });
+
+    test('pages that are one page now are one button', () {
+      expect(saved('{"tabs":["todo","dailyReports","history","week"]}'), [
+        MenuPage.tasks,
+        MenuPage.tracker,
+      ]);
+      expect(saved('{"tabs":["home","reports","staff","start"]}'), [
+        MenuPage.reports,
+        MenuPage.settings,
+        MenuPage.home,
+      ]);
+    });
+
+    test('not something this app wrote: the usual bar', () {
+      expect(saved('{"tabs":3}'), _adminBar);
+      expect(saved('{"tabs":["gone"]}'), _adminBar);
+      expect(container.read(mobileNavigationProvider), isNull);
+    });
   });
 
   test('restoring the default order forgets the saved choice', () {
     final notifier = container.read(mobileNavigationProvider.notifier);
-    notifier.save([AppTab.revenue, AppTab.staff]);
+    notifier.save([MenuPage.revenue, MenuPage.settings]);
     expect(container.read(mobileNavigationProvider), [
-      AppTab.revenue,
-      AppTab.staff,
+      MenuPage.revenue,
+      MenuPage.settings,
     ]);
     notifier.reset();
     expect(container.read(mobileNavigationProvider), isNull);
@@ -230,22 +262,24 @@ void main() {
   });
 
   test('custom order persists and switching people keeps separate choices', () {
-    const chosen = [AppTab.todo, AppTab.dailyReports, AppTab.applications];
+    const chosen = [MenuPage.reports, MenuPage.tasks, MenuPage.applications];
     container.read(mobileNavigationProvider.notifier).save(chosen);
-    expect(container.read(mobileBarTabsProvider), chosen);
+    expect(bar(), chosen);
     container.invalidate(mobileNavigationProvider);
-    expect(container.read(mobileBarTabsProvider), chosen);
+    expect(bar(), chosen);
     container.read(currentUserProvider.notifier).signedIn(_other);
     expect(container.read(mobileNavigationProvider), isNull);
-    container.read(mobileNavigationProvider.notifier).save([AppTab.history]);
+    container.read(mobileNavigationProvider.notifier).save([MenuPage.tracker]);
     container.read(currentUserProvider.notifier).signedIn(_admin);
-    expect(container.read(mobileBarTabsProvider), chosen);
+    expect(bar(), chosen);
   });
 
   test(
     'revoked access removes a saved destination and provides a safe fallback',
     () {
-      container.read(mobileNavigationProvider.notifier).save([AppTab.revenue]);
+      container.read(mobileNavigationProvider.notifier).save([
+        MenuPage.revenue,
+      ]);
       container
           .read(currentUserProvider.notifier)
           .update(
@@ -261,11 +295,8 @@ void main() {
         container.read(availableAppTabsProvider),
         isNot(contains(AppTab.revenue)),
       );
-      expect(
-        container.read(mobileBarTabsProvider),
-        isNot(contains(AppTab.revenue)),
-      );
-      expect(container.read(mobileBarTabsProvider), isNotEmpty);
+      expect(bar(), isNot(contains(MenuPage.revenue)));
+      expect(bar(), isNotEmpty);
     },
   );
 
@@ -273,14 +304,17 @@ void main() {
     final settings = container.read(mobileNavigationProvider.notifier);
     expect(() => settings.save([]), throwsArgumentError);
     expect(
-      () => settings.save(AppTab.values.take(5).toList()),
+      () => settings.save(const [
+        MenuPage.home,
+        MenuPage.tasks,
+        MenuPage.tracker,
+        MenuPage.applications,
+        MenuPage.reports,
+      ]),
       throwsArgumentError,
     );
-    settings.save([AppTab.todo, AppTab.todo, AppTab.history]);
-    expect(container.read(mobileBarTabsProvider), [
-      AppTab.todo,
-      AppTab.history,
-    ]);
+    settings.save([MenuPage.tasks, MenuPage.tasks, MenuPage.tracker]);
+    expect(bar(), [MenuPage.tasks, MenuPage.tracker]);
     settings.reset();
     expect(container.read(mobileNavigationProvider), isNull);
     container.invalidate(mobileNavigationProvider);
@@ -305,7 +339,7 @@ void main() {
     // the device itself.
     const own = [AppTab.start, AppTab.converter, AppTab.settings];
     expect(container.read(availableAppTabsProvider), own);
-    expect(container.read(mobileBarTabsProvider), own);
+    expect(bar(), [MenuPage.home, MenuPage.converter, MenuPage.settings]);
 
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
@@ -366,7 +400,7 @@ void main() {
       expect(find.textContaining('4 of 4'), findsOneWidget);
       expect(find.textContaining('The bar is full'), findsOneWidget);
       ButtonStyleButton add() => tester.widget<ButtonStyleButton>(
-        find.byKey(const ValueKey('nav-add-todo')),
+        find.byKey(const ValueKey('nav-add-week')),
       );
       expect(add().onPressed, isNull);
       await tapKey('nav-remove-reports');
@@ -376,26 +410,25 @@ void main() {
         findsOneWidget,
       );
       expect(add().onPressed, isNotNull);
-      await tapKey('nav-add-todo');
-      await tapKey('nav-up-todo');
+      await tapKey('nav-add-week');
+      await tapKey('nav-up-week');
       await tapKey('nav-save');
-      expect(container.read(mobileBarTabsProvider), [
-        AppTab.start,
-        AppTab.applications,
-        AppTab.todo,
-        AppTab.week,
+      expect(bar(), [
+        MenuPage.home,
+        MenuPage.tasks,
+        MenuPage.tracker,
+        MenuPage.revenue,
       ]);
-      final bar = find.byType(NavigationBar);
+      final buttons = find.byType(NavigationBar);
       expect(
-        find.descendant(of: bar, matching: find.text('To-do')),
+        find.descendant(of: buttons, matching: find.text('Tracker')),
         findsOneWidget,
       );
       await tester.tap(find.text('More').last);
       await tester.pumpAndSettle();
-      expect(find.text('Revenue'), findsOneWidget);
-      await tester.tap(find.text('Revenue'));
+      await tester.tap(find.byKey(const ValueKey('more-applications')));
       await tester.pumpAndSettle();
-      expect(container.read(navTabProvider), AppTab.revenue);
+      expect(container.read(navTabProvider), AppTab.applications);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pumpAndSettle();

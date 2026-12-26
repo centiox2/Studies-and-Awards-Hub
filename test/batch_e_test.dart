@@ -12,6 +12,7 @@ import 'package:client_tracker/screens/quick_search/quick_search_dialog.dart'
 import 'package:client_tracker/screens/settings/navigation_section.dart'
     show NavigationEditor;
 import 'package:client_tracker/services/app_links.dart';
+import 'package:client_tracker/state/menu_pages.dart';
 import 'package:client_tracker/state/mobile_navigation.dart';
 import 'package:client_tracker/state/app_state.dart';
 import 'package:client_tracker/widgets/detail_pane.dart';
@@ -307,14 +308,14 @@ void main() {
     ApplicationRepository(db).importCsv(csv);
     final container = await pumpApp(tester, size: const Size(390, 844));
     container.read(mobileNavigationProvider.notifier).save(const [
-      AppTab.home,
-      AppTab.applications,
-      AppTab.todo,
-      AppTab.week,
+      MenuPage.reports,
+      MenuPage.applications,
+      MenuPage.tasks,
+      MenuPage.tracker,
     ]);
     await tester.pumpAndSettle();
-    final bar = container.read(mobileBarTabsProvider);
-    expect(bar, contains(AppTab.applications));
+    final bar = container.read(mobileBarProvider);
+    expect(bar.map((e) => e.page), contains(MenuPage.applications));
     // Something opened in Applications lately.
     container
         .read(recentlyViewedProvider.notifier)
@@ -340,7 +341,7 @@ void main() {
     // A quick tap still just opens the page.
     await tester.tap(find.text(bar.first.shortLabel).last);
     await tester.pumpAndSettle();
-    expect(container.read(navTabProvider), bar.first);
+    expect(bar.first.has(container.read(navTabProvider)), isTrue);
     expect(sheet, findsNothing);
 
     // More: change the bar.

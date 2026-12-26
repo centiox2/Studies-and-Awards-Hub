@@ -103,7 +103,7 @@ void main() {
   ) async {
     await pumpApp(tester);
 
-    await tester.tap(find.text('Weekly tracker').first);
+    await tester.tap(find.byKey(const ValueKey('menu-week')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('New week').first);
     await tester.pumpAndSettle();
@@ -131,7 +131,7 @@ void main() {
     await pumpApp(tester);
 
     // Open the Week tab (icon rail on desktop).
-    await tester.tap(find.text('Weekly tracker').first);
+    await tester.tap(find.byKey(const ValueKey('menu-week')));
     await tester.pumpAndSettle();
 
     // The board lays fields out as [Mon New, Mon Existing, Tue New, …] per
@@ -182,7 +182,7 @@ void main() {
     WeekRepository(db).createWeekFor(DateTime.now());
     await pumpApp(tester);
 
-    await tester.tap(find.text('Weekly tracker').first);
+    await tester.tap(find.byKey(const ValueKey('menu-week')));
     await tester.pumpAndSettle();
 
     final firstCountField = find.byType(TextField).at(1);
@@ -223,7 +223,9 @@ void main() {
     WeekRepository(db).createWeekFor(DateTime(2026, 9, 28));
     await pumpApp(tester);
 
-    await tester.tap(find.text('History').first);
+    await tester.tap(find.byKey(const ValueKey('menu-week')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('tab-Past weeks')));
     await tester.pumpAndSettle();
 
     expect(
@@ -235,7 +237,10 @@ void main() {
   testWidgets('staff screen lists seeded staff', (tester) async {
     await pumpApp(tester);
 
-    await tester.tap(find.text('Staff').first);
+    // In Settings, with the rest of the organisation.
+    await tester.tap(find.byKey(const ValueKey('menu-settings')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('settings-cat-staff')));
     await tester.pumpAndSettle();
 
     expect(find.text('Alex'), findsOneWidget);
@@ -260,7 +265,7 @@ void main() {
     WeekRepository(db).createWeekFor(DateTime.now());
     await pumpApp(tester);
 
-    await tester.tap(find.text('Weekly tracker').first);
+    await tester.tap(find.byKey(const ValueKey('menu-week')));
     await tester.pumpAndSettle();
 
     // Open the time-off editor from the first staff name on the board.
@@ -292,8 +297,10 @@ void main() {
     await pumpApp(tester, size: const Size(390, 844));
     expect(tester.takeException(), isNull, reason: 'mobile shell');
 
-    // The phone's bottom bar uses short labels.
-    await tester.tap(find.text('Tracker').last);
+    // Under "More" in the phone's bottom bar.
+    await tester.tap(find.text('More'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('more-week')));
     await tester.pumpAndSettle();
     final trackerLayoutError = tester.takeException();
     expect(trackerLayoutError, isNull, reason: '$trackerLayoutError');
@@ -302,10 +309,12 @@ void main() {
     expect(find.text('EXISTING'), findsOneWidget);
     expect(find.byType(TextField), findsWidgets);
 
-    // Staff is under "More" in the phone's bottom bar.
+    // Staff is in Settings, under "More" too.
     await tester.tap(find.text('More'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Staff').last);
+    await tester.tap(find.byKey(const ValueKey('more-settings')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('settings-cat-staff')));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
     expect(find.text('Alex'), findsOneWidget);
@@ -322,12 +331,11 @@ void main() {
     expect(find.byKey(const ValueKey('sidebar')), findsOneWidget);
     expect(find.byType(NavigationBar), findsNothing);
     for (final screen in [
-      'Weekly tracker',
+      'Tracker',
       'Revenue',
-      'History',
-      'Staff',
+      'Reports',
       'Settings',
-      'Overview',
+      'Home',
     ]) {
       await tester.tap(find.byTooltip(screen).first);
       await tester.pumpAndSettle();
@@ -354,7 +362,7 @@ void main() {
     WeekRepository(db).createWeekFor(DateTime.now());
     await pumpApp(tester, size: const Size(1920, 1080));
 
-    await tester.tap(find.text('Weekly tracker').first);
+    await tester.tap(find.byKey(const ValueKey('menu-week')));
     await tester.pumpAndSettle();
 
     // The summary cards sit under the board (Clarity), side by side.

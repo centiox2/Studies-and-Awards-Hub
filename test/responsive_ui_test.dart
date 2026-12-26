@@ -292,7 +292,7 @@ void main() {
               ? find.byKey(const ValueKey('todo-history'))
               : tab == AppTab.reports
               ? find.descendant(
-                  of: find.byKey(const ValueKey('reports-view')),
+                  of: find.byKey(const ValueKey('section-tabs')),
                   matching: find.text(label),
                 )
               : name == 'report-staff-dialog'
@@ -344,11 +344,7 @@ void main() {
         }
         if (name == 'dailyReports' && mode == 'max-text') {
           expect(
-            find
-                .byKey(
-                  ValueKey(size.width < 600 ? 'tab-Team' : 'tab-Team board'),
-                )
-                .hitTestable(),
+            find.byKey(const ValueKey('tab-Team')).hitTestable(),
             findsOneWidget,
           );
         }

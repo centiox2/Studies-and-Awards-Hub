@@ -17,6 +17,7 @@ import 'package:client_tracker/services/student_documents.dart';
 import 'package:client_tracker/services/students_service.dart';
 import 'package:client_tracker/services/todo_service.dart';
 import 'package:client_tracker/state/app_state.dart';
+import 'package:client_tracker/state/menu_pages.dart';
 import 'package:client_tracker/state/mobile_navigation.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -442,16 +443,21 @@ void main() {
       testWidgets('is Home for ${role.name}, with their own pages', (
         tester,
       ) async {
-        final container = await pumpHome(tester, user: _user(role));
+        // (The card of pages is for phones: a computer has the menu.)
+        final container = await pumpHome(
+          tester,
+          user: _user(role),
+          size: const Size(390, 4000),
+        );
         expect(container.read(navTabProvider), AppTab.start);
         expect(key('home-page'), findsOneWidget);
-        // Every page they have is there, and no other.
-        final allowed = container.read(availableAppTabsProvider);
-        expect(allowed.first, AppTab.start);
+        // Every page of their menu is there, and no other.
+        final menu = container.read(menuEntriesProvider);
+        expect(menu.first.page, MenuPage.home);
         for (final t in AppTab.values) {
           expect(
             key('home-page-${t.name}'),
-            t != AppTab.start && allowed.contains(t)
+            t != AppTab.start && menu.any((e) => e.lead == t)
                 ? findsOneWidget
                 : findsNothing,
             reason: t.name,
@@ -495,7 +501,9 @@ void main() {
       expect(key('home-page'), findsOneWidget);
     });
 
-    testWidgets('Ctrl+1 is Home, and Ctrl+2 the Overview', (tester) async {
+    testWidgets('Ctrl+1 is Home, and the rest in the menu’s order', (
+      tester,
+    ) async {
       final container = await pumpHome(tester);
       Future<void> ctrl(LogicalKeyboardKey k) async {
         await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
@@ -505,7 +513,9 @@ void main() {
       }
 
       await ctrl(LogicalKeyboardKey.digit2);
-      expect(container.read(navTabProvider), AppTab.home);
+      expect(container.read(navTabProvider), AppTab.dailyReports);
+      await ctrl(LogicalKeyboardKey.digit3);
+      expect(container.read(navTabProvider), AppTab.week);
       await ctrl(LogicalKeyboardKey.digit1);
       expect(container.read(navTabProvider), AppTab.start);
     });
@@ -844,16 +854,24 @@ void main() {
       expect(key('home-needs'), findsOneWidget);
     });
 
-    testWidgets('starred pages come first', (tester) async {
-      final container = await pumpHome(tester);
+    testWidgets('starred pages come first; a starred tab has its own row', (
+      tester,
+    ) async {
+      // On phones: a computer has the menu beside the page.
+      final container = await pumpHome(tester, size: const Size(390, 3600));
+      await container
+          .read(favouritesProvider.notifier)
+          .toggle(FavouriteKind.page, AppTab.revenue.name);
       await container
           .read(favouritesProvider.notifier)
           .toggle(FavouriteKind.page, AppTab.history.name);
       await tester.pumpAndSettle();
-      final star = tester.getTopLeft(key('home-page-history'));
-      final next = tester.getTopLeft(key('home-page-home'));
+      final star = tester.getTopLeft(key('home-page-revenue'));
+      final next = tester.getTopLeft(key('home-page-dailyReports'));
       expect(star.dy, next.dy);
       expect(star.dx, lessThan(next.dx));
+      await tap(tester, 'home-page-history');
+      expect(container.read(navTabProvider), AppTab.history);
     });
   });
 

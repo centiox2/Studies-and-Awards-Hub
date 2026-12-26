@@ -30,6 +30,14 @@ AppDatabase openWorkspaceTestDatabase() {
   return db;
 }
 
+/// Opens a view of the app directly, wherever it is in the menu.
+Future<void> openView(WidgetTester tester, AppTab view) async {
+  ProviderScope.containerOf(tester.element(find.byType(HomeShell)))
+      .read(navTabProvider.notifier)
+      .set(view);
+  await tester.pumpAndSettle();
+}
+
 /// The app opens on Home: goes on to the Overview, for tests about it.
 Future<void> openOverview(WidgetTester tester) async {
   ProviderScope.containerOf(tester.element(find.byType(HomeShell)))

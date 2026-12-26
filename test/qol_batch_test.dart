@@ -319,7 +319,7 @@ void main() {
     expect(at('client-trend').dx, greaterThan(at('applications').dx));
   });
 
-  testWidgets('phone bottom bar: Applications where Daily reports was', (
+  testWidgets('phone bottom bar: four pages, and the rest under More', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(390, 844);
@@ -343,11 +343,11 @@ void main() {
       ))
         d.label,
     ];
-    expect(labels(), ['Home', 'Apps', 'Tracker', 'Reports', 'More']);
+    expect(labels(), ['Home', 'Tasks', 'Revenue', 'Reports', 'More']);
 
     await tester.tap(find.text('More').last);
     await tester.pumpAndSettle();
-    expect(find.text('Tasks and reports'), findsWidgets);
+    expect(find.byKey(const ValueKey('more-applications')), findsOneWidget);
   });
 
   testWidgets('on a Windows PC a card moves only after press and hold', (

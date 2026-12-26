@@ -103,7 +103,7 @@ void main() {
     Future<void> openTab(WidgetTester tester, String tab) async {
       await tester.tap(
         find.descendant(
-          of: find.byKey(const ValueKey('reports-view')),
+          of: find.byKey(const ValueKey('section-tabs')),
           matching: find.text(tab),
         ),
       );

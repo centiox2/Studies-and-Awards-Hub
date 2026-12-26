@@ -231,10 +231,10 @@ void main() {
     expect(pageLeft() - width(), closeTo(gap, 1));
     expect(pageWidth(), closeTo(before + 248 - 64, 1));
     // Names are gone; icons still open their pages.
-    expect(find.text('WORKSPACE'), findsNothing);
-    await tester.tap(find.byKey(const ValueKey('strip-staff')));
+    expect(find.text('CLIENTS'), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('strip-week')));
     await tester.pumpAndSettle();
-    expect(find.text('Add staff member'), findsOneWidget);
+    expect(find.byKey(const ValueKey('tab-Past weeks')), findsOneWidget);
     // Remembered on this device.
     final saved = db.raw.select(
       "SELECT v FROM sync_state WHERE k = 'sidebar_collapsed';",
@@ -243,7 +243,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('sidebar-expand')));
     await tester.pumpAndSettle();
     expect(width(), 248);
-    expect(find.text('WORKSPACE'), findsOneWidget);
+    expect(find.text('CLIENTS'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }
