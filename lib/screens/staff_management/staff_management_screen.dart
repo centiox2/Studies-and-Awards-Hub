@@ -76,7 +76,7 @@ class _StaffManagementScreenState extends ConsumerState<StaffManagementScreen> {
         final top = widget.embedded ? 0.0 : 18.0;
         final wide = viewport.maxWidth >= 1080;
         // Under everyone's names nobody would find it.
-        final addFirst = !wide && viewport.maxWidth >= 600;
+        final addFirst = !wide && viewport.maxWidth >= 520;
 
         final team = _Panel(
           title: 'Team',
@@ -693,10 +693,9 @@ class _AddStaffPanelState extends State<_AddStaffPanel> {
       icon: Icons.person_add_alt,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(20, 16, 20, 18),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            TextField(
+        child: LayoutBuilder(
+          builder: (context, box) {
+            final field = TextField(
               controller: _name,
               textCapitalization: TextCapitalization.words,
               decoration: const InputDecoration(
@@ -704,14 +703,26 @@ class _AddStaffPanelState extends State<_AddStaffPanel> {
                 hintText: 'e.g. Faith Wanjiru',
               ),
               onSubmitted: (_) => _submit(),
-            ),
-            const SizedBox(height: 10),
-            FilledButton.icon(
+            );
+            final button = FilledButton.icon(
               onPressed: _submit,
               icon: const Icon(Icons.add, size: 16),
               label: const Text('Add to the team'),
-            ),
-          ],
+            );
+            if (box.maxWidth >= MediaQuery.textScalerOf(context).scale(420)) {
+              return Row(
+                children: [
+                  Expanded(child: field),
+                  const SizedBox(width: 12),
+                  button,
+                ],
+              );
+            }
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [field, const SizedBox(height: 10), button],
+            );
+          },
         ),
       ),
     );

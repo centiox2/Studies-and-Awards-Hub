@@ -136,7 +136,8 @@ class _Online {
   Future<Object?> call(String name, [Map<String, Object?>? p]) async {
     calls.add((name, p));
     if (offline) throw CloudException('offline');
-    final now = DateTime.now();
+    // (The office's day, as the page has it.)
+    final now = homeNow();
     String day(int from) =>
         DateUtils.dateOnly(now)
             .add(Duration(days: from))
@@ -419,7 +420,7 @@ void main() {
           user ?? _user(UserRole.admin),
           students: students,
           tables: tables,
-          start: noStart ? null : sampleReportsStart(),
+          start: noStart ? null : sampleReportsStart(on: homeNow()),
           more: more,
         ),
         child: const ClientTrackerApp(),
@@ -739,7 +740,11 @@ void main() {
   group('Quick actions', () {
     List<String> actionsFor(AppUser user, {List<GridTable> tables = const []}) {
       final c = ProviderContainer(
-        overrides: overrides(user, tables: tables, start: sampleReportsStart()),
+        overrides: overrides(
+          user,
+          tables: tables,
+          start: sampleReportsStart(on: homeNow()),
+        ),
       );
       addTearDown(c.dispose);
       final sub = c.listen(homeActionsProvider, (_, _) {});
@@ -938,7 +943,7 @@ void main() {
               _user(role),
               students: true,
               tables: role == UserRole.team ? const [] : _tables,
-              start: sampleReportsStart(),
+              start: sampleReportsStart(on: homeNow()),
               more: [
                 expiringDocumentsProvider.overrideWith(
                   () => _Documents([

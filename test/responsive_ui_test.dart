@@ -198,7 +198,9 @@ void main() {
             overrides: [
               databaseProvider.overrideWithValue(db),
               adminSessionProvider.overrideWith(SignedInSession.new),
-              navTabProvider.overrideWith(() => InitialTab(tab)),
+              navTabProvider.overrideWith(
+                () => InitialTab(tab == AppTab.staff ? AppTab.settings : tab),
+              ),
               accountsEnabledProvider.overrideWithValue(
                 tab == AppTab.start ||
                     tab == AppTab.dailyReports ||
@@ -345,10 +347,11 @@ void main() {
           await tester.pumpAndSettle();
         }
         if (name == 'dailyReports' && mode == 'max-text') {
-          expect(
-            find.byKey(const ValueKey('tab-Team')).hitTestable(),
-            findsOneWidget,
-          );
+          // The tabs scroll sideways: the third is a swipe away.
+          final team = find.byKey(const ValueKey('tab-Team'));
+          await tester.ensureVisible(team);
+          await tester.pumpAndSettle();
+          expect(team.hitTestable(), findsOneWidget);
         }
         expect(tester.takeException(), isNull);
         if (mode == 'max-text' && (name == 'staff' || name == 'history')) {

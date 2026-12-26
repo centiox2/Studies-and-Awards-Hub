@@ -89,6 +89,9 @@ void main() {
 
       expect(find.byIcon(Icons.delete_outline), findsNothing);
       expect(find.byIcon(Icons.edit_outlined), findsNothing);
+      // The last of the names: further down the list.
+      await tester.ensureVisible(find.byTooltip('Actions for Quinn Test'));
+      await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Actions for Quinn Test'));
       await tester.pumpAndSettle();
       expect(find.text('Rename'), findsOneWidget);

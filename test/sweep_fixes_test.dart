@@ -37,6 +37,9 @@ void main() {
             .read(navTabProvider.notifier)
             .set(AppTab.staff);
         await tester.pumpAndSettle();
+        // The last of the names: further down the list.
+        await tester.ensureVisible(find.byTooltip('Actions for Quinn Test'));
+        await tester.pumpAndSettle();
         await tester.tap(find.byTooltip('Actions for Quinn Test'));
         await tester.pumpAndSettle();
         await tester.tap(find.text('Rename'));

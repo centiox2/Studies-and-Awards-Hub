@@ -253,7 +253,7 @@ void main() {
     expect(find.text('Person'), findsOneWidget);
     expect(find.textContaining(' days'), findsWidgets);
     // Tasks: the team's board.
-    await tester.tap(find.text('Tasks'));
+    await tester.tap(find.byKey(const ValueKey('team-tasks-tab')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('team-board')), findsOneWidget);
     expect(tester.takeException(), isNull);

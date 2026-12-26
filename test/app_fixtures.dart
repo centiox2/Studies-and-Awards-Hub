@@ -207,8 +207,8 @@ Future<Object?> sampleReportCalls(
   ];
 }
 
-ReportsStart sampleReportsStart() {
-  final today = DateUtils.dateOnly(DateTime.now());
+ReportsStart sampleReportsStart({DateTime? on}) {
+  final today = DateUtils.dateOnly(on ?? DateTime.now());
   return ReportsStart(
     meta: ReportsMeta(
       today: today,
