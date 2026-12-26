@@ -2,7 +2,6 @@
 // pages of their own, and that nothing got harder to find.
 import 'package:client_tracker/app.dart';
 import 'package:client_tracker/database/database.dart';
-import 'package:client_tracker/models/daily_report.dart';
 import 'package:client_tracker/screens/home/home_moved_note.dart';
 import 'package:client_tracker/screens/menu_stars.dart';
 import 'package:client_tracker/screens/staff_management/staff_management_screen.dart';
@@ -79,7 +78,8 @@ List<String> _menu(List<AppTab> views) => [
 ];
 
 void main() {
-  setUpAll(loadReviewFonts);
+  // (With the app's own letters: where the tabs are depends on them.)
+  setUpAll(() => loadReviewFonts(always: true));
 
   group('who has what in the menu', () {
     test('everything: eleven pages, in their groups', () {
@@ -295,6 +295,7 @@ void main() {
       tester,
     ) async {
       final container = await pump(tester, size: size, text: text);
+      final width = <double>{};
       for (final parts in const [
         [AppTab.dailyReports, AppTab.todo],
         [AppTab.week, AppTab.history],
@@ -307,8 +308,13 @@ void main() {
           final y = tester.getTopLeft(key('section-tabs')).dy;
           expect(y, closeTo(top ?? y, 0.5), reason: '${view.name} moved it');
           top = y;
+          // As wide as the page: no button beside it squeezes the names.
+          if (view != AppTab.reports) {
+            width.add(tester.getSize(key('section-tabs')).width);
+          }
         }
       }
+      expect(width, hasLength(1));
       expect(tester.takeException(), isNull);
     });
   }
@@ -467,7 +473,7 @@ void main() {
       await stars.toggle(FavouriteKind.page, starredTableRef(2));
       await stars.toggle(FavouriteKind.page, AppTab.todo.name);
       await tester.pumpAndSettle();
-      await shot('home');
+      await shot('start');
       for (final view in [
         AppTab.dailyReports,
         AppTab.todo,

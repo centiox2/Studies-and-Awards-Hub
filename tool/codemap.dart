@@ -313,7 +313,7 @@ signed-in person's token (`CloudSyncController.callAsUser`). The look comes from
 | Which page is open, session and roles | `lib/state/app_state.dart` |
 | Signing in, accounts, roles and access | `lib/services/account_services.dart`, `lib/screens/auth/`, `lib/screens/settings/users_section.dart` |
 | Sync with the online database | `lib/state/cloud_sync.dart`, `lib/services/cloud/` |
-| Tasks and reports (boards, task panel, team, insights) | `lib/screens/daily_reports/`, `lib/services/daily_reports_service.dart`, `lib/models/daily_report.dart`, `lib/models/task_rights.dart` |
+| Tasks (boards, task panel, team, insights) | `lib/screens/daily_reports/`, `lib/services/daily_reports_service.dart`, `lib/models/daily_report.dart`, `lib/models/task_rights.dart` |
 | Changes kept offline and sent later | `lib/services/edit_queue.dart` |
 | To-do list | `lib/screens/todo/`, `lib/services/todo_service.dart`, `lib/services/todo_model.dart` |
 | Applications and documents | `lib/screens/applications/`, `lib/repositories/application_repository.dart` |
@@ -563,7 +563,9 @@ List<(String, String, String)> _pages() {
   };
   final screens = {
     for (final m in RegExp(
-      r'AppTab\.(\w+) => (?:const )?(\w+)\(',
+      // (A page under its tabs: the page itself. Several names, one page.)
+      r'(?:AppTab\.\w+ \|\| )?AppTab\.(\w+) => (?:const )?'
+      r'(?:WithSectionTabs\(\s*tab: [\w.]+,\s*child: )?(\w+)\(',
     ).allMatches(shell))
       m[1]!: m[2]!,
   };

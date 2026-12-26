@@ -6,8 +6,10 @@ import 'package:flutter/services.dart';
 /// font and icons, so the pictures look like the app.
 final reviewCapture = Platform.environment['UI_REVIEW_CAPTURE'] == '1';
 
-Future<void> loadReviewFonts() async {
-  if (!reviewCapture) return;
+///
+/// [always]: also in a test that measures the page as it really is.
+Future<void> loadReviewFonts({bool always = false}) async {
+  if (!reviewCapture && !always) return;
   final inter = FontLoader('Inter');
   for (final weight in [400, 500, 600, 700]) {
     inter.addFont(rootBundle.load('assets/fonts/Inter-$weight.ttf'));

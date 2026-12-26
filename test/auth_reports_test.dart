@@ -327,15 +327,12 @@ void main() {
     await pumpApp(tester);
 
     // History: weeks listed with View, but nothing to delete.
-    // (Home has History among its pages too.)
-    await tester.tap(find.byIcon(Icons.history).first);
-    await tester.pumpAndSettle();
+    await openView(tester, AppTab.history);
     expect(find.text('View'), findsOneWidget);
     expect(find.byTooltip('More for this week'), findsNothing);
 
     // Staff: the team, with no add, rename, deactivate, delete or reorder.
-    await tester.tap(find.text('Staff').first);
-    await tester.pumpAndSettle();
+    await openView(tester, AppTab.staff);
     expect(find.text('Team'), findsOneWidget);
     expect(find.text('Add to the team'), findsNothing);
     expect(find.byIcon(Icons.more_horiz), findsNothing);
@@ -343,8 +340,7 @@ void main() {
     expect(find.byIcon(Icons.drag_indicator), findsNothing);
 
     // View opens that week's detailed report.
-    await tester.tap(find.byIcon(Icons.history));
-    await tester.pumpAndSettle();
+    await openView(tester, AppTab.history);
     await tester.tap(find.text('View'));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('section-tabs')), findsOneWidget);

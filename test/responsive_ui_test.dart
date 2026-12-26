@@ -250,6 +250,8 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
+        // A part of Settings: opened the way the app does.
+        if (tab == AppTab.staff) await openView(tester, tab);
         for (var label in steps) {
           // Phones have no table (the list instead).
           if ((name == 'students-table' || name == 'applications-table') &&

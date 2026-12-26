@@ -842,7 +842,7 @@ void main() {
 
   group('Made your own', () {
     testWidgets('parts can be hidden, quick actions too', (tester) async {
-      await pumpHome(tester);
+      await pumpHome(tester, size: const Size(390, 3600));
       await tap(tester, 'home-customise');
       expect(key('board-picker'), findsOneWidget);
       await tap(tester, 'board-show-pages');
@@ -866,8 +866,8 @@ void main() {
           .read(favouritesProvider.notifier)
           .toggle(FavouriteKind.page, AppTab.history.name);
       await tester.pumpAndSettle();
-      final star = tester.getTopLeft(key('home-page-revenue'));
-      final next = tester.getTopLeft(key('home-page-dailyReports'));
+      final star = tester.getCenter(key('home-page-revenue'));
+      final next = tester.getCenter(key('home-page-dailyReports'));
       expect(star.dy, next.dy);
       expect(star.dx, lessThan(next.dx));
       await tap(tester, 'home-page-history');

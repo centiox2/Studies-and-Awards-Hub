@@ -355,29 +355,8 @@ class TodoReminder {
   }
 }
 
-/// How many to-dos colleagues gave you that you haven't looked at: a count
-/// on [child] (or alone, beside a menu label).
-class TodoNewBadge extends ConsumerWidget {
-  const TodoNewBadge({super.key, this.child});
-  final Widget? child;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final n = ref.watch(
-      todoListProvider.select((l) => l.where((t) => t.isNew).length),
-    );
-    if (child != null) {
-      return Badge.count(
-        key: n > 0 ? const ValueKey('todo-new-count') : null,
-        count: n,
-        isLabelVisible: n > 0,
-        child: child,
-      );
-    }
-    if (n == 0) return const SizedBox.shrink();
-    return Tooltip(
-      message: 'Given to you by a colleague',
-      child: Badge.count(key: const ValueKey('todo-new-count'), count: n),
-    );
-  }
-}
+/// How many to-dos colleagues gave this person that they haven't looked at:
+/// part of the count on Tasks in the menu.
+final todoNewCountProvider = Provider<int>(
+  (ref) => ref.watch(todoListProvider).where((t) => t.isNew).length,
+);

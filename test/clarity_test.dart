@@ -158,8 +158,7 @@ void main() {
       existingClients: 2,
     );
     await pumpApp(tester);
-    await tester.tap(sidebarItem('Staff'));
-    await tester.pumpAndSettle();
+    await openView(tester, AppTab.staff);
     final glance = find.byKey(const ValueKey('week-glance'));
     expect(glance, findsOneWidget);
     expect(
@@ -169,8 +168,7 @@ void main() {
       ),
       findsOneWidget,
     );
-    await tester.tap(sidebarItem('History'));
-    await tester.pumpAndSettle();
+    await openView(tester, AppTab.history);
     await tester.scrollUntilVisible(
       find.text('September total'),
       300,
@@ -193,8 +191,7 @@ void main() {
       );
     }
     await pumpApp(tester);
-    await tester.tap(sidebarItem('Staff'));
-    await tester.pumpAndSettle();
+    await openView(tester, AppTab.staff);
     expect(
       find.descendant(
         of: find.byKey(const ValueKey('week-glance')),

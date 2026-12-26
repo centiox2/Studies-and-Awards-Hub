@@ -380,7 +380,6 @@ void main() {
         final picker = find.byKey(const ValueKey('report-date-picker'));
         final initialPosition = tester.getTopLeft(picker);
         final initialElement = tester.element(picker);
-        final title = find.text('AI summary');
         final cutoff = find.textContaining('Data as of');
         if (size.width < 1000) {
           expect(
@@ -388,7 +387,10 @@ void main() {
             greaterThan(tester.getBottomLeft(cutoff).dy),
           );
         } else {
-          expect(initialPosition.dx, greaterThan(tester.getTopRight(title).dx));
+          expect(
+            initialPosition.dx,
+            greaterThan(tester.getTopRight(cutoff).dx),
+          );
           expect(initialPosition.dy, lessThan(tester.getBottomLeft(cutoff).dy));
         }
         // One page: no Quick View / Detailed switch, the brief then the
@@ -1244,12 +1246,15 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.text('AI summary'), findsNothing);
+      // The last tab of Reports, once it's known they have it.
+      await tester.tap(find.byKey(const ValueKey('menu-reports')));
+      await tester.pumpAndSettle();
+      final tab = find.byKey(const ValueKey('tab-AI summary'));
+      expect(tab, findsNothing);
       grant.complete(true);
       await tester.pumpAndSettle();
-      // In the menu, and among Home's pages.
-      expect(find.text('AI summary'), findsNWidgets(2));
-      await tester.tap(find.text('AI summary').first);
+      expect(tab, findsOneWidget);
+      await tester.tap(tab);
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('report-date-picker')), findsOneWidget);
       expect(tester.takeException(), isNull);

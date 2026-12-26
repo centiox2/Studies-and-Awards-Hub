@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../design/app_theme.dart';
 import '../services/daily_reports_service.dart';
-import '../services/todo_service.dart';
+import '../screens/todo/quick_todo.dart' show todoNewCountProvider;
 import '../state/menu_pages.dart';
 import 'clarity.dart';
 
@@ -95,9 +95,7 @@ class SectionTabs extends ConsumerWidget {
         ref.watch(reportViewProvider.select((s) => s?.badge.toReview)) ??
         0;
     final given = tabs.contains(SectionTab.todo)
-        ? ref.watch(
-            todoListProvider.select((l) => l.where((t) => t.isNew).length),
-          )
+        ? ref.watch(todoNewCountProvider)
         : 0;
     return {
       if (open > 0) SectionTab.mine: ('$open', false),

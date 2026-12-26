@@ -392,7 +392,7 @@ void main() {
     expect(save['p_contacts'], [
       {'name': 'Director', 'user_id': 7},
     ]);
-    expect(find.text('Student tracker access saved'), findsOneWidget);
+    expect(find.text('Students access saved'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

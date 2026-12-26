@@ -75,6 +75,8 @@ class _StaffManagementScreenState extends ConsumerState<StaffManagementScreen> {
         final pad = widget.embedded ? 0.0 : clarityHPad(context);
         final top = widget.embedded ? 0.0 : 18.0;
         final wide = viewport.maxWidth >= 1080;
+        // Under everyone's names nobody would find it.
+        final addFirst = !wide && viewport.maxWidth >= 600;
 
         final team = _Panel(
           title: 'Team',
@@ -103,8 +105,10 @@ class _StaffManagementScreenState extends ConsumerState<StaffManagementScreen> {
         final side = Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _AddStaffPanel(onAdd: _add),
-            const SizedBox(height: 12),
+            if (!addFirst) ...[
+              _AddStaffPanel(onAdd: _add),
+              const SizedBox(height: 12),
+            ],
             _InactivePanel(
               inactive: inactive,
               onReactivate: (m) => _setActive(m, true),
@@ -143,6 +147,10 @@ class _StaffManagementScreenState extends ConsumerState<StaffManagementScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
+                          if (addFirst) ...[
+                            _AddStaffPanel(onAdd: _add),
+                            const SizedBox(height: 12),
+                          ],
                           // Bounded so the reorderable list inside has a
                           // height to work with: tall enough for everyone,
                           // so the page scrolls, not a box inside it.

@@ -865,7 +865,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
                     tile(
                       id: 'more-${e.lead.name}',
                       label: e.label,
-                      icon: _entryBadge(
+                      icon: _EntryBadge(
                         e,
                         reportCount,
                         reportDue,
@@ -928,29 +928,6 @@ class _HomeShellState extends ConsumerState<HomeShell> {
         );
       },
     );
-  }
-
-  /// A page's icon with what's waiting on it: Tasks counts notifications and
-  /// reviews (or a dot when nothing is submitted yet), then to-dos given by
-  /// a colleague.
-  static Widget _entryBadge(MenuEntry e, int count, bool due, Widget icon) {
-    if (e.has(AppTab.dailyReports) && (count > 0 || due)) {
-      return _reportBadge(true, count, due, icon);
-    }
-    return e.has(AppTab.todo) ? TodoNewBadge(child: icon) : icon;
-  }
-
-  /// The Daily reports menu item's badge: a count, else a dot when
-  /// nothing has been submitted today.
-  static Widget _reportBadge(bool on, int count, bool due, Widget icon) {
-    if (!on || (count == 0 && !due)) return icon;
-    return count > 0
-        ? Badge.count(
-            key: const ValueKey('report-count'),
-            count: count,
-            child: icon,
-          )
-        : Badge(smallSize: 8, child: icon);
   }
 
   /// Says what's new for a few seconds (desktop_alerts.dart decides when).
@@ -1149,7 +1126,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
                       destinations: [
                         for (final e in bar)
                           NavigationDestination(
-                            icon: _entryBadge(
+                            icon: _EntryBadge(
                               e,
                               reportCount,
                               reportDue,
@@ -1165,7 +1142,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
                             icon: switch (more
                                 .where((e) => e.page == MenuPage.tasks)
                                 .firstOrNull) {
-                              final tasks? => _entryBadge(
+                              final tasks? => _EntryBadge(
                                 tasks,
                                 reportCount,
                                 reportDue,
@@ -1292,6 +1269,33 @@ class _HomeShellState extends ConsumerState<HomeShell> {
   }
 }
 
+/// Phones: a page's [icon] with what's waiting on it. Tasks counts the
+/// notifications and reviews ([count]) with the to-dos given by a colleague;
+/// a dot when there are none and today's report isn't sent ([due]).
+class _EntryBadge extends ConsumerWidget {
+  const _EntryBadge(this.entry, this.count, this.due, this.icon);
+
+  final MenuEntry entry;
+  final int count;
+  final bool due;
+  final Widget icon;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final daily = entry.has(AppTab.dailyReports);
+    final reports = daily ? count : 0;
+    final given = entry.has(AppTab.todo) ? ref.watch(todoNewCountProvider) : 0;
+    if (reports + given > 0) {
+      return Badge.count(
+        key: ValueKey(reports > 0 ? 'report-count' : 'todo-new-count'),
+        count: reports + given,
+        child: icon,
+      );
+    }
+    return daily && due ? Badge(smallSize: 8, child: icon) : icon;
+  }
+}
+
 /// The sidebar (248px): the brand, search, the menu, a backup notice when
 /// one is due, and who's signed in with the light/dark switch and sign out.
 class _AppSidebar extends ConsumerWidget {
@@ -1414,13 +1418,18 @@ class _AppSidebar extends ConsumerWidget {
 
   /// What's waiting on a page of the menu: a count, or a dot when nothing
   /// has been submitted today.
-  Widget? _waiting(BuildContext context, MenuEntry e) {
-    if (e.has(AppTab.dailyReports) && reportCount > 0) {
+  Widget? _waiting(BuildContext context, WidgetRef ref, MenuEntry e) {
+    final reports = e.has(AppTab.dailyReports) ? reportCount : 0;
+    final given = e.has(AppTab.todo) ? ref.watch(todoNewCountProvider) : 0;
+    if (reports + given > 0) {
       return Tooltip(
-        message: 'New notifications or work to review',
+        message: [
+          if (reports > 0) 'New notifications or work to review',
+          if (given > 0) 'To-dos given to you by a colleague',
+        ].join('\n'),
         child: Badge.count(
-          key: const ValueKey('report-count'),
-          count: reportCount,
+          key: ValueKey(reports > 0 ? 'report-count' : 'todo-new-count'),
+          count: reports + given,
         ),
       );
     }
@@ -1438,7 +1447,7 @@ class _AppSidebar extends ConsumerWidget {
         ),
       );
     }
-    return e.has(AppTab.todo) ? const TodoNewBadge() : null;
+    return null;
   }
 
   /// One page of the menu.
@@ -1454,7 +1463,7 @@ class _AppSidebar extends ConsumerWidget {
       onOpened();
     }
 
-    final dot = _waiting(context, e);
+    final dot = _waiting(context, ref, e);
     return strip
         ? _railItem(context, e, dot, active, open)
         : _line(
@@ -1674,7 +1683,6 @@ class _AppSidebar extends ConsumerWidget {
   }
 
   Widget _full(BuildContext context, WidgetRef ref) {
-    final theme = Theme.of(context);
     final c = context.clarity;
     final backupDue = ref.watch(backupDueProvider);
     final lastBackup = ref.watch(lastBackupProvider);

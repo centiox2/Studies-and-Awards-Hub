@@ -38,7 +38,7 @@ signed-in person's token (`CloudSyncController.callAsUser`). The look comes from
 | Which page is open, session and roles | `lib/state/app_state.dart` |
 | Signing in, accounts, roles and access | `lib/services/account_services.dart`, `lib/screens/auth/`, `lib/screens/settings/users_section.dart` |
 | Sync with the online database | `lib/state/cloud_sync.dart`, `lib/services/cloud/` |
-| Tasks and reports (boards, task panel, team, insights) | `lib/screens/daily_reports/`, `lib/services/daily_reports_service.dart`, `lib/models/daily_report.dart`, `lib/models/task_rights.dart` |
+| Tasks (boards, task panel, team, insights) | `lib/screens/daily_reports/`, `lib/services/daily_reports_service.dart`, `lib/models/daily_report.dart`, `lib/models/task_rights.dart` |
 | Changes kept offline and sent later | `lib/services/edit_queue.dart` |
 | To-do list | `lib/screens/todo/`, `lib/services/todo_service.dart`, `lib/services/todo_model.dart` |
 | Applications and documents | `lib/screens/applications/`, `lib/repositories/application_repository.dart` |
@@ -57,20 +57,19 @@ Each `AppTab` (`lib/state/app_state.dart`) and the screen `HomeShell._page` in `
 | --- | --- | --- | --- |
 | `start` | Home | `HomeScreen` | [lib/screens/home/home_screen.dart](../lib/screens/home/home_screen.dart) |
 | `home` | Overview | `DashboardScreen` | [lib/screens/dashboard/dashboard_screen.dart](../lib/screens/dashboard/dashboard_screen.dart) |
-| `dailyReports` | Tasks and reports | `DailyReportsScreen` | [lib/screens/daily_reports/daily_reports_screen.dart](../lib/screens/daily_reports/daily_reports_screen.dart) |
+| `dailyReports` | Tasks | `DailyReportsScreen` | [lib/screens/daily_reports/daily_reports_screen.dart](../lib/screens/daily_reports/daily_reports_screen.dart) |
 | `todo` | To-do | `TodoScreen` | [lib/screens/todo/todo_screen.dart](../lib/screens/todo/todo_screen.dart) |
-| `week` | Weekly tracker | `WeeklyTrackerScreen` | [lib/screens/weekly_tracker/weekly_tracker_screen.dart](../lib/screens/weekly_tracker/weekly_tracker_screen.dart) |
+| `week` | Tracker | `WeeklyTrackerScreen` | [lib/screens/weekly_tracker/weekly_tracker_screen.dart](../lib/screens/weekly_tracker/weekly_tracker_screen.dart) |
 | `revenue` | Revenue | `RevenueScreen` | [lib/screens/revenue/revenue_screen.dart](../lib/screens/revenue/revenue_screen.dart) |
 | `applications` | Applications | `ApplicationsScreen` | [lib/screens/applications/applications_screen.dart](../lib/screens/applications/applications_screen.dart) |
-| `students` | Student tracker | `StudentsScreen` | [lib/screens/students/students_screen.dart](../lib/screens/students/students_screen.dart) |
+| `students` | Students | `StudentsScreen` | [lib/screens/students/students_screen.dart](../lib/screens/students/students_screen.dart) |
 | `tables` | Tables | `TablesScreen` | [lib/screens/tables/tables_screen.dart](../lib/screens/tables/tables_screen.dart) |
-| `history` | History | `HistoryScreen` | [lib/screens/history/history_screen.dart](../lib/screens/history/history_screen.dart) |
-| `staff` | Staff | `StaffManagementScreen` | [lib/screens/staff_management/staff_management_screen.dart](../lib/screens/staff_management/staff_management_screen.dart) |
+| `history` | Past weeks | `HistoryScreen` | [lib/screens/history/history_screen.dart](../lib/screens/history/history_screen.dart) |
+| `staff` | Staff | `SettingsScreen` | [lib/screens/settings/settings_screen.dart](../lib/screens/settings/settings_screen.dart) |
 | `reports` | Reports | `ReportsScreen` | [lib/screens/reports/reports_screen.dart](../lib/screens/reports/reports_screen.dart) |
 | `aiSummary` | AI summary | `AiSummaryScreen` | [lib/screens/ai_summary/ai_summary_screen.dart](../lib/screens/ai_summary/ai_summary_screen.dart) |
 | `news` | News | `NewsScreen` | [lib/screens/news/news_screen.dart](../lib/screens/news/news_screen.dart) |
 | `converter` | File converter | `ConverterScreen` | [lib/screens/converter/converter_screen.dart](../lib/screens/converter/converter_screen.dart) |
-| `settings` | Settings | `SettingsScreen` | [lib/screens/settings/settings_screen.dart](../lib/screens/settings/settings_screen.dart) |
 
 ## App source (`lib/`)
 
@@ -162,6 +161,7 @@ Reading and writing the device database.
 | File | What it is | Declares |
 | --- | --- | --- |
 | [bar_actions.dart](../lib/screens/bar_actions.dart) | One thing to do from a page's bottom-bar button. | BarAction, barActions(), showBarActions() |
+| [menu_stars.dart](../lib/screens/menu_stars.dart) | Something starred that opens from the menu: a page (or one of its tabs), a table or a report. | MenuStar, menuStarsProvider |
 | [open_link.dart](../lib/screens/open_link.dart) | A whole S&A Hub link typed or pasted into a search box (a task's, a student's…): opens what it points to and empties the box. False when the text isn't one. | openTypedLink(), openAppLink() |
 | [screens.dart](../lib/screens/screens.dart) | Exports dashboard/dashboard_screen.dart, history/history_screen.dart, settings/settings_screen.dart, staff_management/staff_management_screen.dart, weekly_tracker/new_week_dialog.dart, weekly_tracker/time_off_dialog.dart, weekly_tracker/weekly_tracker_screen.dart. |  |
 
@@ -269,10 +269,11 @@ Reading and writing the device database.
 | [home_actions.dart](../lib/screens/home/home_actions.dart) | What can be started from Home, by what the person may do. The phone's Home button offers the same when held. | homeActionsProvider, writeTodaysReport(), addTableRecord() |
 | [home_data.dart](../lib/screens/home/home_data.dart) | Why something needs the person, in the order it shows. | homeNow(), homeClockProvider, HomeClock, homeGreeting(), homeGreetingProvider, HomeNeedKind, HomeNeed, homeNeeds(), homeSummary(), homeReviewsProvider, homeMentionsProvider, homeTodosProvider, HomeDay, homeDayProvider +2 more |
 | [home_day_card.dart](../lib/screens/home/home_day_card.dart) | "My day": today's report, the to-dos for today (ticked off and added here) and who's away. | HomeDayCard |
+| [home_moved_note.dart](../lib/screens/home/home_moved_note.dart) | "The menu is shorter. Nothing was removed.": each page that moved and that this person has, with the way to it. | menuMovedProvider, MenuMovedNotifier, MenuMovedNote |
 | [home_needs_card.dart](../lib/screens/home/home_needs_card.dart) | "Needs you": everything waiting for the person in one list, the most pressing first, with what can be done about it on the spot. | HomeNeedsCard |
-| [home_pages_card.dart](../lib/screens/home/home_pages_card.dart) | Every page this person has, in the menu's order (starred ones first), each with a live line; then the reports they starred. Made from the menu's own list, so a new page is here by itself. | homePageLineProvider, HomePagesCard |
+| [home_pages_card.dart](../lib/screens/home/home_pages_card.dart) | Every page this person has, in the menu's order (starred ones first), each with a live line; then the other things they starred (a tab of a page, a table, a report). | homePageLineProvider, HomePagesCard |
 | [home_rows.dart](../lib/screens/home/home_rows.dart) | A row on Home: an icon, a title over one quiet line, and what can be done with it at the end. A tap opens it. At least 48 px high. | HomeRow |
-| [home_screen.dart](../lib/screens/home/home_screen.dart) | Home, the page the app opens on: hello and the day in a line, search, what to start, then what needs the person, their day, every page they have and where they left off. Each part can be moved or hidden (Customise). | HomeScreen |
+| [home_screen.dart](../lib/screens/home/home_screen.dart) | Home, the page the app opens on: hello and the day in a line, search, what to start, then what needs the person, their day and where they left off (on a phone, every page they have too). | HomeScreen |
 | [home_side_cards.dart](../lib/screens/home/home_side_cards.dart) | "Continue": what was opened last on this device, to go back to. | HomeRecentCard, HomeFiguresCard |
 
 ### `lib/screens/leave/`
@@ -365,7 +366,7 @@ Reading and writing the device database.
 | [departments_section.dart](../lib/screens/settings/departments_section.dart) | Settings › Departments (admins only): your departments, who is in each (and who heads it), and the numbers each one counts. People are put in a department from the department itself; | orgChangedProvider, OrgChangedNotifier, DepartmentsSection |
 | [diagnostics_section.dart](../lib/screens/settings/diagnostics_section.dart) | How a log line is coloured. | DiagnosticsSection |
 | [drive_section.dart](../lib/screens/settings/drive_section.dart) | Settings › Connections › Google Drive (admins): connect the office Google account once, then choose the folder that holds the destination folders (and in them, each client's folder). | DriveSection |
-| [help_section.dart](../lib/screens/settings/help_section.dart) | Settings › Help › How-tos: the pages this person can open. | HowTosSection |
+| [help_section.dart](../lib/screens/settings/help_section.dart) | Settings › Help › How-tos: the pages this person can open, a page's tabs together. | HowTosSection |
 | [import_dialog.dart](../lib/screens/settings/import_dialog.dart) | The import preview: what the file holds, who's who, and Import. | importFromExcel(), ImportPreviewDialog |
 | [navigation_section.dart](../lib/screens/settings/navigation_section.dart) | The first time someone signs in on a phone: choose the four pages of the bottom bar, starting from those suggested for their role. Once only (Settings › Navigation changes it later); the real app only. | NavigationSection, maybeAskBottomBar(), NavigationEditor |
 | [news_ai_settings.dart](../lib/screens/settings/news_ai_settings.dart) | Admin: which AI researches the news (Gemini, or a model on OpenRouter such as Perplexity's Sonar), its key, model and the daily research. Each provider's key goes to the server's vault and is never shown again. | NewsAiSettings |
@@ -424,7 +425,7 @@ Reading and writing the device database.
 | [grid_record.dart](../lib/screens/tables/grid_record.dart) | Everything in one record of [table], and its history; changed here too by whoever may ([editing]: as the page it's opened from does). [among]: the records of the view, to go to the one before or after. [another]: | showGridRecord() |
 | [grid_sheet.dart](../lib/screens/tables/grid_sheet.dart) | Lets the page around a sheet reach into it. | GridSheetLink, GridSheet |
 | [grid_steps.dart](../lib/screens/tables/grid_steps.dart) | "3 of 12", and going to the next one or the one before. | GridStepper, GridSteps, GridStepsOver, gridShowItem() |
-| [grid_tabs.dart](../lib/screens/tables/grid_tabs.dart) | The tables as tabs along the top, as in Airtable, with a list of them all at the end once there are several. | gridTableGroups(), GridTabs |
+| [grid_tabs.dart](../lib/screens/tables/grid_tabs.dart) | The tables as tabs along the top, as in Airtable, with a list of them all at the end once there are several. | gridTableGroups(), GridTabs, GridTableStar |
 | [grid_talk.dart](../lib/screens/tables/grid_talk.dart) | The comments on [rec]: a box to write one, and the newest first under it. | copyGridLink(), gridCommentsLabel(), GridNewsDot, GridRowDot, GridRowCount, GridCardMarks, GridRecordButtons, GridTalkPanel, gridCommentParts(), GridCommentText |
 | [grid_totals.dart](../lib/screens/tables/grid_totals.dart) | The totals of the cells picked, at the end of the line under the sheet ([footer]), or in its place where there's no room for both. A click copies one. | GridTotal, GridTotalsBar |
 | [grid_undo.dart](../lib/screens/tables/grid_undo.dart) | What was done to one table since the app was started. It outlives the table's page: opened again, the last change can still be taken back. | GridStep, GridCellsStep, GridAddedStep, GridDeletedStep, GridBefore, GridDid, GridUndo, gridUndoProvider |
@@ -435,7 +436,7 @@ Reading and writing the device database.
 
 | File | What it is | Declares |
 | --- | --- | --- |
-| [quick_todo.dart](../lib/screens/todo/quick_todo.dart) | The + in the top bar: add a to-do from any page. | showQuickTodo(), QuickTodoButton, TodoReminder, TodoNewBadge |
+| [quick_todo.dart](../lib/screens/todo/quick_todo.dart) | The + in the top bar: add a to-do from any page. | showQuickTodo(), QuickTodoButton, TodoReminder, todoNewCountProvider |
 | [todo_client.dart](../lib/screens/todo/todo_client.dart) | A to-do's link to a student in Student tracker: `student:<id>`. | studentClientKey(), studentIdOf(), openTodoClient() |
 | [todo_editor.dart](../lib/screens/todo/todo_editor.dart) | A to-do's details: in a dialog ([showTodoEditor]), or beside the list on a wide screen when [onClose] is given (then Save keeps it open). | todoDayLabel(), showTodoEditor(), TodoEditor, TodoEditorState, giveTodo(), showTodoSettings() |
 | [todo_row.dart](../lib/screens/todo/todo_row.dart) | One to-do on the page. | todoDueLabel(), TodoAction, TodoRow |
@@ -647,10 +648,11 @@ App-wide Riverpod providers.
 
 | File | What it is | Declares |
 | --- | --- | --- |
-| [app_state.dart](../lib/state/app_state.dart) | App-wide providers: the open page (AppTab, navTabProvider), the session and role, data version, staff list. | dataVersionProvider, DataVersionNotifier, newPaymentRequestProvider, staffListProvider, accountsEnabledProvider, currentUserProvider, CurrentUserNotifier, rolePreviewProvider, RolePreviewNotifier, blockedActionsProvider, mayDoProvider, linkedStaffProvider, signInNoticeProvider, SignInNoticeNotifier +61 more |
+| [app_state.dart](../lib/state/app_state.dart) | App-wide providers: the open page (AppTab, navTabProvider), the session and role, data version, staff list. | dataVersionProvider, DataVersionNotifier, newPaymentRequestProvider, staffListProvider, accountsEnabledProvider, currentUserProvider, CurrentUserNotifier, rolePreviewProvider, RolePreviewNotifier, blockedActionsProvider, mayDoProvider, linkedStaffProvider, signInNoticeProvider, SignInNoticeNotifier +63 more |
 | [app_visibility.dart](../lib/state/app_visibility.dart) | Whether the app's window can be seen: false while it is minimised or hidden (or the phone app is in the background). | appVisibleProvider, AppVisibility, appInFrontProvider, AppInFront |
 | [cloud_sync.dart](../lib/state/cloud_sync.dart) | The connection to the online database: signing in, syncing the device data, and calling online functions as the signed-in person (CloudSyncController.callAsUser). | SyncPhase, CloudLink, CloudSyncState, cloudApiFactoryProvider, cloudSyncProvider, CloudSyncController |
-| [mobile_navigation.dart](../lib/state/mobile_navigation.dart) | The same access rules drive the sidebar, bottom bar and its editor. | availableAppTabsProvider, mobileNavigationProvider, MobileNavigationNotifier, mobileBarTabsProvider, suggestedMobileBarTabs(), mobileNavigationAskedProvider, markMobileNavigationAsked(), defaultMobileBarTabs() |
+| [menu_pages.dart](../lib/state/menu_pages.dart) | The menu's headings. Home stands above them and Settings at the foot. | MenuGroup, MenuPage, menuPageOf(), MenuEntry, menuEntriesFor(), menuEntriesProvider, menuEntryOf(), openMenuEntry(), SectionTab, sectionTabsProvider, openSectionTab(), starredTableRef(), starredTablesProvider, openStarredTable() |
+| [mobile_navigation.dart](../lib/state/mobile_navigation.dart) | The same access rules drive the sidebar, bottom bar and its editor. | availableAppTabsProvider, mobileNavigationProvider, MobileNavigationNotifier, mobileBarProvider, suggestedMobileBar(), mobileNavigationAskedProvider, markMobileNavigationAsked() |
 | [providers.dart](../lib/state/providers.dart) | Initializes the database once at startup. Overridable in tests. | databaseProvider, databaseKeyProvider, staffRepositoryProvider, weekRepositoryProvider, clientCountRepositoryProvider, timeOffRepositoryProvider, authRepositoryProvider, dayNotesRepositoryProvider, appSettingsRepositoryProvider, applicationRepositoryProvider, revenueRepositoryProvider, reportRepositoryProvider, statisticsServiceProvider, exportServiceProvider +4 more |
 
 ### `lib/widgets/`
@@ -663,7 +665,7 @@ Shared widgets used across pages.
 | [app_page_header.dart](../lib/widgets/app_page_header.dart) | The page title, today's date and time (updated each minute), and its toolbar — the sync status first, then [actions] (at most one primary button, last). | AppPageHeader, WeekRangeButton |
 | [app_select.dart](../lib/widgets/app_select.dart) | A choice from a list, opening the app's own menu (raised, bordered, compact rows, a tick by the chosen one) just under the field, the same as every other menu, instead of Flutter's older dropdown list. | AppSelect |
 | [app_toast.dart](../lib/widgets/app_toast.dart) | Every notice in the app (what pages show with `showSnackBar`) as a card in the app's style that slides in at the top left, with a ✕ to close it. | AppToastMessenger, ToastSnackBar, AppNotice |
-| [attention_line.dart](../lib/widgets/attention_line.dart) | One line above the page when something needs attention; nothing otherwise. | Attention, settingsCategoryRequestProvider, SettingsCategoryRequest, attentionProvider, AttentionLine |
+| [attention_line.dart](../lib/widgets/attention_line.dart) | One line above the page when something needs attention; nothing otherwise. | Attention, attentionProvider, AttentionLine |
 | [bulk_progress.dart](../lib/widgets/bulk_progress.dart) | How a change made to many rows at once went. | BulkOutcome, confirmBulk(), CopyRowsShortcut |
 | [card_board.dart](../lib/widgets/card_board.dart) | One card on a [CardBoard]. | BoardCard, hiddenBoardCards(), BoardExtra, boardHidden(), boardLayout(), saveBoardLayout(), boardOrder(), setBoardOrder(), showBoardCardPicker(), CardBoard, touchLayout(), holdToMove() |
 | [chart_tip.dart](../lib/widgets/chart_tip.dart) | The value behind a bar, a cell or a point of a chart, the same way on every chart: on a computer it shows as soon as the pointer rests on it (and a click does what the bar does, [onTap]); | ChartTip |
@@ -685,6 +687,7 @@ Shared widgets used across pages.
 | [queued_edits.dart](../lib/widgets/queued_edits.dart) | Edits made offline to one task, student or record of a table, waiting to be sent: what each is, when it was made, and Try again / Discard. Nothing when none wait. | QueuedEditsBox, QueuedEditRow, showQueuedEdits() |
 | [role_preview_banner.dart](../lib/widgets/role_preview_banner.dart) | Above the whole app while an admin previews a role: which one, what it means, and the way back. | RolePreviewBanner |
 | [section_header.dart](../lib/widgets/section_header.dart) | Uppercase micro-label section header (e.g. "TODAY", "THIS WEEK") with an optional trailing widget. Pure typography — no decorative bars. | SectionHeader |
+| [section_tabs.dart](../lib/widgets/section_tabs.dart) | The tabs along the top of a page of the menu, the same row in the same place whichever of its views is open: going from Tasks' My week to To-do only changes what's under it. Nothing for someone with a single part. | SectionTabs, WithSectionTabs |
 | [star_button.dart](../lib/widgets/star_button.dart) | The star that keeps a client, an application (or a page) first, as on To-do's rows: filled and amber when starred. Nothing shows when stars can't be kept (nobody signed in with a personal account). | StarButton, toggleStar() |
 | [sync_status.dart](../lib/widgets/sync_status.dart) | "Synced 10:42" / "Offline" / "3 waiting" — the online sync at a glance, in the top bar. Hidden when sync is off. | SyncStatusBadge |
 | [table_columns.dart](../lib/widgets/table_columns.dart) | Which columns of a table show and in what order, as someone arranged them (Columns). Empty: the table's own order, everything shown. Columns are named by their heading. | ColumnLayout, columnLayoutProvider, ColumnLayoutNotifier, ColumnsButton, showColumnChooser(), TableOrder |
@@ -1488,6 +1491,7 @@ suites: `test/cloud_sync_test.dart` (a fake online database in memory,
 | [less_work_test.dart](../test/less_work_test.dart) | Work the app no longer does: drawing again what didn't change, and making what isn't in sight. |
 | [memory_saver_test.dart](../test/memory_saver_test.dart) | A page that counts how often it's built and shows the provider's value. |
 | [mention_menu_test.dart](../test/mention_menu_test.dart) | The @mention menu in every Daily reports writing box: it opens on "@", narrows as you type, stays on screen (above the comment box at the bottom, inside a phone's width) and a tap puts the @name in and closes. |
+| [menu_test.dart](../test/menu_test.dart) | The menu: which pages it has for whom, the tabs that hold what used to be |
 | [mobile_navigation_test.dart](../test/mobile_navigation_test.dart) | Tests: each role is offered its own four pages; first sign-in on a phone: choose the bottom bar, once; desktop never asks about the bottom bar |
 | [motion_test.dart](../test/motion_test.dart) | Changing page fades the old one out. It must keep the old page as it is while it fades: |
 | [news_reader_test.dart](../test/news_reader_test.dart) | Shaped like a GOV.UK news page (the layout USCIS and WordPress pages share in spirit): navigation, a header, the article, related links and a footer. |

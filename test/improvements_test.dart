@@ -402,15 +402,14 @@ void main() {
     expect(find.textContaining('backup'), findsNothing);
   });
 
-  testWidgets('History and Settings scroll bars work on desktop', (
+  testWidgets('Past weeks, Staff and Settings scroll bars work on desktop', (
     tester,
   ) async {
     WeekRepository(db).createWeekFor(DateTime.now());
     await pumpApp(tester);
-    for (final page in ['History', 'Settings']) {
-      await tester.tap(find.text(page).first);
-      await tester.pumpAndSettle();
-      expect(tester.takeException(), isNull, reason: page);
+    for (final page in [AppTab.history, AppTab.staff, AppTab.settings]) {
+      await openView(tester, page);
+      expect(tester.takeException(), isNull, reason: page.name);
     }
   }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 }

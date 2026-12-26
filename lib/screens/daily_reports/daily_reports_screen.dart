@@ -165,7 +165,7 @@ class _DailyReportsScreenState extends ConsumerState<DailyReportsScreen> {
         if (mounted) ref.read(reportFocusProvider.notifier).done();
       });
     } else if (f == ReportFocus.team || f == ReportFocus.reporting) {
-      final meta = ref.read(reportStartProvider)?.meta;
+      final meta = ref.read(reportViewProvider)?.meta;
       // (Someone who reviews has Team, without the whole office's figures.)
       if (meta != null &&
           (meta.seesOthers || f == ReportFocus.team && meta.reviews)) {
@@ -338,7 +338,12 @@ class _DailyReportsScreenState extends ConsumerState<DailyReportsScreen> {
                 key: const ValueKey('assign-task-top'),
                 onPressed: assignTask,
                 icon: const Icon(Icons.person_add_alt_1_outlined, size: 18),
-                label: const Text('Assign a task'),
+                // A narrow tablet: short, so the tools stay on one line.
+                label: Text(
+                  frame < MediaQuery.textScalerOf(context).scale(600)
+                      ? 'Assign'
+                      : 'Assign a task',
+                ),
               );
 
         // Without the room for both, the tools get a line of their own under
@@ -480,11 +485,13 @@ class _DailyReportsScreenState extends ConsumerState<DailyReportsScreen> {
                                 start: start,
                                 phone: phone,
                                 newTask: _newTask,
+                                phoneTools: actions,
                               ),
                               SectionTab.team => _TeamPage(
                                 meta: meta,
                                 phone: phone,
                                 toReview: waiting,
+                                phoneTools: actions,
                               ),
                               _ => Column(
                                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -527,7 +534,8 @@ class _DailyReportsScreenState extends ConsumerState<DailyReportsScreen> {
           children: [
             SectionTabs(
               tab: tab,
-              trailing: toolsBelow ? null : tools,
+              // (On a phone they're beside the switch of the part itself.)
+              trailing: toolsBelow || phone ? null : tools,
               onPart: (v) {
                 setState(() => _tab = v);
                 if (_scroll.hasClients) _scroll.jumpTo(0);
@@ -549,11 +557,15 @@ class _TeamPage extends ConsumerWidget {
     required this.meta,
     required this.phone,
     required this.toReview,
+    this.phoneTools = const [],
   });
 
   final ReportsMeta meta;
   final bool phone;
   final int toReview;
+
+  /// Phones: the page's small buttons (search), beside the switch.
+  final List<Widget> phoneTools;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -564,7 +576,17 @@ class _TeamPage extends ConsumerWidget {
       children: [
         // Wider screens have it in the page header, beside search.
         if (phone) ...[
-          const Align(alignment: Alignment.centerLeft, child: _TeamSwitch()),
+          Row(
+            children: [
+              const Expanded(
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: FittedBox(fit: BoxFit.scaleDown, child: _TeamSwitch()),
+                ),
+              ),
+              ...phoneTools,
+            ],
+          ),
           const SizedBox(height: 16),
         ],
         switch (layout) {
@@ -878,6 +900,7 @@ class _MyBoard extends ConsumerStatefulWidget {
     required this.start,
     required this.phone,
     required this.newTask,
+    this.phoneTools = const [],
   });
 
   final ReportsStart start;
@@ -885,6 +908,9 @@ class _MyBoard extends ConsumerStatefulWidget {
 
   /// Each time it changes, a new task to fill in (the N key).
   final ValueListenable<int> newTask;
+
+  /// Phones: the page's small buttons (search), beside the switch.
+  final List<Widget> phoneTools;
 
   @override
   ConsumerState<_MyBoard> createState() => _MyBoardState();
@@ -1367,6 +1393,7 @@ class _MyBoardState extends ConsumerState<_MyBoard> {
               ),
             ),
             const SizedBox(width: 8),
+            ...widget.phoneTools,
             PhoneMoreMenu(
               key: const ValueKey('board-more'),
               tooltip: 'More task actions',

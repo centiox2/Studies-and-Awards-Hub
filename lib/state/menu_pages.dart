@@ -221,7 +221,7 @@ final sectionTabsProvider = Provider.family<List<SectionTab>, AppTab>((
   final allowed = ref.watch(availableAppTabsProvider);
   final (:seesTeam, :seesOthers) = entry.has(AppTab.dailyReports)
       ? ref.watch(
-          reportStartProvider.select(
+          reportViewProvider.select(
             (s) => (
               seesTeam:
                   (s?.meta.reviews ?? false) || (s?.meta.seesOthers ?? false),
