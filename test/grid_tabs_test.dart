@@ -265,7 +265,7 @@ void main() {
     (tester) => windows(() async {
       final cloud = many(3);
       await pumpGrid(tester, db, cloud);
-      cloud.next['grid_read'] = [CloudException('unknown_table')];
+      cloud.next['grid_read'] = [CloudException('slow')];
       await tester.tap(byKey('tables-item-2'), buttons: kSecondaryButton);
       await tester.pumpAndSettle();
       await tapKey(tester, 'tables-do-fields');
