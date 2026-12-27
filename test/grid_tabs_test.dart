@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:client_tracker/database/database.dart';
 import 'package:client_tracker/services/cloud/cloud_api.dart';
 import 'package:client_tracker/services/grid_tables.dart';
@@ -254,6 +256,54 @@ void main() {
       await tapKey(tester, 'tables-do-delete');
       await tapKey(tester, 'grid-table-delete-yes');
       expect(byKey('table-3'), findsOneWidget);
+    }),
+  );
+
+  testWidgets(
+    'Fields of one whose tab isn’t open: read first, and said '
+    'when it can’t be',
+    (tester) => windows(() async {
+      final cloud = many(3);
+      await pumpGrid(tester, db, cloud);
+      cloud.next['grid_read'] = [CloudException('unknown_table')];
+      await tester.tap(byKey('tables-item-2'), buttons: kSecondaryButton);
+      await tester.pumpAndSettle();
+      await tapKey(tester, 'tables-do-fields');
+      expect(find.text('Couldn’t open this table'), findsOneWidget);
+      expect(find.textContaining('isn’t open to you'), findsNothing);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      await tester.tap(byKey('tables-item-3'), buttons: kSecondaryButton);
+      await tester.pumpAndSettle();
+      await tapKey(tester, 'tables-do-fields');
+      expect(byKey('grid-fields-list'), findsOneWidget);
+    }),
+  );
+
+  testWidgets(
+    'a list asked for before a table was hidden doesn’t bring it '
+    'back',
+    (tester) => windows(() async {
+      final cloud = many(3);
+      final container = await pumpGrid(tester, db, cloud);
+      final list = container.read(gridTablesProvider.notifier);
+      final slow = cloud.hold = Completer<void>();
+      final before = list.refresh();
+      cloud.hold = null;
+      await list.setHidden(2, true);
+      await tester.pumpAndSettle();
+      // What the slow one answers: from before.
+      cloud.next['grid_list'] = [
+        [
+          for (var i = 1; i <= 3; i++)
+            {'id': i, 'name': 'Old $i', 'level': 3, 'source': 'app'},
+        ],
+      ];
+      slow.complete();
+      await before;
+      await tester.pumpAndSettle();
+      expect(byKey('tables-item-2'), findsNothing);
+      expect(find.text('Old 1'), findsNothing);
     }),
   );
 

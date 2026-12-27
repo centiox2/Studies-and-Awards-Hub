@@ -239,7 +239,8 @@ class _FieldsDialogState extends ConsumerState<_FieldsDialog> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final c = context.clarity;
-    final data = gridDataShown(ref.watch(gridDataProvider(widget.table)));
+    final async = ref.watch(gridDataProvider(widget.table));
+    final data = gridDataShown(async);
     final height = MediaQuery.sizeOf(context).height;
     final fields = data?.fields ?? const <GridField>[];
     final may = data?.mayManage ?? false;
@@ -324,7 +325,16 @@ class _FieldsDialogState extends ConsumerState<_FieldsDialog> {
       content: SizedBox(
         width: 460,
         height: (height * .62).clamp(240.0, 600.0),
-        child: fields.isEmpty
+        // One whose tab isn't open is read first.
+        child: data == null && async.isLoading
+            ? const SingleChildScrollView(child: Skeleton(lines: 6))
+            : data == null && async.hasError
+            ? PanelEmpty(
+                icon: Icons.cloud_off_outlined,
+                title: 'Couldn’t open this table',
+                message: describeGridError(async.error!),
+              )
+            : fields.isEmpty
             ? const PanelEmpty(
                 icon: Icons.table_chart_outlined,
                 title: 'This table isn’t open to you any more',

@@ -100,6 +100,8 @@ class _GridTabsState extends ConsumerState<GridTabs> {
         );
       });
 
+  /// Told of moves and, once laid out, of what fits. Not of a scroll's end:
+  /// that can come while the strip is being laid out.
   bool _moved(ScrollMetrics m) {
     // Half a pixel is no tab.
     final before = m.extentBefore > .5, after = m.extentAfter > .5;
@@ -339,7 +341,10 @@ class _GridTabsState extends ConsumerState<GridTabs> {
               key: ValueKey(key),
               onTap: () => run(context),
               child: ConstrainedBox(
-                constraints: BoxConstraints(minWidth: 40, minHeight: height),
+                constraints: BoxConstraints(
+                  minWidth: gridTouch ? 44 : 40,
+                  minHeight: height,
+                ),
                 child: Padding(
                   padding: EdgeInsets.symmetric(
                     horizontal: label == null ? 0 : 10,
@@ -383,30 +388,37 @@ class _GridTabsState extends ConsumerState<GridTabs> {
                           children: [
                             NotificationListener<ScrollMetricsNotification>(
                               onNotification: (n) => _moved(n.metrics),
-                              child: NotificationListener<ScrollNotification>(
-                                onNotification: (n) => _moved(n.metrics),
-                                child: SingleChildScrollView(
-                                  controller: _scroll,
-                                  scrollDirection: Axis.horizontal,
-                                  padding: const EdgeInsets.only(left: 10),
-                                  child: Row(
-                                    children: [
-                                      for (final (i, t) in tabs.indexed) ...[
-                                        // A thin line between two that
-                                        // aren't open.
-                                        if (i > 0)
-                                          line(
-                                            clear:
-                                                t.id == widget.open.id ||
-                                                tabs[i - 1].id ==
-                                                    widget.open.id,
-                                          ),
-                                        SizedBox(height: height, child: tab(t)),
-                                      ],
-                                    ],
+                              child:
+                                  NotificationListener<
+                                    ScrollUpdateNotification
+                                  >(
+                                    onNotification: (n) => _moved(n.metrics),
+                                    child: SingleChildScrollView(
+                                      controller: _scroll,
+                                      scrollDirection: Axis.horizontal,
+                                      padding: const EdgeInsets.only(left: 10),
+                                      child: Row(
+                                        children: [
+                                          for (final (i, t)
+                                              in tabs.indexed) ...[
+                                            // A thin line between two that
+                                            // aren't open.
+                                            if (i > 0)
+                                              line(
+                                                clear:
+                                                    t.id == widget.open.id ||
+                                                    tabs[i - 1].id ==
+                                                        widget.open.id,
+                                              ),
+                                            SizedBox(
+                                              height: height,
+                                              child: tab(t),
+                                            ),
+                                          ],
+                                        ],
+                                      ),
+                                    ),
                                   ),
-                                ),
-                              ),
                             ),
                             if (_before) arrow(left: true),
                             if (_after) arrow(left: false),
@@ -508,7 +520,6 @@ class _AllTables extends ConsumerStatefulWidget {
 
 class _AllTablesState extends ConsumerState<_AllTables> {
   final _find = TextEditingController();
-  final _scroll = ScrollController();
 
   /// The one the mouse is over, or the keyboard is in.
   int? _at;
@@ -517,7 +528,6 @@ class _AllTablesState extends ConsumerState<_AllTables> {
   @override
   void dispose() {
     _find.dispose();
-    _scroll.dispose();
     super.dispose();
   }
 
@@ -715,51 +725,46 @@ class _AllTablesState extends ConsumerState<_AllTables> {
             const SizedBox(height: 6),
           ],
           Flexible(
-            child: Scrollbar(
-              controller: _scroll,
-              child: moves
-                  ? ReorderableListView.builder(
-                      scrollController: _scroll,
-                      shrinkWrap: true,
-                      buildDefaultDragHandles: false,
-                      itemCount: tables.length,
-                      onReorderItem: (from, to) {
-                        final ids = [for (final t in tables) t.id];
-                        ids.insert(to, ids.removeAt(from));
-                        _try((n) => n.order(ids));
-                      },
-                      itemBuilder: (_, i) =>
-                          _row(tables[i], admin: admin, handle: i),
-                    )
-                  : ListView(
-                      controller: _scroll,
-                      shrinkWrap: true,
-                      children: [
-                        if (groups.isEmpty)
-                          Padding(
-                            padding: const EdgeInsets.all(12),
-                            child: Text(
-                              'No table like that',
-                              style: TextStyle(color: c.textMuted),
-                            ),
+            child: moves
+                ? ReorderableListView.builder(
+                    shrinkWrap: true,
+                    buildDefaultDragHandles: false,
+                    itemCount: tables.length,
+                    onReorderItem: (from, to) {
+                      final ids = [for (final t in tables) t.id];
+                      ids.insert(to, ids.removeAt(from));
+                      _try((n) => n.order(ids));
+                    },
+                    itemBuilder: (_, i) =>
+                        _row(tables[i], admin: admin, handle: i),
+                  )
+                : ListView(
+                    shrinkWrap: true,
+                    children: [
+                      if (groups.isEmpty)
+                        Padding(
+                          padding: const EdgeInsets.all(12),
+                          child: Text(
+                            'No table like that',
+                            style: TextStyle(color: c.textMuted),
                           ),
-                        for (final MapEntry(key: name, value: list)
-                            in groups.entries) ...[
-                          if (name.isNotEmpty)
-                            Padding(
-                              padding: const EdgeInsets.fromLTRB(8, 10, 8, 4),
-                              child: Text(
-                                name,
-                                style: theme.textTheme.labelSmall?.copyWith(
-                                  color: c.textMuted,
-                                ),
+                        ),
+                      for (final MapEntry(key: name, value: list)
+                          in groups.entries) ...[
+                        if (name.isNotEmpty)
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(8, 10, 8, 4),
+                            child: Text(
+                              name,
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                color: c.textMuted,
                               ),
                             ),
-                          for (final t in list) _row(t, admin: admin),
-                        ],
+                          ),
+                        for (final t in list) _row(t, admin: admin),
                       ],
-                    ),
-            ),
+                    ],
+                  ),
           ),
           if (_error case final error?)
             Padding(

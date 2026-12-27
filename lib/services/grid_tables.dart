@@ -841,6 +841,9 @@ class GridTablesNotifier extends AsyncNotifier<List<GridTable>> {
   /// from before them.
   int _sending = 0;
 
+  /// How many changes there have been, for the same after they're sent.
+  int _changes = 0;
+
   /// Shows [to] straight away and sends it; put back with [undo] when it
   /// didn't work, which the caller is told.
   Future<void> _change(
@@ -851,6 +854,7 @@ class GridTablesNotifier extends AsyncNotifier<List<GridTable>> {
     final me = _me;
     if (state.value case final now?) state = AsyncData(to(now));
     _sending++;
+    _changes++;
     try {
       await send();
     } catch (_) {
@@ -907,11 +911,12 @@ class GridTablesNotifier extends AsyncNotifier<List<GridTable>> {
 
   /// Reads the list again; offline, the one here stays.
   Future<void> refresh() async {
-    final me = _me;
+    final me = _me, changes = _changes;
     if (me == null) return;
     try {
       final list = await _fetch(me);
-      if (!ref.mounted || _me != me || _sending > 0) return;
+      if (!ref.mounted || _me != me) return;
+      if (_sending > 0 || changes != _changes) return;
       // The same list, as most times: what shows it stays as it is.
       if (state case AsyncData(:final value, isLoading: false)
           when _encoded(value) == _encoded(list)) {
