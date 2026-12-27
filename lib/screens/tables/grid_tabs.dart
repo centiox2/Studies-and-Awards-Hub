@@ -274,8 +274,9 @@ class _GridTabsState extends ConsumerState<GridTabs> {
 
     /// The round arrow over the end of the strip.
     Widget arrow({required bool left}) => Positioned(
+      // A pixel over: the strip rarely ends on a whole one.
       left: left ? 0 : null,
-      right: left ? null : 0,
+      right: left ? null : -1,
       top: 0,
       bottom: 0,
       child: Tooltip(
@@ -378,6 +379,7 @@ class _GridTabsState extends ConsumerState<GridTabs> {
                     children: [
                       Flexible(
                         child: Stack(
+                          clipBehavior: Clip.none,
                           children: [
                             NotificationListener<ScrollMetricsNotification>(
                               onNotification: (n) => _moved(n.metrics),
@@ -786,7 +788,7 @@ class _AllTablesState extends ConsumerState<_AllTables> {
                   (
                     key: const ValueKey('tables-add-rows'),
                     icon: Icons.upload_file_outlined,
-                    label: 'Paste rows, or open an Excel or CSV file',
+                    label: 'Paste rows or open a file',
                     onTap: () => _new(GridMakeFrom.rows),
                   ),
                   (

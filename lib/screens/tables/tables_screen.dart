@@ -312,7 +312,7 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
         ),
         const SizedBox(height: 6),
       ],
-      if (groups.isEmpty)
+      if (groups.isEmpty && finding)
         Padding(
           padding: const EdgeInsets.all(20),
           child: Text(
@@ -2418,8 +2418,9 @@ class _TableViewState extends ConsumerState<_TableView> {
           label: starred ? 'Unstar this table' : 'Star this table',
           onTap: () => toggleStar(context, ref, FavouriteKind.page, star),
         ),
-      if (widget.phone)
-        ...gridTableActions(this.context, ref, widget.table, short: true),
+      // Without the Share button.
+      if (widget.phone || tight)
+        ...gridTableActions(context, ref, widget.table, short: true),
       if (widget.phone && widget.onBack != null)
         (
           key: const ValueKey('grid-search-all'),
@@ -2693,12 +2694,13 @@ class _TableViewState extends ConsumerState<_TableView> {
               ),
           ],
         ),
-      if (!widget.phone)
+      // Where there's little room, the ⋯ menu has all of it.
+      if (!widget.phone && !tight)
         Builder(
           builder: (context) => tool(
             key: 'grid-share',
             icon: Icons.open_in_new,
-            label: tight ? 'Share' : 'Share and sync',
+            label: 'Share and sync',
             use: null,
             onPressed: () => showGridMenu(context, [
               (

@@ -337,7 +337,16 @@ void main() {
       );
       await shot('strip');
       if (size.width < 600) {
-        await tester.scrollUntilVisible(byKey('tables-hidden'), 300);
+        await tester.scrollUntilVisible(
+          byKey('tables-hidden'),
+          300,
+          scrollable: find
+              .descendant(
+                of: byKey('tables-list'),
+                matching: find.byType(Scrollable),
+              )
+              .first,
+        );
         await tapKey(tester, 'tables-hidden');
         await shot('hidden');
       } else {
@@ -358,7 +367,9 @@ void main() {
         await tapKey(tester, 'tables-menu');
         await shot('menu');
         await tapKey(tester, 'tables-do-hide');
-        await tapKey(tester, 'grid-share');
+        // Narrow: all in the ⋯ menu.
+        final share = byKey('grid-share').evaluate().isNotEmpty;
+        await tapKey(tester, share ? 'grid-share' : 'grid-more');
         await shot('share');
       }
       debugDefaultTargetPlatformOverride = null;
