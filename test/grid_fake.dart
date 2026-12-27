@@ -56,6 +56,8 @@ class FakeTable {
   final bool airtable;
   int level;
   bool archived = false;
+  bool hidden = false;
+  String description = '';
   bool share = false;
   final rows = <Map<String, Object?>>[];
   final views = <Map<String, Object?>>[];
@@ -153,6 +155,15 @@ class FakeGrid {
       (tables[table]!.rows.firstWhere((r) => r['rec'] == rec)['cells']! as Map)
           .cast();
 
+  /// The order an admin gave the tables; the rest after, by id.
+  List<int> order = const [];
+
+  int _inOrder(FakeTable a, FakeTable b) {
+    int at(FakeTable t) => order.contains(t.id) ? order.indexOf(t.id) : 1000;
+    final c = at(a).compareTo(at(b));
+    return c != 0 ? c : a.id.compareTo(b.id);
+  }
+
   int _make(Map<String, Object?> p) {
     final ref = '${p['ref']}';
     if (_refs[ref] case final id?) return id;
@@ -198,7 +209,7 @@ class FakeGrid {
     switch (name) {
       case 'grid_list':
         return [
-          for (final t in tables.values)
+          for (final t in tables.values.toList()..sort(_inOrder))
             {
               'id': t.id,
               'name': t.name,
@@ -207,6 +218,8 @@ class FakeGrid {
               'level': t.level,
               'archived': t.archived,
               'records': t.rows.length,
+              'description': t.description,
+              'hidden': t.hidden,
             },
         ];
       case 'grid_tables_mine' when knows:
@@ -287,8 +300,13 @@ class FakeGrid {
           throw CloudException('table_name_taken');
         }
         t.name = '${j['name'] ?? t.name}';
+        t.description = '${j['description'] ?? t.description}';
         if (j['archived'] case final bool on) t.archived = on;
+        if (j['hidden'] case final bool on) t.hidden = on;
         return t.id;
+      case 'grid_tables_order':
+        order = [for (final id in p['p_ids']! as List) id as int];
+        return null;
       case 'grid_view_save':
         final v = (p['p']! as Map).cast<String, Object?>();
         t!.views.add({...v, 'id': 70 + t.views.length});

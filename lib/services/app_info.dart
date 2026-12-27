@@ -7,7 +7,7 @@ import 'package:flutter/foundation.dart'
 /// pubspec.yaml (a test checks), so Settings, the "What's new" window and
 /// the installers all say the same.
 abstract final class AppInfo {
-  static const version = '3.34.0';
+  static const version = '3.35.0';
 
   /// Show "What's new" after an update (the real app only; tests leave it
   /// off so it never covers the screen under test).
@@ -39,6 +39,12 @@ abstract final class AppInfo {
 
   /// Newest first.
   static const releases = <Release>[
+    Release('3.35.0', 'December 2026', [
+      'Tables: the tabs along the top work as in Airtable. Round arrows go through them, the list of all tables says which are hidden, and Add table lets you start from scratch, from rows or from another table.',
+      'Tables: what a table is for shows behind the ⓘ on its tab; Airtable’s own descriptions come over by themselves.',
+      'Tables: the arrow on the open tab, or a right click on any, has its menu: copy a link, its fields, who has access and more. Share and sync, and Tools, have their own buttons.',
+      'Admins: hide tables from the tabs, or drag them into another order, in the list of all tables. It counts for everyone; hidden tables still open from the list.',
+    ]),
     Release('3.34.0', 'December 2026', [
       'A shorter menu. Pages that belong together are now tabs of one page, and nothing was removed: To-do is in Tasks, History is Past weeks in the Tracker, the Overview and AI summary are in Reports, and Staff is in Settings.',
       'The menu is in groups: Work, Clients, Numbers and Tools. On a phone, More has the same groups.',

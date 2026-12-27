@@ -105,7 +105,8 @@ const sql = (name) => readFileSync(`supabase/migrations/${name}.sql`, "utf8");
 for (const m of ["20270108090000_grid_tables", "20270108100000_grid_import", "20270109090000_grid_practice",
   "20270110090000_grid_manage", "20270111090000_grid_links_files", "20270112090000_grid_row_order",
   "20270112100000_grid_write_back", "20270113090000_grid_field_add",
-  "20270117090000_grid_table_make", "20270117090000_grid_table_make"]) await db.exec(sql(m));
+  "20270117090000_grid_table_make", "20270117090000_grid_table_make",
+  "20270121090000_grid_table_tabs", "20270121090000_grid_table_tabs"]) await db.exec(sql(m));
 
 const scalar = async (q, args = []) => Object.values((await db.query(q, args)).rows[0] ?? { x: null })[0];
 // The real one can't ask for anything else, a delete above all.
@@ -436,6 +437,54 @@ await db.query("update private.meta set body = jsonb_set(body, '{tables}', $1)",
 await scalar("select private.grid_import_schema()");
 assert.equal((await table(a)).airtable_gone, false);
 await fails(call("grid_table_save", "t1", { id: a, name: "X" }), "table_read_only");
+
+// ---- The tabs: what a table is for, hiding it, and their order
+{
+const listed = async (w, id) => (await call("grid_list", w)).find((t) => t.id === id);
+const describe = async (text) => {
+  await db.query("update private.meta set body = jsonb_set(body, '{tables}', (select jsonb_agg(case when t->>'id' = 'tblA' then t || jsonb_build_object('description', $1::text) else t end) from jsonb_array_elements(body->'tables') t))", [text]);
+  await scalar("select private.grid_import_schema()");
+  return (await listed("t1", a)).description;
+};
+assert.equal((await listed("t1", a)).description, "");
+assert.equal(await describe(" Everyone we work for "), "Everyone we work for");
+assert.equal(await describe("Made in the S&A Hub app (ref abcDEF0123456789)."), "", "the reference isn't shown");
+assert.equal(await describe("x".repeat(3000)), "x".repeat(1000));
+assert.equal(await describe(null), "");
+await fails(call("grid_table_save", "t1", { id: a, description: "Mine" }), "table_read_only");
+const own = await call("grid_table_save", "t1", { name: "Own list" });
+await call("grid_access_set", "t1", own, [{ user: 3, level: 3 }, { user: 2, level: 2 }]);
+await call("grid_table_save", "t3", { id: own, description: " What to buy " });
+assert.equal((await listed("t2", own)).description, "What to buy");
+await fails(call("grid_table_save", "t2", { id: own, description: "No" }), "not_allowed");
+assert.equal((await listed("t1", own)).name, "Own list", "the name stays");
+// Hidden for everyone, by an admin only, Airtable's too; it still opens.
+for (const w of ["t2", "t3", "t6"]) await fails(call("grid_table_save", w, { id: own, hidden: true }), "not_allowed|unknown_table");
+assert.equal((await listed("t2", own)).hidden, false);
+for (const id of [own, a]) {
+  await call("grid_table_save", "t1", { id, hidden: true });
+  assert.equal((await listed("t1", id)).hidden, true);
+}
+assert.equal((await listed("t2", own)).hidden, true);
+assert.equal((await call("grid_read", "t2", own)).level, 2);
+await call("grid_table_save", "t3", { id: own, description: "" });
+assert.equal((await listed("t2", own)).hidden, true, "stays as it was");
+await scalar("select private.grid_import_schema()");
+assert.equal((await listed("t1", a)).hidden, true, "the copy leaves it");
+await call("grid_table_save", "t1", { id: a, hidden: false });
+// The order, for everyone; those not named come after, as they were.
+const order = async (w = "t1") => (await call("grid_list", w)).map((t) => t.id);
+const before = await order();
+await call("grid_tables_order", "t1", [own, a, 999999, "x", own]);
+assert.deepEqual(await order(), [own, a, ...before.filter((id) => id !== own && id !== a)]);
+for (const w of ["t3", "t6"]) await fails(call("grid_tables_order", w, [a]), "not_allowed");
+await fails(call("grid_tables_order", "t1", { a: 1 }), "bad_value");
+await call("grid_tables_order", "t1", before);
+assert.deepEqual(await order(), before);
+assert.equal(await scalar("select has_function_privilege('anon', 'public.grid_tables_order(text,jsonb)', 'execute')"), true);
+const last = await call("grid_table_save", "t1", { name: "Newest" });
+assert.equal((await order()).at(-1), last);
+}
 
 // ---- One taken in is copied with the next minute, not the same
 await db.query("update private.meta set body = jsonb_set(body, '{tables}', (body->'tables') || $1::jsonb)", [JSON.stringify([

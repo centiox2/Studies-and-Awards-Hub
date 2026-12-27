@@ -99,11 +99,20 @@ extension GridMaking on GridService {
         ],
       });
 
-  /// Renames, deletes or puts back a table that is only in the app.
-  Future<void> saveTable(int table, {String? name, bool? deleted}) =>
-      call('grid_table_save', {
-        'p': {'id': table, 'name': ?name, 'archived': ?deleted},
-      });
+  /// Renames, describes, deletes or puts back a table that is only in the app.
+  Future<void> saveTable(
+    int table, {
+    String? name,
+    String? description,
+    bool? deleted,
+  }) => call('grid_table_save', {
+    'p': {
+      'id': table,
+      'name': ?name,
+      'description': ?description,
+      'archived': ?deleted,
+    },
+  });
 }
 
 /// A reference for a table being made: 16 letters and numbers.

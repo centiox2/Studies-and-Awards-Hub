@@ -21,16 +21,21 @@ import 'grid_cells.dart' show gridTypeIcon;
 import 'grid_manage.dart' show gridTypeName;
 
 /// Makes a new table and returns its id, with something to say about it.
-/// Null when none was made.
-Future<({int table, String said})?> showGridMake(BuildContext context) =>
-    showAppDialog<({int table, String said})>(
-      context: context,
-      // A slip outside it doesn't lose what was filled in.
-      barrierDismissible: false,
-      builder: (_) => const _MakeDialog(),
-    );
+/// Null when none was made. [from]: what it starts from, which can still be
+/// changed there.
+Future<({int table, String said})?> showGridMake(
+  BuildContext context, {
+  GridMakeFrom from = GridMakeFrom.blank,
+}) => showAppDialog<({int table, String said})>(
+  context: context,
+  // A slip outside it doesn't lose what was filled in.
+  barrierDismissible: false,
+  builder: (_) => _MakeDialog(from),
+);
 
-enum _From { blank, rows, copy }
+/// What a new table starts from: nothing, rows pasted or read from a file,
+/// or another table's fields.
+enum GridMakeFrom { blank, rows, copy }
 
 enum _Stage {
   /// Being filled in.
@@ -54,7 +59,8 @@ const _refusals = {
 };
 
 class _MakeDialog extends ConsumerStatefulWidget {
-  const _MakeDialog();
+  const _MakeDialog(this.from);
+  final GridMakeFrom from;
 
   @override
   ConsumerState<_MakeDialog> createState() => _MakeDialogState();
@@ -68,7 +74,7 @@ class _MakeDialogState extends ConsumerState<_MakeDialog> {
   /// table. A new one when it was refused and something is changed.
   String _ref = gridMakeRef();
 
-  _From _from = _From.blank;
+  late GridMakeFrom _from = widget.from;
   final List<GridDraftField> _blank = gridBlank();
   int? _copyOf;
 
@@ -111,7 +117,8 @@ class _MakeDialogState extends ConsumerState<_MakeDialog> {
     super.dispose();
   }
 
-  List<GridDraftField> get _drafts => _from == _From.rows ? _read : _blank;
+  List<GridDraftField> get _drafts =>
+      _from == GridMakeFrom.rows ? _read : _blank;
 
   // ---- Rows ----------------------------------------------------------------------
 
@@ -221,7 +228,7 @@ class _MakeDialogState extends ConsumerState<_MakeDialog> {
   /// What still stops it, in words.
   String? get _wrong {
     if (_name.text.trim().isEmpty) return 'Give the table a name.';
-    if (_from == _From.copy) {
+    if (_from == GridMakeFrom.copy) {
       return _copyOf == null ? 'Choose the table to copy.' : null;
     }
     final fields = [
@@ -266,13 +273,13 @@ class _MakeDialogState extends ConsumerState<_MakeDialog> {
           .makeTable(
             ref: _ref,
             name: _name.text.trim(),
-            fields: _from == _From.copy
+            fields: _from == GridMakeFrom.copy
                 ? null
                 : [
                     for (final d in _drafts)
                       if (d.use) d.toJson(),
                   ],
-            copyOf: _from == _From.copy ? _copyOf : null,
+            copyOf: _from == GridMakeFrom.copy ? _copyOf : null,
             airtable: _airtable,
           );
       if (!mounted) return;
@@ -313,7 +320,7 @@ class _MakeDialogState extends ConsumerState<_MakeDialog> {
   Future<void> _fill() async {
     ref.invalidate(gridMakerProvider);
     unawaited(ref.read(gridTablesProvider.notifier).refresh());
-    if (_from != _From.rows) return _done();
+    if (_from != GridMakeFrom.rows) return _done();
     setState(() {
       _stage = _Stage.rows;
       _busy = true;
@@ -396,7 +403,7 @@ class _MakeDialogState extends ConsumerState<_MakeDialog> {
         if (_skipped > 0) '$_skipped to check.',
         if (_todo.isNotEmpty)
           '${_number.format(_todo.length)} not added.'
-        else if (_from == _From.rows && _all == 0 && _rowCount > 0)
+        else if (_from == GridMakeFrom.rows && _all == 0 && _rowCount > 0)
           'Its rows weren’t added.',
         if (_leftOut.isNotEmpty) 'Not copied: ${_leftOut.join(', ')}.',
       ].join(' '),
@@ -469,7 +476,7 @@ class _MakeDialogState extends ConsumerState<_MakeDialog> {
     final theme = Theme.of(context);
     final c = context.clarity;
     final phone = MediaQuery.sizeOf(context).width < 600;
-    final rows = _from == _From.rows;
+    final rows = _from == GridMakeFrom.rows;
     final name = TextFormField(
       key: ValueKey((d, 'name')),
       initialValue: d.name,
@@ -766,12 +773,16 @@ class _MakeDialogState extends ConsumerState<_MakeDialog> {
       FittedBox(
         fit: BoxFit.scaleDown,
         alignment: Alignment.centerLeft,
-        child: SoftSegments<_From>(
+        child: SoftSegments<GridMakeFrom>(
           options: [
-            const (_From.blank, 'Blank', ValueKey('grid-make-blank')),
-            const (_From.rows, 'From rows', ValueKey('grid-make-rows')),
+            const (GridMakeFrom.blank, 'Blank', ValueKey('grid-make-blank')),
+            const (GridMakeFrom.rows, 'From rows', ValueKey('grid-make-rows')),
             if (tables.isNotEmpty)
-              const (_From.copy, 'Like another', ValueKey('grid-make-copy')),
+              const (
+                GridMakeFrom.copy,
+                'Like another',
+                ValueKey('grid-make-copy'),
+              ),
           ],
           selected: _from,
           onChanged: (v) => setState(() {
@@ -790,8 +801,8 @@ class _MakeDialogState extends ConsumerState<_MakeDialog> {
         key: const ValueKey('grid-make-airtable'),
       ),
       const SizedBox(height: 14),
-      if (_from == _From.rows) ..._fromRows(theme, c),
-      if (_from == _From.copy) ...[
+      if (_from == GridMakeFrom.rows) ..._fromRows(theme, c),
+      if (_from == GridMakeFrom.copy) ...[
         AppSelect<int?>(
           key: const ValueKey('grid-make-copy-of'),
           value: _copyOf,
@@ -821,12 +832,12 @@ class _MakeDialogState extends ConsumerState<_MakeDialog> {
           style: muted,
         ),
       ] else if (_drafts.isNotEmpty) ...[
-        if (_from == _From.blank) ...[
+        if (_from == GridMakeFrom.blank) ...[
           Text('Fields', style: theme.textTheme.titleSmall),
           const SizedBox(height: 8),
         ],
         for (final (i, d) in _drafts.indexed) _field(i, d),
-        if (_from == _From.blank) ...[
+        if (_from == GridMakeFrom.blank) ...[
           Align(
             alignment: Alignment.centerLeft,
             child: TextButton.icon(
@@ -997,6 +1008,15 @@ Future<String?> renameGridTable(BuildContext context, GridTable table) async {
   return done == true ? 'Table renamed' : null;
 }
 
+/// What [table] is for, which is only in the app. What to say, or null.
+Future<String?> describeGridTable(BuildContext context, GridTable table) async {
+  final done = await showAppDialog<bool>(
+    context: context,
+    builder: (_) => _NameDialog(table: table, describe: true),
+  );
+  return done == true ? 'Description saved' : null;
+}
+
 /// Deletes [table], which is only in the app, after asking. What to say, or
 /// null when it's still there.
 Future<String?> deleteGridTable(
@@ -1044,19 +1064,29 @@ String _countOf(int n) =>
     '${n == 1 ? 'record' : 'records'}';
 
 class _NameDialog extends ConsumerStatefulWidget {
-  const _NameDialog({required this.table, this.back = false});
+  const _NameDialog({
+    required this.table,
+    this.back = false,
+    this.describe = false,
+  });
   final GridTable table;
 
   /// Putting it back under another name.
   final bool back;
+
+  /// What it's for, not its name.
+  final bool describe;
 
   @override
   ConsumerState<_NameDialog> createState() => _NameDialogState();
 }
 
 class _NameDialogState extends ConsumerState<_NameDialog> {
-  late final _name = TextEditingController(text: widget.table.name);
+  late final _name = TextEditingController(text: _was);
   bool _busy = false;
+  String get _was =>
+      widget.describe ? widget.table.description : widget.table.name;
+
   late String? _error = widget.back
       ? 'Another table has its name now. Give it another one.'
       : null;
@@ -1070,7 +1100,7 @@ class _NameDialogState extends ConsumerState<_NameDialog> {
   Future<void> _save() async {
     if (_busy) return;
     final name = _name.text.trim();
-    if (name == widget.table.name && !widget.back) {
+    if (name == _was && !widget.back) {
       Navigator.pop(context);
       return;
     }
@@ -1083,7 +1113,8 @@ class _NameDialogState extends ConsumerState<_NameDialog> {
           .read(gridServiceProvider)
           .saveTable(
             widget.table.id,
-            name: name,
+            name: widget.describe ? null : name,
+            description: widget.describe ? name : null,
             deleted: widget.back ? false : null,
           );
       await ref.read(gridTablesProvider.notifier).refresh();
@@ -1101,7 +1132,13 @@ class _NameDialogState extends ConsumerState<_NameDialog> {
   @override
   Widget build(BuildContext context) => AlertDialog(
     key: const ValueKey('grid-table-rename'),
-    title: Text(widget.back ? 'Put the table back' : 'Rename the table'),
+    title: Text(
+      widget.back
+          ? 'Put the table back'
+          : widget.describe
+          ? 'What this table is for'
+          : 'Rename the table',
+    ),
     content: SizedBox(
       width: 380,
       child: Column(
@@ -1113,9 +1150,20 @@ class _NameDialogState extends ConsumerState<_NameDialog> {
             key: const ValueKey('grid-table-name'),
             controller: _name,
             autofocus: true,
-            inputFormatters: [LengthLimitingTextInputFormatter(80)],
-            decoration: const InputDecoration(labelText: 'Name'),
-            onSubmitted: (_) => _save(),
+            minLines: widget.describe ? 3 : null,
+            maxLines: widget.describe ? 6 : 1,
+            textCapitalization: TextCapitalization.sentences,
+            inputFormatters: [
+              LengthLimitingTextInputFormatter(widget.describe ? 1000 : 80),
+            ],
+            decoration: widget.describe
+                ? const InputDecoration(
+                    labelText: 'Description',
+                    helperText: 'Everyone who can open the table sees it.',
+                    alignLabelWithHint: true,
+                  )
+                : const InputDecoration(labelText: 'Name'),
+            onSubmitted: widget.describe ? null : (_) => _save(),
           ),
           if (_error case final error?)
             Padding(

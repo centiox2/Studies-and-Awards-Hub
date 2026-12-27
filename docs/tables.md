@@ -55,6 +55,15 @@ then the sheet edge to edge, with Airtable's tag colours, words and sorting (emp
 cells first). Phones get a list first, then cards. The tab shows for admins and for anyone given at least one
 table, so there is no separate page right to keep in step.
 
+The strip of tabs (`grid_tabs.dart`): round arrows where there are more than fit, then
+"3 hidden tables" (every table, to find, hide and order), New table, and Tools. An
+admin leaves a table out of the tabs (`grid_tables.hidden`) or changes the order
+(`grid_tables_order`) for everyone; that is about tidiness, not rights, so whoever may
+open a hidden table still finds it in the list, in search and under Starred. What a
+table is for (`description`) shows behind the ⓘ: Airtable's own comes with the nightly
+copy, without the reference the app puts there when it makes a table; one that is only
+in the app is described by who manages it.
+
 ## Who may do what
 
 Nobody sees a table until they are given it; admins see all of them.

@@ -416,7 +416,7 @@ Reading and writing the device database.
 | [grid_find.dart](../lib/screens/tables/grid_find.dart) | [text] with the words looked for tinted, as the cells of a sheet are. | showGridFind(), gridTintPattern(), GridTinted |
 | [grid_import_dialog.dart](../lib/screens/tables/grid_import_dialog.dart) | Admins: how [table]'s copy from Airtable is doing, and copying it again. | showGridImport(), gridWhen() |
 | [grid_links.dart](../lib/screens/tables/grid_links.dart) | The records a cell of [field] links to, as a list that opens them; with [onChange], links are added and taken off too. | GridLinksBox, showGridLinks() |
-| [grid_make_dialog.dart](../lib/screens/tables/grid_make_dialog.dart) | Renames [table], which is only in the app. What to say, or null. | showGridMake(), renameGridTable(), deleteGridTable(), showGridDeletedTables(), gridDeletedTables() |
+| [grid_make_dialog.dart](../lib/screens/tables/grid_make_dialog.dart) | What a new table starts from: nothing, rows pasted or read from a file, or another table's fields. | showGridMake(), GridMakeFrom, renameGridTable(), describeGridTable(), deleteGridTable(), showGridDeletedTables(), gridDeletedTables() |
 | [grid_manage.dart](../lib/screens/tables/grid_manage.dart) | A kind of field, in Airtable's words. | gridTypeName(), showGridFields(), showGridField(), deleteGridField() |
 | [grid_mine.dart](../lib/screens/tables/grid_mine.dart) | The records of a table that are the person's own, worked out once. | toggleGridMine(), GridMineRows |
 | [grid_peek.dart](../lib/screens/tables/grid_peek.dart) | All of what a cell says, beside it, when the mouse rests on one that is cut off. It goes away with a click, a key, scrolling, or the mouse leaving both; what it says can be picked and copied. | GridPeeked, GridPeek, gridCutOff(), gridPeekText() |
@@ -425,7 +425,8 @@ Reading and writing the device database.
 | [grid_record.dart](../lib/screens/tables/grid_record.dart) | Everything in one record of [table], and its history; changed here too by whoever may ([editing]: as the page it's opened from does). [among]: the records of the view, to go to the one before or after. [another]: | showGridRecord() |
 | [grid_sheet.dart](../lib/screens/tables/grid_sheet.dart) | Lets the page around a sheet reach into it. | GridSheetLink, GridSheet |
 | [grid_steps.dart](../lib/screens/tables/grid_steps.dart) | "3 of 12", and going to the next one or the one before. | GridStepper, GridSteps, GridStepsOver, gridShowItem() |
-| [grid_tabs.dart](../lib/screens/tables/grid_tabs.dart) | The tables as tabs along the top, as in Airtable, with a list of them all at the end once there are several. | gridTableGroups(), GridTabs, GridTableStar |
+| [grid_table_menu.dart](../lib/screens/tables/grid_table_menu.dart) | [items] in a menu under [button] (a button's own context), or at [at]. Picking one runs it. | showGridMenu(), copyGridTableLink(), hideGridTable(), gridTableActions() |
+| [grid_tabs.dart](../lib/screens/tables/grid_tabs.dart) | The tables as tabs along the top, as in Airtable: round arrows where there are more than fit, then those left out of the tabs, a new one, and the tools. | gridTableGroups(), GridTabs, GridTableAbout, GridTableStar |
 | [grid_talk.dart](../lib/screens/tables/grid_talk.dart) | The comments on [rec]: a box to write one, and the newest first under it. | copyGridLink(), gridCommentsLabel(), GridNewsDot, GridRowDot, GridRowCount, GridCardMarks, GridRecordButtons, GridTalkPanel, gridCommentParts(), GridCommentText |
 | [grid_totals.dart](../lib/screens/tables/grid_totals.dart) | The totals of the cells picked, at the end of the line under the sheet ([footer]), or in its place where there's no room for both. A click copies one. | GridTotal, GridTotalsBar |
 | [grid_undo.dart](../lib/screens/tables/grid_undo.dart) | What was done to one table since the app was started. It outlives the table's page: opened again, the last change can still be taken back. | GridStep, GridCellsStep, GridAddedStep, GridDeletedStep, GridBefore, GridDid, GridUndo, gridUndoProvider |
@@ -803,7 +804,7 @@ first (`p_token`) and checks access with `private.` helpers.
 | `grid_follow_set` | [20270115090000_grid_social.sql](../supabase/migrations/20270115090000_grid_social.sql) |  | [grid_social.dart](../lib/services/grid_social.dart) |
 | `grid_import_now` | [20270108100000_grid_import.sql](../supabase/migrations/20270108100000_grid_import.sql) |  | [grid_tables.dart](../lib/services/grid_tables.dart) |
 | `grid_import_status` | [20270111090000_grid_links_files.sql](../supabase/migrations/20270111090000_grid_links_files.sql) |  | [grid_tables.dart](../lib/services/grid_tables.dart) |
-| `grid_list` | [20270109090000_grid_practice.sql](../supabase/migrations/20270109090000_grid_practice.sql) |  | [grid_tables.dart](../lib/services/grid_tables.dart) |
+| `grid_list` | [20270121090000_grid_table_tabs.sql](../supabase/migrations/20270121090000_grid_table_tabs.sql) |  | [grid_tables.dart](../lib/services/grid_tables.dart) |
 | `grid_marks` | [20270115090000_grid_social.sql](../supabase/migrations/20270115090000_grid_social.sql) |  | [grid_social.dart](../lib/services/grid_social.dart) |
 | `grid_news` | [20270115090000_grid_social.sql](../supabase/migrations/20270115090000_grid_social.sql) |  | [grid_social.dart](../lib/services/grid_social.dart) |
 | `grid_practice_make` | [20270111090000_grid_links_files.sql](../supabase/migrations/20270111090000_grid_links_files.sql) |  | [grid_tables.dart](../lib/services/grid_tables.dart) |
@@ -815,8 +816,9 @@ first (`p_token`) and checks access with `private.` helpers.
 | `grid_search` | [20270116090000_grid_find.sql](../supabase/migrations/20270116090000_grid_find.sql) |  | [grid_search.dart](../lib/services/grid_search.dart) |
 | `grid_seen_set` | [20270115090000_grid_social.sql](../supabase/migrations/20270115090000_grid_social.sql) |  | [grid_social.dart](../lib/services/grid_social.dart) |
 | `grid_table_make` | [20270117090000_grid_table_make.sql](../supabase/migrations/20270117090000_grid_table_make.sql) |  | [grid_make.dart](../lib/services/grid_make.dart) |
-| `grid_table_save` | [20270117090000_grid_table_make.sql](../supabase/migrations/20270117090000_grid_table_make.sql) |  | [grid_make.dart](../lib/services/grid_make.dart) |
+| `grid_table_save` | [20270121090000_grid_table_tabs.sql](../supabase/migrations/20270121090000_grid_table_tabs.sql) |  | [grid_make.dart](../lib/services/grid_make.dart), [grid_tables.dart](../lib/services/grid_tables.dart) |
 | `grid_tables_mine` | [20270117090000_grid_table_make.sql](../supabase/migrations/20270117090000_grid_table_make.sql) |  | [grid_make.dart](../lib/services/grid_make.dart) |
+| `grid_tables_order` | [20270121090000_grid_table_tabs.sql](../supabase/migrations/20270121090000_grid_table_tabs.sql) |  | [grid_tables.dart](../lib/services/grid_tables.dart) |
 | `grid_view_delete` | [20270108090000_grid_tables.sql](../supabase/migrations/20270108090000_grid_tables.sql) |  | [grid_tables.dart](../lib/services/grid_tables.dart) |
 | `grid_view_save` | [20270108090000_grid_tables.sql](../supabase/migrations/20270108090000_grid_tables.sql) |  | [grid_tables.dart](../lib/services/grid_tables.dart) |
 | `leave_allowances` | [20270106100000_leave_calendar.sql](../supabase/migrations/20270106100000_leave_calendar.sql) |  | [activity_log.dart](../lib/screens/settings/activity_log.dart), [account_services.dart](../lib/services/account_services.dart), [leave_service.dart](../lib/services/leave_service.dart) |
@@ -1032,7 +1034,7 @@ first (`p_token`) and checks access with `private.` helpers.
 | `grid_hold` | [20270111090000_grid_links_files.sql](../supabase/migrations/20270111090000_grid_links_files.sql) |  |
 | `grid_import` | [20270112090000_grid_row_order.sql](../supabase/migrations/20270112090000_grid_row_order.sql) |  |
 | `grid_import_next` | [20270117090000_grid_table_make.sql](../supabase/migrations/20270117090000_grid_table_make.sql) |  |
-| `grid_import_schema` | [20270117090000_grid_table_make.sql](../supabase/migrations/20270117090000_grid_table_make.sql) |  |
+| `grid_import_schema` | [20270121090000_grid_table_tabs.sql](../supabase/migrations/20270121090000_grid_table_tabs.sql) |  |
 | `grid_level` | [20270108090000_grid_tables.sql](../supabase/migrations/20270108090000_grid_tables.sql) |  |
 | `grid_link` | [20270115090000_grid_social.sql](../supabase/migrations/20270115090000_grid_social.sql) |  |
 | `grid_link_back` | [20270112100000_grid_write_back.sql](../supabase/migrations/20270112100000_grid_write_back.sql) |  |
@@ -1396,6 +1398,7 @@ first (`p_token`) and checks access with `private.` helpers.
 - [20270116090000_grid_find.sql](../supabase/migrations/20270116090000_grid_find.sql): Finding things in Tables (docs/tables.md): * public.grid_search: every record holding the words looked for, from every table the caller may see, a few per table with how many more there are; or more of one table.
 - [20270117090000_grid_table_make.sql](../supabase/migrations/20270117090000_grid_table_make.sql): New tables made in the app (docs/tables.md). Asked 2026-12-25. * public.grid_table_make: whoever has the Tables page may make one, but a director, who only views.
 - [20270120090000_grid_access_many.sql](../supabase/migrations/20270120090000_grid_access_many.sql): Table access for many tables at once (Settings › People › Tables), so an admin doesn't open each table to let staff in: * grid_access_all: who has each table, and everyone they can be given to. * grid_access_give:
+- [20270121090000_grid_table_tabs.sql](../supabase/migrations/20270121090000_grid_table_tabs.sql): The tables along the top of the Tables page, as in Airtable: * description: what a table is for, shown behind the ⓘ on its tab. Airtable's own comes with the nightly copy; one only in the app is written here. * hidden:
 
 ## Edge functions (`supabase/functions/`)
 
@@ -1484,6 +1487,7 @@ suites: `test/cloud_sync_test.dart` (a fake online database in memory,
 | [grid_print_test.dart](../test/grid_print_test.dart) | Printing a table's view or one record (docs/tables.md). |
 | [grid_social_test.dart](../test/grid_social_test.dart) | Comments on a record, following it, what others changed, and links to a record (docs/tables.md; the server's side: tool/grid_social_sql_test.mjs). |
 | [grid_tables_test.dart](../test/grid_tables_test.dart) | The Tables tab (docs/tables.md, T3): searching, filtering, sorting and grouping records, saved views, a record with its history, and how the copy from Airtable is doing. |
+| [grid_tabs_test.dart](../test/grid_tabs_test.dart) | The strip of tables over a table (docs/tables.md): scrolling it, tables left out of it, their order, what each is for, and the menus. |
 | [home_page_test.dart](../test/home_page_test.dart) | Home, the page the app opens on: what it says needs the person and in |
 | [home_widget_test.dart](../test/home_widget_test.dart) | Android's My day widget: what the app hands it, and when. |
 | [improvements_test.dart](../test/improvements_test.dart) | The batch of fixes and features: staff joining open weeks, browsing that doesn't create weeks, shortcuts while typing, +1, saved indicator, open on today, copying time off, notes, targets, report files and backups. |

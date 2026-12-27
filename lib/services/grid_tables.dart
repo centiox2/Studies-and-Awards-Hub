@@ -225,11 +225,19 @@ class GridTable {
     this.archived = false,
     this.records = 0,
     this.practiceOf,
+    this.description = '',
+    this.hidden = false,
   });
 
   final int id;
   final String name;
   final String group;
+
+  /// What it's for, in a few words; Airtable's own when it's there too.
+  final String description;
+
+  /// Left out of the tabs for everyone; the list of all tables has it.
+  final bool hidden;
 
   /// In Airtable too: what's changed here is changed there.
   final bool fromAirtable;
@@ -251,7 +259,12 @@ class GridTable {
     archived: j['archived'] == true,
     records: (j['records'] as num?)?.toInt() ?? 0,
     practiceOf: (j['practice_of'] as num?)?.toInt(),
+    description: '${j['description'] ?? ''}'.trim(),
+    hidden: j['hidden'] == true,
   );
+
+  GridTable withHidden(bool hidden) =>
+      GridTable.fromJson({...toJson(), 'hidden': hidden});
 
   Map<String, Object?> toJson() => {
     'id': id,
@@ -262,6 +275,8 @@ class GridTable {
     'archived': archived,
     'records': records,
     'practice_of': practiceOf,
+    'description': description,
+    'hidden': hidden,
   };
 }
 
@@ -750,6 +765,15 @@ class GridService {
   Future<void> deleteView(int table, int id) =>
       _call('grid_view_delete', {'p_table': table, 'p_id': id});
 
+  /// Leaves [table] out of the tabs, or puts it back (admins).
+  Future<void> hideTable(int table, bool hidden) => _call('grid_table_save', {
+    'p': {'id': table, 'hidden': hidden},
+  });
+
+  /// Puts the tables in the order of [ids] (admins).
+  Future<void> orderTables(List<int> ids) =>
+      _call('grid_tables_order', {'p_ids': ids});
+
   Future<List<GridImportStatus>> importStatus() async => [
     for (final s in _list(await _call('grid_import_status')))
       GridImportStatus.fromJson(s),
@@ -813,13 +837,81 @@ class GridTablesNotifier extends AsyncNotifier<List<GridTable>> {
     }
   }
 
+  /// Changes shown here and still being sent: a list read meanwhile may be
+  /// from before them.
+  int _sending = 0;
+
+  /// Shows [to] straight away and sends it; put back with [undo] when it
+  /// didn't work, which the caller is told.
+  Future<void> _change(
+    List<GridTable> Function(List<GridTable>) to,
+    List<GridTable> Function(List<GridTable>) undo,
+    Future<void> Function() send,
+  ) async {
+    final me = _me;
+    if (state.value case final now?) state = AsyncData(to(now));
+    _sending++;
+    try {
+      await send();
+    } catch (_) {
+      if (ref.mounted && _me == me) {
+        if (state.value case final now?) state = AsyncData(undo(now));
+      }
+      rethrow;
+    } finally {
+      _sending--;
+      if (ref.mounted && _sending == 0) unawaited(refresh());
+    }
+  }
+
+  /// Leaves [table] out of the tabs, or puts it back, for everyone (admins).
+  Future<void> setHidden(int table, bool hidden) {
+    List<GridTable> put(List<GridTable> list, bool on) => [
+      for (final t in list) t.id == table ? t.withHidden(on) : t,
+    ];
+    return _change(
+      (list) => put(list, hidden),
+      (list) => put(list, !hidden),
+      () => ref.read(gridServiceProvider).hideTable(table, hidden),
+    );
+  }
+
+  Future<void> _ordering = Future.value();
+
+  /// Puts the tables in the order of [ids], for everyone (admins).
+  Future<void> order(List<int> ids) {
+    List<GridTable> by(List<GridTable> list, List<int> ids) {
+      final at = {for (final (i, id) in ids.indexed) id: i};
+      return [
+        for (final (_, t)
+            in list.indexed.toList()..sort((a, b) {
+              final c = (at[a.$2.id] ?? ids.length).compareTo(
+                at[b.$2.id] ?? ids.length,
+              );
+              return c != 0 ? c : a.$1.compareTo(b.$1);
+            }))
+          t,
+      ];
+    }
+
+    final before = [for (final t in state.value ?? const <GridTable>[]) t.id];
+    return _change((list) => by(list, ids), (list) => by(list, before), () {
+      // One after the other: the last one dragged is the order that stays.
+      final turn = _ordering.then(
+        (_) => ref.read(gridServiceProvider).orderTables(ids),
+      );
+      _ordering = turn.then<void>((_) {}, onError: (_) {});
+      return turn;
+    });
+  }
+
   /// Reads the list again; offline, the one here stays.
   Future<void> refresh() async {
     final me = _me;
     if (me == null) return;
     try {
       final list = await _fetch(me);
-      if (!ref.mounted || _me != me) return;
+      if (!ref.mounted || _me != me || _sending > 0) return;
       // The same list, as most times: what shows it stays as it is.
       if (state case AsyncData(:final value, isLoading: false)
           when _encoded(value) == _encoded(list)) {

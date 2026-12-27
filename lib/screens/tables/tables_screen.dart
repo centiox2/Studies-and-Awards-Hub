@@ -48,6 +48,7 @@ import 'grid_print_dialog.dart';
 import 'grid_record.dart';
 import 'grid_sheet.dart';
 import 'grid_steps.dart';
+import 'grid_table_menu.dart';
 import 'grid_tabs.dart';
 import 'grid_talk.dart';
 import 'grid_undo.dart';
@@ -75,6 +76,9 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
 
   /// Phones: finding a table in the list.
   final _find = TextEditingController();
+
+  /// Phones: the tables left out of the tabs are listed too.
+  bool _hiddenToo = false;
 
   @override
   void initState() {
@@ -143,8 +147,8 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
         .note(AppLink(LinkKind.table, '$table'), name, subtitle: 'Table');
   }
 
-  Future<void> _new() async {
-    final made = await showGridMake(context);
+  Future<void> _new([GridMakeFrom from = GridMakeFrom.blank]) async {
+    final made = await showGridMake(context, from: from);
     if (made == null || !mounted) return;
     _show(made.table);
     gridSay(context, made.said);
@@ -194,7 +198,10 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
         // One table: there's nothing to choose.
         final list = phone && tables.length > 1;
         final open = !list || (_opened && current != null);
-        final table = current ?? tables.first;
+        final table =
+            current ??
+            tables.where((t) => !t.hidden).firstOrNull ??
+            tables.first;
         final page = !open
             ? RefreshIndicator(
                 onRefresh: ref.read(gridTablesProvider.notifier).refresh,
@@ -264,7 +271,16 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
 
   /// The tables by group.
   List<Widget> _list(List<GridTable> tables) {
-    final groups = gridTableGroups(tables, _find.text);
+    // Finding one looks through them all.
+    final finding = _find.text.trim().isNotEmpty;
+    final hidden = [
+      for (final t in tables)
+        if (t.hidden) t,
+    ];
+    final groups = gridTableGroups([
+      for (final t in tables)
+        if (finding || !t.hidden) t,
+    ], _find.text);
     final theme = Theme.of(context);
     final c = context.clarity;
     return [
@@ -317,57 +333,114 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
               ),
             ),
           ),
-        for (final t in list)
-          Semantics(
-            button: true,
+        for (final t in list) _listed(t),
+      ],
+      if (hidden.isNotEmpty && !finding) ...[
+        InkWell(
+          key: const ValueKey('tables-hidden'),
+          borderRadius: BorderRadius.circular(Dt.rMd),
+          onTap: () => setState(() => _hiddenToo = !_hiddenToo),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48),
             child: Padding(
-              padding: const EdgeInsets.only(bottom: 2),
-              child: Material(
-                key: ValueKey('tables-item-${t.id}'),
-                color: Colors.transparent,
-                borderRadius: BorderRadius.circular(Dt.rMd),
-                clipBehavior: Clip.antiAlias,
-                child: InkWell(
-                  onTap: () => _open(t),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 14,
-                    ),
-                    child: Row(
-                      children: [
-                        Icon(
-                          Icons.table_chart_outlined,
-                          size: 18,
-                          color: c.textMuted,
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Text(
-                            t.name,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.bodyMedium,
-                          ),
-                        ),
-                        GridNewsDot(t.id),
-                        GridTableStar(t),
-                        const SizedBox(width: 8),
-                        Text(
-                          NumberFormat.decimalPattern('en').format(t.records),
-                          style: Dt.tab(theme.textTheme.bodySmall!)
-                              .copyWith(color: c.textMuted),
-                        ),
-                        Icon(Icons.chevron_right, size: 20, color: c.textMuted),
-                      ],
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.visibility_off_outlined,
+                    size: 18,
+                    color: c.textMuted,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      hidden.length == 1
+                          ? '1 hidden table'
+                          : '${hidden.length} hidden tables',
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: c.textSecondary,
+                      ),
                     ),
                   ),
-                ),
+                  Icon(
+                    _hiddenToo ? Icons.expand_less : Icons.expand_more,
+                    size: 20,
+                    color: c.textMuted,
+                  ),
+                ],
               ),
             ),
           ),
+        ),
+        if (_hiddenToo)
+          for (final t in hidden) _listed(t),
       ],
     ];
+  }
+
+  /// Phones: one table in the list.
+  Widget _listed(GridTable t) {
+    final theme = Theme.of(context);
+    final c = context.clarity;
+    return Semantics(
+      button: true,
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: 2),
+        child: Material(
+          key: ValueKey('tables-item-${t.id}'),
+          color: Colors.transparent,
+          borderRadius: BorderRadius.circular(Dt.rMd),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: () => _open(t),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.table_chart_outlined,
+                    size: 18,
+                    color: c.textMuted,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          t.name,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodyMedium,
+                        ),
+                        if (t.description.isNotEmpty)
+                          Text(
+                            t.description.replaceAll(RegExp(r'\s+'), ' '),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: c.textMuted,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  GridNewsDot(t.id),
+                  GridTableStar(t),
+                  const SizedBox(width: 8),
+                  Text(
+                    NumberFormat.decimalPattern('en').format(t.records),
+                    style: Dt.tab(theme.textTheme.bodySmall!)
+                        .copyWith(color: c.textMuted),
+                  ),
+                  Icon(Icons.chevron_right, size: 20, color: c.textMuted),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }
 
@@ -2345,6 +2418,8 @@ class _TableViewState extends ConsumerState<_TableView> {
           label: starred ? 'Unstar this table' : 'Star this table',
           onTap: () => toggleStar(context, ref, FavouriteKind.page, star),
         ),
+      if (widget.phone)
+        ...gridTableActions(this.context, ref, widget.table, short: true),
       if (widget.phone && widget.onBack != null)
         (
           key: const ValueKey('grid-search-all'),
@@ -2617,6 +2692,57 @@ class _TableViewState extends ConsumerState<_TableView> {
                 ),
               ),
           ],
+        ),
+      if (!widget.phone)
+        Builder(
+          builder: (context) => tool(
+            key: 'grid-share',
+            icon: Icons.open_in_new,
+            label: tight ? 'Share' : 'Share and sync',
+            use: null,
+            onPressed: () => showGridMenu(context, [
+              (
+                key: const ValueKey('grid-share-link'),
+                icon: Icons.link_rounded,
+                label: 'Copy a link to this table',
+                onTap: () => copyGridTableLink(this.context, _id),
+              ),
+              if (admin || maker.share(_id))
+                (
+                  key: const ValueKey('grid-share-access'),
+                  icon: Icons.group_outlined,
+                  label: 'Who has access',
+                  onTap: _access,
+                ),
+              if (may && rows.isNotEmpty) ...[
+                (
+                  key: const ValueKey('grid-share-excel'),
+                  icon: Icons.download_outlined,
+                  label: 'Download Excel',
+                  onTap: () => _download(data, columns, rows, words),
+                ),
+                (
+                  key: const ValueKey('grid-share-print'),
+                  icon: Icons.print_outlined,
+                  label: 'Print or save as PDF',
+                  onTap: () => _print(data, columns, rows, words),
+                ),
+              ],
+              (
+                key: const ValueKey('grid-share-refresh'),
+                icon: Icons.refresh,
+                label: 'Get the latest changes',
+                onTap: _refresh,
+              ),
+              if (admin && data.fromAirtable)
+                (
+                  key: const ValueKey('grid-share-airtable'),
+                  icon: Icons.sync,
+                  label: 'Sync with Airtable',
+                  onTap: () => showGridImport(this.context, widget.table),
+                ),
+            ]),
+          ),
         ),
       ListenableBuilder(
         listenable: undo,
