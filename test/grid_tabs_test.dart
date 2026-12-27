@@ -49,6 +49,24 @@ void main() {
     }
   }
 
+  /// The mouse over a row of the list of all tables: only then it has tools.
+  Future<TestGesture> over(WidgetTester tester, String key) async {
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer();
+    await mouse.moveTo(tester.getCenter(byKey(key)));
+    await tester.pumpAndSettle();
+    return mouse;
+  }
+
+  /// Clicks one of those tools.
+  Future<void> click(WidgetTester tester, String key) async {
+    final mouse = await over(tester, key);
+    await mouse.down(tester.getCenter(byKey(key)));
+    await mouse.up();
+    await mouse.removePointer();
+    await tester.pumpAndSettle();
+  }
+
   test('a table keeps what it’s for and whether it’s hidden', () {
     final t = GridTable.fromJson({
       'id': 4,
@@ -117,8 +135,8 @@ void main() {
       final cloud = many(12);
       await pumpGrid(tester, db, cloud);
       await tapKey(tester, 'tables-all');
-      await tapKey(tester, 'tables-hide-2');
-      await tapKey(tester, 'tables-hide-3');
+      await click(tester, 'tables-hide-2');
+      await click(tester, 'tables-hide-3');
       expect(cloud.sent('grid_table_save').last['p'], {
         'id': 3,
         'hidden': true,
@@ -136,7 +154,7 @@ void main() {
       await tapKey(tester, 'tables-item-1');
       expect(byKey('tables-item-3'), findsNothing);
       await tapKey(tester, 'tables-all');
-      await tapKey(tester, 'tables-hide-3');
+      await click(tester, 'tables-hide-3');
       expect(find.text('1 hidden table'), findsOneWidget);
       expect(byKey('tables-item-3'), findsOneWidget);
     }),
@@ -149,7 +167,7 @@ void main() {
       await pumpGrid(tester, db, cloud);
       await tapKey(tester, 'tables-all');
       cloud.next['grid_table_save'] = [CloudException('not_allowed')];
-      await tapKey(tester, 'tables-hide-2');
+      await click(tester, 'tables-hide-2');
       expect(find.text('You can’t do that in this table.'), findsOneWidget);
       expect(byKey('tables-item-2'), findsOneWidget);
       expect(find.text('Hidden from the tabs'), findsNothing);
@@ -164,13 +182,115 @@ void main() {
       await tapKey(tester, 'tables-all');
       final row = tester.getSize(byKey('tables-all-2')).height;
       final from = tester.getCenter(byKey('tables-drag-4'));
-      final g = await liftMouse(tester, from, from - Offset(0, row * 3 - 4));
+      final g = await over(tester, 'tables-drag-4');
+      await g.down(from);
+      for (var i = 1; i <= 8; i++) {
+        await g.moveTo(from - Offset(0, (row * 3 - 4) * i / 8));
+        await tester.pump(const Duration(milliseconds: 20));
+      }
       await drop(tester, g);
       expect(cloud.sent('grid_tables_order').single['p_ids'], [4, 1, 2, 3, 5]);
       expect(
         tester.getTopLeft(byKey('tables-item-4')).dx,
         lessThan(tester.getTopLeft(byKey('tables-item-1')).dx),
       );
+    }),
+  );
+
+  testWidgets(
+    'a finger on a computer’s touch screen presses no tools it can’t see; '
+    'the keyboard’s stay when the mouse leaves',
+    (tester) => windows(() async {
+      final cloud = many(5);
+      await pumpGrid(tester, db, cloud);
+      await tapKey(tester, 'tables-all');
+      final hide = byKey('tables-hide-2');
+      bool shown() => !tester
+          .widget<IgnorePointer>(
+            find.ancestor(of: hide, matching: find.byType(IgnorePointer)).first,
+          )
+          .ignoring;
+      expect(shown(), isFalse);
+      final mouse = await over(tester, 'tables-hide-2');
+      expect(shown(), isTrue);
+      final button = Focus.of(
+        tester.element(find.descendant(of: hide, matching: find.byType(Icon))),
+      );
+      button.requestFocus();
+      await tester.pumpAndSettle();
+      await mouse.moveTo(Offset.zero);
+      await tester.pumpAndSettle();
+      expect(shown(), isTrue);
+      button.unfocus();
+      await tester.pumpAndSettle();
+      expect(shown(), isFalse);
+      await mouse.removePointer();
+      // The row is what's pressed.
+      await tester.tapAt(tester.getCenter(hide));
+      await tester.pumpAndSettle();
+      expect(cloud.sent('grid_table_save'), isEmpty);
+      expect(byKey('table-2'), findsOneWidget);
+    }),
+  );
+
+  testWidgets(
+    'hidden and shown again at once: sent one after the other',
+    (tester) => windows(() async {
+      final cloud = many(3);
+      final container = await pumpGrid(tester, db, cloud);
+      final list = container.read(gridTablesProvider.notifier);
+      final slow = cloud.hold = Completer<void>();
+      final hide = list.setHidden(2, true);
+      final show = list.setHidden(2, false);
+      await tester.pump();
+      expect(cloud.sent('grid_table_save'), hasLength(1));
+      cloud.hold = null;
+      slow.complete();
+      await Future.wait([hide, show]);
+      await tester.pumpAndSettle();
+      expect(cloud.sent('grid_table_save'), hasLength(2));
+      expect(cloud.tables[2]!.hidden, isFalse);
+      expect(byKey('tables-item-2'), findsOneWidget);
+    }),
+  );
+
+  testWidgets(
+    'an order that wasn’t saved leaves the one dragged after it, and goes '
+    'back to the saved one when neither was',
+    (tester) => windows(() async {
+      final cloud = many(4);
+      final container = await pumpGrid(tester, db, cloud);
+      final list = container.read(gridTablesProvider.notifier);
+      List<int> shown() => [
+        for (final t in container.read(gridTablesProvider).value!) t.id,
+      ];
+      cloud.next['grid_tables_order'] = [
+        CloudException('slow'),
+        CloudException('slow'),
+      ];
+      final first = cloud.hold = Completer<void>();
+      final one = expectLater(
+        list.order([4, 1, 2, 3]),
+        throwsA(isA<CloudException>()),
+      );
+      final two = expectLater(
+        list.order([4, 3, 1, 2]),
+        throwsA(isA<CloudException>()),
+      );
+      await tester.pump();
+      expect(shown(), [4, 3, 1, 2]);
+      final second = cloud.hold = Completer<void>();
+      first.complete();
+      await one;
+      await tester.pump();
+      expect(shown(), [4, 3, 1, 2]);
+      // The list can't be read either: what's put back is what stays.
+      cloud.next['grid_list'] = [CloudException('slow')];
+      cloud.hold = null;
+      second.complete();
+      await two;
+      await tester.pumpAndSettle();
+      expect(shown(), [1, 2, 3, 4]);
     }),
   );
 

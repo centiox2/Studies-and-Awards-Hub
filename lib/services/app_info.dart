@@ -7,7 +7,7 @@ import 'package:flutter/foundation.dart'
 /// pubspec.yaml (a test checks), so Settings, the "What's new" window and
 /// the installers all say the same.
 abstract final class AppInfo {
-  static const version = '3.35.0';
+  static const version = '3.35.1';
 
   /// Show "What's new" after an update (the real app only; tests leave it
   /// off so it never covers the screen under test).
@@ -39,6 +39,10 @@ abstract final class AppInfo {
 
   /// Newest first.
   static const releases = <Release>[
+    Release('3.35.1', 'December 2026', [
+      'Tables: in the list of all tables, a tap on a computer with a touch screen no longer hides a table by accident.',
+      'Tables: hiding, showing or moving tables quickly one after the other always ends as you left it.',
+    ]),
     Release('3.35.0', 'December 2026', [
       'Tables: the tabs along the top work as in Airtable. Round arrows go through them, the list of all tables says which are hidden, and Add table lets you start from scratch, from rows or from another table.',
       'Tables: what a table is for shows behind the ⓘ on its tab; Airtable’s own descriptions come over by themselves.',

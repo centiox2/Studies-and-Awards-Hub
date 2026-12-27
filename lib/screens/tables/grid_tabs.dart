@@ -521,8 +521,9 @@ class _AllTables extends ConsumerStatefulWidget {
 class _AllTablesState extends ConsumerState<_AllTables> {
   final _find = TextEditingController();
 
-  /// The one the mouse is over, or the keyboard is in.
-  int? _at;
+  /// The one the mouse is over, and the one the keyboard is in: the first
+  /// shows its tools, or else the second.
+  int? _over, _in;
   String? _error;
 
   @override
@@ -549,25 +550,30 @@ class _AllTablesState extends ConsumerState<_AllTables> {
   Widget _row(GridTable t, {required bool admin, int? handle}) {
     final theme = Theme.of(context);
     final c = context.clarity;
-    final at = gridTouch || _at == t.id;
+    final at = gridTouch || (_over ?? _in) == t.id;
     final small = theme.textTheme.bodySmall?.copyWith(color: c.textMuted);
-    // Kept in their place, so a name doesn't move under the mouse.
-    Widget tool(Widget child) => Opacity(opacity: at ? 1 : 0, child: child);
+    // Kept in their place, so a name doesn't move under the mouse. Not
+    // pressed unseen: a finger (on a computer with a touch screen) has no
+    // mouse to show them.
+    Widget tool(Widget child) => IgnorePointer(
+      ignoring: !at,
+      child: Opacity(opacity: at ? 1 : 0, child: child),
+    );
     return Focus(
       key: ValueKey('tables-row-${t.id}'),
       canRequestFocus: false,
       skipTraversal: true,
       onFocusChange: (on) => setState(() {
         if (on) {
-          _at = t.id;
-        } else if (_at == t.id) {
-          _at = null;
+          _in = t.id;
+        } else if (_in == t.id) {
+          _in = null;
         }
       }),
       child: MouseRegion(
-        onEnter: (_) => setState(() => _at = t.id),
+        onEnter: (_) => setState(() => _over = t.id),
         onExit: (_) => setState(() {
-          if (_at == t.id) _at = null;
+          if (_over == t.id) _over = null;
         }),
         child: InkWell(
           key: ValueKey('tables-all-${t.id}'),

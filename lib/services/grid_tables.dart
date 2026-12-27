@@ -844,8 +844,12 @@ class GridTablesNotifier extends AsyncNotifier<List<GridTable>> {
   /// How many changes there have been, for the same after they're sent.
   int _changes = 0;
 
-  /// Shows [to] straight away and sends it; put back with [undo] when it
-  /// didn't work, which the caller is told.
+  /// The changes being sent, one after the other: the last one made is what
+  /// stays, however slow the ones before it were.
+  Future<void> _line = Future.value();
+
+  /// Shows [to] straight away and sends it in its turn; put back with [undo]
+  /// when it didn't work, which the caller is told.
   Future<void> _change(
     List<GridTable> Function(List<GridTable>) to,
     List<GridTable> Function(List<GridTable>) undo,
@@ -855,8 +859,14 @@ class GridTablesNotifier extends AsyncNotifier<List<GridTable>> {
     if (state.value case final now?) state = AsyncData(to(now));
     _sending++;
     _changes++;
+    final turn = _line.then((_) {
+      // Someone else signed in while it waited: not theirs to send.
+      if (!ref.mounted || _me != me) throw StateError('signed out');
+      return send();
+    });
+    _line = turn.then<void>((_) {}, onError: (_) {});
     try {
-      await send();
+      await turn;
     } catch (_) {
       if (ref.mounted && _me == me) {
         if (state.value case final now?) state = AsyncData(undo(now));
@@ -880,7 +890,10 @@ class GridTablesNotifier extends AsyncNotifier<List<GridTable>> {
     );
   }
 
-  Future<void> _ordering = Future.value();
+  /// The orders being sent, and the one from before them: what the online
+  /// database is known to have.
+  int _orders = 0;
+  List<int> _ordered = const [];
 
   /// Puts the tables in the order of [ids], for everyone (admins).
   Future<void> order(List<int> ids) {
@@ -898,15 +911,18 @@ class GridTablesNotifier extends AsyncNotifier<List<GridTable>> {
       ];
     }
 
-    final before = [for (final t in state.value ?? const <GridTable>[]) t.id];
-    return _change((list) => by(list, ids), (list) => by(list, before), () {
-      // One after the other: the last one dragged is the order that stays.
-      final turn = _ordering.then(
-        (_) => ref.read(gridServiceProvider).orderTables(ids),
-      );
-      _ordering = turn.then<void>((_) {}, onError: (_) {});
-      return turn;
-    });
+    if (_orders++ == 0) {
+      _ordered = [for (final t in state.value ?? const <GridTable>[]) t.id];
+    }
+    return _change(
+      (list) => by(list, ids),
+      // One dragged since is what shows, until that has its answer.
+      (list) => _orders > 1 ? list : by(list, _ordered),
+      () async {
+        await ref.read(gridServiceProvider).orderTables(ids);
+        _ordered = ids;
+      },
+    ).whenComplete(() => _orders--);
   }
 
   /// Reads the list again; offline, the one here stays.
