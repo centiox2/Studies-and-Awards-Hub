@@ -462,7 +462,11 @@ class ChatComposerState extends ConsumerState<ChatComposer> {
   Future<void> _stopRecording({required bool send}) async {
     if (!_recording) return;
     _endRecording();
-    setState(() => _recording = false);
+    setState(() {
+      _recording = false;
+      // Not another one before this one is kept.
+      _starting = true;
+    });
     VoiceNote? note;
     try {
       note = await _recorder?.stop();
@@ -470,6 +474,7 @@ class ChatComposerState extends ConsumerState<ChatComposer> {
       // Said below.
     }
     if (!mounted) return;
+    setState(() => _starting = false);
     if (note == null || note.ms < 700) {
       setState(
         () => _problem = note == null

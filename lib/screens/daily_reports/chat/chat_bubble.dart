@@ -251,6 +251,7 @@ class _ChatBubbleState extends State<ChatBubble> {
       for (final f in others) _fileCard(f, base, small, soft, c, wide),
       if (message?.link case final link?)
         _LinkCard(
+          key: ValueKey(link.url),
           message: message!,
           link: link,
           controller: w.controller,
@@ -790,6 +791,7 @@ class _ChatPhotoState extends State<_ChatPhoto> {
 /// title, a line about it and its site.
 class _LinkCard extends StatefulWidget {
   const _LinkCard({
+    super.key,
     required this.message,
     required this.link,
     required this.controller,

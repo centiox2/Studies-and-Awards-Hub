@@ -355,6 +355,36 @@ void main() {
     expect(chat.upto, 49);
   });
 
+  test('a check on its way while a message is sent never hides it', () async {
+    for (final checkFirst in [true, false]) {
+      final check = Completer<Object?>();
+      final sent = Completer<Object?>();
+      final before = msg(1, 2, 'Before', at(0, 0, 1));
+      var checks = 0;
+      final service = DailyReportsService((name, [p]) {
+        if (name == 'task_chat_send') return sent.future;
+        return ++checks == 1 ? Future.value(chatReply([before])) : check.future;
+      });
+      await service.chat(1);
+      final sending = service.sendMessage(1, 'After');
+      final checking = service.chat(1);
+      final old = chatReply([before]);
+      final all = chatReply([before, msg(2, 1, 'After', at(0, 0, 2))]);
+      if (checkFirst) {
+        check.complete(old);
+        await checking;
+        sent.complete(all);
+        expect((await sending).messages, hasLength(2));
+      } else {
+        sent.complete(all);
+        await sending;
+        check.complete(old);
+        expect((await checking).messages, hasLength(2));
+      }
+      expect(service.cachedChat(1)!.messages, hasLength(2));
+    }
+  });
+
   testWidgets('phone: two tabs; new messages counted until looked at', (
     tester,
   ) async {

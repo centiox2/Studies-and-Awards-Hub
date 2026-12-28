@@ -224,7 +224,9 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
     for (final c in [_title, _details]) {
       c.addListener(_typed);
     }
-    final messenger = ScaffoldMessenger.of(context);
+    // Found once, without listening to it (it's asked for here).
+    final messenger = context
+        .findAncestorStateOfType<ScaffoldMessengerState>()!;
     _chat = TaskChatController(
       container: ProviderScope.containerOf(context, listen: false),
       task: _task,

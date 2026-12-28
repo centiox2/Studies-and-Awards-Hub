@@ -406,9 +406,14 @@ class DailyReportsService {
   // -------------------------------------------------------- Conversation ---
 
   /// Counts what's asked: an answer that comes after a later question's
-  /// is old news (a check that began before a message was sent).
+  /// is old news.
   int _asked = 0;
   final _answered = <int, int>{};
+
+  /// Changes made so far (sent, edited…). A check that was on its way
+  /// while one was made may not have it: it's dropped, whichever of the two
+  /// was asked or answered first.
+  final _changes = <int, int>{};
 
   Future<TaskChat> _chat(
     int reportId,
@@ -416,15 +421,23 @@ class DailyReportsService {
     Map<String, Object?> params,
   ) async {
     final turn = ++_asked;
+    final change = name != 'task_chat';
+    final changes = _changes[reportId] ?? 0;
     final known = _chats[reportId]?.stamp;
     final reply = _map(await _call(name, params));
     final now = _chats[reportId];
-    if (now != null && turn < (_answered[reportId] ?? 0)) return now;
+    if (change) {
+      _changes[reportId] = (_changes[reportId] ?? 0) + 1;
+    } else if (now != null &&
+        (turn < (_answered[reportId] ?? 0) ||
+            changes != (_changes[reportId] ?? 0))) {
+      return now;
+    }
     // "The same as you have", but it isn't had any more.
     if (reply['messages'] == null && now?.stamp != known) {
       return chat(reportId);
     }
-    _answered[reportId] = turn;
+    _answered[reportId] = max(turn, _answered[reportId] ?? 0);
     return _chats[reportId] = _keep(
       reportId,
       TaskChat.fromJson(reply, _chats[reportId]),

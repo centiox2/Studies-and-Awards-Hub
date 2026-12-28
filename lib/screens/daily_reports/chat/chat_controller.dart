@@ -358,7 +358,12 @@ class TaskChatController extends ChangeNotifier {
       if (out.files.isEmpty) {
         outgoing.remove(out);
         _changed();
-        say(why);
+        say(
+          _closed
+              ? 'A message on “${task.description}” didn’t go: $why '
+                    'It’s kept in the message box.'
+              : why,
+        );
         return false;
       }
       out.problem = why;
@@ -434,23 +439,22 @@ class TaskChatController extends ChangeNotifier {
 
   static final _link = RegExp(r'https?://[^\s<>"]+');
 
-  /// Messages whose link has been asked for on this device.
-  static final _askedLinks = <int>{};
+  /// Links asked for on this device: the message's id and the address (one
+  /// that is changed is asked for again).
+  static final _askedLinks = <String>{};
 
   /// Has the server read the pages newer messages link to (it reads each
   /// one once; the site is never asked from here).
   void _readLinks() {
     final since = DateTime.now().subtract(const Duration(days: 7));
-    final ask = [
-      for (final m in messages.reversed)
-        if (m.link == null &&
-            m.isMessage &&
-            !m.deleted &&
-            m.createdAt.isAfter(since) &&
-            _link.hasMatch(m.body) &&
-            _askedLinks.add(m.id))
-          m.id,
-    ].take(5);
+    final ask = <int>[];
+    for (final m in messages.reversed) {
+      // The rest with the next read.
+      if (ask.length == 5 || m.createdAt.isBefore(since)) break;
+      if (m.link != null || !m.isMessage || m.deleted) continue;
+      final url = _link.stringMatch(m.body);
+      if (url != null && _askedLinks.add('${m.id} $url')) ask.add(m.id);
+    }
     for (final id in ask) {
       unawaited(() async {
         try {
