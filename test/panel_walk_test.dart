@@ -712,6 +712,34 @@ void main() {
     await shot('3-talk');
   });
 
+  step('big-screen', (tester, shot) async {
+    const size = Size(1920, 1080);
+    await open(tester, given, size: size, files: threeFiles);
+    await shot('1-opened');
+    // In the middle, with the page showing all around it.
+    final window = tester.getRect(key('task-window'));
+    expect(window.center.dx, size.width / 2);
+    expect(window.center.dy, size.height / 2);
+    expect(window.width, lessThan(size.width - 200));
+    // Pressed beside it, it closes.
+    await tester.tapAt(const Offset(40, 500));
+    await tester.pumpAndSettle();
+    expect(key('task-window'), findsNothing);
+  });
+
+  testWidgets('a keyboard on a tablet never covers the message box', (
+    tester,
+  ) async {
+    await open(tester, given, size: const Size(720, 1152), talk: true);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 420);
+    await tester.pumpAndSettle();
+    expect(
+      tester.getRect(key('comment-field')).bottom,
+      lessThanOrEqualTo(1152 - 420),
+    );
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('long details over the conversation can be made short', (
     tester,
   ) async {

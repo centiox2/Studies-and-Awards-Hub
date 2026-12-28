@@ -34,11 +34,15 @@ import '../revenue/payment_links.dart' show TaskPaymentsField;
 import '../../widgets/mentions.dart';
 import '../../services/spell_check.dart';
 
-/// From this width the task opens as a panel on the right; narrower, it
+/// From this width the task opens as a window over the page; narrower, it
 /// fills the screen with a back arrow.
-const double _panelFrom = 600;
+const double _windowFrom = 600;
 
-/// From this panel width the conversation is beside the details; narrower,
+/// The window is no larger than this, so lines stay easy to read and its
+/// parts near each other on a large screen.
+const Size _windowMost = Size(1320, 920);
+
+/// From this window width the conversation is beside the details; narrower,
 /// each has its tab.
 const double _besideFrom = 820;
 
@@ -63,7 +67,7 @@ Future<bool> showReportDetails(
       ].join(' · '),
     );
   }
-  final phone = MediaQuery.sizeOf(context).width < _panelFrom;
+  final phone = MediaQuery.sizeOf(context).width < _windowFrom;
   if (phone) {
     return await Navigator.of(context).push<bool>(
           MaterialPageRoute(
@@ -83,9 +87,10 @@ Future<bool> showReportDetails(
         barrierDismissible: true,
         barrierLabel: 'Close',
         barrierColor: const Color(0x730A0E14),
-        transitionDuration: const Duration(milliseconds: 180),
-        pageBuilder: (_, _, _) => Align(
-          alignment: Alignment.centerRight,
+        transitionDuration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : const Duration(milliseconds: 180),
+        pageBuilder: (_, _, _) => Center(
           child: _TaskDetail(
             key: const ValueKey('task-detail'),
             meta: meta,
@@ -94,12 +99,14 @@ Future<bool> showReportDetails(
             talk: talk,
           ),
         ),
-        transitionBuilder: (_, animation, _, child) => SlideTransition(
-          position: Tween(begin: const Offset(0.15, 0), end: Offset.zero)
-              .animate(
-                CurvedAnimation(parent: animation, curve: Curves.easeOutCubic),
-              ),
-          child: FadeTransition(opacity: animation, child: child),
+        transitionBuilder: (_, animation, _, child) => FadeTransition(
+          opacity: animation,
+          child: ScaleTransition(
+            scale: Tween(begin: .97, end: 1.0).animate(
+              CurvedAnimation(parent: animation, curve: Curves.easeOutCubic),
+            ),
+            child: child,
+          ),
         ),
       ) ??
       false;
@@ -125,7 +132,7 @@ class _TaskDetail extends ConsumerStatefulWidget {
   final ReportsMeta meta;
   final ActivityReport task;
 
-  /// Full screen (phones) rather than a side panel.
+  /// Full screen (phones) rather than a window over the page.
   final bool page;
 
   /// Opened for something said on it: a phone starts on the conversation.
@@ -1008,10 +1015,19 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
     });
     final theme = Theme.of(context);
     final c = Clarity.of(theme);
-    final screen = MediaQuery.sizeOf(context).width;
+    final screen = MediaQuery.sizeOf(context);
+    // The page shows around the window; less of it on a small screen, and
+    // above and below while there's a keyboard on it.
+    final keyboard = MediaQuery.viewInsetsOf(context).bottom;
+    final side = screen.width < 1000 ? 24.0 : 32.0;
+    final over = keyboard > 0
+        ? 8.0
+        : screen.height < 700
+        ? 16.0
+        : 28.0;
     final width = widget.page
-        ? screen
-        : (screen - 48).clamp(0.0, 1120.0).toDouble();
+        ? screen.width
+        : min(screen.width - side * 2, _windowMost.width);
     final wide = _beside = width >= _besideFrom;
     // Not while it's being built: it may tell its listeners.
     final shown = wide || _onTalk;
@@ -1021,7 +1037,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
         if (mounted) _chat.shown = _talkShown;
       });
     }
-    final talkWidth = (width * .4).clamp(340.0, 440.0);
+    final talkWidth = (width * .38).clamp(340.0, 480.0);
     final Widget content;
     if (wide) {
       _talkBuilt = true;
@@ -1090,22 +1106,42 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
               backgroundColor: c.surface,
               body: SafeArea(child: body),
             )
-          : Material(
-              color: c.surface,
-              elevation: 0,
-              child: Container(
-                width: width,
-                height: double.infinity,
-                decoration: BoxDecoration(
-                  border: Border(left: BorderSide(color: c.border)),
+          : SafeArea(
+              child: Padding(
+                padding: EdgeInsets.only(top: over, bottom: over + keyboard),
+                child: Container(
+                  key: const ValueKey('task-window'),
+                  width: width,
+                  constraints: BoxConstraints(maxHeight: _windowMost.height),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(16),
+                    boxShadow: const [
+                      BoxShadow(
+                        color: Color(0x40000000),
+                        blurRadius: 40,
+                        offset: Offset(0, 16),
+                      ),
+                    ],
+                  ),
+                  child: Material(
+                    color: c.surface,
+                    clipBehavior: Clip.antiAlias,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(16),
+                      side: BorderSide(color: c.border),
+                    ),
+                    child: body,
+                  ),
                 ),
-                child: SafeArea(left: false, child: body),
               ),
             ),
     );
   }
 
   bool _talkShown = false;
+
+  /// The details have room to spare.
+  bool _airy = false;
 
   /// The conversation is beside the details (not under its tab).
   bool _beside = false;
@@ -1248,7 +1284,16 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
     final roleColors = toneColors(_roleTone, theme);
     final narrow = MediaQuery.sizeOf(context).width < 480;
     return Container(
-      padding: EdgeInsets.fromLTRB(widget.page ? 4 : 24, 9, 12, 9),
+      padding: EdgeInsets.fromLTRB(
+        widget.page
+            ? 4
+            : _beside
+            ? 28
+            : 24,
+        9,
+        12,
+        9,
+      ),
       decoration: BoxDecoration(
         // The tabs under it have their own line.
         border: Border(
@@ -1713,12 +1758,19 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
   }) {
     final t = _task;
     final r = _rights;
-    final pad = width < 480 ? 16.0 : 20.0;
     // Large text needs the room of a narrower panel.
     final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
+    final airy = _airy = width / scale >= 700;
+    final pad = width < 480
+        ? 16.0
+        : airy
+        ? 28.0
+        : 20.0;
     final roomy = (width - pad * 2) / scale >= 500;
     final actions = _actions(theme, c, width / scale);
-    final rule = Divider(height: 33, thickness: 1, color: c.border);
+    final rule = Divider(height: airy ? 41 : 33, thickness: 1, color: c.border);
+    // Between the parts under each other in a column.
+    final gap = airy ? 26.0 : 18.0;
     final steps =
         t.isSaved &&
         !t.pending &&
@@ -1744,7 +1796,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
           ),
         // The line to write a new step on is enough between them.
         if (steps && files)
-          if (r.addSteps) const SizedBox(height: 20) else rule,
+          if (r.addSteps) SizedBox(height: gap + 2) else rule,
         if (files)
           TaskFiles(
             task: t,
@@ -1759,9 +1811,9 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         ..._people(theme, c),
-        const SizedBox(height: 18),
+        SizedBox(height: gap),
         ..._linkedTo(theme, c),
-        ..._countsField(theme, c),
+        ..._countsField(theme, c, gap),
       ],
     );
     final banner = _bannerMatters;
@@ -1832,13 +1884,13 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
                 children: [
                   Expanded(
                     child: Padding(
-                      padding: const EdgeInsets.only(right: 20),
+                      padding: EdgeInsets.only(right: pad),
                       child: facts,
                     ),
                   ),
                   Expanded(
                     child: Padding(
-                      padding: const EdgeInsets.only(left: 21),
+                      padding: EdgeInsets.only(left: pad + 1),
                       child: work,
                     ),
                   ),
@@ -1855,7 +1907,16 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
           Expanded(
             child: SingleChildScrollView(
               key: const ValueKey('detail-main'),
-              padding: EdgeInsets.fromLTRB(pad, about ? 12 : 16, pad, 20),
+              padding: EdgeInsets.fromLTRB(
+                pad,
+                about
+                    ? 12
+                    : airy
+                    ? 22
+                    : 16,
+                pad,
+                20,
+              ),
               child: sections,
             ),
           ),
@@ -1876,7 +1937,12 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
                 border: Border(top: BorderSide(color: c.border)),
               ),
               child: SingleChildScrollView(
-                padding: EdgeInsets.fromLTRB(pad, 10, pad, 10),
+                padding: EdgeInsets.fromLTRB(
+                  pad,
+                  airy ? 14 : 10,
+                  pad,
+                  airy ? 14 : 10,
+                ),
                 child: actions,
               ),
             ),
@@ -1928,7 +1994,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         SizedBox(
-          width: 128,
+          width: _airy ? 164 : 128,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -2962,7 +3028,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
     }
   }
 
-  List<Widget> _countsField(ThemeData theme, Clarity c) {
+  List<Widget> _countsField(ThemeData theme, Clarity c, double gap) {
     final t = _task;
     final dept = _dept;
     final canCount =
@@ -2970,7 +3036,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
         !_rights.locked &&
         !t.pending;
     final title = [
-      const SizedBox(height: 18),
+      SizedBox(height: gap),
       Text('Counts', style: _sectionStyle(theme)),
       const SizedBox(height: 6),
     ];
