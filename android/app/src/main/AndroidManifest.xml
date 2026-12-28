@@ -7,6 +7,9 @@
          Wi-Fi) and handed to Android's installer, which asks the person. -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
+    <!-- Voice messages in a task: asked for the first time one is recorded. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+    <uses-feature android:name="android.hardware.microphone" android:required="false"/>
     <application
         android:allowBackup="false"
         android:usesCleartextTraffic="false"

@@ -54,6 +54,8 @@ dependencies:
   # The camera, for a photo on a record (Android: the phone's own camera app).
   image_picker_android: ^0.8.13
   image_picker_platform_interface: ^2.11.0
+  record: ^7.2.0
+  audioplayers: ^6.8.1
 # SQLite with encryption (SQLite3 Multiple Ciphers, used in its SQLCipher
 # format): the database on each device is encrypted with a key kept in the
 # system's secure storage.
