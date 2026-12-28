@@ -320,6 +320,7 @@ void main() {
     List<Map<String, Object?>>? messages,
     List<Map<String, Object?>> files = const [],
     bool talk = false,
+    bool alone = false,
   }) async {
     offline = false;
     mic = _Mic();
@@ -327,7 +328,7 @@ void main() {
     chat = FakeChat(messages ?? busy())
       ..people = [
         {'id': 1, 'name': 'Amina Wanjiku', 'upto': 34},
-        for (final p in people.take(3))
+        for (final p in people.take(alone ? 0 : 3))
           {'id': p.id, 'name': p.fullName, 'upto': p.id == 4 ? 28 : 33},
       ];
     SharedPreferences.setMockInitialValues({});
@@ -413,17 +414,27 @@ void main() {
       Future<void> Function(String) shot,
     )
     walk,
-  ) => testWidgets('pictures: $name', (tester) async {
-    await walk(tester, (part) async {
-      expect(tester.takeException(), isNull, reason: '$name, $part');
-      if (!captureShots) return;
-      await expectLater(
-        find.byType(MaterialApp),
-        matchesGoldenFile('../tool/shots/review/walk-$name-$part.png'),
-      );
-    });
-    expect(tester.takeException(), isNull);
-  });
+  ) => testWidgets(
+    'pictures: $name',
+    // Laptops as Windows (mouse, scrollbars, Enter sends), the rest as
+    // Android.
+    variant: TargetPlatformVariant.only(
+      name.contains('phone') || name.contains('tablet')
+          ? TargetPlatform.android
+          : TargetPlatform.windows,
+    ),
+    (tester) async {
+      await walk(tester, (part) async {
+        expect(tester.takeException(), isNull, reason: '$name, $part');
+        if (!captureShots) return;
+        await expectLater(
+          find.byType(MaterialApp),
+          matchesGoldenFile('../tool/shots/review/walk-$name-$part.png'),
+        );
+      });
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   final threeFiles = [
     file(41, 'Passport copy.pdf'),
@@ -444,6 +455,8 @@ void main() {
         files: threeFiles,
       );
       await shot('1-opened');
+      // A step with a student only says nothing about payments.
+      expect(find.text('0 payments'), findsNothing);
       // The mouse on a step, and on a message.
       final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
       await mouse.addPointer(location: Offset.zero);
@@ -508,6 +521,7 @@ void main() {
       ),
       size: laptop,
       messages: [],
+      alone: true,
     );
     await shot('1-new');
     await openTaskRow(tester, 'helpers');
@@ -627,6 +641,10 @@ void main() {
       ];
       await tester.pump(TaskChatController.every);
       await tester.pump();
+      expect(
+        find.textContaining('Grace is typing…', findRichText: true),
+        findsOne,
+      );
       await shot('4-typing');
       offline = true;
       await tap(tester, 'comment-send');
@@ -652,6 +670,65 @@ void main() {
       await shot('a-forward');
     });
   }
+
+  step('own-phone', (tester, shot) async {
+    await open(
+      tester,
+      ActivityReport(
+        id: 1,
+        userId: 1,
+        departmentId: 1,
+        description: 'Call students',
+        createdAt: at(0, 0, 1),
+        dueDate: today,
+      ),
+      size: phone,
+      messages: [],
+      alone: true,
+    );
+    await shot('1-opened');
+    await tester.drag(key('detail-main'), const Offset(0, -420));
+    await tester.pumpAndSettle();
+    await shot('2-lower');
+    await openTalkTab(tester);
+    await shot('3-talk');
+  });
+
+  step('given-tablet', (tester, shot) async {
+    await open(
+      tester,
+      given,
+      size: const Size(720, 1152),
+      text: 1.15,
+      brightness: Brightness.dark,
+      files: threeFiles,
+    );
+    await shot('1-opened');
+    await tester.drag(key('detail-main'), const Offset(0, -900));
+    await tester.pumpAndSettle();
+    await shot('2-lower');
+    await openTalkTab(tester);
+    await shot('3-talk');
+  });
+
+  testWidgets('a web address in the details opens', (tester) async {
+    await open(tester, given, size: laptop);
+    final words = tester.widget<SelectableText>(
+      find.descendant(
+        of: key('detail-details-text'),
+        matching: find.byType(SelectableText),
+      ),
+    );
+    var links = 0;
+    words.textSpan!.visitChildren((s) {
+      if (s is TextSpan && s.recognizer != null) {
+        links++;
+        expect(s.text, 'https://www.example.org/apply/international/2027');
+      }
+      return true;
+    });
+    expect(links, 1);
+  });
 
   step('playing-laptop', (tester, shot) async {
     await open(tester, given, size: laptop);

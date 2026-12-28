@@ -14,6 +14,7 @@ class ChoiceBar<T> extends StatelessWidget {
     required this.selected,
     required this.onChanged,
     this.again,
+    this.short = const {},
   });
 
   final List<({T value, String label, Key key, Widget? lead})> options;
@@ -24,6 +25,9 @@ class ChoiceBar<T> extends StatelessWidget {
 
   /// Whether pressing the chosen one says so too (no: nothing happens).
   final bool Function(T value)? again;
+
+  /// Fewer words for an option, for when two in a row don't fit whole.
+  final Map<T, String> short;
 
   static const _gap = 7.0;
   static const _side = 10.0;
@@ -55,7 +59,10 @@ class ChoiceBar<T> extends StatelessWidget {
       return w + _side * 2 + (o.lead == null ? 0 : 13 + _gap);
     }
 
-    Widget option(({T value, String label, Key key, Widget? lead}) o) {
+    Widget option(
+      ({T value, String label, Key key, Widget? lead}) o, [
+      String? words,
+    ]) {
       final on = o.value == selected;
       return Semantics(
         selected: on,
@@ -108,7 +115,8 @@ class ChoiceBar<T> extends StatelessWidget {
                     ],
                     Flexible(
                       child: Text(
-                        o.label,
+                        words ?? o.label,
+                        semanticsLabel: words == null ? null : o.label,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: style.copyWith(
@@ -156,7 +164,12 @@ class ChoiceBar<T> extends StatelessWidget {
                 Row(
                   children: [
                     for (final o in options.skip(i).take(2))
-                      Expanded(child: option(o)),
+                      Expanded(
+                        child: option(
+                          o,
+                          natural(o) > box.maxWidth / 2 ? short[o.value] : null,
+                        ),
+                      ),
                   ],
                 ),
             ],

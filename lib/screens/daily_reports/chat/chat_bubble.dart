@@ -16,9 +16,17 @@ enum ChatTick { none, waiting, failed, sent, seen }
 
 /// The message another one answers, as it's quoted in it.
 class ChatQuote {
-  const ChatQuote({required this.who, required this.words, this.onTap});
+  const ChatQuote({
+    required this.who,
+    required this.words,
+    this.place,
+    this.onTap,
+  });
 
   final String who;
+
+  /// Whose colour the name has (null: your own message).
+  final int? place;
   final String words;
 
   /// Goes to it.
@@ -298,7 +306,16 @@ class _ChatBubbleState extends State<ChatBubble> {
               ],
             ),
           ),
-        if (w.quote case final quote?) _quote(quote, base, soft, c),
+        // As wide as the rest of the message.
+        if (w.quote case final quote?)
+          SizedBox(
+            width: cards.isEmpty
+                ? double.infinity
+                : w.outgoing.isEmpty && voices.isEmpty
+                ? wide
+                : null,
+            child: _quote(quote, base, soft, c),
+          ),
         for (final card in cards)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 2),
@@ -336,7 +353,9 @@ class _ChatBubbleState extends State<ChatBubble> {
             padding: EdgeInsets.fromLTRB(6, cards.isEmpty ? 7 : 5, 6, 7),
             child: ConstrainedBox(
               constraints: BoxConstraints(minWidth: stampRoom.width + 8),
-              child: inside,
+              child: w.quote != null && cards.isEmpty
+                  ? IntrinsicWidth(child: inside)
+                  : inside,
             ),
           ),
           Positioned(right: 11, bottom: 6, child: stamp),
@@ -496,7 +515,12 @@ class _ChatBubbleState extends State<ChatBubble> {
                     fontWeight: FontWeight.w700,
                     color: mine
                         ? c.gold
-                        : chatPerson(1, Theme.of(context).brightness).name,
+                        : q.place == null
+                        ? c.link
+                        : chatPerson(
+                            q.place!,
+                            Theme.of(context).brightness,
+                          ).name,
                   ),
                 ),
                 Text(
@@ -549,8 +573,13 @@ class _ChatBubbleState extends State<ChatBubble> {
                         horizontal: 9,
                         vertical: 3,
                       ),
-                      child: Text(
-                        r.count == 1 ? r.emoji : '${r.emoji} ${r.count}',
+                      child: Text.rich(
+                        TextSpan(
+                          children: [
+                            TextSpan(text: r.emoji, style: emojiFont),
+                            if (r.count > 1) TextSpan(text: ' ${r.count}'),
+                          ],
+                        ),
                         style: theme.textTheme.labelMedium?.copyWith(
                           color: c.chipText,
                           fontWeight: FontWeight.w600,

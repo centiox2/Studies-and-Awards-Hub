@@ -15,7 +15,7 @@ import '../../services/edit_queue.dart';
 import '../../repositories/revenue_repository.dart' show formatMoney;
 import '../../state/app_state.dart';
 import 'chat/chat_controller.dart';
-import 'chat/chat_style.dart' show ChatColors;
+import 'chat/chat_style.dart' show ChatColors, ChatWords;
 import 'chat/task_conversation.dart';
 import 'checklist.dart';
 import 'checklist_links.dart';
@@ -858,20 +858,29 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
     return _dayTime.format(at);
   }
 
-  String _dueWords(ActivityReport t) {
+  String _dueWords(ActivityReport t) =>
+      t.dueDate == null ? 'No due date' : 'Due ${_dueDay(t)}';
+
+  /// "today by 4 pm"; none: "none".
+  String _dueDay(ActivityReport t) {
     final d = t.dueDate;
-    if (d == null) return 'No due date';
+    if (d == null) return 'none';
     final day = d == _today
         ? 'today'
         : d == _today.add(const Duration(days: 1))
         ? 'tomorrow'
         : (d.year == _today.year ? _day : _longDay).format(d);
     final time = t.dueMinute == null ? '' : ' by ${dueTimeText(t.dueMinute!)}';
-    return 'Due $day$time';
+    return '$day$time';
   }
 
   /// The role, as the pill at the top says it.
-  String get _rolePill => switch (_rights.role) {
+  String _rolePill({required bool short}) => switch (_rights.role) {
+    // On a phone, who it's from is what mustn't be cut off.
+    TaskRole.doer when short && _assigner != 'you' => 'From $_assigner',
+    TaskRole.helper when short => 'Helping $_doer',
+    TaskRole.reviewer when short && _task.review == ReviewState.submitted =>
+      'For your review',
     TaskRole.own => 'Your own task',
     TaskRole.assigner => 'You assigned this',
     TaskRole.doer =>
@@ -1000,7 +1009,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
     final width = widget.page
         ? screen
         : (screen - 48).clamp(0.0, 1120.0).toDouble();
-    final wide = width >= _besideFrom;
+    final wide = _beside = width >= _besideFrom;
     // Not while it's being built: it may tell its listeners.
     final shown = wide || _onTalk;
     if (shown != _talkShown) {
@@ -1104,11 +1113,14 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
 
   bool _talkShown = false;
 
+  /// The conversation is beside the details (not under its tab).
+  bool _beside = false;
+
   Widget _talk() => Column(
     key: _talkKey,
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      ChatHeader(controller: _chat),
+      ChatHeader(controller: _chat, named: _beside),
       Expanded(
         child: TaskConversation(
           controller: _chat,
@@ -1289,7 +1301,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
                       borderRadius: BorderRadius.circular(99),
                     ),
                     child: Text(
-                      _rolePill,
+                      _rolePill(short: narrow),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.labelMedium?.copyWith(
@@ -1499,17 +1511,16 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
             if (r.editContent) ...[const SizedBox(width: 6), edit],
           ],
         ),
-        const SizedBox(height: 2),
+        SizedBox(height: r.editContent ? 2 : 7),
         if (details.trim().isEmpty)
           Text(r.editContent ? 'No details yet.' : 'No details.', style: muted)
         else
           Padding(
             padding: const EdgeInsets.only(right: 6),
-            child: selectableMentions(
-              context,
+            child: _words(
               details.trim(),
-              key: const ValueKey('detail-details-text'),
-              style: theme.textTheme.bodyMedium?.copyWith(
+              const ValueKey('detail-details-text'),
+              theme.textTheme.bodyMedium!.copyWith(
                 height: 1.45,
                 fontSize: 14.5,
               ),
@@ -1531,6 +1542,21 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
   }
 
   /// Back to the title and details as text; an empty title stays open.
+  /// What someone wrote: it can be marked and copied, @names stand out and
+  /// web addresses open.
+  Widget _words(String text, Key key, TextStyle style) {
+    final link = ChatColors.of(context).link;
+    return ChatWords(
+      text,
+      key: key,
+      style: style,
+      mention: link,
+      link: link,
+      mentionLook: mentionStyle(Theme.of(context), style),
+      selectable: true,
+    );
+  }
+
   void _doneEditing() {
     if (_title.text.trim().isEmpty) {
       setState(() => _error = 'Give the task a title.');
@@ -1593,7 +1619,9 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
             disabledNote: r.locked ? '$_lockedWhy.' : null,
             onChanged: _saveChecklist,
           ),
-        if (steps && files) ...[const SizedBox(height: 10), rule],
+        // The line to write a new step on is enough between them.
+        if (steps && files)
+          if (r.addSteps) const SizedBox(height: 20) else rule,
         if (files)
           TaskFiles(
             task: t,
@@ -1809,43 +1837,40 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
     bool last = false,
     double? top,
   }) {
-    final name = Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Flexible(
-          child: Text(
-            label,
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: c.textSecondary,
-              fontSize: 13.5,
-            ),
-          ),
-        ),
-        if (locked) ...[
-          const SizedBox(width: 5),
-          Icon(
-            Icons.lock_outline,
-            size: 13,
-            color: c.textMuted,
-            semanticLabel: 'locked',
-          ),
-        ],
-      ],
+    final name = Text(
+      label,
+      style: theme.textTheme.bodyMedium?.copyWith(
+        color: c.textSecondary,
+        fontSize: 13.5,
+      ),
     );
+    // What can't be changed is short: beside its label on a phone too, as
+    // under People.
+    final beside = roomy || locked;
     return Padding(
       padding: EdgeInsets.only(bottom: last ? 0 : 10),
-      child: roomy
+      child: beside
           ? Row(
               crossAxisAlignment: top == null
                   ? CrossAxisAlignment.center
                   : CrossAxisAlignment.start,
               children: [
                 Container(
-                  width: _labelWidth(74),
+                  width: _labelWidth(roomy ? 74 : 72) + (roomy ? 0 : 6),
                   padding: EdgeInsets.only(top: top ?? 0),
                   child: name,
                 ),
                 Expanded(child: child),
+                if (locked)
+                  Padding(
+                    padding: const EdgeInsets.only(left: 6, top: 3),
+                    child: Icon(
+                      Icons.lock_outline,
+                      size: 13,
+                      color: c.textMuted,
+                      semanticLabel: 'locked',
+                    ),
+                  ),
               ],
             )
           : Column(
@@ -1916,14 +1941,10 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
         if (note.isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(top: 5, left: 24),
-            child: selectableMentions(
-              context,
+            child: _words(
               note,
-              key: const ValueKey('detail-return-note'),
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: c.text,
-                height: 1.45,
-              ),
+              const ValueKey('detail-return-note'),
+              theme.textTheme.bodyMedium!.copyWith(color: c.text, height: 1.45),
             ),
           ),
         Padding(
@@ -2055,6 +2076,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
         ChoiceBar<ReportStatus>(
           selected: current,
           onChanged: _busy ? null : _setStatus,
+          short: const {ReportStatus.waiting: 'Waiting'},
           // Pressed again, the reason can be changed.
           again: (s) => s.needsReason,
           options: [
@@ -2144,7 +2166,11 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
                   key: const ValueKey('detail-due-locked'),
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(_dueWords(t), style: value),
+                    Text(
+                      '${_dueDay(t)[0].toUpperCase()}'
+                      '${_dueDay(t).substring(1)}',
+                      style: value,
+                    ),
                     if (setBy.isNotEmpty) Text(setBy, style: muted),
                     if (r.askForTime)
                       TextButton.icon(
@@ -2233,12 +2259,9 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
     );
   }
 
-  /// Who sets what this person can't change.
-  String get _setBy => _rights.role == TaskRole.doer
-      ? 'Set by $_assigner'
-      : _rights.locked
-      ? _lockedWhy
-      : '';
+  /// Who sets what this person can't change. (That it's with the reviewer
+  /// or approved, the banner says.)
+  String get _setBy => _rights.role == TaskRole.doer ? 'Set by $_assigner' : '';
 
   /// Monday to Friday of the week it's due in (or this week), each a tile;
   /// then another date, no date, and the time it's due by.
@@ -2275,14 +2298,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
             color: selected ? c.text : c.surface,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(Dt.rMd),
-              side: BorderSide(
-                color: selected
-                    ? c.text
-                    : isToday
-                    ? Dt.brandGold
-                    : c.border,
-                width: isToday && !selected ? 1.6 : 1,
-              ),
+              side: BorderSide(color: selected ? c.text : c.border),
             ),
             child: InkWell(
               key: ValueKey('detail-due-${dateKey(d)}'),
@@ -2296,12 +2312,15 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
-                      _weekday.format(d),
+                      isToday ? 'Today' : _weekday.format(d),
                       style: theme.textTheme.labelSmall?.copyWith(
                         fontSize: 11,
                         height: 1.2,
+                        fontWeight: isToday ? FontWeight.w700 : null,
                         color: selected
                             ? c.surface.withValues(alpha: .85)
+                            : isToday
+                            ? c.text
                             : c.textMuted,
                       ),
                     ),
@@ -2349,7 +2368,10 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
         ),
         TextButton(
           key: const ValueKey('detail-due-none'),
-          style: link,
+          // Chosen, it's as dark as a chosen day.
+          style: t.dueDate == null
+              ? link.copyWith(foregroundColor: WidgetStatePropertyAll(c.text))
+              : link,
           onPressed: _busy || t.dueDate == null
               ? null
               : () => _set((x) => x.copyWith(dueDate: null, dueMinute: null)),
@@ -2359,11 +2381,16 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
           Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              TextButton(
+              TextButton.icon(
                 key: const ValueKey('detail-due-time'),
-                style: link,
+                style: link.copyWith(
+                  padding: const WidgetStatePropertyAll(
+                    EdgeInsets.fromLTRB(2, 0, 8, 0),
+                  ),
+                ),
                 onPressed: _busy ? null : _pickDueTime,
-                child: Text(
+                icon: const Icon(Icons.schedule_rounded, size: 16),
+                label: Text(
                   t.dueMinute == null
                       ? 'By 5 pm'
                       : 'By ${dueTimeText(t.dueMinute!)}',

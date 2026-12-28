@@ -33,9 +33,12 @@ String _first(String name) {
 
 /// Who is in the conversation, and who is typing.
 class ChatHeader extends StatelessWidget {
-  const ChatHeader({super.key, required this.controller});
+  const ChatHeader({super.key, required this.controller, this.named = true});
 
   final TaskChatController controller;
+
+  /// Says it's the conversation (not under a tab that says so).
+  final bool named;
 
   @override
   Widget build(BuildContext context) {
@@ -58,7 +61,8 @@ class ChatHeader extends StatelessWidget {
             _first(p.name),
         ];
         final faces = others.take(3).toList();
-        const size = 34.0, step = 25.0;
+        final size = named ? 34.0 : 28.0;
+        final step = named ? 25.0 : 20.0;
         return Container(
           key: const ValueKey('chat-header'),
           padding: const EdgeInsets.fromLTRB(16, 9, 16, 9),
@@ -95,25 +99,28 @@ class ChatHeader extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      'Conversation',
-                      style: theme.textTheme.titleSmall?.copyWith(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w600,
+                    if (named)
+                      Text(
+                        'Conversation',
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
-                    ),
                     Text.rich(
                       TextSpan(
                         children: [
-                          TextSpan(
-                            text: names.length == 1 && others.isEmpty
-                                ? 'Only you so far'
-                                : namesText(names),
-                          ),
-                          if (typing.isNotEmpty)
+                          // Whoever is typing takes the names' place: there
+                          // is rarely room for both.
+                          if (typing.isEmpty)
+                            TextSpan(
+                              text: names.length == 1 && others.isEmpty
+                                  ? 'Only you so far'
+                                  : namesText(names),
+                            )
+                          else
                             TextSpan(
                               text:
-                                  '${names.isEmpty ? '' : ' · '}'
                                   '${namesText(typing)} '
                                   '${typing.length == 1 ? 'is' : 'are'} '
                                   'typing…',
@@ -741,11 +748,16 @@ class _TaskConversationState extends ConsumerState<TaskConversation> {
     );
   }
 
-  ChatQuote? _quoteOf(int? id, Map<int, ReportComment> byId) {
+  ChatQuote? _quoteOf(
+    int? id,
+    Map<int, ReportComment> byId, [
+    Map<int, int> places = const {},
+  ]) {
     if (id == null) return null;
     final m = byId[id];
     return ChatQuote(
       who: m == null ? 'Message' : _who(m.userId, m.userName),
+      place: m == null || m.userId == _meta.myId ? null : places[m.userId] ?? 0,
       words: m == null
           ? 'No longer there'
           : shortMessage(
@@ -783,7 +795,7 @@ class _TaskConversationState extends ConsumerState<TaskConversation> {
         message: m,
         meta: _meta,
         files: m.files,
-        quote: m.deleted ? null : _quoteOf(m.parentId, byId),
+        quote: m.deleted ? null : _quoteOf(m.parentId, byId, places),
         tick: !mine || m.deleted
             ? ChatTick.none
             : seen
@@ -960,7 +972,7 @@ class _ReactRowState extends State<_ReactRow> {
                     child: Text(
                       e,
                       textScaler: TextScaler.noScaling,
-                      style: const TextStyle(fontSize: 21),
+                      style: emojiFont.copyWith(fontSize: 21),
                     ),
                   ),
                 ),

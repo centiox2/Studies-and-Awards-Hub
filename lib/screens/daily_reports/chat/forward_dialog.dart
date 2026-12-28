@@ -106,6 +106,7 @@ class _ForwardDialogState extends ConsumerState<_ForwardDialog> {
     );
     return AlertDialog(
       key: const ValueKey('forward-dialog'),
+      insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
       title: const Text('Forward to'),
       content: SizedBox(
         width: 440,
@@ -136,33 +137,36 @@ class _ForwardDialogState extends ConsumerState<_ForwardDialog> {
                       itemBuilder: (context, i) {
                         final t = found[i];
                         final on = _chosen.containsKey(t.id);
-                        return CheckboxListTile(
-                          key: ValueKey('forward-${t.id}'),
-                          dense: true,
-                          contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 4,
-                          ),
-                          controlAffinity: ListTileControlAffinity.leading,
-                          value: on,
-                          onChanged: !on && n >= maxForward
-                              ? null
-                              : (_) => setState(
-                                  () => on
-                                      ? _chosen.remove(t.id)
-                                      : _chosen[t.id!] = t,
-                                ),
-                          title: Text(
-                            t.description,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          subtitle: Text(
-                            [
-                              t.ref,
-                              if (t.userName.isNotEmpty) t.userName,
-                            ].join(' · '),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
+                        return ListTileTheme.merge(
+                          horizontalTitleGap: 6,
+                          child: CheckboxListTile(
+                            key: ValueKey('forward-${t.id}'),
+                            dense: true,
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 4,
+                            ),
+                            controlAffinity: ListTileControlAffinity.leading,
+                            value: on,
+                            onChanged: !on && n >= maxForward
+                                ? null
+                                : (_) => setState(
+                                    () => on
+                                        ? _chosen.remove(t.id)
+                                        : _chosen[t.id!] = t,
+                                  ),
+                            title: Text(
+                              t.description,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            subtitle: Text(
+                              [
+                                t.ref,
+                                if (t.userName.isNotEmpty) t.userName,
+                              ].join(' · '),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
                           ),
                         );
                       },

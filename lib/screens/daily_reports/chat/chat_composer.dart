@@ -712,7 +712,9 @@ class ChatComposerState extends ConsumerState<ChatComposer> {
         fillColor: clarity.surface,
         hintText: widget.meta.mentionable.isEmpty
             ? 'Message'
-            : 'Message. Type @ to tell someone',
+            : MediaQuery.textScalerOf(context).scale(14) > 15.5
+            ? 'Message'
+            : 'Message, @ to tag',
         hintMaxLines: 1,
         contentPadding: const EdgeInsets.symmetric(
           horizontal: 16,
@@ -972,7 +974,7 @@ class _EmojiButton extends StatelessWidget {
                       child: Text(
                         e,
                         textScaler: TextScaler.noScaling,
-                        style: const TextStyle(fontSize: 21),
+                        style: emojiFont.copyWith(fontSize: 21),
                       ),
                     ),
                   ),

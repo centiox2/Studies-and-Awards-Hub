@@ -79,7 +79,7 @@ class _TaskFilesState extends ConsumerState<TaskFiles> {
   /// Google Drive is connected: files can be linked from it.
   bool _driveReady = false;
 
-  static final _when = DateFormat('d MMM, HH:mm');
+  static final _day = DateFormat('d MMM');
 
   @override
   void initState() {
@@ -611,7 +611,9 @@ class _TaskFilesState extends ConsumerState<TaskFiles> {
   Widget _row(ThemeData theme, Clarity c, ReportFile f) {
     final opening = _busy.contains('open:${f.id}');
     final mine = f.userId == widget.meta.myId || widget.admin;
-    final by = f.userId == widget.meta.myId ? 'You' : f.userName;
+    final by = f.userId == widget.meta.myId
+        ? 'You'
+        : f.userName.trim().split(RegExp(r'\s+')).first;
     return InkWell(
       key: ValueKey('file-${f.id}'),
       onTap: opening ? null : () => _view(f),
@@ -627,7 +629,7 @@ class _TaskFilesState extends ConsumerState<TaskFiles> {
                 children: [
                   Text(
                     f.name,
-                    maxLines: 1,
+                    maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.bodyMedium?.copyWith(
                       fontWeight: FontWeight.w600,
@@ -641,7 +643,7 @@ class _TaskFilesState extends ConsumerState<TaskFiles> {
                       else if (f.inDrive)
                         'Google Drive',
                       if (by.isNotEmpty) by,
-                      if (f.createdAt != null) _when.format(f.createdAt!),
+                      if (f.createdAt != null) _day.format(f.createdAt!),
                     ].join(' · '),
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: c.textMuted,
@@ -653,6 +655,7 @@ class _TaskFilesState extends ConsumerState<TaskFiles> {
             ),
             if (!opening && previewKindOf(f.openName) != PreviewKind.none)
               IconButton(
+                visualDensity: VisualDensity.compact,
                 key: ValueKey('file-preview-${f.id}'),
                 tooltip: 'Preview',
                 onPressed: () => _view(f),
@@ -668,6 +671,7 @@ class _TaskFilesState extends ConsumerState<TaskFiles> {
               )
             else
               IconButton(
+                visualDensity: VisualDensity.compact,
                 key: ValueKey('file-open-${f.id}'),
                 tooltip: 'Open in app',
                 onPressed: () => _open(f),
@@ -675,6 +679,7 @@ class _TaskFilesState extends ConsumerState<TaskFiles> {
               ),
             if (f.driveUrl != null)
               IconButton(
+                visualDensity: VisualDensity.compact,
                 key: ValueKey('file-drive-${f.id}'),
                 tooltip: 'Open in Google Drive',
                 onPressed: () => _openInDrive(f),
@@ -682,6 +687,7 @@ class _TaskFilesState extends ConsumerState<TaskFiles> {
               ),
             if (mine)
               IconButton(
+                visualDensity: VisualDensity.compact,
                 key: ValueKey('file-remove-${f.id}'),
                 tooltip: 'Remove',
                 onPressed: () => _remove(f),

@@ -228,6 +228,29 @@ Future<void> openWebPage(Uri page) async {
   }
 }
 
+/// The device's own colour emoji. The app's font has a plain ❤ (and a few
+/// others) of its own, which would show in one colour.
+const emojiFont = TextStyle(
+  fontFamily: 'Segoe UI Emoji',
+  fontFamilyFallback: ['Noto Color Emoji', 'Emoji'],
+);
+
+/// Signs asked for as emoji (they end in U+FE0F): ❤️ ⚠️ ✔️.
+final _asEmoji = RegExp(r'[\u00A9\u00AE\u2000-\u33FF]\uFE0F');
+
+/// [text], its emoji in [emojiFont] where the app's font has its own.
+List<InlineSpan> emojiSpans(String text) {
+  final out = <InlineSpan>[];
+  var at = 0;
+  for (final m in _asEmoji.allMatches(text)) {
+    if (m.start > at) out.add(TextSpan(text: text.substring(at, m.start)));
+    out.add(TextSpan(text: m.group(0), style: emojiFont));
+    at = m.end;
+  }
+  if (at < text.length) out.add(TextSpan(text: text.substring(at)));
+  return out;
+}
+
 final _webAddress = RegExp(r'(?:https?|sahub)://[^\s<>"]+');
 final _ending = RegExp(r'''[.,;:!?)\]}']+$''');
 
@@ -242,6 +265,8 @@ class ChatWords extends StatefulWidget {
     required this.link,
     this.after,
     this.maxLines,
+    this.mentionLook,
+    this.selectable = false,
   });
 
   final String text;
@@ -252,6 +277,12 @@ class ChatWords extends StatefulWidget {
   /// Room kept after the last word (the time sits there).
   final Size? after;
   final int? maxLines;
+
+  /// How an @name looks (null: bold, in [mention]).
+  final TextStyle? mentionLook;
+
+  /// Its words can be marked and copied by themselves.
+  final bool selectable;
 
   @override
   State<ChatWords> createState() => _ChatWordsState();
@@ -274,6 +305,7 @@ class _ChatWordsState extends State<ChatWords> {
     if (old.text != widget.text ||
         old.style != widget.style ||
         old.mention != widget.mention ||
+        old.mentionLook != widget.mentionLook ||
         old.link != widget.link) {
       _forget();
       _spans = _make();
@@ -292,19 +324,18 @@ class _ChatWordsState extends State<ChatWords> {
     void words(String part) {
       var at = 0;
       for (final m in mentionPattern.allMatches(part)) {
-        if (m.start > at) out.add(TextSpan(text: part.substring(at, m.start)));
+        if (m.start > at) out.addAll(emojiSpans(part.substring(at, m.start)));
         out.add(
           TextSpan(
             text: m.group(0),
-            style: TextStyle(
-              color: widget.mention,
-              fontWeight: FontWeight.w700,
-            ),
+            style:
+                widget.mentionLook ??
+                TextStyle(color: widget.mention, fontWeight: FontWeight.w700),
           ),
         );
         at = m.end;
       }
-      if (at < part.length) out.add(TextSpan(text: part.substring(at)));
+      if (at < part.length) out.addAll(emojiSpans(part.substring(at)));
     }
 
     var at = 0;
@@ -334,20 +365,22 @@ class _ChatWordsState extends State<ChatWords> {
   }
 
   @override
-  Widget build(BuildContext context) => Text.rich(
-    TextSpan(
-      children: [
-        ..._spans,
-        if (widget.after case final room?)
-          WidgetSpan(
-            child: SizedBox(width: room.width, height: room.height),
+  Widget build(BuildContext context) => widget.selectable
+      ? SelectableText.rich(TextSpan(children: _spans), style: widget.style)
+      : Text.rich(
+          TextSpan(
+            children: [
+              ..._spans,
+              if (widget.after case final room?)
+                WidgetSpan(
+                  child: SizedBox(width: room.width, height: room.height),
+                ),
+            ],
           ),
-      ],
-    ),
-    maxLines: widget.maxLines,
-    overflow: widget.maxLines == null ? null : TextOverflow.ellipsis,
-    style: widget.style,
-  );
+          maxLines: widget.maxLines,
+          overflow: widget.maxLines == null ? null : TextOverflow.ellipsis,
+          style: widget.style,
+        );
 }
 
 /// "0:18".

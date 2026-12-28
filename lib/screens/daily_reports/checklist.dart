@@ -210,7 +210,7 @@ class _ChecklistEditorState extends State<ChecklistEditor> {
                   : null,
             ),
           // Those who don't see transactions see how many there are.
-          if (paymentNames == null)
+          if (paymentNames == null && item.payments.isNotEmpty)
             chip(
               ValueKey('checklist-payments-${item.id}'),
               Icons.payments_outlined,
@@ -219,7 +219,7 @@ class _ChecklistEditorState extends State<ChecklistEditor> {
                   : '${item.payments.length} payments',
               null,
             )
-          else
+          else if (paymentNames != null)
             for (final id in item.payments)
               chip(
                 ValueKey('checklist-payment-${item.id}-$id'),
@@ -478,57 +478,56 @@ class _ChecklistEditorState extends State<ChecklistEditor> {
                 const SingleActivator(LogicalKeyboardKey.enter): _addItem,
                 const SingleActivator(LogicalKeyboardKey.numpadEnter): _addItem,
               },
-              child: _tags(
-                'checklist-mention',
-                _add,
-                TextField(
-                  key: const ValueKey('checklist-add'),
-                  controller: _add,
-                  focusNode: _addFocus,
-                  minLines: 1,
-                  maxLines: 4,
-                  keyboardType: TextInputType.multiline,
-                  textCapitalization: TextCapitalization.sentences,
-                  spellCheckConfiguration: AppSpellCheck.configuration,
-                  contextMenuBuilder: spellCheckMenu,
-                  onSubmitted: (_) => _addItem(),
-                  textInputAction: TextInputAction.done,
-                  decoration: InputDecoration(
-                    isDense: true,
-                    hintText: widget.documents
-                        ? 'Add a document, then press Enter'
-                        : 'Add a step, then press Enter',
-                    hintMaxLines: 2,
-                    filled: widget.inPanel ? false : null,
-                    contentPadding: widget.inPanel
-                        ? const EdgeInsets.symmetric(vertical: 9)
-                        : null,
-                    border: widget.inPanel ? _under(c.border) : null,
-                    enabledBorder: widget.inPanel ? _under(c.border) : null,
-                    focusedBorder: widget.inPanel ? _under(c.text) : null,
-                    prefixIconConstraints: widget.inPanel
-                        ? const BoxConstraints(minWidth: 34, minHeight: 34)
-                        : null,
-                    prefixIcon: Icon(
-                      Icons.add,
-                      size: 18,
-                      color: widget.inPanel
-                          ? ChatColors.of(context).link
-                          : c.textMuted,
-                    ),
-                    suffixIconConstraints: widget.inPanel
-                        ? const BoxConstraints(minHeight: 34)
-                        : null,
-                    suffixIcon: ValueListenableBuilder(
-                      valueListenable: _add,
-                      builder: (context, v, _) => v.text.trim().isEmpty
-                          ? const SizedBox.shrink()
-                          : IconButton(
-                              key: const ValueKey('checklist-add-button'),
-                              tooltip: 'Add',
-                              onPressed: _addItem,
-                              icon: const Icon(Icons.keyboard_return, size: 16),
-                            ),
+              child: _afterPlus(
+                c,
+                _tags(
+                  'checklist-mention',
+                  _add,
+                  TextField(
+                    key: const ValueKey('checklist-add'),
+                    controller: _add,
+                    focusNode: _addFocus,
+                    minLines: 1,
+                    maxLines: 4,
+                    keyboardType: TextInputType.multiline,
+                    textCapitalization: TextCapitalization.sentences,
+                    spellCheckConfiguration: AppSpellCheck.configuration,
+                    contextMenuBuilder: spellCheckMenu,
+                    onSubmitted: (_) => _addItem(),
+                    textInputAction: TextInputAction.done,
+                    decoration: InputDecoration(
+                      isDense: true,
+                      hintText: widget.documents
+                          ? 'Add a document, then press Enter'
+                          : 'Add a step, then press Enter',
+                      hintMaxLines: 2,
+                      filled: widget.inPanel ? false : null,
+                      contentPadding: widget.inPanel
+                          ? const EdgeInsets.symmetric(vertical: 9)
+                          : null,
+                      border: widget.inPanel ? _under(c.border) : null,
+                      enabledBorder: widget.inPanel ? _under(c.border) : null,
+                      focusedBorder: widget.inPanel ? _under(c.text) : null,
+                      prefixIcon: widget.inPanel
+                          ? null
+                          : Icon(Icons.add, size: 18, color: c.textMuted),
+                      suffixIconConstraints: widget.inPanel
+                          ? const BoxConstraints(minHeight: 34)
+                          : null,
+                      suffixIcon: ValueListenableBuilder(
+                        valueListenable: _add,
+                        builder: (context, v, _) => v.text.trim().isEmpty
+                            ? const SizedBox.shrink()
+                            : IconButton(
+                                key: const ValueKey('checklist-add-button'),
+                                tooltip: 'Add',
+                                onPressed: _addItem,
+                                icon: const Icon(
+                                  Icons.keyboard_return,
+                                  size: 16,
+                                ),
+                              ),
+                      ),
                     ),
                   ),
                 ),
@@ -550,6 +549,31 @@ class _ChecklistEditorState extends State<ChecklistEditor> {
       ],
     );
   }
+
+  /// In a task: the field for a new step, its "+" where a step has its
+  /// tick.
+  Widget _afterPlus(Clarity c, Widget field) => !widget.inPanel
+      ? field
+      : Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            InkWell(
+              borderRadius: BorderRadius.circular(Dt.rSm),
+              onTap: _addFocus.requestFocus,
+              child: SizedBox(
+                width: 26,
+                height: 36,
+                child: Icon(
+                  Icons.add,
+                  size: 19,
+                  color: ChatColors.of(context).link,
+                ),
+              ),
+            ),
+            const SizedBox(width: 7),
+            Expanded(child: field),
+          ],
+        );
 
   static InputBorder _under(Color color) =>
       UnderlineInputBorder(borderSide: BorderSide(color: color));
@@ -594,19 +618,31 @@ class _ChecklistEditorState extends State<ChecklistEditor> {
       padding: const EdgeInsets.symmetric(vertical: 1),
       child: _Hover(
         builder: (hover) => Row(
-          crossAxisAlignment: CrossAxisAlignment.center,
+          // In a task, beside the first line of a long step.
+          crossAxisAlignment: widget.inPanel
+              ? CrossAxisAlignment.start
+              : CrossAxisAlignment.center,
           children: [
             if (!widget.inPanel) handle(hover),
-            SizedBox.square(
-              dimension: widget.inPanel ? 26 : 32,
+            SizedBox(
+              width: widget.inPanel ? 26 : 32,
+              height: 32,
               child: Checkbox(
                 key: ValueKey('checklist-tick-${item.id}'),
                 value: item.done,
                 onChanged: tick ? (_) => _toggle(item) : null,
-                // Ticked: a green box, grey when it can't be changed.
-                activeColor: theme.brightness == Brightness.dark
-                    ? const Color(0xFF22A355)
-                    : const Color(0xFF15803D),
+                // Ticked: a green box, paler when it can't be changed.
+                fillColor: WidgetStateProperty.resolveWith((s) {
+                  if (!s.contains(WidgetState.selected)) {
+                    return Colors.transparent;
+                  }
+                  final green = theme.brightness == Brightness.dark
+                      ? const Color(0xFF22A355)
+                      : const Color(0xFF15803D);
+                  return s.contains(WidgetState.disabled)
+                      ? Color.alphaBlend(green.withValues(alpha: .6), c.surface)
+                      : green;
+                }),
                 visualDensity: VisualDensity.compact,
                 materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
               ),
@@ -662,7 +698,8 @@ class _ChecklistEditorState extends State<ChecklistEditor> {
                       ),
               ),
             ),
-            if (widget.inPanel && enabled) handle(hover),
+            if (widget.inPanel && enabled)
+              SizedBox(height: 32, child: handle(hover)),
             if (canLink || (widget.inPanel && enabled))
               AnimatedOpacity(
                 duration: const Duration(milliseconds: 100),
@@ -677,7 +714,7 @@ class _ChecklistEditorState extends State<ChecklistEditor> {
                       : const EdgeInsets.all(8),
                   style: widget.inPanel
                       ? IconButton.styleFrom(
-                          minimumSize: const Size(26, 30),
+                          minimumSize: const Size(26, 32),
                           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                         )
                       : null,
