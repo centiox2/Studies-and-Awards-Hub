@@ -313,7 +313,9 @@ void main() {
   testWidgets('who is in it, what happened, and each kind of message', (
     tester,
   ) async {
-    await pump(tester, size: const Size(1440, 2600));
+    // Upright, the window is as tall as the screen: all of it shows.
+    await pump(tester, size: const Size(800, 2600));
+    await openTalkTab(tester);
     expect(
       find.textContaining('You, Ellis and Grace', findRichText: true),
       findsOne,

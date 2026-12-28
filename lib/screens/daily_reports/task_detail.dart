@@ -1112,7 +1112,11 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
                 child: Container(
                   key: const ValueKey('task-window'),
                   width: width,
-                  constraints: BoxConstraints(maxHeight: _windowMost.height),
+                  // On an upright tablet the parts are under each other, so all
+                  // the height helps.
+                  constraints: BoxConstraints(
+                    maxHeight: wide ? _windowMost.height : double.infinity,
+                  ),
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(16),
                     boxShadow: const [

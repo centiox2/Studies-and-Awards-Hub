@@ -532,6 +532,8 @@ void main() {
     await openTaskRow(tester, 'countries');
     await shot('4-country');
     await tap(tester, 'detail-row-countries');
+    await tester.ensureVisible(key('detail-status-blocked'));
+    await tester.pumpAndSettle();
     await tap(tester, 'detail-status-blocked');
     await shot('5-blocked');
   });
