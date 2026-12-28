@@ -140,6 +140,10 @@ jobs:
         run: deno check supabase/functions/google-drive/index.ts
       - name: Test the Google Drive function
         run: deno test supabase/functions/google-drive/
+      - name: Type-check the link preview
+        run: deno check supabase/functions/link-preview/index.ts
+      - name: Test the link preview
+        run: deno test supabase/functions/link-preview/
 
       # Isolated PGlite databases with Vault/network stubs; they never
       # contact the live database or Gemini.
