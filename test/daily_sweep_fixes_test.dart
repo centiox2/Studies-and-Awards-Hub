@@ -165,7 +165,8 @@ void main() {
       findsOneWidget,
     );
     expect(find.textContaining('with the reviewer'), findsNothing);
-    expect(find.textContaining('Final once approved'), findsWidgets);
+    // The banner says it, once.
+    expect(find.textContaining('It’s final'), findsOneWidget);
     // Helpers can't be changed on a finished task.
     expect(find.byKey(const ValueKey('detail-helpers')), findsNothing);
   });

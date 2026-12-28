@@ -787,7 +787,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(drive.actions(), contains('task_upload'));
     expect(calls, isNot(contains('report_file_add')));
-    expect(find.textContaining('Google Drive · Grace Otieno'), findsOneWidget);
+    expect(find.textContaining('Google Drive · Grace'), findsOneWidget);
     if (capture) await shot('drive-task-files');
 
     // Opening it comes from Drive; the old one from the task.

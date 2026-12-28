@@ -560,11 +560,13 @@ class _ChecklistEditorState extends State<ChecklistEditor> {
             InkWell(
               borderRadius: BorderRadius.circular(Dt.rSm),
               onTap: _addFocus.requestFocus,
+              // The field itself is where Tab goes.
+              canRequestFocus: false,
+              excludeFromSemantics: true,
               child: SizedBox(
                 width: 26,
                 // As tall as one line of the field.
-                height:
-                    Theme.of(context).visualDensity == VisualDensity.compact
+                height: Theme.of(context).visualDensity == VisualDensity.compact
                     ? 32
                     : 36,
                 child: Icon(

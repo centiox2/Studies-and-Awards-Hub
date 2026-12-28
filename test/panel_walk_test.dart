@@ -6,8 +6,6 @@ import 'dart:ui' as ui;
 
 import 'package:client_tracker/database/app_database_io.dart';
 import 'package:client_tracker/design/app_theme.dart';
-import 'package:client_tracker/models/daily_report.dart';
-import 'package:client_tracker/models/user_role.dart';
 import 'package:client_tracker/screens/daily_reports/chat/chat_composer.dart';
 import 'package:client_tracker/screens/daily_reports/chat/chat_controller.dart';
 import 'package:client_tracker/screens/daily_reports/task_detail.dart';
