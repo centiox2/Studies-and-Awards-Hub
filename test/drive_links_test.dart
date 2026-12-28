@@ -239,10 +239,7 @@ void main() {
     tester,
   ) async {
     await pump(tester);
-    expect(
-      find.textContaining('Files already in Google Drive can be linked.'),
-      findsOneWidget,
-    );
+    expect(find.textContaining('None yet'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('file-link-drive')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('drive-link-picker')), findsOneWidget);
@@ -319,7 +316,8 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('drive-link-done')));
     await tester.pumpAndSettle();
     expect(find.text('You can’t open that.'), findsOneWidget);
-    expect(find.text('Files'), findsOneWidget);
+    expect(find.byKey(const ValueKey('files-title')), findsOneWidget);
+    expect(find.byKey(const ValueKey('drive-link-picker')), findsNothing);
     expect(tester.takeException(), isNull);
   });
 

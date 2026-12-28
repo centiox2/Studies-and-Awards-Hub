@@ -7628,7 +7628,13 @@ void main() {
     expect(find.byKey(const ValueKey('board-files-85')), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('board-card-85')));
     await settle(tester);
-    expect(find.text('Files · 1'), findsOneWidget);
+    expect(
+      tester
+          .widget<Text>(find.byKey(const ValueKey('files-title')))
+          .textSpan!
+          .toPlainText(),
+      'Files   1',
+    );
     expect(find.text('passport.pdf'), findsOneWidget);
     expect(find.textContaining('2 KB · You'), findsOneWidget);
     expect(find.byKey(const ValueKey('file-attach')), findsOneWidget);

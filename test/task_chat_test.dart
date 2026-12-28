@@ -319,7 +319,7 @@ void main() {
       findsOne,
     );
     expect(find.text('You added Ellis and Grace'), findsOne);
-    expect(find.text('You deleted this message'), findsWidgets);
+    expect(find.textContaining('You deleted this message'), findsWidgets);
     expect(key('quote-44'), findsOne);
     expect(key('chat-file-2'), findsOne);
     expect(key('link-card-46'), findsOne);
@@ -439,7 +439,7 @@ void main() {
     await tap(tester, 'chat-delete-48');
     await tap(tester, 'chat-delete-go');
     expect(last('task_chat_delete')['p_comment'], 48);
-    expect(find.text('You deleted this message'), findsWidgets);
+    expect(find.textContaining('You deleted this message'), findsWidgets);
 
     await openMessageMenu(tester, 49);
     await tap(tester, 'chat-forward-49');

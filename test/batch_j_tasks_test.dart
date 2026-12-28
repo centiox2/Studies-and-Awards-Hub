@@ -661,7 +661,11 @@ void main() {
         shown(),
         DateFormat('MMMM y').format(DateTime(today.year, today.month + 1)),
       );
+      // The month after: next month's first week may still show today.
+      await tester.tap(find.byKey(const ValueKey('month-next')));
+      await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('month-chip-2')), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('month-prev')));
       await tester.tap(find.byKey(const ValueKey('month-prev')));
       await tester.tap(find.byKey(const ValueKey('month-prev')));
       await tester.pumpAndSettle();
