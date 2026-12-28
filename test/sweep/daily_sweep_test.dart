@@ -24,6 +24,7 @@ import 'package:flutter_test/flutter_test.dart' as tw show testWidgets;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../app_fixtures.dart';
+import '../chat_fake.dart';
 import '../test_helpers.dart';
 
 final _on = Platform.environment['UI_SWEEP'] == '1';
@@ -332,16 +333,15 @@ class _Backend {
         tasks.remove(id);
         return null;
       case 'report_reorder':
-      case 'report_comment_delete':
       case 'report_file_delete':
       case 'report_notifications_read':
       case 'admin_delete_department':
       case 'admin_order_departments':
       case 'admin_set_department_members':
         return null;
-      case 'report_comments':
-        return comments[id] ?? [];
-      case 'report_comment_add':
+      case 'task_chat':
+        return chatReply(comments[id] ?? []);
+      case 'task_chat_send':
       case 'report_ask_time':
         (comments[id!] ??= []).add({
           'id': _next++,
@@ -351,18 +351,7 @@ class _Backend {
           'user_id': 1,
           'user_name': 'Amina Wanjiku',
         });
-        return comments[id];
-      case 'report_history':
-        return [
-          {
-            'action': 'created',
-            'changed_at': DateTime.now()
-                .subtract(const Duration(days: 2))
-                .toUtc()
-                .toIso8601String(),
-            'changed_by': 1,
-          },
-        ];
+        return chatReply(comments[id]!);
       case 'report_files':
         return id == 1
             ? [
@@ -820,7 +809,7 @@ void main() {
           false,
           (t) async {
             await tapKey(t, 'board-card-1');
-            await tapKey(t, 'detail-edit-details');
+            await tapKey(t, 'detail-edit');
             await typeIn(t, 'detail-details', 'Ask @');
           },
         ),
@@ -857,6 +846,7 @@ void main() {
           false,
           (t) async {
             await tapKey(t, 'board-card-1');
+            await tapKey(t, 'tab-conversation');
             await typeIn(t, 'comment-field', '@');
           },
         ),

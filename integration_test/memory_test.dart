@@ -93,9 +93,6 @@ void main() {
           gridServiceProvider.overrideWithValue(GridService(bigTableCalls)),
           dailyReportsProvider.overrideWithValue(
             DailyReportsService((name, [p]) async {
-              if (name == 'report_comments' || name == 'report_history') {
-                return <Object?>[];
-              }
               return sampleReportCalls(name, p);
             }),
           ),

@@ -14,6 +14,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app_fixtures.dart';
+import 'chat_fake.dart';
 import 'test_helpers.dart';
 
 /// The Daily reports fixes (3.9.0): every task reviewed, Assign a task for
@@ -168,9 +169,11 @@ void main() {
                         },
                     ],
                   };
-                case 'report_comments':
-                case 'report_history':
-                  return name == 'report_comments' ? comments : [];
+                case 'task_chat':
+                  return chatReply([
+                    for (final c in comments)
+                      (c! as Map).cast<String, Object?>(),
+                  ]);
               }
               return sampleReportCalls(name, p);
             }),
@@ -289,6 +292,7 @@ void main() {
         .map((a) => a.student.trim())
         .firstWhere((n) => n.length > 3);
     await openTask(tester, 1);
+    await openTaskRow(tester, 'students');
     expect(
       find.byKey(const ValueKey('detail-student-chip-Ben Mwangi')),
       findsOneWidget,
@@ -327,6 +331,7 @@ void main() {
     expect(close.left - delete.right, lessThan(16));
     // "Done by" can't be changed by accident.
     expect(find.byKey(const ValueKey('detail-owner')), findsOneWidget);
+    await openTaskRow(tester, 'owner');
     await tester.ensureVisible(find.byKey(const ValueKey('detail-give')));
     await tester.tap(find.byKey(const ValueKey('detail-give')));
     await tester.pumpAndSettle();
@@ -346,6 +351,12 @@ void main() {
   ) async {
     await pump(tester);
     await openTask(tester, 1);
+    // Nothing reviews it by default: management does.
+    expect(
+      find.textContaining('Any director or admin', findRichText: true),
+      findsOneWidget,
+    );
+    await openTaskRow(tester, 'reviewer');
     final picker = find.byKey(const ValueKey('detail-reviewer-field'));
     await tester.ensureVisible(picker);
     await tester.tap(picker);
@@ -359,10 +370,8 @@ void main() {
     expect(find.byKey(const ValueKey('detail-reviewer-options')), findsOne);
     expect(find.text('Amina Wanjiku'), findsNothing);
     expect(find.text('Ellis Ndegwa'), findsOneWidget);
-    // Nothing reviews it by default: sent to management.
     FocusManager.instance.primaryFocus?.unfocus();
     await tester.pumpAndSettle();
-    expect(find.textContaining('Management will review it'), findsOneWidget);
     expect(find.byKey(const ValueKey('detail-done')), findsOneWidget);
     expect(find.text('Mark done'), findsNothing);
   });
@@ -406,10 +415,7 @@ void main() {
       findsOneWidget,
     );
     expect(find.textContaining('snoozed it until Mon 14 Dec'), findsOneWidget);
-    expect(
-      find.textContaining('asked for help from Grace Otieno'),
-      findsOneWidget,
-    );
+    expect(find.text('You added Grace'), findsOneWidget);
   });
 
   testWidgets('Helpers on a task: added from the panel; a helper can leave', (
@@ -417,6 +423,7 @@ void main() {
   ) async {
     final calls = await pump(tester);
     await openTask(tester, 1);
+    await openTaskRow(tester, 'helpers');
     final field = find.byKey(const ValueKey('detail-helper-field'));
     await tester.ensureVisible(field);
     await tester.enterText(field, 'bri');

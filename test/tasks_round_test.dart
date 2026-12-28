@@ -12,6 +12,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app_fixtures.dart';
+import 'chat_fake.dart';
 import 'test_helpers.dart';
 
 /// Tasks and reports, the round of fixes after 3.13.0: several reviewers,
@@ -147,18 +148,7 @@ void main() {
                       ],
                   };
                 case 'report_ask_take_back':
-                  return [
-                    {
-                      'id': 9,
-                      'report_id': p!['p_report'],
-                      'user_id': 1,
-                      'kind': 'comment',
-                      'body': 'Asked to take this back: wrong file',
-                      'created_at': DateTime.now().toUtc().toIso8601String(),
-                    },
-                  ];
-                case 'report_comments':
-                case 'report_history':
+                  return null;
                 case 'report_files':
                   return <Object?>[];
               }
@@ -260,7 +250,7 @@ void main() {
     });
   });
 
-  testWidgets('the title is text with a pencil; Confirm changes waits for '
+  testWidgets('the title is text until Edit; Confirm changes waits for '
       'a change', (tester) async {
     final calls = await pump(tester);
     await openTask(tester, 1);
@@ -269,7 +259,7 @@ void main() {
     final confirm = find.byKey(const ValueKey('confirm-changes'));
     expect(tester.widget<OutlinedButton>(confirm).onPressed, isNull);
 
-    await tester.tap(find.byKey(const ValueKey('detail-title-edit')));
+    await tester.tap(find.byKey(const ValueKey('detail-edit')));
     await tester.pump();
     expect(find.byKey(const ValueKey('detail-title')), findsOneWidget);
     await tester.enterText(
@@ -326,6 +316,7 @@ void main() {
       'field', (tester) async {
     final calls = await pump(tester);
     await openTask(tester, 1);
+    await openTaskRow(tester, 'reviewer');
     final field = find.byKey(const ValueKey('detail-reviewer-field'));
     await tester.ensureVisible(field);
     await tester.tap(field);
@@ -559,7 +550,7 @@ void main() {
   testWidgets('hi-res: the task panel at 200%', (tester) async {
     await pump(tester, size: const Size(3000, 2000), ratio: 2);
     await openTask(tester, 1);
-    expect(find.byKey(const ValueKey('detail-title-edit')), findsOneWidget);
+    expect(find.byKey(const ValueKey('detail-edit')), findsOneWidget);
     if (capture) await shot('round-panel-hires');
     expect(tester.takeException(), isNull);
   });

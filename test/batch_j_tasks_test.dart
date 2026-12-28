@@ -16,6 +16,7 @@ import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app_fixtures.dart';
+import 'chat_fake.dart';
 import 'test_helpers.dart';
 
 /// Batch J for tasks: templates (use one, save one, manage them), the
@@ -272,7 +273,7 @@ void main() {
     },
   ];
 
-  late List<Map<String, Object?>> feed;
+  late FakeChat chat;
 
   Future<List<(String, Map<String, Object?>?)>> pump(
     WidgetTester tester, {
@@ -283,7 +284,7 @@ void main() {
     List<Map<String, Object?>>? templateList,
   }) async {
     final calls = <(String, Map<String, Object?>?)>[];
-    feed = comments();
+    chat = FakeChat(comments());
     final list = [...(templateList ?? templates)];
     SharedPreferences.setMockInitialValues({
       'themeMode': (dark ? ThemeMode.dark : ThemeMode.light).index,
@@ -307,6 +308,7 @@ void main() {
           dailyReportsProvider.overrideWithValue(
             DailyReportsService((name, [p]) async {
               calls.add((name, p));
+              if (FakeChat.isChat(name)) return chat.call(name, p!);
               switch (name) {
                 case 'task_templates':
                   return {
@@ -346,55 +348,6 @@ void main() {
                     'status': r['status'] ?? 'to_do',
                     'review': 'none',
                   };
-                case 'report_comments':
-                  return p!['p_report'] == 1 ? feed : <Object?>[];
-                case 'report_comment_add':
-                  feed.add({
-                    'id': 60,
-                    'report_id': p!['p_report'],
-                    'user_id': 1,
-                    'user_name': 'Amina Wanjiku',
-                    'kind': 'comment',
-                    'body': p['p_body'],
-                    'created_at': iso(DateTime.now()),
-                  });
-                  return feed;
-                case 'report_comment_reply':
-                  feed.add({
-                    'id': 61,
-                    'report_id': 1,
-                    'user_id': 1,
-                    'user_name': 'Amina Wanjiku',
-                    'kind': 'comment',
-                    'body': p!['p_body'],
-                    'parent_id': p['p_comment'],
-                    'created_at': iso(DateTime.now()),
-                  });
-                  return feed;
-                case 'report_comment_react':
-                  final c = feed.firstWhere((c) => c['id'] == p!['p_comment']);
-                  final emoji = p!['p_emoji'] as String;
-                  final rs = [
-                    for (final r in (c['reactions'] as List? ?? const []))
-                      (r as Map).cast<String, Object?>(),
-                  ];
-                  final r = rs.where((r) => r['emoji'] == emoji).firstOrNull;
-                  if (r == null) {
-                    rs.add({
-                      'emoji': emoji,
-                      'user_ids': [1],
-                      'names': ['Amina Wanjiku'],
-                    });
-                  } else {
-                    final ids = [...(r['user_ids'] as List).cast<int>()];
-                    ids.contains(1) ? ids.remove(1) : ids.add(1);
-                    r['user_ids'] = ids;
-                    r['names'] = [for (final _ in ids) ''];
-                    if (ids.isEmpty) rs.remove(r);
-                  }
-                  c['reactions'] = rs;
-                  return feed;
-                case 'report_history':
                 case 'report_files':
                   return <Object?>[];
                 case 'report_open':
@@ -449,7 +402,6 @@ void main() {
 
     test('comments read replies and reactions; toggling is shown at once', () {
       final all = [for (final c in comments()) ReportComment.fromJson(c)];
-      expect(all[1].isReply, isTrue);
       expect(all[1].parentId, 50);
       expect(all[0].reactions.first.count, 2);
       expect(all[0].reacted('👀', 1), isTrue);
@@ -745,51 +697,53 @@ void main() {
       expect(find.byKey(const ValueKey('task-detail')), findsOne);
     }
 
-    testWidgets('reactions show counts and toggle; replies sit under', (
+    testWidgets('reactions toggle; an answer quotes what it answers', (
       tester,
     ) async {
       final calls = await pump(tester);
       await openTask(tester);
-      expect(find.text('👍 2'), findsOne);
-      expect(find.byKey(const ValueKey('replies-50')), findsOne);
+      // The answer shows what it answers, and pressing that goes to it.
+      expect(find.byKey(const ValueKey('quote-52')), findsOne);
+      expect(find.byKey(const ValueKey('quote-53')), findsNothing);
+
+      final thumbs = find.byKey(const ValueKey('reaction-50-👍'));
+      await tester.ensureVisible(thumbs);
+      await tester.pumpAndSettle();
       expect(
-        find.descendant(
-          of: find.byKey(const ValueKey('replies-50')),
-          matching: find.byKey(const ValueKey('reply-comment-52')),
-        ),
+        find.descendant(of: thumbs, matching: find.textContaining('2')),
         findsOne,
       );
-      // Replies can't be answered.
-      expect(find.byKey(const ValueKey('reply-51')), findsNothing);
-      expect(find.byKey(const ValueKey('reply-50')), findsOne);
-
-      await tester.ensureVisible(find.byKey(const ValueKey('reaction-50-👍')));
-      await tester.tap(find.byKey(const ValueKey('reaction-50-👍')));
+      await tester.tap(thumbs);
       await tester.pumpAndSettle();
-      expect(find.text('👍 3'), findsOne);
-      final react = calls.lastWhere((c) => c.$1 == 'report_comment_react').$2!;
+      expect(
+        find.descendant(of: thumbs, matching: find.textContaining('3')),
+        findsOne,
+      );
+      final react = calls.lastWhere((c) => c.$1 == 'task_chat_react').$2!;
       expect(react, {'p_comment': 50, 'p_emoji': '👍'});
 
-      // A new one from the picker.
-      await tester.tap(find.byKey(const ValueKey('react-53')));
-      await tester.pumpAndSettle();
+      // A new one, from the message's menu.
+      await openMessageMenu(tester, 53);
       await tester.tap(find.byKey(const ValueKey('react-53-❤️')));
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('reaction-53-❤️')), findsOne);
 
-      await tester.ensureVisible(find.byKey(const ValueKey('reply-50')));
-      await tester.tap(find.byKey(const ValueKey('reply-50')));
+      await openMessageMenu(tester, 50);
+      await tester.tap(find.byKey(const ValueKey('chat-reply-50')));
       await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('reply-box')), findsOne);
       await tester.enterText(
-        find.byKey(const ValueKey('reply-field')),
+        find.byKey(const ValueKey('comment-field')),
         'Collected, thank you!',
       );
       await tester.pump();
-      await tester.tap(find.byKey(const ValueKey('reply-send')));
+      await tester.tap(find.byKey(const ValueKey('comment-send')));
       await tester.pumpAndSettle();
-      final reply = calls.lastWhere((c) => c.$1 == 'report_comment_reply').$2!;
-      expect(reply, {'p_comment': 50, 'p_body': 'Collected, thank you!'});
-      expect(find.byKey(const ValueKey('reply-comment-61')), findsOne);
+      final sent = calls.lastWhere((c) => c.$1 == 'task_chat_send').$2!;
+      expect(sent['p_reply'], 50);
+      expect(sent['p_body'], 'Collected, thank you!');
+      expect(find.byKey(const ValueKey('message-60')), findsOne);
+      expect(find.byKey(const ValueKey('quote-60')), findsOne);
       expect(find.byKey(const ValueKey('reply-box')), findsNothing);
     });
   });
@@ -883,7 +837,7 @@ void main() {
       expect(find.byKey(const ValueKey('comment-draft-restored')), findsOne);
       await tester.tap(find.byKey(const ValueKey('comment-send')));
       await tester.pumpAndSettle();
-      expect(calls.any((c) => c.$1 == 'report_comment_add'), isTrue);
+      expect(calls.any((c) => c.$1 == 'task_chat_send'), isTrue);
       expect(
         find.byKey(const ValueKey('comment-draft-restored')),
         findsNothing,
@@ -893,7 +847,9 @@ void main() {
       expect((jsonDecode(kept) as Map).containsKey('comment-1'), isFalse);
     });
 
-    testWidgets('so does an unsent reply, under its comment', (tester) async {
+    testWidgets('so does an unsent answer, with what it answers', (
+      tester,
+    ) async {
       final calls = await pump(tester);
       Future<void> open() async {
         await tester.tap(find.byKey(const ValueKey('board-card-1')));
@@ -901,11 +857,11 @@ void main() {
       }
 
       await open();
-      await tester.ensureVisible(find.byKey(const ValueKey('reply-50')));
-      await tester.tap(find.byKey(const ValueKey('reply-50')));
+      await openMessageMenu(tester, 50);
+      await tester.tap(find.byKey(const ValueKey('chat-reply-50')));
       await tester.pumpAndSettle();
       await tester.enterText(
-        find.byKey(const ValueKey('reply-field')),
+        find.byKey(const ValueKey('comment-field')),
         'Collected on Monday',
       );
       await tester.pump(const Duration(milliseconds: 600));
@@ -913,21 +869,22 @@ void main() {
       await tester.pumpAndSettle();
 
       await open();
-      expect(text(tester, 'reply-field'), 'Collected on Monday');
-      await tester.ensureVisible(find.byKey(const ValueKey('reply-send')));
-      await tester.tap(find.byKey(const ValueKey('reply-send')));
+      expect(text(tester, 'comment-field'), 'Collected on Monday');
+      expect(find.byKey(const ValueKey('reply-box')), findsOne);
+      await tester.tap(find.byKey(const ValueKey('comment-send')));
       await tester.pumpAndSettle();
-      final reply = calls.lastWhere((c) => c.$1 == 'report_comment_reply').$2!;
-      expect(reply, {'p_comment': 50, 'p_body': 'Collected on Monday'});
+      final sent = calls.lastWhere((c) => c.$1 == 'task_chat_send').$2!;
+      expect(sent['p_reply'], 50);
+      expect(sent['p_body'], 'Collected on Monday');
       await tester.pump(const Duration(milliseconds: 600));
       final prefs = await SharedPreferences.getInstance();
       final kept = prefs.getString('drafts_local') ?? '{}';
-      expect((jsonDecode(kept) as Map).containsKey('reply-1'), isFalse);
+      expect((jsonDecode(kept) as Map).containsKey('comment-1'), isFalse);
     });
   });
 
   // UI_REVIEW_CAPTURE=1: pictures of the template picker, the month, the
-  // conversation with reactions and replies, and a restored draft.
+  // conversation with reactions and an answer, and a restored draft.
   for (final (mode, size, ratio, scale, dark) in [
     ('desktop', const Size(1440, 1000), 1.0, 1.0, false),
     ('hi-res', const Size(3000, 2000), 2.0, 1.0, false),
@@ -952,9 +909,9 @@ void main() {
 
       await tester.tap(find.byKey(const ValueKey('board-card-1')).first);
       await tester.pumpAndSettle();
-      await tester.ensureVisible(find.byKey(const ValueKey('replies-50')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('reply-50')));
+      if (size.width / ratio < 868) await openTalkTab(tester);
+      await openMessageMenu(tester, 50);
+      await tester.tap(find.byKey(const ValueKey('chat-reply-50')));
       await tester.pumpAndSettle();
       await shot('comments');
       await tester.enterText(

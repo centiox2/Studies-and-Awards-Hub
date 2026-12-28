@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app_fixtures.dart';
+import 'chat_fake.dart';
 import 'test_helpers.dart';
 
 /// The @mention menu in every Daily reports writing box: it opens on "@",
@@ -63,8 +64,11 @@ void main() {
           reportViewProvider.overrideWithValue(start()),
           dailyReportsProvider.overrideWithValue(
             DailyReportsService((name, [p]) async {
-              if (name == 'report_comments') return comments;
-              if (name == 'report_history') return <Object?>[];
+              if (name == 'task_chat') {
+                return chatReply([
+                  for (final c in comments) (c! as Map).cast<String, Object?>(),
+                ]);
+              }
               return sampleReportCalls(name, p);
             }),
           ),
@@ -147,7 +151,7 @@ void main() {
   testWidgets('task details: the menu while editing them', (tester) async {
     await pump(tester);
     await tapKey(tester, 'board-card-1');
-    await tapKey(tester, 'detail-edit-details');
+    await tapKey(tester, 'detail-edit');
     await typeIn(tester, 'detail-details', 'Ask @');
     expect(find.byKey(const ValueKey('detail-mention-list')), findsOneWidget);
     await pick(
@@ -190,6 +194,7 @@ void main() {
     const phone = Size(390, 844);
     await pump(tester, size: phone);
     await tapKey(tester, 'board-card-1');
+    await openTalkTab(tester);
     await typeIn(tester, 'comment-field', '@');
     final menu = tester.getRect(find.byKey(const ValueKey('mention-list')));
     expect(menu.left, greaterThanOrEqualTo(0));
@@ -251,9 +256,7 @@ void main() {
     );
     // In the conversation: the line saying what happened, and the note as
     // a bubble (not a small quote under it).
-    final note = find.byKey(
-      ValueKey('timeline-note-returned-${at.millisecondsSinceEpoch}'),
-    );
+    final note = find.byKey(const ValueKey('timeline-note-returned-40'));
     expect(note, findsOneWidget);
     expect(
       find.descendant(

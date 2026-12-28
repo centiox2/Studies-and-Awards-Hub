@@ -11,6 +11,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app_fixtures.dart';
+import 'chat_fake.dart';
 import 'test_helpers.dart';
 
 /// Every Daily reports list of names (helpers, students, who it's for, who
@@ -93,9 +94,6 @@ void main() {
           reportViewProvider.overrideWithValue(start()),
           dailyReportsProvider.overrideWithValue(
             DailyReportsService((name, [p]) async {
-              if (name == 'report_comments' || name == 'report_history') {
-                return <Object?>[];
-              }
               return sampleReportCalls(name, p);
             }),
           ),
@@ -153,6 +151,7 @@ void main() {
     testWidgets('$mode: helpers in the task panel', (tester) async {
       await pump(tester, size, dark: dark);
       await tapKey(tester, 'board-card-1');
+      await openTaskRow(tester, 'helpers');
       await tapKey(tester, 'detail-helper-field');
       await tester.enterText(
         find.byKey(const ValueKey('detail-helper-field')),
@@ -175,6 +174,7 @@ void main() {
     testWidgets('$mode: students in the task panel', (tester) async {
       await pump(tester, size, dark: dark);
       await tapKey(tester, 'board-card-1');
+      await openTaskRow(tester, 'students');
       await tapKey(tester, 'detail-student-field');
       await tester.enterText(
         find.byKey(const ValueKey('detail-student-field')),
@@ -247,6 +247,7 @@ void main() {
     testWidgets('$mode: give it to someone else', (tester) async {
       await pump(tester, size, dark: dark);
       await tapKey(tester, 'board-card-1');
+      await openTaskRow(tester, 'owner');
       await tapKey(tester, 'detail-give');
       final dialog = find.byType(Dialog);
       expect(dialog, findsWidgets);

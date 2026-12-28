@@ -18,6 +18,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app_fixtures.dart';
+import 'chat_fake.dart';
 import 'test_helpers.dart';
 
 /// 45: quick edits made offline (comments, steps, snoozes, pins, student
@@ -63,14 +64,14 @@ class _Online {
     if (why != null) throw CloudException(why);
     sent.add((name, p ?? const {}));
     return switch (name) {
-      'report_comment_add' => [
+      'task_chat_send' => chatReply([
         {
           'id': 1,
           'body': p!['p_body'],
           'created_at': DateTime.now().toUtc().toIso8601String(),
           'kind': 'comment',
         },
-      ],
+      ]),
       'students_update' => {'notes': 'now'},
       _ => {..._task.toJson(), 'id': p?['p_report'] ?? 12},
     };
@@ -108,18 +109,15 @@ void main() {
 
   test('offline: kept on this device, then sent in order', () async {
     container.listen(editQueueProvider, (_, _) {});
-    expect(await queue().comment(_task, 'Called, no answer'), isNull);
+    expect(await queue().message(_task, 'Called, no answer'), isNull);
     expect(
       await queue().checklist(_task, const [
         CheckItem(id: 'a', text: 'Ring', done: true),
       ]),
       isNull,
     );
-    expect(waiting().map((q) => q.rpc), [
-      'report_comment_add',
-      'report_checklist',
-    ]);
-    expect(waiting().first.label, 'Comment on “Call the embassy about Ana”');
+    expect(waiting().map((q) => q.rpc), ['task_chat_send', 'report_checklist']);
+    expect(waiting().first.label, 'Message on “Call the embassy about Ana”');
     expect(waiting().first.text, 'Called, no answer');
 
     // Kept for the next start, per person.
@@ -136,7 +134,7 @@ void main() {
     await queue().flush();
     expect(waiting(), isEmpty);
     expect(online.sent.map((s) => s.$1), [
-      'report_comment_add',
+      'task_chat_send',
       'report_checklist',
     ]);
     expect(container.read(editsSentProvider), 1);
@@ -153,13 +151,13 @@ void main() {
     ]);
     await queue().pin(_task, on: true);
     await queue().pin(_task, on: false);
-    await queue().comment(_task, 'First');
-    await queue().comment(_task, 'Second');
+    await queue().message(_task, 'First');
+    await queue().message(_task, 'Second');
     expect(waiting().map((q) => q.rpc), [
       'report_checklist',
       'report_pin',
-      'report_comment_add',
-      'report_comment_add',
+      'task_chat_send',
+      'task_chat_send',
     ]);
     expect(waiting()[1].params['p_on'], isFalse);
   });
@@ -168,8 +166,8 @@ void main() {
     'once online, a new edit waits behind older ones for the task',
     () async {
       container.listen(editQueueProvider, (_, _) {});
-      online.refuse['report_comment_add'] = 'not_allowed';
-      await queue().comment(_task, 'Offline comment');
+      online.refuse['task_chat_send'] = 'not_allowed';
+      await queue().message(_task, 'Offline comment');
       online.up = true;
       // The comment is refused: it stays, with the reason, and the next
       // edit to the same task waits behind it rather than overtaking it.
@@ -287,7 +285,7 @@ void main() {
       queue().student('recA', name: 'A', what: 'Note', note: 'n'),
       throwsA(isA<EditWaiting>()),
     );
-    expect(await queue().comment(_task, 'Called'), isNull);
+    expect(await queue().message(_task, 'Called'), isNull);
     online.up = true;
     for (final code in ['airtable_unsure', 'slow', 'busy']) {
       online.refuse['students_update'] = code;
@@ -295,7 +293,7 @@ void main() {
       expect(waiting().single.area, EditArea.students, reason: code);
       expect(waiting().single.error, isNull);
     }
-    expect(online.sent.single.$1, 'report_comment_add');
+    expect(online.sent.single.$1, 'task_chat_send');
   });
 
   test('someone else signing in while an edit is on its way', () async {
@@ -516,11 +514,7 @@ void main() {
             reportViewProvider.overrideWithValue(start),
             dailyReportsProvider.overrideWithValue(
               DailyReportsService((name, [p]) async {
-                if (name == 'report_comments' || name == 'report_history') {
-                  return <Object?>[];
-                }
-                if (name == 'report_comment_add' ||
-                    name == 'report_checklist') {
+                if (name == 'task_chat_send' || name == 'report_checklist') {
                   return online.call(name, p);
                 }
                 return sampleReportCalls(name, p);
@@ -585,7 +579,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('queued-edits-dialog')), findsOneWidget);
       expect(
-        find.text('Comment on “Call the embassy about Ana”'),
+        find.text('Message on “Call the embassy about Ana”'),
         findsOneWidget,
       );
 

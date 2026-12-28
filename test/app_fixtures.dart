@@ -12,6 +12,8 @@ import 'package:client_tracker/state/app_state.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'chat_fake.dart';
+
 class InitialTab extends NavTabNotifier {
   InitialTab(this.tab);
   final AppTab tab;
@@ -142,6 +144,7 @@ Future<Object?> sampleReportCalls(
   String name, [
   Map<String, Object?>? p,
 ]) async {
+  if (name == 'task_chat') return chatReply(const []);
   if (name == 'report_list') return sampleTeamTasks();
   if (name == 'report_days') return sampleReportDays(p);
   if (name == 'report_summary') {

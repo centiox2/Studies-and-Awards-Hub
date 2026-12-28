@@ -74,9 +74,6 @@ void main() {
           reportViewProvider.overrideWithValue(start()),
           dailyReportsProvider.overrideWithValue(
             DailyReportsService((name, [p]) async {
-              if (name == 'report_comments' || name == 'report_history') {
-                return <Object?>[];
-              }
               final id = p?['p_report'];
               if (name == 'report_files') {
                 return [

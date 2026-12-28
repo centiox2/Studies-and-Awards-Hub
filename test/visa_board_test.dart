@@ -335,8 +335,6 @@ void main() {
                     (name, [p]) async {
                       if (name == 'visa_board') return _visaTasks();
                       if (name == 'report_files') return [];
-                      if (name == 'report_comments') return [];
-                      if (name == 'report_history') return [];
                       return sampleReportCalls(name, p);
                     },
               ),

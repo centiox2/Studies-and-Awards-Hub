@@ -11,6 +11,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app_fixtures.dart';
+import 'chat_fake.dart';
 import 'test_helpers.dart';
 
 /// Countries on Daily reports tasks: picked when adding one or in its
@@ -158,9 +159,6 @@ void main() {
                     'status': r['status'] ?? 'to_do',
                     'review': 'none',
                   };
-                case 'report_comments':
-                case 'report_history':
-                  return [];
               }
               return sampleReportCalls(name, p);
             }),
@@ -234,6 +232,7 @@ void main() {
   testWidgets('Task panel: countries changed are saved', (tester) async {
     final calls = await pump(tester);
     await openTask(tester, 1);
+    await openTaskRow(tester, 'countries');
     expect(find.byKey(const ValueKey('detail-countries')), findsOneWidget);
     await tester.ensureVisible(
       find.byKey(const ValueKey('detail-country-canada')),
@@ -263,7 +262,7 @@ void main() {
     final calls = await pump(tester);
     await openTask(tester, 1);
     expect(find.byKey(const ValueKey('confirm-changes')), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('detail-title-edit')));
+    await tester.tap(find.byKey(const ValueKey('detail-edit')));
     await tester.pump();
     await tester.enterText(
       find.byKey(const ValueKey('detail-title')),
@@ -284,7 +283,7 @@ void main() {
   ) async {
     await pump(tester);
     await openTask(tester, 1);
-    await tester.tap(find.byKey(const ValueKey('detail-title-edit')));
+    await tester.tap(find.byKey(const ValueKey('detail-edit')));
     await tester.pump();
     await tester.enterText(find.byKey(const ValueKey('detail-title')), ' ');
     await tester.pump();
@@ -326,21 +325,29 @@ void main() {
   testWidgets('The conversation is fetched again after a change, and '
       'while it’s open', (tester) async {
     final calls = await pump(tester);
-    int fetched() => calls.where((c) => c.$1 == 'report_history').length;
+    int fetched() => calls.where((c) => c.$1 == 'task_chat').length;
     await openTask(tester, 1);
+    await openTaskRow(tester, 'countries');
     final first = fetched();
     expect(first, greaterThan(0));
-    // A change from the side: the conversation follows shortly after.
+    // A change to the task: the conversation follows shortly after.
     await tester.ensureVisible(
       find.byKey(const ValueKey('detail-country-canada')),
     );
     await tester.tap(find.byKey(const ValueKey('detail-country-canada')));
     await tester.pumpAndSettle();
     await tester.pump(const Duration(seconds: 1));
-    expect(fetched(), first + 1);
+    final second = fetched();
+    expect(second, greaterThan(first));
     // Someone else's change: picked up while it stays open.
-    await tester.pump(const Duration(seconds: 16));
-    expect(fetched(), first + 2);
+    await tester.pump(const Duration(seconds: 6));
+    expect(fetched(), greaterThan(second));
+    // Closed: no longer asked for.
+    await tester.tap(find.byKey(const ValueKey('detail-close')));
+    await tester.pumpAndSettle();
+    final last = fetched();
+    await tester.pump(const Duration(seconds: 20));
+    expect(fetched(), last);
   });
 
   testWidgets('A task you only help on: no delete, no confirm', (tester) async {
@@ -366,9 +373,10 @@ void main() {
     await pump(tester, dark: true);
     await shot('countries-dark-board');
     await openTask(tester, 1);
+    await openTaskRow(tester, 'countries');
     await shot('countries-dark-detail');
     await tester.drag(
-      find.byKey(const ValueKey('detail-countries')),
+      find.byKey(const ValueKey('detail-main')),
       const Offset(0, -600),
     );
     await tester.pumpAndSettle();

@@ -13,6 +13,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app_fixtures.dart';
+import 'chat_fake.dart';
 
 class _Team extends AdminSessionNotifier {
   @override
@@ -274,6 +275,7 @@ void main() {
     await tester.tap(find.byKey(ValueKey('payment-task-$id-22')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('task-detail')), findsOneWidget);
+    await openTaskRow(tester, 'payments');
     final chip = find.byKey(ValueKey('detail-payment-chip-$id'));
     await tester.ensureVisible(chip);
     await tester.pumpAndSettle();
@@ -310,6 +312,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(ValueKey('payment-task-$id-22')));
     await tester.pumpAndSettle();
+    await openTaskRow(tester, 'payments');
     final chip = find.byKey(ValueKey('detail-payment-chip-$id'));
     await tester.ensureVisible(chip);
     await tester.pumpAndSettle();
@@ -324,6 +327,7 @@ void main() {
     await tester.tap(find.byKey(ValueKey('payment-task-$id-27')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('task-detail')), findsOneWidget);
+    await openTaskRow(tester, 'payments');
     final chip = find.byKey(ValueKey('detail-payment-chip-$id'));
     await tester.ensureVisible(chip);
     await tester.pumpAndSettle();

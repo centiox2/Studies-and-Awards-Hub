@@ -7,6 +7,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'chat_fake.dart';
+
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:excel/excel.dart';
 import 'package:client_tracker/app.dart';
@@ -1701,17 +1704,12 @@ class FakeCloud implements CloudApi {
           'changed_at': _now(),
         });
         return null;
-      case 'report_history':
-        return [
-          for (final c in reportChanges)
-            if (c['report_id'] == p['p_report']) c,
-        ];
-      case 'report_comments':
-      case 'report_comment_add':
+      case 'task_chat':
+      case 'task_chat_send':
         final rid = p['p_report'] as int;
         final r = reports[rid];
         final canSee = r != null && _canSeeTask(uid, r);
-        if (name == 'report_comment_add') {
+        if (name == 'task_chat_send') {
           if (!canSee) throw CloudException('not_allowed');
           final body = (p['p_body'] as String).trim();
           _comment(rid, uid, 'comment', body);
@@ -1734,18 +1732,11 @@ class FakeCloud implements CloudApi {
             }
           }
         }
-        if (!canSee) return [];
-        return [
+        if (!canSee) throw CloudException('not_allowed');
+        return chatReply([
           for (final c in comments)
             if (c['report_id'] == rid) c,
-        ];
-      case 'report_comment_delete':
-        comments.removeWhere(
-          (c) =>
-              c['id'] == p['p_comment'] &&
-              (c['user_id'] == uid || me.role == UserRole.admin),
-        );
-        return null;
+        ]);
       case 'admin_list_roles':
         _needAdmin(p['p_token'] as String);
         return [
@@ -6511,7 +6502,7 @@ void main() {
     await tester.tap(find.text('Cancel').last);
     await tester.pumpAndSettle();
     // The title is changed after pressing its pencil.
-    await tester.tap(find.byKey(const ValueKey('detail-title-edit')));
+    await tester.tap(find.byKey(const ValueKey('detail-edit')));
     await tester.pump();
     await tester.enterText(
       find.byKey(const ValueKey('detail-title')),
@@ -7370,7 +7361,7 @@ void main() {
     expect(find.byKey(const ValueKey('approve-report')), findsOneWidget);
     // A comment still goes on it; the + adds it once there's text.
     final send = find.byKey(const ValueKey('comment-send'));
-    expect(tester.widget<IconButton>(send).onPressed, isNull);
+    expect(send, findsNothing);
     await tester.enterText(
       find.byKey(const ValueKey('comment-field')),
       'Which hall?',
@@ -7384,7 +7375,7 @@ void main() {
     );
     // Shown in the timeline as a comment, in full.
     expect(
-      find.byWidgetPredicate((w) => '${w.key}'.contains('timeline-comment-')),
+      find.byWidgetPredicate((w) => '${w.key}'.contains('message-')),
       findsOneWidget,
     );
     final service = container.read(dailyReportsProvider);
@@ -7438,6 +7429,8 @@ void main() {
     await openReportsTab(tester, 'Team');
     await tester.tap(find.byKey(const ValueKey('board-card-10')));
     await settle(tester);
+    await tester.tap(find.byKey(const ValueKey('detail-edit')));
+    await tester.pumpAndSettle();
     final details = find.byKey(const ValueKey('detail-details'));
     await tester.enterText(details, 'Ask @wan');
     await tester.pumpAndSettle();
@@ -7840,6 +7833,8 @@ void main() {
     // Removed.
     await tester.tap(find.byKey(const ValueKey('board-card-90')));
     await settle(tester);
+    await tester.tap(find.byKey(ValueKey('checklist-link-$first')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(ValueKey('checklist-remove-$first')));
     await settle(tester);
     expect(cloud.reports[90]!['checklist'], hasLength(1));
@@ -8123,7 +8118,7 @@ void main() {
       if (span == null) return false;
       var found = false;
       span.visitChildren((s) {
-        if (s.toPlainText() == '@mary' && s.style?.backgroundColor != null) {
+        if (s.toPlainText() == '@mary' && s.style?.fontWeight != null) {
           found = true;
         }
         return !found;
@@ -8363,9 +8358,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('board-card-61')));
     await settle(tester);
     await tester.ensureVisible(find.byKey(const ValueKey('detail-repeat')));
-    await tester.tap(find.byKey(const ValueKey('detail-repeat')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Every month').last);
+    await tester.tap(find.byKey(const ValueKey('detail-repeat-monthly')));
     await settle(tester);
     expect(cloud.reports[61]!['repeat'], 'monthly');
     container.dispose();
