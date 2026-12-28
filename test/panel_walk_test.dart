@@ -730,7 +730,11 @@ void main() {
 
     // Short ones, and those on a phone (not over the conversation), don't
     // offer it.
-    await open(tester, given.copyWith(details: 'Call him.'), size: laptop);
+    await open(
+      tester,
+      given.copyWith(description: 'Call Brian', details: 'Today.'),
+      size: laptop,
+    );
     expect(key('detail-about-less'), findsNothing);
     expect(find.text('Only Ellis can edit'), findsOne);
     await open(tester, given, size: phone);

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' show max, min;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -1451,11 +1452,13 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
                 ) >
                 3);
     final less = long && _less;
+    // Long details scroll by themselves: the conversation keeps most of the
+    // height, and in a low window the row under them comes out of theirs.
+    final tall = box.maxHeight;
+    final most = max(tall * .37, min(tall * .44, tall - 425));
     return [
-      // Long details scroll by themselves: the conversation keeps most of
-      // the height.
       ConstrainedBox(
-        constraints: BoxConstraints(maxHeight: box.maxHeight * .44),
+        constraints: BoxConstraints(maxHeight: most),
         child: SingleChildScrollView(
           key: const ValueKey('detail-about'),
           padding: EdgeInsets.fromLTRB(18, 12, 12, long ? 2 : 12),
