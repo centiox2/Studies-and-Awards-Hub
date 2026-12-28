@@ -3,7 +3,7 @@ import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart'
-    show ImageProvider, MemoryImage, ResizeImage;
+    show ImageProvider, MemoryImage, ResizeImage, ResizeImagePolicy;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../models/daily_report.dart';
@@ -75,10 +75,10 @@ class VoiceState {
 class TaskChatController extends ChangeNotifier {
   TaskChatController({
     required this.container,
-    required ActivityReport task,
+    required this._task,
     required this.me,
     required this.say,
-  }) : _task = task {
+  }) {
     _chat = _id == null ? null : _service.cachedChat(_id!);
     _begin();
   }

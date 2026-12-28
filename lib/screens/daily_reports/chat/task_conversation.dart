@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:desktop_drop/desktop_drop.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -391,9 +390,10 @@ class _TaskConversationState extends ConsumerState<TaskConversation> {
   Future<void> _view(ReportFile f) async {
     final service = ref.read(dailyReportsProvider);
     if (previewKindOf(f.openName) == PreviewKind.none) {
-      return _do(() async {
+      await _do(() async {
         await openReportFile(f, await service.fileBytes(f.id));
       }, 'Couldn’t open ${f.name}.');
+      return;
     }
     await showFilePreview(
       context,

@@ -13,7 +13,6 @@ import '../../services/daily_reports_service.dart';
 import '../../services/drafts.dart';
 import '../../services/edit_queue.dart';
 import '../../repositories/revenue_repository.dart' show formatMoney;
-import '../../state/providers.dart' show revenueRepositoryProvider;
 import '../../state/app_state.dart';
 import 'chat/chat_controller.dart';
 import 'chat/chat_style.dart' show ChatColors;

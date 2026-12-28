@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:typed_data';
 
 import 'package:desktop_drop/desktop_drop.dart';
 import 'package:file_picker/file_picker.dart';
@@ -411,7 +410,10 @@ class ChatComposerState extends ConsumerState<ChatComposer> {
       final recorder = _recorder ??= ref.read(voiceRecorderProvider)();
       await recorder.start();
       // Closed while the phone asked about the microphone.
-      if (!mounted) return recorder.dispose();
+      if (!mounted) {
+        await recorder.dispose();
+        return;
+      }
       _levels.clear();
       _listening = recorder.levels.listen((level) {
         if (mounted && _recording) setState(() => _levels.add(level));

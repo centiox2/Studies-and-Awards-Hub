@@ -353,7 +353,7 @@ void main() {
     c.read(editQueueProvider);
     await pumpEventQueue();
     answer = Completer();
-    final writing = edits.comment(_task, 'From seven');
+    final writing = edits.message(_task, 'From seven');
     await pumpEventQueue();
     me.become(6);
     c.read(editQueueProvider);

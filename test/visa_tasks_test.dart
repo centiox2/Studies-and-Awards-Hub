@@ -760,7 +760,6 @@ void main() {
                       items: t.checklist,
                       documents: true,
                       title: 'Documents to check',
-                      compactHeader: true,
                       canTick: true,
                       canAdd: false,
                       canChange: canChange,

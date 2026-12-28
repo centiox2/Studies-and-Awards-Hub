@@ -172,7 +172,7 @@ void main() {
                 case 'task_chat':
                   return chatReply([
                     for (final c in comments)
-                      (c! as Map).cast<String, Object?>(),
+                      (c as Map).cast<String, Object?>(),
                   ]);
               }
               return sampleReportCalls(name, p);
