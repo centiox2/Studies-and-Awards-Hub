@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../design/app_theme.dart';
 import '../../services/app_diagnostic_log.dart';
@@ -221,6 +222,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
   @override
   void initState() {
     super.initState();
+    unawaited(_readLess());
     for (final c in [_title, _details]) {
       c.addListener(_typed);
     }
@@ -1035,16 +1037,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
               builder: (context, box) => Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  // Long details scroll by themselves: the conversation
-                  // keeps most of the height.
-                  ConstrainedBox(
-                    constraints: BoxConstraints(maxHeight: box.maxHeight * .44),
-                    child: SingleChildScrollView(
-                      key: const ValueKey('detail-about'),
-                      padding: const EdgeInsets.fromLTRB(18, 12, 12, 12),
-                      child: _about(theme, c),
-                    ),
-                  ),
+                  ..._overTalk(theme, c, box),
                   Divider(height: 1, color: c.border),
                   Expanded(child: _talk()),
                 ],
@@ -1395,8 +1388,135 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
     );
   }
 
-  /// The title and what it's about, with one Edit for both.
-  Widget _about(ThemeData theme, Clarity c) {
+  /// Long titles and details are shown in short over the conversation, as
+  /// last chosen on this device.
+  static const _lessKey = 'task_details_less';
+  static bool _less = false;
+
+  Future<void> _readLess() async {
+    try {
+      final less =
+          (await SharedPreferences.getInstance()).getBool(_lessKey) ?? false;
+      if (mounted && less != _less) setState(() => _less = less);
+    } catch (_) {
+      // Shown whole.
+    }
+  }
+
+  Future<void> _setLess(bool less) async {
+    setState(() => _less = less);
+    try {
+      await (await SharedPreferences.getInstance()).setBool(_lessKey, less);
+    } catch (_) {
+      // It's asked again next time.
+    }
+  }
+
+  /// How many lines [text] takes in [width].
+  int _lines(String text, TextStyle? style, TextScaler scaler, double width) {
+    final p = TextPainter(
+      text: TextSpan(text: text, style: style),
+      textDirection: TextDirection.ltr,
+      textScaler: scaler,
+    )..layout(maxWidth: width);
+    final n = p.computeLineMetrics().length;
+    p.dispose();
+    return n;
+  }
+
+  TextStyle _detailsStyle(ThemeData theme) =>
+      theme.textTheme.bodyMedium!.copyWith(height: 1.45, fontSize: 14.5);
+
+  /// The title and details, over the conversation. Long ones can be made
+  /// short, to leave it more room.
+  List<Widget> _overTalk(ThemeData theme, Clarity c, BoxConstraints box) {
+    final edit = _rights.editContent;
+    final title = edit ? _title.text.trim() : _task.description;
+    final details = (edit ? _details.text : _task.details).trim();
+    final room = box.maxWidth - 30;
+    final long =
+        !(edit && _editingAbout) &&
+        (_lines(
+                  details,
+                  _detailsStyle(theme),
+                  MediaQuery.textScalerOf(context),
+                  room - 6,
+                ) >
+                4 ||
+            _lines(
+                  title,
+                  _titleStyle(theme),
+                  _titleScale(context),
+                  room - (edit ? 52 : 0),
+                ) >
+                3);
+    final less = long && _less;
+    return [
+      // Long details scroll by themselves: the conversation keeps most of
+      // the height.
+      ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: box.maxHeight * .44),
+        child: SingleChildScrollView(
+          key: const ValueKey('detail-about'),
+          padding: EdgeInsets.fromLTRB(18, 12, 12, long ? 2 : 12),
+          child: _about(theme, c, less: less, lock: !long),
+        ),
+      ),
+      // Always in sight, however long the details are.
+      if (long)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(18, 0, 8, 4),
+          child: Row(
+            children: [
+              Expanded(child: _onlyThey(theme, c) ?? const SizedBox.shrink()),
+              TextButton.icon(
+                key: const ValueKey('detail-about-less'),
+                style: _linkStyle(theme),
+                onPressed: () => _setLess(!less),
+                iconAlignment: IconAlignment.end,
+                icon: Icon(
+                  less
+                      ? Icons.keyboard_arrow_down_rounded
+                      : Icons.keyboard_arrow_up_rounded,
+                  size: 18,
+                ),
+                label: Text(less ? 'Show more' : 'Show less'),
+              ),
+            ],
+          ),
+        ),
+    ];
+  }
+
+  /// "Only Ellis can edit", for whoever can't change the title and details
+  /// of what they were given.
+  Widget? _onlyThey(ThemeData theme, Clarity c) =>
+      _rights.editContent || !_task.isAssigned || _task.assignedBy == meta.myId
+      ? null
+      : Row(
+          children: [
+            Icon(Icons.lock_outline, size: 13, color: c.textMuted),
+            const SizedBox(width: 5),
+            Flexible(
+              child: Text(
+                'Only $_assigner can edit',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: c.textMuted,
+                  fontSize: 13,
+                ),
+              ),
+            ),
+          ],
+        );
+
+  /// The title and what it's about, with one Edit for both. [less]: only
+  /// how they start; [lock]: with who can edit them.
+  Widget _about(
+    ThemeData theme,
+    Clarity c, {
+    bool less = false,
+    bool lock = true,
+  }) {
     final t = _task;
     final r = _rights;
     final editing = r.editContent && _editingAbout;
@@ -1500,12 +1620,21 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
             Expanded(
               child: Padding(
                 padding: const EdgeInsets.only(top: 3),
-                child: SelectableText(
-                  r.editContent ? _title.text.trim() : t.description,
-                  key: const ValueKey('detail-title-text'),
-                  style: _titleStyle(theme),
-                  textScaler: _titleScale(context),
-                ),
+                child: less
+                    ? Text(
+                        r.editContent ? _title.text.trim() : t.description,
+                        key: const ValueKey('detail-title-text'),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: _titleStyle(theme),
+                        textScaler: _titleScale(context),
+                      )
+                    : SelectableText(
+                        r.editContent ? _title.text.trim() : t.description,
+                        key: const ValueKey('detail-title-text'),
+                        style: _titleStyle(theme),
+                        textScaler: _titleScale(context),
+                      ),
               ),
             ),
             if (r.editContent) ...[const SizedBox(width: 6), edit],
@@ -1520,31 +1649,20 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
             child: _words(
               details.trim(),
               const ValueKey('detail-details-text'),
-              theme.textTheme.bodyMedium!.copyWith(
-                height: 1.45,
-                fontSize: 14.5,
-              ),
+              _detailsStyle(theme),
+              lines: less ? 2 : null,
             ),
           ),
-        if (!r.editContent && t.isAssigned && t.assignedBy != meta.myId)
-          Padding(
-            padding: const EdgeInsets.only(top: 6),
-            child: Row(
-              children: [
-                Icon(Icons.lock_outline, size: 13, color: c.textMuted),
-                const SizedBox(width: 5),
-                Flexible(child: Text('Only $_assigner can edit', style: muted)),
-              ],
-            ),
-          ),
+        if (lock)
+          if (_onlyThey(theme, c) case final only?)
+            Padding(padding: const EdgeInsets.only(top: 6), child: only),
       ],
     );
   }
 
-  /// Back to the title and details as text; an empty title stays open.
   /// What someone wrote: it can be marked and copied, @names stand out and
-  /// web addresses open.
-  Widget _words(String text, Key key, TextStyle style) {
+  /// web addresses open. [lines]: no more than its first ones.
+  Widget _words(String text, Key key, TextStyle style, {int? lines}) {
     final link = ChatColors.of(context).link;
     return ChatWords(
       text,
@@ -1553,10 +1671,12 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
       mention: link,
       link: link,
       mentionLook: mentionStyle(Theme.of(context), style),
-      selectable: true,
+      selectable: lines == null,
+      maxLines: lines,
     );
   }
 
+  /// Back to the title and details as text; an empty title stays open.
   void _doneEditing() {
     if (_title.text.trim().isEmpty) {
       setState(() => _error = 'Give the task a title.');

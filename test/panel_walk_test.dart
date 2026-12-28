@@ -474,6 +474,9 @@ void main() {
       await tester.drag(key('chat-list'), const Offset(0, 2400));
       await tester.pumpAndSettle();
       await shot('5-start');
+      await tap(tester, 'detail-about-less');
+      expect(find.text('Show more'), findsOne);
+      await shot('6-less');
       await mouse.removePointer();
     });
   }
@@ -707,6 +710,31 @@ void main() {
     await shot('2-lower');
     await openTalkTab(tester);
     await shot('3-talk');
+  });
+
+  testWidgets('long details over the conversation can be made short', (
+    tester,
+  ) async {
+    double talk() => tester.getSize(key('chat-list')).height;
+    await open(tester, given, size: laptop);
+    final before = talk();
+    await tap(tester, 'detail-about-less');
+    expect(talk(), greaterThan(before + 80));
+    // The next task opens as it was left.
+    await tap(tester, 'detail-close');
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    expect(find.text('Show more'), findsOne);
+    await tap(tester, 'detail-about-less');
+    expect(talk(), before);
+
+    // Short ones, and those on a phone (not over the conversation), don't
+    // offer it.
+    await open(tester, given.copyWith(details: 'Call him.'), size: laptop);
+    expect(key('detail-about-less'), findsNothing);
+    expect(find.text('Only Ellis can edit'), findsOne);
+    await open(tester, given, size: phone);
+    expect(key('detail-about-less'), findsNothing);
   });
 
   testWidgets('a web address in the details opens', (tester) async {
