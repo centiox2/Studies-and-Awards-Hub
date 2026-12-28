@@ -1547,6 +1547,7 @@ suites: `test/cloud_sync_test.dart` (a fake online database in memory,
 | [offline_signin_limits_test.dart](../test/offline_signin_limits_test.dart) | Signing in without internet: a limit on wrong passwords, and no offline |
 | [overview_cards_test.dart](../test/overview_cards_test.dart) | Tests: ranking helpers; rankCounts sorts by count then name and folds the rest; destinations map to flags only when the country is known |
 | [overview_week_picker_test.dart](../test/overview_week_picker_test.dart) | Picking a week in the Overview's header moves every dated card to it, not only the week's own card. |
+| [panel_walk_test.dart](../test/panel_walk_test.dart) | The task panel through a working day, as the staff use it: a task they were given, one that came back, one with the reviewer, one they help with, one they review, and a new one; |
 | [payment_parser_test.dart](../test/payment_parser_test.dart) | Tests: the example M-Pesa photo: amount received, not the balances; several messages in one photo, and OCR mistakes in numbers; personal M-Pesa  |
 | [pdf_pages_test.dart](../test/pdf_pages_test.dart) | Looking at a PDF takes little memory: only the pages on the screen are drawn, and none bigger than it needs to be. |
 | [perf/draw_cost_test.dart](../test/perf/draw_cost_test.dart) | What the speed check found slow to draw, kept from coming back: an Opacity layer on every dimmed tracker field, a fade over the whole page on every page change. |
