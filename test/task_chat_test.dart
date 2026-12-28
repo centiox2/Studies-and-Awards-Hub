@@ -272,7 +272,10 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('board-card-1')).first);
+    final card = find.byKey(const ValueKey('board-card-1')).first;
+    await tester.ensureVisible(card);
+    await tester.pumpAndSettle();
+    await tester.tap(card);
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('task-detail')), findsOne);
   }

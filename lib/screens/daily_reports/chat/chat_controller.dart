@@ -240,6 +240,7 @@ class TaskChatController extends ChangeNotifier {
 
   DateTime _typed = DateTime(0);
   bool _saidTyping = false;
+  Timer? _pause;
 
   bool get _typingNow =>
       DateTime.now().difference(_typed) < const Duration(seconds: 6);
@@ -250,9 +251,10 @@ class TaskChatController extends ChangeNotifier {
       _typed = DateTime.now();
       if (_saidTyping) return;
       _saidTyping = true;
+      _pause?.cancel();
       // Said again as long as it goes on, with each read.
       _tellTyping(true);
-      Timer(const Duration(seconds: 6), _stillTyping);
+      _pause = Timer(const Duration(seconds: 6), _stillTyping);
     } else {
       _typed = DateTime(0);
       if (_saidTyping) _tellTyping(false);
@@ -263,7 +265,7 @@ class TaskChatController extends ChangeNotifier {
   void _stillTyping() {
     if (_closed || !_saidTyping) return;
     if (_typingNow) {
-      Timer(const Duration(seconds: 2), _stillTyping);
+      _pause = Timer(const Duration(seconds: 2), _stillTyping);
     } else {
       typing(false);
     }
@@ -598,6 +600,7 @@ class TaskChatController extends ChangeNotifier {
     if (_saidTyping) _tellTyping(false);
     _closed = true;
     _timer?.cancel();
+    _pause?.cancel();
     unawaited(_player?.dispose());
     for (final (image, _) in _photos.values) {
       unawaited(image.evict());

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../design/app_theme.dart';
+import 'chat/chat_style.dart' show ChatColors;
 import '../../state/app_state.dart';
 import '../../widgets/mentions.dart';
 import '../../widgets/unmeasured.dart';
@@ -511,8 +512,13 @@ class _ChecklistEditorState extends State<ChecklistEditor> {
                     prefixIcon: Icon(
                       Icons.add,
                       size: 18,
-                      color: widget.inPanel ? c.accent : c.textMuted,
+                      color: widget.inPanel
+                          ? ChatColors.of(context).link
+                          : c.textMuted,
                     ),
+                    suffixIconConstraints: widget.inPanel
+                        ? const BoxConstraints(minHeight: 34)
+                        : null,
                     suffixIcon: ValueListenableBuilder(
                       valueListenable: _add,
                       builder: (context, v, _) => v.text.trim().isEmpty

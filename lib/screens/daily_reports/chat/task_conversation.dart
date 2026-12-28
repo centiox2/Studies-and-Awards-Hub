@@ -610,6 +610,7 @@ class _TaskConversationState extends ConsumerState<TaskConversation> {
                     child: FloatingActionButton.small(
                       key: const ValueKey('chat-to-end'),
                       heroTag: null,
+                      shape: const CircleBorder(),
                       elevation: 2,
                       tooltip: 'To the newest message',
                       backgroundColor: c.chip,

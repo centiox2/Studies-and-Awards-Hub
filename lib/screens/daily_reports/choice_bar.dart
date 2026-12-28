@@ -33,6 +33,10 @@ class ChoiceBar<T> extends StatelessWidget {
     final theme = Theme.of(context);
     final c = Clarity.of(theme);
     final style = theme.textTheme.labelLarge!.copyWith(fontSize: 13.5);
+    // Lighter than the track in the dark too.
+    final raised = theme.brightness == Brightness.dark
+        ? Color.alphaBlend(c.text.withValues(alpha: .16), c.surface)
+        : c.surface;
     final scaler = MediaQuery.textScalerOf(context);
 
     /// How wide an option's words (and mark) are, at their boldest.
@@ -61,7 +65,7 @@ class ChoiceBar<T> extends StatelessWidget {
           duration: const Duration(milliseconds: 120),
           curve: Curves.easeOut,
           decoration: BoxDecoration(
-            color: on ? c.surface : c.surface.withValues(alpha: 0),
+            color: on ? raised : raised.withValues(alpha: 0),
             borderRadius: BorderRadius.circular(Dt.rSm),
             boxShadow: on
                 ? [

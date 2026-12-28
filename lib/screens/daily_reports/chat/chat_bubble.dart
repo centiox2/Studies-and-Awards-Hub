@@ -304,7 +304,14 @@ class _ChatBubbleState extends State<ChatBubble> {
             padding: const EdgeInsets.symmetric(vertical: 2),
             child: card,
           ),
-        ?(words == null ? null : _in(words)),
+        if (words != null)
+          // No wider than what it goes with.
+          cards.isEmpty
+              ? _in(words)
+              : ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: wide),
+                  child: _in(words),
+                ),
         // Nothing to sit beside: the time has a line of its own.
         if (words == null) SizedBox(height: stampRoom.height + 2),
       ],

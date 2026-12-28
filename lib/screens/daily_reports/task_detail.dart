@@ -1593,7 +1593,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
             disabledNote: r.locked ? '$_lockedWhy.' : null,
             onChanged: _saveChecklist,
           ),
-        if (steps && files) rule,
+        if (steps && files) ...[const SizedBox(height: 10), rule],
         if (files)
           TaskFiles(
             task: t,
@@ -1793,7 +1793,12 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
     );
   }
 
+  /// Labels take [width], and more with larger text.
+  double _labelWidth(double width) =>
+      width * MediaQuery.textScalerOf(context).scale(14).clamp(14, 21) / 14;
+
   /// "Due", "Urgency", "Repeats": the label, then what's chosen.
+  /// [top]: how far down its label starts (null: in the middle).
   Widget _line(
     ThemeData theme,
     Clarity c,
@@ -1802,6 +1807,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
     required bool roomy,
     bool locked = false,
     bool last = false,
+    double? top,
   }) {
     final name = Row(
       mainAxisSize: MainAxisSize.min,
@@ -1830,8 +1836,15 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
       padding: EdgeInsets.only(bottom: last ? 0 : 10),
       child: roomy
           ? Row(
+              crossAxisAlignment: top == null
+                  ? CrossAxisAlignment.center
+                  : CrossAxisAlignment.start,
               children: [
-                SizedBox(width: 74, child: name),
+                Container(
+                  width: _labelWidth(74),
+                  padding: EdgeInsets.only(top: top ?? 0),
+                  child: name,
+                ),
                 Expanded(child: child),
               ],
             )
@@ -2149,6 +2162,8 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
                 ),
           roomy: roomy,
           locked: !r.changeDue,
+          // Beside the days, whatever goes under them.
+          top: r.changeDue ? 12 : 1,
         ),
         _line(
           theme,
@@ -2410,7 +2425,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
               child: Row(
                 children: [
                   SizedBox(
-                    width: 72,
+                    width: _labelWidth(72),
                     child: Text(
                       label,
                       maxLines: 1,
@@ -2475,7 +2490,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
         ),
         if (note.isNotEmpty && !open)
           Padding(
-            padding: const EdgeInsets.only(left: 78, bottom: 4),
+            padding: EdgeInsets.only(left: _labelWidth(72) + 6, bottom: 4),
             child: Text(note, style: muted),
           ),
         if (open)
@@ -2562,7 +2577,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
         ),
         if (r.leaveHelping)
           Padding(
-            padding: const EdgeInsets.only(left: 70),
+            padding: EdgeInsets.only(left: _labelWidth(72) - 2),
             child: Align(
               alignment: Alignment.centerLeft,
               child: TextButton.icon(
