@@ -1,6 +1,8 @@
 import 'package:client_tracker/models/daily_report.dart' show CommentReaction;
 import 'package:client_tracker/screens/daily_reports/chat/chat_style.dart'
     show BubblePainter;
+import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart' show kSecondaryButton;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -163,7 +165,11 @@ Future<void> openMessageMenu(WidgetTester tester, int id) async {
     find.byKey(ValueKey('message-$id'), skipOffstage: false),
   );
   await tester.pumpAndSettle();
-  await tester.longPress(
+  // As it's opened there: a right click on Windows, else a long press.
+  final windows = defaultTargetPlatform == TargetPlatform.windows;
+  await (windows
+      ? (Finder f) => tester.tap(f, buttons: kSecondaryButton)
+      : tester.longPress)(
     find
         .descendant(
           of: f,

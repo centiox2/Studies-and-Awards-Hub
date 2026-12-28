@@ -1038,7 +1038,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
                   // Long details scroll by themselves: the conversation
                   // keeps most of the height.
                   ConstrainedBox(
-                    constraints: BoxConstraints(maxHeight: box.maxHeight * .4),
+                    constraints: BoxConstraints(maxHeight: box.maxHeight * .44),
                     child: SingleChildScrollView(
                       key: const ValueKey('detail-about'),
                       padding: const EdgeInsets.fromLTRB(18, 12, 12, 12),
@@ -2342,7 +2342,10 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
       );
     }
 
-    final link = _linkStyle(theme);
+    // Close to the days' own edge when they go under them.
+    final link = _linkStyle(theme).copyWith(
+      padding: const WidgetStatePropertyAll(EdgeInsets.fromLTRB(2, 0, 8, 0)),
+    );
     return Wrap(
       crossAxisAlignment: WrapCrossAlignment.center,
       spacing: 5,
@@ -2383,11 +2386,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
             children: [
               TextButton.icon(
                 key: const ValueKey('detail-due-time'),
-                style: link.copyWith(
-                  padding: const WidgetStatePropertyAll(
-                    EdgeInsets.fromLTRB(2, 0, 8, 0),
-                  ),
-                ),
+                style: link,
                 onPressed: _busy ? null : _pickDueTime,
                 icon: const Icon(Icons.schedule_rounded, size: 16),
                 label: Text(

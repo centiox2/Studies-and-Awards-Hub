@@ -712,7 +712,7 @@ class ChatComposerState extends ConsumerState<ChatComposer> {
         fillColor: clarity.surface,
         hintText: widget.meta.mentionable.isEmpty
             ? 'Message'
-            : MediaQuery.textScalerOf(context).scale(14) > 15.5
+            : MediaQuery.textScalerOf(context).scale(14) > 17
             ? 'Message'
             : 'Message, @ to tag',
         hintMaxLines: 1,

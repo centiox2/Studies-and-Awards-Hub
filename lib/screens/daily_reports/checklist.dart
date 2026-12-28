@@ -562,7 +562,11 @@ class _ChecklistEditorState extends State<ChecklistEditor> {
               onTap: _addFocus.requestFocus,
               child: SizedBox(
                 width: 26,
-                height: 36,
+                // As tall as one line of the field.
+                height:
+                    Theme.of(context).visualDensity == VisualDensity.compact
+                    ? 32
+                    : 36,
                 child: Icon(
                   Icons.add,
                   size: 19,

@@ -65,7 +65,8 @@ class ChatHeader extends StatelessWidget {
         final step = named ? 25.0 : 20.0;
         return Container(
           key: const ValueKey('chat-header'),
-          padding: const EdgeInsets.fromLTRB(16, 9, 16, 9),
+          // In line with the title over it, or with the messages' edge.
+          padding: EdgeInsets.fromLTRB(named ? 18 : 16, 9, 16, 9),
           decoration: BoxDecoration(
             color: c.surface,
             border: Border(bottom: BorderSide(color: c.border)),
