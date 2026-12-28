@@ -7,7 +7,7 @@ import 'package:flutter/foundation.dart'
 /// pubspec.yaml (a test checks), so Settings, the "What's new" window and
 /// the installers all say the same.
 abstract final class AppInfo {
-  static const version = '3.35.1';
+  static const version = '3.36.0';
 
   /// Show "What's new" after an update (the real app only; tests leave it
   /// off so it never covers the screen under test).
@@ -39,6 +39,12 @@ abstract final class AppInfo {
 
   /// Newest first.
   static const releases = <Release>[
+    Release('3.36.0', 'December 2026', [
+      'Tasks: a new task panel. Its details are on the left and its conversation on the right; on a phone each has its tab, with the number of new messages.',
+      'Conversations now work like a chat: photos, files and link previews in a message, answers that quote it, and edit, delete or forward from its menu.',
+      'Voice messages: press the microphone, talk, and send.',
+      'See who has read a message (gold ticks; its menu says who) and who is typing.',
+    ]),
     Release('3.35.1', 'December 2026', [
       'Tables: in the list of all tables, a tap on a computer with a touch screen no longer hides a table by accident.',
       'Tables: hiding, showing or moving tables quickly one after the other always ends as you left it.',
