@@ -272,7 +272,7 @@ void main() {
       {'action': 'task_link', 'report': 21, 'file': 'fileChecklist'},
     ]);
     expect(drive.actions(), isNot(contains('task_upload')));
-    expect(find.text('Files · 2'), findsOneWidget);
+    expect(find.text('Files   2'), findsOneWidget);
     expect(find.textContaining('Linked from Drive'), findsNWidgets(2));
     // A Google Doc shows no size, and every linked file opens in Drive.
     expect(find.textContaining('0 B'), findsNothing);

@@ -158,7 +158,10 @@ Future<void> openTalkTab(WidgetTester tester) async {
 /// Opens what can be done with message [id].
 Future<void> openMessageMenu(WidgetTester tester, int id) async {
   final f = find.byKey(ValueKey('message-$id'));
-  await tester.ensureVisible(f);
+  await tester.ensureVisible(
+    // One just past the edge of the list too.
+    find.byKey(ValueKey('message-$id'), skipOffstage: false),
+  );
   await tester.pumpAndSettle();
   await tester.longPress(
     find
