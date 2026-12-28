@@ -1416,7 +1416,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
   int _lines(String text, TextStyle? style, TextScaler scaler, double width) {
     final p = TextPainter(
       text: TextSpan(text: text, style: style),
-      textDirection: TextDirection.ltr,
+      textDirection: Directionality.of(context),
       textScaler: scaler,
     )..layout(maxWidth: width);
     final n = p.computeLineMetrics().length;
