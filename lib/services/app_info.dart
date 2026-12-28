@@ -7,7 +7,7 @@ import 'package:flutter/foundation.dart'
 /// pubspec.yaml (a test checks), so Settings, the "What's new" window and
 /// the installers all say the same.
 abstract final class AppInfo {
-  static const version = '3.37.0';
+  static const version = '3.37.1';
 
   /// Show "What's new" after an update (the real app only; tests leave it
   /// off so it never covers the screen under test).
@@ -39,6 +39,9 @@ abstract final class AppInfo {
 
   /// Newest first.
   static const releases = <Release>[
+    Release('3.37.1', 'December 2026', [
+      'Conversations have a wallpaper of our own: caps, passports, planes and our logo behind the messages, in light and dark.',
+    ]),
     Release('3.37.0', 'December 2026', [
       'Tasks now open in a window in the middle of the screen instead of a panel at the side, with more room for the details and the conversation. On a phone they still fill the screen.',
       'Long details above a conversation have Show less, which leaves the messages more room. Your choice is remembered on the device.',
