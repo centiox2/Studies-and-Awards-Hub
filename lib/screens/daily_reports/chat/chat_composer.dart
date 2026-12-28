@@ -1,0 +1,990 @@
+import 'dart:async';
+import 'dart:typed_data';
+
+import 'package:desktop_drop/desktop_drop.dart';
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../design/app_theme.dart';
+import '../../../models/daily_report.dart';
+import '../../../services/camera_photo.dart';
+import '../../../services/daily_reports_service.dart' show describeReportError;
+import '../../../services/drafts.dart';
+import '../../../services/photo_text.dart'
+    show photoDropSupported, photoPasteSupported;
+import '../../../services/risky_files.dart';
+import '../../../services/small_photo.dart';
+import '../../../services/spell_check.dart';
+import '../../../services/voice.dart';
+import '../../../widgets/draft_line.dart';
+import '../../../widgets/mentions.dart';
+import '../../revenue/scan_payments.dart' show ClipboardPhotos;
+import 'chat_controller.dart';
+import 'chat_style.dart';
+
+/// Whether Enter sends (a keyboard) rather than starting a new line.
+bool get _keyboard => switch (defaultTargetPlatform) {
+  TargetPlatform.windows ||
+  TargetPlatform.macOS ||
+  TargetPlatform.linux => true,
+  _ => false,
+};
+
+/// The message box: words, photos and files to go with them, and voice
+/// messages. What's being answered or changed shows over it.
+class ChatComposer extends ConsumerStatefulWidget {
+  const ChatComposer({
+    super.key,
+    required this.controller,
+    required this.taskId,
+    required this.meta,
+    required this.nameOf,
+    this.onSent,
+  });
+
+  final TaskChatController controller;
+  final int taskId;
+  final ReportsMeta meta;
+
+  /// Who wrote a message ("You", "Grace").
+  final String Function(ReportComment m) nameOf;
+
+  /// A message is on its way: the conversation goes to its end.
+  final VoidCallback? onSent;
+
+  @override
+  ConsumerState<ChatComposer> createState() => ChatComposerState();
+}
+
+class ChatComposerState extends ConsumerState<ChatComposer> {
+  final _text = MentionController();
+  final _focus = FocusNode();
+  late final DraftStore _drafts = ref.read(draftsProvider);
+  late final DraftKeeper _draft = DraftKeeper(
+    store: _drafts,
+    key: 'comment-${widget.taskId}',
+    read: _asDraft,
+  );
+  bool _restored = false;
+
+  /// The message being answered.
+  int? _reply;
+
+  /// The message being changed, and what was in the box before.
+  ReportComment? _editing;
+  String _before = '';
+  bool _saving = false;
+
+  final _files = <ChatFile>[];
+
+  /// Files being read (and photos made smaller).
+  int _reading = 0;
+  String? _problem;
+
+  // Recording a voice message.
+  VoiceRecorder? _recorder;
+  StreamSubscription<double>? _listening;
+  bool _recording = false;
+  bool _starting = false;
+  final _clock = Stopwatch();
+  final _levels = <double>[];
+  Timer? _second;
+
+  TaskChatController get _chat => widget.controller;
+
+  Map<String, String> _asDraft() {
+    final words = _editing == null ? _text.text : _before;
+    return {
+      'body': words,
+      'to': words.trim().isEmpty || _reply == null ? '' : '$_reply',
+    };
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _text.addListener(_draft.changed);
+    unawaited(_restore());
+    if (cameraPhotoSupported) unawaited(_lostPhoto());
+  }
+
+  @override
+  void dispose() {
+    _second?.cancel();
+    unawaited(_listening?.cancel());
+    unawaited(_recorder?.dispose());
+    _draft.dispose();
+    _text.dispose();
+    _focus.dispose();
+    super.dispose();
+  }
+
+  Future<void> _restore() async {
+    var kept = await _draft.load();
+    // An answer left unsent in an older version.
+    final old = 'reply-${widget.taskId}';
+    if (kept == null || kept['body'].trim().isEmpty) {
+      kept = await _drafts.read(old);
+      if (kept != null) unawaited(_drafts.clear(old));
+    }
+    if (!mounted || kept == null || _text.text.isNotEmpty) return;
+    final draft = kept;
+    if (draft['body'].trim().isEmpty) return;
+    setState(() {
+      _reply = int.tryParse(draft['to']);
+      _text.text = draft['body'];
+      _restored = true;
+    });
+    _draft.filled();
+  }
+
+  void _discard() {
+    setState(() {
+      _text.clear();
+      _reply = null;
+      _restored = false;
+    });
+    unawaited(_draft.discard());
+  }
+
+  // ------------------------------------------------- From the messages ---
+
+  /// Answers [m].
+  void reply(ReportComment m) {
+    if (_editing != null) stopEditing();
+    setState(() => _reply = m.id);
+    _draft.changed();
+    _focus.requestFocus();
+  }
+
+  void _stopReply() {
+    setState(() => _reply = null);
+    _draft.changed();
+  }
+
+  /// Puts [m]'s words in the box to be changed.
+  void edit(ReportComment m) {
+    if (_recording) return;
+    setState(() {
+      if (_editing == null) _before = _text.text;
+      _editing = m;
+      _problem = null;
+      _text.value = TextEditingValue(
+        text: m.body,
+        selection: TextSelection.collapsed(offset: m.body.length),
+      );
+    });
+    _focus.requestFocus();
+  }
+
+  void stopEditing() {
+    if (_editing == null) return;
+    setState(() {
+      _editing = null;
+      _text.text = _before;
+      _before = '';
+    });
+  }
+
+  // ------------------------------------------------------------ Sending ---
+
+  bool get _empty => _text.text.trim().isEmpty && _files.isEmpty;
+
+  Future<void> _send() async {
+    if (_saving || _reading > 0) return;
+    final body = _text.text.trim();
+    if (_editing case final m?) return _saveEdit(m, body);
+    if (_empty) return;
+    final (to, files) = (_reply, [..._files]);
+    setState(() {
+      _text.clear();
+      _files.clear();
+      _reply = null;
+      _restored = false;
+      _problem = null;
+    });
+    unawaited(_draft.done());
+    final sending = _chat.send(body, reply: to, files: files);
+    widget.onSent?.call();
+    if (_keyboard) _focus.requestFocus();
+    if (await sending) return;
+    // Refused: what was written comes back.
+    if (mounted && _text.text.isEmpty && _editing == null) {
+      setState(() {
+        _text.text = body;
+        _reply = to;
+      });
+    } else if (!mounted) {
+      await _drafts.save('comment-${widget.taskId}', {
+        'body': body,
+        'to': to == null ? '' : '$to',
+      });
+    }
+  }
+
+  Future<void> _saveEdit(ReportComment m, String body) async {
+    if (body.isEmpty && m.files.isEmpty) return;
+    if (body == m.body) return stopEditing();
+    setState(() => _saving = true);
+    try {
+      await _chat.edit(m, body);
+      if (mounted) stopEditing();
+    } catch (e) {
+      if (mounted) setState(() => _problem = describeReportError(e));
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  // -------------------------------------------------------------- Files ---
+
+  static const _most = 10;
+
+  /// Puts files with the message being written.
+  Future<void> addFiles(List<(String, Uint8List)> picked) async {
+    if (picked.isEmpty || _editing != null) return;
+    final problems = <String>[];
+    setState(() {
+      _reading++;
+      _problem = null;
+    });
+    for (final (name, bytes) in picked) {
+      if (riskyFileName(name)) {
+        problems.add('$name is a program or script, so it can’t be sent.');
+        continue;
+      }
+      if (_files.length >= _most) {
+        problems.add('A message takes $_most files at most.');
+        break;
+      }
+      final (shownName, small) = await smallerPhoto(name, bytes);
+      if (!mounted) return;
+      if (small.isEmpty) {
+        problems.add('$name is empty.');
+      } else if (small.length > ReportFile.maxBytes) {
+        problems.add('$name is over 10 MB, too big to send.');
+      } else {
+        setState(() => _files.add(ChatFile(shownName, small)));
+      }
+    }
+    if (!mounted) return;
+    setState(() {
+      _reading--;
+      if (problems.isNotEmpty) _problem = problems.join('\n');
+    });
+    if (_keyboard) _focus.requestFocus();
+  }
+
+  Future<void> _pick() async {
+    final FilePickerResult? picked;
+    try {
+      picked = await FilePicker.platform.pickFiles(
+        allowMultiple: true,
+        withData: true,
+        dialogTitle: 'Send photos or files',
+      );
+    } catch (_) {
+      if (mounted) {
+        setState(() => _problem = 'The file chooser didn’t open. Try again.');
+      }
+      return;
+    }
+    if (picked == null || !mounted) return;
+    await addFiles([
+      for (final f in picked.files)
+        if (f.bytes case final bytes?) (f.name, bytes),
+    ]);
+  }
+
+  Future<void> _takePhoto() async {
+    try {
+      final photo = await ref.read(cameraPhotoProvider).take();
+      if (photo != null && mounted) await addFiles([(_photoName(), photo)]);
+    } catch (e) {
+      if (mounted) setState(() => _problem = describeCameraError(e));
+    }
+  }
+
+  /// One taken while Android had closed the app to make room.
+  Future<void> _lostPhoto() async {
+    try {
+      final photo = await ref.read(cameraPhotoProvider).lost();
+      if (photo != null && mounted) await addFiles([(_photoName(), photo)]);
+    } catch (_) {
+      // None.
+    }
+  }
+
+  static String _photoName() {
+    final n = DateTime.now();
+    String two(int v) => v.toString().padLeft(2, '0');
+    return 'Photo ${n.year}-${two(n.month)}-${two(n.day)} '
+        '${two(n.hour)}.${two(n.minute)}.${two(n.second)}.jpg';
+  }
+
+  /// Dropped on the conversation (Windows).
+  Future<void> dropped(DropDoneDetails details) async {
+    final files = <(String, Uint8List)>[];
+    final problems = <String>[];
+    for (final f in details.files) {
+      try {
+        if (f is DropItemDirectory) {
+          problems.add('Only files can be sent, not folders.');
+        } else if (await f.length() > ReportFile.maxDriveBytes) {
+          problems.add('${f.name} is over 10 MB, too big to send.');
+        } else {
+          files.add((f.name, await f.readAsBytes()));
+        }
+      } catch (_) {
+        problems.add('${f.name} couldn’t be read.');
+      }
+    }
+    if (!mounted) return;
+    await addFiles(files);
+    if (mounted && problems.isNotEmpty) {
+      setState(() => _problem = [?_problem, ...problems].join('\n'));
+    }
+  }
+
+  /// Ctrl+V: words as usual, else a copied picture or files.
+  Future<void> _paste() async {
+    final words = (await Clipboard.getData(Clipboard.kTextPlain))?.text;
+    if (!mounted) return;
+    if (words != null && words.isNotEmpty) {
+      final v = _text.value;
+      final at = v.selection.isValid
+          ? v.selection
+          : TextSelection.collapsed(offset: v.text.length);
+      final room = _maxLetters - (v.text.length - (at.end - at.start));
+      final put = words.length <= room
+          ? words
+          : words.characters.takeWhile(_within(room)).string;
+      _text.value = TextEditingValue(
+        text: v.text.replaceRange(at.start, at.end, put),
+        selection: TextSelection.collapsed(offset: at.start + put.length),
+      );
+      setState(() {});
+      return;
+    }
+    const board = ClipboardPhotos();
+    try {
+      final paths = await board.files();
+      if (paths.isNotEmpty) {
+        await dropped(
+          DropDoneDetails(
+            files: [for (final p in paths) DropItemFile(p)],
+            localPosition: Offset.zero,
+            globalPosition: Offset.zero,
+          ),
+        );
+        return;
+      }
+      final image = await board.image();
+      if (image != null && image.isNotEmpty && mounted) {
+        await addFiles([(_photoName().replaceFirst('.jpg', '.png'), image)]);
+      }
+    } catch (_) {
+      // Nothing there that can be sent.
+    }
+  }
+
+  static bool Function(String) _within(int room) {
+    var used = 0;
+    return (letter) => (used += letter.length) <= room;
+  }
+
+  static const _maxLetters = 1000;
+
+  // -------------------------------------------------------------- Voice ---
+
+  Future<void> _record() async {
+    if (_starting || _recording) return;
+    setState(() {
+      _starting = true;
+      _problem = null;
+    });
+    await _chat.hushVoice();
+    try {
+      final recorder = _recorder ??= ref.read(voiceRecorderProvider)();
+      await recorder.start();
+      // Closed while the phone asked about the microphone.
+      if (!mounted) return recorder.dispose();
+      _levels.clear();
+      _listening = recorder.levels.listen((level) {
+        if (mounted && _recording) setState(() => _levels.add(level));
+      });
+      _clock
+        ..reset()
+        ..start();
+      _second = Timer.periodic(const Duration(seconds: 1), (_) {
+        if (!mounted) return;
+        if (_clock.elapsed >= maxVoice) {
+          unawaited(_stopRecording(send: false));
+        } else {
+          setState(() {});
+        }
+      });
+      setState(() => _recording = true);
+    } catch (e) {
+      if (!mounted) return;
+      setState(
+        () => _problem = e == VoiceProblem.denied
+            ? 'The microphone isn’t allowed. Turn it on for S&A Hub in '
+                  '${defaultTargetPlatform == TargetPlatform.android ? 'Android’s Settings › Apps › S&A Hub › Permissions' : 'Windows Settings › Privacy & security › Microphone'}, '
+                  'then try again.'
+            : 'Nothing could be recorded. Check that a microphone is '
+                  'connected and not in use.',
+      );
+    } finally {
+      if (mounted) setState(() => _starting = false);
+    }
+  }
+
+  void _endRecording() {
+    _clock.stop();
+    _second?.cancel();
+    unawaited(_listening?.cancel());
+    _listening = null;
+  }
+
+  Future<void> _cancelRecording() async {
+    _endRecording();
+    setState(() => _recording = false);
+    await _recorder?.cancel();
+  }
+
+  /// Ends it and sends it; at its longest it waits to be sent.
+  Future<void> _stopRecording({required bool send}) async {
+    if (!_recording) return;
+    _endRecording();
+    setState(() => _recording = false);
+    VoiceNote? note;
+    try {
+      note = await _recorder?.stop();
+    } catch (_) {
+      // Said below.
+    }
+    if (!mounted) return;
+    if (note == null || note.ms < 700) {
+      setState(
+        () => _problem = note == null
+            ? 'Nothing was recorded. Try again.'
+            : 'That was too short to send.',
+      );
+      return;
+    }
+    if (!send) {
+      setState(() => _files.add(ChatFile.voice(note!)));
+      return;
+    }
+    final to = _reply;
+    setState(() => _reply = null);
+    final sending = _chat.send('', reply: to, files: [ChatFile.voice(note)]);
+    widget.onSent?.call();
+    await sending;
+  }
+
+  // ------------------------------------------------------------- Layout ---
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final c = ChatColors.of(context);
+    final clarity = Clarity.of(theme);
+    return Container(
+      key: const ValueKey('detail-composer'),
+      color: c.bar,
+      padding: const EdgeInsets.fromLTRB(6, 8, 10, 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (_restored && _editing == null)
+            Padding(
+              padding: const EdgeInsets.only(left: 10, bottom: 6),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: DraftRestoredLine(
+                  keyPrefix: 'comment-draft',
+                  onDiscard: _discard,
+                ),
+              ),
+            ),
+          if (_editing case final m?)
+            _over(
+              theme,
+              c,
+              key: const ValueKey('chat-editing'),
+              title: 'Changing your message',
+              words: m.body,
+              closeKey: const ValueKey('chat-edit-cancel'),
+              onClose: stopEditing,
+            )
+          else if (_reply case final id?)
+            _replyBar(theme, c, id),
+          if (_files.isNotEmpty || _reading > 0) _chosen(theme, clarity),
+          if (_problem != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(10, 0, 4, 6),
+              child: Text(
+                _problem!,
+                key: const ValueKey('chat-problem'),
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: clarity.negativeFg,
+                ),
+              ),
+            ),
+          if (_recording) _recordingBar(theme, c, clarity) else _box(theme, c),
+        ],
+      ),
+    );
+  }
+
+  Widget _replyBar(ThemeData theme, ChatColors c, int id) {
+    final m = _chat.messages.where((m) => m.id == id).firstOrNull;
+    return _over(
+      theme,
+      c,
+      key: const ValueKey('reply-box'),
+      title: m == null
+          ? 'Reply'
+          : 'Reply to ${m.userId == widget.meta.myId ? 'yourself' : widget.nameOf(m)}',
+      words: m == null
+          ? ''
+          : shortMessage(
+              body: m.body,
+              deleted: m.deleted,
+              files: [
+                for (final f in m.files)
+                  (name: f.name, photo: f.isPhoto, voiceMs: f.voiceMs),
+              ],
+            ),
+      closeKey: const ValueKey('reply-cancel'),
+      onClose: _stopReply,
+    );
+  }
+
+  /// What the message is about, over the box.
+  Widget _over(
+    ThemeData theme,
+    ChatColors c, {
+    required Key key,
+    required String title,
+    required String words,
+    required Key closeKey,
+    required VoidCallback onClose,
+  }) => Container(
+    key: key,
+    margin: const EdgeInsets.fromLTRB(6, 0, 0, 8),
+    padding: const EdgeInsets.fromLTRB(10, 5, 2, 6),
+    decoration: BoxDecoration(
+      color: c.theirs,
+      border: Border(left: BorderSide(color: c.gold, width: 3)),
+    ),
+    child: Row(
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.labelMedium?.copyWith(
+                  color: c.theirsText,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              if (words.isNotEmpty)
+                Text(
+                  words,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: c.theirsMuted,
+                    fontSize: 13,
+                  ),
+                ),
+            ],
+          ),
+        ),
+        IconButton(
+          key: closeKey,
+          tooltip: 'Cancel',
+          visualDensity: VisualDensity.compact,
+          onPressed: onClose,
+          icon: Icon(Icons.close, size: 18, color: c.theirsMuted),
+        ),
+      ],
+    ),
+  );
+
+  /// The files going with the message.
+  Widget _chosen(ThemeData theme, Clarity c) => Padding(
+    padding: const EdgeInsets.fromLTRB(6, 0, 0, 8),
+    child: Wrap(
+      spacing: 6,
+      runSpacing: 6,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        for (final (i, f) in _files.indexed)
+          InputChip(
+            key: ValueKey('chat-chosen-$i'),
+            avatar: Icon(
+              f.voice != null
+                  ? Icons.mic_rounded
+                  : f.isPhoto
+                  ? Icons.image_outlined
+                  : Icons.insert_drive_file_outlined,
+              size: 17,
+              color: c.textSecondary,
+            ),
+            label: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 180),
+              child: Text(
+                f.voice == null
+                    ? f.name
+                    : 'Voice message · ${clockText(Duration(milliseconds: f.voice!.ms))}',
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            backgroundColor: c.surface,
+            side: BorderSide(color: c.border),
+            shape: const StadiumBorder(),
+            visualDensity: VisualDensity.compact,
+            deleteButtonTooltipMessage: 'Take it off',
+            onDeleted: () => setState(() => _files.removeAt(i)),
+          ),
+        if (_reading > 0)
+          const Padding(
+            padding: EdgeInsets.all(8),
+            child: SizedBox.square(
+              dimension: 16,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            ),
+          ),
+      ],
+    ),
+  );
+
+  Widget _box(ThemeData theme, ChatColors c) {
+    final clarity = Clarity.of(theme);
+    final editing = _editing != null;
+    final talk = _empty && !editing && _reading == 0 && voiceSupported;
+    OutlineInputBorder edge(Color color) => OutlineInputBorder(
+      borderRadius: BorderRadius.circular(22),
+      borderSide: BorderSide(color: color),
+    );
+    final field = TextField(
+      key: const ValueKey('comment-field'),
+      controller: _text,
+      focusNode: _focus,
+      minLines: 1,
+      maxLines: 5,
+      maxLength: _maxLetters,
+      keyboardType: TextInputType.multiline,
+      textCapitalization: TextCapitalization.sentences,
+      spellCheckConfiguration: AppSpellCheck.configuration,
+      contextMenuBuilder: spellCheckMenu,
+      onChanged: (words) {
+        if (!editing) _chat.typing(words.trim().isNotEmpty);
+        setState(() {});
+      },
+      style: theme.textTheme.bodyMedium?.copyWith(
+        fontSize: 14.5,
+        color: clarity.text,
+      ),
+      decoration: InputDecoration(
+        counterText: '',
+        isDense: true,
+        filled: true,
+        fillColor: clarity.surface,
+        hintText: widget.meta.mentionable.isEmpty
+            ? 'Message'
+            : 'Message. Type @ to tell someone',
+        hintMaxLines: 1,
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 16,
+          vertical: 12,
+        ),
+        border: edge(clarity.border),
+        enabledBorder: edge(clarity.border),
+        focusedBorder: edge(clarity.textMuted),
+      ),
+    );
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        if (!editing) _plus(clarity),
+        _EmojiButton(
+          color: clarity.textSecondary,
+          onPick: (emoji) {
+            final v = _text.value;
+            if (v.text.length + emoji.length > _maxLetters) return;
+            final at = v.selection.isValid
+                ? v.selection
+                : TextSelection.collapsed(offset: v.text.length);
+            setState(
+              () => _text.value = TextEditingValue(
+                text: v.text.replaceRange(at.start, at.end, emoji),
+                selection: TextSelection.collapsed(
+                  offset: at.start + emoji.length,
+                ),
+              ),
+            );
+          },
+        ),
+        const SizedBox(width: 2),
+        Expanded(
+          child: CallbackShortcuts(
+            bindings: {
+              if (_keyboard) ...{
+                const SingleActivator(LogicalKeyboardKey.enter): _send,
+                const SingleActivator(LogicalKeyboardKey.numpadEnter): _send,
+              },
+              if (photoPasteSupported && _keyboard && !editing)
+                const SingleActivator(LogicalKeyboardKey.keyV, control: true):
+                    _paste,
+              if (editing)
+                const SingleActivator(LogicalKeyboardKey.escape): stopEditing
+              else if (_reply != null)
+                const SingleActivator(LogicalKeyboardKey.escape): _stopReply,
+            },
+            child: MentionAutocomplete(
+              controller: _text,
+              people: widget.meta.mentionable,
+              child: field,
+            ),
+          ),
+        ),
+        const SizedBox(width: 8),
+        _round(
+          c,
+          key: ValueKey(talk ? 'chat-record' : 'comment-send'),
+          tooltip: talk
+              ? 'Record a voice message'
+              : editing
+              ? 'Save the change'
+              : 'Send',
+          icon: talk
+              ? Icons.mic_rounded
+              : editing
+              ? Icons.check_rounded
+              : Icons.arrow_upward_rounded,
+          onPressed: talk
+              ? (_starting ? null : _record)
+              : _saving ||
+                    _reading > 0 ||
+                    (_empty && !(editing && _editing!.files.isNotEmpty))
+              ? null
+              : _send,
+        ),
+      ],
+    );
+  }
+
+  Widget _round(
+    ChatColors c, {
+    required Key key,
+    required String tooltip,
+    required IconData icon,
+    required VoidCallback? onPressed,
+  }) => IconButton.filled(
+    key: key,
+    tooltip: tooltip,
+    style: IconButton.styleFrom(
+      backgroundColor: c.gold,
+      foregroundColor: const Color(0xFF1B1B1D),
+      disabledBackgroundColor: c.gold.withValues(alpha: .4),
+      disabledForegroundColor: const Color(0x991B1B1D),
+      shape: const CircleBorder(),
+      fixedSize: const Size.square(44),
+      minimumSize: const Size.square(44),
+    ),
+    onPressed: onPressed,
+    icon: Icon(icon, size: 22),
+  );
+
+  Widget _plus(Clarity c) {
+    Widget button(VoidCallback onPressed) => IconButton(
+      key: const ValueKey('chat-attach'),
+      tooltip: 'Photos and files',
+      constraints: const BoxConstraints.tightFor(width: 40, height: 44),
+      padding: EdgeInsets.zero,
+      onPressed: onPressed,
+      icon: Icon(Icons.add_rounded, size: 25, color: c.textSecondary),
+    );
+    if (!cameraPhotoSupported) return button(_pick);
+    return MenuAnchor(
+      alignmentOffset: const Offset(0, 6),
+      menuChildren: [
+        MenuItemButton(
+          key: const ValueKey('chat-attach-camera'),
+          leadingIcon: const Icon(Icons.photo_camera_outlined, size: 19),
+          onPressed: _takePhoto,
+          child: const Text('Take a photo'),
+        ),
+        MenuItemButton(
+          key: const ValueKey('chat-attach-file'),
+          leadingIcon: const Icon(Icons.attach_file_rounded, size: 19),
+          onPressed: _pick,
+          child: const Text('Photos and files'),
+        ),
+      ],
+      builder: (_, menu, _) =>
+          button(() => menu.isOpen ? menu.close() : menu.open()),
+    );
+  }
+
+  Widget _recordingBar(ThemeData theme, ChatColors c, Clarity clarity) => Row(
+    key: const ValueKey('chat-recording'),
+    children: [
+      IconButton(
+        key: const ValueKey('chat-record-cancel'),
+        tooltip: 'Throw it away',
+        onPressed: _cancelRecording,
+        icon: Icon(
+          Icons.delete_outline_rounded,
+          size: 22,
+          color: clarity.negativeFg,
+        ),
+      ),
+      Expanded(
+        child: Container(
+          height: 44,
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          decoration: BoxDecoration(
+            color: clarity.surface,
+            borderRadius: BorderRadius.circular(22),
+            border: Border.all(color: clarity.border),
+          ),
+          child: Row(
+            children: [
+              Icon(Icons.circle, size: 11, color: clarity.negativeFg),
+              const SizedBox(width: 8),
+              Text(
+                clockText(_clock.elapsed),
+                semanticsLabel: 'Recording, ${clockText(_clock.elapsed)}',
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  fontWeight: FontWeight.w600,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: CustomPaint(
+                  size: const Size(double.infinity, 26),
+                  painter: _LivePainter(_levels, _levels.length, c.wave),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+      const SizedBox(width: 8),
+      _round(
+        c,
+        key: const ValueKey('chat-record-send'),
+        tooltip: 'Send the voice message',
+        icon: Icons.arrow_upward_rounded,
+        onPressed: () => _stopRecording(send: true),
+      ),
+    ],
+  );
+}
+
+/// The last few seconds of what's being recorded, newest on the right.
+class _LivePainter extends CustomPainter {
+  _LivePainter(this.levels, this.count, this.color);
+
+  final List<double> levels;
+  final int count;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const step = 5.0;
+    final paint = Paint()
+      ..color = color
+      ..strokeWidth = 2.6
+      ..strokeCap = StrokeCap.round;
+    for (var i = 0; i < size.width ~/ step && i < count; i++) {
+      final h = 3 + (size.height - 3) * levels[count - 1 - i];
+      final x = size.width - i * step - step / 2;
+      canvas.drawLine(
+        Offset(x, (size.height - h) / 2),
+        Offset(x, (size.height + h) / 2),
+        paint,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_LivePainter old) =>
+      old.count != count || old.color != color;
+}
+
+/// The smiley: a small sheet of emoji put where the cursor is.
+class _EmojiButton extends StatelessWidget {
+  const _EmojiButton({required this.color, required this.onPick});
+
+  final Color color;
+  final ValueChanged<String> onPick;
+
+  static const _all = [
+    '😀', '😄', '😂', '🙂', '😉', '😊', '😍', '😘', //
+    '😎', '🤔', '😅', '😇', '🙃', '😴', '😢', '😭',
+    '😮', '😬', '😡', '🥳', '🤝', '👍', '👎', '👌',
+    '👏', '🙌', '🙏', '💪', '👋', '✌️', '👀', '🫶',
+    '❤️', '🔥', '⭐', '🎉', '✅', '❌', '⚠️', '❓',
+    '📌', '📎', '📅', '⏰', '📞', '✈️', '🎓', '💰',
+  ];
+
+  @override
+  Widget build(BuildContext context) => MenuAnchor(
+    alignmentOffset: const Offset(0, 6),
+    menuChildren: [
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 6),
+        child: SizedBox(
+          width: 8 * 38,
+          child: Wrap(
+            children: [
+              for (final e in _all)
+                InkWell(
+                  key: ValueKey('emoji-$e'),
+                  borderRadius: BorderRadius.circular(Dt.rSm),
+                  onTap: () => onPick(e),
+                  child: SizedBox.square(
+                    dimension: 38,
+                    child: Center(
+                      child: Text(
+                        e,
+                        textScaler: TextScaler.noScaling,
+                        style: const TextStyle(fontSize: 21),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    ],
+    builder: (_, menu, _) => IconButton(
+      key: const ValueKey('chat-emoji'),
+      tooltip: 'Emoji',
+      constraints: const BoxConstraints.tightFor(width: 40, height: 44),
+      padding: EdgeInsets.zero,
+      onPressed: () => menu.isOpen ? menu.close() : menu.open(),
+      icon: Icon(Icons.sentiment_satisfied_alt_rounded, size: 23, color: color),
+    ),
+  );
+}
+
+/// Whether photos and files can be dropped on the conversation.
+bool get chatTakesDrops => photoDropSupported;

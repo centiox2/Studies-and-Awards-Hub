@@ -75,6 +75,8 @@ class QueuedEdit {
 
   /// Something to show meanwhile: the comment or the note.
   String? get text => switch (rpc) {
+    'task_chat_send' ||
+    // Written before 3.36.
     'report_comment_add' ||
     'report_comment_reply' => params['p_body'] as String?,
     'students_update' => params['p_note'] as String?,
@@ -566,35 +568,27 @@ class EditQueueNotifier extends Notifier<List<QueuedEdit>> {
     );
   }
 
-  /// Adds a comment to [t]; its whole timeline comes back (null: waiting).
-  Future<List<ReportComment>?> comment(ActivityReport t, String body) {
+  /// Sends a message in [t]'s conversation ([reply]: the one it answers);
+  /// the conversation comes back (null: waiting on this device). It has a
+  /// key of its own, so one that did arrive before the connection went
+  /// isn't there twice.
+  Future<TaskChat?> message(ActivityReport t, String body, {int? reply}) {
     _saved(t);
+    final key = _newId();
     return run(
       area: EditArea.reports,
-      rpc: 'report_comment_add',
-      params: {'p_report': t.id, 'p_body': body.trim()},
+      rpc: 'task_chat_send',
+      params: DailyReportsService.messageParams(
+        t.id!,
+        body,
+        reply: reply,
+        key: key,
+      ),
       target: '${t.id}',
-      label: 'Comment on “${_name(t)}”',
-      online: () => ref.read(dailyReportsProvider).addComment(t.id!, body),
-    );
-  }
-
-  /// Answers comment [commentId] on [t]; its whole timeline comes back
-  /// (null: waiting on this device).
-  Future<List<ReportComment>?> reply(
-    ActivityReport t,
-    int commentId,
-    String body,
-  ) {
-    _saved(t);
-    return run(
-      area: EditArea.reports,
-      rpc: 'report_comment_reply',
-      params: {'p_comment': commentId, 'p_body': body.trim()},
-      target: '${t.id}',
-      label: 'Reply on “${_name(t)}”',
-      online: () =>
-          ref.read(dailyReportsProvider).replyComment(t.id!, commentId, body),
+      label: 'Message on “${_name(t)}”',
+      online: () => ref
+          .read(dailyReportsProvider)
+          .sendMessage(t.id!, body, reply: reply, key: key),
     );
   }
 

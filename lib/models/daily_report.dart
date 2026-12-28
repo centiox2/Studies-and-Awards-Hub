@@ -947,6 +947,8 @@ class ReportFile {
     this.inDrive = false,
     this.driveId,
     this.linked = false,
+    this.voiceMs,
+    this.wave = const [],
   });
 
   final int id;
@@ -967,6 +969,27 @@ class ReportFile {
   /// A file that was already in the office Drive, linked to the task
   /// rather than uploaded: it's opened from where it is.
   final bool linked;
+
+  /// A voice message in the task's conversation: how long it is, and how
+  /// loud it is along the way (0 to 100).
+  final int? voiceMs;
+  final List<int> wave;
+
+  bool get isVoice => voiceMs != null;
+
+  /// A photo this app can show.
+  bool get isPhoto => !isVoice && isPhotoName(name);
+
+  static bool isPhotoName(String name) => RegExp(
+    r'\.(png|jpe?g|gif|webp|bmp)$',
+    caseSensitive: false,
+  ).hasMatch(name);
+
+  /// "PDF", "XLSX": the ending of its name; "FILE" without a short one.
+  String get ending {
+    final m = RegExp(r'\.([A-Za-z0-9]{1,5})$').firstMatch(openName);
+    return m == null ? 'FILE' : m.group(1)!.toUpperCase();
+  }
 
   /// A Google Doc, Sheet or Slides file: it opens as a PDF.
   bool get isGoogleFile => mime.startsWith('application/vnd.google-apps.');
@@ -992,6 +1015,11 @@ class ReportFile {
     inDrive: j['drive'] == true,
     driveId: j['drive_id'] as String?,
     linked: j['linked'] == true,
+    voiceMs: (j['voice_ms'] as num?)?.toInt(),
+    wave: [
+      for (final v in (j['wave'] as List?) ?? const [])
+        if (v is num) v.toInt(),
+    ],
   );
 
   /// The largest file that can be attached: 10 MB.
@@ -1043,6 +1071,12 @@ class ReportComment {
     this.userName = '',
     this.parentId,
     this.reactions = const [],
+    this.editedAt,
+    this.deleted = false,
+    this.deletedBy,
+    this.forwarded = false,
+    this.files = const [],
+    this.link,
   });
 
   final int id;
@@ -1052,14 +1086,47 @@ class ReportComment {
   final int? userId;
   final String userName;
 
-  /// The comment this one answers (null: not a reply). Replies are one
-  /// level deep.
+  /// The message this one answers (null: not an answer).
   final int? parentId;
 
   /// Its reactions, in the set's order.
   final List<CommentReaction> reactions;
 
-  bool get isReply => parentId != null;
+  /// When its words were last changed (null: never).
+  final DateTime? editedAt;
+
+  /// Its words and files are gone; that there was one still shows.
+  final bool deleted;
+  final int? deletedBy;
+
+  /// Sent on from another task.
+  final bool forwarded;
+
+  /// Photos, files and voice messages sent with it.
+  final List<ReportFile> files;
+
+  /// The page its first link opens, once that's been read.
+  final LinkPreview? link;
+
+  /// Something a person wrote (not a line saying what happened).
+  bool get isMessage => kind == CommentKind.comment;
+
+  ReportComment withReactions(List<CommentReaction> reactions) => ReportComment(
+    id: id,
+    body: body,
+    createdAt: createdAt,
+    kind: kind,
+    userId: userId,
+    userName: userName,
+    parentId: parentId,
+    reactions: reactions,
+    editedAt: editedAt,
+    deleted: deleted,
+    deletedBy: deletedBy,
+    forwarded: forwarded,
+    files: files,
+    link: link,
+  );
 
   /// [me] reacted with [emoji].
   bool reacted(String emoji, int? me) => reactions.any(
@@ -1078,7 +1145,110 @@ class ReportComment {
       for (final r in (json['reactions'] as List?) ?? const [])
         if (r is Map) CommentReaction.fromJson(r.cast<String, Object?>()),
     ],
+    editedAt: _date(json['edited_at'])?.toLocal(),
+    deleted: json['deleted'] == true,
+    deletedBy: (json['deleted_by'] as num?)?.toInt(),
+    forwarded: json['forwarded'] == true,
+    files: [
+      for (final f in (json['files'] as List?) ?? const [])
+        if (f is Map) ReportFile.fromJson(f.cast<String, Object?>()),
+    ],
+    link: json['link'] is Map
+        ? LinkPreview.fromJson((json['link'] as Map).cast<String, Object?>())
+        : null,
   );
+}
+
+/// The page a link opens: its own title, line about it and picture (kept
+/// by the server: this device never asks the site).
+class LinkPreview {
+  const LinkPreview({
+    required this.url,
+    required this.title,
+    this.about = '',
+    this.hasImage = false,
+  });
+
+  final String url;
+  final String title;
+  final String about;
+  final bool hasImage;
+
+  /// "example.com".
+  String get site {
+    final host = Uri.tryParse(url)?.host ?? '';
+    return host.startsWith('www.') ? host.substring(4) : host;
+  }
+
+  factory LinkPreview.fromJson(Map<String, Object?> json) => LinkPreview(
+    url: json['url'] as String? ?? '',
+    title: json['title'] as String? ?? '',
+    about: json['about'] as String? ?? '',
+    hasImage: json['image'] == true,
+  );
+}
+
+/// Someone on a task, and the last message they've seen.
+class ChatPerson {
+  const ChatPerson({required this.id, required this.name, this.upto = 0});
+
+  final int id;
+  final String name;
+  final int upto;
+
+  factory ChatPerson.fromJson(Map<String, Object?> json) => ChatPerson(
+    id: (json['id'] as num).toInt(),
+    name: json['name'] as String? ?? '',
+    upto: (json['upto'] as num?)?.toInt() ?? 0,
+  );
+}
+
+/// A task's conversation as last read: its messages, who is on the task
+/// and how far each has read, and who is typing.
+class TaskChat {
+  const TaskChat({
+    this.stamp,
+    this.messages = const [],
+    this.upto = 0,
+    this.people = const [],
+    this.typing = const [],
+  });
+
+  /// Tells one state of the messages from another.
+  final String? stamp;
+  final List<ReportComment> messages;
+
+  /// The last message the signed-in person has seen.
+  final int upto;
+  final List<ChatPerson> people;
+  final List<ChatPerson> typing;
+
+  /// Messages from others that [me] hasn't seen.
+  int unread(int me) => messages
+      .where((m) => m.id > upto && m.isMessage && !m.deleted && m.userId != me)
+      .length;
+
+  /// [json] as the server answers; the messages of [before] when they
+  /// haven't changed.
+  factory TaskChat.fromJson(Map<String, Object?> json, [TaskChat? before]) {
+    List<ChatPerson> people(Object? rows) => [
+      for (final p in (rows as List?) ?? const [])
+        ChatPerson.fromJson((p as Map).cast<String, Object?>()),
+    ];
+    return TaskChat(
+      stamp: json['stamp'] as String?,
+      messages: switch (json['messages']) {
+        final List rows => [
+          for (final r in rows)
+            ReportComment.fromJson((r as Map).cast<String, Object?>()),
+        ],
+        _ => before?.messages ?? const [],
+      },
+      upto: (json['upto'] as num?)?.toInt() ?? 0,
+      people: people(json['people']),
+      typing: people(json['typing']),
+    );
+  }
 }
 
 /// One emoji on a comment, and who pressed it.
@@ -1717,34 +1887,6 @@ class ReportSummary {
       attention: reports(json['attention']),
     );
   }
-}
-
-/// One entry in a task's audit trail.
-class ReportChange {
-  const ReportChange({
-    required this.action,
-    required this.changedAt,
-    required this.changedBy,
-  });
-
-  final String action;
-  final DateTime changedAt;
-  final String changedBy;
-
-  String get label => switch (action) {
-    'created' => 'Added',
-    'edited' => 'Changed',
-    'submitted' => 'Submitted',
-    'approved' => 'Approved',
-    'returned' => 'Returned',
-    _ => 'Deleted',
-  };
-
-  factory ReportChange.fromJson(Map<String, Object?> json) => ReportChange(
-    action: json['action'] as String,
-    changedAt: _date(json['changed_at'])!.toLocal(),
-    changedBy: json['changed_by'] as String? ?? '',
-  );
 }
 
 /// The filter for listing tasks.

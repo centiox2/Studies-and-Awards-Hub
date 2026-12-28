@@ -1,0 +1,605 @@
+import 'dart:async';
+import 'dart:math';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart'
+    show ImageProvider, MemoryImage, ResizeImage;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../models/daily_report.dart';
+import '../../../services/cloud/connection_error.dart';
+import '../../../services/daily_reports_service.dart';
+import '../../../services/edit_queue.dart';
+import '../../../services/voice.dart';
+import '../../../state/app_visibility.dart';
+import '../../../state/cloud_sync.dart';
+import '../comment_reactions.dart' show toggledReaction;
+
+/// A photo, file or voice message chosen here, not online yet.
+class ChatFile {
+  ChatFile(this.name, this.bytes, {this.voice});
+
+  factory ChatFile.voice(VoiceNote note) =>
+      ChatFile(VoiceNote.name, note.bytes, voice: note);
+
+  final String name;
+  final Uint8List bytes;
+  final VoiceNote? voice;
+
+  /// Its id once it's online (sent again, it isn't put there twice).
+  int? id;
+
+  bool get isPhoto => voice == null && ReportFile.isPhotoName(name);
+}
+
+/// A message on its way: shown at once, with a clock.
+class Outgoing {
+  Outgoing({required this.body, this.reply, this.files = const []});
+
+  final String key = _newKey();
+  final DateTime at = DateTime.now();
+  final String body;
+  final int? reply;
+  final List<ChatFile> files;
+
+  /// Why it hasn't gone (null: it's going).
+  String? problem;
+
+  static final _random = Random.secure();
+  static String _newKey() => [
+    for (var i = 0; i < 12; i++)
+      _random.nextInt(256).toRadixString(16).padLeft(2, '0'),
+  ].join();
+}
+
+/// What a voice message being played is up to.
+class VoiceState {
+  const VoiceState(
+    this.file,
+    this.at, {
+    this.playing = false,
+    this.loading = false,
+  });
+
+  /// The file's id.
+  final int file;
+  final Duration at;
+  final bool playing;
+  final bool loading;
+}
+
+/// A task's conversation while its panel is open: reads it every few
+/// seconds, says what this person has seen and that they're typing, and
+/// sends. Messages still on their way when the panel closes go all the
+/// same; [say] tells the person about one that couldn't.
+class TaskChatController extends ChangeNotifier {
+  TaskChatController({
+    required this.container,
+    required ActivityReport task,
+    required this.me,
+    required this.say,
+  }) : _task = task {
+    _chat = _id == null ? null : _service.cachedChat(_id!);
+    _begin();
+  }
+
+  final ProviderContainer container;
+  final int me;
+  final void Function(String text) say;
+
+  /// How often it's read while it's on screen, and while only its number
+  /// of new messages shows.
+  static const every = Duration(seconds: 5);
+  static const everyHidden = Duration(seconds: 15);
+
+  ActivityReport _task;
+  TaskChat? _chat;
+  Object? _failed;
+  Timer? _timer;
+  bool _closed = false;
+  bool _shown = false;
+  DateTime _read = DateTime(0);
+  int? _newFrom;
+  int _newCount = 0;
+
+  DailyReportsService get _service => container.read(dailyReportsProvider);
+
+  /// Null: only on this device so far, so nobody can talk about it.
+  int? get _id => _task.isSaved && !_task.pending ? _task.id : null;
+
+  /// Messages can be written.
+  bool get live => _id != null;
+
+  /// Null: not read yet.
+  TaskChat? get chat => _chat;
+  List<ReportComment> get messages => _chat?.messages ?? const [];
+
+  /// It has never been read and couldn't be.
+  bool get unreachable => _chat == null && _failed != null;
+
+  final outgoing = <Outgoing>[];
+
+  /// The first message that was new when it was opened, and how many were
+  /// (null: none).
+  int? get newFrom => _newFrom;
+  int get newCount => _newCount;
+
+  int get unread => _chat?.unread(me) ?? 0;
+
+  /// The panel's task changed (sent for the first time, say).
+  void take(ActivityReport task) {
+    final was = _id;
+    _task = task;
+    if (_id != was) _begin();
+  }
+
+  void _begin() {
+    _timer?.cancel();
+    if (_id == null) return;
+    unawaited(refresh());
+    _timer = Timer.periodic(every, (_) => _tick());
+  }
+
+  /// The conversation is on screen (its tab is chosen).
+  set shown(bool on) {
+    if (_shown == on) return;
+    _shown = on;
+    if (on) _seen();
+  }
+
+  void _tick() {
+    if (!container.read(appVisibleProvider)) return;
+    if (!_shown && DateTime.now().difference(_read) < everyHidden) return;
+    unawaited(refresh());
+  }
+
+  Future<void>? _refreshing;
+
+  /// Reads it now. (While one is on its way, that one.)
+  Future<void> refresh() =>
+      _refreshing ??= _refresh().whenComplete(() => _refreshing = null);
+
+  Future<void> _refresh() async {
+    final id = _id;
+    if (id == null) return;
+    _read = DateTime.now();
+    final typing = _typingNow;
+    try {
+      _set(
+        await _service.chat(
+          id,
+          // Kept up while they go on writing.
+          typing: typing ? true : null,
+        ),
+      );
+    } catch (e) {
+      // The one shown stays; asked again in a moment.
+      if (_chat == null && _failed == null) {
+        _failed = e;
+        _changed();
+      }
+    }
+  }
+
+  void _set(TaskChat next) {
+    final before = _chat;
+    _chat = next;
+    _failed = null;
+    if (!_opened && _shown) _open();
+    if (!identical(before?.messages, next.messages) ||
+        before?.upto != next.upto ||
+        !_same(before?.people, next.people) ||
+        !_same(before?.typing, next.typing)) {
+      _changed();
+    }
+    _seen();
+    _readLinks();
+  }
+
+  static bool _same(List<ChatPerson>? a, List<ChatPerson> b) =>
+      a != null &&
+      a.length == b.length &&
+      [for (final (i, p) in a.indexed) p.id == b[i].id && p.upto == b[i].upto]
+          .every((x) => x);
+
+  bool _opened = false;
+
+  /// Seen for the first time here: what was new gets its line.
+  void _open() {
+    final chat = _chat;
+    if (chat == null) return;
+    _opened = true;
+    _newCount = chat.unread(me);
+    if (_newCount == 0) return;
+    _newFrom = chat.messages
+        .firstWhere(
+          (m) =>
+              m.id > chat.upto && m.isMessage && !m.deleted && m.userId != me,
+        )
+        .id;
+  }
+
+  /// Tells the others how far this person has read.
+  void _seen() {
+    final (id, chat) = (_id, _chat);
+    if (!_shown || _closed || id == null || chat == null) return;
+    if (!container.read(appVisibleProvider)) return;
+    if (!_opened) {
+      _open();
+      if (_newFrom != null) _changed();
+    }
+    final last = chat.messages.isEmpty ? 0 : chat.messages.last.id;
+    if (last <= chat.upto || last <= _told) return;
+    _told = last;
+    _service.chat(id, seen: last).then(_set).catchError((_) => _told = 0);
+  }
+
+  int _told = 0;
+
+  // ------------------------------------------------------------- Typing ---
+
+  DateTime _typed = DateTime(0);
+  bool _saidTyping = false;
+
+  bool get _typingNow =>
+      DateTime.now().difference(_typed) < const Duration(seconds: 6);
+
+  /// A letter was typed in the message box (or it was emptied).
+  void typing(bool writing) {
+    if (writing) {
+      _typed = DateTime.now();
+      if (_saidTyping) return;
+      _saidTyping = true;
+      // Said again as long as it goes on, with each read.
+      _tellTyping(true);
+      Timer(const Duration(seconds: 6), _stillTyping);
+    } else {
+      _typed = DateTime(0);
+      if (_saidTyping) _tellTyping(false);
+      _saidTyping = false;
+    }
+  }
+
+  void _stillTyping() {
+    if (_closed || !_saidTyping) return;
+    if (_typingNow) {
+      Timer(const Duration(seconds: 2), _stillTyping);
+    } else {
+      typing(false);
+    }
+  }
+
+  void _tellTyping(bool on) {
+    final id = _id;
+    if (id == null) return;
+    _service.chat(id, typing: on).then(_set).catchError((_) {});
+  }
+
+  // ------------------------------------------------------------ Sending ---
+
+  Future<void> _line = Future.value();
+
+  /// Sends a message, after those before it. Words alone wait on this
+  /// device when there's no connection. False: the online database refused
+  /// the words (they go back in the box).
+  Future<bool> send(
+    String body, {
+    int? reply,
+    List<ChatFile> files = const [],
+  }) {
+    final out = Outgoing(body: body.trim(), reply: reply, files: files);
+    outgoing.add(out);
+    _saidTyping = false;
+    _typed = DateTime(0);
+    _changed();
+    return _send(out);
+  }
+
+  /// Tries one that didn't go again.
+  Future<bool> again(Outgoing out) {
+    out.problem = null;
+    _changed();
+    return _send(out);
+  }
+
+  void drop(Outgoing out) {
+    outgoing.remove(out);
+    _changed();
+  }
+
+  Future<bool> _send(Outgoing out) {
+    final run = _line.then((_) => _sendNow(out));
+    _line = run.then((_) {}, onError: (_) {});
+    return run;
+  }
+
+  Future<bool> _sendNow(Outgoing out) async {
+    final task = _task;
+    try {
+      if (out.files.isEmpty) {
+        final sent = await container
+            .read(editQueueProvider.notifier)
+            .message(task, out.body, reply: out.reply);
+        outgoing.remove(out);
+        // Null: it waits on this device, and shows as "Waiting to send".
+        if (sent == null) {
+          _changed();
+        } else {
+          _set(sent);
+          _changed();
+        }
+        return true;
+      }
+      for (final f in out.files) {
+        f.id ??= (await _service.addChatFile(
+          task.id!,
+          name: f.name,
+          bytes: f.bytes,
+          mime: f.voice == null ? _mime(f.name) : VoiceNote.mime,
+          voiceMs: f.voice?.ms,
+          wave: f.voice?.wave ?? const [],
+        )).id;
+      }
+      final sent = await _service.sendMessage(
+        task.id!,
+        out.body,
+        reply: out.reply,
+        files: [for (final f in out.files) f.id!],
+        key: out.key,
+      );
+      outgoing.remove(out);
+      _set(sent);
+      _changed();
+      return true;
+    } catch (e) {
+      final why = isConnectionError(e)
+          ? 'No connection'
+          : describeReportError(e);
+      if (out.files.isEmpty) {
+        outgoing.remove(out);
+        _changed();
+        say(why);
+        return false;
+      }
+      out.problem = why;
+      _changed();
+      if (_closed) {
+        say('A message on “${task.description}” didn’t go: $why');
+      }
+      return true;
+    }
+  }
+
+  static String _mime(String name) =>
+      switch (name.substring(name.lastIndexOf('.') + 1).toLowerCase()) {
+        'jpg' || 'jpeg' => 'image/jpeg',
+        'png' => 'image/png',
+        'gif' => 'image/gif',
+        'webp' => 'image/webp',
+        'pdf' => 'application/pdf',
+        _ => '',
+      };
+
+  // ------------------------------------------------------------ Changes ---
+
+  Future<void> edit(ReportComment m, String body) async =>
+      _set(await _service.editMessage(_id!, m.id, body));
+
+  Future<void> delete(ReportComment m) async =>
+      _set(await _service.deleteMessage(_id!, m.id));
+
+  Future<void> forward(ReportComment m, List<int> tasks) =>
+      _service.forwardMessage(m.id, tasks);
+
+  /// Reactions on their way (message and emoji): a second press waits.
+  final _reacting = <String>{};
+  final _own = <int, Set<String>>{};
+
+  /// [m] with the reactions this person has just pressed.
+  ReportComment shownAs(ReportComment m) {
+    var out = m;
+    for (final emoji in _own[m.id] ?? const <String>{}) {
+      out = toggledReaction(out, emoji, me);
+    }
+    return out;
+  }
+
+  /// Adds or takes back [emoji], shown at once.
+  Future<void> react(ReportComment m, String emoji) async {
+    final which = '${m.id}:$emoji';
+    if (_id == null || !_reacting.add(which)) return;
+    void press(bool on) {
+      final of = _own.putIfAbsent(m.id, () => {});
+      on ? of.add(emoji) : of.remove(emoji);
+      if (of.isEmpty) _own.remove(m.id);
+    }
+
+    press(true);
+    _changed();
+    try {
+      final next = await _service.reactMessage(_id!, m.id, emoji);
+      press(false);
+      _set(next);
+      _changed();
+    } catch (e) {
+      press(false);
+      _changed();
+      say(describeReportError(e));
+    } finally {
+      _reacting.remove(which);
+    }
+  }
+
+  // -------------------------------------------------------------- Links ---
+
+  static final _link = RegExp(r'https?://[^\s<>"]+');
+
+  /// Messages whose link has been asked for on this device.
+  static final _askedLinks = <int>{};
+
+  /// Has the server read the pages newer messages link to (it reads each
+  /// one once; the site is never asked from here).
+  void _readLinks() {
+    final since = DateTime.now().subtract(const Duration(days: 7));
+    final ask = [
+      for (final m in messages.reversed)
+        if (m.link == null &&
+            m.isMessage &&
+            !m.deleted &&
+            m.createdAt.isAfter(since) &&
+            _link.hasMatch(m.body) &&
+            _askedLinks.add(m.id))
+          m.id,
+    ].take(5);
+    for (final id in ask) {
+      unawaited(() async {
+        try {
+          final found = await container
+              .read(cloudSyncProvider.notifier)
+              .callEdgeAsUser('link-preview', {'comment': id});
+          if (found is Map && found['read'] == true && !_closed) {
+            await refresh();
+          }
+        } catch (_) {
+          // Shown as a plain link.
+        }
+      }());
+    }
+  }
+
+  // ------------------------------------------------------------- Photos ---
+
+  /// Photos shown, the last used last. They're kept as they came (small);
+  /// the least used go once there are more than [_photoRoom] bytes.
+  final _photos = <String, (ImageProvider, int)>{};
+  final _fetching = <String, Future<ImageProvider?>>{};
+  static const _photoRoom = 12 * 1024 * 1024;
+
+  /// The pixels a photo in the conversation is drawn at, at most.
+  static const photoWidth = 720;
+
+  ImageProvider? photoNow(String key) {
+    final had = _photos.remove(key);
+    if (had != null) _photos[key] = had;
+    return had?.$1;
+  }
+
+  Future<ImageProvider?> photo(ReportFile f) =>
+      _photo('f${f.id}', () => _service.fileBytes(f.id));
+
+  Future<ImageProvider?> linkPicture(ReportComment m) =>
+      _photo('l${m.link!.url}', () => _service.linkPicture(m.id));
+
+  Future<ImageProvider?> _photo(
+    String key,
+    Future<Uint8List?> Function() load,
+  ) async {
+    if (photoNow(key) case final had?) return had;
+    final run = _fetching[key] ??= () async {
+      final bytes = await load();
+      if (bytes == null || _closed) return null;
+      final image = ResizeImage(
+        MemoryImage(bytes),
+        width: photoWidth,
+        height: photoWidth,
+        policy: ResizeImagePolicy.fit,
+      );
+      _photos[key] = (image, bytes.length);
+      var all = _photos.values.fold(0, (sum, p) => sum + p.$2);
+      while (all > _photoRoom && _photos.length > 1) {
+        final (old, size) = _photos.remove(_photos.keys.first)!;
+        unawaited(old.evict());
+        all -= size;
+      }
+      return image;
+    }().whenComplete(() => _fetching.remove(key));
+    return run;
+  }
+
+  // -------------------------------------------------------------- Voice ---
+
+  /// The voice message being played (null: none).
+  final voice = ValueNotifier<VoiceState?>(null);
+  VoicePlayer? _player;
+
+  Future<void> playVoice(ReportFile f) async {
+    final now = voice.value;
+    if (now != null && now.file == f.id) {
+      if (now.loading) return;
+      if (now.playing) {
+        await _player?.pause();
+        voice.value = VoiceState(f.id, now.at);
+      } else {
+        await _player?.resume();
+        voice.value = VoiceState(f.id, now.at, playing: true);
+      }
+      return;
+    }
+    voice.value = VoiceState(f.id, Duration.zero, loading: true);
+    try {
+      final player = _player ??= _makePlayer();
+      if (now?.playing ?? false) await player.pause();
+      final bytes = await _service.fileBytes(f.id);
+      // Another one was pressed meanwhile, or it was closed.
+      if (_closed || voice.value?.file != f.id) return;
+      await player.play(bytes);
+      if (_closed || voice.value?.file != f.id) return;
+      voice.value = VoiceState(f.id, Duration.zero, playing: true);
+    } catch (e) {
+      if (_closed) return;
+      if (voice.value?.file == f.id) voice.value = null;
+      say(
+        isConnectionError(e)
+            ? 'Couldn’t reach the voice message. Check the connection.'
+            : 'This voice message couldn’t be played.',
+      );
+    }
+  }
+
+  VoicePlayer _makePlayer() {
+    final player = container.read(voicePlayerProvider)();
+    player.positions.listen((at) {
+      final now = voice.value;
+      if (_closed || now == null || !now.playing) return;
+      voice.value = VoiceState(now.file, at, playing: true);
+    });
+    player.ended.listen((_) {
+      if (!_closed) voice.value = null;
+    });
+    return player;
+  }
+
+  Future<void> seekVoice(ReportFile f, double part) async {
+    final now = voice.value;
+    if (now == null || now.file != f.id || now.loading) return;
+    final to = Duration(milliseconds: ((f.voiceMs ?? 0) * part).round());
+    voice.value = VoiceState(f.id, to, playing: now.playing);
+    await _player?.seek(to);
+  }
+
+  /// Recording: what's playing would be recorded too.
+  Future<void> hushVoice() async {
+    final now = voice.value;
+    if (now == null || !now.playing) return;
+    await _player?.pause();
+    voice.value = VoiceState(now.file, now.at);
+  }
+
+  void _changed() {
+    if (!_closed) notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    if (_saidTyping) _tellTyping(false);
+    _closed = true;
+    _timer?.cancel();
+    unawaited(_player?.dispose());
+    for (final (image, _) in _photos.values) {
+      unawaited(image.evict());
+    }
+    _photos.clear();
+    voice.dispose();
+    super.dispose();
+  }
+}

@@ -1,0 +1,972 @@
+import 'dart:async';
+
+import 'package:desktop_drop/desktop_drop.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
+
+import '../../../design/app_theme.dart';
+import '../../../models/daily_report.dart';
+import '../../../services/daily_reports_service.dart';
+import '../../../services/edit_queue.dart';
+import '../../../widgets/kept_pages.dart';
+import '../../../widgets/motion.dart';
+import '../file_actions.dart';
+import '../file_preview.dart';
+import '../report_style.dart';
+import 'chat_bubble.dart';
+import 'chat_composer.dart';
+import 'chat_controller.dart';
+import 'chat_style.dart';
+import 'forward_dialog.dart';
+
+/// "Mike", "Mike and Ian", "Mike, Ian and Ada".
+String namesText(List<String> names) => names.length < 2
+    ? names.join()
+    : '${names.sublist(0, names.length - 1).join(', ')} and ${names.last}';
+
+String _first(String name) {
+  final n = name.trim();
+  return n.isEmpty ? 'Someone' : n.split(RegExp(r'\s+')).first;
+}
+
+/// Who is in the conversation, and who is typing.
+class ChatHeader extends StatelessWidget {
+  const ChatHeader({super.key, required this.controller});
+
+  final TaskChatController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final c = Clarity.of(theme);
+    return ListenableBuilder(
+      listenable: controller,
+      builder: (context, _) {
+        final people = controller.chat?.people ?? const <ChatPerson>[];
+        final others = [
+          for (final p in people)
+            if (p.id != controller.me) p,
+        ];
+        final names = [
+          if (others.length < people.length) 'You',
+          for (final p in others) _first(p.name),
+        ];
+        final typing = [
+          for (final p in controller.chat?.typing ?? const <ChatPerson>[])
+            _first(p.name),
+        ];
+        final faces = others.take(3).toList();
+        const size = 34.0, step = 25.0;
+        return Container(
+          key: const ValueKey('chat-header'),
+          padding: const EdgeInsets.fromLTRB(16, 9, 16, 9),
+          decoration: BoxDecoration(
+            color: c.surface,
+            border: Border(bottom: BorderSide(color: c.border)),
+          ),
+          child: Row(
+            children: [
+              if (faces.isNotEmpty) ...[
+                SizedBox(
+                  width: size + step * (faces.length - 1),
+                  height: size,
+                  child: Stack(
+                    children: [
+                      for (final (i, p) in faces.indexed)
+                        Positioned(
+                          left: step * i,
+                          child: DecoratedBox(
+                            position: DecorationPosition.foreground,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              border: Border.all(color: c.surface, width: 1.5),
+                            ),
+                            child: ChatInitial(p.name, place: i, size: size),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 11),
+              ],
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Conversation',
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    Text.rich(
+                      TextSpan(
+                        children: [
+                          TextSpan(
+                            text: names.length == 1 && others.isEmpty
+                                ? 'Only you so far'
+                                : namesText(names),
+                          ),
+                          if (typing.isNotEmpty)
+                            TextSpan(
+                              text:
+                                  '${names.isEmpty ? '' : ' · '}'
+                                  '${namesText(typing)} '
+                                  '${typing.length == 1 ? 'is' : 'are'} '
+                                  'typing…',
+                              style: TextStyle(
+                                color: StateColors.approved(theme),
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                        ],
+                      ),
+                      key: const ValueKey('chat-people'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: c.textMuted,
+                        fontSize: 13,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// A task's conversation: its messages from the newest up, what happened
+/// to the task between them, and the message box.
+class TaskConversation extends ConsumerStatefulWidget {
+  const TaskConversation({
+    super.key,
+    required this.controller,
+    required this.task,
+    required this.meta,
+    required this.admin,
+  });
+
+  final TaskChatController controller;
+  final ActivityReport task;
+  final ReportsMeta meta;
+
+  /// May delete anyone's message.
+  final bool admin;
+
+  @override
+  ConsumerState<TaskConversation> createState() => _TaskConversationState();
+}
+
+/// One thing in the list, from the oldest to the newest.
+sealed class _Item {}
+
+class _Chip extends _Item {
+  _Chip(this.text, {this.key, this.strong = false, this.at});
+  final String text;
+  final Key? key;
+  final bool strong;
+  final DateTime? at;
+}
+
+class _Said extends _Item {
+  _Said(this.m, {required this.first});
+  final ReportComment m;
+  final bool first;
+}
+
+class _Leaving extends _Item {
+  _Leaving(this.out, {required this.first});
+  final Outgoing out;
+  final bool first;
+}
+
+class _Queued extends _Item {
+  _Queued(this.edit, {required this.first});
+  final QueuedEdit edit;
+  final bool first;
+}
+
+class _TaskConversationState extends ConsumerState<TaskConversation> {
+  final _scroll = ScrollController();
+  final _composer = GlobalKey<ChatComposerState>();
+  final _spots = <int, GlobalKey>{};
+  bool _away = false;
+  bool _dragging = false;
+
+  /// The message just gone to.
+  int? _lit;
+  Timer? _dim;
+
+  TaskChatController get _chat => widget.controller;
+  ReportsMeta get _meta => widget.meta;
+
+  static final _dayName = DateFormat('EEEE d MMMM');
+  static final _dayYear = DateFormat('EEEE d MMMM y');
+  static final _time = DateFormat('HH:mm');
+
+  @override
+  void initState() {
+    super.initState();
+    _scroll.addListener(() {
+      final away = _scroll.hasClients && _scroll.offset > 300;
+      if (away != _away) setState(() => _away = away);
+    });
+  }
+
+  @override
+  void dispose() {
+    _dim?.cancel();
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  void _toEnd() {
+    if (_scroll.hasClients) _scroll.jumpTo(0);
+  }
+
+  // ------------------------------------------------------------- People ---
+
+  String _who(int? id, String name) =>
+      id != null && id == _meta.myId ? 'You' : _first(name);
+
+  /// Everyone's place (their colour): those on the task, as the header
+  /// shows them, then anyone else who has written.
+  Map<int, int> _places() {
+    final out = <int, int>{};
+    void add(int? id) {
+      if (id != null && id != _meta.myId) {
+        out.putIfAbsent(id, () => out.length);
+      }
+    }
+
+    for (final p in _chat.chat?.people ?? const <ChatPerson>[]) {
+      add(p.id);
+    }
+    for (final m in _chat.messages) {
+      add(m.userId);
+    }
+    return out;
+  }
+
+  /// The others on the task who have seen [m].
+  List<ChatPerson> _seenBy(ReportComment m) => [
+    for (final p in _chat.chat?.people ?? const <ChatPerson>[])
+      if (p.id != _meta.myId && p.upto >= m.id) p,
+  ];
+
+  int get _others =>
+      _chat.chat?.people.where((p) => p.id != _meta.myId).length ?? 0;
+
+  String _seenText(ReportComment m) {
+    if (_others == 0) return '';
+    final seen = _seenBy(m);
+    return seen.isEmpty
+        ? 'Not seen yet'
+        : seen.length == _others && seen.length > 1
+        ? 'Seen by everyone'
+        : 'Seen by ${namesText([for (final p in seen) _first(p.name)])}';
+  }
+
+  // -------------------------------------------------------------- Items ---
+
+  String _day(DateTime d) {
+    final today = _meta.today;
+    if (d == today) return 'Today';
+    if (d == DateTime(today.year, today.month, today.day - 1)) {
+      return 'Yesterday';
+    }
+    return (d.year == today.year ? _dayName : _dayYear).format(d);
+  }
+
+  /// What happened to the task, in a line.
+  String _event(ReportComment m) {
+    final who = _who(m.userId, m.userName);
+    final what = m.body.trim();
+    return switch (m.kind) {
+      CommentKind.submitted => '$who sent it for review',
+      CommentKind.approved => '$who approved it',
+      CommentKind.returned => '$who returned it',
+      CommentKind.dueChanged =>
+        what == 'no due date'
+            ? '$who took the due date off'
+            : '$who moved the due date to $what',
+      CommentKind.snoozed => '$who snoozed it until $what',
+      CommentKind.helpersAdded => '$who added ${_names(what)}',
+      CommentKind.helpersRemoved =>
+        '${_names(what)} no longer ${what.contains(',') ? 'help' : 'helps'}',
+      CommentKind.comment => '',
+    };
+  }
+
+  static String _names(String list) => namesText([
+    for (final n in list.split(','))
+      if (n.trim().isNotEmpty) _first(n),
+  ]);
+
+  List<_Item> _items(List<QueuedEdit> queued) {
+    final t = widget.task;
+    final out = <_Item>[];
+    DateTime? day;
+    int? last;
+    void onDay(DateTime at) {
+      final d = DateTime(at.year, at.month, at.day);
+      if (d == day) return;
+      day = d;
+      last = null;
+      out.add(_Chip(_day(d), strong: true));
+    }
+
+    if (t.createdAt case final at?) {
+      onDay(at);
+      final owner = t.userId == _meta.myId ? 'you' : _first(t.userName);
+      out.add(
+        _Chip(
+          t.isAssigned
+              ? '${_who(t.assignedBy, t.assignedByName.isEmpty ? _meta.nameOf(t.assignedBy) : t.assignedByName)} assigned this to $owner'
+              : '${_who(t.userId, t.userName)} created this task',
+          key: const ValueKey('timeline-created'),
+          at: at,
+        ),
+      );
+    }
+    for (final m in _chat.messages) {
+      onDay(m.createdAt);
+      if (_chat.newFrom == m.id) {
+        out.add(
+          _Chip(
+            _chat.newCount == 1
+                ? '1 new message'
+                : '${_chat.newCount} new messages',
+            key: const ValueKey('chat-new'),
+            strong: true,
+          ),
+        );
+        last = null;
+      }
+      if (!m.isMessage) {
+        out.add(
+          _Chip(
+            _event(m),
+            key: ValueKey('timeline-${m.kind.name}-${m.id}'),
+            at: m.createdAt,
+          ),
+        );
+        last = null;
+        // A reviewer's note is something they said.
+        final said =
+            (m.kind == CommentKind.returned ||
+                m.kind == CommentKind.approved) &&
+            m.body.trim().isNotEmpty;
+        if (!said) continue;
+      }
+      final who = m.userId ?? 0;
+      out.add(_Said(m, first: last != who));
+      last = who;
+    }
+    final me = _meta.myId;
+    for (final q in queued) {
+      onDay(q.at);
+      out.add(_Queued(q, first: last != me));
+      last = me;
+    }
+    for (final o in _chat.outgoing) {
+      onDay(o.at);
+      out.add(_Leaving(o, first: last != me));
+      last = me;
+    }
+    return out;
+  }
+
+  // ------------------------------------------------------------ Actions ---
+
+  Future<void> _view(ReportFile f) async {
+    final service = ref.read(dailyReportsProvider);
+    if (previewKindOf(f.openName) == PreviewKind.none) {
+      return _do(() async {
+        await openReportFile(f, await service.fileBytes(f.id));
+      }, 'Couldn’t open ${f.name}.');
+    }
+    await showFilePreview(
+      context,
+      file: f,
+      load: () => service.fileBytes(f.id),
+      onOpen: (bytes) => openReportFile(f, bytes),
+      onSave: (bytes) => saveReportFile(f, bytes),
+    );
+  }
+
+  Future<void> _save(ReportFile f) => _do(() async {
+    final bytes = await ref.read(dailyReportsProvider).fileBytes(f.id);
+    await saveReportFile(f, bytes);
+  }, 'Couldn’t save ${f.name}.');
+
+  /// Does [what]; what went wrong is said at the bottom of the app.
+  Future<bool> _do(Future<void> Function() what, [String? problem]) async {
+    try {
+      await what();
+      return true;
+    } catch (e) {
+      final why = describeReportError(e);
+      _chat.say(problem == null ? why : '$problem $why');
+      return false;
+    }
+  }
+
+  Future<void> _delete(ReportComment m) async {
+    final mine = m.userId == _meta.myId;
+    final sure = await showAppDialog<bool>(
+      context: context,
+      builder: (context) => ReportTheme(
+        child: AlertDialog(
+          title: const Text('Delete this message?'),
+          content: Text(
+            '${mine ? 'It’s' : 'What ${_first(m.userName)} sent is'} deleted '
+            'for everyone, with its files. This can’t be undone.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              key: const ValueKey('chat-delete-go'),
+              onPressed: () => Navigator.of(context).pop(true),
+              child: const Text('Delete'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (sure == true && mounted) await _do(() => _chat.delete(m));
+  }
+
+  Future<void> _forward(ReportComment m) async {
+    final to = await pickForwardTasks(context, except: widget.task.id!);
+    if (to == null || to.isEmpty) return;
+    if (await _do(() => _chat.forward(m, [for (final t in to) t.id!]))) {
+      _chat.say(
+        to.length == 1
+            ? 'Forwarded to “${to.single.description}”'
+            : 'Forwarded to ${to.length} tasks',
+      );
+    }
+  }
+
+  /// What can be done with [m], at [at].
+  Future<void> _menu(ReportComment m, Offset at) async {
+    final mine = m.userId == _meta.myId;
+    final area =
+        Overlay.of(context, rootOverlay: true).context.findRenderObject()!
+            as RenderBox;
+    final theme = Theme.of(context);
+    final c = Clarity.of(theme);
+    PopupMenuItem<String> item(
+      String what,
+      IconData icon,
+      String label, {
+      Color? color,
+    }) => PopupMenuItem(
+      key: ValueKey('chat-$what-${m.id}'),
+      value: what,
+      height: Dt.menuRow,
+      child: Row(
+        children: [
+          Icon(icon, size: 18, color: color ?? c.textSecondary),
+          const SizedBox(width: 12),
+          Text(label, style: color == null ? null : TextStyle(color: color)),
+        ],
+      ),
+    );
+    final seen = mine ? _seenText(m) : '';
+    final picked = await showMenu<String>(
+      context: context,
+      useRootNavigator: true,
+      position: RelativeRect.fromRect(at & Size.zero, Offset.zero & area.size),
+      items: [
+        _ReactRow(_chat.shownAs(m), _meta.myId),
+        item('reply', Icons.reply_rounded, 'Reply'),
+        if (m.body.trim().isNotEmpty) item('copy', Icons.copy_rounded, 'Copy'),
+        item('forward', Icons.shortcut_rounded, 'Forward'),
+        if (m.files.isNotEmpty)
+          item(
+            'save',
+            Icons.download_rounded,
+            m.files.length == 1 ? 'Save a copy' : 'Save copies',
+          ),
+        if (mine && !m.forwarded) item('edit', Icons.edit_outlined, 'Edit'),
+        if (mine || widget.admin)
+          item(
+            'delete',
+            Icons.delete_outline_rounded,
+            'Delete',
+            color: c.negativeFg,
+          ),
+        if (seen.isNotEmpty) ...[
+          const PopupMenuDivider(height: 9),
+          PopupMenuItem(
+            enabled: false,
+            height: 30,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 240),
+              child: Text(
+                seen,
+                key: const ValueKey('chat-seen-by'),
+                style: theme.textTheme.bodySmall?.copyWith(color: c.textMuted),
+              ),
+            ),
+          ),
+        ],
+      ],
+    );
+    if (picked == null || !mounted) return;
+    switch (picked) {
+      case 'reply':
+        _composer.currentState?.reply(m);
+      case 'copy':
+        await Clipboard.setData(ClipboardData(text: m.body));
+        _chat.say('Copied');
+      case 'forward':
+        await _forward(m);
+      case 'save':
+        for (final f in m.files) {
+          await _save(f);
+        }
+      case 'edit':
+        _composer.currentState?.edit(m);
+      case 'delete':
+        await _delete(m);
+      default:
+        await _chat.react(m, picked);
+    }
+  }
+
+  /// Goes to message [id], further up. Only what's near the screen is laid
+  /// out, so it goes up a screen at a time until it's there.
+  Future<void> _goTo(int id) async {
+    if (!_chat.messages.any((m) => m.id == id)) return;
+    for (var i = 0; i < 400 && mounted; i++) {
+      final spot = _spots[id]?.currentContext;
+      if (spot != null && spot.mounted) {
+        await Scrollable.ensureVisible(
+          spot,
+          alignment: .5,
+          duration: const Duration(milliseconds: 200),
+        );
+        break;
+      }
+      final p = _scroll.position;
+      if (p.pixels >= p.maxScrollExtent) return;
+      _scroll.jumpTo(
+        (p.pixels + p.viewportDimension).clamp(0, p.maxScrollExtent),
+      );
+      await WidgetsBinding.instance.endOfFrame;
+    }
+    if (!mounted) return;
+    setState(() => _lit = id);
+    _dim?.cancel();
+    _dim = Timer(const Duration(milliseconds: 1200), () {
+      if (mounted) setState(() => _lit = null);
+    });
+  }
+
+  // ------------------------------------------------------------- Layout ---
+
+  @override
+  Widget build(BuildContext context) {
+    final c = ChatColors.of(context);
+    final waiting = [
+      for (final q in ref.watch(editQueueProvider))
+        if (q.area == EditArea.reports &&
+            q.target == '${widget.task.id}' &&
+            q.text != null)
+          q,
+    ];
+    final list = ListenableBuilder(
+      listenable: _chat,
+      builder: (context, _) => _list(context, c, waiting),
+    );
+    final body = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Expanded(
+          child: ColoredBox(
+            color: c.paper,
+            child: Stack(
+              children: [
+                Positioned.fill(child: list),
+                if (_away)
+                  Positioned(
+                    right: 14,
+                    bottom: 12,
+                    child: FloatingActionButton.small(
+                      key: const ValueKey('chat-to-end'),
+                      heroTag: null,
+                      elevation: 2,
+                      tooltip: 'To the newest message',
+                      backgroundColor: c.chip,
+                      foregroundColor: c.chipText,
+                      onPressed: _toEnd,
+                      child: const Icon(Icons.keyboard_arrow_down_rounded),
+                    ),
+                  ),
+                if (_dragging)
+                  Positioned.fill(
+                    child: ColoredBox(
+                      color: c.paper.withValues(alpha: .9),
+                      child: const Center(
+                        child: Text('Drop to send in the conversation'),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+        if (_chat.live)
+          ChatComposer(
+            key: _composer,
+            controller: _chat,
+            taskId: widget.task.id!,
+            meta: _meta,
+            nameOf: (m) => _who(m.userId, m.userName),
+            onSent: _toEnd,
+          ),
+      ],
+    );
+    if (!chatTakesDrops || !_chat.live) return body;
+    return DropTarget(
+      enable: PageActivity.takesDrops(context),
+      onDragEntered: (_) => setState(() => _dragging = true),
+      onDragExited: (_) => setState(() => _dragging = false),
+      onDragDone: (d) {
+        setState(() => _dragging = false);
+        unawaited(_composer.currentState?.dropped(d));
+      },
+      child: body,
+    );
+  }
+
+  Widget _list(BuildContext context, ChatColors c, List<QueuedEdit> waiting) {
+    final theme = Theme.of(context);
+    final muted = theme.textTheme.bodySmall?.copyWith(
+      color: c.theirsMuted,
+      fontSize: 13,
+    );
+    if (_chat.live && _chat.chat == null) {
+      return Center(
+        child: _chat.unreachable
+            ? Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    'The conversation shows when you’re online.',
+                    key: const ValueKey('chat-offline'),
+                    textAlign: TextAlign.center,
+                    style: muted,
+                  ),
+                  TextButton(
+                    onPressed: _chat.refresh,
+                    child: const Text('Try again'),
+                  ),
+                ],
+              )
+            : const CircularProgressIndicator(),
+      );
+    }
+    final items = _items(waiting);
+    final places = _places();
+    final byId = {for (final m in _chat.messages) m.id: m};
+    _spots.removeWhere((id, _) => !byId.containsKey(id));
+    final list = ListView.builder(
+      key: const ValueKey('chat-list'),
+      controller: _scroll,
+      // From the newest up: it opens at the end, and stays there.
+      reverse: true,
+      padding: const EdgeInsets.fromLTRB(12, 14, 8, 14),
+      itemCount: items.length,
+      itemBuilder: (context, i) => switch (items[items.length - 1 - i]) {
+        final _Chip chip => _chip(theme, c, chip),
+        final _Said said => _said(said, places, byId),
+        final _Queued q => _queued(theme, c, q, byId),
+        final _Leaving o => _leaving(theme, c, o, byId),
+      },
+    );
+    // With a mouse, words can be marked and copied (Ctrl+C); on a phone a
+    // long press opens the message's menu, which has Copy.
+    return switch (theme.platform) {
+      TargetPlatform.android || TargetPlatform.iOS => list,
+      _ => SelectionArea(
+        contextMenuBuilder: (_, _) => const SizedBox.shrink(),
+        child: list,
+      ),
+    };
+  }
+
+  Widget _chip(ThemeData theme, ChatColors c, _Chip chip) {
+    final text = Text(
+      chip.text,
+      key: chip.key,
+      textAlign: TextAlign.center,
+      style: theme.textTheme.bodySmall?.copyWith(
+        color: c.chipText,
+        fontSize: 12.5,
+        fontWeight: chip.strong ? FontWeight.w600 : FontWeight.w400,
+      ),
+    );
+    return Center(
+      child: Container(
+        margin: const EdgeInsets.symmetric(vertical: 5),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+        decoration: BoxDecoration(
+          color: c.chip,
+          borderRadius: BorderRadius.circular(Dt.rMd),
+          boxShadow: theme.brightness == Brightness.light
+              ? const [BoxShadow(color: Color(0x14000000), blurRadius: 1.5)]
+              : null,
+        ),
+        child: chip.at == null
+            ? text
+            : Tooltip(message: _time.format(chip.at!), child: text),
+      ),
+    );
+  }
+
+  ChatQuote? _quoteOf(int? id, Map<int, ReportComment> byId) {
+    if (id == null) return null;
+    final m = byId[id];
+    return ChatQuote(
+      who: m == null ? 'Message' : _who(m.userId, m.userName),
+      words: m == null
+          ? 'No longer there'
+          : shortMessage(
+              body: m.body,
+              deleted: m.deleted,
+              files: [
+                for (final f in m.files)
+                  (name: f.name, photo: f.isPhoto, voiceMs: f.voiceMs),
+              ],
+            ),
+      onTap: m == null ? null : () => _goTo(id),
+    );
+  }
+
+  Widget _said(_Said said, Map<int, int> places, Map<int, ReportComment> byId) {
+    final m = _chat.shownAs(said.m);
+    final mine = m.userId == _meta.myId;
+    final seen = mine && _others > 0 && _seenBy(m).length == _others;
+    final can = m.isMessage && !m.deleted && _chat.live;
+    return KeyedSubtree(
+      key: _spots.putIfAbsent(m.id, GlobalKey.new),
+      child: ChatBubble(
+        key: ValueKey(
+          m.isMessage
+              ? 'message-${m.id}'
+              : 'timeline-note-${m.kind.name}-${m.id}',
+        ),
+        mine: mine,
+        first: said.first,
+        name: _first(m.userName),
+        place: places[m.userId] ?? 0,
+        body: m.body.trim(),
+        at: m.editedAt ?? m.createdAt,
+        controller: _chat,
+        message: m,
+        meta: _meta,
+        files: m.files,
+        quote: m.deleted ? null : _quoteOf(m.parentId, byId),
+        tick: !mine || m.deleted
+            ? ChatTick.none
+            : seen
+            ? ChatTick.seen
+            : ChatTick.sent,
+        seenBy: mine && !m.deleted ? _seenText(m) : '',
+        lit: _lit == m.id,
+        deleted: !m.deleted
+            ? null
+            : m.deletedBy == _meta.myId
+            ? 'You deleted this message'
+            : m.deletedBy != null && m.deletedBy != m.userId
+            ? 'An admin deleted this message'
+            : 'This message was deleted',
+        onMenu: can ? (at) => _menu(m, at) : null,
+        onFile: _view,
+        onSave: _save,
+        onReact: can ? (emoji) => _chat.react(m, emoji) : null,
+      ),
+    );
+  }
+
+  /// Under a message that hasn't gone: why, and what can be done.
+  Widget _notGone(
+    ThemeData theme, {
+    required String text,
+    required bool refused,
+    required List<(String, String, VoidCallback)> links,
+  }) {
+    final c = Clarity.of(theme);
+    final small = theme.textTheme.bodySmall?.copyWith(
+      color: refused ? c.negativeFg : c.textMuted,
+      fontSize: 12,
+    );
+    return Padding(
+      padding: const EdgeInsets.only(top: 3),
+      child: Wrap(
+        alignment: WrapAlignment.end,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 4,
+        children: [
+          Text(text, style: small),
+          for (final (key, label, run) in links)
+            InkWell(
+              key: ValueKey(key),
+              borderRadius: BorderRadius.circular(4),
+              onTap: run,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                child: Text(
+                  label,
+                  style: small?.copyWith(
+                    color: c.text,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  /// Written offline: kept on this device until there's a connection.
+  Widget _queued(
+    ThemeData theme,
+    ChatColors c,
+    _Queued item,
+    Map<int, ReportComment> byId,
+  ) {
+    final q = item.edit;
+    final queue = ref.read(editQueueProvider.notifier);
+    final refused = q.error != null;
+    return ChatBubble(
+      key: ValueKey('timeline-waiting-${q.id}'),
+      mine: true,
+      first: item.first,
+      name: _meta.myName,
+      place: 0,
+      body: q.text ?? '',
+      at: q.at,
+      controller: _chat,
+      quote: _quoteOf(
+        ((q.params['p_reply'] ?? q.params['p_comment']) as num?)?.toInt(),
+        byId,
+      ),
+      tick: refused ? ChatTick.failed : ChatTick.waiting,
+      below: _notGone(
+        theme,
+        text: refused ? 'Not sent: ${q.error}' : 'Waiting to send',
+        refused: refused,
+        links: [
+          if (refused)
+            ('waiting-retry-${q.id}', 'Try again', () => queue.retry(q.id)),
+          ('waiting-discard-${q.id}', 'Discard', () => queue.discard(q.id)),
+        ],
+      ),
+    );
+  }
+
+  Widget _leaving(
+    ThemeData theme,
+    ChatColors c,
+    _Leaving item,
+    Map<int, ReportComment> byId,
+  ) {
+    final o = item.out;
+    return ChatBubble(
+      key: ValueKey('outgoing-${o.key}'),
+      mine: true,
+      first: item.first,
+      name: _meta.myName,
+      place: 0,
+      body: o.body,
+      at: o.at,
+      controller: _chat,
+      outgoing: o.files,
+      quote: _quoteOf(o.reply, byId),
+      tick: o.problem == null ? ChatTick.waiting : ChatTick.failed,
+      below: o.problem == null
+          ? null
+          : _notGone(
+              theme,
+              text: 'Not sent: ${o.problem}',
+              refused: true,
+              links: [
+                ('outgoing-again', 'Try again', () => _chat.again(o)),
+                ('outgoing-drop', 'Discard', () => _chat.drop(o)),
+              ],
+            ),
+    );
+  }
+}
+
+/// The six reactions, over the rest of a message's menu.
+class _ReactRow extends PopupMenuEntry<String> {
+  const _ReactRow(this.message, this.me);
+
+  final ReportComment message;
+  final int me;
+
+  @override
+  double get height => 46;
+
+  @override
+  bool represents(String? value) => false;
+
+  @override
+  State<_ReactRow> createState() => _ReactRowState();
+}
+
+class _ReactRowState extends State<_ReactRow> {
+  @override
+  Widget build(BuildContext context) {
+    final c = Clarity.of(Theme.of(context));
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(8, 2, 8, 4),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (final e in CommentReaction.set)
+            Material(
+              color: widget.message.reacted(e, widget.me)
+                  ? c.selectedBg
+                  : Colors.transparent,
+              borderRadius: BorderRadius.circular(Dt.rSm),
+              child: InkWell(
+                key: ValueKey('react-${widget.message.id}-$e'),
+                borderRadius: BorderRadius.circular(Dt.rSm),
+                onTap: () => Navigator.of(context).pop(e),
+                child: SizedBox.square(
+                  dimension: 38,
+                  child: Center(
+                    child: Text(
+                      e,
+                      textScaler: TextScaler.noScaling,
+                      style: const TextStyle(fontSize: 21),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}

@@ -187,8 +187,7 @@ abstract final class AppDiagnosticLog {
   static const routine = {
     'report_badge',
     'report_list',
-    'report_comments',
-    'report_history',
+    'task_chat',
     'report_files',
     'todo_sync',
     'users_status',

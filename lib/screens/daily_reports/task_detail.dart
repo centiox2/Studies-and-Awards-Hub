@@ -12,10 +12,13 @@ import '../../services/app_links.dart';
 import '../../services/daily_reports_service.dart';
 import '../../services/drafts.dart';
 import '../../services/edit_queue.dart';
-import '../../state/app_visibility.dart';
+import '../../repositories/revenue_repository.dart' show formatMoney;
+import '../../state/providers.dart' show revenueRepositoryProvider;
 import '../../state/app_state.dart';
+import 'chat/chat_controller.dart';
+import 'chat/chat_style.dart' show ChatColors;
+import 'chat/task_conversation.dart';
 import 'checklist.dart';
-import 'comment_reactions.dart';
 import 'checklist_links.dart';
 import 'people_field.dart';
 import 'report_editor.dart';
@@ -23,11 +26,10 @@ import 'report_style.dart';
 import 'report_ui.dart';
 import 'student_refs_field.dart';
 import 'task_countries.dart';
+import 'choice_bar.dart';
 import 'visa_panel.dart';
 import 'task_files.dart';
 import '../revenue/payment_links.dart' show TaskPaymentsField;
-import '../../widgets/app_select.dart';
-import '../../widgets/draft_line.dart';
 import '../../widgets/mentions.dart';
 import '../../services/spell_check.dart';
 
@@ -35,17 +37,19 @@ import '../../services/spell_check.dart';
 /// fills the screen with a back arrow.
 const double _panelFrom = 600;
 
-/// From this panel width the fields sit in a column on the right.
-const double _twoColumnsFrom = 820;
+/// From this panel width the conversation is beside the details; narrower,
+/// each has its tab.
+const double _besideFrom = 820;
 
-/// A task in full: what it is, its steps, files and conversation, and on
-/// the right its status, due day, urgency, who it's for and who reviews
-/// it. Each person sees what they may change (the rest is plain text with
+/// A task in full: where it is, when it's due, who it's for, its steps and
+/// files, and beside them what it is and its conversation ([talk]: a phone
+/// opens on that). Each person sees what they may change (the rest is plain text with
 /// a lock) and one main action. True when it changed.
 Future<bool> showReportDetails(
   BuildContext context, {
   required ReportsMeta meta,
   required ActivityReport report,
+  bool talk = false,
 }) async {
   if (report.id case final id?) {
     noteViewed(
@@ -67,6 +71,7 @@ Future<bool> showReportDetails(
               meta: meta,
               task: report,
               page: true,
+              talk: talk,
             ),
           ),
         ) ??
@@ -85,6 +90,7 @@ Future<bool> showReportDetails(
             meta: meta,
             task: report,
             page: false,
+            talk: talk,
           ),
         ),
         transitionBuilder: (_, animation, _, child) => SlideTransition(
@@ -97,18 +103,6 @@ Future<bool> showReportDetails(
       ) ??
       false;
 }
-
-/// One line of the conversation: a comment (a bubble) or something that
-/// happened (a quiet line in the middle).
-typedef _Entry = ({
-  DateTime at,
-  int? userId,
-  String who,
-  String text,
-  ReportComment? comment,
-  CommentKind? kind,
-  String body,
-});
 
 final _dayTime = DateFormat('EEE d MMM, HH:mm');
 final _time = DateFormat('HH:mm');
@@ -124,6 +118,7 @@ class _TaskDetail extends ConsumerStatefulWidget {
     required this.meta,
     required this.task,
     required this.page,
+    required this.talk,
   });
 
   final ReportsMeta meta;
@@ -131,6 +126,9 @@ class _TaskDetail extends ConsumerStatefulWidget {
 
   /// Full screen (phones) rather than a side panel.
   final bool page;
+
+  /// Opened for something said on it: a phone starts on the conversation.
+  final bool talk;
 
   @override
   ConsumerState<_TaskDetail> createState() => _TaskDetailState();
@@ -142,50 +140,28 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
 
   TextStyle? _titleStyle(ThemeData theme) =>
       theme.textTheme.headlineSmall?.copyWith(
-        fontWeight: FontWeight.w800,
-        fontSize: 26,
-        height: 1.2,
-        letterSpacing: -0.3,
+        fontWeight: FontWeight.w700,
+        fontSize: 20,
+        height: 1.25,
+        letterSpacing: -0.2,
       );
 
   /// Already large: past ×1.4 it splits words on a phone.
   TextScaler _titleScale(BuildContext context) =>
       MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.4);
 
-  /// The title is shown as text with a pencil; pressing the pencil makes
-  /// it a field (until it loses focus).
-  late bool _editingTitle = _task.description.trim().isEmpty;
-  late final FocusNode _titleFocus = FocusNode()
-    ..addListener(() {
-      if (!_titleFocus.hasFocus &&
-          _editingTitle &&
-          _title.text.trim().isNotEmpty &&
-          mounted) {
-        setState(() => _editingTitle = false);
-      }
-    });
+  /// The title and details are shown as text; Edit makes both fields.
+  late bool _editingAbout = _task.description.trim().isEmpty;
   late final _details = MentionController(text: _task.details);
   late final _blocker = TextEditingController(text: _task.blocker);
   late Map<String, int> _counts = {..._task.outputs};
-  final _comment = MentionController();
   final _returnNote = TextEditingController();
 
-  /// The comment being answered (null: none), and the answer's box.
-  int? _replyTo;
-  final _reply = MentionController();
-
-  /// The comment box's text is kept on this device until it's sent.
-  DraftKeeper? _commentDraft;
-  bool _commentRestored = false;
-
-  /// So are an unsent reply (with the comment it answers) and the note for
-  /// returning the task.
-  DraftKeeper? _replyDraft;
+  /// The note for returning it is kept on this device until it's sent.
   DraftKeeper? _returnDraft;
-  bool _replyRestored = false;
 
-  List<ReportComment>? _comments;
-  List<ReportChange>? _history;
+  /// Its conversation, read while this is open.
+  late final TaskChatController _chat;
   bool _busy = false;
   bool _changed = false;
 
@@ -194,18 +170,13 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
   bool _edits = false;
   ReportStatus? _blocking;
   bool _returning = false;
-  bool _editingDetails = false;
   String? _error;
   String? _returnError;
   _Saving _saving = _Saving.idle;
   Timer? _typing;
 
-  /// The conversation (comments and the changes made) is fetched again
-  /// shortly after each save, and every [feedEvery] while it's open, so
-  /// changes show without waiting for someone to comment.
+  /// The conversation is read again shortly after each save.
   Timer? _feedSoon;
-  Timer? _feedLive;
-  static const feedEvery = Duration(seconds: 15);
 
   ReportsMeta get meta => widget.meta;
   DateTime get _today => meta.today;
@@ -254,102 +225,49 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
     for (final c in [_title, _details]) {
       c.addListener(_typed);
     }
+    final messenger = ScaffoldMessenger.of(context);
+    _chat = TaskChatController(
+      container: ProviderScope.containerOf(context, listen: false),
+      task: _task,
+      me: meta.myId,
+      say: (text) {
+        if (messenger.mounted) reportSnack(messenger, text);
+      },
+    );
     _load();
-    _keepCommentDraft();
-    _keepReplyDraft();
     _keepReturnDraft();
-    _feedLive = Timer.periodic(feedEvery, (_) {
-      if (mounted && ref.read(appVisibleProvider)) _refreshFeed();
-    });
   }
 
   @override
   void dispose() {
     _typing?.cancel();
     _feedSoon?.cancel();
-    _feedLive?.cancel();
-    _titleFocus.dispose();
-    _commentDraft?.dispose();
-    _replyDraft?.dispose();
+    _chat.dispose();
     _returnDraft?.dispose();
-    _reply.dispose();
-    for (final c in [_title, _details, _blocker, _comment, _returnNote]) {
+    for (final c in [_title, _details, _blocker, _returnNote]) {
       c.dispose();
     }
     super.dispose();
   }
 
-  Future<void> _load() async {
+  void _load() {
     final id = _task.id;
-    if (id == null || !_task.isSaved) {
-      setState(() {
-        _comments = const [];
-        _history = const [];
-      });
-      return;
-    }
-    final service = ref.read(dailyReportsProvider);
-    // Shown at once from the last time; newer ones replace them below.
-    final keptComments = service.cachedComments(id);
-    final keptHistory = service.cachedHistory(id);
-    if (keptComments != null || keptHistory != null) {
-      setState(() {
-        _comments ??= keptComments;
-        _history ??= keptHistory;
-      });
-    }
+    if (id == null || !_task.isSaved) return;
     // Given to you and opened for the first time: no longer new. The
     // reviewer opening it sent: it can't be taken back from then.
     if (_task.isNewFor(meta.myId) ||
         (_task.isSubmitted && _rights.review && _task.reviewSeenAt == null)) {
-      service.open(id).catchError((_) {});
-    }
-    service
-        .comments(id)
-        .then((c) {
-          if (mounted) setState(() => _comments = c);
-        })
-        .catchError((_) {
-          if (mounted) setState(() => _comments ??= const []);
-        });
-    service
-        .history(id)
-        .then((h) {
-          if (mounted) setState(() => _history = h);
-        })
-        .catchError((_) {
-          if (mounted) setState(() => _history ??= const []);
-        });
-  }
-
-  /// Fetches the comments and changes again; on failure the ones shown
-  /// stay.
-  Future<void> _refreshFeed() async {
-    final id = _task.id;
-    if (id == null || !_task.isSaved || _task.pending) return;
-    final service = ref.read(dailyReportsProvider);
-    final before = _comments;
-    try {
-      final (comments, history) = await (
-        service.comments(id),
-        service.history(id),
-      ).wait;
-      if (!mounted || _task.id != id) return;
-      setState(() {
-        // One sent (or a reaction) meanwhile may not be in what was read:
-        // what's shown stays until the next time.
-        if (identical(_comments, before)) _comments = comments;
-        _history = history;
-      });
-    } catch (_) {
-      // Offline or a hiccup: try again next time.
+      ref.read(dailyReportsProvider).open(id).catchError((_) {});
     }
   }
 
-  /// Fetches the conversation again once a burst of saves is over.
+  /// Reads the conversation again once a burst of saves is over: it says
+  /// what changed.
   void _feedAfterSave() {
     _feedSoon?.cancel();
-    _feedSoon = Timer(const Duration(milliseconds: 600), _refreshFeed);
+    _feedSoon = Timer(const Duration(milliseconds: 600), () {
+      if (mounted) _chat.refresh();
+    });
   }
 
   void _snack(String text) => reportSnack(ScaffoldMessenger.of(context), text);
@@ -514,6 +432,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
             if (e.value > 0) e.key: e.value,
         });
         _task = outcome.task;
+        _chat.take(_task);
         if (!counted) _counts = {...outcome.task.outputs};
         _changed = true;
         _edits = true;
@@ -607,8 +526,10 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
       if (_details.text != saved.details) _details.text = saved.details;
       _refs = TaskRefs.parse(saved.reference);
       _blocker.text = saved.blocker;
+      _blocking = null;
     });
-    _load();
+    _chat.take(saved);
+    _chat.refresh();
   }
 
   Future<bool> _run(Future<ActivityReport> Function() work) async {
@@ -735,14 +656,10 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
     );
     if (note == null || !mounted) return;
     try {
-      final all = await ref
-          .read(dailyReportsProvider)
-          .askTakeBack(_task.id!, note: note);
+      await ref.read(dailyReportsProvider).askTakeBack(_task.id!, note: note);
       if (!mounted) return;
-      setState(() {
-        _comments = all;
-        _changed = true;
-      });
+      _changed = true;
+      _chat.refresh();
       _snack(
         _reviewer == 'Management'
             ? 'Asked management to send it back'
@@ -824,14 +741,12 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
     );
     if (result == null || !mounted) return;
     try {
-      final all = await ref
+      await ref
           .read(dailyReportsProvider)
           .askForTime(_task.id!, result.$1, note: result.$2);
       if (!mounted) return;
-      setState(() {
-        _comments = all;
-        _changed = true;
-      });
+      _changed = true;
+      _chat.refresh();
       _snack('Asked $_assigner for more time');
     } catch (e) {
       if (mounted) _snack(describeReportError(e));
@@ -914,54 +829,8 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
     Navigator.of(context).pop(_changed);
   }
 
-  /// Keeps the comment box's text as a draft, and brings back what was
-  /// left in it last time.
-  Future<void> _keepCommentDraft() async {
-    final id = _task.id;
-    if (id == null || !_task.isSaved || _task.pending) return;
-    final keeper = _commentDraft = DraftKeeper(
-      store: ref.read(draftsProvider),
-      key: 'comment-$id',
-      read: () => {'body': _comment.text},
-    );
-    _comment.addListener(keeper.changed);
-    final d = await keeper.load();
-    if (d == null || !mounted || _comment.text.trim().isNotEmpty) return;
-    final body = d['body'];
-    if (body.trim().isEmpty) return;
-    setState(() {
-      _comment.text = body;
-      _commentRestored = true;
-    });
-    keeper.filled();
-  }
-
-  /// The same for a reply: its box is open again under its comment.
-  Future<void> _keepReplyDraft() async {
-    final id = _task.id;
-    if (id == null || !_task.isSaved || _task.pending) return;
-    final keeper = _replyDraft = DraftKeeper(
-      store: ref.read(draftsProvider),
-      key: 'reply-$id',
-      read: () => {
-        'to': _replyTo == null || _reply.text.trim().isEmpty ? '' : '$_replyTo',
-        'body': _replyTo == null ? '' : _reply.text,
-      },
-    );
-    _reply.addListener(keeper.changed);
-    final d = await keeper.load();
-    if (d == null || !mounted || _replyTo != null) return;
-    final to = int.tryParse(d['to']);
-    if (to == null || d['body'].trim().isEmpty) return;
-    setState(() {
-      _replyTo = to;
-      _replyRestored = true;
-      _reply.text = d['body'];
-    });
-    keeper.filled();
-  }
-
-  /// And for the note that goes with returning it.
+  /// Keeps the note that goes with returning it as a draft, and brings
+  /// back what was left in it last time.
   Future<void> _keepReturnDraft() async {
     final id = _task.id;
     if (id == null || !_task.isSaved || _task.pending) return;
@@ -975,127 +844,6 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
     if (d == null || !mounted || _returnNote.text.trim().isNotEmpty) return;
     _returnNote.text = d['body'];
     keeper.filled();
-  }
-
-  void _discardCommentDraft() {
-    setState(() {
-      _comment.clear();
-      _commentRestored = false;
-    });
-    unawaited(_commentDraft?.discard());
-  }
-
-  /// Adds or takes back [emoji] on [c], shown at once.
-  Future<void> _react(ReportComment c, String emoji) async {
-    final id = _task.id;
-    final before = _comments;
-    final which = '${c.id}:$emoji';
-    if (id == null || before == null || !_reacting.add(which)) return;
-    setState(() {
-      _comments = [
-        for (final x in before)
-          x.id == c.id ? toggledReaction(x, emoji, meta.myId) : x,
-      ];
-    });
-    try {
-      final all = await ref
-          .read(dailyReportsProvider)
-          .reactComment(id, c.id, emoji);
-      if (mounted) setState(() => _comments = all);
-    } catch (e) {
-      if (!mounted) return;
-      // Only this one goes back.
-      setState(() {
-        _comments = [
-          for (final x in _comments ?? before)
-            x.id == c.id ? toggledReaction(x, emoji, meta.myId) : x,
-        ];
-      });
-      _snack(describeReportError(e));
-    } finally {
-      _reacting.remove(which);
-    }
-  }
-
-  /// Reactions on their way (comment id and emoji), so a second tap
-  /// waits for the first.
-  final _reacting = <String>{};
-
-  void _startReply(ReportComment c) {
-    setState(() {
-      if (_replyTo != c.id) _reply.clear();
-      _replyTo = c.id;
-      _replyRestored = false;
-    });
-  }
-
-  void _cancelReply() {
-    setState(() => _replyTo = null);
-    _replyDraft?.changed();
-  }
-
-  Future<void> _sendReply(ReportComment parent) async {
-    final body = _reply.text.trim();
-    if (_task.id == null || body.isEmpty || _busy) return;
-    setState(() => _busy = true);
-    // Kept to clear the draft even if this closes before the send ends.
-    final draft = _replyDraft;
-    try {
-      final all = await ref
-          .read(editQueueProvider.notifier)
-          .reply(_task, parent.id, body);
-      unawaited(draft?.done());
-      if (!mounted) return;
-      setState(() {
-        // Null: it waits on this device and shows as "Waiting to send".
-        if (all != null) _comments = all;
-        _reply.clear();
-        _replyTo = null;
-        _changed = true;
-      });
-    } catch (e) {
-      if (mounted) _snack(describeReportError(e));
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
-  Future<void> _sendComment() async {
-    final id = _task.id;
-    final body = _comment.text.trim();
-    if (id == null || body.isEmpty || _busy) return;
-    setState(() => _busy = true);
-    // Kept to clear the draft even if this closes before the send ends.
-    final draft = _commentDraft;
-    try {
-      final all = await ref
-          .read(editQueueProvider.notifier)
-          .comment(_task, body);
-      unawaited(draft?.done());
-      if (!mounted) return;
-      setState(() {
-        // Null: it waits on this device and shows as "Waiting to send".
-        if (all != null) _comments = all;
-        _comment.clear();
-        _commentRestored = false;
-        _changed = true;
-      });
-    } catch (e) {
-      if (mounted) _snack(describeReportError(e));
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
-  Future<void> _deleteComment(ReportComment c) async {
-    try {
-      await ref.read(dailyReportsProvider).deleteComment(c.id);
-      if (!mounted) return;
-      _changed = true;
-      _load();
-    } catch (e) {
-      if (mounted) _snack(describeReportError(e));
-    }
   }
 
   // ------------------------------------------------------------- Words ---
@@ -1219,71 +967,30 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
     }
   }
 
-  List<_Entry> get _timeline {
-    final t = _task;
-    final entries = <_Entry>[];
-    final created = _history?.where((h) => h.action == 'created').firstOrNull;
-    final createdAt = created?.changedAt ?? t.createdAt;
-    String name(String n, int? id) =>
-        id != null && id == meta.myId ? 'You' : _first(n);
-    if (createdAt != null) {
-      final owner = _mine ? 'you' : _first(t.userName);
-      entries.add((
-        at: createdAt,
-        userId: null,
-        who: t.isAssigned
-            ? name(t.assignedByName, t.assignedBy)
-            : name(t.userName, t.userId),
-        text: t.isAssigned ? 'assigned this to $owner' : 'created this task',
-        comment: null,
-        kind: null,
-        body: '',
-      ));
-    }
-    final comments = _comments ?? const <ReportComment>[];
-    final ids = {for (final c in comments) c.id};
-    for (final c in comments) {
-      // Replies show under the comment they answer.
-      if (c.parentId != null && ids.contains(c.parentId)) continue;
-      entries.add((
-        at: c.createdAt,
-        userId: c.userId,
-        who: name(c.userName, c.userId),
-        text: switch (c.kind) {
-          CommentKind.submitted => 'sent it for review',
-          CommentKind.approved => 'approved it',
-          CommentKind.returned => 'returned it',
-          CommentKind.dueChanged =>
-            c.body == 'no due date'
-                ? 'took the due date off'
-                : 'moved the due date to',
-          CommentKind.snoozed => 'snoozed it until',
-          CommentKind.helpersAdded => 'asked for help from',
-          CommentKind.helpersRemoved => 'no longer has help from',
-          CommentKind.comment => '',
-        },
-        comment: c.kind == CommentKind.comment ? c : null,
-        kind: c.kind,
-        body: c.kind == CommentKind.dueChanged && c.body == 'no due date'
-            ? ''
-            : c.body.trim(),
-      ));
-    }
-    entries.sort((a, b) => a.at.compareTo(b.at));
-    return entries;
-  }
-
   // ------------------------------------------------------------- Layout ---
+
+  /// The conversation keeps its place (and what's being written) when the
+  /// window's width moves it from beside the details to its own tab.
+  final _talkKey = GlobalKey();
+
+  /// On a phone: the conversation's tab is chosen.
+  late bool _onTalk = widget.talk;
+
+  /// It has been looked at: built from then on.
+  late bool _talkBuilt = widget.talk;
+
+  /// The row being changed under People or Linked to (null: none).
+  String? _row;
 
   @override
   Widget build(BuildContext context) {
-    // Comments written offline were sent: the conversation as it is now.
+    // Messages written offline were sent: the conversation as it is now.
     ref.listen(editsSentProvider, (_, _) {
       if (ref
           .read(editsSentProvider.notifier)
           .last
           .contains(EditArea.reports)) {
-        _load();
+        _chat.refresh();
       }
     });
     final theme = Theme.of(context);
@@ -1291,53 +998,67 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
     final screen = MediaQuery.sizeOf(context).width;
     final width = widget.page
         ? screen
-        : (screen - 48).clamp(0.0, 1040.0).toDouble();
-    final wide = width >= _twoColumnsFrom;
-    final header = _header(theme, c);
-    final main = _main(theme, c, composer: !wide);
-    final side = _side(theme, c, wide: wide);
+        : (screen - 48).clamp(0.0, 1120.0).toDouble();
+    final wide = width >= _besideFrom;
+    // Not while it's being built: it may tell its listeners.
+    final shown = wide || _onTalk;
+    if (shown != _talkShown) {
+      _talkShown = shown;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _chat.shown = _talkShown;
+      });
+    }
+    final talkWidth = (width * .4).clamp(340.0, 440.0);
     final Widget content;
     if (wide) {
+      _talkBuilt = true;
       content = Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Expanded(
-                  child: SingleChildScrollView(
-                    key: const ValueKey('detail-main'),
-                    padding: const EdgeInsets.fromLTRB(28, 8, 28, 20),
-                    child: main,
-                  ),
-                ),
-                if (_task.isSaved)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(28, 0, 28, 20),
-                    child: _composer(theme, c),
-                  ),
-              ],
-            ),
-          ),
+          Expanded(child: _left(theme, c, width - talkWidth, about: false)),
           Container(
-            width: 320,
+            width: talkWidth,
             decoration: BoxDecoration(
-              color: c.chrome,
-              border: Border(left: BorderSide(color: c.borderSubtle)),
+              border: Border(left: BorderSide(color: c.border)),
             ),
-            child: side,
+            child: LayoutBuilder(
+              builder: (context, box) => Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  // Long details scroll by themselves: the conversation
+                  // keeps most of the height.
+                  ConstrainedBox(
+                    constraints: BoxConstraints(maxHeight: box.maxHeight * .4),
+                    child: SingleChildScrollView(
+                      key: const ValueKey('detail-about'),
+                      padding: const EdgeInsets.fromLTRB(18, 12, 12, 12),
+                      child: _about(theme, c),
+                    ),
+                  ),
+                  Divider(height: 1, color: c.border),
+                  Expanded(child: _talk()),
+                ],
+              ),
+            ),
           ),
         ],
       );
     } else {
-      content = SingleChildScrollView(
-        key: const ValueKey('detail-main'),
-        padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [main, const SizedBox(height: 8), side],
-        ),
+      content = Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _tabs(theme, c),
+          Expanded(
+            child: IndexedStack(
+              index: _onTalk ? 1 : 0,
+              sizing: StackFit.expand,
+              children: [
+                _left(theme, c, width, about: true),
+                _talkBuilt ? _talk() : const SizedBox.shrink(),
+              ],
+            ),
+          ),
+        ],
       );
     }
     final body = CallbackShortcuts(
@@ -1350,39 +1071,147 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          header,
+          _header(theme, c),
           Expanded(child: content),
         ],
       ),
     );
-    if (widget.page) {
-      return PopScope(
-        canPop: false,
-        onPopInvokedWithResult: (didPop, _) {
-          if (!didPop) _close();
-        },
-        child: Scaffold(
-          backgroundColor: c.surface,
-          body: SafeArea(child: body),
-        ),
-      );
-    }
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) _close();
       },
-      child: Material(
-        color: c.surface,
-        elevation: 0,
-        child: Container(
-          width: width,
-          height: double.infinity,
-          decoration: BoxDecoration(
-            border: Border(left: BorderSide(color: c.border)),
-          ),
-          child: SafeArea(left: false, child: body),
+      child: widget.page
+          ? Scaffold(
+              backgroundColor: c.surface,
+              body: SafeArea(child: body),
+            )
+          : Material(
+              color: c.surface,
+              elevation: 0,
+              child: Container(
+                width: width,
+                height: double.infinity,
+                decoration: BoxDecoration(
+                  border: Border(left: BorderSide(color: c.border)),
+                ),
+                child: SafeArea(left: false, child: body),
+              ),
+            ),
+    );
+  }
+
+  bool _talkShown = false;
+
+  Widget _talk() => Column(
+    key: _talkKey,
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      ChatHeader(controller: _chat),
+      Expanded(
+        child: TaskConversation(
+          controller: _chat,
+          task: _task,
+          meta: meta,
+          admin: _admin,
         ),
+      ),
+    ],
+  );
+
+  /// Phones and narrow windows: Details, and Conversation with how many
+  /// messages are new.
+  Widget _tabs(ThemeData theme, Clarity c) {
+    Widget tab(
+      String key,
+      String label,
+      bool on,
+      VoidCallback go, [
+      int n = 0,
+    ]) => Expanded(
+      child: Semantics(
+        selected: on,
+        button: true,
+        child: InkWell(
+          key: ValueKey(key),
+          onTap: on ? null : go,
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 46),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              border: Border(
+                bottom: BorderSide(
+                  color: on ? c.text : Colors.transparent,
+                  width: 2,
+                ),
+              ),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Flexible(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontSize: 14.5,
+                      fontWeight: on ? FontWeight.w600 : FontWeight.w500,
+                      color: on ? c.text : c.textMuted,
+                    ),
+                  ),
+                ),
+                if (n > 0) ...[
+                  const SizedBox(width: 7),
+                  Container(
+                    key: const ValueKey('tab-conversation-new'),
+                    constraints: const BoxConstraints(minWidth: 20),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 2,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Dt.brandGold,
+                      borderRadius: BorderRadius.circular(Dt.rPill),
+                    ),
+                    child: Text(
+                      n > 99 ? '99+' : '$n',
+                      textAlign: TextAlign.center,
+                      semanticsLabel: n == 1
+                          ? '1 new message'
+                          : '$n new messages',
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: const Color(0xFF1B1B1D),
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: c.border)),
+      ),
+      child: Row(
+        children: [
+          tab('tab-details', 'Details', !_onTalk, () {
+            FocusScope.of(context).unfocus();
+            setState(() => _onTalk = false);
+          }),
+          ListenableBuilder(
+            listenable: _chat,
+            builder: (context, _) =>
+                tab('tab-conversation', 'Conversation', _onTalk, () {
+                  FocusScope.of(context).unfocus();
+                  setState(() => _onTalk = _talkBuilt = true);
+                }, _onTalk ? 0 : _chat.unread),
+          ),
+        ],
       ),
     );
   }
@@ -1392,7 +1221,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
     final r = _rights;
     final small = theme.textTheme.bodySmall?.copyWith(
       color: c.textMuted,
-      fontSize: 12.5,
+      fontSize: 13,
     );
     final saving = switch (_saving) {
       _Saving.saving => ('Saving…', c.textMuted, Icons.sync),
@@ -1412,9 +1241,12 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
     final roleColors = toneColors(_roleTone, theme);
     final narrow = MediaQuery.sizeOf(context).width < 480;
     return Container(
-      padding: EdgeInsets.fromLTRB(widget.page ? 4 : 24, 12, 14, 12),
+      padding: EdgeInsets.fromLTRB(widget.page ? 4 : 24, 9, 12, 9),
       decoration: BoxDecoration(
-        border: Border(bottom: BorderSide(color: c.borderSubtle)),
+        // The tabs under it have their own line.
+        border: Border(
+          bottom: BorderSide(color: narrow ? Colors.transparent : c.border),
+        ),
       ),
       child: Row(
         children: [
@@ -1434,14 +1266,14 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
                   Text(
                     'TASK-${t.id}',
                     key: const ValueKey('task-id'),
-                    style: theme.textTheme.labelMedium?.copyWith(
-                      color: c.textSecondary,
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontSize: 14,
                       fontWeight: FontWeight.w700,
-                      letterSpacing: .6,
+                      letterSpacing: .5,
                       fontFeatures: const [FontFeature.tabularFigures()],
                     ),
                   ),
-                  const SizedBox(width: 10),
+                  const SizedBox(width: 11),
                 ],
                 Flexible(
                   flex: 3,
@@ -1467,7 +1299,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
                   ),
                 ),
                 if (r.editsAnything && t.isSaved) ...[
-                  const SizedBox(width: 12),
+                  const SizedBox(width: 11),
                   // On a phone just the mark (named when pressed), so the
                   // role pill before it isn't cut to "Your ow…".
                   if (narrow)
@@ -1550,78 +1382,56 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
     );
   }
 
-  Widget _sectionTitle(
-    ThemeData theme,
-    Clarity c,
-    String text, {
-    Widget? trailing,
-    Key? key,
-  }) => Padding(
-    key: key,
-    padding: const EdgeInsets.only(top: 22, bottom: 8),
-    child: Row(
-      children: [
-        Text(
-          text,
-          style: theme.textTheme.titleSmall?.copyWith(
-            fontWeight: FontWeight.w700,
-            fontSize: 15,
-          ),
-        ),
-        const Spacer(),
-        ?trailing,
-      ],
-    ),
-  );
-
-  Widget _main(ThemeData theme, Clarity c, {bool composer = true}) {
+  /// The title and what it's about, with one Edit for both.
+  Widget _about(ThemeData theme, Clarity c) {
     final t = _task;
     final r = _rights;
+    final editing = r.editContent && _editingAbout;
     final muted = theme.textTheme.bodySmall?.copyWith(
       color: c.textMuted,
       fontSize: 13,
     );
-    final writtenBy = t.isAssigned
-        ? (t.assignedBy == meta.myId ? 'you' : _first(t.assignedByName))
-        : (_mine ? 'you' : _first(t.userName));
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        const SizedBox(height: 16),
-        _bannerBox(theme, c),
-        if (t.status.needsReason && t.blocker.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.only(top: 10),
-            child: _pinned(
-              theme,
-              c,
-              key: const ValueKey('detail-reason'),
-              icon: t.status.icon,
-              color: reasonColor(t, theme),
-              title: t.status == ReportStatus.blocked
-                  ? 'Blocked'
-                  : 'Waiting on someone',
-              body: t.blocker,
-            ),
+    OutlineInputBorder line(Color color, [double width = 1]) =>
+        OutlineInputBorder(
+          borderRadius: BorderRadius.circular(Dt.rMd),
+          borderSide: BorderSide(color: color, width: width),
+        );
+    final edit = TextButton(
+      key: const ValueKey('detail-edit'),
+      style: _linkStyle(theme),
+      onPressed: _busy
+          ? null
+          : () =>
+                editing ? _doneEditing() : setState(() => _editingAbout = true),
+      child: Text(editing ? 'Done' : 'Edit'),
+    );
+    if (editing) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(child: Text('Title and details', style: muted)),
+              edit,
+            ],
           ),
-        const SizedBox(height: 18),
-        if (r.editContent && _editingTitle)
+          const SizedBox(height: 6),
           MediaQuery.withClampedTextScaling(
             maxScaleFactor: 1.4,
             child: TextField(
               key: const ValueKey('detail-title'),
               controller: _title,
-              focusNode: _titleFocus,
-              autofocus: _task.description.trim().isNotEmpty,
+              autofocus: true,
               enabled: !_busy,
               maxLength: 300,
               minLines: 1,
               maxLines: 3,
+              textInputAction: TextInputAction.done,
               textCapitalization: TextCapitalization.sentences,
               spellCheckConfiguration: AppSpellCheck.configuration,
               contextMenuBuilder: spellCheckMenu,
-              onSubmitted: (_) => _titleFocus.unfocus(),
-              style: _titleStyle(theme),
+              onSubmitted: (_) => _doneEditing(),
+              style: _titleStyle(theme)?.copyWith(fontSize: 18),
               decoration: InputDecoration(
                 counterText: '',
                 hintText: 'Task title',
@@ -1632,26 +1442,51 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
                   horizontal: 10,
                   vertical: 8,
                 ),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(Dt.rMd),
-                  borderSide: BorderSide(color: c.border),
-                ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(Dt.rMd),
-                  borderSide: BorderSide(color: c.border),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(Dt.rMd),
-                  borderSide: BorderSide(color: c.text, width: 1.4),
-                ),
+                border: line(c.border),
+                enabledBorder: line(c.border),
+                focusedBorder: line(c.text, 1.4),
               ),
             ),
-          )
-        else
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
+          ),
+          const SizedBox(height: 8),
+          MentionAutocomplete(
+            controller: _details,
+            people: meta.mentionable,
+            keyPrefix: 'detail-mention',
+            child: TextField(
+              key: const ValueKey('detail-details'),
+              controller: _details,
+              enabled: !_busy,
+              minLines: 3,
+              maxLines: 10,
+              maxLength: 4000,
+              textCapitalization: TextCapitalization.sentences,
+              spellCheckConfiguration: AppSpellCheck.configuration,
+              contextMenuBuilder: spellCheckMenu,
+              decoration: InputDecoration(
+                counterText: '',
+                fillColor: c.surface,
+                filled: true,
+                hintText: meta.mentionable.isEmpty
+                    ? 'What needs doing, and anything to know'
+                    : 'Add details. Type @ to tell someone.',
+              ),
+            ),
+          ),
+        ],
+      );
+    }
+    // What was typed shows while it's still being saved.
+    final details = r.editContent ? _details.text : t.details;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.only(top: 3),
                 child: SelectableText(
                   r.editContent ? _title.text.trim() : t.description,
                   key: const ValueKey('detail-title-text'),
@@ -1659,123 +1494,154 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
                   textScaler: _titleScale(context),
                 ),
               ),
-              if (r.editContent) ...[
-                const SizedBox(width: 6),
-                IconButton(
-                  key: const ValueKey('detail-title-edit'),
-                  tooltip: 'Edit the title',
-                  visualDensity: VisualDensity.compact,
-                  onPressed: _busy
-                      ? null
-                      : () {
-                          setState(() => _editingTitle = true);
-                          _titleFocus.requestFocus();
-                        },
-                  icon: Icon(Icons.edit_outlined, size: 19, color: c.textMuted),
-                ),
-              ],
-            ],
-          ),
-        const SizedBox(height: 18),
-        Container(
-          key: const ValueKey('detail-details-box'),
-          padding: const EdgeInsets.fromLTRB(18, 14, 14, 16),
-          decoration: BoxDecoration(
-            color: c.chrome,
-            border: Border.all(color: c.borderSubtle),
-            borderRadius: BorderRadius.circular(Dt.rLg),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  Text(
-                    'DETAILS',
-                    style: theme.textTheme.labelMedium?.copyWith(
-                      color: c.textSecondary,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: .8,
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      'Written by $writtenBy'
-                      '${t.createdAt == null ? '' : ' · ${_day.format(t.createdAt!)}'}',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: muted,
-                    ),
-                  ),
-                  if (r.editContent)
-                    OutlinedButton(
-                      key: const ValueKey('detail-edit-details'),
-                      style: quietOutline(theme).copyWith(
-                        minimumSize: const WidgetStatePropertyAll(Size(0, 32)),
-                        padding: const WidgetStatePropertyAll(
-                          EdgeInsets.symmetric(horizontal: 12),
-                        ),
-                      ),
-                      onPressed: () =>
-                          setState(() => _editingDetails = !_editingDetails),
-                      child: Text(_editingDetails ? 'Done' : 'Edit'),
-                    ),
-                ],
-              ),
-              if (!r.editContent && t.isAssigned && t.assignedBy != meta.myId)
-                Padding(
-                  padding: const EdgeInsets.only(top: 6),
-                  child: Row(
-                    children: [
-                      Icon(Icons.lock_outline, size: 13, color: c.textMuted),
-                      const SizedBox(width: 5),
-                      Flexible(
-                        child: Text('Only $_assigner can edit', style: muted),
-                      ),
-                    ],
-                  ),
-                ),
-              const SizedBox(height: 10),
-              if (r.editContent && (_editingDetails || t.details.isEmpty))
-                MentionAutocomplete(
-                  controller: _details,
-                  people: meta.mentionable,
-                  keyPrefix: 'detail-mention',
-                  child: TextField(
-                    key: const ValueKey('detail-details'),
-                    controller: _details,
-                    enabled: !_busy,
-                    minLines: 3,
-                    maxLines: 10,
-                    maxLength: 4000,
-                    textCapitalization: TextCapitalization.sentences,
-                    spellCheckConfiguration: AppSpellCheck.configuration,
-                    contextMenuBuilder: spellCheckMenu,
-                    decoration: InputDecoration(
-                      counterText: '',
-                      fillColor: c.surface,
-                      filled: true,
-                      hintText: meta.mentionable.isEmpty
-                          ? 'What needs doing, and anything to know'
-                          : 'Add details. Type @ to tell someone.',
-                    ),
-                  ),
-                )
-              else if (t.details.trim().isEmpty)
-                Text('No details.', style: muted)
-              else
-                selectableMentions(
-                  context,
-                  t.details,
-                  key: const ValueKey('detail-details-text'),
-                  style: theme.textTheme.bodyLarge?.copyWith(height: 1.55),
-                ),
-            ],
-          ),
+            ),
+            if (r.editContent) ...[const SizedBox(width: 6), edit],
+          ],
         ),
-        if (t.visa != null && t.isSaved && !t.pending) ...[
-          const SizedBox(height: 20),
+        const SizedBox(height: 2),
+        if (details.trim().isEmpty)
+          Text(r.editContent ? 'No details yet.' : 'No details.', style: muted)
+        else
+          Padding(
+            padding: const EdgeInsets.only(right: 6),
+            child: selectableMentions(
+              context,
+              details.trim(),
+              key: const ValueKey('detail-details-text'),
+              style: theme.textTheme.bodyMedium?.copyWith(
+                height: 1.45,
+                fontSize: 14.5,
+              ),
+            ),
+          ),
+        if (!r.editContent && t.isAssigned && t.assignedBy != meta.myId)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Row(
+              children: [
+                Icon(Icons.lock_outline, size: 13, color: c.textMuted),
+                const SizedBox(width: 5),
+                Flexible(child: Text('Only $_assigner can edit', style: muted)),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+
+  /// Back to the title and details as text; an empty title stays open.
+  void _doneEditing() {
+    if (_title.text.trim().isEmpty) {
+      setState(() => _error = 'Give the task a title.');
+      return;
+    }
+    setState(() => _editingAbout = false);
+    _typing?.cancel();
+    unawaited(_autosave());
+  }
+
+  /// A blue link ("Edit", "Other date").
+  ButtonStyle _linkStyle(ThemeData theme) => TextButton.styleFrom(
+    foregroundColor: ChatColors.of(context).link,
+    visualDensity: VisualDensity.compact,
+    minimumSize: const Size(0, 34),
+    padding: const EdgeInsets.symmetric(horizontal: 8),
+    textStyle: theme.textTheme.labelLarge?.copyWith(
+      fontSize: 13.5,
+      fontWeight: FontWeight.w600,
+    ),
+  );
+
+  /// Everything about the task but its conversation, over its buttons.
+  /// [about]: with its title and details first (they're over the
+  /// conversation when that's beside it).
+  Widget _left(
+    ThemeData theme,
+    Clarity c,
+    double width, {
+    required bool about,
+  }) {
+    final t = _task;
+    final r = _rights;
+    final pad = width < 480 ? 16.0 : 20.0;
+    // Large text needs the room of a narrower panel.
+    final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
+    final roomy = (width - pad * 2) / scale >= 500;
+    final actions = _actions(theme, c, width / scale);
+    final rule = Divider(height: 33, thickness: 1, color: c.border);
+    final steps =
+        t.isSaved &&
+        !t.pending &&
+        (r.addSteps || r.tickSteps || t.checklist.isNotEmpty);
+    final files = t.isSaved && !t.pending;
+    final work = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (steps)
+          ChecklistEditor(
+            key: ValueKey('detail-checklist-${t.id}'),
+            items: t.checklist,
+            documents: t.visa != null,
+            title: t.visa != null ? 'Documents to check' : 'Checklist',
+            inPanel: true,
+            canTick: r.tickSteps,
+            canAdd: r.addSteps,
+            canChange: r.removeSteps,
+            people: meta.mentionable,
+            links: checklistLinks(ref, reference: t.reference),
+            disabledNote: r.locked ? '$_lockedWhy.' : null,
+            onChanged: _saveChecklist,
+          ),
+        if (steps && files) rule,
+        if (files)
+          TaskFiles(
+            task: t,
+            meta: meta,
+            admin: _admin,
+            canAttach: r.attachFiles,
+            onChanged: () => _changed = true,
+          ),
+      ],
+    );
+    final facts = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ..._people(theme, c),
+        const SizedBox(height: 18),
+        ..._linkedTo(theme, c),
+        ..._countsField(theme, c),
+      ],
+    );
+    final banner = _bannerMatters;
+    final sections = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (about) ...[_about(theme, c), const SizedBox(height: 14)],
+        if (banner) ...[_bannerBox(theme, c), const SizedBox(height: 14)],
+        if (about) ...[
+          Divider(height: 1, color: c.border),
+          const SizedBox(height: 16),
+        ],
+        _section(
+          theme,
+          c,
+          'Status',
+          'Where is it now?',
+          _statusField(theme, c),
+          roomy: roomy,
+        ),
+        rule,
+        _section(
+          theme,
+          c,
+          'When',
+          'The deadline, and how urgent it is.',
+          _whenField(theme, c, roomy: roomy),
+          roomy: roomy,
+          alert: t.isOverdue(_today) ? 'Overdue' : null,
+        ),
+        rule,
+        if (t.visa != null && files) ...[
           VisaPanel(
             key: ValueKey('detail-visa-${t.id}'),
             task: t,
@@ -1789,142 +1655,195 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
             }),
             onFolder: (visa) => _set((x) => x.copyWith(visa: visa)),
           ),
+          rule,
         ],
-        if (t.isSaved &&
-            !t.pending &&
-            (r.addSteps || r.tickSteps || t.checklist.isNotEmpty)) ...[
-          const SizedBox(height: 20),
-          ChecklistEditor(
-            key: ValueKey('detail-checklist-${t.id}'),
-            items: t.checklist,
-            documents: t.visa != null,
-            title: t.visa != null ? 'Documents to check' : 'Checklist',
-            compactHeader: true,
-            canTick: r.tickSteps,
-            canAdd: r.addSteps,
-            canChange: r.removeSteps,
-            people: meta.mentionable,
-            links: checklistLinks(ref, reference: t.reference),
-            disabledNote: r.locked ? '$_lockedWhy.' : null,
-            onChanged: _saveChecklist,
+        if (!roomy) ...[
+          facts,
+          if (steps || files) ...[rule, work],
+        ] else if (!steps && !files)
+          facts
+        else
+          Stack(
+            children: [
+              // The line between the two, as tall as the taller one.
+              Positioned.fill(
+                child: Row(
+                  children: [
+                    const Spacer(),
+                    VerticalDivider(width: 1, thickness: 1, color: c.border),
+                    const Spacer(),
+                  ],
+                ),
+              ),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.only(right: 20),
+                      child: facts,
+                    ),
+                  ),
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.only(left: 21),
+                      child: work,
+                    ),
+                  ),
+                ],
+              ),
+            ],
           ),
-        ],
-        if (t.isSaved && !t.pending)
-          TaskFiles(
-            task: t,
-            meta: meta,
-            admin: _admin,
-            canAttach: r.attachFiles,
-            onChanged: () => _changed = true,
+      ],
+    );
+    return LayoutBuilder(
+      builder: (context, box) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            child: SingleChildScrollView(
+              key: const ValueKey('detail-main'),
+              padding: EdgeInsets.fromLTRB(pad, about ? 12 : 16, pad, 20),
+              child: sections,
+            ),
           ),
-        if (_error != null) ...[
-          const SizedBox(height: 10),
-          Text(
-            _error!,
-            key: const ValueKey('detail-error'),
-            style: theme.textTheme.bodySmall?.copyWith(color: c.negativeFg),
+          if (_error != null)
+            Padding(
+              padding: EdgeInsets.fromLTRB(pad, 8, pad, 8),
+              child: Text(
+                _error!,
+                key: const ValueKey('detail-error'),
+                style: theme.textTheme.bodySmall?.copyWith(color: c.negativeFg),
+              ),
+            ),
+          if (actions != null)
+            Container(
+              constraints: BoxConstraints(maxHeight: box.maxHeight * .7),
+              decoration: BoxDecoration(
+                color: c.surface,
+                border: Border(top: BorderSide(color: c.border)),
+              ),
+              child: SingleChildScrollView(
+                padding: EdgeInsets.fromLTRB(pad, 10, pad, 10),
+                child: actions,
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  TextStyle? _sectionStyle(ThemeData theme) => theme.textTheme.titleSmall
+      ?.copyWith(fontWeight: FontWeight.w700, fontSize: 15);
+
+  /// A part of the details: its name and what it's for beside it (over it
+  /// when there's no room).
+  Widget _section(
+    ThemeData theme,
+    Clarity c,
+    String title,
+    String hint,
+    Widget child, {
+    required bool roomy,
+    String? alert,
+  }) {
+    final small = theme.textTheme.bodySmall?.copyWith(
+      color: c.textMuted,
+      fontSize: 12.5,
+      height: 1.4,
+    );
+    final red = Text(
+      alert ?? '',
+      key: const ValueKey('detail-overdue'),
+      style: small?.copyWith(color: c.negativeFg, fontWeight: FontWeight.w600),
+    );
+    if (!roomy) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Text(title, style: _sectionStyle(theme)),
+              if (alert != null) ...[const SizedBox(width: 10), red],
+            ],
           ),
+          const SizedBox(height: 8),
+          child,
         ],
-        _sectionTitle(theme, c, 'Conversation'),
-        if (_comments == null)
-          const LinearProgressIndicator()
-        else ...[
-          for (final e in _timeline) _entry(theme, c, e),
-          for (final q in _waiting)
-            if (q.rpc == 'report_comment_add' ||
-                q.rpc == 'report_comment_reply')
-              _queuedComment(theme, c, q),
-          if (t.isSaved && composer) ...[
-            const SizedBox(height: 12),
-            _composer(theme, c),
-          ],
-        ],
+      );
+    }
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SizedBox(
+          width: 128,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title, style: _sectionStyle(theme)),
+              if (alert != null) red,
+              Text(hint, style: small),
+            ],
+          ),
+        ),
+        const SizedBox(width: 14),
+        Expanded(child: child),
       ],
     );
   }
 
-  /// The comment box: the field, and a dark send button inside it (with
-  /// "Draft restored" over it when what was left in it came back).
-  Widget _composer(ThemeData theme, Clarity c) => _commentRestored
-      ? Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Padding(
-              padding: const EdgeInsets.only(left: 4, bottom: 6),
-              child: DraftRestoredLine(
-                keyPrefix: 'comment-draft',
-                onDiscard: _discardCommentDraft,
-              ),
-            ),
-            _commentBox(theme, c),
-          ],
-        )
-      : _commentBox(theme, c);
-
-  Widget _commentBox(ThemeData theme, Clarity c) => Container(
-    key: const ValueKey('detail-composer'),
-    padding: const EdgeInsets.fromLTRB(14, 4, 6, 4),
-    decoration: BoxDecoration(
-      color: c.surface,
-      border: Border.all(color: c.border),
-      borderRadius: BorderRadius.circular(Dt.rLg),
-    ),
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.center,
+  /// "Due", "Urgency", "Repeats": the label, then what's chosen.
+  Widget _line(
+    ThemeData theme,
+    Clarity c,
+    String label,
+    Widget child, {
+    required bool roomy,
+    bool locked = false,
+    bool last = false,
+  }) {
+    final name = Row(
+      mainAxisSize: MainAxisSize.min,
       children: [
-        Expanded(
-          child: MentionAutocomplete(
-            controller: _comment,
-            people: meta.mentionable,
-            child: TextField(
-              key: const ValueKey('comment-field'),
-              controller: _comment,
-              enabled: !_busy,
-              minLines: 1,
-              maxLines: 5,
-              maxLength: 1000,
-              textCapitalization: TextCapitalization.sentences,
-              spellCheckConfiguration: AppSpellCheck.configuration,
-              contextMenuBuilder: spellCheckMenu,
-              onSubmitted: (_) => _sendComment(),
-              onChanged: (_) => setState(() {}),
-              decoration: InputDecoration(
-                counterText: '',
-                filled: false,
-                border: InputBorder.none,
-                enabledBorder: InputBorder.none,
-                focusedBorder: InputBorder.none,
-                disabledBorder: InputBorder.none,
-                hintText: meta.mentionable.isEmpty
-                    ? 'Write a comment'
-                    : 'Write a comment. Type @ to tell someone.',
-              ),
+        Flexible(
+          child: Text(
+            label,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: c.textSecondary,
+              fontSize: 13.5,
             ),
           ),
         ),
-        const SizedBox(width: 8),
-        IconButton.filled(
-          key: const ValueKey('comment-send'),
-          tooltip: 'Send comment',
-          style: IconButton.styleFrom(
-            backgroundColor: c.text,
-            foregroundColor: c.surface,
-            disabledBackgroundColor: c.text.withValues(alpha: 0.2),
-            disabledForegroundColor: c.surface,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(Dt.rMd),
-            ),
-            fixedSize: const Size(40, 40),
+        if (locked) ...[
+          const SizedBox(width: 5),
+          Icon(
+            Icons.lock_outline,
+            size: 13,
+            color: c.textMuted,
+            semanticLabel: 'locked',
           ),
-          onPressed: _busy || _comment.text.trim().isEmpty
-              ? null
-              : _sendComment,
-          icon: const Icon(Icons.arrow_upward_rounded, size: 20),
-        ),
+        ],
       ],
-    ),
-  );
+    );
+    return Padding(
+      padding: EdgeInsets.only(bottom: last ? 0 : 10),
+      child: roomy
+          ? Row(
+              children: [
+                SizedBox(width: 74, child: name),
+                Expanded(child: child),
+              ],
+            )
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [name, const SizedBox(height: 5), child],
+            ),
+    );
+  }
+
+  /// Returned with a note, in review, approved or not sent yet; the rest
+  /// is said by the fields themselves.
+  bool get _bannerMatters => _task.pending || _task.review != ReviewState.none;
 
   Widget _bannerBox(ThemeData theme, Clarity c) {
     final t = _task;
@@ -1932,29 +1851,24 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
       ReviewState.approved => Tone.green,
       ReviewState.submitted => Tone.purple,
       ReviewState.returned => Tone.red,
-      ReviewState.none when _rights.role == TaskRole.doer => Tone.blue,
-      ReviewState.none => Tone.neutral,
+      ReviewState.none => Tone.amber,
     };
     final colors = toneColors(tone, theme);
-    final neutral = tone == Tone.neutral;
     return Container(
       key: const ValueKey('detail-banner'),
-      padding: const EdgeInsets.fromLTRB(18, 14, 18, 14),
+      padding: const EdgeInsets.fromLTRB(14, 11, 14, 11),
       decoration: BoxDecoration(
-        color: neutral ? c.chrome : colors.bg,
-        border: Border.all(
-          color: neutral ? c.borderSubtle : colors.fg.withValues(alpha: 0.18),
-        ),
-        borderRadius: BorderRadius.circular(Dt.rLg),
+        color: colors.bg,
+        border: Border.all(color: colors.fg.withValues(alpha: 0.18)),
+        borderRadius: BorderRadius.circular(Dt.rMd),
       ),
-      child: t.review == ReviewState.returned
+      child: t.review == ReviewState.returned && !t.pending
           ? _returnedBanner(theme, c, colors.fg)
           : Text(
               _banner,
               style: theme.textTheme.bodyMedium?.copyWith(
-                color: neutral ? c.textSecondary : colors.fg,
+                color: colors.fg,
                 height: 1.45,
-                fontSize: 14.5,
               ),
             ),
     );
@@ -1971,7 +1885,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
       children: [
         Row(
           children: [
-            Icon(Icons.undo_rounded, size: 17, color: fg),
+            Icon(Icons.undo_rounded, size: 16, color: fg),
             const SizedBox(width: 8),
             Expanded(
               child: Text(
@@ -1980,7 +1894,6 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
                 style: theme.textTheme.bodyMedium?.copyWith(
                   color: fg,
                   fontWeight: FontWeight.w700,
-                  fontSize: 14.5,
                 ),
               ),
             ),
@@ -1988,7 +1901,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
         ),
         if (note.isNotEmpty)
           Padding(
-            padding: const EdgeInsets.only(top: 6, left: 25),
+            padding: const EdgeInsets.only(top: 5, left: 24),
             child: selectableMentions(
               context,
               note,
@@ -1996,12 +1909,11 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: c.text,
                 height: 1.45,
-                fontSize: 14.5,
               ),
             ),
           ),
         Padding(
-          padding: const EdgeInsets.only(top: 8, left: 25),
+          padding: const EdgeInsets.only(top: 6, left: 24),
           child: Text(
             _banner,
             style: theme.textTheme.bodySmall?.copyWith(
@@ -2015,47 +1927,6 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
     );
   }
 
-  Widget _pinned(
-    ThemeData theme,
-    Clarity c, {
-    required Key key,
-    required IconData icon,
-    required Color color,
-    required String title,
-    required String body,
-  }) => Container(
-    key: key,
-    padding: const EdgeInsets.fromLTRB(14, 10, 14, 11),
-    decoration: BoxDecoration(
-      border: Border(left: BorderSide(color: color, width: 3)),
-      color: c.surfaceRaised,
-      borderRadius: BorderRadius.circular(Dt.rSm),
-    ),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            Icon(icon, size: 14, color: color),
-            const SizedBox(width: 6),
-            Text(
-              title,
-              style: theme.textTheme.labelMedium?.copyWith(
-                color: color,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 4),
-        SelectableText(body, style: theme.textTheme.bodyMedium),
-      ],
-    ),
-  );
-
-  /// A conversation line: your own comments on the right in a dark
-  /// bubble, others' on the left with their name; what happened (created,
-  /// sent, approved, returned) as a quiet line in the middle.
   /// Edits to this task kept on this device until the connection is back.
   List<QueuedEdit> get _waiting => _task.isSaved && !_task.pending
       ? [
@@ -2064,727 +1935,39 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
         ]
       : const [];
 
-  /// A comment written offline: in its bubble, marked "Waiting to send"
-  /// (or why it was refused, with Try again), with Discard.
-  Widget _queuedComment(ThemeData theme, Clarity c, QueuedEdit q) {
-    final queue = ref.read(editQueueProvider.notifier);
-    final refused = q.error != null;
-    final small = theme.textTheme.bodySmall?.copyWith(
-      color: refused ? c.negativeFg : c.textMuted,
-      fontSize: 12,
-    );
-    Widget link(String key, String label, VoidCallback onTap) => InkWell(
-      key: ValueKey('$key-${q.id}'),
-      borderRadius: BorderRadius.circular(4),
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-        child: Text(
-          label,
-          style: small?.copyWith(color: c.text, fontWeight: FontWeight.w600),
-        ),
-      ),
-    );
-    return Padding(
-      key: ValueKey('timeline-waiting-${q.id}'),
-      padding: const EdgeInsets.symmetric(vertical: 6),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.end,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Flexible(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Opacity(
-                  opacity: .72,
-                  child: Container(
-                    constraints: const BoxConstraints(maxWidth: 440),
-                    padding: const EdgeInsets.fromLTRB(14, 10, 14, 11),
-                    decoration: BoxDecoration(
-                      color: c.text,
-                      borderRadius: BorderRadius.circular(14),
-                      border: refused
-                          ? Border.all(color: c.negativeFg, width: 1.5)
-                          : null,
-                    ),
-                    child: selectableMentions(
-                      context,
-                      q.text ?? '',
-                      inverse: true,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        height: 1.45,
-                        fontSize: 14.5,
-                        color: c.surface,
-                      ),
-                    ),
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.only(top: 4),
-                  child: Wrap(
-                    alignment: WrapAlignment.end,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    spacing: 4,
-                    children: [
-                      Icon(
-                        refused
-                            ? Icons.error_outline
-                            : Icons.cloud_upload_outlined,
-                        size: 13,
-                        color: small?.color,
-                      ),
-                      Text(
-                        refused ? 'Not sent: ${q.error}' : 'Waiting to send',
-                        style: small,
-                      ),
-                      if (refused)
-                        link('waiting-retry', 'Try again', () {
-                          queue.retry(q.id);
-                        }),
-                      link('waiting-discard', 'Discard', () {
-                        queue.discard(q.id);
-                      }),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 10),
-          Initial(meta.nameOf(meta.myId), size: 30, dark: true),
-        ],
-      ),
-    );
-  }
-
-  Widget _entry(ThemeData theme, Clarity c, _Entry e) {
-    final small = theme.textTheme.bodySmall?.copyWith(
-      color: c.textMuted,
-      fontSize: 12,
-    );
-    final kind = e.kind;
-    if (kind == null || kind != CommentKind.comment) {
-      final color = switch (kind) {
-        CommentKind.approved => c.positiveFg,
-        CommentKind.returned => c.negativeFg,
-        CommentKind.submitted => c.noticeFg,
-        CommentKind.dueChanged || CommentKind.snoozed => c.textSecondary,
-        _ => c.textMuted,
-      };
-      // Dates and names follow the words; notes stay quoted under them.
-      final inline =
-          kind == CommentKind.dueChanged ||
-          kind == CommentKind.snoozed ||
-          kind == CommentKind.helpersAdded ||
-          kind == CommentKind.helpersRemoved;
-      // A reviewer's note (why it was returned) is something they said:
-      // a bubble like any comment, under the line saying what happened.
-      final said =
-          (kind == CommentKind.returned || kind == CommentKind.approved) &&
-          e.body.isNotEmpty;
-      final line = Padding(
-        key: ValueKey(
-          'timeline-${kind?.name ?? 'event'}-${e.at.millisecondsSinceEpoch}',
-        ),
-        padding: const EdgeInsets.symmetric(vertical: 8),
-        child: Column(
-          children: [
-            Text.rich(
-              TextSpan(
-                children: [
-                  TextSpan(
-                    text: e.who,
-                    style: TextStyle(
-                      fontWeight: FontWeight.w600,
-                      color: kind == null ? null : color,
-                    ),
-                  ),
-                  TextSpan(text: ' ${e.text}'),
-                  if (inline && e.body.isNotEmpty)
-                    TextSpan(
-                      text: ' ${e.body}',
-                      style: TextStyle(
-                        fontWeight: FontWeight.w600,
-                        color: c.textSecondary,
-                      ),
-                    ),
-                  TextSpan(text: ' · ${_when(e.at)}'),
-                ],
-              ),
-              textAlign: TextAlign.center,
-              style: small,
-            ),
-            if (e.body.isNotEmpty && !inline && !said)
-              Padding(
-                padding: const EdgeInsets.only(top: 4),
-                child: Text(
-                  '“${e.body}”',
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: c.textSecondary,
-                  ),
-                ),
-              ),
-          ],
-        ),
-      );
-      if (!said) return line;
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          line,
-          _bubble(
-            theme,
-            c,
-            e,
-            key: ValueKey(
-              'timeline-note-${kind!.name}-${e.at.millisecondsSinceEpoch}',
-            ),
-          ),
-        ],
-      );
-    }
-    return _bubble(
-      theme,
-      c,
-      e,
-      key: ValueKey('timeline-comment-${e.at.millisecondsSinceEpoch}'),
-    );
-  }
-
-  /// Something someone wrote: yours on the right in a dark bubble, others'
-  /// on the left with their name. A comment has its reactions and Reply
-  /// under it, then its replies, indented.
-  Widget _bubble(ThemeData theme, Clarity c, _Entry e, {required Key key}) {
-    final comment = e.comment;
-    final line = _said(
-      theme,
-      c,
-      key: key,
-      userId: e.userId,
-      who: e.who,
-      body: e.body,
-      at: e.at,
-      comment: comment,
-    );
-    if (comment == null || comment.isReply) return line;
-    final replies = [
-      for (final r in _comments ?? const <ReportComment>[])
-        if (r.parentId == comment.id) r,
-    ];
-    final replying = _replyTo == comment.id;
-    if (replies.isEmpty && !replying) return line;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        line,
-        Container(
-          key: ValueKey('replies-${comment.id}'),
-          margin: const EdgeInsets.only(left: 40, bottom: 4),
-          padding: const EdgeInsets.only(left: 12),
-          decoration: BoxDecoration(
-            border: Border(left: BorderSide(color: c.border, width: 2)),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              for (final r in replies)
-                _said(
-                  theme,
-                  c,
-                  key: ValueKey('reply-comment-${r.id}'),
-                  userId: r.userId,
-                  who: r.userId == meta.myId ? 'You' : _first(r.userName),
-                  body: r.body.trim(),
-                  at: r.createdAt,
-                  comment: r,
-                  small: true,
-                ),
-              if (replying) _replyBox(theme, c, comment),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-
-  /// The box for answering [parent], under its replies.
-  Widget _replyBox(
-    ThemeData theme,
-    Clarity c,
-    ReportComment parent,
-  ) => Container(
-    key: const ValueKey('reply-box'),
-    margin: const EdgeInsets.only(top: 6, bottom: 4),
-    padding: const EdgeInsets.fromLTRB(12, 2, 4, 2),
-    decoration: BoxDecoration(
-      color: c.surface,
-      border: Border.all(color: c.border),
-      borderRadius: BorderRadius.circular(Dt.rMd),
-    ),
-    child: Row(
-      children: [
-        Expanded(
-          child: MentionAutocomplete(
-            controller: _reply,
-            people: meta.mentionable,
-            keyPrefix: 'reply-mention',
-            child: CallbackShortcuts(
-              bindings: {
-                const SingleActivator(LogicalKeyboardKey.escape): () =>
-                    _cancelReply(),
-              },
-              child: TextField(
-                key: const ValueKey('reply-field'),
-                controller: _reply,
-                // Brought back with the task: the keyboard stays away.
-                autofocus: !_replyRestored,
-                enabled: !_busy,
-                minLines: 1,
-                maxLines: 4,
-                maxLength: 1000,
-                textCapitalization: TextCapitalization.sentences,
-                spellCheckConfiguration: AppSpellCheck.configuration,
-                contextMenuBuilder: spellCheckMenu,
-                onSubmitted: (_) => _sendReply(parent),
-                onChanged: (_) => setState(() {}),
-                decoration: InputDecoration(
-                  counterText: '',
-                  filled: false,
-                  isDense: true,
-                  border: InputBorder.none,
-                  enabledBorder: InputBorder.none,
-                  focusedBorder: InputBorder.none,
-                  disabledBorder: InputBorder.none,
-                  hintText:
-                      'Reply to ${parent.userId == meta.myId ? 'yourself' : _first(parent.userName)}',
-                ),
-              ),
-            ),
-          ),
-        ),
-        IconButton(
-          key: const ValueKey('reply-cancel'),
-          tooltip: 'Cancel reply',
-          visualDensity: VisualDensity.compact,
-          onPressed: _cancelReply,
-          icon: Icon(Icons.close, size: 16, color: c.textMuted),
-        ),
-        IconButton.filled(
-          key: const ValueKey('reply-send'),
-          tooltip: 'Send reply',
-          style: IconButton.styleFrom(
-            backgroundColor: c.text,
-            foregroundColor: c.surface,
-            disabledBackgroundColor: c.text.withValues(alpha: 0.2),
-            disabledForegroundColor: c.surface,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(Dt.rSm),
-            ),
-            fixedSize: const Size(32, 32),
-            minimumSize: const Size(32, 32),
-          ),
-          onPressed: _busy || _reply.text.trim().isEmpty
-              ? null
-              : () => _sendReply(parent),
-          icon: const Icon(Icons.arrow_upward_rounded, size: 17),
-        ),
-      ],
-    ),
-  );
-
-  /// One bubble, with its name and time, and (a comment) its reactions.
-  Widget _said(
-    ThemeData theme,
-    Clarity c, {
-    required Key key,
-    required int? userId,
-    required String who,
-    required String body,
-    required DateTime at,
-    ReportComment? comment,
-    bool small = false,
-  }) {
-    final muted = theme.textTheme.bodySmall?.copyWith(
-      color: c.textMuted,
-      fontSize: 12,
-    );
-    final mine = userId == meta.myId;
-    // A comment others answered stays, so their replies don't go with it.
-    final canDelete =
-        comment != null &&
-        (mine || _admin) &&
-        !(_comments ?? const <ReportComment>[]).any(
-          (r) => r.parentId == comment.id,
-        );
-    final live = _task.isSaved && !_task.pending;
-    final bubble = Container(
-      constraints: BoxConstraints(maxWidth: small ? 400 : 440),
-      padding: small
-          ? const EdgeInsets.fromLTRB(12, 8, 12, 9)
-          : const EdgeInsets.fromLTRB(14, 10, 14, 11),
-      decoration: BoxDecoration(
-        color: mine ? c.text : c.chrome,
-        borderRadius: BorderRadius.circular(small ? 12 : 14),
-      ),
-      child: selectableMentions(
-        context,
-        body,
-        inverse: mine,
-        style: theme.textTheme.bodyMedium?.copyWith(
-          height: 1.45,
-          fontSize: small ? 14 : 14.5,
-          color: mine ? c.surface : c.text,
-        ),
-      ),
-    );
-    final delete = canDelete
-        ? IconButton(
-            tooltip: comment.isReply ? 'Delete reply' : 'Delete comment',
-            visualDensity: VisualDensity.compact,
-            onPressed: () => _deleteComment(comment),
-            icon: Icon(Icons.delete_outline, size: 15, color: c.textMuted),
-          )
-        : null;
-    final avatar = Initial(
-      mine ? meta.nameOf(meta.myId) : who,
-      size: small ? 24 : 30,
-      dark: mine,
-    );
-    return Padding(
-      key: key,
-      padding: EdgeInsets.symmetric(vertical: small ? 4 : 6),
-      child: Row(
-        mainAxisAlignment: mine
-            ? MainAxisAlignment.end
-            : MainAxisAlignment.start,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (!mine) ...[avatar, SizedBox(width: small ? 8 : 10)],
-          ?(mine ? delete : null),
-          Flexible(
-            child: Column(
-              crossAxisAlignment: mine
-                  ? CrossAxisAlignment.end
-                  : CrossAxisAlignment.start,
-              children: [
-                bubble,
-                Padding(
-                  padding: const EdgeInsets.only(top: 4, left: 2, right: 2),
-                  child: Text(
-                    '${mine ? 'You' : who} · ${_when(at)}',
-                    style: muted,
-                  ),
-                ),
-                if (comment != null && live)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 2),
-                    child: ReactionBar(
-                      comment: comment,
-                      meta: meta,
-                      alignEnd: mine,
-                      onToggle: (emoji) => _react(comment, emoji),
-                      onReply: comment.isReply
-                          ? null
-                          : () => _startReply(comment),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          ?(mine ? null : delete),
-          if (mine) ...[SizedBox(width: small ? 8 : 10), avatar],
-        ],
-      ),
-    );
-  }
-
-  // --------------------------------------------------------- Right side ---
-
-  Widget _fieldLabel(
-    ThemeData theme,
-    Clarity c,
-    String text, {
-    bool locked = false,
-  }) => Padding(
-    padding: const EdgeInsets.only(top: 20, bottom: 8),
-    child: Row(
-      children: [
-        Flexible(
-          child: Text(
-            text,
-            style: theme.textTheme.labelLarge?.copyWith(
-              color: c.textSecondary,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ),
-        if (locked) ...[
-          const SizedBox(width: 6),
-          Icon(
-            Icons.lock_outline,
-            size: 14,
-            color: c.textMuted,
-            semanticLabel: 'locked',
-          ),
-        ],
-      ],
-    ),
-  );
-
-  /// A field this person can't change: its value, a lock and who can.
-  Widget _locked(
-    ThemeData theme,
-    Clarity c,
-    String value,
-    String note, {
-    Key? key,
-    Widget? action,
-    Widget? lead,
-  }) => Padding(
-    key: key,
-    padding: const EdgeInsets.only(left: 2),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            if (lead != null) ...[lead, const SizedBox(width: 10)],
-            Expanded(
-              child: Text(
-                value,
-                style: theme.textTheme.bodyLarge?.copyWith(
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-            ),
-          ],
-        ),
-        if (note.isNotEmpty) ...[
-          const SizedBox(height: 2),
-          Text(
-            note,
-            style: theme.textTheme.bodySmall?.copyWith(color: c.textMuted),
-          ),
-        ],
-        ?action,
-      ],
-    ),
-  );
-
-  Widget _side(ThemeData theme, Clarity c, {required bool wide}) {
-    final t = _task;
-    final r = _rights;
-    final setBy = r.role == TaskRole.doer
-        ? 'Set by $_assigner'
-        : r.locked
-        ? _lockedWhy
-        : '';
-    final fields = Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        _fieldLabel(theme, c, 'Status', locked: !r.setStatus),
-        _statusField(theme, c),
-        _fieldLabel(theme, c, 'Due', locked: !r.changeDue),
-        if (r.changeDue)
-          _dueTiles(theme, c)
-        else
-          _locked(
-            theme,
-            c,
-            _dueWords(t),
-            setBy,
-            key: const ValueKey('detail-due-locked'),
-            action: r.askForTime
-                ? Align(
-                    alignment: Alignment.centerLeft,
-                    child: TextButton.icon(
-                      key: const ValueKey('detail-ask-time'),
-                      style: TextButton.styleFrom(
-                        padding: EdgeInsets.zero,
-                        visualDensity: VisualDensity.compact,
-                      ),
-                      onPressed: _askForTime,
-                      icon: const Icon(Icons.more_time, size: 16),
-                      label: Text('Ask $_assigner for more time'),
-                    ),
-                  )
-                : null,
-          ),
-        _fieldLabel(theme, c, 'Students', locked: !r.editContent),
-        StudentRefsField(
-          key: const ValueKey('detail-students'),
-          refs: _refs,
-          enabled: r.editContent && !_busy,
-          keyPrefix: 'detail-student',
-          onChanged: (refs) {
-            setState(() => _refs = refs);
-            _set((x) => x.copyWith(reference: refs.text));
-          },
-        ),
-        ..._paymentsField(theme, c),
-        _fieldLabel(theme, c, 'Urgency', locked: !r.changeUrgency),
-        if (r.changeUrgency)
-          AppSelect<TaskUrgency>(
-            key: const ValueKey('detail-urgency'),
-            value: t.urgency,
-            isExpanded: true,
-            decoration: const InputDecoration(isDense: true),
-            items: [
-              for (final u in TaskUrgency.values)
-                DropdownMenuItem(
-                  value: u,
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      UrgencyIcon(u, labelled: false),
-                      const SizedBox(width: 6),
-                      Flexible(
-                        child: Text(u.label, overflow: TextOverflow.ellipsis),
-                      ),
-                    ],
-                  ),
-                ),
-            ],
-            onChanged: _busy
-                ? null
-                : (u) {
-                    if (u != null && u != t.urgency) {
-                      _set((x) => x.copyWith(urgency: u));
-                    }
-                  },
-          )
-        else
-          _locked(
-            theme,
-            c,
-            t.urgency.label,
-            setBy,
-            lead: UrgencyIcon(t.urgency, labelled: false),
-          ),
-        _fieldLabel(theme, c, 'Done by'),
-        _locked(
-          theme,
-          c,
-          _mine
-              ? 'You'
-              : [
-                  t.userName.isEmpty ? 'Someone' : t.userName,
-                  if (t.departmentName.isNotEmpty) t.departmentName,
-                ].join(' · '),
-          t.isAssigned
-              ? 'Given by ${_assigner == 'you' ? 'you' : _assigner}'
-              : '',
-          key: const ValueKey('detail-owner'),
-          lead: Initial(
-            _mine ? meta.nameOf(meta.myId) : t.userName,
-            size: 26,
-            dark: _mine,
-          ),
-          action: r.reassign && t.isSaved
-              ? Align(
-                  alignment: Alignment.centerLeft,
-                  child: TextButton.icon(
-                    key: const ValueKey('detail-give'),
-                    style: TextButton.styleFrom(
-                      padding: EdgeInsets.zero,
-                      visualDensity: VisualDensity.compact,
-                    ),
-                    onPressed: _busy ? null : _giveAway,
-                    icon: const Icon(Icons.swap_horiz_rounded, size: 17),
-                    label: const Text('Give it to someone else…'),
-                  ),
-                )
-              : null,
-        ),
-        ..._helpersField(theme, c),
-        ..._countriesField(theme, c, setBy),
-        _fieldLabel(theme, c, 'Reviewer', locked: !r.changeReviewer),
-        if (r.changeReviewer)
-          _reviewerField(theme, c)
-        else
-          _locked(
-            theme,
-            c,
-            t.reviewerId == null
-                ? 'Management'
-                : [
-                    for (final r in _reviewers(t))
-                      r.id == meta.myId ? 'You' : r.fullName,
-                  ].join(', '),
-            t.reviewerId == null ? 'Any director or admin approves it' : setBy,
-            lead: t.reviewerId == null
-                ? null
-                : Initial(
-                    t.reviewerId == meta.myId
-                        ? meta.nameOf(meta.myId)
-                        : (t.reviewerName.isEmpty
-                              ? meta.nameOf(t.reviewerId)
-                              : t.reviewerName),
-                    size: 26,
-                    dark: t.reviewerId == meta.myId,
-                  ),
-          ),
-        if (r.changeDue) ...[
-          _fieldLabel(theme, c, 'Repeats'),
-          AppSelect<TaskRepeat?>(
-            key: const ValueKey('detail-repeat'),
-            value: _task.repeat,
-            isExpanded: true,
-            decoration: const InputDecoration(isDense: true),
-            items: [
-              const DropdownMenuItem<TaskRepeat?>(
-                value: null,
-                child: Text('Doesn’t repeat'),
-              ),
-              for (final rep in TaskRepeat.values)
-                DropdownMenuItem<TaskRepeat?>(
-                  value: rep,
-                  child: Text(rep.label),
-                ),
-            ],
-            onChanged: _busy
-                ? null
-                : (rep) {
-                    if (rep != _task.repeat) {
-                      _set((x) => x.copyWith(repeat: rep));
-                    }
-                  },
-          ),
-        ],
-        ..._countsField(theme, c),
-      ],
-    );
-    final actions = _actions(theme, c);
-    if (!wide) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [fields, const SizedBox(height: 20), ?actions],
-      );
-    }
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Expanded(
-          child: SingleChildScrollView(
-            key: const ValueKey('detail-side'),
-            padding: const EdgeInsets.fromLTRB(24, 4, 24, 16),
-            child: fields,
-          ),
-        ),
-        if (actions != null)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(24, 12, 24, 20),
-            child: actions,
-          ),
-      ],
-    );
-  }
+  // ------------------------------------------------------------- Status ---
 
   Widget _statusField(ThemeData theme, Clarity c) {
     final t = _task;
     final r = _rights;
+    // Why it's waiting or blocked, under where it is.
+    final reason =
+        _blocking == null && t.status.needsReason && t.blocker.isNotEmpty
+        ? Padding(
+            key: const ValueKey('detail-reason'),
+            padding: const EdgeInsets.only(top: 8, left: 2),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.only(top: 2),
+                  child: Icon(
+                    t.status.icon,
+                    size: 15,
+                    color: reasonColor(t, theme),
+                  ),
+                ),
+                const SizedBox(width: 7),
+                Expanded(
+                  child: SelectableText(
+                    t.blocker,
+                    style: theme.textTheme.bodyMedium,
+                  ),
+                ),
+              ],
+            ),
+          )
+        : null;
     if (!r.setStatus) {
       final value = t.review == ReviewState.submitted
           ? 'In review'
@@ -2816,28 +1999,38 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
         key: const ValueKey('detail-status-locked'),
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-            decoration: BoxDecoration(
-              color: colors.bg,
-              borderRadius: BorderRadius.circular(99),
-            ),
-            child: Text(
-              value,
-              style: theme.textTheme.labelLarge?.copyWith(
-                color: colors.fg,
-                fontWeight: FontWeight.w600,
+          Wrap(
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 12,
+            runSpacing: 6,
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 6,
+                ),
+                decoration: BoxDecoration(
+                  color: colors.bg,
+                  borderRadius: BorderRadius.circular(99),
+                ),
+                child: Text(
+                  value,
+                  style: theme.textTheme.labelLarge?.copyWith(
+                    color: colors.fg,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
               ),
-            ),
+              if (line.isNotEmpty)
+                Text(
+                  line,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: c.textMuted,
+                  ),
+                ),
+            ],
           ),
-          if (line.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.only(top: 6, left: 2),
-              child: Text(
-                line,
-                style: theme.textTheme.bodySmall?.copyWith(color: c.textMuted),
-              ),
-            ),
+          ?reason,
         ],
       );
     }
@@ -2845,65 +2038,31 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Column(
-          children: [
+        ChoiceBar<ReportStatus>(
+          selected: current,
+          onChanged: _busy ? null : _setStatus,
+          // Pressed again, the reason can be changed.
+          again: (s) => s.needsReason,
+          options: [
             for (final s in ReportStatus.working)
-              Semantics(
-                selected: s == current,
-                inMutuallyExclusiveGroup: true,
-                button: true,
-                child: Padding(
-                  padding: const EdgeInsets.only(bottom: 4),
-                  child: Material(
-                    color: s == current ? c.surface : Colors.transparent,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(Dt.rMd),
-                      side: BorderSide(
-                        color: s == current ? c.text : Colors.transparent,
-                        width: 1.5,
-                      ),
-                    ),
-                    child: InkWell(
-                      key: ValueKey('detail-status-${s.code}'),
-                      borderRadius: BorderRadius.circular(Dt.rMd),
-                      onTap: _busy ? null : () => _setStatus(s),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 9,
-                        ),
-                        child: Row(
-                          children: [
-                            StateIcon(switch (s) {
-                              ReportStatus.inProgress => StateMark.doing,
-                              ReportStatus.waiting => StateMark.waiting,
-                              ReportStatus.blocked => StateMark.blocked,
-                              _ => StateMark.toDo,
-                            }, size: 15),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Text(
-                                s == ReportStatus.waiting
-                                    ? 'Waiting on someone'
-                                    : s.label,
-                                style: theme.textTheme.bodyLarge?.copyWith(
-                                  fontWeight: s == current
-                                      ? FontWeight.w600
-                                      : FontWeight.w400,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
+              (
+                value: s,
+                label: s == ReportStatus.waiting
+                    ? 'Waiting on someone'
+                    : s.label,
+                key: ValueKey('detail-status-${s.code}'),
+                lead: StateIcon(switch (s) {
+                  ReportStatus.inProgress => StateMark.doing,
+                  ReportStatus.waiting => StateMark.waiting,
+                  ReportStatus.blocked => StateMark.blocked,
+                  _ => StateMark.toDo,
+                }, size: 13),
               ),
           ],
         ),
+        ?reason,
         if (_blocking != null) ...[
-          const SizedBox(height: 8),
+          const SizedBox(height: 10),
           TextField(
             key: const ValueKey('detail-blocker'),
             controller: _blocker,
@@ -2926,12 +2085,13 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
           ),
           const SizedBox(height: 8),
           Row(
+            mainAxisAlignment: MainAxisAlignment.end,
             children: [
               TextButton(
                 onPressed: () => setState(() => _blocking = null),
                 child: const Text('Cancel'),
               ),
-              const Spacer(),
+              const SizedBox(width: 8),
               FilledButton(
                 key: const ValueKey('detail-blocker-save'),
                 style: inkButton(theme),
@@ -2940,36 +2100,161 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
               ),
             ],
           ),
-        ] else
-          Padding(
-            padding: const EdgeInsets.only(top: 4, left: 4),
-            child: Text(
-              'Waiting and Blocked ask for a short reason.',
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: c.textMuted,
-                fontSize: 12,
-              ),
+        ],
+      ],
+    );
+  }
+
+  // --------------------------------------------------------------- When ---
+
+  /// The due day, how urgent it is and whether it repeats.
+  Widget _whenField(ThemeData theme, Clarity c, {required bool roomy}) {
+    final t = _task;
+    final r = _rights;
+    final setBy = _setBy;
+    final value = theme.textTheme.bodyMedium?.copyWith(
+      fontWeight: FontWeight.w600,
+      fontSize: 14.5,
+    );
+    final muted = theme.textTheme.bodySmall?.copyWith(color: c.textMuted);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _line(
+          theme,
+          c,
+          'Due',
+          r.changeDue
+              ? _dueTiles(theme, c)
+              : Column(
+                  key: const ValueKey('detail-due-locked'),
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(_dueWords(t), style: value),
+                    if (setBy.isNotEmpty) Text(setBy, style: muted),
+                    if (r.askForTime)
+                      TextButton.icon(
+                        key: const ValueKey('detail-ask-time'),
+                        style: _linkStyle(theme).copyWith(
+                          padding: const WidgetStatePropertyAll(
+                            EdgeInsets.zero,
+                          ),
+                        ),
+                        onPressed: _askForTime,
+                        icon: const Icon(Icons.more_time, size: 16),
+                        label: Text('Ask $_assigner for more time'),
+                      ),
+                  ],
+                ),
+          roomy: roomy,
+          locked: !r.changeDue,
+        ),
+        _line(
+          theme,
+          c,
+          'Urgency',
+          r.changeUrgency
+              ? ChoiceBar<TaskUrgency>(
+                  key: const ValueKey('detail-urgency'),
+                  selected: t.urgency,
+                  onChanged: _busy
+                      ? null
+                      : (u) => _set((x) => x.copyWith(urgency: u)),
+                  options: [
+                    for (final u in TaskUrgency.values)
+                      (
+                        value: u,
+                        label: u.label,
+                        key: ValueKey('detail-urgency-${u.name}'),
+                        lead: null,
+                      ),
+                  ],
+                )
+              : Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 8,
+                  children: [
+                    UrgencyIcon(t.urgency, labelled: false),
+                    Text(t.urgency.label, style: value),
+                    if (setBy.isNotEmpty) Text(setBy, style: muted),
+                  ],
+                ),
+          roomy: roomy,
+          locked: !r.changeUrgency,
+          last: !r.changeDue,
+        ),
+        if (r.changeDue)
+          _line(
+            theme,
+            c,
+            'Repeats',
+            ChoiceBar<TaskRepeat?>(
+              key: const ValueKey('detail-repeat'),
+              selected: t.repeat,
+              onChanged: _busy
+                  ? null
+                  : (rep) => _set((x) => x.copyWith(repeat: rep)),
+              options: [
+                (
+                  value: null,
+                  label: 'Doesn’t repeat',
+                  key: const ValueKey('detail-repeat-none'),
+                  lead: null,
+                ),
+                for (final rep in TaskRepeat.values)
+                  (
+                    value: rep,
+                    label: rep.label,
+                    key: ValueKey('detail-repeat-${rep.code}'),
+                    lead: null,
+                  ),
+              ],
             ),
+            roomy: roomy,
+            last: true,
           ),
       ],
     );
   }
+
+  /// Who sets what this person can't change.
+  String get _setBy => _rights.role == TaskRole.doer
+      ? 'Set by $_assigner'
+      : _rights.locked
+      ? _lockedWhy
+      : '';
 
   /// Monday to Friday of the week it's due in (or this week), each a tile;
   /// then another date, no date, and the time it's due by.
   Widget _dueTiles(ThemeData theme, Clarity c) {
     final t = _task;
     final anchor = t.dueDate ?? _today;
-    final monday = anchor.subtract(Duration(days: anchor.weekday - 1));
-    final days = [for (var i = 0; i < 5; i++) monday.add(Duration(days: i))];
+    final days = [
+      for (var i = 1; i <= 5; i++)
+        DateTime(anchor.year, anchor.month, anchor.day - anchor.weekday + i),
+    ];
     final inWeek = t.dueDate != null && days.contains(t.dueDate);
+    final scale = (MediaQuery.textScalerOf(context).scale(14) / 14).clamp(
+      1.0,
+      1.5,
+    );
     Widget tile(DateTime d) {
       final selected = d == t.dueDate;
       final past = d.isBefore(_today);
       final isToday = d == _today;
-      return Expanded(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 2),
+      final ink = selected
+          ? c.surface
+          : past
+          ? c.textMuted
+          : c.text;
+      return Semantics(
+        selected: selected,
+        button: true,
+        label: _longDay.format(d),
+        excludeSemantics: true,
+        child: SizedBox(
+          width: 43 * scale,
+          height: 43 * scale,
           child: Material(
             color: selected ? c.text : c.surface,
             shape: RoundedRectangleBorder(
@@ -2979,40 +2264,38 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
                     ? c.text
                     : isToday
                     ? Dt.brandGold
-                    : c.surface,
-                width: isToday && !selected ? 1.5 : 1,
+                    : c.border,
+                width: isToday && !selected ? 1.6 : 1,
               ),
             ),
             child: InkWell(
               key: ValueKey('detail-due-${dateKey(d)}'),
-              borderRadius: BorderRadius.circular(Dt.rSm),
+              borderRadius: BorderRadius.circular(Dt.rMd),
               onTap: _busy || selected
                   ? null
                   : () => _set((x) => x.copyWith(dueDate: d)),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 7),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
                 child: Column(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
-                      _weekday.format(d).substring(0, 1),
+                      _weekday.format(d),
                       style: theme.textTheme.labelSmall?.copyWith(
+                        fontSize: 11,
+                        height: 1.2,
                         color: selected
-                            ? c.surface
-                            : past
-                            ? c.textMuted
-                            : c.textSecondary,
+                            ? c.surface.withValues(alpha: .85)
+                            : c.textMuted,
                       ),
                     ),
                     Text(
                       '${d.day}',
                       style: theme.textTheme.titleSmall?.copyWith(
                         fontWeight: FontWeight.w700,
-                        fontSize: 16,
-                        color: selected
-                            ? c.surface
-                            : past
-                            ? c.textMuted
-                            : c.text,
+                        fontSize: 15,
+                        height: 1.25,
+                        color: ink,
                       ),
                     ),
                   ],
@@ -3024,67 +2307,50 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
       );
     }
 
-    final small = theme.textTheme.bodySmall?.copyWith(fontSize: 12.5);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+    final link = _linkStyle(theme);
+    return Wrap(
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 5,
+      runSpacing: 4,
       children: [
-        Row(children: [for (final d in days) tile(d)]),
-        const SizedBox(height: 6),
-        Wrap(
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: 2,
-          children: [
-            TextButton(
-              key: const ValueKey('detail-due-other'),
-              style: TextButton.styleFrom(
-                visualDensity: VisualDensity.compact,
-                padding: const EdgeInsets.symmetric(horizontal: 6),
-              ),
-              onPressed: _busy
-                  ? null
-                  : () async {
-                      final d = await _pickDate(initial: t.dueDate);
-                      if (d != null) await _set((x) => x.copyWith(dueDate: d));
-                    },
-              child: Text(
-                t.dueDate != null && !inWeek
-                    ? (t.dueDate!.year == _today.year ? _day : _longDay).format(
-                        t.dueDate!,
-                      )
-                    : 'Other date',
-                style: small,
-              ),
-            ),
-            Text('·', style: small?.copyWith(color: c.textMuted)),
-            TextButton(
-              key: const ValueKey('detail-due-none'),
-              style: TextButton.styleFrom(
-                visualDensity: VisualDensity.compact,
-                padding: const EdgeInsets.symmetric(horizontal: 6),
-              ),
-              onPressed: _busy || t.dueDate == null
-                  ? null
-                  : () =>
-                        _set((x) => x.copyWith(dueDate: null, dueMinute: null)),
-              child: Text(
-                t.dueDate == null ? 'No date ✓' : 'No date',
-                style: small,
-              ),
-            ),
-            if (t.dueDate != null) ...[
-              Text('·', style: small?.copyWith(color: c.textMuted)),
+        for (final d in days) tile(d),
+        TextButton(
+          key: const ValueKey('detail-due-other'),
+          style: link,
+          onPressed: _busy
+              ? null
+              : () async {
+                  final d = await _pickDate(initial: t.dueDate);
+                  if (d != null) await _set((x) => x.copyWith(dueDate: d));
+                },
+          child: Text(
+            t.dueDate != null && !inWeek
+                ? (t.dueDate!.year == _today.year ? _day : _longDay).format(
+                    t.dueDate!,
+                  )
+                : 'Other date',
+          ),
+        ),
+        TextButton(
+          key: const ValueKey('detail-due-none'),
+          style: link,
+          onPressed: _busy || t.dueDate == null
+              ? null
+              : () => _set((x) => x.copyWith(dueDate: null, dueMinute: null)),
+          child: Text(t.dueDate == null ? 'No date ✓' : 'No date'),
+        ),
+        if (t.dueDate != null)
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
               TextButton(
                 key: const ValueKey('detail-due-time'),
-                style: TextButton.styleFrom(
-                  visualDensity: VisualDensity.compact,
-                  padding: const EdgeInsets.symmetric(horizontal: 6),
-                ),
+                style: link,
                 onPressed: _busy ? null : _pickDueTime,
                 child: Text(
                   t.dueMinute == null
                       ? 'By 5 pm'
                       : 'By ${dueTimeText(t.dueMinute!)}',
-                  style: small,
                 ),
               ),
               if (t.dueMinute != null)
@@ -3098,67 +2364,291 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
                   icon: const Icon(Icons.close, size: 15),
                 ),
             ],
-          ],
-        ),
-        if (t.isOverdue(_today))
-          Text(
-            'Overdue since ${_day.format(t.dueDate!)}',
-            style: theme.textTheme.bodySmall?.copyWith(color: c.negativeFg),
           ),
       ],
     );
   }
 
-  /// Who reviews it: one or more people other than the person doing it
-  /// (any of them approves or returns it), or nobody: management. The
-  /// names open under the field, so the chosen ones stay in view.
-  Widget _reviewerField(ThemeData theme, Clarity c) {
-    final t = _task;
-    // Never the person doing it, and not yourself (unless you're one
-    // already: then you can take yourself off).
-    final people = meta.everyone(except: {meta.myId, ?t.userId});
+  // ----------------------------------------------- People and Linked to ---
+
+  /// "Helpers  Mike ⌄": pressed, [editor] opens under it. No [editor]: it
+  /// can't be changed, and [note] says why or by whom.
+  Widget _fact(
+    ThemeData theme,
+    Clarity c,
+    String id,
+    String label,
+    String value, {
+    Key? key,
+    String after = '',
+    bool empty = false,
+    String note = '',
+    Widget? lead,
+    Widget Function()? editor,
+  }) {
+    final open = editor != null && _row == id;
+    final muted = theme.textTheme.bodySmall?.copyWith(
+      color: c.textMuted,
+      fontSize: 12.5,
+    );
     return Column(
+      key: key,
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      mainAxisSize: MainAxisSize.min,
       children: [
-        PeopleField(
-          key: const ValueKey('detail-reviewer'),
-          people: people,
-          chosen: [
-            for (final r in _reviewers(t))
-              r.id == meta.myId ? MentionPerson(r.id, 'You', r.username) : r,
-          ],
-          enabled: !_busy,
-          max: 6,
-          keyPrefix: 'detail-reviewer',
-          hint: t.reviewerIds.isEmpty ? 'Choose a reviewer' : 'Add a reviewer',
-          onChanged: (chosen) {
-            final ids = [for (final p in chosen) p.id];
-            if (listEquals(ids, t.reviewerIds)) return;
-            _set(
-              (x) => x.copyWith(
-                reviewerId: ids.isEmpty ? null : ids.first,
-                reviewerName: ids.isEmpty ? '' : meta.nameOf(ids.first),
-                moreReviewers: [
-                  for (final p in chosen.skip(1))
-                    MentionPerson(p.id, meta.nameOf(p.id), p.username),
+        Semantics(
+          button: editor != null,
+          expanded: editor == null ? null : open,
+          child: InkWell(
+            key: ValueKey('detail-row-$id'),
+            borderRadius: BorderRadius.circular(Dt.rSm),
+            onTap: editor == null
+                ? null
+                : () => setState(() => _row = open ? null : id),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 34),
+              child: Row(
+                children: [
+                  SizedBox(
+                    width: 72,
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: c.textSecondary,
+                        fontSize: 13.5,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  if (lead != null) ...[lead, const SizedBox(width: 7)],
+                  Expanded(
+                    child: Text.rich(
+                      TextSpan(
+                        children: [
+                          TextSpan(
+                            text: value,
+                            style: empty
+                                ? TextStyle(color: c.textMuted)
+                                : const TextStyle(fontWeight: FontWeight.w600),
+                          ),
+                          if (after.isNotEmpty)
+                            TextSpan(
+                              text: '  $after',
+                              style: TextStyle(
+                                color: c.textMuted,
+                                fontSize: 13,
+                              ),
+                            ),
+                        ],
+                      ),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        fontSize: 14.5,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  if (editor != null)
+                    AnimatedRotation(
+                      duration: const Duration(milliseconds: 140),
+                      turns: open ? .5 : 0,
+                      child: Icon(
+                        Icons.keyboard_arrow_down_rounded,
+                        size: 19,
+                        color: c.textSecondary,
+                      ),
+                    )
+                  else
+                    Icon(
+                      Icons.lock_outline,
+                      size: 13,
+                      color: c.textMuted,
+                      semanticLabel: 'locked',
+                    ),
                 ],
               ),
-            );
-          },
-        ),
-        Padding(
-          padding: const EdgeInsets.only(top: 6, left: 2),
-          child: Text(
-            t.reviewerIds.isEmpty
-                ? 'Nobody chosen: any director or admin approves it.'
-                : t.reviewerIds.length == 1
-                ? 'They approve it or return it.'
-                : 'Any of them can approve it or return it.',
-            style: theme.textTheme.bodySmall?.copyWith(color: c.textMuted),
+            ),
           ),
         ),
+        if (note.isNotEmpty && !open)
+          Padding(
+            padding: const EdgeInsets.only(left: 78, bottom: 4),
+            child: Text(note, style: muted),
+          ),
+        if (open)
+          Padding(
+            key: ValueKey('detail-open-$id'),
+            padding: const EdgeInsets.only(top: 4, bottom: 10),
+            child: editor(),
+          ),
       ],
+    );
+  }
+
+  static String _list(Iterable<String> names) => names.length < 3
+      ? names.join(' and ')
+      : '${names.take(names.length - 1).join(', ')} and ${names.last}';
+
+  List<Widget> _people(ThemeData theme, Clarity c) {
+    final t = _task;
+    final r = _rights;
+    final muted = theme.textTheme.bodySmall?.copyWith(color: c.textMuted);
+    final given = t.isAssigned
+        ? 'Given by ${_assigner == 'you' ? 'you' : _assigner}'
+        : '';
+    final reviewers = _reviewers(t);
+    return [
+      Text('People', style: _sectionStyle(theme)),
+      const SizedBox(height: 4),
+      _fact(
+        theme,
+        c,
+        'owner',
+        'Done by',
+        _mine
+            ? 'You'
+            : t.userName.isEmpty
+            ? 'Someone'
+            : t.userName,
+        after: _mine ? '' : t.departmentName,
+        key: const ValueKey('detail-owner'),
+        note: given,
+        editor: r.reassign && t.isSaved
+            ? () => Align(
+                alignment: Alignment.centerLeft,
+                child: OutlinedButton.icon(
+                  key: const ValueKey('detail-give'),
+                  style: quietOutline(theme),
+                  onPressed: _busy ? null : _giveAway,
+                  icon: const Icon(Icons.swap_horiz_rounded, size: 17),
+                  label: const Text('Give it to someone else…'),
+                ),
+              )
+            : null,
+      ),
+      if (t.isSaved && (r.manageHelpers || t.helpers.isNotEmpty)) ...[
+        _fact(
+          theme,
+          c,
+          'helpers',
+          'Helpers',
+          t.helpers.isEmpty
+              ? 'Nobody yet'
+              : _list([
+                  for (final h in t.helpers)
+                    h.id == meta.myId ? 'You' : _first(h.fullName),
+                ]),
+          empty: t.helpers.isEmpty,
+          editor: r.manageHelpers
+              ? () => PeopleField(
+                  key: const ValueKey('detail-helpers'),
+                  people: meta.everyone(except: {?t.userId}),
+                  chosen: [
+                    for (final h in t.helpers)
+                      h.id == meta.myId
+                          ? MentionPerson(h.id, 'You', h.username)
+                          : h,
+                  ],
+                  enabled: !_busy,
+                  keyPrefix: 'detail-helper',
+                  hint: 'Ask someone to help',
+                  onChanged: (people) =>
+                      _setHelpers([for (final p in people) p.id]),
+                )
+              : null,
+        ),
+        if (r.leaveHelping)
+          Padding(
+            padding: const EdgeInsets.only(left: 70),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                key: const ValueKey('detail-leave-helping'),
+                style: _linkStyle(theme),
+                onPressed: _busy
+                    ? null
+                    : () => _setHelpers([
+                        for (final h in t.helpers)
+                          if (h.id != meta.myId) h.id,
+                      ], leaving: true),
+                icon: const Icon(Icons.logout_rounded, size: 16),
+                label: const Text('Stop helping'),
+              ),
+            ),
+          ),
+      ],
+      _fact(
+        theme,
+        c,
+        'reviewer',
+        'Reviewer',
+        reviewers.isEmpty
+            ? 'Any director or admin'
+            : [
+                for (final p in reviewers)
+                  p.id == meta.myId
+                      ? 'You'
+                      : reviewers.length == 1
+                      ? p.fullName
+                      : _first(p.fullName),
+              ].join(', '),
+        note: r.changeReviewer || reviewers.isEmpty ? '' : _setBy,
+        editor: r.changeReviewer
+            ? () => Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _reviewerField(theme, c),
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6, left: 2),
+                    child: Text(
+                      t.reviewerIds.isEmpty
+                          ? 'Nobody chosen: any director or admin approves it.'
+                          : t.reviewerIds.length == 1
+                          ? 'They approve it or return it.'
+                          : 'Any of them can approve it or return it.',
+                      style: muted,
+                    ),
+                  ),
+                ],
+              )
+            : null,
+      ),
+    ];
+  }
+
+  /// Who reviews it: one or more people other than the person doing it
+  /// (any of them approves or returns it), or nobody: management.
+  Widget _reviewerField(ThemeData theme, Clarity c) {
+    final t = _task;
+    return PeopleField(
+      key: const ValueKey('detail-reviewer'),
+      // Never the person doing it, and not yourself (unless you're one
+      // already: then you can take yourself off).
+      people: meta.everyone(except: {meta.myId, ?t.userId}),
+      chosen: [
+        for (final r in _reviewers(t))
+          r.id == meta.myId ? MentionPerson(r.id, 'You', r.username) : r,
+      ],
+      enabled: !_busy,
+      max: 6,
+      keyPrefix: 'detail-reviewer',
+      hint: t.reviewerIds.isEmpty ? 'Choose a reviewer' : 'Add a reviewer',
+      onChanged: (chosen) {
+        final ids = [for (final p in chosen) p.id];
+        if (listEquals(ids, t.reviewerIds)) return;
+        _set(
+          (x) => x.copyWith(
+            reviewerId: ids.isEmpty ? null : ids.first,
+            reviewerName: ids.isEmpty ? '' : meta.nameOf(ids.first),
+            moreReviewers: [
+              for (final p in chosen.skip(1))
+                MentionPerson(p.id, meta.nameOf(p.id), p.username),
+            ],
+          ),
+        );
+      },
     );
   }
 
@@ -3179,102 +2669,101 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
         ),
   ];
 
-  /// People helping on it: chosen by whoever owns, gave or does it; a
-  /// helper sees them and can stop helping.
-  List<Widget> _helpersField(ThemeData theme, Clarity c) {
-    final t = _task;
-    final r = _rights;
-    if (!t.isSaved) return const [];
-    if (!r.manageHelpers && t.helpers.isEmpty) return const [];
-    return [
-      _fieldLabel(theme, c, 'Helpers', locked: !r.manageHelpers),
-      PeopleField(
-        key: const ValueKey('detail-helpers'),
-        people: meta.everyone(except: {?t.userId}),
-        chosen: [
-          for (final h in t.helpers)
-            h.id == meta.myId ? MentionPerson(h.id, 'You', h.username) : h,
-        ],
-        enabled: r.manageHelpers && !_busy,
-        keyPrefix: 'detail-helper',
-        hint: 'Ask someone to help',
-        onChanged: (people) => _setHelpers([for (final p in people) p.id]),
-      ),
-      if (r.leaveHelping)
-        Align(
-          alignment: Alignment.centerLeft,
-          child: TextButton.icon(
-            key: const ValueKey('detail-leave-helping'),
-            style: TextButton.styleFrom(
-              padding: EdgeInsets.zero,
-              visualDensity: VisualDensity.compact,
-            ),
-            onPressed: _busy
-                ? null
-                : () => _setHelpers([
-                    for (final h in t.helpers)
-                      if (h.id != meta.myId) h.id,
-                  ], leaving: true),
-            icon: const Icon(Icons.logout_rounded, size: 16),
-            label: const Text('Stop helping'),
-          ),
-        ),
-    ];
-  }
-
-  /// The countries it's about (their flags show on its card): changed by
-  /// whoever can change what it is.
-  List<Widget> _countriesField(ThemeData theme, Clarity c, String setBy) {
+  /// The students, countries and payments it's about.
+  List<Widget> _linkedTo(ThemeData theme, Clarity c) {
     final t = _task;
     final edit = _rights.editContent;
-    if (!edit && t.countries.isEmpty) return const [];
+    final names = _refs.names;
+    final sees = ref.watch(seesTransactionsProvider);
+    final live = t.isSaved && !t.pending;
+    final many = t.paymentIds.length;
+    final counted = many == 1 ? '1 payment' : '$many payments';
+    // The sum of those on this device; the count is of all of them.
+    String? sum;
+    if (sees && many > 0) {
+      ref.watch(dataVersionProvider);
+      final repo = ref.read(revenueRepositoryProvider);
+      final found = [for (final id in t.paymentIds) ?repo.entry(id)];
+      if (found.length == many) {
+        sum = formatMoney(
+          found.fold(0, (all, e) => all + e.amountCents),
+          ref.watch(currencyProvider),
+        );
+      }
+    }
     return [
-      _fieldLabel(theme, c, 'Countries', locked: !edit),
-      if (edit)
-        CountryPicker(
-          key: const ValueKey('detail-countries'),
-          chosen: t.countries,
-          keyPrefix: 'detail-country',
-          columns: true,
-          onChanged: _busy
-              ? null
-              : (ids) => _set((x) => x.copyWith(countries: ids)),
-        )
-      else
-        _locked(
+      Text('Linked to', style: _sectionStyle(theme)),
+      const SizedBox(height: 4),
+      _fact(
+        theme,
+        c,
+        'students',
+        names.length > 1 ? 'Students' : 'Student',
+        names.isEmpty ? 'None' : names.join(', '),
+        empty: names.isEmpty,
+        editor: edit
+            ? () => StudentRefsField(
+                key: const ValueKey('detail-students'),
+                refs: _refs,
+                enabled: !_busy,
+                keyPrefix: 'detail-student',
+                onChanged: (refs) {
+                  setState(() => _refs = refs);
+                  _set((x) => x.copyWith(reference: refs.text));
+                },
+              )
+            : null,
+      ),
+      if (edit || t.countries.isNotEmpty)
+        _fact(
           theme,
           c,
-          countryNames(t.countries),
-          setBy,
-          key: const ValueKey('detail-countries-locked'),
-          lead: TaskFlags(t.countries, height: 14),
+          'countries',
+          t.countries.length > 1 ? 'Countries' : 'Country',
+          t.countries.isEmpty ? 'None' : countryNames(t.countries),
+          empty: t.countries.isEmpty,
+          key: edit ? null : const ValueKey('detail-countries-locked'),
+          lead: t.countries.isEmpty
+              ? null
+              : TaskFlags(t.countries, height: 13, named: false),
+          editor: edit
+              ? () => CountryPicker(
+                  key: const ValueKey('detail-countries'),
+                  chosen: t.countries,
+                  keyPrefix: 'detail-country',
+                  columns: true,
+                  onChanged: _busy
+                      ? null
+                      : (ids) => _set((x) => x.copyWith(countries: ids)),
+                )
+              : null,
         ),
-    ];
-  }
-
-  /// Revenue transactions linked to it: linked and unlinked by people who
-  /// see all transactions; others see how many there are.
-  List<Widget> _paymentsField(ThemeData theme, Clarity c) {
-    final t = _task;
-    final sees = ref.watch(seesTransactionsProvider);
-    if (t.paymentIds.isEmpty && (!sees || !t.isSaved || t.pending)) {
-      return const [];
-    }
-    final edit = sees && t.isSaved && !t.pending;
-    return [
-      _fieldLabel(theme, c, 'Payments', locked: !edit),
-      TaskPaymentsField(
-        key: const ValueKey('detail-payments'),
-        ids: t.paymentIds,
-        reference: t.reference,
-        enabled: edit && !_busy,
-        onLink: (id, on) async {
-          final service = ref.read(dailyReportsProvider);
-          if (await _run(() => service.linkPayment(t.id!, id, on: on))) {
-            if (mounted) setState(() => _edits = true);
-          }
-        },
-      ),
+      if (many > 0 || (sees && live))
+        _fact(
+          theme,
+          c,
+          'payments',
+          'Payments',
+          many == 0 ? 'None' : sum ?? counted,
+          after: sum == null ? '' : counted,
+          empty: many == 0,
+          editor: sees && live
+              ? () => TaskPaymentsField(
+                  key: const ValueKey('detail-payments'),
+                  ids: t.paymentIds,
+                  reference: t.reference,
+                  enabled: !_busy,
+                  onLink: (id, on) async {
+                    final service = ref.read(dailyReportsProvider);
+                    if (await _run(
+                      () => service.linkPayment(t.id!, id, on: on),
+                    )) {
+                      if (mounted) setState(() => _edits = true);
+                    }
+                  },
+                )
+              : null,
+        ),
     ];
   }
 
@@ -3315,12 +2804,17 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
         (_rights.role == TaskRole.own || _rights.role == TaskRole.doer) &&
         !_rights.locked &&
         !t.pending;
+    final title = [
+      const SizedBox(height: 18),
+      Text('Counts', style: _sectionStyle(theme)),
+      const SizedBox(height: 6),
+    ];
     if (dept == null || dept.outputs.isEmpty) {
       if (t.outputs.isEmpty) return const [];
-      return [_fieldLabel(theme, c, 'Counts'), Text(countsText(t, dept))];
+      return [...title, Text(countsText(t, dept))];
     }
     return [
-      _fieldLabel(theme, c, 'Counts'),
+      ...title,
       for (final o in dept.outputs)
         if (canCount)
           CountStepper(
@@ -3353,146 +2847,80 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
     ];
   }
 
-  /// The one main action this person has, then the quiet red one.
-  Widget? _actions(ThemeData theme, Clarity c) {
+  // ------------------------------------------------------------ Buttons ---
+
+  /// The one main action this person has (twice as wide), beside the quiet
+  /// ones; under each other when there's no room. [room]: how wide it is,
+  /// for text of the normal size.
+  Widget? _actions(ThemeData theme, Clarity c, double room) {
     final t = _task;
     final r = _rights;
-    final returned = t.review == ReviewState.returned;
-    final full = const Size.fromHeight(44);
+    const full = WidgetStatePropertyAll(Size(0, 44));
+    const slim = WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 10));
+    final quiet = quietOutline(theme)
+        .copyWith(minimumSize: full, padding: slim);
+    final ink = inkButton(
+      theme,
+      big: true,
+    ).copyWith(minimumSize: full, padding: slim);
+    Widget words(String text) =>
+        Text(text, maxLines: 1, overflow: TextOverflow.ellipsis);
+    if (_returning) return _returnBox(theme, c, ink);
     Widget? main;
+    Widget? over;
     final extra = <Widget>[];
-    if (_returning) {
-      main = Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            'Note to ${_doer == 'You' ? 'yourself' : _doer}',
-            style: theme.textTheme.labelMedium?.copyWith(
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          const SizedBox(height: 6),
-          MentionAutocomplete(
-            controller: _returnNote,
-            people: meta.mentionable,
-            keyPrefix: 'review-mention',
-            child: TextField(
-              key: const ValueKey('review-comment'),
-              controller: _returnNote,
-              autofocus: true,
-              enabled: !_busy,
-              minLines: 3,
-              maxLines: 5,
-              maxLength: 1000,
-              textCapitalization: TextCapitalization.sentences,
-              spellCheckConfiguration: AppSpellCheck.configuration,
-              contextMenuBuilder: spellCheckMenu,
-              onChanged: (_) {
-                if (_returnError != null) setState(() => _returnError = null);
-              },
-              decoration: InputDecoration(
-                counterText: '',
-                hintText: meta.mentionable.isEmpty
-                    ? 'What should change?'
-                    : 'What should change? Type @ to tell someone.',
-              ),
-            ),
-          ),
-          if (_returnError != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 4),
-              child: Text(
-                _returnError!,
-                key: const ValueKey('review-error'),
-                style: theme.textTheme.bodySmall?.copyWith(color: c.negativeFg),
-              ),
-            ),
-          const SizedBox(height: 8),
-          FilledButton(
-            key: const ValueKey('review-confirm'),
-            style: inkButton(
-              theme,
-              big: true,
-            ).copyWith(minimumSize: WidgetStatePropertyAll(full)),
-            onPressed: _busy ? null : _return,
-            child: Text(
-              t.review == ReviewState.approved ? 'Reopen with note' : 'Return',
-            ),
-          ),
-          TextButton(
-            onPressed: _busy
-                ? null
-                : () => setState(() {
-                    _returning = false;
-                    _returnError = null;
-                  }),
-            child: const Text('Cancel'),
-          ),
-        ],
-      );
-    } else if (r.review) {
+    // A long name in the button needs the whole width on a phone.
+    var long = false;
+    if (r.review) {
       main = FilledButton.icon(
         key: const ValueKey('approve-report'),
-        style: approveButton(theme)
-            .copyWith(minimumSize: WidgetStatePropertyAll(full)),
+        style: approveButton(theme).copyWith(minimumSize: full, padding: slim),
         onPressed: _busy ? null : _approve,
         icon: const Icon(Icons.check_rounded, size: 18),
-        label: const Text('Approve'),
+        label: words('Approve'),
       );
       extra.add(
         OutlinedButton(
           key: const ValueKey('return-report'),
-          style: quietOutline(theme)
-              .copyWith(minimumSize: WidgetStatePropertyAll(full)),
+          style: quiet,
           onPressed: _busy ? null : () => setState(() => _returning = true),
-          child: const Text('Return with note'),
+          child: words('Return with note'),
         ),
       );
     } else if (r.takeBack) {
-      main = Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (r.takeBackUntil != null)
-            _TakeBackCountdown(
-              key: const ValueKey('take-back-countdown'),
-              until: r.takeBackUntil!,
-              // Time's up: the button becomes "Ask to take it back".
-              onEnd: () {
-                if (mounted) setState(() {});
-              },
-            ),
-          OutlinedButton.icon(
-            key: const ValueKey('withdraw-report'),
-            style: quietOutline(theme)
-                .copyWith(minimumSize: WidgetStatePropertyAll(full)),
-            onPressed: _busy ? null : _takeBack,
-            icon: const Icon(Icons.undo_rounded, size: 18),
-            label: const Text('Take back'),
-          ),
-        ],
+      if (r.takeBackUntil != null) {
+        over = _TakeBackCountdown(
+          key: const ValueKey('take-back-countdown'),
+          until: r.takeBackUntil!,
+          // Time's up: the button becomes "Ask to take it back".
+          onEnd: () {
+            if (mounted) setState(() {});
+          },
+        );
+      }
+      main = OutlinedButton.icon(
+        key: const ValueKey('withdraw-report'),
+        style: quiet,
+        onPressed: _busy ? null : _takeBack,
+        icon: const Icon(Icons.undo_rounded, size: 18),
+        label: words('Take back'),
       );
     } else if (r.askTakeBack) {
       main = OutlinedButton.icon(
         key: const ValueKey('ask-take-back'),
-        style: quietOutline(theme)
-            .copyWith(minimumSize: WidgetStatePropertyAll(full)),
+        style: quiet,
         onPressed: _busy ? null : _askTakeBack,
         icon: const Icon(Icons.forum_outlined, size: 18),
-        label: const Text('Ask to take it back'),
+        label: words('Ask to take it back'),
       );
     } else if (r.sendForReview) {
-      main = FilledButton.icon(
+      long = t.review == ReviewState.returned;
+      main = FilledButton(
         key: const ValueKey('detail-done'),
-        style: inkButton(
-          theme,
-          big: true,
-        ).copyWith(minimumSize: WidgetStatePropertyAll(full)),
+        style: ink,
         onPressed: _busy ? null : _finish,
-        icon: const Icon(Icons.send_rounded, size: 18),
-        label: Text(
-          returned
+        child: words(
+          long
               ? 'Send again to ${_reviewer == 'Management' ? 'management' : _reviewer}'
               : 'Send for review',
         ),
@@ -3500,75 +2928,161 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
     } else if (r.reopen) {
       main = OutlinedButton(
         key: const ValueKey('reopen-report'),
-        style: quietOutline(theme)
-            .copyWith(minimumSize: WidgetStatePropertyAll(full)),
+        style: quiet,
         onPressed: _busy ? null : () => setState(() => _returning = true),
-        child: const Text('Reopen with note'),
+        child: words('Reopen with note'),
       );
     } else if (r.nudge) {
       main = OutlinedButton.icon(
         key: const ValueKey('detail-nudge'),
-        style: quietOutline(theme)
-            .copyWith(minimumSize: WidgetStatePropertyAll(full)),
+        style: quiet,
         onPressed: _busy ? null : _nudge,
         icon: const Icon(Icons.notifications_active_outlined, size: 18),
-        label: Text('Nudge $_doer'),
+        label: words('Nudge $_doer'),
       );
     }
-    // Finished work of your own: a copy to start the next one from; the
-    // main button when there's nothing else to do, else a quieter one.
+    // Finished work of your own: a copy to start the next one from.
     if (_mine && t.status == ReportStatus.done && t.isSaved) {
-      if (main == null) {
-        main = OutlinedButton(
-          key: const ValueKey('repeat-report'),
-          style: quietOutline(theme)
-              .copyWith(minimumSize: WidgetStatePropertyAll(full)),
-          onPressed: _busy ? null : _again,
-          child: const Text('Do it again'),
-        );
-      } else {
-        extra.add(
-          TextButton(
-            key: const ValueKey('repeat-report'),
-            onPressed: _busy ? null : _again,
-            child: const Text('Do it again'),
-          ),
-        );
-      }
+      final again = OutlinedButton(
+        key: const ValueKey('repeat-report'),
+        style: quiet,
+        onPressed: _busy ? null : _again,
+        child: words('Do it again'),
+      );
+      main == null ? main = again : extra.add(again);
     }
     // Changes save as they're made; this says so and closes.
-    Widget? remove;
-    if (r.editsAnything && t.isSaved && !_returning) {
-      remove = OutlinedButton.icon(
-        key: const ValueKey('confirm-changes'),
-        style: quietOutline(theme)
-            .copyWith(minimumSize: WidgetStatePropertyAll(full)),
-        // Nothing changed yet: nothing to confirm.
-        onPressed:
-            _busy ||
-                _saving == _Saving.saving ||
-                !(_edits ||
-                    (r.editContent
-                        ? _typedChanges
-                        : !mapEquals(_outputs, _task.outputs)))
-            ? null
-            : _confirmChanges,
-        icon: const Icon(Icons.check_rounded, size: 18),
-        label: const Text('Confirm changes'),
+    if (r.editsAnything && t.isSaved) {
+      extra.insert(
+        0,
+        OutlinedButton(
+          key: const ValueKey('confirm-changes'),
+          style: quiet,
+          // Nothing changed yet: nothing to confirm.
+          onPressed:
+              _busy ||
+                  _saving == _Saving.saving ||
+                  !(_edits ||
+                      (r.editContent
+                          ? _typedChanges
+                          : !mapEquals(_outputs, _task.outputs)))
+              ? null
+              : _confirmChanges,
+          child: words('Confirm changes'),
+        ),
       );
     }
-    if (main == null && extra.isEmpty && remove == null) return null;
+    if (main == null && extra.isEmpty) return null;
+    final all = [...extra, ?main];
+    final stacked = room < (long ? 460 : 150.0 * all.length + 20);
     return Column(
       key: const ValueKey('detail-actions'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        ?main,
-        for (final e in extra) ...[const SizedBox(height: 10), e],
-        if (remove != null) ...[const SizedBox(height: 10), remove],
+        ?over,
+        if (stacked)
+          // The main one first.
+          for (final (i, b) in all.reversed.indexed) ...[
+            if (i > 0) const SizedBox(height: 8),
+            b,
+          ]
+        else
+          Row(
+            children: [
+              for (final (i, b) in all.indexed) ...[
+                if (i > 0) const SizedBox(width: 9),
+                Expanded(
+                  flex: identical(b, main) && room >= 460 ? 2 : 1,
+                  child: b,
+                ),
+              ],
+            ],
+          ),
       ],
     );
   }
+
+  /// The note that goes with returning (or reopening) it.
+  Widget _returnBox(ThemeData theme, Clarity c, ButtonStyle ink) => Column(
+    key: const ValueKey('detail-actions'),
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Text(
+        'Note to ${_doer == 'You' ? 'yourself' : _doer}',
+        style: theme.textTheme.labelMedium?.copyWith(
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+      const SizedBox(height: 6),
+      MentionAutocomplete(
+        controller: _returnNote,
+        people: meta.mentionable,
+        keyPrefix: 'review-mention',
+        child: TextField(
+          key: const ValueKey('review-comment'),
+          controller: _returnNote,
+          autofocus: true,
+          enabled: !_busy,
+          minLines: 3,
+          maxLines: 5,
+          maxLength: 1000,
+          textCapitalization: TextCapitalization.sentences,
+          spellCheckConfiguration: AppSpellCheck.configuration,
+          contextMenuBuilder: spellCheckMenu,
+          onChanged: (_) {
+            if (_returnError != null) setState(() => _returnError = null);
+          },
+          decoration: InputDecoration(
+            counterText: '',
+            hintText: meta.mentionable.isEmpty
+                ? 'What should change?'
+                : 'What should change? Type @ to tell someone.',
+          ),
+        ),
+      ),
+      if (_returnError != null)
+        Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: Text(
+            _returnError!,
+            key: const ValueKey('review-error'),
+            style: theme.textTheme.bodySmall?.copyWith(color: c.negativeFg),
+          ),
+        ),
+      const SizedBox(height: 8),
+      Row(
+        children: [
+          Expanded(
+            child: TextButton(
+              onPressed: _busy
+                  ? null
+                  : () => setState(() {
+                      _returning = false;
+                      _returnError = null;
+                    }),
+              child: const Text('Cancel'),
+            ),
+          ),
+          const SizedBox(width: 9),
+          Expanded(
+            flex: 2,
+            child: FilledButton(
+              key: const ValueKey('review-confirm'),
+              style: ink,
+              onPressed: _busy ? null : _return,
+              child: Text(
+                _task.review == ReviewState.approved
+                    ? 'Reopen with note'
+                    : 'Return',
+              ),
+            ),
+          ),
+        ],
+      ),
+    ],
+  );
 }
 
 /// The person doing a task asks whoever gave it for more time: a day and

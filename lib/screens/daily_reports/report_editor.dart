@@ -1992,7 +1992,6 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
                 key: const ValueKey('report-checklist'),
                 items: _checklist,
                 enabled: !_busy,
-                compactHeader: true,
                 people: widget.meta.mentionable,
                 links: checklistLinks(ref, reference: _refs.text),
                 onChanged: (items) {

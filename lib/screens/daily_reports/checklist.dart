@@ -19,7 +19,7 @@ class ChecklistEditor extends StatefulWidget {
     required this.onChanged,
     this.enabled = true,
     this.disabledNote,
-    this.compactHeader = false,
+    this.inPanel = false,
     this.canTick,
     this.canAdd,
     this.canChange,
@@ -51,8 +51,9 @@ class ChecklistEditor extends StatefulWidget {
   /// Why it can't be changed, under it.
   final String? disabledNote;
 
-  /// The editor's own small heading instead of the task view's.
-  final bool compactHeader;
+  /// In the task's panel, often half its width: a line to write on in
+  /// place of a box, and each step's actions in one menu.
+  final bool inPanel;
 
   /// Finer than [enabled] (each defaults to it): the person doing a task
   /// ticks and adds steps; whoever gave it adds, changes and removes them.
@@ -403,7 +404,7 @@ class _ChecklistEditorState extends State<ChecklistEditor> {
     final add = widget.canAdd ?? widget.enabled;
     final change = widget.canChange ?? widget.enabled;
     final heading = theme.textTheme.titleSmall?.copyWith(
-      fontSize: widget.compactHeader ? 15 : 14,
+      fontSize: 15,
       fontWeight: FontWeight.w700,
     );
     return Column(
@@ -412,14 +413,16 @@ class _ChecklistEditorState extends State<ChecklistEditor> {
       children: [
         Row(
           children: [
-            Text(widget.title, style: heading),
+            Flexible(child: Text(widget.title, style: heading)),
             if (total > 0) ...[
               const SizedBox(width: 8),
               Text(
                 '$done of $total',
                 key: const ValueKey('checklist-count'),
                 style: theme.textTheme.bodyMedium?.copyWith(
-                  color: done == total ? c.positiveFg : c.textMuted,
+                  color: total > 0 && done == total
+                      ? c.positiveFg
+                      : c.textMuted,
                 ),
               ),
             ],
@@ -492,13 +495,24 @@ class _ChecklistEditorState extends State<ChecklistEditor> {
                   decoration: InputDecoration(
                     isDense: true,
                     hintText: widget.documents
-                        ? (total == 0
-                              ? 'Add a document (Enter adds the next)'
-                              : 'Add a document')
-                        : total == 0
-                        ? 'Add a step (Enter adds the next)'
-                        : 'Add a step',
-                    prefixIcon: Icon(Icons.add, size: 18, color: c.textMuted),
+                        ? 'Add a document, then press Enter'
+                        : 'Add a step, then press Enter',
+                    hintMaxLines: 2,
+                    filled: widget.inPanel ? false : null,
+                    contentPadding: widget.inPanel
+                        ? const EdgeInsets.symmetric(vertical: 9)
+                        : null,
+                    border: widget.inPanel ? _under(c.border) : null,
+                    enabledBorder: widget.inPanel ? _under(c.border) : null,
+                    focusedBorder: widget.inPanel ? _under(c.text) : null,
+                    prefixIconConstraints: widget.inPanel
+                        ? const BoxConstraints(minWidth: 34, minHeight: 34)
+                        : null,
+                    prefixIcon: Icon(
+                      Icons.add,
+                      size: 18,
+                      color: widget.inPanel ? c.accent : c.textMuted,
+                    ),
                     suffixIcon: ValueListenableBuilder(
                       valueListenable: _add,
                       builder: (context, v, _) => v.text.trim().isEmpty
@@ -531,6 +545,9 @@ class _ChecklistEditorState extends State<ChecklistEditor> {
     );
   }
 
+  static InputBorder _under(Color color) =>
+      UnderlineInputBorder(borderSide: BorderSide(color: color));
+
   Widget _row(
     BuildContext context,
     ThemeData theme,
@@ -554,6 +571,18 @@ class _ChecklistEditorState extends State<ChecklistEditor> {
         decorationColor: c.textMuted,
       ),
     );
+    Widget handle(bool hover) => SizedBox(
+      width: 18,
+      child: enabled && (hover || editing)
+          ? ReorderableDragStartListener(
+              index: index,
+              child: MouseRegion(
+                cursor: SystemMouseCursors.grab,
+                child: Icon(Icons.drag_indicator, size: 16, color: c.textMuted),
+              ),
+            )
+          : null,
+    );
     return Padding(
       key: ValueKey('checklist-item-${item.id}'),
       padding: const EdgeInsets.symmetric(vertical: 1),
@@ -561,24 +590,9 @@ class _ChecklistEditorState extends State<ChecklistEditor> {
         builder: (hover) => Row(
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            SizedBox(
-              width: 18,
-              child: enabled && (hover || editing)
-                  ? ReorderableDragStartListener(
-                      index: index,
-                      child: MouseRegion(
-                        cursor: SystemMouseCursors.grab,
-                        child: Icon(
-                          Icons.drag_indicator,
-                          size: 16,
-                          color: c.textMuted,
-                        ),
-                      ),
-                    )
-                  : null,
-            ),
+            if (!widget.inPanel) handle(hover),
             SizedBox.square(
-              dimension: 32,
+              dimension: widget.inPanel ? 26 : 32,
               child: Checkbox(
                 key: ValueKey('checklist-tick-${item.id}'),
                 value: item.done,
@@ -591,7 +605,7 @@ class _ChecklistEditorState extends State<ChecklistEditor> {
                 materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
               ),
             ),
-            const SizedBox(width: 4),
+            SizedBox(width: widget.inPanel ? 7 : 4),
             Expanded(
               child: _withChips(
                 _joined(
@@ -642,32 +656,56 @@ class _ChecklistEditorState extends State<ChecklistEditor> {
                       ),
               ),
             ),
-            if (canLink)
+            if (widget.inPanel && enabled) handle(hover),
+            if (canLink || (widget.inPanel && enabled))
               AnimatedOpacity(
                 duration: const Duration(milliseconds: 100),
                 opacity: hover ? 1 : 0,
                 child: PopupMenuButton<void>(
                   key: ValueKey('checklist-link-${item.id}'),
-                  tooltip: 'Link a student or payment',
-                  icon: Icon(Icons.add_link, size: 17, color: c.textMuted),
+                  tooltip: widget.inPanel
+                      ? 'More'
+                      : 'Link a student or payment',
+                  padding: widget.inPanel
+                      ? EdgeInsets.zero
+                      : const EdgeInsets.all(8),
+                  style: widget.inPanel
+                      ? IconButton.styleFrom(
+                          minimumSize: const Size(26, 30),
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        )
+                      : null,
+                  icon: Icon(
+                    widget.inPanel ? Icons.more_vert_rounded : Icons.add_link,
+                    size: 17,
+                    color: c.textMuted,
+                  ),
                   itemBuilder: (_) => [
-                    PopupMenuItem(
-                      key: ValueKey('checklist-link-student-${item.id}'),
-                      height: Dt.menuRow,
-                      onTap: () => _linkStudent(item),
-                      child: const Text('Add a student'),
-                    ),
-                    if (widget.links!.seesPayments)
+                    if (canLink)
+                      PopupMenuItem(
+                        key: ValueKey('checklist-link-student-${item.id}'),
+                        height: Dt.menuRow,
+                        onTap: () => _linkStudent(item),
+                        child: const Text('Add a student'),
+                      ),
+                    if (canLink && widget.links!.seesPayments)
                       PopupMenuItem(
                         key: ValueKey('checklist-link-payment-${item.id}'),
                         height: Dt.menuRow,
                         onTap: () => _linkPayment(item),
                         child: const Text('Link a payment'),
                       ),
+                    if (widget.inPanel && enabled)
+                      PopupMenuItem(
+                        key: ValueKey('checklist-remove-${item.id}'),
+                        height: Dt.menuRow,
+                        onTap: () => _remove(item),
+                        child: const Text('Remove'),
+                      ),
                   ],
                 ),
               ),
-            if (enabled)
+            if (enabled && !widget.inPanel)
               AnimatedOpacity(
                 duration: const Duration(milliseconds: 100),
                 opacity: hover ? 1 : 0,

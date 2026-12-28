@@ -22,9 +22,12 @@ Future<void> openNotification(
   WidgetRef ref,
   ReportNotification n,
 ) async {
+  // Something said on a task: a phone opens on its conversation.
+  final talk =
+      n.kind == NotificationKind.comment || n.kind == NotificationKind.mention;
   if (AppLink.parse(n.link) case final link?
       when link.kind != LinkKind.notification) {
-    await openAppLink(context, ref, link);
+    await openAppLink(context, ref, link, talk: talk);
     return;
   }
   final appActions = ref.read(appActionsProvider);
@@ -53,7 +56,7 @@ Future<void> openNotification(
             : LeaveTab.approvals,
       );
     default:
-      if (n.reportId != null) return _openTask(context, ref, n);
+      if (n.reportId != null) return _openTask(context, ref, n, talk);
       // One from a newer version without a link: it was all there to read.
       if (n.kind == NotificationKind.other) return;
       // The daily reminder: straight to the add box, ready to type.
@@ -70,6 +73,7 @@ Future<void> _openTask(
   BuildContext context,
   WidgetRef ref,
   ReportNotification n,
+  bool talk,
 ) async {
   final service = ref.read(dailyReportsProvider);
   final messenger = ScaffoldMessenger.of(context);
@@ -85,7 +89,7 @@ Future<void> _openTask(
     }
     final meta = start?.meta ?? await service.meta();
     if (!context.mounted) return;
-    await showReportDetails(context, meta: meta, report: task);
+    await showReportDetails(context, meta: meta, report: task, talk: talk);
   } catch (e) {
     reportSnack(messenger, describeReportError(e));
   }

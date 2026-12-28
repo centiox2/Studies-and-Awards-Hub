@@ -320,16 +320,15 @@ class DailyReportsService {
           ReportFile.fromJson(_map(f)),
       ]);
 
-  // What a task's panel shows below its fields (its conversation, changes
-  // and files), kept from the last time they were fetched, so a panel
-  // opens with them at once and checks for newer ones in the background.
-  final _feed = <int, List<ReportComment>>{};
-  final _changes = <int, List<ReportChange>>{};
+  // What a task's panel shows beside its fields (its conversation and
+  // files), kept from the last time they were fetched, so a panel opens
+  // with them at once and checks for newer ones in the background.
+  final _chats = <int, TaskChat>{};
   final _files = <int, List<ReportFile>>{};
   final _recent = <int>[];
   final _prefetching = <int>{};
 
-  /// The most tasks whose conversation, changes and files are kept.
+  /// The most tasks whose conversation and files are kept.
   static const keptFeeds = 60;
 
   T _keep<T>(int id, T value) {
@@ -338,30 +337,29 @@ class DailyReportsService {
       ..add(id);
     while (_recent.length > keptFeeds) {
       final old = _recent.removeAt(0);
-      _feed.remove(old);
-      _changes.remove(old);
+      _chats.remove(old);
+      _answered.remove(old);
       _files.remove(old);
     }
     return value;
   }
 
-  List<ReportComment>? cachedComments(int id) => _feed[id];
-  List<ReportChange>? cachedHistory(int id) => _changes[id];
+  TaskChat? cachedChat(int id) => _chats[id];
   List<ReportFile>? cachedFiles(int id) => _files[id];
 
-  /// Fetches a task's conversation, changes and files ahead of it being
-  /// opened (pointing at its card), unless they're kept already.
+  /// Fetches a task's conversation and files ahead of it being opened
+  /// (pointing at its card), unless they're kept already.
   void prefetch(int id) {
-    if (_feed.containsKey(id) || !_prefetching.add(id)) return;
-    Future.wait<Object>([comments(id), history(id), files(id)])
+    if (_chats.containsKey(id) || !_prefetching.add(id)) return;
+    Future.wait<Object>([chat(id), files(id)])
         .then<void>((_) {}, onError: (Object _) {})
         .whenComplete(() => _prefetching.remove(id));
   }
 
   /// Forgets everything kept (signing out).
   void clearKept() {
-    _feed.clear();
-    _changes.clear();
+    _chats.clear();
+    _answered.clear();
     _files.clear();
     _recent.clear();
   }
@@ -405,65 +403,128 @@ class DailyReportsService {
     onChanged?.call();
   }
 
-  Future<List<ReportChange>> history(int id) async {
-    final rows = await _call('report_history', {'p_report': id});
-    return _changes[id] = _keep(id, [
-      for (final r in (rows as List? ?? const []))
-        ReportChange.fromJson(_map(r)),
-    ]);
+  // -------------------------------------------------------- Conversation ---
+
+  /// Counts what's asked: an answer that comes after a later question's
+  /// is old news (a check that began before a message was sent).
+  int _asked = 0;
+  final _answered = <int, int>{};
+
+  Future<TaskChat> _chat(
+    int reportId,
+    String name,
+    Map<String, Object?> params,
+  ) async {
+    final turn = ++_asked;
+    final known = _chats[reportId]?.stamp;
+    final reply = _map(await _call(name, params));
+    final now = _chats[reportId];
+    if (now != null && turn < (_answered[reportId] ?? 0)) return now;
+    // "The same as you have", but it isn't had any more.
+    if (reply['messages'] == null && now?.stamp != known) {
+      return chat(reportId);
+    }
+    _answered[reportId] = turn;
+    return _chats[reportId] = _keep(
+      reportId,
+      TaskChat.fromJson(reply, _chats[reportId]),
+    );
   }
 
-  Future<List<ReportComment>> comments(int reportId) async =>
-      _feed[reportId] = _keep(
-        reportId,
-        _comments(await _call('report_comments', {'p_report': reportId})),
-      );
-
-  /// Adds a comment; returns the task's whole timeline.
-  Future<List<ReportComment>> addComment(int reportId, String body) async {
-    final all = _comments(
-      await _call('report_comment_add', {
+  /// A task's conversation. [seen]: the last message on the person's
+  /// screen; [typing]: they're writing one (or have stopped).
+  Future<TaskChat> chat(int reportId, {int? seen, bool? typing}) =>
+      _chat(reportId, 'task_chat', {
         'p_report': reportId,
-        'p_body': body.trim(),
-      }),
+        'p_known': _chats[reportId]?.stamp,
+        'p_seen': seen,
+        'p_typing': typing,
+      });
+
+  /// Sends a message ([files]: ids from [addChatFile]; [reply]: the
+  /// message it answers). Sent twice with the same [key], it's there once.
+  Future<TaskChat> sendMessage(
+    int reportId,
+    String body, {
+    int? reply,
+    List<int> files = const [],
+    String? key,
+  }) async {
+    final all = await _chat(
+      reportId,
+      'task_chat_send',
+      messageParams(reportId, body, reply: reply, files: files, key: key),
     );
     onChanged?.call();
     return all;
   }
 
-  /// Answers comment [commentId] (one level: not a reply); returns the
-  /// task's whole timeline.
-  Future<List<ReportComment>> replyComment(
+  static Map<String, Object?> messageParams(
     int reportId,
-    int commentId,
-    String body,
-  ) async {
-    final all = _comments(
-      await _call('report_comment_reply', {
-        'p_comment': commentId,
-        'p_body': body.trim(),
-      }),
-    );
-    _feed[reportId] = _keep(reportId, all);
+    String body, {
+    int? reply,
+    List<int> files = const [],
+    String? key,
+  }) => {
+    'p_report': reportId,
+    'p_body': body.trim(),
+    'p_reply': reply,
+    'p_files': files.isEmpty ? null : files,
+    'p_key': key,
+  };
+
+  /// Puts a photo, file or voice message online, for the message that is
+  /// sent next.
+  Future<ReportFile> addChatFile(
+    int reportId, {
+    required String name,
+    required Uint8List bytes,
+    String mime = '',
+    int? voiceMs,
+    List<int> wave = const [],
+  }) async => ReportFile.fromJson(
+    _map(
+      await Uploads.track(
+        () => _call('task_chat_file', {
+          'p_report': reportId,
+          'p_name': name,
+          'p_mime': mime,
+          'p_data': base64Encode(bytes),
+          'p_voice_ms': voiceMs,
+          'p_wave': wave.isEmpty ? null : wave,
+        }),
+      ),
+    ),
+  );
+
+  Future<TaskChat> editMessage(int reportId, int id, String body) => _chat(
+    reportId,
+    'task_chat_edit',
+    {'p_comment': id, 'p_body': body.trim()},
+  );
+
+  /// Its words and files go for everyone; that there was one stays.
+  Future<TaskChat> deleteMessage(int reportId, int id) async {
+    final all = await _chat(reportId, 'task_chat_delete', {'p_comment': id});
     onChanged?.call();
     return all;
   }
 
-  /// Adds [emoji] to comment [commentId] as the signed-in person, or takes
-  /// it back if it's there; returns the task's whole timeline.
-  Future<List<ReportComment>> reactComment(
-    int reportId,
-    int commentId,
-    String emoji,
-  ) async {
-    final all = _comments(
-      await _call('report_comment_react', {
-        'p_comment': commentId,
-        'p_emoji': emoji,
-      }),
-    );
-    _feed[reportId] = _keep(reportId, all);
-    return all;
+  /// Adds [emoji] to a message as the signed-in person, or takes it back
+  /// if it's there.
+  Future<TaskChat> reactMessage(int reportId, int id, String emoji) =>
+      _chat(reportId, 'task_chat_react', {'p_comment': id, 'p_emoji': emoji});
+
+  /// Sends a message on to [reports] (5 at most).
+  Future<void> forwardMessage(int id, List<int> reports) async {
+    await _call('task_chat_forward', {'p_comment': id, 'p_reports': reports});
+    onChanged?.call();
+  }
+
+  /// The picture of the page a message links to.
+  Future<Uint8List?> linkPicture(int id) async {
+    final data = await _call('task_chat_picture', {'p_comment': id});
+    return data is String && data.isNotEmpty ? base64Decode(data) : null;
   }
 
   // ----------------------------------------------------------- Templates ---
@@ -499,16 +560,6 @@ class DailyReportsService {
   Future<void> deleteTemplate(int id) =>
       _call('task_template_delete', {'p_id': id});
 
-  Future<void> deleteComment(int commentId) async {
-    await _call('report_comment_delete', {'p_comment': commentId});
-    onChanged?.call();
-  }
-
-  static List<ReportComment> _comments(Object? rows) => [
-    for (final r in (rows as List? ?? const []))
-      ReportComment.fromJson(_map(r)),
-  ];
-
   /// Reminds [userIds] to send today's report: a notification each (on
   /// their phone and computer too), once a day. Online leaves out anyone
   /// the caller doesn't oversee, off today, already reported or already
@@ -520,37 +571,28 @@ class DailyReportsService {
   }
 
   /// Asks whoever gave the task for more time, until [until]: a line in
-  /// its conversation and a notification. Returns the whole timeline.
-  Future<List<ReportComment>> askForTime(
+  /// its conversation and a notification.
+  Future<void> askForTime(
     int reportId,
     DateTime until, {
     String note = '',
   }) async {
-    final all = _comments(
-      await _call('report_ask_time', {
-        'p_report': reportId,
-        'p_until': dateKey(until),
-        'p_note': note.trim(),
-      }),
-    );
+    await _call('report_ask_time', {
+      'p_report': reportId,
+      'p_until': dateKey(until),
+      'p_note': note.trim(),
+    });
     onChanged?.call();
-    return all;
   }
 
   /// Too late to take a task back: asks its reviewers to send it back (a
-  /// line in its conversation and a notification). Returns the timeline.
-  Future<List<ReportComment>> askTakeBack(
-    int reportId, {
-    String note = '',
-  }) async {
-    final all = _comments(
-      await _call('report_ask_take_back', {
-        'p_report': reportId,
-        'p_note': note.trim(),
-      }),
-    );
+  /// line in its conversation and a notification).
+  Future<void> askTakeBack(int reportId, {String note = ''}) async {
+    await _call('report_ask_take_back', {
+      'p_report': reportId,
+      'p_note': note.trim(),
+    });
     onChanged?.call();
-    return all;
   }
 
   /// Asks the person doing a task how it's going (once a day per task);
@@ -908,8 +950,6 @@ String describeReportError(Object e) {
     'waiting_required' => 'Say who or what it’s waiting on.',
     'bad_snooze' => 'Pick a day after today, within a year.',
     'too_many' => 'Too many tasks to reorder at once.',
-    'has_replies' =>
-      'Others have replied to that comment, so it stays with their replies.',
     'comment_required' =>
       'Say why you’re returning it, so they know what to fix.',
     'already_submitted' =>
@@ -981,10 +1021,9 @@ String describeReportError(Object e) {
           'whole office, or keep it to yourself.',
     'bad_template' =>
       'This version of the app is out of date. Update it and try again.',
-    'unknown_comment' => 'That comment no longer exists.',
-    'reply_to_reply' =>
-      'Replies can’t be answered. Reply to the comment above it instead.',
-    'not_a_comment' => 'Only comments can be answered or reacted to.',
+    'unknown_comment' || 'not_a_comment' => 'That message was deleted.',
+    'comment_too_long' => 'Keep a message to 1,000 characters.',
+    'unknown_file' => 'That file is no longer there. Attach it again.',
     'bad_emoji' =>
       'This version of the app is out of date. Update it and try again.',
     'not_signed_in' =>

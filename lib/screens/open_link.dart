@@ -33,11 +33,14 @@ bool openTypedLink(
 /// Opens [link] from the shell's [context]: the page, or the task,
 /// student, client or staff record over it. Says so when it can't be
 /// opened (not allowed, deleted, offline). Returns whether it opened.
+/// [talk]: it's about something said on the task, so a phone shows its
+/// conversation first.
 Future<bool> openAppLink(
   BuildContext context,
   WidgetRef ref,
-  AppLink link,
-) async {
+  AppLink link, {
+  bool talk = false,
+}) async {
   if (link.kind == LinkKind.notification) {
     return _openTapped(context, ref, link);
   }
@@ -121,7 +124,7 @@ Future<bool> openAppLink(
           return false;
         }
         actions.selectTab(AppTab.dailyReports);
-        await showReportDetails(context, meta: meta, report: task);
+        await showReportDetails(context, meta: meta, report: task, talk: talk);
         return true;
       } catch (e) {
         say(describeReportError(e));

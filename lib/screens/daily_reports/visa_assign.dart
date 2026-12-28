@@ -413,7 +413,6 @@ class _VisaFieldsState extends ConsumerState<VisaFields> {
           key: const ValueKey('visa-documents'),
           title: 'Documents to check',
           documents: true,
-          compactHeader: true,
           items: _v.items,
           enabled: widget.enabled,
           onChanged: (items) => _v.update(() => _v.items = items),

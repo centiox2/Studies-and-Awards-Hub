@@ -15,13 +15,14 @@ import '../../design/app_theme.dart';
 import '../../services/cloud/cloud_api.dart';
 import '../../services/daily_reports_service.dart';
 import '../../services/drive_service.dart';
-import '../../services/file_delivery.dart';
 import '../../services/photo_text.dart' show photoDropSupported;
 import '../../services/risky_files.dart';
 import '../../state/app_state.dart';
 import '../../widgets/kept_pages.dart';
 import '../../widgets/motion.dart';
+import 'chat/chat_style.dart' show ChatColors;
 import 'drive_link_picker.dart';
+import 'file_actions.dart';
 import 'file_preview.dart';
 import 'report_editor.dart' show reportSnack;
 
@@ -342,27 +343,9 @@ class _TaskFilesState extends ConsumerState<TaskFiles> {
             )
           : f,
       load: () => _bytes(f),
-      onOpen: (bytes) => _hand(f, bytes),
-      onSave: (bytes) => _saveCopy(f, bytes),
+      onOpen: (bytes) => openReportFile(f, bytes),
+      onSave: (bytes) => saveReportFile(f, bytes),
     );
-  }
-
-  Future<void> _saveCopy(ReportFile f, Uint8List bytes) async {
-    final name = f.openName;
-    final dot = name.lastIndexOf('.');
-    await saveFileBytes(
-      dialogTitle: 'Save $name',
-      defaultName: name,
-      extensions: [if (dot > 0) name.substring(dot + 1)],
-      bytes: bytes,
-      fromOthers: true,
-    );
-  }
-
-  /// To the computer's app for it (or saved, where that can't be done).
-  Future<void> _hand(ReportFile f, Uint8List bytes) async {
-    final opened = await launchFileBytes(name: f.openName, bytes: bytes);
-    if (!opened) await _saveCopy(f, bytes);
   }
 
   Future<void> _open(ReportFile f) async {
@@ -372,7 +355,7 @@ class _TaskFilesState extends ConsumerState<TaskFiles> {
     });
     try {
       final bytes = await _bytes(f);
-      await _hand(f, bytes);
+      await openReportFile(f, bytes);
     } catch (e) {
       if (mounted) {
         setState(
@@ -488,11 +471,14 @@ class _TaskFilesState extends ConsumerState<TaskFiles> {
     final linking = _busy.contains('link');
     final canAdd =
         widget.canAttach && !_unavailable && !_offline && files != null;
-    final buttonStyle = OutlinedButton.styleFrom(
-      foregroundColor: c.text,
-      side: BorderSide(color: c.border),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(Dt.rMd),
+    final link = TextButton.styleFrom(
+      foregroundColor: ChatColors.of(context).link,
+      visualDensity: VisualDensity.compact,
+      minimumSize: const Size(0, 34),
+      padding: const EdgeInsets.symmetric(horizontal: 6),
+      textStyle: theme.textTheme.labelLarge?.copyWith(
+        fontSize: 13.5,
+        fontWeight: FontWeight.w600,
       ),
     );
     const spinner = SizedBox.square(
@@ -503,45 +489,62 @@ class _TaskFilesState extends ConsumerState<TaskFiles> {
       key: const ValueKey('task-files'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Padding(
-          padding: const EdgeInsets.only(top: 24, bottom: 8),
-          child: Row(
-            children: [
-              Expanded(
-                child: Text(
-                  files == null || files.isEmpty
-                      ? 'Files'
-                      : 'Files · ${files.length}',
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: Text.rich(
+                TextSpan(
+                  text: 'Files',
                   style: theme.textTheme.titleSmall?.copyWith(
                     fontSize: 15,
                     fontWeight: FontWeight.w700,
                   ),
+                  children: [
+                    if (files != null && !_offline && !_unavailable)
+                      TextSpan(
+                        text: files.isEmpty
+                            ? '   None yet'
+                            : '   ${files.length}',
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: c.textMuted,
+                        ),
+                      ),
+                  ],
                 ),
+                key: const ValueKey('files-title'),
               ),
-              if (canAdd && _driveReady) ...[
-                OutlinedButton.icon(
-                  key: const ValueKey('file-link-drive'),
-                  style: buttonStyle,
-                  onPressed: linking || adding ? null : _linkFromDrive,
-                  icon: linking
-                      ? spinner
-                      : const Icon(Icons.add_to_drive_outlined, size: 18),
-                  label: const Text('From Drive'),
-                ),
-                const SizedBox(width: 8),
-              ],
-              if (canAdd)
-                OutlinedButton.icon(
-                  key: const ValueKey('file-attach'),
-                  style: buttonStyle,
-                  onPressed: adding || linking ? null : _attach,
-                  icon: adding
-                      ? spinner
-                      : const Icon(Icons.attach_file, size: 18),
-                  label: const Text('Attach'),
-                ),
-            ],
-          ),
+            ),
+            if (canAdd)
+              Wrap(
+                children: [
+                  if (_driveReady)
+                    TextButton.icon(
+                      key: const ValueKey('file-link-drive'),
+                      style: link,
+                      onPressed: linking || adding ? null : _linkFromDrive,
+                      icon: linking
+                          ? spinner
+                          : const Icon(Icons.add_to_drive_outlined, size: 16),
+                      label: const Text('From Drive'),
+                    ),
+                  Tooltip(
+                    message: photoDropSupported
+                        ? 'Or drop files here'
+                        : 'A document, photo or sheet',
+                    child: TextButton.icon(
+                      key: const ValueKey('file-attach'),
+                      style: link,
+                      onPressed: adding || linking ? null : _attach,
+                      icon: adding ? spinner : const Icon(Icons.add, size: 16),
+                      label: const Text('Attach a file'),
+                    ),
+                  ),
+                ],
+              ),
+          ],
         ),
         if (_driveFolder case final folder? when widget.canAttach)
           Padding(
@@ -578,20 +581,7 @@ class _TaskFilesState extends ConsumerState<TaskFiles> {
             key: const ValueKey('files-unavailable'),
             style: muted,
           )
-        else if (files.isEmpty && !widget.canAttach)
-          Text('No files.', style: muted)
-        else if (files.isEmpty)
-          Text(
-            [
-              photoDropSupported
-                  ? 'No files. Attach a document, a photo or a sheet, or '
-                        'drop them here.'
-                  : 'No files. Attach a document, a photo or a sheet.',
-              if (_driveReady) 'Files already in Google Drive can be linked.',
-            ].join(' '),
-            style: muted,
-          )
-        else
+        else if (files.isNotEmpty)
           Container(
             decoration: BoxDecoration(
               border: Border.all(color: c.borderSubtle),
