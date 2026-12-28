@@ -10,6 +10,8 @@ import '../../../widgets/mentions.dart' show mentionPattern;
 class ChatColors {
   const ChatColors._({
     required this.paper,
+    required this.wallLine,
+    required this.wallGold,
     required this.chip,
     required this.chipText,
     required this.mine,
@@ -27,6 +29,11 @@ class ChatColors {
   });
 
   final Color paper;
+
+  /// The drawings on the paper (chat_wallpaper.dart): faint, so words over
+  /// them stay easy to read.
+  final Color wallLine;
+  final Color wallGold;
   final Color chip;
   final Color chipText;
 
@@ -48,6 +55,8 @@ class ChatColors {
 
   static const _light = ChatColors._(
     paper: Color(0xFFF3F0E4),
+    wallLine: Color(0xFFE2DBC5),
+    wallGold: Color(0xFFF0D596),
     chip: Color(0xFFFFFFFF),
     chipText: Color(0xFF3C4149),
     mine: Dt.brandNavy,
@@ -66,6 +75,8 @@ class ChatColors {
 
   static const _dark = ChatColors._(
     paper: Color(0xFF0E0F0F),
+    wallLine: Color(0xFF1E2126),
+    wallGold: Color(0xFF3A3013),
     chip: Color(0xFF1C1C1F),
     chipText: Color(0xFFD0D6E0),
     mine: Color(0xFF14336E),

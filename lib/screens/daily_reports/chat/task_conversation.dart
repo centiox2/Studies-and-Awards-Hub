@@ -19,6 +19,7 @@ import 'chat_bubble.dart';
 import 'chat_composer.dart';
 import 'chat_controller.dart';
 import 'chat_style.dart';
+import 'chat_wallpaper.dart';
 import 'forward_dialog.dart';
 
 /// "Mike", "Mike and Ian", "Mike, Ian and Ada".
@@ -606,8 +607,7 @@ class _TaskConversationState extends ConsumerState<TaskConversation> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Expanded(
-          child: ColoredBox(
-            color: c.paper,
+          child: ChatWallpaper(
             child: Stack(
               children: [
                 Positioned.fill(child: list),
@@ -673,20 +673,27 @@ class _TaskConversationState extends ConsumerState<TaskConversation> {
     if (_chat.live && _chat.chat == null) {
       return Center(
         child: _chat.unreachable
-            ? Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    'The conversation shows when you’re online.',
-                    key: const ValueKey('chat-offline'),
-                    textAlign: TextAlign.center,
-                    style: muted,
-                  ),
-                  TextButton(
-                    onPressed: _chat.refresh,
-                    child: const Text('Try again'),
-                  ),
-                ],
+            ? Container(
+                decoration: BoxDecoration(
+                  color: c.paper,
+                  borderRadius: BorderRadius.circular(Dt.rMd),
+                ),
+                padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      'The conversation shows when you’re online.',
+                      key: const ValueKey('chat-offline'),
+                      textAlign: TextAlign.center,
+                      style: muted,
+                    ),
+                    TextButton(
+                      onPressed: _chat.refresh,
+                      child: const Text('Try again'),
+                    ),
+                  ],
+                ),
               )
             : const CircularProgressIndicator(),
       );
@@ -831,8 +838,14 @@ class _TaskConversationState extends ConsumerState<TaskConversation> {
       color: refused ? c.negativeFg : c.textMuted,
       fontSize: 12,
     );
-    return Padding(
-      padding: const EdgeInsets.only(top: 3),
+    // On plain paper: small words over the wallpaper are hard to read.
+    return Container(
+      margin: const EdgeInsets.only(top: 3),
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+      decoration: BoxDecoration(
+        color: ChatColors.of(context).paper,
+        borderRadius: BorderRadius.circular(Dt.rMd),
+      ),
       child: Wrap(
         alignment: WrapAlignment.end,
         crossAxisAlignment: WrapCrossAlignment.center,

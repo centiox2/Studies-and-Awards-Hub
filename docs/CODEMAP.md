@@ -248,6 +248,7 @@ Reading and writing the device database.
 | [chat_composer.dart](../lib/screens/daily_reports/chat/chat_composer.dart) | The message box: words, photos and files to go with them, and voice messages. What's being answered or changed shows over it. | ChatComposer, ChatComposerState |
 | [chat_controller.dart](../lib/screens/daily_reports/chat/chat_controller.dart) | A task's conversation while its panel is open: reads it every few seconds, says what this person has seen and that they're typing, and sends. Messages still on their way when the panel closes go all the same; | ChatFile, Outgoing, VoiceState, TaskChatController |
 | [chat_style.dart](../lib/screens/daily_reports/chat/chat_style.dart) | The conversation's own colours: a warm paper, your messages in the office's navy with its gold, others' on white. | ChatColors, ChatInitial, BubblePainter, openWebPage(), emojiSpans(), ChatWords, clockText(), shortMessage() |
+| [chat_wallpaper.dart](../lib/screens/daily_reports/chat/chat_wallpaper.dart) | The conversation's wallpaper: small line drawings of the office's work (caps, passports, planes, certificates) and its mark, repeated. They are drawn once into one small picture, which is then repeated: | ChatWallpaper, paintWallpaperTile(), wallpaperPath() |
 | [forward_dialog.dart](../lib/screens/daily_reports/chat/forward_dialog.dart) | Asks which tasks to send a message on to. Null: cancelled. | pickForwardTasks() |
 | [task_conversation.dart](../lib/screens/daily_reports/chat/task_conversation.dart) | A task's conversation: its messages from the newest up, what happened to the task between them, and the message box. | namesText(), ChatHeader, TaskConversation |
 
@@ -1499,6 +1500,7 @@ suites: `test/cloud_sync_test.dart` (a fake online database in memory,
 | [bug_sweep_test.dart](../test/bug_sweep_test.dart) | The bug sweep (item 85): on every page, at phone and desktop size, with |
 | [bugfixes_test.dart](../test/bugfixes_test.dart) | Tests: migration adds show-zeros column to an existing weeks table; week containment; midnight timestamps of the end date are inside the week |
 | [change_history_test.dart](../test/change_history_test.dart) | Recent changes: the person's own last changes on this device, each with Undo, refused when someone changed it again since. |
+| [chat_wallpaper_test.dart](../test/chat_wallpaper_test.dart) | Tests: every drawing is used, and stays on its sheet; no two drawings are over each other, across the edges too; drawn once it’s there, in light and dark, and let go |
 | [check_public_cloud_config_test.dart](../test/check_public_cloud_config_test.dart) | Tests: builds accept only Supabase client keys |
 | [clarity_test.dart](../test/clarity_test.dart) | A page's entry in the sidebar (the page's name can also appear on the Overview, e.g. at the start of a week). |
 | [client_timeline_test.dart](../test/client_timeline_test.dart) | Batch H: a client's timeline, their documents' expiry dates (with the "Expiring soon" filter) and files dropped on their Drive folder. |
