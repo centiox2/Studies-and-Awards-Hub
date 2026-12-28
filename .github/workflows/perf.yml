@@ -76,9 +76,11 @@ jobs:
             drive head
           else
             # Same machine, taking turns, so the runner's speed cancels out.
+            # Its packages too: plugins take memory as soon as the app opens.
+            parts="lib pubspec.yaml pubspec.lock windows"
             for round in 1 2; do
-              git checkout -q "$BASE" -- lib && drive "base$round"
-              git checkout -q "$head" -- lib && drive "head$round"
+              git checkout -q "$BASE" -- $parts && drive "base$round"
+              git checkout -q "$head" -- $parts && drive "head$round"
             done
           fi
           cp -r build/runs build/perf/
