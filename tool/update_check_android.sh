@@ -10,7 +10,8 @@ need() { echo "ok: $1"; }
 fail() {
   echo "::error::FAILED: $1"
   sh "run-as $app cat files/report.txt" || true
-  sh dumpsys jobscheduler "$app" | head -60 || true
+  sh dumpsys jobscheduler "$app" > jobs.txt || true
+  head -60 jobs.txt
   adb logcat -d | grep -iE "PackageInstaller|UpdateJob|client_tracker|BAL|ActivityTaskManager" | tail -80 || true
   exit 1
 }
@@ -23,15 +24,26 @@ until_ok() { # seconds, what, command
   done
   need "$what"
 }
-version() { sh dumpsys package "$app" | grep -m1 -oE 'versionCode=[0-9]+' | cut -d= -f2; }
+# Everything the phone says is read before it's searched: a search that stops
+# at its first find would break the pipe, and count as a failure.
+has() { # what to look for, command
+  local what="$1" out
+  shift
+  out=$(sh "$@") || true
+  grep -qE "$what" <<<"$out"
+}
+version() {
+  local out
+  out=$(sh dumpsys package "$app") || true
+  sed -nE 's/.*versionCode=([0-9]+).*/\1/p' <<<"$out" | sed -n 1p
+}
 is_version() { [ "$(version)" = "$1" ]; }
-report() { sh "run-as $app cat files/report.txt 2>/dev/null" || true; }
-reported() { report | grep -q "$1"; }
-in_front() { sh dumpsys activity activities | grep -E 'ResumedActivity' | grep -q "$app"; }
+reported() { has "$1" "run-as $app cat files/report.txt 2>/dev/null"; }
+in_front() { has "ResumedActivity.*$app" dumpsys activity activities; }
 behind() { ! in_front; }
-notified() { sh dumpsys notification --noredact | grep -q 'S&A Hub is updated'; }
+notified() { has 'S&A Hub is updated' dumpsys notification --noredact; }
 opened_or_said() { in_front || notified; }
-job_there() { sh dumpsys jobscheduler | grep -q "JOB #u0a[0-9]*/$job"; }
+job_there() { has "JOB #u0a[0-9]+/$job" dumpsys jobscheduler; }
 job_gone() { ! job_there; }
 
 begin() { # how, may install apps
