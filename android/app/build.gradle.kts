@@ -94,11 +94,16 @@ android {
 // Released for 64-bit phones only (every phone of the last years). Other
 // kinds are left out here and not with abiFilters, as Flutter adds its own
 // to those and libraries then bring theirs.
+// (-PforEmulator=true keeps them, for the scan check on GitHub.)
+val forEmulator =
+    (project.findProperty("forEmulator") as String?)?.toBoolean() == true
 androidComponents {
     onVariants(selector().withBuildType("release")) { variant ->
-        variant.packaging.jniLibs.excludes.addAll(
-            "lib/armeabi-v7a/**", "lib/armeabi/**", "lib/x86/**", "lib/x86_64/**",
-        )
+        if (!forEmulator) {
+            variant.packaging.jniLibs.excludes.addAll(
+                "lib/armeabi-v7a/**", "lib/armeabi/**", "lib/x86/**", "lib/x86_64/**",
+            )
+        }
     }
 }
 

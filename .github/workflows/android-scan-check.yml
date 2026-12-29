@@ -1,0 +1,115 @@
+name: Android scan check
+
+# Google's parts of the app (the scanner, reading text in photos, instant
+# notifications) in an APK shrunk as the published one is, opened on an
+# emulator: shrinking can take out what they need, and only then. Publishes
+# nothing; signed with the debug key.
+on:
+  push:
+    branches-ignore: [main]
+    paths:
+      - android/**
+      - pubspec.lock
+      - lib/services/converter/page_scanner*.dart
+      - tool/scan_check_android.*
+      - .github/workflows/android-scan-check.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        rules: [with, without]
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@c1e323688fd81a25caa38c78aa6df2d33d3e20d9 # v4.8.0
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@fd55f4c5af5b953cc57a2be44cb082c8f6635e8e # v2.21.0
+        with:
+          channel: stable
+          flutter-version: 3.47.9
+          cache: true
+      - run: flutter pub get
+      - name: Build it, shrunk
+        run: |
+          mkdir apks
+          [ "${{ matrix.rules }}" = with ] || sed -i '/ComponentRegistrar/d' android/app/proguard-rules.pro
+          flutter build apk --release --target-platform android-x64 \
+            -t tool/scan_check_android.dart -PallowDebugSigning=true -PforEmulator=true
+          mv build/app/outputs/flutter-apk/app-release.apk apks/check.apk
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: scan-check-${{ matrix.rules }}
+          path: apks
+          retention-days: 1
+
+  scan:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        rules: [with, without]
+        api: [34]
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+      - name: Get the APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download ${{ github.run_id }} -n scan-check-${{ matrix.rules }} -D apks
+      - name: Start Android
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          tools="$ANDROID_HOME/cmdline-tools/latest/bin"
+          image="system-images;android-${{ matrix.api }};google_apis_playstore;x86_64"
+          yes 2>/dev/null | "$tools/sdkmanager" --licenses >/dev/null || true
+          "$tools/sdkmanager" --install platform-tools emulator "$image" >/dev/null
+          # Where both of them look: they don't agree by themselves.
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo no | "$tools/avdmanager" create avd -n check -k "$image" -d pixel_5
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          nohup "$ANDROID_HOME/emulator/emulator" -avd check -no-window -no-audio \
+            -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 3072 \
+            > emulator.log 2>&1 &
+          pid=$!
+          end=$((SECONDS + 420))
+          until [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ]; do
+            if ! kill -0 $pid 2>/dev/null || [ $SECONDS -gt $end ]; then
+              echo "::error::The emulator didn't start."
+              tail -60 emulator.log
+              exit 1
+            fi
+            sleep 2
+          done
+          adb shell input keyevent 82
+          adb shell settings put global package_verifier_enable 0
+      - name: Scan
+        run: bash tool/scan_check_android.sh apks/check.apk look
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: scan-look-${{ matrix.rules }}
+          path: look
+          retention-days: 3

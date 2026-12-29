@@ -1692,6 +1692,7 @@ suites: `test/cloud_sync_test.dart` (a fake online database in memory,
 | --- | --- |
 | [android-build.yml](../.github/workflows/android-build.yml) | S&A Hub – Android build |
 | [android-check.yml](../.github/workflows/android-check.yml) | Android app check |
+| [android-scan-check.yml](../.github/workflows/android-scan-check.yml) | Android scan check |
 | [android-update-check.yml](../.github/workflows/android-update-check.yml) | Android update check |
 | [bug-sweep.yml](../.github/workflows/bug-sweep.yml) | S&A Hub – Bug sweep |
 | [checks.yml](../.github/workflows/checks.yml) | S&A Hub – Checks |
