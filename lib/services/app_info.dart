@@ -7,7 +7,7 @@ import 'package:flutter/foundation.dart'
 /// pubspec.yaml (a test checks), so Settings, the "What's new" window and
 /// the installers all say the same.
 abstract final class AppInfo {
-  static const version = '3.39.0';
+  static const version = '3.40.0';
 
   /// Show "What's new" after an update (the real app only; tests leave it
   /// off so it never covers the screen under test).
@@ -39,6 +39,12 @@ abstract final class AppInfo {
 
   /// Newest first.
   static const releases = <Release>[
+    Release('3.40.0', 'December 2026', [
+      'Tasks: link records from your tables to a task. Their status, dates and other main fields show in the task, and what you change there changes the table.',
+      'Tables: a record shows the tasks about it, and New task makes one with the record linked.',
+      'Fixed on Android: Scan opens again, and text in photos is read again.',
+      'Fixed: on computers and tablets, messages such as “Approved” and Undo were hidden behind the task window.',
+    ]),
     Release('3.39.0', 'December 2026', [
       'File converter: Scan papers with an Android phone or tablet. It finds the edges, cleans up the page, puts both sides of an ID on one page, and saves, shares or sends the PDF to a client’s folder or a task. On a computer, it cleans up photos of papers.',
       'File converter: make one PDF out of pictures, Word files, sheets and PDFs, and turn Excel and CSV files into PDF.',
