@@ -7,9 +7,10 @@ import 'jpeg.dart';
 import 'pdf_pages.dart';
 import 'pdf_reader.dart';
 import 'pdf_shrink.dart';
+import 'pdf_tools.dart' show asPdf;
 import 'pictures.dart';
 import 'source_bytes.dart';
-import 'text_reader.dart' show ReadLine;
+import 'text_line.dart';
 
 /// A file to convert.
 class SourceFile {
@@ -126,7 +127,8 @@ enum PagePaper {
   final double height;
 }
 
-/// A page in a new PDF: a page of a PDF, or a picture ([page] null).
+/// A page in a new PDF: a page of a PDF or a picture, or all pages of a Word
+/// file or table ([page] null).
 class PageChoice {
   const PageChoice(this.file, {this.page, this.turn = 0});
   final int file;
@@ -169,6 +171,7 @@ class BuildPdfJob extends ConvertJob {
     for (final (name, pages) in parts) {
       final sources = <PageSource>[];
       final used = <int>{};
+      final more = <String>{};
       for (final p in pages) {
         host.progress(.05 + .85 * done++ / math.max(1, all), 'Adding pages');
         used.add(p.file);
@@ -176,6 +179,20 @@ class BuildPdfJob extends ConvertJob {
         if (p.page != null) {
           final pdf = pdfs[p.file] ??= PdfReader(f.bytes);
           sources.add(PdfPageSource(pdf, p.page!, turn: p.turn));
+        } else if (!f.kind.picture) {
+          final part = PartHost(
+            host,
+            .05 + .85 * (done - 1) / math.max(1, all),
+            .05 + .85 * done / math.max(1, all),
+            f.name,
+          );
+          final made = await asPdf(part, f);
+          more.addAll([for (final w in made.warnings) '${f.name}: $w']);
+          final pdf = PdfReader(made.bytes);
+          sources.addAll([
+            for (var i = 0; i < pdf.pages.length; i++)
+              PdfPageSource(pdf, i, turn: p.turn),
+          ]);
         } else {
           sources.add(await _picture(host, f, p.turn));
         }
@@ -197,8 +214,9 @@ class BuildPdfJob extends ConvertJob {
           before: parts.length > 1
               ? 0
               : used.fold(0, (n, i) => n + files[i].bytes.length),
-          pages: pages.length,
+          pages: sources.length,
           warnings: [
+            ...more,
             if (notes.any((n) => n.adobeOnly)) adobeOnlyWarning,
             if (notes.any((n) => n.signed)) signedWarning,
             if (notes.any((n) => n.lost > 0)) lostPagesWarning,

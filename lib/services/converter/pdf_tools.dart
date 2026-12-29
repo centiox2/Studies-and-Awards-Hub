@@ -21,7 +21,9 @@ Future<({Uint8List bytes, List<String> warnings})> asPdf(
   ConvertHost host,
   SourceFile f,
 ) async {
-  if (f.kind == FileKind.pdf) return (bytes: f.read(), warnings: const []);
+  if (f.kind == FileKind.pdf) {
+    return (bytes: f.read(), warnings: const <String>[]);
+  }
   final ConvertJob job = f.kind == FileKind.word
       ? WordJob([f])
       : f.kind.table

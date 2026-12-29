@@ -228,8 +228,11 @@ int crc32(Uint8List d) {
 }
 
 /// Files put together in one .zip (not packed further: pictures and PDFs
-/// already are).
-Uint8List zipOf(List<(String name, Uint8List bytes)> files) {
+/// already are), unless [pack] says to.
+Uint8List zipOf(
+  List<(String name, Uint8List bytes)> files, {
+  bool Function(String name)? pack,
+}) {
   final out = BytesBuilder(copy: false);
   final list = BytesBuilder(copy: false);
   final taken = <String>{};
@@ -244,28 +247,37 @@ Uint8List zipOf(List<(String name, Uint8List bytes)> files) {
     }
     final n = utf8.encode(own);
     final crc = crc32(bytes);
+    var kept = bytes;
+    if (pack?.call(name) ?? false) {
+      // As a zip has it: without zlib's own start and end.
+      final small = deflate(bytes);
+      kept = Uint8List.sublistView(small, 2, small.length - 4);
+    }
+    final way = identical(kept, bytes) ? 0 : 8;
     final at = out.length;
     final h = ByteData(30)
       ..setUint32(0, 0x04034b50, Endian.little)
       ..setUint16(4, 20, Endian.little)
       ..setUint16(6, 0x0800, Endian.little)
+      ..setUint16(8, way, Endian.little)
       ..setUint16(12, 0x21, Endian.little)
       ..setUint32(14, crc, Endian.little)
-      ..setUint32(18, bytes.length, Endian.little)
+      ..setUint32(18, kept.length, Endian.little)
       ..setUint32(22, bytes.length, Endian.little)
       ..setUint16(26, n.length, Endian.little);
     out
       ..add(h.buffer.asUint8List())
       ..add(n)
-      ..add(bytes);
+      ..add(kept);
     final c = ByteData(46)
       ..setUint32(0, 0x02014b50, Endian.little)
       ..setUint16(4, 20, Endian.little)
       ..setUint16(6, 20, Endian.little)
       ..setUint16(8, 0x0800, Endian.little)
+      ..setUint16(10, way, Endian.little)
       ..setUint16(14, 0x21, Endian.little)
       ..setUint32(16, crc, Endian.little)
-      ..setUint32(20, bytes.length, Endian.little)
+      ..setUint32(20, kept.length, Endian.little)
       ..setUint32(24, bytes.length, Endian.little)
       ..setUint16(28, n.length, Endian.little)
       ..setUint32(42, at, Endian.little);

@@ -49,6 +49,7 @@ class MainActivity : FlutterActivity() {
         PushSetup.register(applicationContext, flutterEngine.dartExecutor.binaryMessenger)
         UpdateInstall.register(this, flutterEngine.dartExecutor.binaryMessenger)
         ShareOut.register(this, flutterEngine.dartExecutor.binaryMessenger)
+        ScanPages.register(this, flutterEngine.dartExecutor.binaryMessenger)
         channel = MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
             "client_tracker/share",
@@ -140,6 +141,11 @@ class MainActivity : FlutterActivity() {
         setIntent(intent)
         readShare(intent, initial = false)
         readLink(intent, initial = false)
+    }
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (ScanPages.returned(this, requestCode, resultCode, data)) return
+        super.onActivityResult(requestCode, resultCode, data)
     }
 
     override fun onStart() {

@@ -12,30 +12,86 @@ import 'convert_runner.dart';
 import 'converter_jobs.dart';
 import 'converter_problem.dart';
 import 'jpeg.dart';
+import 'marks.dart';
+import 'pdf_form.dart';
 import 'pdf_pages.dart';
 import 'pdf_reader.dart';
+import 'pdf_tools.dart';
 import 'pictures.dart';
+import 'scan/clean_page.dart';
+import 'scan/page_finder.dart';
+import 'scan/scan_job.dart';
+import 'sheet/sheet_job.dart';
+import 'text/text_job.dart';
+import 'text_reader.dart' show readsPictures;
 import 'word/word_job.dart';
+
+/// Which part of the page a tool is in.
+enum ToolGroup {
+  make('Make a PDF'),
+  change('Change a PDF'),
+  turn('Turn it into something else');
+
+  const ToolGroup(this.label);
+  final String label;
+}
 
 /// What the converter can do with files.
 enum ConverterTool {
-  word('Word to PDF', 'Ready to send, no Word needed'),
-  pages('Make or arrange a PDF', 'Merge, split, reorder and turn pages'),
-  shrink('Make smaller', 'Under a portal’s size limit'),
-  toPictures('PDF to pictures', 'A JPG or PNG of each page'),
-  picture('Change pictures', 'JPG or PNG, exact size, passport photo');
+  scan('Scan', 'Papers cut out, straight and clear', ToolGroup.make),
+  word('Word to PDF', 'Ready to send, no Word needed', ToolGroup.make),
+  sheet('Excel to PDF', 'A table that prints neatly', ToolGroup.make),
+  pages(
+    'Make or arrange a PDF',
+    'Merge, split, reorder and turn pages',
+    ToolGroup.make,
+  ),
+  sign('Sign or write on it', 'Signature, text, date, ticks', ToolGroup.change),
+  fill('Fill in a form', 'Answer a PDF’s own fields', ToolGroup.change),
+  stamp(
+    'Numbers and stamps',
+    '“Certified copy”, page 1 of 9',
+    ToolGroup.change,
+  ),
+  cover(
+    'Black out details',
+    'Hidden for good, on every page',
+    ToolGroup.change,
+  ),
+  password('Password', 'Put one on, or take it off', ToolGroup.change),
+  shrink('Make smaller', 'Under a portal’s size limit', ToolGroup.change),
+  text('Copy the text', 'Also from scans and photos', ToolGroup.turn),
+  toWord('PDF to Word', 'Text and tables you can change', ToolGroup.turn),
+  toPictures('PDF to pictures', 'A JPG or PNG of each page', ToolGroup.turn),
+  picture(
+    'Change pictures',
+    'JPG or PNG, exact size, passport photo',
+    ToolGroup.turn,
+  );
 
-  const ConverterTool(this.label, this.detail);
+  const ConverterTool(this.label, this.detail, this.group);
   final String label;
   final String detail;
+  final ToolGroup group;
 
   /// Whether it works on this [kind] of file.
   bool takes(FileKind kind) => switch (this) {
     word => kind == FileKind.word,
-    pages || shrink => kind == FileKind.pdf || kind.picture,
-    toPictures => kind == FileKind.pdf,
-    picture => kind.picture,
+    sheet => kind.table,
+    pages || stamp || password =>
+      kind == FileKind.pdf ||
+          kind.picture ||
+          kind == FileKind.word ||
+          kind.table,
+    text => kind == FileKind.pdf || kind.picture || kind == FileKind.word,
+    shrink || sign || cover || toWord => kind == FileKind.pdf || kind.picture,
+    fill || toPictures => kind == FileKind.pdf,
+    scan || picture => kind.picture,
   };
+
+  /// Whether it can do something with [item] as it is now.
+  bool works(ConverterItem item) =>
+      takes(item.kind) && !item.locked && (this != fill || item.notes.form);
 }
 
 /// A file added to the page.
@@ -50,6 +106,8 @@ class ConverterItem {
     this.width = 0,
     this.height = 0,
     this.notes = const PdfNotes(),
+    this.locked = false,
+    this.opened = false,
     this._size,
   });
 
@@ -73,10 +131,20 @@ class ConverterItem {
   final int height;
   final PdfNotes notes;
 
+  /// Its password is needed before anything can be done with it.
+  final bool locked;
+
+  /// It had a password, which was typed here.
+  final bool opened;
+
+  /// A Word file or table: its pages are only known once it's converted.
+  bool get whole => kind == FileKind.word || kind.table;
+
   SourceFile get source => SourceFile(name, bytes, kind, path: path);
 }
 
-/// A page in the arrangement: a page of a PDF, or a picture.
+/// A page in the arrangement: a page of a PDF, a picture, or all of a Word
+/// file or table.
 class PageSlot {
   const PageSlot(this.id, this.item, {this.page, this.turn = 0});
   final int id;
@@ -115,6 +183,24 @@ class ConverterOptions {
     this.photo = '35x45',
     this.whole = false,
     this.underLimit = false,
+    this.look = PageLook.colour,
+    this.twoSides = false,
+    this.searchable = true,
+    this.scanPictures = false,
+    this.sheetPaper = SheetPaper.auto,
+    this.sheetLines = true,
+    this.numbers = false,
+    this.numberWay = NumberWay.of,
+    this.numberPlace = InkPlace.bottomCentre,
+    this.numberFrom = 1,
+    this.stamp = 'Certified copy',
+    this.under = '',
+    this.stampPlace = InkPlace.topRight,
+    this.stampColor = 0xb3261e,
+    this.firstOnly = false,
+    this.password = '',
+    this.takeOff = false,
+    this.open = false,
   });
 
   /// The new PDF's name (empty: from the first file).
@@ -142,6 +228,34 @@ class ConverterOptions {
   /// Changed pictures are kept under [limit] too.
   final bool underLimit;
 
+  /// Scans.
+  final PageLook look;
+  final bool twoSides;
+  final bool searchable;
+  final bool scanPictures;
+
+  /// Tables.
+  final SheetPaper sheetPaper;
+  final bool sheetLines;
+
+  /// Page numbers and stamps ([stamp] empty: none).
+  final bool numbers;
+  final NumberWay numberWay;
+  final InkPlace numberPlace;
+  final int numberFrom;
+  final String stamp;
+  final String under;
+  final InkPlace stampPlace;
+  final int stampColor;
+  final bool firstOnly;
+
+  /// Never kept anywhere: gone with the files.
+  final String password;
+  final bool takeOff;
+
+  /// A filled-in form can still be changed.
+  final bool open;
+
   ConverterOptions copyWith({
     String? name,
     PagePaper? paper,
@@ -160,6 +274,24 @@ class ConverterOptions {
     String? Function()? photo,
     bool? whole,
     bool? underLimit,
+    PageLook? look,
+    bool? twoSides,
+    bool? searchable,
+    bool? scanPictures,
+    SheetPaper? sheetPaper,
+    bool? sheetLines,
+    bool? numbers,
+    NumberWay? numberWay,
+    InkPlace? numberPlace,
+    int? numberFrom,
+    String? stamp,
+    String? under,
+    InkPlace? stampPlace,
+    int? stampColor,
+    bool? firstOnly,
+    String? password,
+    bool? takeOff,
+    bool? open,
   }) => ConverterOptions(
     name: name ?? this.name,
     paper: paper ?? this.paper,
@@ -178,6 +310,24 @@ class ConverterOptions {
     photo: photo == null ? this.photo : photo(),
     whole: whole ?? this.whole,
     underLimit: underLimit ?? this.underLimit,
+    look: look ?? this.look,
+    twoSides: twoSides ?? this.twoSides,
+    searchable: searchable ?? this.searchable,
+    scanPictures: scanPictures ?? this.scanPictures,
+    sheetPaper: sheetPaper ?? this.sheetPaper,
+    sheetLines: sheetLines ?? this.sheetLines,
+    numbers: numbers ?? this.numbers,
+    numberWay: numberWay ?? this.numberWay,
+    numberPlace: numberPlace ?? this.numberPlace,
+    numberFrom: numberFrom ?? this.numberFrom,
+    stamp: stamp ?? this.stamp,
+    under: under ?? this.under,
+    stampPlace: stampPlace ?? this.stampPlace,
+    stampColor: stampColor ?? this.stampColor,
+    firstOnly: firstOnly ?? this.firstOnly,
+    password: password ?? this.password,
+    takeOff: takeOff ?? this.takeOff,
+    open: open ?? this.open,
   );
 
   Map<String, Object?> toJson() => {
@@ -195,6 +345,19 @@ class ConverterOptions {
     'photo': photo,
     'whole': whole,
     'under': underLimit,
+    'look': look.name,
+    'searchable': searchable,
+    'sheetPaper': sheetPaper.name,
+    'sheetLines': sheetLines,
+    'numbers': numbers,
+    'numberWay': numberWay.name,
+    'numberPlace': numberPlace.name,
+    'stamp': stamp,
+    'stampUnder': under,
+    'stampPlace': stampPlace.name,
+    'stampColor': stampColor,
+    'firstOnly': firstOnly,
+    'open': open,
   };
 
   /// What was saved, over these; anything odd is left as it is here.
@@ -218,6 +381,19 @@ class ConverterOptions {
       photo: () => j['photo'] as String?,
       whole: j['whole'] as bool?,
       underLimit: j['under'] as bool?,
+      look: one(PageLook.values, j['look']),
+      searchable: j['searchable'] as bool?,
+      sheetPaper: one(SheetPaper.values, j['sheetPaper']),
+      sheetLines: j['sheetLines'] as bool?,
+      numbers: j['numbers'] as bool?,
+      numberWay: one(NumberWay.values, j['numberWay']),
+      numberPlace: one(InkPlace.values, j['numberPlace']),
+      stamp: j['stamp'] as String?,
+      under: j['stampUnder'] as String?,
+      stampPlace: one(InkPlace.values, j['stampPlace']),
+      stampColor: number('stampColor', 0, 0xffffff),
+      firstOnly: j['firstOnly'] as bool?,
+      open: j['open'] as bool?,
     );
   }
 }
@@ -268,6 +444,12 @@ class ConverterState {
     this.results = const [],
     this.gone = 0,
     this.presets = const [],
+    this.corners = const {},
+    this.finding = const {},
+    this.marks = const {},
+    this.covers = const {},
+    this.answers = const {},
+    this.signatures = const [],
   });
 
   final List<ConverterItem> items;
@@ -278,6 +460,19 @@ class ConverterState {
   /// Per picture (by [ConverterItem.id]).
   final Map<int, PictureCrop> crops;
   final Map<int, int> turns;
+
+  /// Where the page is in a photo of it, as it's turned; and the photos
+  /// it's being looked for in.
+  final Map<int, PageCorners> corners;
+  final Set<int> finding;
+
+  /// Per file: what's put on its pages, what's blacked out, and answers.
+  final Map<int, List<Mark>> marks;
+  final Map<int, List<Cover>> covers;
+  final Map<int, Map<int, String>> answers;
+
+  /// Drawn or added since the app was opened, newest first. Never kept.
+  final List<Signature> signatures;
 
   /// Files still being read in.
   final int reading;
@@ -303,14 +498,36 @@ class ConverterState {
   /// The tools that can do something with the files here.
   List<ConverterTool> get tools => [
     for (final t in ConverterTool.values)
-      if (items.any((i) => t.takes(i.kind))) t,
+      if (items.any(t.works)) t,
   ];
 
   /// The files the chosen tool works on.
   List<ConverterItem> get taken => [
     for (final i in items)
-      if (tool?.takes(i.kind) ?? false) i,
+      if (tool?.works(i) ?? false) i,
   ];
+
+  /// Those of [taken] with something done to them, for the tools where
+  /// that's done page by page.
+  List<ConverterItem> get ready => switch (tool) {
+    ConverterTool.sign => [
+      for (final i in taken)
+        if (marks[i.id]?.isNotEmpty ?? false) i,
+    ],
+    ConverterTool.cover => [
+      for (final i in taken)
+        if (covers[i.id]?.isNotEmpty ?? false) i,
+    ],
+    ConverterTool.fill => [
+      for (final i in taken)
+        if (answers[i.id]?.isNotEmpty ?? false) i,
+    ],
+    ConverterTool.password when options.takeOff => [
+      for (final i in taken)
+        if (i.opened) i,
+    ],
+    _ => taken,
+  };
 
   ConverterState copyWith({
     List<ConverterItem>? items,
@@ -326,6 +543,12 @@ class ConverterState {
     List<ConverterResult>? results,
     int? gone,
     List<ConverterPreset>? presets,
+    Map<int, PageCorners>? corners,
+    Set<int>? finding,
+    Map<int, List<Mark>>? marks,
+    Map<int, List<Cover>>? covers,
+    Map<int, Map<int, String>>? answers,
+    List<Signature>? signatures,
   }) => ConverterState(
     items: items ?? this.items,
     slots: slots ?? this.slots,
@@ -340,7 +563,21 @@ class ConverterState {
     results: results ?? this.results,
     gone: gone ?? this.gone,
     presets: presets ?? this.presets,
+    corners: corners ?? this.corners,
+    finding: finding ?? this.finding,
+    marks: marks ?? this.marks,
+    covers: covers ?? this.covers,
+    answers: answers ?? this.answers,
+    signatures: signatures ?? this.signatures,
   );
+}
+
+/// A signature: only its ink, as a see-through PNG.
+class Signature {
+  const Signature(this.png, this.width, this.height);
+  final Uint8List png;
+  final int width;
+  final int height;
 }
 
 /// What the page needs from the device; tests put their own in.
@@ -368,6 +605,35 @@ class ConverterTools {
   /// A look inside a file before it's added.
   Future<ConverterItem> look(int id, String name, Uint8List bytes) =>
       lookInside(id, name, bytes);
+
+  /// Where the page is in the photo [bytes], or null when it's all of it.
+  Future<PageCorners?> findCorners(Uint8List bytes, int turn) async {
+    var px = await decodePicture(bytes, maxSide: 1600);
+    if (turn != 0) px = px.turned(turn);
+    return kIsWeb ? findPage(px) : compute(findPage, px);
+  }
+
+  /// The fields in a PDF.
+  Future<List<FormField>> fields(Uint8List pdf) => compute(_fields, pdf);
+
+  /// A PDF without its password; [PdfPasswordProblem] when it's another.
+  Future<Uint8List> unlock(Uint8List pdf, String password) =>
+      compute(unlockPdf, (pdf, password));
+
+  /// A photo of a signature as only its ink; null when there's none on it.
+  Future<Signature?> signature(Uint8List picture) async {
+    final px = await decodePicture(picture, maxSide: 2000);
+    return kIsWeb ? signatureOf(px) : compute(signatureOf, px);
+  }
+}
+
+List<FormField> _fields(Uint8List pdf) => readForm(PdfReader(pdf));
+
+Signature? signatureOf(Pixels px) {
+  final ink = inkOnly(px);
+  return ink == null
+      ? null
+      : Signature(encodePng(ink, alpha: true), ink.width, ink.height);
 }
 
 final converterToolsProvider = Provider<ConverterTools>(
@@ -395,7 +661,20 @@ Future<ConverterItem> lookInside(
   if (bytes.isEmpty) throw const ConverterProblem('the file is empty.');
   final kind = kindOfFile(bytes, name);
   if (kind == FileKind.pdf) {
-    final (pages, notes) = await compute(_pdfFacts, bytes);
+    final List<(double, double)> pages;
+    final PdfNotes notes;
+    try {
+      (pages, notes) = await compute(_pdfFacts, bytes);
+    } on PdfLockedProblem {
+      return ConverterItem(
+        id: id,
+        name: name,
+        bytes: bytes,
+        kind: kind,
+        path: path,
+        locked: true,
+      );
+    }
     return ConverterItem(
       id: id,
       name: name,
@@ -406,7 +685,7 @@ Future<ConverterItem> lookInside(
       notes: notes,
     );
   }
-  if (kind == FileKind.word) {
+  if (kind == FileKind.word || kind.table) {
     return ConverterItem(
       id: id,
       name: name,
@@ -431,6 +710,9 @@ Future<ConverterItem> lookInside(
     FileKind.oldWord =>
       'it’s an old Word file (.doc). Open it in Word and save it as .docx '
           'first.',
+    FileKind.oldSheet =>
+      'it’s an old Excel file (.xls), or has a password. Open it in Excel '
+          'and save it as .xlsx without one first.',
     _ => 'this kind of file can’t be converted here.',
   });
 }
@@ -568,6 +850,7 @@ class ConverterNotifier extends Notifier<ConverterState> {
               width: looked.width,
               height: looked.height,
               notes: looked.notes,
+              locked: looked.locked,
             );
           }
         } on ConverterProblem catch (e) {
@@ -589,9 +872,10 @@ class ConverterNotifier extends Notifier<ConverterState> {
               : [
                   ...state.slots,
                   if (made.kind == FileKind.pdf)
+                    // None yet when it's locked.
                     for (var p = 0; p < made.pages.length; p++)
                       PageSlot(_next++, made.id, page: p)
-                  else if (made.kind.picture)
+                  else if (made.kind.picture || made.whole)
                     PageSlot(_next++, made.id),
                 ],
         );
@@ -601,6 +885,7 @@ class ConverterNotifier extends Notifier<ConverterState> {
       state = state.copyWith(
         tool: () => tools.contains(wanted) ? wanted : _suggested(tools),
       );
+      if (state.tool == ConverterTool.scan) unawaited(findPages());
     });
   }
 
@@ -612,7 +897,20 @@ class ConverterNotifier extends Notifier<ConverterState> {
         only.size > state.options.limit) {
       return ConverterTool.shrink;
     }
-    return tools.first;
+    final kinds = {
+      for (final i in state.items)
+        i.kind.picture
+            ? 'picture'
+            : i.kind.table
+            ? 'table'
+            : i.kind.name,
+    };
+    final guess = switch (kinds.length == 1 ? kinds.single : '') {
+      'word' => ConverterTool.word,
+      'table' => ConverterTool.sheet,
+      _ => ConverterTool.pages,
+    };
+    return tools.contains(guess) ? guess : tools.first;
   }
 
   void remove(int id) {
@@ -627,6 +925,10 @@ class ConverterNotifier extends Notifier<ConverterState> {
           if (s.item != id) s,
       ],
       problems: const [],
+      marks: {...state.marks}..remove(id),
+      covers: {...state.covers}..remove(id),
+      answers: {...state.answers}..remove(id),
+      corners: {...state.corners}..remove(id),
     );
     if (!state.tools.contains(state.tool)) {
       final next = _suggested(state.tools);
@@ -644,15 +946,26 @@ class ConverterNotifier extends Notifier<ConverterState> {
       slots: const [],
       crops: const {},
       turns: const {},
+      corners: const {},
+      finding: const {},
+      marks: const {},
+      covers: const {},
+      answers: const {},
       tool: () => null,
       problems: const [],
-      options: state.options.copyWith(name: ''),
+      options: state.options.copyWith(
+        name: '',
+        password: '',
+        takeOff: false,
+        twoSides: false,
+      ),
     );
   }
 
   void choose(ConverterTool tool) {
     if (!state.busy) {
       state = state.copyWith(tool: () => tool, problems: const []);
+      if (tool == ConverterTool.scan) unawaited(findPages());
     }
   }
 
@@ -711,7 +1024,7 @@ class ConverterNotifier extends Notifier<ConverterState> {
       if (i.kind == FileKind.pdf)
         for (var p = 0; p < i.pages.length; p++)
           PageSlot(_next++, i.id, page: p)
-      else if (i.kind.picture)
+      else if (i.kind.picture || i.whole)
         PageSlot(_next++, i.id),
   ]);
 
@@ -723,7 +1036,188 @@ class ConverterNotifier extends Notifier<ConverterState> {
   void turnPicture(int item) => state = state.copyWith(
     turns: {...state.turns, item: ((state.turns[item] ?? 0) + 90) % 360},
     crops: {...state.crops}..remove(item),
+    corners: {
+      ...state.corners,
+      if (state.corners[item] case final c?) item: c.turned,
+    },
   );
+
+  // ---- Scans ----
+
+  void setCorners(int item, PageCorners corners) =>
+      state = state.copyWith(corners: {...state.corners, item: corners});
+
+  /// Looks for the page in a photo once more.
+  void findAgain(int item) {
+    state = state.copyWith(corners: {...state.corners}..remove(item));
+    unawaited(findPages());
+  }
+
+  bool _finding = false;
+
+  /// Looks for the page in each photo that wasn't looked at yet, one after
+  /// the other.
+  Future<void> findPages() async {
+    if (_finding) return;
+    _finding = true;
+    try {
+      while (ref.mounted) {
+        final next = state.items
+            .where((i) => i.kind.picture && !state.corners.containsKey(i.id))
+            .firstOrNull;
+        if (next == null || state.tool != ConverterTool.scan) return;
+        final turn = state.turns[next.id] ?? 0;
+        state = state.copyWith(finding: {next.id});
+        PageCorners? found;
+        try {
+          found = await ref
+              .read(converterToolsProvider)
+              .findCorners(next.bytes, turn);
+        } catch (_) {
+          // The whole picture then: its corners can be set by hand.
+        }
+        if (!ref.mounted) return;
+        // Turned meanwhile: turned with it.
+        var at = found ?? PageCorners.whole;
+        for (
+          var t = turn;
+          t != (state.turns[next.id] ?? 0);
+          t = (t + 90) % 360
+        ) {
+          at = at.turned;
+        }
+        state = state.copyWith(
+          finding: const {},
+          corners: state.item(next.id) == null
+              ? null
+              : {next.id: at, ...state.corners},
+        );
+      }
+    } finally {
+      _finding = false;
+      if (ref.mounted && state.finding.isNotEmpty) {
+        state = state.copyWith(finding: const {});
+      }
+    }
+  }
+
+  /// Moves a file one place earlier or later.
+  void nudgeItem(int id, int by) {
+    if (state.busy) return;
+    final list = [...state.items];
+    final i = list.indexWhere((x) => x.id == id), to = i + by;
+    if (i < 0 || to < 0 || to >= list.length) return;
+    list.insert(to, list.removeAt(i));
+    state = state.copyWith(items: list);
+    resetPages();
+  }
+
+  /// Pages from the phone's scanner: cut out and straight already.
+  Future<void> addScans(List<Uint8List> pages) async {
+    if (pages.isEmpty) return;
+    final day = DateTime.now();
+    String two(int n) => '$n'.padLeft(2, '0');
+    final first = state.items.length;
+    final name = 'Scan ${day.year}-${two(day.month)}-${two(day.day)}';
+    final before = {for (final i in state.items) i.id};
+    final adding = add([
+      for (final (i, p) in pages.indexed)
+        (
+          name: '$name page ${first + i + 1}.jpg',
+          path: null,
+          size: p.length,
+          read: () async => p,
+        ),
+    ]);
+    await adding;
+    if (!ref.mounted) return;
+    final options = state.options;
+    state = state.copyWith(
+      corners: {
+        ...state.corners,
+        for (final i in state.items)
+          if (!before.contains(i.id)) i.id: PageCorners.whole,
+      },
+      tool: state.items.every((i) => i.kind.picture)
+          ? () => ConverterTool.scan
+          : null,
+      options: options.name.isEmpty ? options.copyWith(name: name) : null,
+    );
+  }
+
+  // ---- On the pages ----
+
+  void setMarks(int item, List<Mark> marks) =>
+      state = state.copyWith(marks: {...state.marks, item: marks});
+
+  void setCovers(int item, List<Cover> covers) =>
+      state = state.copyWith(covers: {...state.covers, item: covers});
+
+  void setAnswers(int item, Map<int, String> answers) =>
+      state = state.copyWith(answers: {...state.answers, item: answers});
+
+  void addSignature(Signature s) =>
+      state = state.copyWith(signatures: [s, ...state.signatures.take(5)]);
+
+  void removeSignature(Signature s) => state = state.copyWith(
+    signatures: [
+      for (final x in state.signatures)
+        if (x != s) x,
+    ],
+  );
+
+  /// Opens a locked PDF; why not, or null when it's open now.
+  Future<String?> unlock(int id, String password) async {
+    final item = state.item(id);
+    if (item == null || !item.locked) return null;
+    final tools = ref.read(converterToolsProvider);
+    final ConverterItem looked;
+    try {
+      final open = await tools.unlock(item.bytes, password);
+      looked = await tools.look(id, item.name, open);
+    } on ConverterProblem catch (e) {
+      return e.message;
+    } catch (_) {
+      return 'It couldn’t be opened.';
+    }
+    if (!ref.mounted || state.item(id)?.locked != true) return null;
+    state = state.copyWith(
+      items: [
+        for (final i in state.items)
+          if (i.id != id)
+            i
+          else
+            ConverterItem(
+              id: id,
+              name: item.name,
+              bytes: looked.bytes,
+              kind: looked.kind,
+              path: item.path,
+              pages: looked.pages,
+              notes: looked.notes,
+              opened: true,
+            ),
+      ],
+      options: state.options.copyWith(takeOff: true),
+    );
+    resetPages();
+    if (state.tool == null) choose(_suggested(state.tools)!);
+    return null;
+  }
+
+  /// Puts something that was made among the files, to go on with it.
+  Future<void> goOn(ConvertedFile f) async {
+    if (state.busy) return;
+    startAgain();
+    await add([
+      (
+        name: f.name,
+        path: null,
+        size: f.bytes.length,
+        read: () async => f.bytes,
+      ),
+    ]);
+  }
 
   // ---- Presets ----
 
@@ -745,6 +1239,13 @@ class ConverterNotifier extends Notifier<ConverterState> {
         'png', 'size', 'long', 'width', 'height', 'photo', 'whole', //
         'under', 'limit',
       ],
+      ConverterTool.scan => const ['look', 'searchable'],
+      ConverterTool.sheet => const ['sheetPaper', 'sheetLines'],
+      ConverterTool.stamp => const [
+        'numbers', 'numberWay', 'numberPlace', 'stamp', 'stampUnder', //
+        'stampPlace', 'stampColor', 'firstOnly',
+      ],
+      _ => const <String>[],
     };
     state = state.copyWith(
       presets: [
@@ -770,6 +1271,10 @@ class ConverterNotifier extends Notifier<ConverterState> {
 
   /// The name a new PDF gets when none is typed.
   String get suggestedName {
+    if (state.tool == ConverterTool.scan) {
+      final one = state.taken.firstOrNull;
+      return one == null ? 'Scan' : baseNameOf(one.name);
+    }
     final used = {for (final s in state.slots) s.item};
     final first = state.items.where((i) => used.contains(i.id)).firstOrNull;
     if (first == null) return 'New PDF';
@@ -777,6 +1282,13 @@ class ConverterNotifier extends Notifier<ConverterState> {
     // Not the original's own name, so it isn't saved over it.
     return first.kind == FileKind.pdf ? '$base (new)' : base;
   }
+
+  /// How the pages of [s] are saved: a Word file or table in it can't be
+  /// split, as its pages aren't known yet.
+  static SplitWay splitOf(ConverterState s) =>
+      s.slots.any((p) => s.item(p.item)?.whole ?? false)
+      ? SplitWay.one
+      : s.options.split;
 
   /// The parts pages are split into: each part's place in the arrangement.
   static List<(int, int)> partsOf(int pages, SplitWay way, int each) =>
@@ -791,17 +1303,60 @@ class ConverterNotifier extends Notifier<ConverterState> {
 
   ConvertJob? _job() {
     final s = state, o = s.options;
-    final items = s.taken;
+    final items = s.ready;
     if (items.isEmpty) return null;
     final files = [for (final i in items) i.source];
     switch (s.tool!) {
       case ConverterTool.word:
         return WordJob(files);
+      case ConverterTool.sheet:
+        return SheetJob(files, paper: o.sheetPaper, lines: o.sheetLines);
+      case ConverterTool.scan:
+        return ScanJob(
+          files,
+          name: _cleanName(o.name.isEmpty ? suggestedName : o.name),
+          corners: {for (final (n, i) in items.indexed) n: ?s.corners[i.id]},
+          turns: {for (final (n, i) in items.indexed) n: ?s.turns[i.id]},
+          look: o.look,
+          pictures: o.scanPictures,
+          twoSides: o.twoSides && items.length > 1,
+          searchable: o.searchable && readsPictures,
+          room: _most,
+        );
+      case ConverterTool.sign:
+        return MarkJob(files, [for (final i in items) s.marks[i.id]!]);
+      case ConverterTool.cover:
+        return CoverJob(files, [for (final i in items) s.covers[i.id]!]);
+      case ConverterTool.fill:
+        return FillJob(files, [
+          for (final i in items) s.answers[i.id]!,
+        ], open: o.open);
+      case ConverterTool.stamp:
+        if (!o.numbers && o.stamp.trim().isEmpty) return null;
+        return StampJob(
+          files,
+          numbers: o.numbers ? o.numberWay : null,
+          numberPlace: o.numberPlace,
+          from: o.numberFrom,
+          stamp: o.stamp,
+          under: o.under,
+          color: o.stampColor,
+          place: o.stampPlace,
+          firstOnly: o.firstOnly,
+        );
+      case ConverterTool.password:
+        if (!o.takeOff && o.password.isEmpty) return null;
+        return PasswordJob(files, o.takeOff ? null : o.password);
+      case ConverterTool.text:
+        return TextJob(files);
+      case ConverterTool.toWord:
+        return TextJob(files, word: true);
       case ConverterTool.pages:
         if (s.slots.isEmpty) return null;
         final at = {for (final (n, i) in items.indexed) i.id: n};
         final name = _cleanName(o.name.isEmpty ? suggestedName : o.name);
-        final parts = partsOf(s.slots.length, o.split, o.partPages);
+        final split = splitOf(s);
+        final parts = partsOf(s.slots.length, split, o.partPages);
         final digits = '${s.slots.length}'.length;
         String two(int n) => '$n'.padLeft(digits, '0');
         return BuildPdfJob(
@@ -809,7 +1364,7 @@ class ConverterNotifier extends Notifier<ConverterState> {
           [
             for (final (from, to) in parts)
               (
-                parts.length == 1 && o.split == SplitWay.one
+                parts.length == 1 && split == SplitWay.one
                     ? name
                     : to - from == 1
                     ? '$name - page ${two(from + 1)}'
@@ -884,7 +1439,7 @@ class ConverterNotifier extends Notifier<ConverterState> {
       doing: 'Starting',
       problems: const [],
     );
-    final originals = {for (final i in state.taken) ?i.path};
+    final originals = {for (final i in state.ready) ?i.path};
     final run = _run = ref.read(converterToolsProvider).start(job, (d, what) {
       if (_run != null && state.busy) {
         state = state.copyWith(progress: () => d.clamp(0, 1), doing: what);

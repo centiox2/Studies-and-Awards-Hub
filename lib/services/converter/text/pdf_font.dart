@@ -77,7 +77,11 @@ class PdfFont {
     _ => null,
   };
 
-  static String _family(String name, {required bool serif, required bool mono}) {
+  static String _family(
+    String name, {
+    required bool serif,
+    required bool mono,
+  }) {
     final plain = name
         .replaceAll(RegExp(r'(PS)?MT(?=$|[-,])'), '')
         .split(RegExp('[-,]'))
@@ -112,18 +116,10 @@ class PdfFont {
           ? 'Times New Roman'
           : 'Arial';
     }
-    return plain.replaceAllMapped(
-      RegExp('(?<=[a-z])(?=[A-Z])'),
-      (_) => ' ',
-    );
+    return plain.replaceAllMapped(RegExp('(?<=[a-z])(?=[A-Z])'), (_) => ' ');
   }
 
-  void _simple(
-    String? kind,
-    PdfDictMap dict,
-    PdfDictMap? about,
-    String name,
-  ) {
+  void _simple(String? kind, PdfDictMap dict, PdfDictMap? about, String name) {
     if (kind == 'Type3') {
       final m = _pdf.resolve(dict['FontMatrix']);
       if (m is List && m.isNotEmpty) _unit = _number(m.first)?.abs() ?? .001;
@@ -181,7 +177,8 @@ class PdfFont {
     final how = _pdf.resolve(dict['Encoding']);
     if (how is PdfStreamObject) {
       _cids = _CMap.read(_pdf.unpack(how) ?? Uint8List(0));
-    } else if (how is PdfName && RegExp('^Uni.*(UCS2|UTF16)').hasMatch(how.value)) {
+    } else if (how is PdfName &&
+        RegExp('^Uni.*(UCS2|UTF16)').hasMatch(how.value)) {
       _unicodeCodes = true;
     }
     _other = (_number(own['DW']) ?? 1000) * .001;

@@ -1,7 +1,7 @@
 import 'dart:typed_data';
 
 import 'jpeg.dart';
-import 'text_reader.dart' show ReadLine;
+import 'text_line.dart';
 
 /// What a conversion asks of the app around it: reading pictures and drawing
 /// PDF pages need the system, the rest is done by itself.

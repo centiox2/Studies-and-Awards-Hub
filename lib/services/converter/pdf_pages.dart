@@ -76,9 +76,18 @@ sealed class PageSource {
 }
 
 class PdfPageSource extends PageSource {
-  const PdfPageSource(this.pdf, this.page, {super.turn, super.ink});
+  const PdfPageSource(
+    this.pdf,
+    this.page, {
+    super.turn,
+    super.ink,
+    this.pictures,
+  });
   final PdfReader pdf;
   final int page;
+
+  /// Only these of the pictures it lists come along; null: all.
+  final Set<String>? pictures;
 }
 
 /// A JPEG on its own page.
@@ -114,14 +123,15 @@ class JpegPageSource extends PageSource {
 ///
 /// [into] already holds the drawings laid over the pages. [changes] are new
 /// entries for objects, by their number in the old file (a field's answer);
-/// [flat] makes what's in the fields part of the page. [lock] puts a
-/// password on it.
+/// [flat] makes what's in the fields part of the page, and [flatNotes] also
+/// stamps and notes. [lock] puts a password on it.
 Uint8List buildPdf(
   List<PageSource> pages, {
   String? title,
   PdfDocumentWriter? into,
   Map<int, PdfDictMap> changes = const {},
   bool flat = false,
+  bool flatNotes = false,
   PdfLock? lock,
 }) {
   final out = into ?? PdfDocumentWriter();
@@ -176,14 +186,33 @@ Uint8List buildPdf(
           ..remove('Metadata')
           ..remove('Rotate')
           ..remove('Annots');
-        final annots = _annots(p.pdf, page, copier, fields: !flat);
+        if (p.pictures case final only?) {
+          final own = p.pdf.dictOf(dict['Resources']) ?? const {};
+          final all = p.pdf.dictOf(own['XObject']) ?? const {};
+          dict['Resources'] = <String, Object?>{
+            ...own,
+            'XObject': <String, Object?>{
+              for (final MapEntry(:key, :value) in all.entries)
+                if (only.contains(key)) key: value,
+            },
+          };
+        }
+        final annots = _annots(
+          p.pdf,
+          page,
+          copier,
+          fields: !flat,
+          notes: !flatNotes,
+        );
         _drawOver(
           p.pdf,
           dict,
           out,
           matrix: _asSeen(page.box, (page.rotate + p.turn) % 360),
           ink: p.ink,
-          boxes: flat ? _boxes(p.pdf, page, changes) : const [],
+          boxes: flat
+              ? _boxes(p.pdf, page, changes, notes: flatNotes)
+              : const [],
         );
         out.set(refs[i], {
           ...copier.value(dict)! as PdfDictMap,
@@ -298,14 +327,22 @@ void _drawOver(
 List<(List<double>, Object?)> _boxes(
   PdfReader pdf,
   PdfPageInfo page,
-  Map<int, PdfDictMap> changes,
-) {
+  Map<int, PdfDictMap> changes, {
+  bool notes = false,
+}) {
   final all = pdf.resolve(page.dict['Annots']);
   if (all is! List) return const [];
   final out = <(List<double>, Object?)>[];
   for (final a in all) {
     final own = pdf.dictOf(a);
-    if (own == null || own['Subtype'] != const PdfName('Widget')) continue;
+    if (own == null) continue;
+    final kind = own['Subtype'];
+    if (kind != const PdfName('Widget') &&
+        (!notes ||
+            kind == const PdfName('Link') ||
+            kind == const PdfName('Popup'))) {
+      continue;
+    }
     final d = {...own, ...?(a is PdfRef ? changes[a.number] : null)};
     final flags = pdf.resolve(d['F']);
     if (flags is int && flags & 0x22 != 0) continue; // Hidden.
@@ -364,6 +401,7 @@ List<Object?> _annots(
   PdfPageInfo page,
   _Copier copier, {
   bool fields = true,
+  bool notes = true,
 }) {
   final all = pdf.resolve(page.dict['Annots']);
   if (all is! List) return const [];
@@ -372,6 +410,7 @@ List<Object?> _annots(
     final d = pdf.dictOf(a);
     if (d == null) continue;
     if (!fields && d['Subtype'] == const PdfName('Widget')) continue;
+    if (!notes && d['Subtype'] != const PdfName('Link')) continue;
     if (d['Subtype'] != const PdfName('Link')) {
       out.add(copier.value(a));
       continue;

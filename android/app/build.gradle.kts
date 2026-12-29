@@ -116,6 +116,8 @@ dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
     // Instant notifications (PushSetup.kt).
     implementation("com.google.firebase:firebase-messaging:24.1.0")
+    // Scans papers in the file converter (ScanPages.kt).
+    implementation("com.google.android.gms:play-services-mlkit-document-scanner:16.0.0")
     // Hands a downloaded update to Android's installer (UpdateInstall.kt).
     implementation("androidx.core:core:1.13.1")
 }

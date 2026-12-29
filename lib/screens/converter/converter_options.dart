@@ -1,6 +1,5 @@
 import 'dart:math' as math;
 
-import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -834,9 +833,9 @@ class _CropCell extends ConsumerWidget {
               key: ValueKey('converter-drag-${item.id}'),
               gestures: {
                 // Takes the drag from the page's scrolling.
-                _TakeDrag: GestureRecognizerFactoryWithHandlers<_TakeDrag>(
-                  _TakeDrag.new,
-                  (r) => r.onMove = (d) {
+                TakeDrag: GestureRecognizerFactoryWithHandlers<TakeDrag>(
+                  TakeDrag.new,
+                  (r) => r.onMove = (d, _) {
                     Focus.of(context).requestFocus();
                     // The latest place: several moves can come between
                     // two frames.
@@ -948,27 +947,4 @@ class _CropCell extends ConsumerWidget {
       ),
     );
   }
-}
-
-/// A drag that wins at once, over any scrolling around it.
-class _TakeDrag extends OneSequenceGestureRecognizer {
-  void Function(Offset by)? onMove;
-
-  @override
-  void addAllowedPointer(PointerDownEvent event) {
-    super.addAllowedPointer(event);
-    resolve(GestureDisposition.accepted);
-  }
-
-  @override
-  void handleEvent(PointerEvent event) {
-    if (event is PointerMoveEvent) onMove?.call(event.localDelta);
-    stopTrackingIfPointerNoLongerDown(event);
-  }
-
-  @override
-  String get debugDescription => 'crop drag';
-
-  @override
-  void didStopTrackingLastPointer(int pointer) {}
 }

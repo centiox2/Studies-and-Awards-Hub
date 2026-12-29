@@ -1,8 +1,7 @@
 /// What a PDF font's codes and letter names stand for.
 library;
 
-const _winHigh =
-    '€\u0000‚ƒ„…†‡ˆ‰Š‹Œ\u0000Ž\u0000\u0000‘’“”•–—˜™š›œ\u0000žŸ';
+const _winHigh = '€\u0000‚ƒ„…†‡ˆ‰Š‹Œ\u0000Ž\u0000\u0000‘’“”•–—˜™š›œ\u0000žŸ';
 
 const _macHigh =
     'ÄÅÇÉÑÖÜáàâäãåçéèêëíìîïñóòôöõúùûü†°¢£§•¶ß®©™´¨≠ÆØ∞±≤≥¥µ∂∑∏π∫ªºΩæø'
@@ -99,7 +98,8 @@ String? letterNamed(String name) {
   final known = _named[name];
   if (known != null) return known;
   if (name.length == 1) return name;
-  final uni = RegExp(r'^(?:uni([0-9A-F]{4})|u([0-9A-F]{4,6}))').firstMatch(name);
+  final uni = RegExp(r'^(?:uni([0-9A-F]{4})|u([0-9A-F]{4,6}))')
+      .firstMatch(name);
   if (uni != null) {
     final v = int.parse(uni[1] ?? uni[2]!, radix: 16);
     if (v > 0 && v <= 0x10ffff && (v < 0xd800 || v > 0xdfff)) {

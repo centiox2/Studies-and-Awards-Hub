@@ -199,9 +199,7 @@ class ScanJob extends ConvertJob {
     if (turn % 360 != 0) photo = photo.turned(turn);
     final at = where ?? findPage(photo) ?? PageCorners.whole;
     final (w, h) = pageSize(photo.width, photo.height, at);
-    final flat = at.isWhole
-        ? photo.resized(w, h)
-        : flatten(photo, at, w, h);
+    final flat = at.isWhole ? photo.resized(w, h) : flatten(photo, at, w, h);
     return cleaned(flat, look);
   }
 

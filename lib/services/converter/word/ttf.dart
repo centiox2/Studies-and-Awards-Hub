@@ -321,6 +321,16 @@ class CharMap {
   /// The glyph for [char]; 0 when the font has none.
   int glyph(int char) => _glyphOf[char] ??= _lookUp(char);
 
+  /// The letter each glyph is of, as far as the font says.
+  Map<int, int> backwards() {
+    final out = <int, int>{};
+    for (var c = 32; c < 0x10000; c++) {
+      final g = _lookUp(c);
+      if (g != 0) out.putIfAbsent(g, () => c);
+    }
+    return out;
+  }
+
   int _lookUp(int char) {
     try {
       var g = _in4(char);

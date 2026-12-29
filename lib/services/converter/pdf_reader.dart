@@ -504,7 +504,7 @@ class PdfReader {
         );
       }
       final media =
-          this.box(passed['MediaBox']) ?? const [0.0, 0.0, 612.0, 792.0];
+          rectangle(passed['MediaBox']) ?? const [0.0, 0.0, 612.0, 792.0];
       final crop = rectangle(passed['CropBox']);
       var box = media;
       if (crop != null) {
