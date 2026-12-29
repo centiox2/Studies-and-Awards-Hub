@@ -57,6 +57,10 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [34, 36]
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
         with:
@@ -71,7 +75,7 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
           tools="$ANDROID_HOME/cmdline-tools/latest/bin"
-          image="system-images;android-34;google_apis_playstore;x86_64"
+          image="system-images;android-${{ matrix.api }};google_apis_playstore;x86_64"
           yes 2>/dev/null | "$tools/sdkmanager" --licenses >/dev/null || true
           "$tools/sdkmanager" --install platform-tools emulator "$image" >/dev/null
           # Where both of them look: they don't agree by themselves.
@@ -104,6 +108,6 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
-          name: scan-look
+          name: scan-look-${{ matrix.api }}
           path: look
           retention-days: 3

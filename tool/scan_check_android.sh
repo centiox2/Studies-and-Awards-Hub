@@ -15,16 +15,17 @@ check() { # what, whether it's fine
 adb logcat -c
 adb install "$apk" >/dev/null
 adb shell am start -n "$app/.MainActivity" >/dev/null
-end=$((SECONDS + 150))
+end=$((SECONDS + 240))
 scanner=no
 while [ $SECONDS -lt $end ]; do
   if grep -q 'com.google.android.gms' <<<"$(front)"; then scanner=yes; break; fi
-  if grep -q 'scan: failed' <<<"$(said)"; then break; fi
+  if grep -q 'scan: gave up' <<<"$(said)"; then break; fi
   sleep 2
 done
 lines=$(said)
 echo "$lines"
 front
+adb shell dumpsys package com.google.android.gms | grep -m1 versionName || true
 # The first time, the phone fetches the scanner while its page is open.
 for i in 1 2 3 4; do
   adb exec-out screencap -p > "$out/scan$i.png" || true

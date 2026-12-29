@@ -57,11 +57,17 @@ Future<void> main() async {
     _say('push: ${e.code} ${e.message}');
   }
 
-  _say('scan: asked');
-  try {
-    final pages = await scanPages();
-    _say('scan: ${pages.length} pages');
-  } on ConverterProblem catch (e) {
-    _say('scan: failed ${e.detail}');
+  // Its parts may still be on their way to a phone that is this new.
+  for (var i = 0; i < 4; i++) {
+    _say('scan: asked');
+    try {
+      final pages = await scanPages();
+      _say('scan: ${pages.length} pages');
+      return;
+    } on ConverterProblem catch (e) {
+      _say('scan: failed ${e.detail}');
+    }
+    await Future<void>.delayed(const Duration(seconds: 30));
   }
+  _say('scan: gave up');
 }
