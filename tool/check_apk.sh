@@ -18,7 +18,7 @@ fi
 aapt="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/aapt2"
 # Kept first: grep closing the pipe early would stop aapt2 and fail here.
 manifest=$("$aapt" dump xmltree "$apk" --file AndroidManifest.xml)
-for need in REQUEST_INSTALL_PACKAGES ACCESS_NETWORK_STATE client_tracker.UpdateFiles client_tracker.updates; do
+for need in REQUEST_INSTALL_PACKAGES ACCESS_NETWORK_STATE UPDATE_PACKAGES_WITHOUT_USER_ACTION client_tracker.UpdateFiles client_tracker.UpdateDone client_tracker.UpdateJob client_tracker.updates; do
   if ! grep -q "$need" <<<"$manifest"; then
     echo "::error::$need is missing from the manifest."
     exit 1

@@ -142,6 +142,17 @@ class MainActivity : FlutterActivity() {
         readLink(intent, initial = false)
     }
 
+    override fun onStart() {
+        UpdateInstall.shown(applicationContext)
+        super.onStart()
+    }
+
+    /** Before the app is told, which may then ask for an update to go in. */
+    override fun onStop() {
+        UpdateInstall.hidden()
+        super.onStop()
+    }
+
     override fun onDestroy() {
         io.shutdownNow()
         super.onDestroy()

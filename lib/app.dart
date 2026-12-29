@@ -62,6 +62,7 @@ import 'screens/settings/about_section.dart';
 import 'screens/settings/navigation_section.dart' show maybeAskBottomBar;
 import 'screens/people/welcome_checklist.dart' show maybeShowWelcome;
 import 'state/cloud_sync.dart';
+import 'state/unfinished.dart';
 import 'widgets/motion.dart';
 import 'widgets/kept_pages.dart';
 import 'widgets/sync_status.dart';
@@ -74,14 +75,11 @@ import 'services/change_history.dart';
 import 'services/grid_tables.dart' show gridTablesProvider;
 import 'screens/recent_changes/recent_changes_dialog.dart';
 
-/// The app's own navigator: dialogs and pages opened over the home screen.
-final _rootNavigator = GlobalKey<NavigatorState>();
-
 /// Signed out (or someone else signed in): whatever was open over the
 /// last person's screens goes with them, not left over the sign-in page.
 void _closeOpenRoutes(WidgetRef ref) {
   WidgetsBinding.instance.addPostFrameCallback((_) {
-    _rootNavigator.currentState?.popUntil((r) => r.isFirst);
+    rootNavigator.currentState?.popUntil((r) => r.isFirst);
     // Nobody may look at the converter again: reading it lets the last
     // person's files go now. Their pictures too.
     if (ref.context.mounted && ref.exists(converterProvider)) {
@@ -114,7 +112,7 @@ class ClientTrackerApp extends ConsumerWidget {
     // Windows: the tray, from the sign-in page on.
     ref.watch(desktopShellProvider);
     return MaterialApp(
-      navigatorKey: _rootNavigator,
+      navigatorKey: rootNavigator,
       title: '${Dt.appName} · ${Dt.companyName}',
       debugShowCheckedModeBanner: false,
       theme: _light,

@@ -196,7 +196,13 @@ class WindowsUpdateInstaller extends _FileInstaller {
   bool get restarts => true;
 
   @override
+  Future<bool> quiet() async => false;
+
+  @override
   Future<bool> costly() async => false;
+
+  @override
+  Future<void> whenAway(UpdatePackage package) async {}
 
   @override
   Future<void> start(UpdatePackage package) async {
@@ -223,15 +229,19 @@ class WindowsUpdateInstaller extends _FileInstaller {
   Future<void> closeApp() => close();
 }
 
-/// Android: the APK, handed to the phone's own installer, which asks the
-/// person (and, the first time, to let S&A Hub install apps), checks that
-/// it's signed with the same key as this one, and closes the app to replace
-/// it (UpdateInstall.kt).
+/// Android: the APK, handed to the phone, which checks that it's signed with
+/// the same key as this one and closes the app to replace it
+/// (UpdateInstall.kt). From Android 12 without a question; before that, or
+/// until S&A Hub may install apps, the phone's installer asks the person.
 class AndroidUpdateInstaller extends _FileInstaller {
   AndroidUpdateInstaller({
     required Future<String> Function() folder,
     http.Client Function()? client,
+    this.closeWait = const Duration(minutes: 2),
   }) : super(folder, client);
+
+  /// How long Android may take to close the app, or to answer.
+  final Duration closeWait;
 
   static const channel = MethodChannel('sahub/update');
 
@@ -255,19 +265,30 @@ class AndroidUpdateInstaller extends _FileInstaller {
   bool get restarts => false;
 
   @override
+  Future<bool> quiet() => _ask('quiet', otherwise: false);
+
+  @override
   Future<bool> costly() => _ask('costly', otherwise: true);
+
+  @override
+  Future<void> whenAway(UpdatePackage package) async {
+    final file = await _checked(package);
+    await channel.invokeMethod<void>('whenAway', file.path);
+  }
 
   @override
   Future<void> start(UpdatePackage package) async {
     final file = await _checked(package);
     try {
-      await channel.invokeMethod<void>('install', file.path);
+      await channel.invokeMethod<void>('install', file.path).timeout(closeWait);
     } on PlatformException {
+      throw const UpdateNotStarted();
+    } on TimeoutException {
       throw const UpdateNotStarted();
     }
   }
 
-  /// The phone does, once the person agrees.
+  /// The phone does.
   @override
   Future<void> closeApp() async {}
 }

@@ -1,0 +1,94 @@
+name: Android update check
+
+# The app updating itself, for real, on Android 12, 14 and 16: an old version
+# installs a newer one with the app's own code, when it's chosen and while
+# the app isn't used, without the phone asking. Publishes nothing; both are
+# signed with the debug key.
+on:
+  push:
+    branches-ignore: [main]
+    paths:
+      - android/app/src/main/**
+      - lib/services/update_*.dart
+      - tool/update_check_android.*
+      - .github/workflows/android-update-check.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@c1e323688fd81a25caa38c78aa6df2d33d3e20d9 # v4.8.0
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@fd55f4c5af5b953cc57a2be44cb082c8f6635e8e # v2.21.0
+        with:
+          channel: stable
+          flutter-version: 3.47.9
+          cache: true
+      - run: flutter pub get
+      - name: Build both versions
+        run: |
+          mkdir apks
+          for v in old:9001 new:9002; do
+            flutter build apk --debug --target-platform android-x64 \
+              -t tool/update_check_android.dart --build-number "${v#*:}"
+            mv build/app/outputs/flutter-apk/app-debug.apk "apks/${v%:*}.apk"
+          done
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: update-check-apks
+          path: apks
+          retention-days: 1
+
+  update:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [31, 34, 36]
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+      - name: Get both versions
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download ${{ github.run_id }} -n update-check-apks -D apks
+      - name: Start Android
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          tools="$ANDROID_HOME/cmdline-tools/latest/bin"
+          image="system-images;android-${{ matrix.api }};google_apis;x86_64"
+          yes 2>/dev/null | "$tools/sdkmanager" --licenses >/dev/null || true
+          "$tools/sdkmanager" --install platform-tools emulator "$image" >/dev/null
+          echo no | "$tools/avdmanager" create avd -n check -k "$image" -d pixel_5
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          nohup "$ANDROID_HOME/emulator/emulator" -avd check -no-window -no-audio \
+            -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 3072 \
+            > emulator.log 2>&1 &
+          timeout 400 adb wait-for-device
+          timeout 400 bash -c 'until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 2; done' \
+            || { tail -50 emulator.log; exit 1; }
+          adb shell input keyevent 82
+          adb shell settings put global package_verifier_enable 0
+      - name: Update
+        run: bash tool/update_check_android.sh apks

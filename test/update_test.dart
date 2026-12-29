@@ -11,6 +11,7 @@ import 'package:client_tracker/services/update_installer_io.dart';
 import 'package:client_tracker/services/update_package.dart';
 import 'package:client_tracker/services/uploads.dart';
 import 'package:client_tracker/state/app_state.dart';
+import 'package:client_tracker/state/unfinished.dart';
 import 'package:client_tracker/widgets/attention_line.dart';
 import 'package:client_tracker/widgets/typed_text.dart';
 import 'package:client_tracker/widgets/update_prompt.dart';
@@ -64,8 +65,21 @@ class _FakeInstaller implements UpdateInstaller {
   @override
   Future<bool> supported() async => installed;
 
+  /// Android 12 and later: nobody is asked.
+  bool silent = false;
+
+  /// The phone asked after all.
+  bool askedAnyway = false;
+
+  @override
+  Future<bool> quiet() async => silent;
+
   @override
   Future<bool> costly() async => mobileData;
+
+  @override
+  Future<void> whenAway(UpdatePackage package) async =>
+      did.add('away ${package.version}');
 
   @override
   Future<void> download(
@@ -82,6 +96,8 @@ class _FakeInstaller implements UpdateInstaller {
     did.add('start ${package.version}');
     await hold?.future;
     if (startError != null) throw startError!;
+    if (silent && !askedAnyway) await Completer<void>().future;
+    if (askedAnyway) silent = false;
   }
 
   @override
@@ -477,6 +493,104 @@ void main() {
       expect(now().phase, UpdatePhase.ready, reason: 'tried afresh');
     });
 
+    group('Android, without asking', () {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      var left = false;
+      setUp(() {
+        left = false;
+        installer
+          ..restarts = false
+          ..silent = true;
+      });
+
+      ProviderContainer openWith(bool Function() unfinished) {
+        final c = ProviderContainer(
+          overrides: [
+            databaseProvider.overrideWithValue(db),
+            releaseReaderProvider.overrideWithValue((_) async => answer),
+            updateInstallerProvider.overrideWithValue(installer),
+            unfinishedProvider.overrideWithValue(unfinished),
+          ],
+        );
+        addTearDown(c.dispose);
+        // As the line above the page does.
+        c.listen(updateCheckProvider, (_, _) {});
+        return c;
+      }
+
+      void see(bool visible) {
+        final states = visible
+            ? [AppLifecycleState.inactive, AppLifecycleState.resumed]
+            : [AppLifecycleState.inactive, AppLifecycleState.hidden];
+        for (final s in states) {
+          TestWidgetsFlutterBinding.instance.handleAppLifecycleStateChanged(s);
+        }
+      }
+
+      setUp(() => UpdateCheckNotifier.enabled = true);
+      tearDown(() {
+        UpdateCheckNotifier.enabled = false;
+        see(true);
+      });
+
+      test('left to the phone each time the app goes out of sight', () async {
+        final c = openWith(() => left);
+        await c.read(updateCheckProvider.notifier).check();
+        await pumpEventQueue();
+        expect(c.read(updateCheckProvider).quiet, isTrue);
+        expect(installer.did, ['download 99.0.0'], reason: 'in sight');
+        see(false);
+        await pumpEventQueue();
+        expect(installer.did.last, 'away 99.0.0');
+        see(true);
+        await pumpEventQueue();
+        see(false);
+        await pumpEventQueue();
+        expect(installer.did.where((d) => d.startsWith('away')), hasLength(2));
+      });
+
+      test('never over something unfinished', () async {
+        left = true;
+        final c = openWith(() => left);
+        await c.read(updateCheckProvider.notifier).check();
+        see(false);
+        await pumpEventQueue();
+        expect(installer.did, ['download 99.0.0']);
+        see(true);
+        await pumpEventQueue();
+        left = false;
+        see(false);
+        await pumpEventQueue();
+        expect(installer.did.last, 'away 99.0.0');
+      });
+
+      test('not where the phone asks', () async {
+        installer.silent = false;
+        final c = openWith(() => false);
+        await c.read(updateCheckProvider.notifier).check();
+        see(false);
+        await pumpEventQueue();
+        expect(installer.did, ['download 99.0.0']);
+        // Allowed in the phone's settings meanwhile.
+        installer.silent = true;
+        see(true);
+        await pumpEventQueue();
+        expect(c.read(updateCheckProvider).quiet, isTrue);
+      });
+
+      test('the phone asks after all: offered as before', () async {
+        installer.askedAnyway = true;
+        final c = openWith(() => false);
+        final n = c.read(updateCheckProvider.notifier);
+        await n.check();
+        await n.install();
+        final s = c.read(updateCheckProvider);
+        expect(s.phase, UpdatePhase.ready);
+        expect(s.quiet, isFalse);
+        expect(s.problem, isNull);
+      });
+    });
+
     test('Not now: that version stays in Settings only', () async {
       final c = open();
       await c.read(updateCheckProvider.notifier).check();
@@ -541,9 +655,41 @@ void main() {
       expect(asked.where((a) => a.$1 == 'install'), hasLength(1));
     });
 
+    test('while the app isn’t used: the checked file too', () async {
+      final asked = <(String, Object?)>[];
+      messenger.setMockMethodCallHandler(AndroidUpdateInstaller.channel, (
+        call,
+      ) async {
+        asked.add((call.method, call.arguments));
+        return call.method == 'quiet' ? true : null;
+      });
+      final i = installer();
+      expect(await i.quiet(), isTrue);
+      await i.download(package);
+      await i.whenAway(package);
+      expect(asked.last.$1, 'whenAway');
+      File('${asked.last.$2}').writeAsBytesSync(Uint8List(bytes.length));
+      await expectLater(i.whenAway(package), throwsA(isA<UpdateNotGenuine>()));
+    });
+
+    test('Android neither closes the app nor answers: said', () async {
+      messenger.setMockMethodCallHandler(
+        AndroidUpdateInstaller.channel,
+        (_) => Completer<Object?>().future,
+      );
+      final i = AndroidUpdateInstaller(
+        folder: () async => folder.path,
+        client: () => MockClient((_) async => http.Response.bytes(bytes, 200)),
+        closeWait: const Duration(milliseconds: 20),
+      );
+      await i.download(package);
+      await expectLater(i.start(package), throwsA(isA<UpdateNotStarted>()));
+    });
+
     test('a phone that can’t: said, and nothing by itself', () async {
       final i = installer();
       expect(await i.supported(), isFalse);
+      expect(await i.quiet(), isFalse);
       expect(await i.costly(), isTrue);
       await i.download(package);
       messenger.setMockMethodCallHandler(
@@ -676,6 +822,20 @@ void main() {
       expect(find.text('Install'), findsOneWidget);
     });
 
+    testWidgets('Android 12: one tap, and nothing to agree to', (tester) async {
+      installer
+        ..restarts = false
+        ..silent = true;
+      await pump(tester);
+      expect(find.textContaining('It installs by itself'), findsNWidgets(2));
+      expect(find.text('Update now'), findsNWidgets(2));
+      await tester.tap(restart);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(restarting, findsOneWidget);
+      expect(installer.did.last, 'start 99.0.0');
+    });
+
     testWidgets('something typed: asked first, and Not yet keeps it', (
       tester,
     ) async {
@@ -758,6 +918,7 @@ void main() {
         phase: phone ? UpdatePhase.available : UpdatePhase.ready,
         size: phone ? 24600000 : null,
         restarts: !phone && mode != 'tablet-dark',
+        quiet: mode == 'tablet-dark',
         version: '3.32.0',
         download: releaseDownload('android-latest', 'SAHub.apk'),
         checkedAt: DateTime(2026, 12, 24, 9),

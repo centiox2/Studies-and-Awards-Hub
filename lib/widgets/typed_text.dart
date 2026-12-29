@@ -11,7 +11,8 @@ abstract final class TypedText {
   static final _before = <EditableTextState, String>{};
   static bool _watching = false;
 
-  /// Set going by main() on Windows, where the app can restart itself.
+  /// Set going by main() on Windows and Android, where updating closes the
+  /// app.
   static void watch() {
     if (_watching) return;
     _watching = true;

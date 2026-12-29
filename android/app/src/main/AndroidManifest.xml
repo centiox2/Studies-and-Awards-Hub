@@ -4,9 +4,11 @@
     <!-- To-do reminders are set again after the phone restarts. -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
     <!-- Updating the app: a new version is downloaded (by itself only on
-         Wi-Fi) and handed to Android's installer, which asks the person. -->
+         Wi-Fi) and handed to Android's installer. From Android 12 it goes
+         in without asking, once S&amp;A Hub may install apps. -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION"/>
     <!-- Voice messages in a task: asked for the first time one is recorded. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO"/>
     <uses-feature android:name="android.hardware.microphone" android:required="false"/>
@@ -102,6 +104,13 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/update_files" />
         </provider>
+        <!-- Android's answer about an update, and the update that goes in
+             while the app isn't used (UpdateInstall.kt). -->
+        <receiver android:name=".UpdateDone" android:exported="false" />
+        <service
+            android:name=".UpdateJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
         <!-- File converter: lends what it made to the app picked in Share
              (ShareOut.kt). -->
         <provider

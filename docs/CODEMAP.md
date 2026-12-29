@@ -673,6 +673,7 @@ App-wide Riverpod providers.
 | [menu_pages.dart](../lib/state/menu_pages.dart) | The menu's headings. Home stands above them and Settings at the foot. | MenuGroup, MenuPage, menuPageOf(), MenuEntry, menuEntriesFor(), menuEntriesProvider, menuEntryOf(), openMenuEntry(), SectionTab, sectionTabsProvider, openSectionTab(), starredTableRef(), starredTablesProvider, openStarredTable() |
 | [mobile_navigation.dart](../lib/state/mobile_navigation.dart) | The same access rules drive the sidebar, bottom bar and its editor. | availableAppTabsProvider, mobileNavigationProvider, MobileNavigationNotifier, mobileBarProvider, suggestedMobileBar(), mobileNavigationAskedProvider, markMobileNavigationAsked() |
 | [providers.dart](../lib/state/providers.dart) | Initializes the database once at startup. Overridable in tests. | databaseProvider, databaseKeyProvider, staffRepositoryProvider, weekRepositoryProvider, clientCountRepositoryProvider, timeOffRepositoryProvider, authRepositoryProvider, dayNotesRepositoryProvider, appSettingsRepositoryProvider, applicationRepositoryProvider, revenueRepositoryProvider, reportRepositoryProvider, statisticsServiceProvider, exportServiceProvider +4 more |
+| [unfinished.dart](../lib/state/unfinished.dart) | Whether closing the app now would lose something, or somebody's place in it: | unfinishedProvider |
 
 ### `lib/widgets/`
 
@@ -1643,6 +1644,7 @@ suites: `test/cloud_sync_test.dart` (a fake online database in memory,
 | --- | --- |
 | [android-build.yml](../.github/workflows/android-build.yml) | S&A Hub – Android build |
 | [android-check.yml](../.github/workflows/android-check.yml) | Android app check |
+| [android-update-check.yml](../.github/workflows/android-update-check.yml) | Android update check |
 | [bug-sweep.yml](../.github/workflows/bug-sweep.yml) | S&A Hub – Bug sweep |
 | [checks.yml](../.github/workflows/checks.yml) | S&A Hub – Checks |
 | [perf.yml](../.github/workflows/perf.yml) | S&A Hub – Speed check |

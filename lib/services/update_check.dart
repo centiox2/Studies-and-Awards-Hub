@@ -9,11 +9,13 @@ import 'package:path_provider/path_provider.dart';
 
 import '../state/app_state.dart';
 import '../state/app_visibility.dart';
+import '../state/unfinished.dart';
 import 'app_diagnostic_log.dart';
 import 'app_info.dart';
 import 'desktop_shell.dart';
 import 'update_installer.dart';
 import 'update_package.dart';
+import 'uploads.dart';
 
 export 'update_package.dart' show isNewer, versionIn;
 
@@ -101,6 +103,7 @@ class UpdateState {
     this.hidden = false,
     this.size,
     this.restarts = true,
+    this.quiet = false,
   });
 
   final UpdatePhase phase;
@@ -127,6 +130,10 @@ class UpdateState {
   /// Installing it closes the app and opens it again by itself.
   final bool restarts;
 
+  /// Android installs it without asking: when it's chosen, or by itself once
+  /// the app hasn't been used for a while.
+  final bool quiet;
+
   /// Said in the line above the page. A check or download that failed isn't.
   bool get offered =>
       !hidden && (phase == UpdatePhase.available || phase == UpdatePhase.ready);
@@ -141,6 +148,7 @@ class UpdateState {
     UpdateProblem? Function()? problem,
     bool? hidden,
     int? size,
+    bool? quiet,
   }) => UpdateState(
     phase: phase ?? this.phase,
     version: version ?? this.version,
@@ -152,6 +160,7 @@ class UpdateState {
     hidden: hidden ?? this.hidden,
     size: size ?? this.size,
     restarts: restarts,
+    quiet: quiet ?? this.quiet,
   );
 }
 
@@ -159,8 +168,10 @@ class UpdateState {
 /// while the window can be seen (the real app only: tests and browsers
 /// never ask by themselves). It's then downloaded and checked in the
 /// background (a phone on mobile data is asked first), and offered once it's
-/// ready to install; nothing is installed until the person says so. "Not
-/// now" hides that version on this device.
+/// ready to install. On Windows nothing is installed until the person says
+/// so; where Android allows it ([UpdateState.quiet]) it also goes in by
+/// itself once the app has been out of sight for a while with nothing left
+/// unfinished. "Not now" hides the offer of that version on this device.
 final updateCheckProvider = NotifierProvider<UpdateCheckNotifier, UpdateState>(
   UpdateCheckNotifier.new,
 );
@@ -185,6 +196,7 @@ class UpdateCheckNotifier extends Notifier<UpdateState> {
 
   Timer? _timer;
   Timer? _retry;
+  Timer? _away;
   int _retries = 0;
   Future<void>? _running;
   DateTime? _triedAt;
@@ -199,11 +211,18 @@ class UpdateCheckNotifier extends Notifier<UpdateState> {
     ref.onDispose(() {
       _timer?.cancel();
       _retry?.cancel();
+      _away?.cancel();
     });
     if (!enabled || _channel == null) return const UpdateState();
     _timer = Timer.periodic(every, (_) => _checkIfDue());
     ref.listen(appVisibleProvider, (_, visible) {
-      if (visible) _checkIfDue();
+      _away?.cancel();
+      if (visible) {
+        _checkIfDue();
+        unawaited(_askQuiet());
+      } else {
+        unawaited(_whenAway());
+      }
     });
     Future.microtask(check);
     return const UpdateState();
@@ -218,6 +237,42 @@ class UpdateCheckNotifier extends Notifier<UpdateState> {
       return;
     }
     check();
+  }
+
+  /// Out of sight: the phone may install what's ready after a while, unless
+  /// that would lose something. The phone forgets it when the app is opened.
+  Future<void> _whenAway() async {
+    final package = _ready;
+    if (package == null ||
+        !state.quiet ||
+        state.phase != UpdatePhase.ready ||
+        ref.read(appVisibleProvider)) {
+      return;
+    }
+    if (Uploads.busy) {
+      // Still being sent: once that's done.
+      _away?.cancel();
+      _away = Timer(const Duration(minutes: 1), _whenAway);
+      return;
+    }
+    if (ref.read(unfinishedProvider)()) return;
+    try {
+      await ref.read(updateInstallerProvider)?.whenAway(package);
+    } catch (e, s) {
+      // It stays offered; a file that's no longer right is fetched again.
+      AppDiagnosticLog.noteHandled('Update not left to the phone', e, s);
+      if (e is UpdateNotGenuine) _ready = null;
+    }
+  }
+
+  /// Whether the phone (still) installs without asking: allowed in its
+  /// settings meanwhile, or it asked after all.
+  Future<void> _askQuiet() async {
+    if (_ready == null || state.phase != UpdatePhase.ready) return;
+    final quiet = await ref.read(updateInstallerProvider)?.quiet() ?? false;
+    if (ref.mounted && quiet != state.quiet) {
+      state = state.copyWith(quiet: quiet);
+    }
   }
 
   /// Looks for a newer version, and downloads it. One at a time:
@@ -326,10 +381,16 @@ class UpdateCheckNotifier extends Notifier<UpdateState> {
           }
         },
       );
+      final quiet = await installer.quiet();
       if (!ref.mounted) return;
       _retries = 0;
       _ready = package;
-      state = found.copyWith(phase: UpdatePhase.ready, progress: 1);
+      state = found.copyWith(
+        phase: UpdatePhase.ready,
+        progress: 1,
+        quiet: quiet,
+      );
+      unawaited(_whenAway());
     } catch (e, s) {
       if (e is UpdateNotGenuine) {
         AppDiagnosticLog.noteHandled('Update not genuine', e, s);
@@ -389,15 +450,23 @@ class UpdateCheckNotifier extends Notifier<UpdateState> {
     }
   }
 
-  /// Android: the phone's installer takes over. The version stays offered,
-  /// as the person may say no there, and the app closes only if they agree.
+  /// Android: the phone takes over. If it's [UpdateState.quiet] it closes the
+  /// app and this doesn't come back. Otherwise it asks, and the version stays
+  /// offered, as the person may say no there.
   Future<void> _handOver(
     UpdateInstaller installer,
     UpdatePackage package,
   ) async {
+    if (state.quiet) state = state.copyWith(phase: UpdatePhase.restarting);
     try {
       await installer.start(package);
-      if (ref.mounted) state = state.copyWith(problem: () => null);
+      final quiet = await installer.quiet();
+      if (!ref.mounted) return;
+      state = state.copyWith(
+        phase: UpdatePhase.ready,
+        problem: () => null,
+        quiet: quiet,
+      );
     } catch (e, s) {
       AppDiagnosticLog.noteHandled('Update not installed', e, s);
       if (!ref.mounted) return;

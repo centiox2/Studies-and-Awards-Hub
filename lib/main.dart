@@ -78,8 +78,8 @@ Future<void> main() async {
   AlertSounds.enabled = true;
   HomeWidget.enabled = android;
   DesktopShell.enabled = windows;
-  // Restarting to update asks before closing over something typed.
-  if (windows) TypedText.watch();
+  // Updating never closes the app over something typed without asking.
+  if (windows || android) TypedText.watch();
   // sahub:// links (a task, student, client or page) open the app there.
   AppLinks.enabled = windows || android;
   AppSpellCheck.enabled = windows || android;

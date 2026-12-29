@@ -141,12 +141,17 @@ final attentionProvider = Provider<List<Attention>>((ref) {
         icon: update.restarts ? Icons.restart_alt : Icons.system_update,
         tone: update.problem == null ? PillTone.positive : PillTone.warning,
         text: update.problem == null
-            ? 'Update ready: S&A Hub ${update.version}.'
+            ? update.quiet
+                  ? 'S&A Hub ${update.version} is ready. It installs by '
+                        'itself when you’re not using the app.'
+                  : 'Update ready: S&A Hub ${update.version}.'
             : 'S&A Hub ${update.version} didn’t finish installing.',
         action: update.problem != null
             ? 'Try again'
             : update.restarts
             ? 'Restart'
+            : update.quiet
+            ? 'Update now'
             : 'Install',
         onAction: restartToUpdate,
         onDismiss: (ref) => ref.read(updateCheckProvider.notifier).later(),

@@ -14,6 +14,10 @@ abstract class UpdateInstaller {
   /// system asks the person and closes the app itself (Android).
   bool get restarts;
 
+  /// Installing needs nobody's yes: the system only closes the app for it
+  /// (Android 12 and later, once S&A Hub may install apps).
+  Future<bool> quiet();
+
   /// On a connection that's paid for by what it carries: a new version is
   /// downloaded only when it's asked for.
   Future<bool> costly();
@@ -26,9 +30,15 @@ abstract class UpdateInstaller {
   });
 
   /// Checks the downloaded file once more, starts it and waits until it's
-  /// running (Android: hands it to the system's installer). Throws, with the
-  /// app untouched, if that fails.
+  /// running (Android: hands it to the system, which closes the app if it's
+  /// [quiet], or else asks the person). Throws, with the app untouched, if
+  /// that fails.
   Future<void> start(UpdatePackage package);
+
+  /// Lets the system install it by itself once the app has been out of sight
+  /// for a while; not if it's opened again before that. Only where it's
+  /// [quiet].
+  Future<void> whenAway(UpdatePackage package);
 
   /// Closes the app, so the installer can replace it.
   Future<void> closeApp();
