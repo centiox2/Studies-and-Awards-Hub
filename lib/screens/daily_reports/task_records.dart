@@ -17,7 +17,17 @@ import '../tables/grid_editing.dart';
 import '../tables/grid_find.dart';
 import '../tables/grid_record.dart';
 import '../tables/grid_undo.dart';
+import 'chat/chat_style.dart' show ChatColors;
 import 'report_editor.dart' show reportSnack;
+
+/// As the task window's other links ("Attach a file").
+ButtonStyle _linkStyle(BuildContext context) => TextButton.styleFrom(
+  foregroundColor: ChatColors.of(context).link,
+  visualDensity: VisualDensity.compact,
+  padding: const EdgeInsets.symmetric(horizontal: 8),
+  textStyle: Theme.of(context).textTheme.labelLarge
+      ?.copyWith(fontSize: 13.5, fontWeight: FontWeight.w600),
+);
 
 /// Finds a record in the tables and links it to [task]; [linked]: those it
 /// has already.
@@ -104,6 +114,7 @@ class TaskRecordsBox extends ConsumerWidget {
             alignment: Alignment.centerLeft,
             child: TextButton.icon(
               key: const ValueKey('task-records-link'),
+              style: _linkStyle(context),
               onPressed: () =>
                   linkTaskRecord(context, ref, task, records.linked),
               icon: const Icon(Icons.add, size: 18),
@@ -420,6 +431,7 @@ class _RecordCardState extends ConsumerState<_RecordCard> {
                   padding: const EdgeInsets.fromLTRB(4, 0, 4, 4),
                   child: TextButton(
                     key: ValueKey('task-record-all-$_rec'),
+                    style: _linkStyle(context),
                     onPressed: _reading ? null : _all,
                     child: _reading
                         ? const SizedBox.square(
@@ -543,13 +555,16 @@ class _RecordCardState extends ConsumerState<_RecordCard> {
       ),
     );
     if (!edit) {
-      return KeyedSubtree(key: ValueKey('task-field-${f.id}'), child: line);
+      return KeyedSubtree(
+        key: ValueKey('task-field-${f.id}-$_rec'),
+        child: line,
+      );
     }
     return Builder(
       builder: (cell) => Semantics(
         button: true,
         child: InkWell(
-          key: ValueKey('task-field-${f.id}'),
+          key: ValueKey('task-field-${f.id}-$_rec'),
           borderRadius: BorderRadius.circular(Dt.rSm),
           onTap: () => _ask(cell, f),
           child: line,

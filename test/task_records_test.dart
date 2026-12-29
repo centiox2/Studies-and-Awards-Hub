@@ -173,7 +173,7 @@ void main() {
     expect(find.textContaining('2 records in tables'), findsOneWidget);
     expect(find.text('To do'), findsWidgets);
 
-    await press(tester, 'task-field-12');
+    await press(tester, 'task-field-12-$one');
     await tester.tap(find.text('Done').last);
     await tester.pumpAndSettle();
     expect(grid.cells(one)['12'], 's4');
@@ -197,9 +197,9 @@ void main() {
   testWidgets('a tick, a number, and who may only look', (tester) async {
     grid = FakeGrid(level: 2)..linked[7] = [(1, one)];
     await start(tester);
-    await press(tester, 'task-field-16');
+    await press(tester, 'task-field-16-$one');
     expect(grid.cells(one)['16'], true);
-    await press(tester, 'task-field-15');
+    await press(tester, 'task-field-15-$one');
     await tester.enterText(find.byType(TextField).last, '1,250');
     await tester.tap(find.text('Save').last);
     await tester.pumpAndSettle();
@@ -210,7 +210,7 @@ void main() {
     grid = FakeGrid(level: 1)..linked[7] = [(1, one)];
     await tester.pumpWidget(const SizedBox());
     await start(tester);
-    await press(tester, 'task-field-16');
+    await press(tester, 'task-field-16-$one');
     expect(asked('grid_save'), 0);
   });
 
@@ -218,7 +218,7 @@ void main() {
     grid = FakeGrid(level: 2)..linked[7] = [(1, one)];
     await start(tester);
     grid.cells(one)['12'] = 's3';
-    await press(tester, 'task-field-12');
+    await press(tester, 'task-field-12-$one');
     await tester.tap(find.text('Done').last);
     await tester.pumpAndSettle();
     expect(byKey('grid-clash'), findsOneWidget);
@@ -233,7 +233,7 @@ void main() {
     grid = FakeGrid(level: 2)..linked[7] = [(1, one)];
     await start(tester);
     grid.next['grid_save'] = [CloudException('airtable_unreachable')];
-    await press(tester, 'task-field-12');
+    await press(tester, 'task-field-12-$one');
     await tester.tap(find.text('Done').last);
     await tester.pumpAndSettle();
     expect(find.textContaining('nothing was saved'), findsOneWidget);
@@ -252,7 +252,7 @@ void main() {
     expect(asked('grid_read'), 1);
     await tester.tap(find.text('Close').last);
     await tester.pumpAndSettle();
-    await press(tester, 'task-field-12');
+    await press(tester, 'task-field-12-$one');
     await tester.tap(find.text('Done').last);
     await tester.pumpAndSettle();
     expect(grid.cells(one)['12'], 's4');
@@ -429,7 +429,7 @@ void main() {
       await tester.ensureVisible(byKey('task-records-link'));
       await tester.pumpAndSettle();
       await shot('2-records');
-      await press(tester, 'task-field-12');
+      await press(tester, 'task-field-12-$one');
       await shot('3-choosing');
       await tester.tap(find.text('Done').last);
       await tester.pumpAndSettle();
