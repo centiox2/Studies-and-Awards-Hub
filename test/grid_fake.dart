@@ -196,6 +196,41 @@ class FakeGrid {
     return _refs[ref] = id;
   }
 
+  /// The records linked to each task, and how many more of it are in
+  /// tables that aren't open to the person.
+  final linked = <int, List<(int, String)>>{};
+  int linkedElsewhere = 0;
+
+  /// The tasks every record is linked to.
+  List<Map<String, Object?>> recordTasks = const [];
+
+  Map<String, Object?> _records(int report) {
+    final at = linked[report] ?? const [];
+    return {
+      'other': linkedElsewhere,
+      'tables': [
+        for (final id in {for (final (t, _) in at) t})
+          if (tables[id] case final t?)
+            {
+              'id': id,
+              'name': t.name,
+              'source': t.airtable ? 'airtable' : 'app',
+              'level': t.level,
+              'fields': [
+                for (final f in t.fields)
+                  if (f['type'] != 'long_text') f,
+              ],
+              'rows': [
+                for (final (table, rec) in at)
+                  if (table == id)
+                    for (final r in t.rows)
+                      if (r['rec'] == rec) {...r},
+              ],
+            },
+      ],
+    };
+  }
+
   Future<Object?> call(String name, [Map<String, Object?>? params]) async {
     final p = params ?? const <String, Object?>{};
     calls.add((name, p));
@@ -327,6 +362,41 @@ class FakeGrid {
         return null;
       case 'grid_import_status':
         return <Object>[];
+      case 'grid_search':
+        final find = '${p['p_query']}'.toLowerCase();
+        return {
+          'tables': [
+            for (final t in tables.values)
+              if ([
+                    for (final r in t.rows)
+                      if ('${(r['cells']! as Map).values}'
+                          .toLowerCase()
+                          .contains(find))
+                        {
+                          'rec': r['rec'],
+                          'name': (r['cells']! as Map).values.first,
+                          'hits': const <Object>[],
+                        },
+                  ]
+                  case final found when found.isNotEmpty)
+                {
+                  'id': t.id,
+                  'name': t.name,
+                  'total': found.length,
+                  'rows': found.take(5).toList(),
+                },
+          ],
+        };
+      case 'task_records':
+        return _records(p['p_report']! as int);
+      case 'task_record_set':
+        final at = (p['p_table']! as int, '${p['p_rec']}');
+        final list = linked.putIfAbsent(p['p_report']! as int, () => []);
+        list.remove(at);
+        if (p['p_on'] == true) list.add(at);
+        return _records(p['p_report']! as int);
+      case 'grid_record_tasks':
+        return recordTasks;
     }
     throw CloudException('PGRST202');
   }

@@ -207,6 +207,22 @@ Kept in the app only; nothing of it goes to Airtable
   and the right-click menu; with `/comments` it opens on the comments. The notifications
   use the same link.
 
+## Records in tasks
+
+A task can be linked to up to 20 records, from any table the person can open:
+"Records" in the task's window, "A record" on a new task, or "New task" on the
+record itself, which also lists its tasks (`private.task_records`).
+
+- The task shows each record's name and the six fields that say most: a
+  status, deadlines, other choices, dates, money (`grid_main_fields`). Never
+  notes, files, links or fields that are hidden from the person.
+- A change there goes by the table's own rules, to Airtable as well, and can
+  be undone. It doesn't read the whole table, which would stay in memory;
+  "Show all fields" does.
+- Anyone who sees the task may link a record or take one off. A record of a
+  table that isn't open to them is only counted.
+- Finishing a task changes nothing in its records.
+
 ## Calendar
 
 A view can show any table by one of its date columns (`calendar` in the view's

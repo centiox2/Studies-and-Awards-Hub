@@ -317,78 +317,7 @@ class GridEditing {
         if (theirs.containsKey(f.key)) f,
     ];
     if (fields.isEmpty) return;
-    final use = await showAppDialog<bool>(
-      context: _state.context,
-      builder: (context) {
-        final theme = Theme.of(context);
-        final c = context.clarity;
-        String say(GridField f, Object? v) {
-          final t = f.type == GridType.checkbox
-              ? (v == true ? 'Ticked' : 'Not ticked')
-              : words.text(f, v).trim();
-          return t.isEmpty ? 'Empty' : t;
-        }
-
-        return AlertDialog(
-          key: const ValueKey('grid-clash'),
-          title: const Text('Someone else changed this'),
-          content: SizedBox(
-            width: 420,
-            child: SingleChildScrollView(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    'It was changed while you were working on it, so yours '
-                    'hasn’t been saved yet.',
-                    style: TextStyle(color: c.textSecondary),
-                  ),
-                  for (final f in fields) ...[
-                    const SizedBox(height: 14),
-                    Text(f.name, style: theme.textTheme.titleSmall),
-                    for (final (who, v) in [
-                      ('Theirs', theirs[f.key]),
-                      ('Yours', mine[f]),
-                    ])
-                      Padding(
-                        padding: const EdgeInsets.only(top: 4),
-                        child: Text.rich(
-                          TextSpan(
-                            text: '$who  ',
-                            style: TextStyle(color: c.textMuted),
-                            children: [
-                              TextSpan(
-                                text: say(f, v),
-                                style: TextStyle(color: c.text),
-                              ),
-                            ],
-                          ),
-                          maxLines: 6,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.bodyMedium,
-                        ),
-                      ),
-                  ],
-                ],
-              ),
-            ),
-          ),
-          actions: [
-            TextButton(
-              key: const ValueKey('grid-clash-theirs'),
-              onPressed: () => Navigator.pop(context, false),
-              child: const Text('Keep theirs'),
-            ),
-            FilledButton(
-              key: const ValueKey('grid-clash-mine'),
-              onPressed: () => Navigator.pop(context, true),
-              child: const Text('Use mine'),
-            ),
-          ],
-        );
-      },
-    );
+    final use = await askGridClash(_state.context, words, fields, mine, theirs);
     if (use != true) return;
     await save(
       row,
@@ -943,47 +872,6 @@ class GridEditing {
       return;
     }
     switch (f.type) {
-      case GridType.checkbox:
-        await save(row, {f: v == true ? null : true});
-      case GridType.choice || GridType.choices:
-        final picked = await showGridPick(
-          context,
-          f,
-          v,
-          near: near,
-          find: typed,
-          onAdd: _now?.mayManage ?? false ? (name) => addChoice(f, name) : null,
-        );
-        if (picked != null) await save(row, {f: picked.value});
-      case GridType.date || GridType.datetime:
-        final old = DateTime.tryParse('${v ?? ''}')?.toLocal();
-        final picked = await showGridDay(context, f, old, near: near);
-        if (picked == null) return;
-        final day = picked.day;
-        if (day == null) {
-          await save(row, {f: null});
-          return;
-        }
-        if (f.type == GridType.date) {
-          await save(row, {f: gridDayCell(day)});
-          return;
-        }
-        if (picked.now) {
-          await save(row, {f: gridTimeCell(day)});
-          return;
-        }
-        if (!context.mounted) return;
-        final time = await showTimePicker(
-          context: context,
-          initialTime: TimeOfDay.fromDateTime(old ?? DateTime(2000, 1, 1, 9)),
-          helpText: f.name,
-        );
-        if (time == null) return;
-        await save(row, {
-          f: gridTimeCell(
-            DateTime(day.year, day.month, day.day, time.hour, time.minute),
-          ),
-        });
       case GridType.files:
         await showGridFiles(context, field: f, rec: row.rec, editing: this);
       case GridType.links:
@@ -1002,14 +890,143 @@ class GridEditing {
       case GridType.people:
         say('This can’t be changed here yet.');
       default:
-        final written = await showAppDialog<_Picked>(
-          context: context,
-          // A slip outside it doesn't lose what was written.
-          barrierDismissible: false,
-          builder: (_) => _TextDialog(field: f, value: v, typed: typed),
+        final to = await askGridValue(
+          context,
+          f,
+          v,
+          near: near,
+          typed: typed,
+          onAdd: _now?.mayManage ?? false ? (name) => addChoice(f, name) : null,
         );
-        if (written != null) await save(row, {f: written.value});
+        if (to != null) await save(row, {f: to.value});
     }
+  }
+}
+
+/// Someone else changed [fields] first: [theirs], or [mine]? True: mine.
+Future<bool?> askGridClash(
+  BuildContext context,
+  GridWords words,
+  List<GridField> fields,
+  Map<GridField, Object?> mine,
+  Map<String, Object?> theirs,
+) => showAppDialog<bool>(
+  context: context,
+  builder: (context) {
+    final theme = Theme.of(context);
+    final c = context.clarity;
+    String say(GridField f, Object? v) {
+      final t = f.type == GridType.checkbox
+          ? (v == true ? 'Ticked' : 'Not ticked')
+          : words.text(f, v).trim();
+      return t.isEmpty ? 'Empty' : t;
+    }
+
+    return AlertDialog(
+      key: const ValueKey('grid-clash'),
+      title: const Text('Someone else changed this'),
+      content: SizedBox(
+        width: 420,
+        child: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                'It was changed while you were working on it, so yours '
+                'hasn’t been saved yet.',
+                style: TextStyle(color: c.textSecondary),
+              ),
+              for (final f in fields) ...[
+                const SizedBox(height: 14),
+                Text(f.name, style: theme.textTheme.titleSmall),
+                for (final (who, v) in [
+                  ('Theirs', theirs[f.key]),
+                  ('Yours', mine[f]),
+                ])
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Text.rich(
+                      TextSpan(
+                        text: '$who  ',
+                        style: TextStyle(color: c.textMuted),
+                        children: [
+                          TextSpan(
+                            text: say(f, v),
+                            style: TextStyle(color: c.text),
+                          ),
+                        ],
+                      ),
+                      maxLines: 6,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodyMedium,
+                    ),
+                  ),
+              ],
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          key: const ValueKey('grid-clash-theirs'),
+          onPressed: () => Navigator.pop(context, false),
+          child: const Text('Keep theirs'),
+        ),
+        FilledButton(
+          key: const ValueKey('grid-clash-mine'),
+          onPressed: () => Navigator.pop(context, true),
+          child: const Text('Use mine'),
+        ),
+      ],
+    );
+  },
+);
+
+/// Asks what a cell of [f] that holds [v] should be (a tick box just turns
+/// over): by the cell at [near], or in a dialog of its own. Null: closed
+/// without an answer. [typed]: the letter it began with; [onAdd] adds an
+/// option that isn't there yet. Not for files, links and people.
+Future<({Object? value})?> askGridValue(
+  BuildContext context,
+  GridField f,
+  Object? v, {
+  Rect? near,
+  String? typed,
+  Future<GridChoice> Function(String name)? onAdd,
+}) async {
+  switch (f.type) {
+    case GridType.checkbox:
+      return (value: v == true ? null : true);
+    case GridType.choice || GridType.choices:
+      return showGridPick(context, f, v, near: near, find: typed, onAdd: onAdd);
+    case GridType.date || GridType.datetime:
+      final old = DateTime.tryParse('${v ?? ''}')?.toLocal();
+      final picked = await showGridDay(context, f, old, near: near);
+      if (picked == null) return null;
+      final day = picked.day;
+      if (day == null) return (value: null);
+      if (f.type == GridType.date) return (value: gridDayCell(day));
+      if (picked.now) return (value: gridTimeCell(day));
+      if (!context.mounted) return null;
+      final time = await showTimePicker(
+        context: context,
+        initialTime: TimeOfDay.fromDateTime(old ?? DateTime(2000, 1, 1, 9)),
+        helpText: f.name,
+      );
+      if (time == null) return null;
+      return (
+        value: gridTimeCell(
+          DateTime(day.year, day.month, day.day, time.hour, time.minute),
+        ),
+      );
+    default:
+      return showAppDialog<_Picked>(
+        context: context,
+        // A slip outside it doesn't lose what was written.
+        barrierDismissible: false,
+        builder: (_) => _TextDialog(field: f, value: v, typed: typed),
+      );
   }
 }
 

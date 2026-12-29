@@ -432,6 +432,7 @@ class ActivityReport {
     this.helpers = const [],
     this.countries = const [],
     this.paymentIds = const [],
+    this.newRecords = const [],
     this.visa,
   });
 
@@ -549,6 +550,10 @@ class ActivityReport {
   /// Revenue transactions linked to it (ids on the Revenue page). Linked
   /// and unlinked on their own, by people who see all transactions.
   final List<int> paymentIds;
+
+  /// Records of the Tables page to link to a new task as it's saved. A
+  /// saved task's own are read with it open (task_records.dart).
+  final List<TaskRecordRef> newRecords;
 
   /// A visa task's client, visa and Drive folder; null: not a visa task.
   final TaskVisa? visa;
@@ -677,6 +682,10 @@ class ActivityReport {
       for (final v in (json['payment_ids'] as List?) ?? const [])
         if (v is num) v.toInt(),
     ],
+    newRecords: [
+      for (final r in (json['records'] as List?) ?? const [])
+        if (r is Map && r['table'] is num) TaskRecordRef.fromJson(r.cast()),
+    ],
     visa: json['visa'] is Map
         ? TaskVisa.fromJson((json['visa'] as Map).cast<String, Object?>())
         : null,
@@ -766,6 +775,8 @@ class ActivityReport {
       'collaborators': [for (final h in helpers) h.toJson()],
     if (countries.isNotEmpty) 'countries': countries,
     if (paymentIds.isNotEmpty) 'payment_ids': paymentIds,
+    if (newRecords.isNotEmpty)
+      'records': [for (final r in newRecords) r.toJson()],
     if (visa != null) 'visa': visa!.toJson(),
   };
 
@@ -857,6 +868,7 @@ class ActivityReport {
     helpers: helpers ?? this.helpers,
     countries: countries == null ? this.countries : cleanCountries(countries),
     paymentIds: paymentIds ?? this.paymentIds,
+    newRecords: newRecords,
     visa: identical(visa, _unset) ? this.visa : visa as TaskVisa?,
   );
 
@@ -898,6 +910,10 @@ class ActivityReport {
       'collaborators': [for (final h in helpers) h.id],
     // A new task's payments are linked as it's saved; later, on their own.
     if (!isSaved && paymentIds.isNotEmpty) 'payment_ids': paymentIds,
+    if (!isSaved && newRecords.isNotEmpty)
+      'records': [
+        for (final r in newRecords) {'table': r.table, 'rec': r.rec},
+      ],
     'countries': countries,
     // Kept by the server unless the task's owner or whoever gave it sends it.
     if (visa != null) 'visa': visa!.toSaveJson(),
@@ -2105,4 +2121,33 @@ class WeekSummaryRow {
       ],
     );
   }
+}
+
+/// A record of the Tables page, with what it and its table are called.
+class TaskRecordRef {
+  const TaskRecordRef({
+    required this.table,
+    required this.rec,
+    this.name = '',
+    this.tableName = '',
+  });
+
+  final int table;
+  final String rec;
+  final String name;
+  final String tableName;
+
+  factory TaskRecordRef.fromJson(Map<String, Object?> j) => TaskRecordRef(
+    table: (j['table'] as num).toInt(),
+    rec: '${j['rec']}',
+    name: '${j['name'] ?? ''}',
+    tableName: '${j['table_name'] ?? ''}',
+  );
+
+  Map<String, Object?> toJson() => {
+    'table': table,
+    'rec': rec,
+    'name': name,
+    'table_name': tableName,
+  };
 }

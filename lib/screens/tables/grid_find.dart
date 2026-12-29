@@ -24,6 +24,22 @@ Future<void> showGridFind(BuildContext context, {String query = ''}) =>
       builder: (_) => _GridFindDialog(query: query),
     );
 
+/// A record chosen in any table, found the same way: not one of [without]
+/// (table and record). Null: none.
+Future<GridPicked?> pickGridRecord(
+  BuildContext context, {
+  String query = '',
+  Set<(int, String)> without = const {},
+}) => showAppDialog<GridPicked>(
+  page: true,
+  context: context,
+  barrierColor: Colors.black54,
+  builder: (_) => _GridFindDialog(query: query, without: without),
+);
+
+/// A record, with its name and its table's.
+typedef GridPicked = ({int table, String tableName, String rec, String name});
+
 /// What finds [terms] in a text: a number is found however it's spaced
 /// ("0712 345 678" by 0712345678), as the online database does.
 RegExp? gridTintPattern(List<String> terms) {
@@ -90,8 +106,11 @@ class GridTinted extends StatelessWidget {
 }
 
 class _GridFindDialog extends ConsumerStatefulWidget {
-  const _GridFindDialog({required this.query});
+  const _GridFindDialog({required this.query, this.without});
   final String query;
+
+  /// Choosing a record: those that are chosen already. Null: opening one.
+  final Set<(int, String)>? without;
 
   @override
   ConsumerState<_GridFindDialog> createState() => _GridFindDialogState();
@@ -219,7 +238,16 @@ class _GridFindDialogState extends ConsumerState<_GridFindDialog> {
     }
   }
 
+  bool _chosen(GridFoundTable t, GridFoundRecord r) =>
+      widget.without?.contains((t.id, r.rec)) ?? false;
+
   void _open(GridFoundTable t, GridFoundRecord r) {
+    if (widget.without != null) {
+      if (_chosen(t, r)) return;
+      Navigator.of(context)
+          .pop((table: t.id, tableName: t.name, rec: r.rec, name: r.name));
+      return;
+    }
     openGridRecordAt(ref, t.id, r.rec);
     Navigator.of(context).pop();
   }
@@ -319,8 +347,10 @@ class _GridFindDialogState extends ConsumerState<_GridFindDialog> {
             pattern: pattern,
             style: theme.textTheme.bodyMedium?.copyWith(
               fontWeight: FontWeight.w500,
+              color: _chosen(t, r) ? c.textMuted : null,
             ),
           ),
+          if (_chosen(t, r)) Text('Linked already', style: muted),
           for (final h in r.hits.where((h) => h.text != r.name).take(3))
             Padding(
               padding: const EdgeInsets.only(top: 2),
@@ -432,9 +462,9 @@ class _GridFindDialogState extends ConsumerState<_GridFindDialog> {
     if (_short) {
       found = message(
         Icons.manage_search,
-        'Search every table',
+        widget.without == null ? 'Search every table' : 'Link a record',
         'Type a name, a phone number, an email or anything else a record '
-            'holds. Two letters or more.',
+        'holds. Two letters or more.',
       );
     } else if (_error case final e?) {
       found = message(
@@ -497,7 +527,9 @@ class _GridFindDialogState extends ConsumerState<_GridFindDialog> {
                     },
                     decoration: InputDecoration(
                       isDense: !phone,
-                      hintText: 'Search every table',
+                      hintText: widget.without == null
+                          ? 'Search every table'
+                          : 'Find a record to link',
                       prefixIcon: const Icon(Icons.search, size: 18),
                       suffixIcon: _text.text.isEmpty
                           ? null
@@ -530,7 +562,8 @@ class _GridFindDialogState extends ConsumerState<_GridFindDialog> {
                 border: Border(top: BorderSide(color: c.border)),
               ),
               child: Text(
-                '↑↓ to move · Enter to open · Esc to close',
+                '↑↓ to move · Enter to ${widget.without == null ? 'open' : 'link'} · '
+                'Esc to close',
                 style: theme.textTheme.labelSmall?.copyWith(color: c.textMuted),
               ),
             ),

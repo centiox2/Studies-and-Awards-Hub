@@ -170,12 +170,12 @@ class GridRow {
   /// The table's version when it last changed (0: not online yet).
   final int version;
 
-  GridRow withCells(Map<String, Object?> cells) => GridRow(
+  GridRow withCells(Map<String, Object?> cells, {int? version}) => GridRow(
     rec: rec,
     position: position,
     cells: cells,
     updatedAt: updatedAt,
-    version: version,
+    version: version ?? this.version,
   );
 
   Object? operator [](GridField f) => cells[f.key];

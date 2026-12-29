@@ -24,6 +24,7 @@ import 'grid_editing.dart';
 import 'grid_files.dart';
 import 'grid_links.dart';
 import 'grid_talk.dart';
+import 'grid_tasks.dart';
 import 'grid_print_dialog.dart';
 
 /// Everything in one record of [table], and its history; changed here too
@@ -249,8 +250,24 @@ class _RecordDialogState extends ConsumerState<_RecordDialog> {
             )
           else if (_history)
             _historyList(theme, c, data, row, editing)
-          else
+          else ...[
+            GridRecordTasks(
+              key: ValueKey('grid-tasks-$_rec'),
+              table: widget.table,
+              tableName:
+                  ref
+                      .watch(gridTablesProvider)
+                      .value
+                      ?.where((t) => t.id == widget.table)
+                      .firstOrNull
+                      ?.name ??
+                  '',
+              rec: _rec,
+              name: _words.name(data, row),
+              say: (text) => setState(() => _note = text),
+            ),
             ..._details(theme, c, data, row, phone, editing),
+          ],
         ],
       );
     }

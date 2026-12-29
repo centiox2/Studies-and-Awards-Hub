@@ -6,6 +6,7 @@ import '../revenue/payment_links.dart' show TaskPaymentsField;
 import 'people_field.dart';
 import 'student_refs_field.dart';
 import 'task_countries.dart';
+import 'task_records.dart';
 import 'task_templates.dart';
 import 'visa_assign.dart';
 
@@ -19,7 +20,9 @@ import 'package:intl/intl.dart';
 import '../../design/app_theme.dart';
 import '../../services/daily_reports_service.dart';
 import '../../services/drafts.dart';
+import '../../services/task_records.dart' show maxTaskRecords;
 import '../../services/drive_service.dart' show VisaFolder;
+import '../../services/grid_tables.dart' show gridTablesProvider;
 import '../../widgets/draft_line.dart';
 import '../../state/app_state.dart';
 import 'report_style.dart';
@@ -372,8 +375,8 @@ ReportStatus statusOf(TaskMode m) => switch (m) {
 /// - [assign]: a director, manager or head gives a task to one or more
 ///   people ([assignTo] chosen first, if known).
 ///
-/// With [template], a new task starts as a copy of it. Returns the last one
-/// saved.
+/// With [template], a new task starts as a copy of it; [records] of the
+/// Tables page are linked to a new one. Returns the last one saved.
 Future<ActivityReport?> showReportEditor(
   BuildContext context, {
   required ReportsMeta meta,
@@ -386,6 +389,7 @@ Future<ActivityReport?> showReportEditor(
   String? title,
   String? details,
   DateTime? due,
+  List<TaskRecordRef> records = const [],
 }) => showAppDialog<ActivityReport>(
   page: true,
   context: context,
@@ -403,6 +407,7 @@ Future<ActivityReport?> showReportEditor(
       title: title,
       details: details,
       due: due,
+      records: records,
     ),
   ),
 );
@@ -438,6 +443,7 @@ class _ReportEditor extends ConsumerStatefulWidget {
     this.title,
     this.details,
     this.due,
+    this.records = const [],
   });
 
   /// Where it was opened from (to open it again with Undo).
@@ -460,6 +466,9 @@ class _ReportEditor extends ConsumerStatefulWidget {
 
   /// The day a new task is due (added from that day's column).
   final DateTime? due;
+
+  /// Records a new task is about (made from the record).
+  final List<TaskRecordRef> records;
 
   @override
   ConsumerState<_ReportEditor> createState() => _ReportEditorState();
@@ -497,6 +506,12 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
   /// Payments to link to a new task (people who see all transactions).
   late List<int> _paymentIds = [...?_draft?.task.paymentIds];
   late bool _paymentsOpen = _paymentIds.isNotEmpty;
+
+  /// Records of the Tables page to link to a new task.
+  late List<TaskRecordRef> _records = [
+    ...?_draft?.task.newRecords,
+    if (_draft == null) ...widget.records,
+  ];
 
   /// The countries it's about, shown as flags.
   late List<String> _countries = [...?_from?.countries];
@@ -608,6 +623,7 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
     _people.join(','),
     _helpers.map((h) => h.id).join(','),
     _paymentIds.join(','),
+    _records.map((r) => '${r.table}/${r.rec}').join(','),
     _countries.join(','),
     _mode,
     _visaMode,
@@ -874,6 +890,7 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
     },
     countries: _asVisa ? [?_visa.country] : _countries,
     paymentIds: _isNew ? _paymentIds : _e?.paymentIds ?? const [],
+    newRecords: _isNew ? _records : _e?.newRecords ?? const [],
     status: _savedStatus,
     blocker: _savedStatus.needsReason ? _blocker.text : '',
     urgency: _urgency,
@@ -955,6 +972,7 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
           _details.clear();
           _refs = const TaskRefs();
           _paymentIds = [];
+          _records = [];
           _blocker.clear();
           if (_asVisa) {
             // The next client: the same country, visa and documents.
@@ -1501,6 +1519,32 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
             ),
             onTap: () => setState(() => _paymentsOpen = !_paymentsOpen),
           ),
+        if (_isNew &&
+            (_records.isNotEmpty ||
+                (ref.watch(gridTablesProvider).value?.isNotEmpty ?? false)))
+          _chip<void>(
+            theme,
+            c,
+            key: 'new-records',
+            tooltip: 'Records from your tables it’s about',
+            label: switch (_records.length) {
+              0 => 'A record',
+              1 => '1 record',
+              final n => '$n records',
+            },
+            set: _records.isNotEmpty,
+            icon: Icon(
+              Icons.table_chart_outlined,
+              size: 17,
+              color: c.textSecondary,
+            ),
+            onTap: _records.length >= maxTaskRecords
+                ? () {}
+                : () async {
+                    final now = await NewTaskRecords.pick(context, _records);
+                    if (now != null && mounted) setState(() => _records = now);
+                  },
+          ),
         // Assigning: everyone goes in "Choose a person" (helpers are added
         // later, in the task's panel).
         if (_isNew && !_assign)
@@ -1921,6 +1965,22 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
                             if (x != id) x,
                         ],
                 ),
+              ),
+            ],
+            if (_records.isNotEmpty && _isNew) ...[
+              const SizedBox(height: 14),
+              _closableLabel(
+                theme,
+                'Records',
+                closeKey: 'report-records-close',
+                tooltip: 'No records: close this',
+                onClose: () => setState(() => _records = []),
+              ),
+              NewTaskRecords(
+                key: const ValueKey('report-records'),
+                records: _records,
+                enabled: !_busy,
+                onChanged: (now) => setState(() => _records = now),
               ),
             ],
             if (_helpersOpen && _isNew && !_assign) ...[

@@ -14,6 +14,8 @@ import '../../services/app_links.dart';
 import '../../services/daily_reports_service.dart';
 import '../../services/drafts.dart';
 import '../../services/edit_queue.dart';
+import '../../services/grid_tables.dart' show gridTablesProvider;
+import '../../services/task_records.dart';
 import '../../repositories/revenue_repository.dart' show formatMoney;
 import '../../state/app_state.dart';
 import 'chat/chat_controller.dart';
@@ -30,6 +32,7 @@ import 'task_countries.dart';
 import 'choice_bar.dart';
 import 'visa_panel.dart';
 import 'task_files.dart';
+import 'task_records.dart';
 import '../revenue/payment_links.dart' show TaskPaymentsField;
 import '../../widgets/mentions.dart';
 import '../../services/spell_check.dart';
@@ -1780,6 +1783,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
         !t.pending &&
         (r.addSteps || r.tickSteps || t.checklist.isNotEmpty);
     final files = t.isSaved && !t.pending;
+    final records = files ? ref.watch(taskRecordsProvider(t.id!)).value : null;
     final work = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -1862,6 +1866,22 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
               _changed = true;
             }),
             onFolder: (visa) => _set((x) => x.copyWith(visa: visa)),
+          ),
+          rule,
+        ],
+        if (records != null && !records.isEmpty) ...[
+          _section(
+            theme,
+            c,
+            'Records',
+            'From your tables. A change here changes the table.',
+            TaskRecordsBox(
+              key: ValueKey('detail-records-${t.id}'),
+              task: t.id!,
+              records: records,
+              onLeave: _close,
+            ),
+            roomy: roomy,
           ),
           rule,
         ],
@@ -2607,7 +2627,8 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
   // ----------------------------------------------- People and Linked to ---
 
   /// "Helpers  Mike ⌄": pressed, [editor] opens under it. No [editor]: it
-  /// can't be changed, and [note] says why or by whom.
+  /// can't be changed, and [note] says why or by whom; or pressing it does
+  /// [action], with its icon.
   Widget _fact(
     ThemeData theme,
     Clarity c,
@@ -2620,6 +2641,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
     String note = '',
     Widget? lead,
     Widget Function()? editor,
+    (IconData, VoidCallback)? action,
   }) {
     final open = editor != null && _row == id;
     final muted = theme.textTheme.bodySmall?.copyWith(
@@ -2631,13 +2653,13 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Semantics(
-          button: editor != null,
+          button: editor != null || action != null,
           expanded: editor == null ? null : open,
           child: InkWell(
             key: ValueKey('detail-row-$id'),
             borderRadius: BorderRadius.circular(Dt.rSm),
             onTap: editor == null
-                ? null
+                ? action?.$2
                 : () => setState(() => _row = open ? null : id),
             child: ConstrainedBox(
               constraints: const BoxConstraints(minHeight: 34),
@@ -2685,7 +2707,9 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
                     ),
                   ),
                   const SizedBox(width: 6),
-                  if (editor != null)
+                  if (action case (final icon, _)?)
+                    Icon(icon, size: 19, color: c.textSecondary)
+                  else if (editor != null)
                     AnimatedRotation(
                       duration: const Duration(milliseconds: 140),
                       turns: open ? .5 : 0,
@@ -2999,7 +3023,49 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
                 )
               : null,
         ),
+      ?_recordsRow(theme, c),
     ];
+  }
+
+  /// "Records  None +": those it has are a part of their own.
+  Widget? _recordsRow(ThemeData theme, Clarity c) {
+    final t = _task;
+    if (!t.isSaved || t.pending) {
+      final names = t.newRecords.map((r) => r.name).join(', ');
+      return names.isEmpty
+          ? null
+          : _fact(theme, c, 'records', 'Records', names);
+    }
+    final provider = taskRecordsProvider(t.id!);
+    final read = ref.watch(provider);
+    if (ref.watch(gridTablesProvider).value?.isEmpty ?? true) return null;
+    final records = read.value;
+    if (records == null) {
+      return _fact(
+        theme,
+        c,
+        'records',
+        'Records',
+        read.hasError ? 'Couldn’t be read' : 'Looking…',
+        empty: true,
+        action: read.hasError && !read.isLoading
+            ? (Icons.refresh, () => ref.invalidate(provider))
+            : (Icons.more_horiz, () {}),
+      );
+    }
+    if (!records.isEmpty) return null;
+    return _fact(
+      theme,
+      c,
+      'records',
+      'Records',
+      'None',
+      empty: true,
+      action: (
+        Icons.add_rounded,
+        () => linkTaskRecord(context, ref, t.id!, const {}),
+      ),
+    );
   }
 
   Future<void> _setHelpers(List<int> ids, {bool leaving = false}) async {
