@@ -63,3 +63,83 @@ jobs:
           name: word-look
           path: build/word-look/
           retention-days: 7
+
+  # What the converter's other tools make, opened by other programs, and
+  # PDFs locked by another program opened here.
+  tools:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[word-look]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+
+      - uses: subosito/flutter-action@fd55f4c5af5b953cc57a2be44cb082c8f6635e8e # v2.21.0
+        with:
+          channel: stable
+          flutter-version: 3.47.9
+          cache: true
+
+      - name: Get packages
+        run: flutter pub get
+
+      - name: Other programs
+        run: |
+          mkdir -p ~/.fonts && cp assets/fonts/office/*.ttf ~/.fonts/ && fc-cache -f
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends libreoffice-writer poppler-utils imagemagick qpdf
+
+      - name: What the tools make
+        env:
+          CONVERTER_LOOK: build/tools-look
+        run: flutter test test/converter_tools_test.dart --name 'files for other readers' -r expanded
+
+      - name: PDFs locked elsewhere
+        env:
+          CONVERTER_LOCKED: build/locked
+        run: |
+          mkdir -p build/locked && cd build/locked
+          qpdf --password='open me 1' --decrypt ../tools-look/locked.pdf ../plain.pdf
+          qpdf --allow-weak-crypto --encrypt user1 owner1 40 -- ../plain.pdf rc4-40.pdf
+          qpdf --allow-weak-crypto --encrypt user1 owner1 128 --use-aes=n -- ../plain.pdf rc4-128.pdf
+          qpdf --allow-weak-crypto --encrypt user1 owner1 128 --use-aes=y -- ../plain.pdf aes-128.pdf
+          qpdf --encrypt user1 owner1 256 -- ../plain.pdf aes-256.pdf
+          qpdf --object-streams=generate --encrypt user1 owner1 256 -- ../plain.pdf aes-256-packed.pdf
+          cd ../..
+          flutter test test/converter_tools_test.dart --name 'PDFs locked elsewhere' -r expanded
+
+      - name: As others see them
+        run: |
+          cd build/tools-look
+          pdftotext -upw 'open me 1' locked.pdf - | grep -q 'Letter 1'
+          ! pdftotext locked.pdf - 2>/dev/null
+          for f in *.pdf; do
+            n="${f%.pdf}"; pass=(); [ "$n" = locked ] && pass=(--password='open me 1')
+            qpdf "${pass[@]}" --check "$f" > "$n.check.txt" 2>&1 || { echo "== $n"; tail -5 "$n.check.txt"; bad=1; }
+          done
+          pdftotext -layout form.pdf - | tee form.txt | grep -q 'Uganda'
+          pdftotext covered.pdf - | tee covered.txt | grep -q 'Letter 1'
+          ! grep -q 'Letter 2' covered.txt
+          pdftotext scan-ink.pdf - | grep -q 'Certificate of Merit'
+          for f in *.pdf; do
+            n="${f%.pdf}"; pass=(); [ "$n" = locked ] && pass=(-upw 'open me 1')
+            pdftoppm "${pass[@]}" -r 70 -l 2 -png "$f" "a-$n"
+            montage a-"$n"-*.png -tile x1 -geometry +4+4 -background gray "look-$n.png"
+          done
+          soffice --headless --convert-to pdf --outdir back word-*.docx
+          for f in back/*.pdf; do
+            n="$(basename "$f" .pdf)"
+            pdftoppm -r 70 -l 3 -png "$f" "b-$n"
+            montage b-"$n"-*.png -tile x1 -geometry +4+4 -background gray low.png
+            convert "look-$n.png" low.png -append "both-$n.png"
+          done
+          rm -f a-*.png b-*.png low.png look-word-*.png
+          exit "${bad:-0}"
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: tools-look
+          path: build/tools-look/
+          retention-days: 7

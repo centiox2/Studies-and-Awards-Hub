@@ -48,7 +48,7 @@ class _PreviewState extends ConsumerState<_Preview> {
   }
 
   Future<void> _look() async {
-    if (widget.file.text != null) return;
+    if (widget.file.text != null && !widget.file.isPdf) return;
     try {
       final tools = ref.read(converterToolsProvider);
       final f = widget.file;
@@ -112,7 +112,7 @@ class _PreviewState extends ConsumerState<_Preview> {
         Expanded(
           child: ColoredBox(
             color: c.chrome,
-            child: f.text != null
+            child: f.text != null && !f.isPdf
                 ? SingleChildScrollView(
                     padding: const EdgeInsets.all(20),
                     child: SelectableText(

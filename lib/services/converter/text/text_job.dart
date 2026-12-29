@@ -12,7 +12,6 @@ import '../pdf_pages.dart';
 import '../pdf_reader.dart';
 import '../pdf_shrink.dart' show PageDrawer;
 import '../pdf_tools.dart' show asPdf;
-import '../pictures.dart';
 import 'docx_writer.dart';
 import 'page_layout.dart';
 import 'page_reader.dart';

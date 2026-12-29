@@ -129,10 +129,10 @@ class _SignEditorState extends ConsumerState<_SignEditor> {
         w = lines.fold(0, (a, l) => math.max(a, l.length)) * 11 * .56 + 4;
     }
     final x = (at.dx / size.width - (kind == MarkKind.text ? 0 : w / pw / 2))
-        .clamp(0.0, math.max(0.0, 1 - w / pw));
+        .clamp(0.0, math.max<double>(0.0, 1 - w / pw));
     final y = (at.dy / size.height - h / ph / 2).clamp(
       0.0,
-      math.max(0.0, 1 - h / ph),
+      math.max<double>(0.0, 1 - h / ph),
     );
     final id = _marks.fold(0, (a, m) => math.max(a, m.id)) + 1;
     _set([

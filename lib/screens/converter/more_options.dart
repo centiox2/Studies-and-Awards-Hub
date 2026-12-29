@@ -7,7 +7,6 @@ import '../../design/app_theme.dart';
 import '../../services/converter/converter_state.dart';
 import '../../services/converter/pdf_tools.dart';
 import '../../services/converter/scan/clean_page.dart';
-import '../../services/converter/scan/page_finder.dart';
 import '../../services/converter/sheet/sheet_job.dart';
 import '../../services/converter/text_reader.dart' show readsPictures;
 import 'corner_editor.dart';

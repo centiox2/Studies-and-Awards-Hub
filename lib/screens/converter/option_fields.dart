@@ -8,7 +8,7 @@ import '../../widgets/app_select.dart';
 
 /// Fields beside each other where there's room.
 class OptionFields extends StatelessWidget {
-  const OptionFields(this.children);
+  const OptionFields(this.children, {super.key});
   final List<Widget> children;
 
   @override
@@ -32,7 +32,7 @@ class OptionFields extends StatelessWidget {
 }
 
 class OptionField extends StatelessWidget {
-  const OptionField(this.label, this.child);
+  const OptionField(this.label, this.child, {super.key});
   final String label;
   final Widget child;
 
@@ -166,7 +166,7 @@ class _NumberFieldState extends State<NumberField> {
 /// A field the page's [Form] asks before anything is made, so a refused
 /// number doesn't quietly run with the one before it.
 class CheckedField extends StatelessWidget {
-  const CheckedField({required this.wrong, required this.child});
+  const CheckedField({super.key, required this.wrong, required this.child});
   final bool Function() wrong;
   final Widget child;
 

@@ -9,7 +9,15 @@ import 'package:client_tracker/screens/converter/converter_screen.dart';
 import 'package:client_tracker/screens/converter/converter_send.dart';
 import 'package:client_tracker/services/converter/convert_runner.dart';
 import 'package:client_tracker/services/converter/converter_jobs.dart';
+import 'package:client_tracker/services/converter/app_convert_host.dart'
+    show decodePicture;
 import 'package:client_tracker/services/converter/converter_problem.dart';
+import 'package:client_tracker/services/converter/marks.dart';
+import 'package:client_tracker/services/converter/pdf_form.dart' as pdf_form;
+import 'package:client_tracker/services/converter/pdf_tools.dart';
+import 'package:client_tracker/services/converter/scan/page_finder.dart';
+import 'package:client_tracker/services/converter/scan/scan_job.dart';
+import 'package:client_tracker/services/converter/text/text_job.dart';
 import 'package:client_tracker/services/converter/word/word_job.dart';
 import 'package:client_tracker/services/converter/converter_state.dart';
 import 'package:client_tracker/services/converter/jpeg.dart';
@@ -21,12 +29,14 @@ import 'package:client_tracker/services/students_service.dart';
 import 'package:client_tracker/state/app_state.dart';
 import 'package:client_tracker/state/mobile_navigation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'app_fixtures.dart';
 import 'converter_engine_test.dart' show textPdf;
 import 'converter_fakes.dart';
+import 'converter_tools_test.dart' show formPdf, paperPhoto;
 import 'word_samples.dart' show docx, p;
 import 'review_fonts.dart';
 import 'test_helpers.dart';
@@ -59,11 +69,47 @@ class FakeTools extends ConverterTools {
   Future<Pixels> drawPage(Uint8List pdf, int page, double dpi) async =>
       sheet(212, 300, page);
 
+  /// What the phone's scanner gives; null: there's none.
+  List<Uint8List>? camera;
+
+  @override
+  bool get scans => camera != null;
+
+  @override
+  Future<List<Uint8List>> scan() async => camera!;
+
+  @override
+  Future<PageCorners?> findCorners(Uint8List bytes, int turn) async =>
+      const PageCorners([(.1, .1), (.9, .12), (.88, .9), (.12, .88)]);
+
+  @override
+  Future<List<pdf_form.FormField>> fields(Uint8List pdf) async =>
+      pdf_form.readForm(PdfReader(pdf));
+
+  @override
+  Future<Uint8List> unlock(Uint8List pdf, String password) async =>
+      unlockPdf((pdf, password));
+
+  @override
+  Future<Signature?> signature(Uint8List picture) async =>
+      signatureOf(await decodePicture(picture));
+
   @override
   Future<ConverterItem> look(int id, String name, Uint8List bytes) async {
     final kind = kindOfFile(bytes, name);
     if (kind == FileKind.pdf) {
-      final pdf = PdfReader(bytes);
+      final PdfReader pdf;
+      try {
+        pdf = PdfReader(bytes);
+      } on PdfLockedProblem {
+        return ConverterItem(
+          id: id,
+          name: name,
+          bytes: bytes,
+          kind: kind,
+          locked: true,
+        );
+      }
       return ConverterItem(
         id: id,
         name: name,
@@ -91,6 +137,9 @@ class FakeTools extends ConverterTools {
 late Uint8List letter;
 late Uint8List form;
 late Uint8List portrait;
+late Uint8List fields;
+late Uint8List locked;
+late Uint8List paper;
 final wordFile = docx(p('Dear Sir or Madam,'));
 
 void main() {
@@ -99,6 +148,13 @@ void main() {
     letter = await textPdf(5, word: 'Letter');
     form = await textPdf(2, word: 'Form');
     portrait = encodeJpeg(photo(600, 800));
+    fields = await formPdf();
+    locked = (await PasswordJob([
+      SourceFile('Bank.pdf', letter, FileKind.pdf),
+    ], 'open1').run(TestHost())).single.bytes;
+    paper = encodeJpeg(
+      paperPhoto(600, 800, const [(.1, .1), (.9, .12), (.88, .9), (.12, .88)]),
+    );
   });
 
   late FakeTools tools;
@@ -509,6 +565,359 @@ void main() {
     });
   });
 
+  group('the newer tools', () {
+    Future<void> tap(WidgetTester tester, String k) async {
+      if (find
+          .descendant(
+            of: key('converter-scroll'),
+            matching: key(k),
+            skipOffstage: false,
+          )
+          .evaluate()
+          .isNotEmpty) {
+        await seen(tester, key(k));
+      }
+      await tester.tap(key(k));
+      await settle(tester);
+    }
+
+    testWidgets('a locked PDF asks for its password, then the lock is off', (
+      tester,
+    ) async {
+      final c = await show(tester);
+      await add(tester, c, [('Bank.pdf', locked)]);
+      final id = c.read(converterProvider).items.single.id;
+      expect(find.textContaining('needs its password'), findsOneWidget);
+      expect(key('converter-run'), findsNothing);
+      await tester.enterText(key('converter-unlock-$id'), 'nope');
+      await tester.runAsync(() => tester.tap(key('converter-unlock-go-$id')));
+      await settle(tester);
+      expect(find.textContaining('isn’t its password'), findsOneWidget);
+      await tester.enterText(key('converter-unlock-$id'), 'open1');
+      await tester.runAsync(() => tester.tap(key('converter-unlock-go-$id')));
+      await settle(tester);
+      expect(c.read(converterProvider).slots, hasLength(5));
+      await tap(tester, 'converter-tool-password');
+      expect(find.text('Take password off'), findsOneWidget);
+      await tap(tester, 'converter-run');
+      expect((tools.job! as PasswordJob).password, isNull);
+      tools.finish(const []);
+      await settle(tester);
+    });
+
+    testWidgets('a password: not too short, and never kept', (tester) async {
+      final c = await show(tester);
+      await add(tester, c, [('Letter.pdf', letter)]);
+      await tap(tester, 'converter-tool-password');
+      expect(
+        tester.widget<FilledButton>(key('converter-run')).onPressed,
+        isNull,
+      );
+      final field = find.descendant(
+        of: key('converter-password'),
+        matching: find.byType(TextField),
+      );
+      await tester.enterText(field, 'abc');
+      await tester.pump();
+      await tap(tester, 'converter-run');
+      expect(tools.job, isNull);
+      expect(find.text('At least 4 letters'), findsOneWidget);
+      await tester.enterText(field, 'abcd');
+      await tester.pump();
+      await tap(tester, 'converter-run');
+      expect((tools.job! as PasswordJob).password, 'abcd');
+      tools.finish([
+        ConvertedFile('Letter (locked).pdf', locked, password: 'open1'),
+      ]);
+      await settle(tester);
+      // It can still be looked at here.
+      final id = c.read(converterProvider).results.single.id;
+      await tap(tester, 'converter-preview-$id');
+      expect(key('converter-preview-pages'), findsOneWidget);
+      await tap(tester, 'converter-preview-close');
+      c.invalidate(converterProvider);
+      expect(c.read(converterProvider).options.password, '');
+    });
+
+    testWidgets('numbers and a stamp', (tester) async {
+      final c = await show(tester);
+      await add(tester, c, [('Letter.pdf', letter)]);
+      await tap(tester, 'converter-tool-stamp');
+      await tap(tester, 'converter-numbers');
+      await tap(tester, 'converter-stamp-Copy');
+      await tap(tester, 'converter-stamp-office');
+      await tap(tester, 'converter-run');
+      final job = tools.job! as StampJob;
+      expect(job.numbers, NumberWay.of);
+      expect(job.stamp, 'Copy');
+      expect(job.under, contains('Studies and Awards Limited, '));
+      tools.finish(const []);
+      await settle(tester);
+      // A date isn't used again another day.
+      c.invalidate(converterProvider);
+      expect(c.read(converterProvider).options.stamp, 'Copy');
+      expect(c.read(converterProvider).options.under, '');
+    });
+
+    testWidgets('scans: found, set by hand, named', (tester) async {
+      final c = await show(tester);
+      await add(tester, c, [('IMG_1.jpg', paper), ('IMG_2.jpg', paper)]);
+      await tap(tester, 'converter-tool-scan');
+      final ids = [for (final i in c.read(converterProvider).items) i.id];
+      expect(c.read(converterProvider).corners, hasLength(2));
+      await tap(tester, 'converter-corners-${ids.first}');
+      expect(key('corner-editor'), findsOneWidget);
+      await tester.drag(key('corner-0'), const Offset(-10, -10));
+      await settle(tester);
+      expect(
+        c.read(converterProvider).corners[ids.first]!.points.first.$1,
+        lessThan(.1),
+      );
+      await tap(tester, 'corners-whole');
+      expect(c.read(converterProvider).corners[ids.first]!.isWhole, isTrue);
+      await tap(tester, 'corners-find');
+      expect(c.read(converterProvider).corners[ids.first]!.isWhole, isFalse);
+      await tap(tester, 'corners-done');
+      await tap(tester, 'converter-scan-later-${ids.first}');
+      expect(c.read(converterProvider).items.first.id, ids.last);
+      final name = find.descendant(
+        of: key('converter-scan-name'),
+        matching: find.byType(TextField),
+      );
+      await tester.enterText(name, 'Tori Sample');
+      await tester.pump();
+      await tap(tester, 'converter-scan-name-Passport');
+      await tap(tester, 'converter-scan-name-ID card');
+      await tap(tester, 'converter-two-sides');
+      await tap(tester, 'converter-run');
+      final job = tools.job! as ScanJob;
+      expect(job.name, 'ID card – Tori Sample');
+      expect(job.twoSides, isTrue);
+      expect(job.corners, hasLength(2));
+      tools.finish(const []);
+      await settle(tester);
+    });
+
+    testWidgets('a phone: scanned with its camera, then more pages', (
+      tester,
+    ) async {
+      final c = await show(tester, size: const Size(390, 844));
+      tools.camera = [paper, paper];
+      c.read(converterProvider.notifier).clearProblems();
+      c.invalidate(converterProvider);
+      await settle(tester);
+      await tester.runAsync(() => tester.tap(key('converter-scan')));
+      await settle(tester);
+      final s = c.read(converterProvider);
+      expect(s.tool, ConverterTool.scan);
+      expect(s.items, hasLength(2));
+      expect(s.items.last.name, contains('page 2'));
+      expect(s.options.name, startsWith('Scan '));
+      // Cut out already: not looked at again.
+      expect(s.corners.values.every((x) => x.isWhole), isTrue);
+      await tester.runAsync(() => tester.tap(key('converter-scan-more')));
+      await settle(tester);
+      expect(c.read(converterProvider).items, hasLength(4));
+      expect(c.read(converterProvider).items.last.name, contains('page 4'));
+    });
+
+    testWidgets('signing: drawn, put on the page, moved', (tester) async {
+      final c = await show(tester);
+      await add(tester, c, [('Letter.pdf', letter)]);
+      final id = c.read(converterProvider).items.single.id;
+      final png = encodePng(
+        Pixels(
+          40,
+          16,
+          Uint8List.fromList([
+            for (var i = 0; i < 640; i++) ...[0, 0, 0, i.isEven ? 255 : 0],
+          ]),
+        ),
+        alpha: true,
+      );
+      c.read(converterProvider.notifier).addSignature(Signature(png, 40, 16));
+      await tap(tester, 'converter-tool-sign');
+      // Nothing on it yet: the main button opens the pages.
+      await tap(tester, 'converter-run');
+      expect(tools.job, isNull);
+      expect(key('sign-editor'), findsOneWidget);
+      await tap(tester, 'sign-signature');
+      await tester.tapAt(
+        tester.getTopLeft(key('sign-page-0')) + const Offset(300, 300),
+      );
+      await settle(tester);
+      Mark mark() => c.read(converterProvider).marks[id]!.single;
+      expect(mark().kind, MarkKind.signature);
+      final before = mark().x;
+      await tester.drag(key('sign-mark-${mark().id}'), const Offset(60, 0));
+      await settle(tester);
+      expect(mark().x, greaterThan(before));
+      await tap(tester, 'sign-everywhere');
+      expect(c.read(converterProvider).marks[id], hasLength(5));
+      await tap(tester, 'editor-done');
+      expect(find.text('5 things added'), findsOneWidget);
+      await tap(tester, 'converter-run');
+      expect((tools.job! as MarkJob).marks.single, hasLength(5));
+      tools.finish(const []);
+      await settle(tester);
+    });
+
+    testWidgets('text and ticks', (tester) async {
+      final c = await show(tester, size: const Size(390, 844));
+      await add(tester, c, [('Letter.pdf', letter)]);
+      final id = c.read(converterProvider).items.single.id;
+      await tap(tester, 'converter-tool-sign');
+      await tap(tester, 'converter-edit-$id');
+      await tap(tester, 'sign-text');
+      final page = tester.getTopLeft(key('sign-page-0'));
+      await tester.tapAt(page + const Offset(60, 60));
+      await settle(tester);
+      await tester.enterText(find.byType(TextField).last, 'Agreed');
+      await tester.pump();
+      await tester.tap(find.byType(FilledButton).last);
+      await settle(tester);
+      await tap(tester, 'sign-tick');
+      await tester.tapAt(page + const Offset(40, 160));
+      await tester.pump();
+      await tester.tapAt(page + const Offset(40, 200));
+      await settle(tester);
+      expect(c.read(converterProvider).marks[id]!.map((m) => m.kind), [
+        MarkKind.text,
+        MarkKind.tick,
+        MarkKind.tick,
+      ]);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a form is filled in, one field after the other', (
+      tester,
+    ) async {
+      final c = await show(tester);
+      await add(tester, c, [('Form.pdf', fields), ('Letter.pdf', letter)]);
+      final id = c.read(converterProvider).items.first.id;
+      await tap(tester, 'converter-tool-fill');
+      // Only the one with fields.
+      expect(key('converter-edit-$id'), findsOneWidget);
+      expect(find.textContaining('not used here'), findsOneWidget);
+      await tap(tester, 'converter-edit-$id');
+      await tap(tester, 'fill-next');
+      await tester.enterText(key('fill-answer'), 'Tori Sample');
+      await tap(tester, 'fill-save-next');
+      await tester.tap(find.text('Uganda'));
+      await tester.pump();
+      await tap(tester, 'fill-save-next');
+      await tester.enterText(key('fill-answer'), 'Some notes');
+      await tap(tester, 'fill-save-next');
+      final form = pdf_form.readForm(PdfReader(fields));
+      final tick = form.firstWhere((f) => f.kind == pdf_form.FieldKind.tick);
+      await tap(tester, 'fill-${tick.id}-${tick.boxes.single.number}');
+      expect(find.textContaining('4 of 4 filled in'), findsOneWidget);
+      await tap(tester, 'editor-done');
+      await tap(tester, 'converter-run');
+      final answers = (tools.job! as pdf_form.FillJob).answers.single;
+      expect(answers.values, containsAll(['Tori Sample', 'Some notes']));
+      expect(answers[tick.id], tick.boxes.single.on);
+      tools.finish(const []);
+      await settle(tester);
+    });
+
+    testWidgets('black boxes are drawn, and taken off again', (tester) async {
+      final c = await show(tester);
+      await add(tester, c, [('Letter.pdf', letter)]);
+      final id = c.read(converterProvider).items.single.id;
+      await tap(tester, 'converter-tool-cover');
+      await tap(tester, 'converter-edit-$id');
+      final from =
+          tester.getTopLeft(key('cover-page-0')) + const Offset(80, 80);
+      for (final down in [0.0, 60.0]) {
+        await tester.dragFrom(from + Offset(0, down), const Offset(120, 30));
+        await settle(tester);
+      }
+      expect(c.read(converterProvider).covers[id], hasLength(2));
+      final box = c.read(converterProvider).covers[id]!.first;
+      final size = tester.getSize(key('cover-page-0'));
+      expect(box.width * size.width, closeTo(120, 1));
+      await tap(tester, 'cover-undo');
+      // Backwards works as well.
+      await tester.dragFrom(
+        from + const Offset(120, 200),
+        const Offset(-100, -40),
+      );
+      await settle(tester);
+      expect(c.read(converterProvider).covers[id], hasLength(2));
+      await tap(tester, 'editor-done');
+      await tap(tester, 'converter-run');
+      expect((tools.job! as CoverJob).covers.single, hasLength(2));
+      tools.finish(const []);
+      await settle(tester);
+    });
+
+    testWidgets('text: shown, copied; a PDF is gone on with', (tester) async {
+      String? copied;
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        (call) async {
+          if (call.method == 'Clipboard.setData') {
+            copied = (call.arguments as Map)['text'] as String;
+          }
+          return null;
+        },
+      );
+      final c = await show(tester);
+      await add(tester, c, [('Letter.pdf', letter)]);
+      await tap(tester, 'converter-tool-text');
+      await tap(tester, 'converter-run');
+      expect((tools.job! as TextJob).word, isFalse);
+      tools.finish([
+        ConvertedFile('Letter.txt', Uint8List(4), text: 'All the words'),
+      ]);
+      await settle(tester);
+      var id = c.read(converterProvider).results.first.id;
+      await tap(tester, 'converter-copy-$id');
+      expect(copied, 'All the words');
+      await tap(tester, 'converter-preview-$id');
+      expect(key('converter-preview-text'), findsOneWidget);
+      await tap(tester, 'converter-preview-close');
+      await tap(tester, 'converter-tool-stamp');
+      await tap(tester, 'converter-run');
+      tools.finish([ConvertedFile('Letter (stamped).pdf', form, pages: 2)]);
+      await settle(tester);
+      id = c.read(converterProvider).results.first.id;
+      await tester.runAsync(() => tester.tap(key('converter-go-on-$id')));
+      await settle(tester);
+      expect(
+        c.read(converterProvider).items.single.name,
+        'Letter (stamped).pdf',
+      );
+    });
+
+    testWidgets('a Word file among the pages: one PDF, nothing split', (
+      tester,
+    ) async {
+      final c = await show(tester);
+      await add(tester, c, [('Note.docx', wordFile), ('Letter.pdf', letter)]);
+      await tap(tester, 'converter-tool-pages');
+      expect(c.read(converterProvider).slots, hasLength(6));
+      expect(key('converter-split'), findsNothing);
+      expect(find.text('1 whole file and 5 pages'), findsOneWidget);
+      await tap(tester, 'converter-run');
+      final job = tools.job! as BuildPdfJob;
+      expect(job.parts.single.$2.first.page, isNull);
+      tools.finish(const []);
+      await settle(tester);
+    });
+
+    testWidgets('a small phone: every tool fits', (tester) async {
+      final c = await show(tester, size: const Size(320, 640), text: 1.3);
+      await add(tester, c, [('Form.pdf', fields), ('Photo.jpg', paper)]);
+      for (final t in c.read(converterProvider).tools) {
+        c.read(converterProvider.notifier).choose(t);
+        await settle(tester);
+        expect(tester.takeException(), isNull, reason: t.name);
+      }
+    });
+  });
+
   group('adding results elsewhere', () {
     Future<(ProviderContainer, List<(String, Map<String, Object?>)>)> made(
       WidgetTester tester, {
@@ -784,6 +1193,128 @@ void main() {
         ]);
         n.choose(ConverterTool.word);
         await shot('9-word');
+        for (final i in [...c.read(converterProvider).items]) {
+          n.remove(i.id);
+        }
+        for (final r in [...c.read(converterProvider).results]) {
+          n.removeResult(r.id);
+        }
+        await add(tester, c, [
+          ('Application form.pdf', fields),
+          ('IMG_2041.jpg', paper),
+          ('IMG_2042.jpg', paper),
+          ('Bank statement.pdf', locked),
+        ]);
+        final form = c.read(converterProvider).items.first;
+        n.choose(ConverterTool.scan);
+        n.setOptions(
+          c
+              .read(converterProvider)
+              .options
+              .copyWith(name: 'Transcript – Tori Sample'),
+        );
+        await shot('10-scan');
+        await seen(tester, key('converter-scans'));
+        await shot('11-scan-options');
+        final photo1 = c.read(converterProvider).items[1].id;
+        await tester.tap(key('converter-corners-$photo1'));
+        await settle(tester);
+        final hold = await tester.startGesture(
+          tester.getCenter(key('corner-0')),
+        );
+        await hold.moveBy(const Offset(6, 6));
+        await shot('12-corners');
+        await hold.up();
+        await tester.pump();
+        await tester.tap(key('corners-done'));
+        await settle(tester);
+        n.choose(ConverterTool.stamp);
+        n.setOptions(
+          c
+              .read(converterProvider)
+              .options
+              .copyWith(
+                numbers: true,
+                under: 'Studies and Awards Limited, 3 May 2027',
+              ),
+        );
+        await settle(tester);
+        await seen(tester, key('converter-numbers'));
+        await shot('13-stamp');
+        n.choose(ConverterTool.password);
+        await settle(tester);
+        await seen(tester, key('converter-password'));
+        await shot('14-password');
+        final pen = Uint8List(240 * 80 * 4);
+        for (var x = 6; x < 234; x++) {
+          final y = 40 + 26 * math.sin(x / 11) * math.cos(x / 40);
+          for (var k = -2; k <= 2; k++) {
+            pen.setAll(4 * ((y + k).round().clamp(0, 79) * 240 + x), const [
+              26,
+              26,
+              90,
+              255,
+            ]);
+          }
+        }
+        n
+          ..addSignature(
+            Signature(encodePng(Pixels(240, 80, pen), alpha: true), 240, 80),
+          )
+          ..setMarks(form.id, [
+            Mark(
+              1,
+              MarkKind.signature,
+              0,
+              .3,
+              .4,
+              .28,
+              .07,
+              picture: c.read(converterProvider).signatures.first.png,
+            ),
+            const Mark(
+              2,
+              MarkKind.text,
+              0,
+              .1,
+              .5,
+              .3,
+              .016,
+              text: 'Signed in Nairobi',
+            ),
+            const Mark(3, MarkKind.tick, 0, .1, .55, .025, .018),
+          ])
+          ..choose(ConverterTool.sign);
+        await settle(tester);
+        await seen(tester, key('converter-edit-${form.id}'));
+        await shot('15-sign');
+        await tester.tap(key('converter-edit-${form.id}'));
+        await settle(tester);
+        await tester.tap(key('sign-mark-1'));
+        await shot('16-sign-page');
+        await tester.tap(key('editor-done'));
+        await settle(tester);
+        n.choose(ConverterTool.fill);
+        await settle(tester);
+        await seen(tester, key('converter-edit-${form.id}'));
+        await tester.tap(key('converter-edit-${form.id}'));
+        await settle(tester);
+        await tester.tap(key('fill-next'));
+        await settle(tester);
+        await tester.enterText(key('fill-answer'), 'Tori Sample');
+        await shot('17-fill-answer');
+        await tester.tap(key('fill-save'));
+        await shot('18-fill-page');
+        await tester.tap(key('editor-done'));
+        await settle(tester);
+        n.setCovers(form.id, const [Cover(1, 0, .3, .1, .4, .03)]);
+        n.choose(ConverterTool.cover);
+        await settle(tester);
+        await seen(tester, key('converter-edit-${form.id}'));
+        await tester.tap(key('converter-edit-${form.id}'));
+        await shot('19-cover-page');
+        await tester.tap(key('editor-done'));
+        await settle(tester);
       });
     }
   });
