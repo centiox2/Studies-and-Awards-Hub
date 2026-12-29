@@ -150,5 +150,9 @@
             <action android:name="android.intent.action.PROCESS_TEXT"/>
             <data android:mimeType="text/plain"/>
         </intent>
+        <!-- Google's document scanner, which the app opens. -->
+        <intent>
+            <action android:name="com.google.android.gms.mlkit.ACTION_SCAN_DOCUMENT"/>
+        </intent>
     </queries>
 </manifest>

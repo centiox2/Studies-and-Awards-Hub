@@ -66,7 +66,8 @@ object ScanPages {
     }
 
     private fun fail(e: Exception) {
-        waiting?.error("unavailable", e.javaClass.simpleName, null)
+        // Its name is shortened in the published app: what it says, too.
+        waiting?.error("unavailable", "${e.javaClass.simpleName}: ${e.message}", null)
         waiting = null
     }
 
