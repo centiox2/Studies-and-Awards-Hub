@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:client_tracker/database/app_database_io.dart';
 import 'package:client_tracker/database/database.dart';
 import 'package:client_tracker/design/app_theme.dart';
-import 'package:client_tracker/models/daily_report.dart';
 import 'package:client_tracker/screens/daily_reports/report_editor.dart';
 import 'package:client_tracker/screens/daily_reports/task_detail.dart';
 import 'package:client_tracker/screens/tables/grid_undo.dart';

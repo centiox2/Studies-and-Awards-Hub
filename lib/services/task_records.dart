@@ -2,7 +2,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart'
     show ProviderBase, ProviderListenable;
 
-import '../models/daily_report.dart';
 import '../state/app_state.dart';
 import 'cloud/cloud_api.dart' show CloudException;
 import 'daily_reports_service.dart' show reportsChangedProvider;

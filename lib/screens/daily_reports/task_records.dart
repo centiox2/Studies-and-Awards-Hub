@@ -542,8 +542,9 @@ class _RecordCardState extends ConsumerState<_RecordCard> {
         ],
       ),
     );
-    if (!edit)
+    if (!edit) {
       return KeyedSubtree(key: ValueKey('task-field-${f.id}'), child: line);
+    }
     return Builder(
       builder: (cell) => Semantics(
         button: true,

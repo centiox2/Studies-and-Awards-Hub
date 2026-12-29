@@ -2,10 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../design/app_theme.dart';
-import '../../models/daily_report.dart';
 import '../../services/daily_reports_service.dart';
 import '../../services/task_records.dart';
 import '../../state/app_state.dart';
+import '../../state/mobile_navigation.dart';
 import '../daily_reports/report_editor.dart' show showReportEditor;
 import '../revenue/payment_links.dart' show openLinkedTask;
 
