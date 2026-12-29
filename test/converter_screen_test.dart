@@ -2,7 +2,6 @@
 // and where they can go. Everything here is made up.
 import 'dart:math' as math;
 import 'dart:async';
-import 'dart:typed_data';
 
 import 'package:client_tracker/design/app_theme.dart';
 import 'package:client_tracker/screens/converter/converter_screen.dart';
@@ -1205,7 +1204,7 @@ void main() {
           ('IMG_2042.jpg', paper),
           ('Bank statement.pdf', locked),
         ]);
-        final form = c.read(converterProvider).items.first;
+        final papers = c.read(converterProvider).items.first;
         n.choose(ConverterTool.scan);
         n.setOptions(
           c
@@ -1261,7 +1260,7 @@ void main() {
           ..addSignature(
             Signature(encodePng(Pixels(240, 80, pen), alpha: true), 240, 80),
           )
-          ..setMarks(form.id, [
+          ..setMarks(papers.id, [
             Mark(
               1,
               MarkKind.signature,
@@ -1286,9 +1285,9 @@ void main() {
           ])
           ..choose(ConverterTool.sign);
         await settle(tester);
-        await seen(tester, key('converter-edit-${form.id}'));
+        await seen(tester, key('converter-edit-${papers.id}'));
         await shot('15-sign');
-        await tester.tap(key('converter-edit-${form.id}'));
+        await tester.tap(key('converter-edit-${papers.id}'));
         await settle(tester);
         await tester.tap(key('sign-mark-1'));
         await shot('16-sign-page');
@@ -1296,8 +1295,8 @@ void main() {
         await settle(tester);
         n.choose(ConverterTool.fill);
         await settle(tester);
-        await seen(tester, key('converter-edit-${form.id}'));
-        await tester.tap(key('converter-edit-${form.id}'));
+        await seen(tester, key('converter-edit-${papers.id}'));
+        await tester.tap(key('converter-edit-${papers.id}'));
         await settle(tester);
         await tester.tap(key('fill-next'));
         await settle(tester);
@@ -1307,11 +1306,11 @@ void main() {
         await shot('18-fill-page');
         await tester.tap(key('editor-done'));
         await settle(tester);
-        n.setCovers(form.id, const [Cover(1, 0, .3, .1, .4, .03)]);
+        n.setCovers(papers.id, const [Cover(1, 0, .3, .1, .4, .03)]);
         n.choose(ConverterTool.cover);
         await settle(tester);
-        await seen(tester, key('converter-edit-${form.id}'));
-        await tester.tap(key('converter-edit-${form.id}'));
+        await seen(tester, key('converter-edit-${papers.id}'));
+        await tester.tap(key('converter-edit-${papers.id}'));
         await shot('19-cover-page');
         await tester.tap(key('editor-done'));
         await settle(tester);

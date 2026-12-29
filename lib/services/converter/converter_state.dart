@@ -109,6 +109,7 @@ class ConverterItem {
     this.notes = const PdfNotes(),
     this.locked = false,
     this.opened = false,
+    this.guarded = false,
     this._size,
   });
 
@@ -134,6 +135,9 @@ class ConverterItem {
 
   /// Its password is needed before anything can be done with it.
   final bool locked;
+
+  /// [locked], but only against changes: anyone can open it to read.
+  final bool guarded;
 
   /// It had a password, which was typed here.
   final bool opened;
@@ -693,6 +697,7 @@ Future<ConverterItem> lookInside(
         kind: kind,
         path: path,
         locked: true,
+        guarded: await compute(_opensAnyway, bytes),
       );
     }
     return ConverterItem(
@@ -735,6 +740,16 @@ Future<ConverterItem> lookInside(
           'and save it as .xlsx without one first.',
     _ => 'this kind of file can’t be converted here.',
   });
+}
+
+/// Whether a locked PDF can be read without a password.
+bool _opensAnyway(Uint8List bytes) {
+  try {
+    PdfReader(bytes, password: '');
+    return true;
+  } catch (_) {
+    return false;
+  }
 }
 
 (List<(double, double)>, PdfNotes) _pdfFacts(Uint8List bytes) {
@@ -880,6 +895,7 @@ class ConverterNotifier extends Notifier<ConverterState> {
               height: looked.height,
               notes: looked.notes,
               locked: looked.locked,
+              guarded: looked.guarded,
             );
           }
         } on ConverterProblem catch (e) {

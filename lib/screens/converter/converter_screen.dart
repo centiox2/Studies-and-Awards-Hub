@@ -845,7 +845,7 @@ class _FileRow extends StatelessWidget {
       if (item.kind == FileKind.sheet) 'Excel',
       if (item.kind == FileKind.csv) 'Table',
       if (item.locked)
-        'needs its password'
+        item.guarded ? 'locked against changes' : 'needs its password'
       else if (item.kind == FileKind.pdf)
         pages == 1 ? '1 page' : '$pages pages',
       if (item.kind.picture) '${item.width} × ${item.height}',
@@ -968,7 +968,9 @@ class _UnlockState extends ConsumerState<_Unlock> {
               enableSuggestions: false,
               decoration: InputDecoration(
                 isDense: true,
-                hintText: 'Password',
+                hintText: widget.item.guarded
+                    ? 'Its maker’s password'
+                    : 'Password',
                 errorText: _wrong,
                 errorMaxLines: 2,
                 suffixIcon: IconButton(
