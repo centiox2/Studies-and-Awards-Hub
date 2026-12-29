@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'jpeg.dart';
+import 'text_reader.dart' show ReadLine;
 
 /// What a conversion asks of the app around it: reading pictures and drawing
 /// PDF pages need the system, the rest is done by itself.
@@ -29,6 +30,9 @@ abstract class ConvertHost {
   /// The app's own font [name] (assets/fonts/office): only what a document
   /// uses is ever loaded.
   Future<Uint8List> font(String name);
+
+  /// What's written in each of [jpegs], read by the device.
+  Future<List<List<ReadLine>>> read(List<Uint8List> jpegs);
 
   /// How far along (0 to 1) and what it's doing now.
   void progress(double done, String doing);

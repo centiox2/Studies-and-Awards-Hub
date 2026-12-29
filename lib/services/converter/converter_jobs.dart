@@ -9,6 +9,7 @@ import 'pdf_reader.dart';
 import 'pdf_shrink.dart';
 import 'pictures.dart';
 import 'source_bytes.dart';
+import 'text_reader.dart' show ReadLine;
 
 /// A file to convert.
 class SourceFile {
@@ -104,6 +105,8 @@ class PartHost implements ConvertHost {
   }) => host.words(text, bold: bold, italic: italic, color: color);
   @override
   Future<Uint8List> font(String name) => host.font(name);
+  @override
+  Future<List<List<ReadLine>>> read(List<Uint8List> jpegs) => host.read(jpegs);
   @override
   void progress(double done, String doing) => host.progress(
     from + (to - from) * done.clamp(0, 1),

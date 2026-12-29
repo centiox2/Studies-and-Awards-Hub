@@ -10,6 +10,7 @@ import 'package:client_tracker/services/converter/convert_host.dart';
 import 'package:client_tracker/services/converter/jpeg.dart';
 import 'package:client_tracker/services/converter/pdf_objects.dart';
 import 'package:client_tracker/services/converter/pdf_reader.dart';
+import 'package:client_tracker/services/converter/text_reader.dart';
 
 import 'made_up_photo.dart';
 
@@ -45,6 +46,15 @@ class TestHost implements ConvertHost {
   @override
   Future<Uint8List> font(String name) =>
       File('assets/fonts/office/$name.ttf').readAsBytes();
+
+  /// What each picture handed over says, in turn.
+  List<List<ReadLine>> written = const [];
+
+  @override
+  Future<List<List<ReadLine>>> read(List<Uint8List> jpegs) async => [
+    for (var i = 0; i < jpegs.length; i++)
+      written.isEmpty ? const [] : written[i % written.length],
+  ];
 
   @override
   void progress(double done, String doing) {}

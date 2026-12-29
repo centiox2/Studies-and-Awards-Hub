@@ -73,7 +73,22 @@ for ($i = 0; $i -lt $paths.Count; $i++) {
     $result = Await ($engine.RecognizeAsync($bitmap)) ([Windows.Media.Ocr.OcrResult])
     $stream.Dispose()
     [Console]::Out.WriteLine("===CT_FILE:$($i)===")
-    foreach ($line in $result.Lines) { [Console]::Out.WriteLine($line.Text) }
+    if ($env:CT_OCR_PLACES -eq '1') {
+      # Each line with where it is, in ten-thousandths of the picture.
+      $bw = $bitmap.PixelWidth; $bh = $bitmap.PixelHeight
+      foreach ($line in $result.Lines) {
+        $l = [double]::MaxValue; $t = $l; $r = 0.0; $b = 0.0
+        foreach ($word in $line.Words) {
+          $box = $word.BoundingRect
+          $l = [Math]::Min($l, $box.X); $t = [Math]::Min($t, $box.Y)
+          $r = [Math]::Max($r, $box.X + $box.Width)
+          $b = [Math]::Max($b, $box.Y + $box.Height)
+        }
+        [Console]::Out.WriteLine("$([int](10000 * $l / $bw)) $([int](10000 * $t / $bh)) $([int](10000 * ($r - $l) / $bw)) $([int](10000 * ($b - $t) / $bh)) $($line.Text)")
+      }
+    } else {
+      foreach ($line in $result.Lines) { [Console]::Out.WriteLine($line.Text) }
+    }
   } catch {
     # One unreadable photo mustn't stop the others.
     $e = $_.Exception
@@ -123,10 +138,12 @@ Future<String> readTextOnWindows(String path) async {
 /// Reads many images in one go (Windows' reader starts once, which is much
 /// quicker than once per photo). [onProgress] gets the number done so far.
 /// A photo that can't be read gets an [WindowsOcrResult.error]; the rest
-/// carry on.
+/// carry on. With [places] each line starts with where it is: left, top,
+/// width and height, in ten-thousandths of the picture.
 Future<List<WindowsOcrResult>> readTextsOnWindows(
   List<String> paths, {
   void Function(int done)? onProgress,
+  bool places = false,
 }) async {
   if (paths.isEmpty) return const [];
   // -EncodedCommand takes UTF-16LE base64: no quoting problems at all.
@@ -154,6 +171,7 @@ Future<List<WindowsOcrResult>> readTextsOnWindows(
       // Paths go in an environment variable, one per line, never into the
       // script. Windows' file API rejects paths that mix / and \\.
       environment: {
+        if (places) 'CT_OCR_PLACES': '1',
         'CT_OCR_IMAGES': [
           for (final p in paths) File(p).absolute.path.replaceAll('/', r'\'),
         ].join('\n'),

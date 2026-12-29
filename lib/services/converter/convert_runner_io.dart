@@ -6,6 +6,7 @@ import 'convert_host.dart';
 import 'converter_jobs.dart';
 import 'converter_problem.dart';
 import 'jpeg.dart';
+import 'text_reader.dart' show ReadLine;
 
 /// The person pressed Cancel.
 class ConvertCancelled implements Exception {
@@ -93,6 +94,13 @@ class _FromWorker implements ConvertHost {
           .asUint8List();
 
   @override
+  Future<List<List<ReadLine>>> read(List<Uint8List> jpegs) async =>
+      (await _ask('read', [
+            for (final j in jpegs) TransferableTypedData.fromList([j]),
+          ]))!
+          as List<List<ReadLine>>;
+
+  @override
   void progress(double done, String doing) {
     final now = DateTime.now();
     if (now.difference(_said).inMilliseconds < 60) return;
@@ -165,6 +173,7 @@ ConvertRun startConvert(
         'font' => TransferableTypedData.fromList([
           await host.font(w[0]! as String),
         ]),
+        'read' => await host.read([for (final j in w) bytes(j)]),
         _ => sendable(
           await host.render(w[0]! as int, w[1]! as int, w[2]! as double),
         ),

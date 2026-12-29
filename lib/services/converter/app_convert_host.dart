@@ -10,6 +10,7 @@ import 'converter_problem.dart';
 import 'iphone_photo.dart';
 import 'jpeg.dart';
 import 'pictures.dart';
+import 'text_reader.dart';
 
 /// Reads a picture with the system's own reader (off the screen's thread),
 /// the way up it was taken and no bigger than [maxSide] on its longer side.
@@ -248,6 +249,10 @@ class AppConvertHost implements ConvertHost {
     final d = await rootBundle.load('assets/fonts/office/$name.ttf');
     return d.buffer.asUint8List(d.offsetInBytes, d.lengthInBytes);
   }
+
+  @override
+  Future<List<List<ReadLine>>> read(List<Uint8List> jpegs) =>
+      readPictures(jpegs);
 
   @override
   void progress(double done, String doing) {}

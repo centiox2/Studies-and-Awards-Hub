@@ -5,6 +5,7 @@ import 'convert_host.dart';
 import 'converter_jobs.dart';
 import 'converter_problem.dart';
 import 'jpeg.dart';
+import 'text_reader.dart' show ReadLine;
 
 /// The person pressed Cancel.
 class ConvertCancelled implements Exception {
@@ -52,6 +53,9 @@ class _Turns implements ConvertHost {
       _then(() => inner.words(text, bold: bold, italic: italic, color: color));
   @override
   Future<Uint8List> font(String name) => _then(() => inner.font(name));
+  @override
+  Future<List<List<ReadLine>>> read(List<Uint8List> jpegs) =>
+      _then(() => inner.read(jpegs));
   @override
   void progress(double done, String doing) {
     if (stopped) throw const ConvertCancelled();
