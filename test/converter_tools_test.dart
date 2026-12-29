@@ -21,6 +21,8 @@ import 'package:client_tracker/services/converter/scan/scan_job.dart';
 import 'package:client_tracker/services/converter/sheet/number_format.dart';
 import 'package:client_tracker/services/converter/sheet/sheet_job.dart';
 import 'package:client_tracker/services/converter/sheet/sheet_reader.dart';
+import 'package:client_tracker/services/converter/text/page_layout.dart';
+import 'package:client_tracker/services/converter/text/page_reader.dart';
 import 'package:client_tracker/services/converter/text/text_job.dart';
 import 'package:client_tracker/services/converter/text_line.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -319,7 +321,7 @@ void main() {
       expect(text, contains('Tori Sample'));
       expect(text, contains('KSh 125,000'));
       expect(text, isNot(contains('Secret')));
-      expect(made.warnings.join(), isNotEmpty);
+      expect(made.notes.join(), contains('Private'));
     });
 
     test('a long .csv: headings on every page', () async {
@@ -476,6 +478,91 @@ void main() {
         expect(b.length, closeTo(a.length, math.max(4, a.length * .05)));
       });
     }
+  });
+
+  group('a page put together again', () {
+    /// [text] a letter at a time, each half as wide as it's tall.
+    void write(PageMarks page, String text, double x, double y) {
+      for (final (i, c) in text.split('').indexed) {
+        if (c != ' ') page.letters.add(Letter(c, x + i * 5, y, 5, 10, null, 0));
+      }
+    }
+
+    void box(PageMarks page, double l, double t, double r, double b) {
+      page.rules.addAll([
+        Rule(l, t, r, t, 0),
+        Rule(l, b, r, b, 0),
+        Rule(l, t, l, b, 0),
+        Rule(r, t, r, b, 0),
+      ]);
+    }
+
+    List<Paragraph> paragraphs(PageMarks page) =>
+        PageLayout(page).blocks().whereType<Paragraph>().toList();
+
+    test('small boxes are ticks, not tables', () {
+      final page = PageMarks(595, 842);
+      box(page, 72, 92, 81, 101);
+      write(page, 'yes', 90, 100);
+      box(page, 150, 92, 159, 101);
+      page.slants.add(const Rule(151, 93, 158, 100, 0));
+      write(page, 'no', 168, 100);
+      final blocks = PageLayout(page).blocks();
+      expect(blocks.whereType<TableBlock>(), isEmpty);
+      final text = textOf(blocks);
+      expect(text.indexOf('☐'), lessThan(text.indexOf('y')));
+      expect(text.indexOf('☒'), greaterThan(text.indexOf('s')));
+      expect('☐'.allMatches(text), hasLength(1));
+    });
+
+    test('a narrow cell of a table isn’t one to tick', () {
+      final page = PageMarks(595, 842);
+      box(page, 72, 90, 88, 104);
+      box(page, 88, 90, 300, 104);
+      write(page, '1', 78, 100);
+      write(page, 'Devon', 100, 100);
+      final table = PageLayout(page).blocks().whereType<TableBlock>().single;
+      expect(table.columns, 2);
+      expect(textOf([table]), isNot(contains('☐')));
+    });
+
+    test('a date at the right edge ends there', () {
+      final page = PageMarks(595, 842);
+      write(page, 'Engineer', 72, 100);
+      write(page, '2024 to now', 445, 100);
+      write(page, 'x' * 85, 75, 130);
+      expect(paragraphs(page).first.tabEnd, closeTo(500, 1));
+    });
+
+    test('lines beside something aren’t against the right', () {
+      final page = PageMarks(595, 842);
+      write(page, 'a' * 80, 72, 60);
+      for (final (i, n) in [36, 35, 36, 30].indexed) {
+        write(page, 'b' * n, 292, 100 + i * 14);
+      }
+      final beside = paragraphs(page).where((p) => p.text.contains('b'));
+      expect(beside.map((p) => p.align), isNot(contains(Aligned.right)));
+      // On its own it is.
+      final alone = PageMarks(595, 842);
+      write(alone, 'a' * 80, 72, 60);
+      write(alone, 'b' * 20, 372, 100);
+      expect(paragraphs(alone).last.align, Aligned.right);
+    });
+
+    test('a marker pen and a line through stay', () {
+      final page = PageMarks(595, 842);
+      write(page, 'plain marked struck', 72, 100);
+      page.fills.add(const Rule(101, 90, 133, 103, 0xffff00));
+      page.rules.add(const Rule(137, 97, 167, 97, 0));
+      final spans = paragraphs(page).single.spans;
+      expect(
+        spans.where((s) => s.mark == 0xffff00).map((s) => s.text).join(),
+        contains('m'),
+      );
+      expect(spans.where((s) => s.struck), isNotEmpty);
+      expect(spans.first.struck, isFalse);
+      expect(spans.first.mark, isNull);
+    });
   });
 
   group('forms', () {

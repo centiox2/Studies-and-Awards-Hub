@@ -52,6 +52,26 @@ class _Docx {
   /// Points as twentieths.
   static int _t(double pt) => (pt * 20).round();
 
+  /// How tall a line in this font is, for its size.
+  static double _tall(String font) => switch (font) {
+    'Calibri' => 1.22,
+    'Cambria' => 1.17,
+    'Verdana' => 1.215,
+    'Georgia' => 1.136,
+    'Courier New' => 1.133,
+    'Segoe UI' => 1.33,
+    _ => 1.15,
+  };
+
+  /// How far down the page [p] goes, written out.
+  static double _height(Paragraph p) {
+    var one = 0.0;
+    for (final s in p.spans) {
+      one = math.max(one, s.size * _tall(s.font));
+    }
+    return p.lines * math.max(one, p.step ?? 0);
+  }
+
   static String _hex(int c) => c.toRadixString(16).padLeft(6, '0');
 
   Uint8List write() {
@@ -176,7 +196,7 @@ class _Docx {
 
   void _section(List<DocxPage> some, {required bool last}) {
     final width = some.first.width, height = some.first.height;
-    var left = width, top = height, right = 0.0;
+    var left = width, top = height, right = 0.0, low = 0.0;
     for (final p in some) {
       for (final b in p.blocks) {
         if (b is Paragraph && b.ruled) continue;
@@ -184,6 +204,7 @@ class _Docx {
         left = math.min(left, l);
         right = math.max(right, r);
         top = math.min(top, b.top);
+        low = math.max(low, b.bottom);
       }
     }
     left = left.clamp(18, width * .3);
@@ -198,7 +219,7 @@ class _Docx {
         '${wide ? ' w:orient="landscape"' : ''}/><w:pgMar '
         'w:top="${_t(top)}" w:right="${_t(width - right)}" '
         // Room to spare: letters here aren't all exactly as tall.
-        'w:bottom="${_t(20)}" w:left="${_t(left)}" w:header="284" '
+        'w:bottom="${_t((height - low - 24).clamp(6, 20))}" w:left="${_t(left)}" w:header="284" '
         'w:footer="284" w:gutter="0"/></w:sectPr>';
     _body.write(last ? section : '<w:p><w:pPr>$section</w:pPr></w:p>');
   }
@@ -212,6 +233,28 @@ class _Docx {
   }) {
     var foot = top;
     var first = breaks;
+    // Tables with writing beside them stay where they are too.
+    final apart = <TableBlock>[
+      for (final t in page.blocks.whereType<TableBlock>())
+        if (page.blocks.any(
+          (o) =>
+              o is Paragraph &&
+              !o.ruled &&
+              o.top < t.bottom - 3 &&
+              o.bottom > t.top + 3 &&
+              (o.left > t.xs.last - 3 || o.right < t.xs.first + 3),
+        ))
+          t,
+    ];
+    if (apart.isNotEmpty) {
+      for (final t in apart) {
+        // Something between two of them, or they'd be one.
+        _body.write(_sliver(20, first ? '<w:pageBreakBefore/>' : ''));
+        first = false;
+        _table(t, page, left, stays: true);
+      }
+      foot += apart.length;
+    }
     // Pictures beside writing stay where they are on the page.
     final beside = <PictureBlock>[];
     final flow = <Block>[];
@@ -226,7 +269,7 @@ class _Docx {
               o.bottom > b.top + 3,
         );
         (near ? beside : flow).add(b);
-      } else {
+      } else if (!apart.contains(b)) {
         flow.add(b);
       }
     }
@@ -238,12 +281,18 @@ class _Docx {
       return s;
     }
 
+    if (flow.isEmpty && apart.isNotEmpty) {
+      _body.write(_sliver(20, '', held));
+      return;
+    }
     if (flow.isEmpty && (held.isNotEmpty || breaks)) {
       _body.write('<w:p><w:pPr>${start()}</w:pPr>$held</w:p>');
       return;
     }
     Block? before;
     for (final b in flow) {
+      // The next column: from its own top.
+      if (b.top < foot - 40) foot = b.top;
       final gap = math.max(0.0, b.top - foot);
       switch (b) {
         case Paragraph():
@@ -260,25 +309,27 @@ class _Docx {
           // Two tables after each other would become one, and a page or a
           // gap can't start with a table.
           if (first || held.isNotEmpty || gap > 1 || before is TableBlock) {
-            _body.write(
-              '<w:p><w:pPr>${start()}<w:spacing w:line="'
-              '${math.max(20, _t(gap))}" w:lineRule="exact"/><w:rPr>'
-              '<w:sz w:val="2"/></w:rPr></w:pPr>$held</w:p>',
-            );
+            _body.write(_sliver(math.max(20, _t(gap)), start(), held));
             held = '';
           }
           _table(b, page, left);
       }
       before = b;
-      foot = math.max(foot, b.bottom);
+      // Where this ends in Word, not where it did: what it's off by comes
+      // out of the next gap, or a full page would run over.
+      foot += gap;
+      foot += switch (b) {
+        Paragraph() => b.ruled ? 0 : _height(b),
+        _ => b.bottom - b.top,
+      };
     }
-    if (before is TableBlock) {
-      _body.write(
-        '<w:p><w:pPr><w:spacing w:line="20" w:lineRule="exact"/><w:rPr>'
-        '<w:sz w:val="2"/></w:rPr></w:pPr></w:p>',
-      );
-    }
+    if (before is TableBlock) _body.write(_sliver(20, ''));
   }
+
+  /// A paragraph with nothing in it, [line] twentieths of a point tall.
+  static String _sliver(int line, String start, [String held = '']) =>
+      '<w:p><w:pPr>$start<w:spacing w:line="$line" w:lineRule="exact"/>'
+      '<w:rPr><w:sz w:val="2"/></w:rPr></w:pPr>$held</w:p>';
 
   /// [left] and [right]: where writing in it can go, on the page.
   void _paragraph(
@@ -303,10 +354,8 @@ class _Docx {
     }
     if (p.tabs.isNotEmpty) {
       out.write(
-        '<w:tabs>${[
-          for (final t in p.tabs)
-            if (t - left > 1) '<w:tab w:val="left" w:pos="${_t(t - left)}"/>', //
-        ].join()}</w:tabs>',
+        '<w:tabs>${[for (final (i, t) in p.tabs.indexed)
+          if (i == p.tabs.length - 1 && p.tabEnd != null) '<w:tab w:val="right" w:pos="${_t(math.min(p.tabEnd!, right) - left)}"/>' else if (t - left > 1) '<w:tab w:val="left" w:pos="${_t(t - left)}"/>'].join()}</w:tabs>',
       );
     }
     final step = p.step;
@@ -348,10 +397,13 @@ class _Docx {
         '<w:r><w:rPr><w:rFonts w:ascii="${_x(s.font)}" '
         'w:hAnsi="${_x(s.font)}" w:cs="${_x(s.font)}"/>'
         '${s.bold ? '<w:b/>' : ''}${s.italic ? '<w:i/>' : ''}'
+        '${s.struck ? '<w:strike/>' : ''}'
         '${s.color == 0 ? '' : '<w:color w:val="${_hex(s.color)}"/>'}'
         '<w:sz w:val="${(s.size * 2).round()}"/>'
         '<w:szCs w:val="${(s.size * 2).round()}"/>'
         '${s.underline ? '<w:u w:val="single"/>' : ''}'
+        '${s.mark == null ? '' : '<w:shd w:val="clear" w:color="auto" '
+                  'w:fill="${_hex(s.mark!)}"/>'}'
         '${s.raised == 0 ? '' : '<w:vertAlign w:val="'
                   '${s.raised > 0 ? 'superscript' : 'subscript'}"/>'}'
         '</w:rPr>',
@@ -380,12 +432,15 @@ class _Docx {
     out.write('</w:p>');
   }
 
-  void _table(TableBlock t, DocxPage page, double left) {
+  void _table(TableBlock t, DocxPage page, double left, {bool stays = false}) {
     String side(String name) =>
         '<w:$name w:val="single" w:sz="4" w:space="0" '
         'w:color="${_hex(t.color)}"/>';
     _body.write(
-      '<w:tbl><w:tblPr><w:tblW w:w="${_t(t.xs.last - t.xs.first)}" '
+      '<w:tbl><w:tblPr>${stays ? '<w:tblpPr w:leftFromText="100" '
+                'w:rightFromText="100" w:vertAnchor="page" '
+                'w:horzAnchor="page" w:tblpX="${_t(t.xs.first)}" '
+                'w:tblpY="${_t(t.ys.first)}"/>' : ''}<w:tblW w:w="${_t(t.xs.last - t.xs.first)}" '
       'w:type="dxa"/><w:tblInd w:w="${_t(t.xs.first - left)}" '
       'w:type="dxa"/><w:tblBorders>${[
         'top', 'left', 'bottom', 'right', 'insideH', 'insideV', //

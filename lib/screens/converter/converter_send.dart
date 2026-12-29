@@ -31,13 +31,17 @@ Future<void> showConverterSend(
   required bool toTask,
 }) => showAppDialog<void>(
   context: context,
-  builder: (_) => _Send(files: files, toTask: toTask),
+  builder: (_) =>
+      _Send(files: files, toTask: toTask, page: ScaffoldMessenger.of(context)),
 );
 
 class _Send extends ConsumerStatefulWidget {
-  const _Send({required this.files, required this.toTask});
+  const _Send({required this.files, required this.toTask, required this.page});
   final List<ConvertedFile> files;
   final bool toTask;
+
+  /// Where the converter page says things.
+  final ScaffoldMessengerState page;
 
   @override
   ConsumerState<_Send> createState() => _SendState();
@@ -148,7 +152,13 @@ class _SendState extends ConsumerState<_Send> {
     if (_doneFor != to.id) _done.clear();
     _doneFor = to.id;
     final navigator = Navigator.of(context);
-    final messenger = ScaffoldMessenger.of(context);
+    final app = ScaffoldMessenger.of(context), page = widget.page;
+    void say(String text) {
+      // The page may be closed by now: then wherever the app is.
+      final to = page.mounted ? page : app;
+      if (to.mounted) to.showSnackBar(SnackBar(content: Text(text)));
+    }
+
     final drive = ref.read(driveProvider);
     final reports = ref.read(dailyReportsProvider);
     setState(() {
@@ -197,16 +207,10 @@ class _SendState extends ConsumerState<_Send> {
         if (mounted) setState(() => _sent = _done.length);
       }
       final n = widget.files.length;
-      if (messenger.mounted) {
-        messenger.showSnackBar(
-          SnackBar(
-            content: Text(
-              '${n == 1 ? widget.files.single.name : '$n files'} added to '
-              '${to.title}.',
-            ),
-          ),
-        );
-      }
+      say(
+        '${n == 1 ? widget.files.single.name : '$n files'} added to '
+        '${to.title}.',
+      );
       if (mounted) navigator.pop();
     } catch (e) {
       final why = e is _Said
@@ -222,9 +226,9 @@ class _SendState extends ConsumerState<_Send> {
           _error = text;
           _sent = null;
         });
-      } else if (messenger.mounted) {
+      } else {
         // Closed meanwhile: still said.
-        messenger.showSnackBar(SnackBar(content: Text(text)));
+        say(text);
       }
     }
   }

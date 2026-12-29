@@ -54,13 +54,13 @@ class SheetJob extends ConvertJob {
       tables = read.tables;
       skipped = read.skipped;
     }
-    if (tables.every((t) => t.rows.isEmpty)) {
+    if (tables.every((t) => t.blank)) {
       throw const ConverterProblem('There’s nothing in this table to print.');
     }
     final ink = Ink(host);
     final pages = <WordPage>[];
     for (final (i, t) in tables.indexed) {
-      if (t.rows.isEmpty) continue;
+      if (t.blank) continue;
       host.progress(.15 + .55 * i / tables.length, t.name);
       pages.addAll(
         await ink.ready(

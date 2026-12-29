@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -81,22 +82,29 @@ class _CoverEditorState extends ConsumerState<_CoverEditor> {
             !_covers.any((x) => x.page == p && x.x == c.x && x.y == c.y))
           Cover(id++, p, c.x, c.y, c.width, c.height),
     ]);
-    ScaffoldMessenger.maybeOf(
-      context,
-    )?.showSnackBar(const SnackBar(content: Text('It’s on every page now.')));
+    setState(() => _spread = c.id);
   }
+
+  /// Just put on every page: said instead of the hint.
+  int? _spread;
 
   @override
   Widget build(BuildContext context) {
     final covers =
         ref.watch(converterProvider.select((s) => s.covers[_id])) ?? const [];
     final chosen = covers.where((c) => c.id == _chosen).firstOrNull;
-    final touch = !AppLayout.sidebar(context);
+    // A finger both draws and scrolls; a mouse has its wheel.
+    final touch =
+        !AppLayout.sidebar(context) ||
+        defaultTargetPlatform == TargetPlatform.android ||
+        defaultTargetPlatform == TargetPlatform.iOS;
     return PageEditor(
       key: const ValueKey('cover-editor'),
       item: widget.item,
       title: 'Black out details',
-      hint: _draw
+      hint: chosen != null && chosen.id == _spread
+          ? 'It’s on every page now.'
+          : _draw
           ? 'Drag over what has to go. What’s under a box can’t be brought '
                 'back in the copy; your original stays as it is.'
           : 'Scroll to the place, then choose Draw boxes again.',

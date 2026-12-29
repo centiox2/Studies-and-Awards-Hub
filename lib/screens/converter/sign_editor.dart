@@ -211,10 +211,11 @@ class _SignEditorState extends ConsumerState<_SignEditor> {
             color: m.color,
           ),
     ]);
-    ScaffoldMessenger.maybeOf(
-      context,
-    )?.showSnackBar(const SnackBar(content: Text('It’s on every page now.')));
+    setState(() => _spread = m.id);
   }
+
+  /// Just put on every page: said instead of the hint.
+  int? _spread;
 
   @override
   Widget build(BuildContext context) {
@@ -227,6 +228,8 @@ class _SignEditorState extends ConsumerState<_SignEditor> {
       title: 'Sign or write on it',
       hint: _next != null
           ? 'Tap the page where it goes.'
+          : chosen != null && chosen.id == _spread
+          ? 'It’s on every page now.'
           : chosen != null
           ? 'Drag it into place. The corner makes it larger or smaller.'
           : marks.isEmpty

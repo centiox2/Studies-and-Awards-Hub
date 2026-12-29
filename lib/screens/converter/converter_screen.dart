@@ -182,7 +182,7 @@ class _ConverterScreenState extends ConsumerState<ConverterScreen> {
 
   void _say(String text) {
     if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+      _messages.currentState?.showSnackBar(SnackBar(content: Text(text)));
     }
   }
 
@@ -213,6 +213,9 @@ class _ConverterScreenState extends ConsumerState<ConverterScreen> {
 
   bool _wide = false;
 
+  /// Messages of this page, over the main button and not on it.
+  final _messages = GlobalKey<ScaffoldMessengerState>();
+
   @override
   Widget build(BuildContext context) {
     final s = ref.watch(converterProvider);
@@ -223,38 +226,37 @@ class _ConverterScreenState extends ConsumerState<ConverterScreen> {
         final wide = _wide = box.maxWidth >= 1000;
         final body = Form(
           key: _form,
-          child: Column(
-            children: [
-              Expanded(
-                child: Scrollbar(
-                  controller: _scroll,
-                  child: CustomScrollView(
-                    key: const ValueKey('converter-scroll'),
-                    controller: _scroll,
-                    slivers: [
-                      SliverPadding(
-                        padding: EdgeInsets.fromLTRB(
-                          pad.left,
-                          AppLayout.sidebar(context) ? 4 : pad.top,
-                          wide ? Dt.gap : pad.right,
-                          pad.bottom,
-                        ),
-                        sliver: SliverMainAxisGroup(
-                          slivers: _sections(s, wide: wide),
-                        ),
-                      ),
-                    ],
+          child: Scaffold(
+            backgroundColor: Colors.transparent,
+            resizeToAvoidBottomInset: false,
+            body: Scrollbar(
+              controller: _scroll,
+              child: CustomScrollView(
+                key: const ValueKey('converter-scroll'),
+                controller: _scroll,
+                slivers: [
+                  SliverPadding(
+                    padding: EdgeInsets.fromLTRB(
+                      pad.left,
+                      AppLayout.sidebar(context) ? 4 : pad.top,
+                      wide ? Dt.gap : pad.right,
+                      pad.bottom,
+                    ),
+                    sliver: SliverMainAxisGroup(
+                      slivers: _sections(s, wide: wide),
+                    ),
                   ),
-                ),
+                ],
               ),
-              if (s.tool != null && s.items.isNotEmpty)
-                _RunBar(
-                  state: s,
-                  left: pad.left,
-                  right: wide ? Dt.gap : pad.right,
-                  onRun: _run,
-                ),
-            ],
+            ),
+            bottomNavigationBar: s.tool != null && s.items.isNotEmpty
+                ? _RunBar(
+                    state: s,
+                    left: pad.left,
+                    right: wide ? Dt.gap : pad.right,
+                    onRun: _run,
+                  )
+                : null,
           ),
         );
         if (!wide) return body;
@@ -283,7 +285,7 @@ class _ConverterScreenState extends ConsumerState<ConverterScreen> {
     final centred = Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: Dt.contentMaxWidth),
-        child: page,
+        child: ScaffoldMessenger(key: _messages, child: page),
       ),
     );
     if (!photoDropSupported) return centred;
@@ -1178,23 +1180,30 @@ class _RunBar extends ConsumerWidget {
                 ),
               ],
             )
-          : Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    sub,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: Dt.tab(theme.textTheme.bodySmall!),
+          : LayoutBuilder(
+              builder: (context, box) => Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      sub,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: Dt.tab(theme.textTheme.bodySmall!),
+                    ),
                   ),
-                ),
-                const SizedBox(width: 12),
-                FilledButton(
-                  key: const ValueKey('converter-run'),
-                  onPressed: ok && s.reading == 0 ? onRun : null,
-                  child: Text(label),
-                ),
-              ],
+                  const SizedBox(width: 12),
+                  // Large letters on a small phone: two lines rather than
+                  // off the side.
+                  ConstrainedBox(
+                    constraints: BoxConstraints(maxWidth: box.maxWidth * .72),
+                    child: FilledButton(
+                      key: const ValueKey('converter-run'),
+                      onPressed: ok && s.reading == 0 ? onRun : null,
+                      child: Text(label, textAlign: TextAlign.center),
+                    ),
+                  ),
+                ],
+              ),
             ),
     );
   }

@@ -47,6 +47,10 @@ class SheetTable {
   /// Row, then column (from 0). Hidden ones are left out already.
   final rows = <int, Map<int, SheetCell>>{};
 
+  /// Nothing written in it, colours at most.
+  bool get blank =>
+      rows.values.every((r) => r.values.every((c) => c.text.trim().isEmpty));
+
   /// Widths the file gives, in letters.
   final widths = <int, double>{};
   double usualWidth = 8.43;
@@ -361,7 +365,7 @@ class _Reader {
 
 /// A .csv or .tsv as a table.
 SheetTable readCsv(Uint8List bytes, String name) {
-  var text = _decode(bytes);
+  var text = _decode(bytes).replaceAll('\x00', '');
   // Excel's own way of saying what's between the columns.
   final said = RegExp(r'^sep=(.)\r?\n').firstMatch(text);
   if (said != null) text = text.substring(said.end);

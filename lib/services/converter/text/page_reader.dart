@@ -71,6 +71,9 @@ class PageMarks {
   final letters = <Letter>[];
   final rules = <Rule>[];
 
+  /// The space that small slanted lines take, as of a tick or a cross.
+  final slants = <Rule>[];
+
   /// Coloured boxes behind things.
   final fills = <Rule>[];
   final pictures = <Placed>[];
@@ -303,6 +306,17 @@ class PageReader {
         ]) {
           if ((l - r).abs() > .8 && (t - b).abs() > .8) {
             curved = true; // Slanted.
+            if ((l - r).abs() < 20 && (t - b).abs() < 20) {
+              out.slants.add(
+                Rule(
+                  math.min(l, r),
+                  math.min(t, b),
+                  math.max(l, r),
+                  math.max(t, b),
+                  s.stroke,
+                ),
+              );
+            }
             continue;
           }
           out.rules.add(

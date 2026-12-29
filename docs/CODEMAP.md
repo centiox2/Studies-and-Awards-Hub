@@ -199,10 +199,18 @@ Reading and writing the device database.
 | [converter_options.dart](../lib/screens/converter/converter_options.dart) | The chosen tool's choices, with good ones made already. | ConverterOptionsCard |
 | [converter_preview.dart](../lib/screens/converter/converter_preview.dart) | A look at what was made, before it's saved or sent. Pages are drawn as they're scrolled to, so a long PDF is fine on a phone. | showConverterPreview(), convertedFacts() |
 | [converter_results.dart](../lib/screens/converter/converter_results.dart) | What was made this session, newest first. It's only kept here: nothing is on the device until it's saved. | ConverterResults |
-| [converter_screen.dart](../lib/screens/converter/converter_screen.dart) | File converter: PDFs and pictures changed on the device itself, so nobody takes a client's passport to a converter site. | ConverterScreen, converterToolIcon() |
+| [converter_screen.dart](../lib/screens/converter/converter_screen.dart) | File converter: PDFs and pictures changed on the device itself, so nobody takes a client's passport to a converter site. | endingsFor(), ConverterScreen, converterToolIcon() |
 | [converter_send.dart](../lib/screens/converter/converter_send.dart) | Where this person may put what was made: only what works for them is offered (the online database checks again). | converterTargetsProvider, showConverterSend() |
+| [corner_editor.dart](../lib/screens/converter/corner_editor.dart) | The page's outline over its photo, with the rest darker. | showCornerEditor(), CornersPainter |
+| [cover_editor.dart](../lib/screens/converter/cover_editor.dart) | Draws black boxes over details on the pages of [item]. | showCoverEditor() |
+| [fill_editor.dart](../lib/screens/converter/fill_editor.dart) | Answers the fields of the form [item]. | showFillEditor() |
+| [more_options.dart](../lib/screens/converter/more_options.dart) | Papers photographed or scanned: how they should come out. | openPagesFor(), ScanOptions, SheetOptions, StampOptions, PasswordOptions, PagesToDo, editorVerb() |
+| [option_fields.dart](../lib/screens/converter/option_fields.dart) | Fields beside each other where there's room. | OptionFields, OptionField, OptionTick, NumberField, CheckedField, OptionText, OptionSelect, OptionNote |
+| [page_editor.dart](../lib/screens/converter/page_editor.dart) | The pages of a file, large, with something to do on each: signing, filling in, blacking out. What's done is kept as it's done, so closing it loses nothing. | PageEditor, PageEditorScroll, EditorTool |
 | [page_grid.dart](../lib/screens/converter/page_grid.dart) | Every page of the new PDF, in order: drag to move (hold first on a phone), tap to select, turn or take out. A sliver, so long files only draw what's in view. | PageGrid |
 | [page_thumbs.dart](../lib/screens/converter/page_thumbs.dart) | Small pictures of PDF pages, drawn one at a time as they come into view and kept while their file is on the page. | PageThumbs, ThumbView, ItemPicture |
+| [sign_editor.dart](../lib/screens/converter/sign_editor.dart) | Draws a signature, or takes it from a photo. It's kept until the app is closed, and nowhere else. | showSignEditor(), SignatureDialog |
+| [take_drag.dart](../lib/screens/converter/take_drag.dart) | A drag that wins at once, over any scrolling around it. | TakeDrag, DragBox |
 
 ### `lib/screens/daily_reports/`
 
@@ -615,22 +623,61 @@ The connection to Supabase and the sync engine.
 | [converter_files_web.dart](../lib/services/converter/converter_files_web.dart) | Saves [file] where the person says; where, or null when they changed their mind. (A browser puts it with its downloads.) | readFileAt(), saveConverted(), saveAllToFolder(), openConverted(), shareConverted(), forgetPicked() |
 | [converter_jobs.dart](../lib/services/converter/converter_jobs.dart) | A file to convert. | SourceFile, baseNameOf(), ConvertedFile, ConvertJob, PartHost, PagePaper, PageChoice, BuildPdfJob, ShrinkJob, PdfToPicturesJob, PictureCrop, PictureJob |
 | [converter_problem.dart](../lib/services/converter/converter_problem.dart) | Why a file couldn't be converted, in words for the person. | ConverterProblem, ConverterLimits, sizeInWords() |
-| [converter_state.dart](../lib/services/converter/converter_state.dart) | What the page shows. | ConverterTool, ConverterItem, PageSlot, SplitWay, SizeWay, ConverterOptions, ConverterPreset, ConverterResult, ConverterState, ConverterTools, converterToolsProvider, lookInside(), converterProvider, ConverterNotifier |
+| [converter_state.dart](../lib/services/converter/converter_state.dart) | What the page shows. | ToolGroup, ConverterTool, ConverterItem, PageSlot, SplitWay, SizeWay, ConverterOptions, ConverterPreset, ConverterResult, ConverterState, Signature, ConverterTools, signatureOf(), converterToolsProvider +3 more |
 | [deflate.dart](../lib/services/converter/deflate.dart) | Unpacking and packing zlib data with a ceiling on what comes out, so a small file that unpacks to gigabytes is stopped early. |  |
 | [deflate_io.dart](../lib/services/converter/deflate_io.dart) | Unpacks [data] (with [raw], deflate without the zlib header, as in zip files). Damaged data gives what could be read; more than [max] bytes is refused. | inflate(), deflate() |
 | [deflate_web.dart](../lib/services/converter/deflate_web.dart) | Unpacks [data] (with [raw], deflate without the zlib header, as in zip files). Damaged data gives what could be read; more than [max] bytes is refused. | inflate(), deflate() |
+| [ink.dart](../lib/services/converter/ink.dart) | A line of writing: how it looks, and how wide it came out. | InkLine, Ink |
 | [iphone_photo.dart](../lib/services/converter/iphone_photo.dart) | iPhone photos (HEIC) on a system whose pictures reader doesn't know them. |  |
 | [iphone_photo_io.dart](../lib/services/converter/iphone_photo_io.dart) | [heic] as a JPEG, read by Windows itself (when it has the free HEIF extension); null when it can't. The two temporary files are deleted. | iphonePhotoAsJpeg() |
 | [iphone_photo_stub.dart](../lib/services/converter/iphone_photo_stub.dart) | Not in a browser. | iphonePhotoAsJpeg() |
 | [jpeg.dart](../lib/services/converter/jpeg.dart) | What a JPEG file says about itself. | Pixels, JpegFacts, encodeJpeg() |
+| [marks.dart](../lib/services/converter/marks.dart) | Something put on a page by hand. Places are parts of the page's width and height (0 to 1), from the top left as it's looked at. | MarkKind, Mark, Cover, inkOnly(), MarkJob, markSize(), CoverJob, usedOnly() |
+| [page_scanner.dart](../lib/services/converter/page_scanner.dart) | The phone's own document scanner, where there is one. |  |
+| [page_scanner_io.dart](../lib/services/converter/page_scanner_io.dart) | Opens the scanner; the pages (JPEG), or none when it was closed. | scanPages() |
+| [page_scanner_none.dart](../lib/services/converter/page_scanner_none.dart) | Opens the scanner; the pages (JPEG), or none when it was closed. | scanPages() |
+| [pdf_crypt.dart](../lib/services/converter/pdf_crypt.dart) | The password typed isn't the file's. | WrongPassword, Aes, rc4(), PdfKey, PdfLock |
+| [pdf_form.dart](../lib/services/converter/pdf_form.dart) | Where a field is on a page: parts of its width and height (0 to 1), from the top left of the page as it's looked at. | FieldKind, FieldBox, FormField, readForm(), FillJob |
 | [pdf_objects.dart](../lib/services/converter/pdf_objects.dart) | The pieces a PDF is made of, as plain Dart values: null, bool, num, [PdfName], [PdfText], lists, maps (dictionaries, keys without the slash), [PdfRef] and [PdfStreamObject]. | PdfName, PdfText, PdfRef, PdfDictMap, PdfStreamObject, PdfLexer, PdfWord, PdfOut, PdfDocumentWriter |
-| [pdf_pages.dart](../lib/services/converter/pdf_pages.dart) | A page chosen for a new PDF: from a PDF, or a picture filling a page. | PageSource, PdfPageSource, JpegPageSource, buildPdf(), rewritePdf() |
-| [pdf_reader.dart](../lib/services/converter/pdf_reader.dart) | Reads a PDF: its objects, its pages, and unpacked data. A file whose table of contents is broken is read by looking through all of it. | PdfPageInfo, PdfReader, PdfNotes, PdfLockedProblem, pdfDebug() |
+| [pdf_pages.dart](../lib/services/converter/pdf_pages.dart) | A pointer to an object of the new file, among those still to be copied. | NewRef, PageSource, PdfPageSource, JpegPageSource, buildPdf(), rewritePdf() |
+| [pdf_reader.dart](../lib/services/converter/pdf_reader.dart) | Reads a PDF: its objects, its pages, and unpacked data. A file whose table of contents is broken is read by looking through all of it. | PdfPageInfo, PdfReader, PdfNotes, PdfLockedProblem, PdfPasswordProblem, pdfDebug() |
 | [pdf_shrink.dart](../lib/services/converter/pdf_shrink.dart) | How a file got under its limit. | ShrinkWay, ShrinkResult, shrinkPdf(), PageDrawer, shrinkPicture() |
+| [pdf_tools.dart](../lib/services/converter/pdf_tools.dart) | A password put on files, or taken off PDFs opened with theirs. | asPdf(), PasswordJob, InkPlace, NumberWay, StampJob, stampOps(), unlockPdf() |
 | [pictures.dart](../lib/services/converter/pictures.dart) | What a file is, by looking inside it (its name can be wrong). | FileKind, kindOfFile(), encodePng(), crc32(), zipOf(), PhotoSize |
 | [source_bytes.dart](../lib/services/converter/source_bytes.dart) | Reads a chosen file where the conversion runs, so it isn't kept in memory before or after. |  |
 | [source_bytes_io.dart](../lib/services/converter/source_bytes_io.dart) |  | readSource() |
 | [source_bytes_none.dart](../lib/services/converter/source_bytes_none.dart) | A browser gives a file's contents, never its place. | readSource() |
+| [text_line.dart](../lib/services/converter/text_line.dart) | A line of writing in a picture, and where it is: parts (0 to 1) of the picture's width and height. | ReadLine |
+| [text_reader.dart](../lib/services/converter/text_reader.dart) | Reads what's written in pictures, on the device itself: Google's reader on phones, Windows' own on computers. Nothing is uploaded. |  |
+| [text_reader_io.dart](../lib/services/converter/text_reader_io.dart) | What's written in each of [jpegs]. They're on the device's disk only while they're read. | readPictures(), placedLines() |
+| [text_reader_none.dart](../lib/services/converter/text_reader_none.dart) | Whether this device can read what's in a picture. | readPictures() |
+
+### `lib/services/converter/scan/`
+
+| File | What it is | Declares |
+| --- | --- | --- |
+| [clean_page.dart](../lib/services/converter/scan/clean_page.dart) | How a scanned page comes out. | PageLook, flatten(), cleaned() |
+| [page_finder.dart](../lib/services/converter/scan/page_finder.dart) | The four corners of a page in a photo, 0 to 1 across and down: top left, top right, bottom right, bottom left. | PageCorners, findPage() |
+| [scan_job.dart](../lib/services/converter/scan/scan_job.dart) | Photos of papers as a scanner would give them: cut to the page, straight, on white paper, and with words that can be searched. | ScanJob, unseen() |
+
+### `lib/services/converter/sheet/`
+
+| File | What it is | Declares |
+| --- | --- | --- |
+| [number_format.dart](../lib/services/converter/sheet/number_format.dart) | [value] written the way [format] says, near enough to Excel for print. | builtInFormat(), formatNumber(), general(), sheetDate() |
+| [sheet_job.dart](../lib/services/converter/sheet/sheet_job.dart) | Excel files and tables (.csv) as PDFs that print neatly: columns made to fit, headings on every page, page numbers. | SheetPaper, SheetJob |
+| [sheet_reader.dart](../lib/services/converter/sheet/sheet_reader.dart) | How a cell looks. | CellSide, CellLook, SheetCell, SheetTable, readCsv() |
+
+### `lib/services/converter/text/`
+
+| File | What it is | Declares |
+| --- | --- | --- |
+| [docx_writer.dart](../lib/services/converter/text/docx_writer.dart) | A page to write: how big it was, and what's on it. | DocxPage, writeDocx() |
+| [letters.dart](../lib/services/converter/text/letters.dart) | What [code] is in the encoding [name] (WinAnsiEncoding ...), or null. | letterOf(), letterNamed() |
+| [page_layout.dart](../lib/services/converter/text/page_layout.dart) | Puts a page's letters and lines together as paragraphs and tables, in the order they're read. | Span, Aligned, Block, Paragraph, PictureBlock, Cell, TableBlock, addRead(), PageLayout, textOf() |
+| [page_reader.dart](../lib/services/converter/text/page_reader.dart) | Reads the pages of a PDF: letters, lines and pictures, and where. | Letter, Rule, Placed, PageMarks, seenFrom(), PageReader |
+| [pdf_font.dart](../lib/services/converter/text/pdf_font.dart) | A font of a PDF, read for what its codes say. | Shown, PdfFont |
+| [text_job.dart](../lib/services/converter/text/text_job.dart) | The writing in files, to copy or as a Word document. What's only a picture of writing is read by the device. | TextJob |
 
 ### `lib/services/converter/word/`
 
@@ -644,13 +691,13 @@ The connection to Supabase and the sync engine.
 | [word_job.dart](../lib/services/converter/word/word_job.dart) | Word files (.docx) made into PDFs, each on its own. | WordJob, LaidWord, layWord() |
 | [word_layout.dart](../lib/services/converter/word/word_layout.dart) | Where text can't go: a picture it flows round. | WordLayout |
 | [word_model.dart](../lib/services/converter/word/word_model.dart) | How letters look, everything worked out. | RunStyle, Inline, TextInline, TabInline, PlaceTabInline, BreakKind, BreakInline, PageInline, NoteInline, MarkInline, DrawingInline, Anchor, Drawing, Block +7 more |
-| [word_ops.dart](../lib/services/converter/word/word_ops.dart) | Something drawn on a page; places are in points from its top left. | Op, TextOp, FillOp, LineOp, PictureOp, ShapeOp, SignOp, WordPicture, WordPictureOp, LinkOp, MarkOp, TurnOp, WordPage |
+| [word_ops.dart](../lib/services/converter/word/word_ops.dart) | Something drawn on a page; places are in points from its top left. | Op, TextOp, FillOp, LineOp, PictureOp, ShapeOp, SignOp, WordPicture, WordPictureOp, LinkOp, MarkOp, TurnOp, FadeOp, WordPage |
 | [word_pdf.dart](../lib/services/converter/word/word_pdf.dart) | Writes laid out pages as a PDF: real text in small copies of its fonts, pictures, links. | WordPdf |
 | [word_reader.dart](../lib/services/converter/word/word_reader.dart) | Reads a .docx into sections, paragraphs and tables. | WordWarning, WordReader, symbol(), mathText() |
 | [word_styles.dart](../lib/services/converter/word/word_styles.dart) | The document's styles, each with what it's based on worked in. | Props, isOn(), shading(), Edge, edges(), runProps(), TabStop, paragraphProps(), lay(), WordTheme, WordStyles, WordTableStyle, NumberLevel, WordNumbering +1 more |
 | [word_text.dart](../lib/services/converter/word/word_text.dart) | Letters in one font and style, side by side. | Chunk, TokKind, Tok, Rise, Shaper |
 | [xml.dart](../lib/services/converter/word/xml.dart) | An element of an Office file. Names have the usual prefix whatever the file calls it ("w:p"), so nothing else has to know about namespaces. | Xml, parseXml() |
-| [zip_parts.dart](../lib/services/converter/word/zip_parts.dart) | The parts of a Word file (a zip), each unpacked when it's asked for and never past what the converter takes on. | ZipParts |
+| [zip_parts.dart](../lib/services/converter/word/zip_parts.dart) | The parts of a Word or Excel file (a zip), each unpacked when it's asked for and never past what the converter takes on. | PartSource, HeldParts, ZipParts |
 
 ### `lib/services/receipts/`
 
@@ -1508,6 +1555,7 @@ suites: `test/cloud_sync_test.dart` (a fake online database in memory,
 | [cloud_sync_test.dart](../test/cloud_sync_test.dart) | An in-memory stand-in for the Supabase functions (same rules: anyone reads, a token is needed to write, the first password claims). |
 | [converter_engine_test.dart](../test/converter_engine_test.dart) | The file converter's engine: reading and writing PDFs, putting pages |
 | [converter_screen_test.dart](../test/converter_screen_test.dart) | The File converter page: adding files, choosing, converting, the results |
+| [converter_tools_test.dart](../test/converter_tools_test.dart) | The converter's newer tools: passwords, stamps, tables, scans, forms, |
 | [daily_fixes_test.dart](../test/daily_fixes_test.dart) | The Daily reports fixes (3.9.0): every task reviewed, Assign a task for everyone, helpers, several students, the task panel's header and fields, notes of date changes, mentions, cards and Insights. |
 | [daily_redesign_test.dart](../test/daily_redesign_test.dart) | The redesigned Daily reports: My week by day, New task's day tiles, Team › People and Insights. |
 | [daily_reports_review_fixes_test.dart](../test/daily_reports_review_fixes_test.dart) | Fixes from the daily reports code review. |

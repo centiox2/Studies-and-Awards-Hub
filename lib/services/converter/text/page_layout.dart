@@ -12,7 +12,9 @@ class Span {
     this.bold = false,
     this.italic = false,
     this.underline = false,
+    this.struck = false,
     this.color = 0,
+    this.mark,
     this.raised = 0,
   });
   String text;
@@ -21,7 +23,11 @@ class Span {
   final bool bold;
   final bool italic;
   final bool underline;
+  final bool struck;
   final int color;
+
+  /// The colour behind it, as from a marker pen.
+  final int? mark;
 
   /// 1 above the line, -1 under it.
   final int raised;
@@ -32,7 +38,9 @@ class Span {
       bold == o.bold &&
       italic == o.italic &&
       underline == o.underline &&
+      struck == o.struck &&
       color == o.color &&
+      mark == o.mark &&
       raised == o.raised;
 }
 
@@ -68,6 +76,12 @@ class Paragraph extends Block {
 
   /// Where writing after a tab starts, on the page.
   final tabs = <double>[];
+
+  /// The writing after the last tab ends at the right edge: where.
+  double? tabEnd;
+
+  /// How many lines it has on the page.
+  int lines = 1;
 
   /// A line across under it.
   bool ruled = false;
@@ -137,10 +151,11 @@ class PageLayout {
   final PageMarks page;
 
   List<Block> blocks() {
-    final letters = _once(page.letters);
     final tables = <TableBlock>[];
     final loose = <Rule>[];
-    _tables(tables, loose);
+    final ticks = <Rule>[];
+    _tables(tables, loose, ticks);
+    final letters = _boxed(_once(page.letters), ticks);
     final out = <Block>[...tables];
     var rest = letters;
     final pictures = <PictureBlock>[
@@ -275,11 +290,56 @@ class PageLayout {
     return out;
   }
 
+  /// [letters] with the small [boxes] drawn between them as letters too,
+  /// ticked or not.
+  List<Letter> _boxed(List<Letter> letters, List<Rule> boxes) {
+    if (boxes.isEmpty) return letters;
+    final out = [...letters];
+    for (final b in boxes) {
+      bool inside(Letter l) =>
+          _in(l, b.left - 1, b.top - 1, b.right + 1, b.bottom + 1);
+      final ticked =
+          out.any(inside) ||
+          // Slanted lines: a cross or a tick.
+          page.slants.any((s) {
+            final x = (s.left + s.right) / 2, y = (s.top + s.bottom) / 2;
+            return x > b.left && x < b.right && y > b.top && y < b.bottom;
+          });
+      out.removeWhere(inside);
+      // On the line of the writing nearest to it.
+      final my = (b.top + b.bottom) / 2;
+      Letter? near;
+      var best = 80.0;
+      for (final l in letters) {
+        if (inside(l) || my > l.y + l.size * .35 || my < l.y - l.size) continue;
+        final d = l.x >= b.right ? l.x - b.right : b.left - l.x - l.width;
+        if (d < best) {
+          best = d;
+          near = l;
+        }
+      }
+      final tall = b.bottom - b.top;
+      out.add(
+        Letter(
+          ticked ? '☒' : '☐',
+          b.left,
+          near?.y ?? b.bottom - tall * .1,
+          b.right - b.left,
+          near?.size ?? tall,
+          null,
+          near?.color ?? 0,
+        ),
+      );
+    }
+    return out;
+  }
+
   // ---- Tables ----
 
-  void _tables(List<TableBlock> out, List<Rule> loose) {
+  void _tables(List<TableBlock> out, List<Rule> loose, List<Rule> ticks) {
     final across = <Rule>[], down = <Rule>[];
-    for (final r in page.rules) {
+    final rules = _ticks(page.rules, ticks);
+    for (final r in rules) {
       final w = r.right - r.left, h = r.bottom - r.top;
       if (r.color == 0xffffff || across.length + down.length > 6000) continue;
       if (h <= 3.2 && w > 6 && w > h * 2) across.add(r);
@@ -356,6 +416,68 @@ class PageLayout {
         out.removeAt(i);
       }
     }
+  }
+
+  /// [rules] without the ones that draw small boxes to tick: those go in
+  /// [ticks]. They can stand right against the lines of a table.
+  static List<Rule> _ticks(List<Rule> rules, List<Rule> ticks) {
+    final short = <Rule>[], long = <Rule>[];
+    for (final r in rules) {
+      final w = r.right - r.left, h = r.bottom - r.top;
+      (w <= 20 && h <= 20 && r.color != 0xffffff ? short : long).add(r);
+    }
+    if (short.length < 4 || short.length > 4000) return rules;
+    bool touch(Rule a, Rule b) =>
+        a.left <= b.right + .6 &&
+        b.left <= a.right + .6 &&
+        a.top <= b.bottom + .6 &&
+        b.top <= a.bottom + .6;
+    short.sort((a, b) => a.top.compareTo(b.top));
+    final rest = {...short};
+    for (final s in short) {
+      if (!rest.remove(s)) continue;
+      final group = [s];
+      for (var i = 0; i < group.length; i++) {
+        final more = <Rule>[];
+        for (final o in rest) {
+          if (o.top > group[i].bottom + .6) break;
+          if (touch(group[i], o)) more.add(o);
+        }
+        rest.removeAll(more);
+        group.addAll(more);
+      }
+      final tick = _tick(group);
+      if (tick != null && !long.any((o) => touch(o, tick))) {
+        ticks.add(tick);
+      } else {
+        long.addAll(group);
+      }
+    }
+    return ticks.isEmpty ? rules : long;
+  }
+
+  /// The box that [g] draws, when it's one to tick.
+  static Rule? _tick(List<Rule> g) {
+    if (g.length < 4 || g.length > 12) return null;
+    final l = g.map((r) => r.left).reduce(math.min);
+    final t = g.map((r) => r.top).reduce(math.min);
+    final r = g.map((r) => r.right).reduce(math.max);
+    final b = g.map((r) => r.bottom).reduce(math.max);
+    final w = r - l, h = b - t;
+    if (w < 5 || h < 5 || w > 20 || h > 20 || w > h * 1.4 || h > w * 1.4) {
+      return null;
+    }
+    // All four sides, and nothing across the middle.
+    bool at(double x, double y) => g.any(
+      (o) =>
+          o.left <= x + 1.5 &&
+          o.right >= x - 1.5 &&
+          o.top <= y + 1.5 &&
+          o.bottom >= y - 1.5,
+    );
+    final mx = (l + r) / 2, my = (t + b) / 2;
+    if (!at(l, my) || !at(r, my) || !at(mx, t) || !at(mx, b)) return null;
+    return Rule(l, t, r, b, g.first.color);
   }
 
   static List<double> _places(Iterable<double> all) {
@@ -473,7 +595,7 @@ class PageLayout {
     }
     lines.sort((a, b) => a.y.compareTo(b.y));
     for (final n in lines) {
-      n.build(rules);
+      n.build(rules, page.fills);
     }
     return lines;
   }
@@ -564,7 +686,7 @@ class PageLayout {
   // ---- Paragraphs ----
 
   static final _mark = RegExp(
-    r'^(?:[•▪■●○◦‣➢✓✔❖◆–-]|\(?(?:\d{1,3}|[a-zA-Z]|[ivxIVX]{1,5})[.)])$',
+    r'^(?:[•▪■●○◦‣➢✓✔❖◆☐☒☑□–-]|\(?(?:\d{1,3}|[a-zA-Z]|[ivxIVX]{1,5})[.)])$',
   );
 
   List<Paragraph> _paragraphs(List<_Line> lines, double left, double right) {
@@ -607,9 +729,24 @@ class PageLayout {
       return Aligned.left;
     }
 
-    for (final l in lines) {
+    // Lines that start at one place and end at others: beside something, not
+    // against the right.
+    bool level(int i) {
+      final l = lines[i];
+      for (final k in [i - 1, i + 1]) {
+        if (k < 0 || k >= lines.length) continue;
+        final o = lines[k];
+        if ((o.y - l.y).abs() < l.size * 2.2 && (o.left - l.left).abs() < 1.5) {
+          return true;
+        }
+      }
+      return false;
+    }
+
+    for (final (i, l) in lines.indexed) {
       final p = now, before = last;
-      final how = aligned(l);
+      var how = aligned(l);
+      if (how == Aligned.right && level(i)) how = Aligned.left;
       final item = _mark.hasMatch(l.firstWord) && l.words > 1;
       var fresh = p == null || before == null;
       if (!fresh) {
@@ -647,6 +784,7 @@ class PageLayout {
           for (final x in l.parts.skip(1)) {
             start.tabs.add(x.left);
           }
+          if (right - l.right < 3) start.tabEnd = l.right;
         }
         _add(start, l, null);
         start.left = l.left;
@@ -662,7 +800,8 @@ class PageLayout {
         }
       } else {
         steps.add(l.y - before!.y);
-        _add(p!, l, how == Aligned.left ? ' ' : '\n');
+        p!.lines++;
+        _add(p, l, how == Aligned.left ? ' ' : '\n');
         p.bottom = l.y + l.size * .24;
         final at = l.left;
         if (ends.length == 1 && how == Aligned.left && p.first == 0) {
@@ -709,7 +848,9 @@ class PageLayout {
             bold: s.bold,
             italic: s.italic,
             underline: s.underline,
+            struck: s.struck,
             color: s.color,
+            mark: s.mark,
             raised: s.raised,
           ),
         );
@@ -741,6 +882,7 @@ class _Line {
   int words = 0;
   bool bold = false;
   List<Rule> _rules = const [];
+  List<Rule> _fills = const [];
 
   double get left => parts.first.left;
   double get right => parts.last.right;
@@ -756,14 +898,26 @@ class _Line {
       final big = some.fold(0.0, (a, l) => math.max(a, l.size));
       return _Line(some.firstWhere((l) => l.size == big).y, big)
         ..letters.addAll(some)
-        ..build(_rules);
+        ..build(_rules, _fills);
     }
 
     return (of((l) => l.x < x), of((l) => l.x >= x));
   }
 
-  void build(List<Rule> rules) {
+  void build(List<Rule> rules, List<Rule> fills) {
     _rules = rules;
+    // Behind this line only: not a box, a cell or the page.
+    _fills = fills;
+    final marks = [
+      for (final f in fills)
+        if (f.color != 0xffffff &&
+            f.color != 0 &&
+            f.bottom - f.top < size * 2.2 &&
+            f.top < y - size * .3 &&
+            f.bottom > y - size * .3 &&
+            f.top > y - size * 1.6)
+          f,
+    ];
     letters.sort((a, b) => a.x.compareTo(b.x));
     final gaps = <double>[
       for (var i = 1; i < letters.length; i++)
@@ -824,6 +978,22 @@ class _Line {
         bold: heavy,
         italic: f?.italic ?? false,
         color: l.hidden ? 0 : l.color,
+        mark: marks
+            .where(
+              (f) =>
+                  f.left <= l.x + l.width * .5 && f.right >= l.x + l.width * .5,
+            )
+            .lastOrNull
+            ?.color,
+        struck: rules.any(
+          (r) =>
+              r.top < l.y - l.size * .15 &&
+              r.top > l.y - l.size * .45 &&
+              r.left <= l.x + l.width * .5 &&
+              r.right >= l.x + l.width * .5 &&
+              r.right <= letters.last.x + letters.last.width + 4 &&
+              r.left >= letters.first.x - 4,
+        ),
         underline: rules.any(
           (r) =>
               r.top - l.y > -.5 &&

@@ -621,6 +621,11 @@ void main() {
       await tap(tester, 'converter-run');
       expect(tools.job, isNull);
       expect(find.text('At least 4 letters'), findsOneWidget);
+      // What's said is over the main button, not on it.
+      expect(
+        tester.getBottomLeft(find.byType(SnackBar)).dy,
+        lessThanOrEqualTo(tester.getTopLeft(key('converter-run')).dy),
+      );
       await tester.enterText(field, 'abcd');
       await tester.pump();
       await tap(tester, 'converter-run');
@@ -753,6 +758,7 @@ void main() {
       expect(mark().x, greaterThan(before));
       await tap(tester, 'sign-everywhere');
       expect(c.read(converterProvider).marks[id], hasLength(5));
+      expect(find.text('It’s on every page now.'), findsOneWidget);
       await tap(tester, 'editor-done');
       expect(find.text('5 things added'), findsOneWidget);
       await tap(tester, 'converter-run');
