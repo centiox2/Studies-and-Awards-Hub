@@ -1,7 +1,15 @@
+import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'pdf_crypt.dart';
 import 'pdf_objects.dart';
 import 'pdf_reader.dart';
+
+/// A pointer to an object of the new file, among those still to be copied.
+class NewRef {
+  const NewRef(this.ref);
+  final PdfRef ref;
+}
 
 /// Copies objects from one PDF into a new one, following pointers.
 class _Copier {
@@ -30,6 +38,7 @@ class _Copier {
     if (depth > 200) return null;
     return switch (o) {
       PdfRef() => _pointer(o),
+      NewRef() => o.ref,
       List() => [for (final x in o) value(x, depth: depth + 1)],
       Map() => <String, Object?>{
         for (final MapEntry(:key, value: v) in o.entries)
@@ -56,14 +65,18 @@ class _Copier {
 
 /// A page chosen for a new PDF: from a PDF, or a picture filling a page.
 sealed class PageSource {
-  const PageSource({this.turn = 0});
+  const PageSource({this.turn = 0, this.ink});
+
+  /// A drawing laid over it, as big as the page is looked at (see
+  /// WordPdf.drawing).
+  final PdfRef? ink;
 
   /// Degrees clockwise added to how it stands now.
   final int turn;
 }
 
 class PdfPageSource extends PageSource {
-  const PdfPageSource(this.pdf, this.page, {super.turn});
+  const PdfPageSource(this.pdf, this.page, {super.turn, super.ink});
   final PdfReader pdf;
   final int page;
 }
@@ -80,6 +93,7 @@ class JpegPageSource extends PageSource {
     this.margin = 0,
     this.cmyk = false,
     super.turn,
+    super.ink,
   });
 
   final Uint8List jpeg;
@@ -97,8 +111,20 @@ class JpegPageSource extends PageSource {
 
 /// Makes a PDF of [pages], in that order. Text stays text and pictures keep
 /// their quality; links between the pages and form fields come along.
-Uint8List buildPdf(List<PageSource> pages, {String? title}) {
-  final out = PdfDocumentWriter();
+///
+/// [into] already holds the drawings laid over the pages. [changes] are new
+/// entries for objects, by their number in the old file (a field's answer);
+/// [flat] makes what's in the fields part of the page. [lock] puts a
+/// password on it.
+Uint8List buildPdf(
+  List<PageSource> pages, {
+  String? title,
+  PdfDocumentWriter? into,
+  Map<int, PdfDictMap> changes = const {},
+  bool flat = false,
+  PdfLock? lock,
+}) {
+  final out = into ?? PdfDocumentWriter();
   final tree = out.reserve();
   final kids = <PdfRef>[];
   final copiers = <PdfReader, _Copier>{};
@@ -116,6 +142,14 @@ Uint8List buildPdf(List<PageSource> pages, {String? title}) {
       // Pages that aren't chosen are left out, whatever points at them.
       for (final page in p.pdf.pages) {
         if (page.ref != null) c.leaveOut(page.ref!.number);
+      }
+      if (changes.isNotEmpty) {
+        c.change = (number, object) {
+          final more = changes[number];
+          return more != null && object is Map
+              ? <String, Object?>{...object as PdfDictMap, ...more}
+              : null;
+        };
       }
       return c;
     });
@@ -142,7 +176,15 @@ Uint8List buildPdf(List<PageSource> pages, {String? title}) {
           ..remove('Metadata')
           ..remove('Rotate')
           ..remove('Annots');
-        final annots = _annots(p.pdf, page, copier);
+        final annots = _annots(p.pdf, page, copier, fields: !flat);
+        _drawOver(
+          p.pdf,
+          dict,
+          out,
+          matrix: _asSeen(page.box, (page.rotate + p.turn) % 360),
+          ink: p.ink,
+          boxes: flat ? _boxes(p.pdf, page, changes) : const [],
+        );
         out.set(refs[i], {
           ...copier.value(dict)! as PdfDictMap,
           'Type': const PdfName('Page'),
@@ -174,7 +216,9 @@ Uint8List buildPdf(List<PageSource> pages, {String? title}) {
       }
       if (off is List) layersOff.addAll(copier.value(off)! as List);
     }
-    _formFields(pdf, copier, pages, out, fields, fieldNames, formLooks);
+    if (!flat) {
+      _formFields(pdf, copier, pages, out, fields, fieldNames, formLooks);
+    }
     copier.finish();
   }
 
@@ -197,18 +241,137 @@ Uint8List buildPdf(List<PageSource> pages, {String? title}) {
     if (title != null) 'Title': PdfText.of(title),
     'Producer': PdfText.of('S&A Hub'),
   });
-  return out.save(catalog, info: info);
+  return out.save(catalog, info: info, lock: lock);
+}
+
+/// From a page as it's looked at to how it's kept: [box] turned by
+/// [rotate] degrees clockwise.
+List<double> _asSeen(List<double> box, int rotate) {
+  final [l, b, r, t] = box;
+  return switch (rotate) {
+    90 => [0, 1, -1, 0, r, b],
+    180 => [-1, 0, 0, -1, r, t],
+    270 => [0, -1, 1, 0, l, t],
+    _ => [1, 0, 0, 1, l, b],
+  };
+}
+
+/// Adds to a page's own drawing: what's in its [boxes] (fields), then [ink].
+void _drawOver(
+  PdfReader pdf,
+  PdfDictMap dict,
+  PdfDocumentWriter out, {
+  required List<double> matrix,
+  PdfRef? ink,
+  List<(List<double>, Object?)> boxes = const [],
+}) {
+  if (ink == null && boxes.isEmpty) return;
+  final own = pdf.dictOf(dict['Resources']) ?? const {};
+  final pictures = {...?pdf.dictOf(own['XObject'])};
+  final draw = StringBuffer('\nQ\n');
+  void add(List<double> m, Object? what) {
+    var name = 'SaHub${pictures.length}';
+    while (pictures.containsKey(name)) {
+      name = '${name}x';
+    }
+    pictures[name] = what;
+    draw.write('q ${m.map(PdfOut.number).join(' ')} cm /$name Do Q\n');
+  }
+
+  for (final (m, what) in boxes) {
+    add(m, what);
+  }
+  if (ink != null) add(matrix, NewRef(ink));
+  dict['Resources'] = <String, Object?>{...own, 'XObject': pictures};
+  final was = pdf.resolve(dict['Contents']);
+  NewRef part(String text) =>
+      NewRef(out.add(PdfStreamObject({}, Uint8List.fromList(text.codeUnits))));
+  dict['Contents'] = <Object?>[
+    // Whatever the page leaves set doesn't reach what's added.
+    part('q\n'),
+    if (was is List) ...was else if (was != null) dict['Contents'],
+    part('$draw'),
+  ];
+}
+
+/// How each field on [page] looks now, and where.
+List<(List<double>, Object?)> _boxes(
+  PdfReader pdf,
+  PdfPageInfo page,
+  Map<int, PdfDictMap> changes,
+) {
+  final all = pdf.resolve(page.dict['Annots']);
+  if (all is! List) return const [];
+  final out = <(List<double>, Object?)>[];
+  for (final a in all) {
+    final own = pdf.dictOf(a);
+    if (own == null || own['Subtype'] != const PdfName('Widget')) continue;
+    final d = {...own, ...?(a is PdfRef ? changes[a.number] : null)};
+    final flags = pdf.resolve(d['F']);
+    if (flags is int && flags & 0x22 != 0) continue; // Hidden.
+    Object? look = pdf.dictOf(d['AP'])?['N'];
+    PdfStreamObject? made(Object? o) {
+      final r = pdf.resolve(o);
+      return r is PdfStreamObject ? r : null;
+    }
+
+    if (look is! NewRef && made(look) == null) {
+      final state = pdf.resolve(d['AS']);
+      final states = pdf.dictOf(look);
+      look = state is PdfName && states != null ? states[state.value] : null;
+    }
+    final to = pdf.rectangle(d['Rect']);
+    if (to == null) continue;
+    if (look is NewRef) {
+      // Drawn here, from 0, 0 and as big as its box.
+      out.add(([1, 0, 0, 1, to[0], to[1]], look));
+      continue;
+    }
+    final form = made(look);
+    if (form == null) continue;
+    final from = pdf.rectangle(form.dict['BBox']);
+    if (from == null) continue;
+    final given = pdf.resolve(form.dict['Matrix']);
+    final m = [
+      if (given is List && given.length >= 6)
+        for (final n in given.take(6))
+          switch (pdf.resolve(n)) {
+            final num v => v.toDouble(),
+            _ => 0.0,
+          }
+      else ...const [1.0, 0.0, 0.0, 1.0, 0.0, 0.0],
+    ];
+    final xs = <double>[], ys = <double>[];
+    for (final x in [from[0], from[2]]) {
+      for (final y in [from[1], from[3]]) {
+        xs.add(m[0] * x + m[2] * y + m[4]);
+        ys.add(m[1] * x + m[3] * y + m[5]);
+      }
+    }
+    final l = xs.reduce(math.min), w = xs.reduce(math.max) - l;
+    final b = ys.reduce(math.min), h = ys.reduce(math.max) - b;
+    if (w <= 0 || h <= 0) continue;
+    final sx = (to[2] - to[0]) / w, sy = (to[3] - to[1]) / h;
+    out.add(([sx, 0, 0, sy, to[0] - l * sx, to[1] - b * sy], look));
+  }
+  return out;
 }
 
 /// The page's notes, links and fields. A link to a named place is pointed
 /// at the page itself, as names aren't copied.
-List<Object?> _annots(PdfReader pdf, PdfPageInfo page, _Copier copier) {
+List<Object?> _annots(
+  PdfReader pdf,
+  PdfPageInfo page,
+  _Copier copier, {
+  bool fields = true,
+}) {
   final all = pdf.resolve(page.dict['Annots']);
   if (all is! List) return const [];
   final out = <Object?>[];
   for (final a in all) {
     final d = pdf.dictOf(a);
     if (d == null) continue;
+    if (!fields && d['Subtype'] == const PdfName('Widget')) continue;
     if (d['Subtype'] != const PdfName('Link')) {
       out.add(copier.value(a));
       continue;
@@ -370,13 +533,15 @@ PdfDictMap _picturePage(PdfDocumentWriter out, PdfRef tree, JpegPageSource p) {
     270 => [0, h, -w, 0, x + w, y],
     _ => [w, 0, 0, h, x, y],
   };
-  final draw = 'q ${m.map(PdfOut.number).join(' ')} cm /P Do Q';
+  final draw =
+      'q ${m.map(PdfOut.number).join(' ')} cm /P Do Q'
+      '${p.ink == null ? '' : '\n/O Do'}';
   return {
     'Type': const PdfName('Page'),
     'Parent': tree,
     'MediaBox': [0, 0, p.width, p.height],
     'Resources': {
-      'XObject': {'P': image},
+      'XObject': {'P': image, 'O': ?p.ink},
     },
     'Contents': out.add(
       PdfStreamObject({}, Uint8List.fromList(draw.codeUnits)),
@@ -386,9 +551,11 @@ PdfDictMap _picturePage(PdfDocumentWriter out, PdfRef tree, JpegPageSource p) {
 
 /// The whole of [pdf] written again: unused parts dropped, everything packed.
 /// [change] may swap an object (a picture) for a smaller one.
+/// [lock] puts a password on it; without one, a password it had is gone.
 Uint8List rewritePdf(
   PdfReader pdf, {
   Object? Function(int number, Object? object)? change,
+  PdfLock? lock,
 }) {
   final out = PdfDocumentWriter();
   final copier = _Copier(pdf, out)
@@ -422,6 +589,7 @@ Uint8List rewritePdf(
       'Producer': PdfText.of('S&A Hub'),
     }),
     compact: true,
+    lock: lock,
   );
 }
 

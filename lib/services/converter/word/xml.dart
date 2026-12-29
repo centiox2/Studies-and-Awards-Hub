@@ -63,6 +63,8 @@ class Xml {
 const _known = {
   'http://schemas.openxmlformats.org/wordprocessingml/2006/main': 'w',
   'http://purl.oclc.org/ooxml/wordprocessingml/main': 'w',
+  'http://schemas.openxmlformats.org/spreadsheetml/2006/main': 'x',
+  'http://purl.oclc.org/ooxml/spreadsheetml/main': 'x',
   'http://schemas.openxmlformats.org/officeDocument/2006/relationships': 'r',
   'http://purl.oclc.org/ooxml/officeDocument/relationships': 'r',
   'http://schemas.openxmlformats.org/package/2006/relationships': 'rel',
@@ -124,9 +126,8 @@ class _Parser {
   static const _most = 3000000;
   static const _deep = 400;
 
-  Never _bad() => throw const ConverterProblem(
-    'This Word file is damaged and can’t be read.',
-  );
+  Never _bad() =>
+      throw const ConverterProblem('This file is damaged and can’t be read.');
 
   static bool _space(int c) => c == 32 || c == 10 || c == 13 || c == 9;
 
@@ -210,7 +211,7 @@ class _Parser {
         }
         if (++_count > _most) {
           throw const ConverterProblem(
-            'This Word file is too large to convert here.',
+            'This file is too large to convert here.',
           );
         }
         if (open.isEmpty) {

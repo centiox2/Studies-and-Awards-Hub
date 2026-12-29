@@ -22,6 +22,7 @@ class TextOp extends Op {
     this.text,
     this.color, {
     this.scale = 1,
+    this.hidden = false,
   });
 
   /// [y] is the line the letters stand on.
@@ -34,6 +35,9 @@ class TextOp extends Op {
   final String text;
   final int color;
   final double scale;
+
+  /// Not seen, only found and copied: over a scan's own letters.
+  final bool hidden;
 
   double get width => widths.fold(0, (a, b) => a + b);
 }
@@ -215,6 +219,15 @@ class MarkOp extends Op {
 class TurnOp extends Op {
   TurnOp(super.x, super.y, this.degrees, this.ops);
   final double degrees;
+  final List<Op> ops;
+}
+
+/// [ops] in the page's own places, partly see-through.
+class FadeOp extends Op {
+  FadeOp(this.solid, this.ops) : super(0, 0);
+
+  /// 0 (nothing to see) to 1.
+  final double solid;
   final List<Op> ops;
 }
 

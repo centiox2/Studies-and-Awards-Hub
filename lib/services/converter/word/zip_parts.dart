@@ -4,13 +4,30 @@ import 'dart:typed_data';
 import '../converter_problem.dart';
 import '../deflate.dart';
 
-const _damaged = ConverterProblem(
-  'This Word file is damaged and can’t be read.',
-);
+const _damaged = ConverterProblem('This file is damaged and can’t be read.');
 
-/// The parts of a Word file (a zip), each unpacked when it's asked for and
+/// Where pictures for a PDF come from, by name.
+abstract interface class PartSource {
+  Uint8List? operator [](String name);
+
+  /// It won't be asked for again.
+  void forget(String name);
+}
+
+/// Pictures held in memory.
+class HeldParts implements PartSource {
+  HeldParts([Map<String, Uint8List>? parts]) : parts = parts ?? {};
+  final Map<String, Uint8List> parts;
+
+  @override
+  Uint8List? operator [](String name) => parts[name];
+  @override
+  void forget(String name) {}
+}
+
+/// The parts of a Word or Excel file (a zip), each unpacked when it's asked for and
 /// never past what the converter takes on.
-class ZipParts {
+class ZipParts implements PartSource {
   ZipParts(this._data) {
     _read();
   }
@@ -62,8 +79,8 @@ class ZipParts {
       );
       if (flags & 1 != 0) {
         throw const ConverterProblem(
-          'This file has a password. Open it in Word, remove the password '
-          'and save a copy first.',
+          'This file has a password. Open it, take the password off and '
+          'save a copy first.',
         );
       }
       _at[_key(name.replaceAll(r'\', '/'))] = (offset, packed, method);
@@ -73,6 +90,7 @@ class ZipParts {
   }
 
   /// Part [name], or null when there is none (or it can't be read).
+  @override
   Uint8List? operator [](String name) {
     final key = _key(name);
     final done = _kept[key];
@@ -112,5 +130,6 @@ class ZipParts {
   }
 
   /// Part [name] forgotten: a picture already used.
+  @override
   void forget(String name) => _kept.remove(_key(name));
 }

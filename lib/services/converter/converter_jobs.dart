@@ -45,10 +45,18 @@ class ConvertedFile {
     this.pages,
     this.width,
     this.height,
+    this.password,
+    this.text,
   });
 
   final String name;
   final Uint8List bytes;
+
+  /// What opens it, to look at it here.
+  final String? password;
+
+  /// What's written in it, to copy.
+  final String? text;
 
   /// How big what it's made from was.
   final int before;

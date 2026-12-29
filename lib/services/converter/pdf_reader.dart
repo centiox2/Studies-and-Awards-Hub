@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'converter_problem.dart';
 import 'deflate.dart';
+import 'pdf_crypt.dart';
 import 'pdf_objects.dart';
 
 /// One page of a [PdfReader]: its dictionary with what it inherits.
@@ -27,7 +28,8 @@ class PdfPageInfo {
 /// Reads a PDF: its objects, its pages, and unpacked data. A file whose
 /// table of contents is broken is read by looking through all of it.
 class PdfReader {
-  PdfReader(this.data) {
+  /// [password] opens a locked one; without it that's a [PdfLockedProblem].
+  PdfReader(this.data, {String? password}) {
     if (_find(data, '%PDF-', 0, math.min(data.length, 2048)) < 0) {
       throw const ConverterProblem(
         'This isn’t a PDF, or it’s damaged. Download it again and retry.',
@@ -36,13 +38,15 @@ class PdfReader {
     var ok = false;
     try {
       _readTables();
+      if (password != null) _unlock(password);
       ok = _pagesNode() != null;
     } on ConverterProblem {
       rethrow;
     } catch (_) {}
-    if (trailer['Encrypt'] != null) throw const PdfLockedProblem();
+    bool shut() => trailer['Encrypt'] != null && _key == null;
+    if (shut() && password == null) throw const PdfLockedProblem();
     if (!ok) _rebuild();
-    if (trailer['Encrypt'] != null) throw const PdfLockedProblem();
+    if (shut()) throw const PdfLockedProblem();
     if (_pagesNode() == null) {
       throw const ConverterProblem(
         'This PDF is damaged and its pages can’t be found.',
@@ -52,6 +56,46 @@ class PdfReader {
 
   final Uint8List data;
   PdfDictMap trailer = {};
+  PdfKey? _key;
+
+  /// Whether it has a password (which opened it).
+  bool get locked => _key != null;
+
+  void _unlock(String password) {
+    Object? whole(Object? o, [int depth = 0]) {
+      final r = resolve(o);
+      if (depth > 6) return null;
+      return switch (r) {
+        Map() => <String, Object?>{
+          for (final MapEntry(:key, :value) in r.entries)
+            key as String: whole(value, depth + 1),
+        },
+        _ => r,
+      };
+    }
+
+    final lock = whole(trailer['Encrypt']);
+    if (lock is! Map) return;
+    final ids = resolve(trailer['ID']);
+    final id = ids is List && ids.isNotEmpty ? resolve(ids.first) : null;
+    try {
+      _key = PdfKey.open(
+        lock as PdfDictMap,
+        id is PdfText ? id.bytes : Uint8List(0),
+        password,
+      );
+    } on WrongPassword {
+      throw const PdfPasswordProblem();
+    } on FormatException {
+      throw const ConverterProblem(
+        'This PDF is locked in a way that can’t be opened here. Open it in '
+        'the app it was made for, and print it to a PDF there.',
+      );
+    }
+    // Read before it could be opened.
+    _loaded.clear();
+    _groups.clear();
+  }
 
   /// Where each object is: at an offset, or in a packed group.
   final _places = <int, ({int offset, int group, int index})>{};
@@ -293,6 +337,11 @@ class PdfReader {
 
   /// "12 0 obj ... endobj" at [offset]; [number] must match when given.
   Object? _indirectAt(int offset, [int? number]) {
+    final (o, n, g) = _asWritten(offset, number);
+    return _key == null ? o : _key!.object(o, n, g);
+  }
+
+  (Object?, int, int) _asWritten(int offset, int? number) {
     final lexer = PdfLexer(data, offset);
     final n = int.tryParse(lexer.word());
     final g = int.tryParse(lexer.word());
@@ -301,13 +350,13 @@ class PdfReader {
     }
     if (number != null && n != number) throw const FormatException();
     final o = lexer.object();
-    if (o is PdfWord) return null;
-    if (o is! Map) return o;
+    if (o is PdfWord) return (null, n, g);
+    if (o is! Map) return (o, n, g);
     final dict = o as PdfDictMap;
     final after = lexer.pos;
     if (!lexer.takeWord('stream')) {
       lexer.pos = after;
-      return dict;
+      return (dict, n, g);
     }
     var start = lexer.pos;
     if (start < data.length && data[start] == 13) start++;
@@ -323,9 +372,13 @@ class PdfReader {
     if (length >= 0 && start + length <= data.length) {
       final end = PdfLexer(data, start + length);
       if (end.takeWord('endstream') || end.takeWord('endobj')) {
-        return PdfStreamObject(
-          dict,
-          Uint8List.sublistView(data, start, start + length),
+        return (
+          PdfStreamObject(
+            dict,
+            Uint8List.sublistView(data, start, start + length),
+          ),
+          n,
+          g,
         );
       }
     }
@@ -333,7 +386,11 @@ class PdfReader {
     if (end < 0) end = data.length;
     if (end > start && data[end - 1] == 10) end--;
     if (end > start && data[end - 1] == 13) end--;
-    return PdfStreamObject(dict, Uint8List.sublistView(data, start, end));
+    return (
+      PdfStreamObject(dict, Uint8List.sublistView(data, start, end)),
+      n,
+      g,
+    );
   }
 
   List<(int, Object?)> _group(int number) => _groups.putIfAbsent(number, () {
@@ -446,8 +503,9 @@ class PdfReader {
           'do here.',
         );
       }
-      final media = _rect(passed['MediaBox']) ?? const [0.0, 0.0, 612.0, 792.0];
-      final crop = _rect(passed['CropBox']);
+      final media =
+          this.box(passed['MediaBox']) ?? const [0.0, 0.0, 612.0, 792.0];
+      final crop = rectangle(passed['CropBox']);
       var box = media;
       if (crop != null) {
         final both = [
@@ -475,7 +533,8 @@ class PdfReader {
     return out;
   }
 
-  List<double>? _rect(Object? o) {
+  /// A rectangle: left, bottom, right, top.
+  List<double>? rectangle(Object? o) {
     final l = resolve(o);
     if (l is! List || l.length < 4) return null;
     final v = <double>[];
@@ -800,6 +859,12 @@ class PdfLockedProblem extends ConverterProblem {
         'This PDF is locked with a password or against changes. Open it, '
         'choose Print, then “Save as PDF”, and use that copy.',
       );
+}
+
+/// The password typed doesn't open the PDF.
+class PdfPasswordProblem extends ConverterProblem {
+  const PdfPasswordProblem()
+    : super('That isn’t its password. Capitals and spaces count.');
 }
 
 /// A short name for telling objects apart in tests.

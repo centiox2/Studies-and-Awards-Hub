@@ -17,7 +17,14 @@ enum FileKind {
   pdf,
   word,
   oldWord,
+
+  /// Excel (.xlsx), or a table as plain text (.csv).
+  sheet,
+  csv,
+  oldSheet,
   other;
+
+  bool get table => this == sheet || this == csv;
 
   bool get picture =>
       this == jpeg ||
@@ -29,7 +36,7 @@ enum FileKind {
       this == tiff;
 }
 
-/// What [d] is. A zip file counts as Word when it's called .docx (or .docm).
+/// What [d] is. A zip file counts as Word or Excel by its name.
 FileKind kindOfFile(Uint8List d, String name) {
   bool at(int i, List<int> b) {
     if (d.length < i + b.length) return false;
@@ -65,6 +72,8 @@ FileKind kindOfFile(Uint8List d, String name) {
             lower.endsWith('.docm') ||
             lower.endsWith('.dotx')
         ? FileKind.word
+        : const ['.xlsx', '.xlsm', '.xltx'].any(lower.endsWith)
+        ? FileKind.sheet
         : FileKind.other;
   }
   if (at(0, const [0xd0, 0xcf, 0x11, 0xe0])) {
@@ -73,6 +82,8 @@ FileKind kindOfFile(Uint8List d, String name) {
         ? FileKind.word
         : lower.endsWith('.doc') || lower.endsWith('.dot')
         ? FileKind.oldWord
+        : lower.endsWith('.xls') || lower.endsWith('.xlsx')
+        ? FileKind.oldSheet
         : FileKind.other;
   }
   if (at(0, const [0x42, 0x4d]) && d.length > 26) return FileKind.bmp;
@@ -82,6 +93,7 @@ FileKind kindOfFile(Uint8List d, String name) {
   if (lower.endsWith('.doc') && at(0, const [0x7b, 0x5c, 0x72, 0x74, 0x66])) {
     return FileKind.oldWord;
   }
+  if (lower.endsWith('.csv') || lower.endsWith('.tsv')) return FileKind.csv;
   return FileKind.other;
 }
 

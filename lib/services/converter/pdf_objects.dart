@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'deflate.dart';
+import 'pdf_crypt.dart';
 
 /// The pieces a PDF is made of, as plain Dart values: null, bool, num,
 /// [PdfName], [PdfText], lists, maps (dictionaries, keys without the
@@ -499,7 +500,15 @@ class PdfDocumentWriter {
 
   /// The file. [compact] packs the small objects together too (PDF 1.5):
   /// smaller, and what Word and Acrobat write.
-  Uint8List save(PdfRef catalog, {PdfRef? info, bool compact = false}) {
+  /// [lock] puts a password on it.
+  Uint8List save(
+    PdfRef catalog, {
+    PdfRef? info,
+    bool compact = false,
+    PdfLock? lock,
+  }) {
+    // Its own entry says how to open the rest, so it stays readable.
+    final locked = lock == null ? null : add(lock.dict);
     final out = PdfOut()
       ..text('%PDF-1.7\n%')
       ..bytes(const [0xe2, 0xe3, 0xcf, 0xd3, 10]);
@@ -513,7 +522,14 @@ class PdfDocumentWriter {
       where[number] = out.length;
       out
         ..text('$number 0 obj\n')
-        ..object(o)
+        ..object(
+          lock == null ||
+                  number == locked?.number ||
+                  (o is PdfStreamObject &&
+                      o.dict['Type'] == const PdfName('XRef'))
+              ? o
+              : lock.object(o),
+        )
         ..text('\nendobj\n');
     }
 
@@ -521,13 +537,20 @@ class PdfDocumentWriter {
     for (var i = 0; i < n; i++) {
       final o = _objects[i];
       if (o == null) continue;
-      if (compact && o is! PdfStreamObject) {
+      if (compact && o is! PdfStreamObject && i + 1 != locked?.number) {
         loose.add(i + 1);
       } else {
         write(i + 1, o);
       }
     }
-    final trailer = <String, Object?>{'Root': catalog, 'Info': info};
+    final trailer = <String, Object?>{
+      'Root': catalog,
+      'Info': info,
+      if (lock != null) ...{
+        'Encrypt': locked,
+        'ID': [PdfText(lock.id), PdfText(lock.id)],
+      },
+    };
     if (!compact) {
       final at = out.length;
       final table = StringBuffer('xref\n0 ${n + 1}\n0000000000 65535 f \n');

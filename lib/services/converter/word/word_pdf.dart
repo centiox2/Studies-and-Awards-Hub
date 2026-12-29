@@ -8,16 +8,18 @@ import '../jpeg.dart';
 import '../pdf_objects.dart';
 import 'word_fonts.dart';
 import 'word_ops.dart';
-import 'zip_parts.dart';
+import 'zip_parts.dart' show PartSource;
 
 /// Writes laid out pages as a PDF: real text in small copies of its fonts,
 /// pictures, links.
 class WordPdf {
-  WordPdf(this.host, this.zip);
+  /// Writes into [into], or a new file of its own.
+  WordPdf(this.host, this.parts, {PdfDocumentWriter? into})
+    : _out = into ?? PdfDocumentWriter();
 
   final ConvertHost host;
-  final ZipParts zip;
-  final _out = PdfDocumentWriter();
+  final PartSource parts;
+  final PdfDocumentWriter _out;
   final _fonts = <Face, (String, PdfRef)>{};
   final _pictures = <String, (String, PdfRef)?>{};
   final _signs = <WordPicture, (String, PdfRef)>{};
@@ -49,32 +51,7 @@ class WordPdf {
     for (final (i, p) in pages.indexed) {
       find(p.all, i);
     }
-    // How big each picture is shown, so it isn't kept far bigger.
-    final sizes = <String, double>{};
-    void measure(Iterable<Op> ops) {
-      for (final o in ops) {
-        if (o is PictureOp) {
-          final [l, t, r, b] = o.crop;
-          sizes[o.part] = [
-            sizes[o.part] ?? 0,
-            o.width / math.max(.05, 1 - l - r),
-            o.height / math.max(.05, 1 - t - b),
-          ].reduce(math.max);
-        } else if (o is TurnOp) {
-          measure(o.ops);
-        }
-      }
-    }
-
-    for (final p in pages) {
-      measure(p.all);
-    }
-    for (final MapEntry(key: part, value: long) in sizes.entries) {
-      host.progress(.75, 'Adding pictures');
-      _pictures[part] = await _picture(part, long);
-      zip.forget(part);
-    }
-
+    await _addPictures(pages.map((p) => p.all));
     for (final (i, p) in pages.indexed) {
       if (i % 20 == 0) {
         host.progress(.8 + .15 * i / pages.length, 'Writing the PDF');
@@ -97,17 +74,7 @@ class WordPdf {
       'Kids': refs,
       'Count': refs.length,
     });
-    for (final MapEntry(key: face, value: (_, ref)) in _fonts.entries) {
-      _font(face, ref);
-    }
-    _out.set(_resources, {
-      'Font': {for (final (name, ref) in _fonts.values) name: ref},
-      'XObject': {
-        for (final p in _pictures.values)
-          if (p != null) p.$1: p.$2,
-        for (final (name, ref) in _signs.values) name: ref,
-      },
-    });
+    finish();
     final info = _out.add({
       'Producer': PdfText.of('S&A Hub'),
       if (title != null && title.isNotEmpty) 'Title': PdfText.of(title),
@@ -119,6 +86,72 @@ class WordPdf {
     );
   }
 
+  Future<void> _addPictures(Iterable<Iterable<Op>> pages) async {
+    // How big each picture is shown, so it isn't kept far bigger.
+    final sizes = <String, double>{};
+    void measure(Iterable<Op> ops) {
+      for (final o in ops) {
+        if (o is PictureOp) {
+          final [l, t, r, b] = o.crop;
+          sizes[o.part] = [
+            sizes[o.part] ?? 0,
+            o.width / math.max(.05, 1 - l - r),
+            o.height / math.max(.05, 1 - t - b),
+          ].reduce(math.max);
+        } else if (o is TurnOp) {
+          measure(o.ops);
+        } else if (o is FadeOp) {
+          measure(o.ops);
+        }
+      }
+    }
+
+    pages.forEach(measure);
+    for (final MapEntry(key: part, value: long) in sizes.entries) {
+      host.progress(.75, 'Adding pictures');
+      if (_pictures.containsKey(part)) continue;
+      _pictures[part] = await _picture(part, long);
+      parts.forget(part);
+    }
+  }
+
+  /// [ops] as one drawing of [width] x [height], to lay over a page of
+  /// another file. [finish] follows the last one.
+  Future<PdfRef> drawing(List<Op> ops, double width, double height) async {
+    await _addPictures([ops]);
+    final b = StringBuffer();
+    _ops(ops, b, height, [], const {});
+    return _out.add(
+      PdfStreamObject.packed({
+        'Type': const PdfName('XObject'),
+        'Subtype': const PdfName('Form'),
+        'BBox': [0, 0, width, height],
+        'Resources': _resources,
+      }, Uint8List.fromList('$b'.codeUnits)),
+    );
+  }
+
+  /// Writes the fonts the pages or drawings use.
+  void finish() {
+    for (final MapEntry(key: face, value: (_, ref)) in _fonts.entries) {
+      _font(face, ref);
+    }
+    _out.set(_resources, {
+      'Font': {for (final (name, ref) in _fonts.values) name: ref},
+      'XObject': {
+        for (final p in _pictures.values)
+          if (p != null) p.$1: p.$2,
+        for (final (name, ref) in _signs.values) name: ref,
+      },
+      if (_fades.isNotEmpty)
+        'ExtGState': {
+          for (final MapEntry(key: solid, value: name) in _fades.entries)
+            name: {'ca': solid, 'CA': solid},
+        },
+    });
+  }
+
+  final _fades = <double, String>{};
   late final PdfRef _resources = _out.reserve();
 
   static String _n(num v) => PdfOut.number(v);
@@ -205,6 +238,11 @@ class WordPdf {
             places,
           );
           b.write('Q\n');
+        case FadeOp():
+          final name = _fades.putIfAbsent(o.solid, () => 'G${_fades.length}');
+          b.write('q /$name gs\n');
+          _ops(o.ops, b, h, links, places);
+          b.write('Q\n');
         case MarkOp():
           break;
         case LinkOp():
@@ -253,11 +291,12 @@ class WordPdf {
     b
       ..write('BT ')
       ..write(_rgb(o.color, 'rg'));
-    if (o.face.fakeBold) {
+    if (o.face.fakeBold && !o.hidden) {
       b
         ..write(_rgb(o.color, 'RG'))
         ..write('2 Tr ${_n(o.size * .03)} w ');
     }
+    if (o.hidden) b.write('3 Tr ');
     if (o.scale != 1) b.write('${_n(o.scale * 100)} Tz ');
     b
       ..write('/$name ${_n(o.size)} Tf 1 0 ')
@@ -278,7 +317,7 @@ class WordPdf {
     }
     b.write('>] TJ');
     if (o.scale != 1) b.write(' 100 Tz');
-    if (o.face.fakeBold) b.write(' 0 Tr');
+    if (o.face.fakeBold || o.hidden) b.write(' 0 Tr');
     b.write(' ET\n');
   }
 
@@ -429,7 +468,7 @@ class WordPdf {
   // ---- Pictures ----
 
   Future<(String, PdfRef)?> _picture(String part, double long) async {
-    final bytes = zip[part];
+    final bytes = parts[part];
     if (bytes == null) {
       unread++;
       return null;
