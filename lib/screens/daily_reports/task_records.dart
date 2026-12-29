@@ -30,14 +30,16 @@ ButtonStyle _linkStyle(BuildContext context) => TextButton.styleFrom(
 );
 
 /// Finds a record in the tables and links it to [task]; [linked]: those it
-/// has already.
+/// has already. [messages]: where it says what went wrong, if not on the
+/// page of [context].
 Future<void> linkTaskRecord(
   BuildContext context,
   WidgetRef ref,
   int task,
-  Set<(int, String)> linked,
-) async {
-  final messenger = ScaffoldMessenger.of(context);
+  Set<(int, String)> linked, {
+  ScaffoldMessengerState? messages,
+}) async {
+  final messenger = messages ?? ScaffoldMessenger.of(context);
   if (linked.length >= maxTaskRecords) {
     reportSnack(messenger, 'A task can have up to $maxTaskRecords records.');
     return;
@@ -223,7 +225,7 @@ class _RecordCardState extends ConsumerState<_RecordCard> {
       reportSnack(
         messenger,
         saved.waiting
-            ? '${f.name} is kept on this device until you’re online'
+            ? '${f.name} is kept on this device until it can be sent'
             : back
             ? '${f.name} is as it was'
             : '${f.name} saved in ${widget.table.name}',
@@ -311,7 +313,8 @@ class _RecordCardState extends ConsumerState<_RecordCard> {
     final tag = _open
         ? null
         : fields
-              .where((f) => f.type == GridType.choice && row[f] != null)
+              .where((f) => f.type == GridType.choice)
+              .take(1)
               .map((f) => GridWords.choicesOf(f, row[f]).firstOrNull)
               .nonNulls
               .firstOrNull;
@@ -371,7 +374,10 @@ class _RecordCardState extends ConsumerState<_RecordCard> {
                       ),
                       if (tag != null) ...[
                         const SizedBox(width: 8),
-                        Flexible(child: GridTag(tag)),
+                        ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 132),
+                          child: GridTag(tag),
+                        ),
                       ],
                       const SizedBox(width: 4),
                       PhoneMoreMenu(

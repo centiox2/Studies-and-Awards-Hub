@@ -245,7 +245,11 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
       task: _task,
       me: meta.myId,
       say: (text) {
-        if (messenger.mounted) reportSnack(messenger, text);
+        if (mounted) {
+          _snack(text);
+        } else if (messenger.mounted) {
+          reportSnack(messenger, text);
+        }
       },
     );
     _load();
@@ -284,7 +288,17 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
     });
   }
 
-  void _snack(String text) => reportSnack(ScaffoldMessenger.of(context), text);
+  /// The window's own messages: the app's are behind it. Null on a phone,
+  /// where the task is a page.
+  final _messages = GlobalKey<ScaffoldMessengerState>();
+
+  /// Being closed: what's said now is read on the page behind it.
+  bool _leaving = false;
+
+  void _snack(String text) => reportSnack(
+    (_leaving ? null : _messages.currentState) ?? ScaffoldMessenger.of(context),
+    text,
+  );
 
   Future<void> _close() async {
     // Counts can be changed by whoever does it, who may not edit the rest:
@@ -293,10 +307,14 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
     _typing?.cancel();
     // What's typed isn't saved (or saving it just failed): asked first,
     // so it isn't lost without a word.
+    _leaving = true;
     if (_rights.editContent
         ? !await _autosave()
         : counting && !await _save(_edited, quiet: true)) {
-      if (!mounted || !await _askLeaveUnsaved()) return;
+      if (!mounted || !await _askLeaveUnsaved()) {
+        _leaving = false;
+        return;
+      }
     }
     if (mounted) Navigator.of(context).pop(_changed);
   }
@@ -835,6 +853,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
       return;
     }
     if (!mounted) return;
+    _leaving = true;
     _snack(
       _task.pending || _waiting.isNotEmpty
           ? savedMessage(_task)
@@ -1137,7 +1156,15 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
                       borderRadius: BorderRadius.circular(16),
                       side: BorderSide(color: c.border),
                     ),
-                    child: body,
+                    child: ScaffoldMessenger(
+                      key: _messages,
+                      child: Scaffold(
+                        backgroundColor: c.surface,
+                        // The window is over the keyboard already.
+                        resizeToAvoidBottomInset: false,
+                        body: body,
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -3063,7 +3090,13 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
       empty: true,
       action: (
         Icons.add_rounded,
-        () => linkTaskRecord(context, ref, t.id!, const {}),
+        () => linkTaskRecord(
+          context,
+          ref,
+          t.id!,
+          const {},
+          messages: _messages.currentState,
+        ),
       ),
     );
   }
@@ -3073,6 +3106,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
     if (await _run(() => service.setHelpers(_task.id!, ids))) {
       if (mounted) setState(() => _edits = true);
       if (leaving && mounted) {
+        _leaving = true;
         _snack('You’re no longer helping on it');
         Navigator.of(context).pop(true);
       }

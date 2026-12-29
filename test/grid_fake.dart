@@ -224,7 +224,11 @@ class FakeGrid {
                 for (final (table, rec) in at)
                   if (table == id)
                     for (final r in t.rows)
-                      if (r['rec'] == rec) {...r},
+                      if (r['rec'] == rec)
+                        {
+                          ...r,
+                          'cells': {...r['cells']! as Map},
+                        },
               ],
             },
       ],

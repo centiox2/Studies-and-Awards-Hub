@@ -180,7 +180,14 @@ void main() {
     expect(grid.sent('grid_save').single['p_changes'], {
       '12': {'from': 's1', 'to': 's4'},
     });
-    expect(find.text('Status saved in Errands'), findsOneWidget);
+    // In the window, not behind it.
+    expect(
+      find.descendant(
+        of: byKey('task-window'),
+        matching: find.text('Status saved in Errands'),
+      ),
+      findsOneWidget,
+    );
     // The table is still not in memory; its page can take this back too.
     expect(asked('grid_read'), 0);
     expect(container.exists(gridDataProvider(1)), isFalse);
@@ -232,7 +239,7 @@ void main() {
   testWidgets('a change that is refused goes back', (tester) async {
     grid = FakeGrid(level: 2)..linked[7] = [(1, one)];
     await start(tester);
-    grid.next['grid_save'] = [CloudException('airtable_unreachable')];
+    grid.next['grid_save'] = [CloudException('airtable_bad_value')];
     await press(tester, 'task-field-12-$one');
     await tester.tap(find.text('Done').last);
     await tester.pumpAndSettle();
@@ -390,7 +397,14 @@ void main() {
       grid,
       overrides: [
         dailyReportsProvider.overrideWithValue(
-          DailyReportsService(sampleReportCalls),
+          DailyReportsService(
+            (name, [p]) async => name == 'reports_meta'
+                ? {
+                    'today': '2027-01-05',
+                    'me': {'id': 1, 'full_name': 'Ellis Moss', 'scope': 'own'},
+                  }
+                : sampleReportCalls(name, p),
+          ),
         ),
       ],
     );

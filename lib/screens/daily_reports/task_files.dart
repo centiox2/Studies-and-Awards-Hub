@@ -137,7 +137,9 @@ class _TaskFilesState extends ConsumerState<TaskFiles> {
     final problems = <String>[];
     final (task, drive, service) = (widget.task, _drive, _service);
     final changed = widget.onChanged;
-    final messenger = ScaffoldMessenger.maybeOf(context);
+    // The app's own: the task's window may be closed by then.
+    final messenger = context
+        .findRootAncestorStateOfType<ScaffoldMessengerState>();
     var added = false;
     try {
       for (final item in picked) {
@@ -283,7 +285,9 @@ class _TaskFilesState extends ConsumerState<TaskFiles> {
     final (task, drive, service) = (widget.task, _drive, _service);
     final toDrive = _driveFolder != null;
     final changed = widget.onChanged;
-    final messenger = ScaffoldMessenger.maybeOf(context);
+    // The app's own: the task's window may be closed by then.
+    final messenger = context
+        .findRootAncestorStateOfType<ScaffoldMessengerState>();
     void said() {
       if (mounted) {
         setState(() => _error = problems.isEmpty ? null : problems.join('\n'));

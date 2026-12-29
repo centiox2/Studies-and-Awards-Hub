@@ -110,16 +110,19 @@ class _GridRecordTasksState extends ConsumerState<GridRecordTasks> {
                 children: [
                   Icon(Icons.task_alt, size: 16, color: c.textSecondary),
                   const SizedBox(width: 8),
-                  Text(
-                    tasks.isEmpty ? 'No tasks yet' : 'Tasks',
-                    style: tasks.isEmpty
-                        ? muted
-                        : theme.textTheme.titleSmall?.copyWith(fontSize: 13.5),
+                  Flexible(
+                    child: Text(
+                      tasks.isEmpty ? 'No tasks yet' : 'Tasks',
+                      style: tasks.isEmpty
+                          ? muted
+                          : theme.textTheme.titleSmall?.copyWith(
+                              fontSize: 13.5,
+                            ),
+                    ),
                   ),
                 ],
               ),
-              Row(
-                mainAxisSize: MainAxisSize.min,
+              Wrap(
                 children: [
                   if (assigns)
                     TextButton(
