@@ -828,6 +828,10 @@ void main() {
         ..silent = true;
       await pump(tester);
       expect(find.textContaining('It installs by itself'), findsNWidgets(2));
+      expect(
+        find.text('Update ready. It installs by itself when you’re away.'),
+        findsOneWidget,
+      );
       expect(find.text('Update now'), findsNWidgets(2));
       await tester.tap(restart);
       await tester.pump();
@@ -902,6 +906,7 @@ void main() {
     ('desktop-dark', const Size(1440, 900), 1.0, 1.0, ThemeMode.dark),
     ('tablet-dark', const Size(720, 1152), 1.0, 1.15, ThemeMode.dark),
     ('phone', const Size(390, 844), 1.0, 1.0, ThemeMode.light),
+    ('phone-quiet', const Size(390, 844), 1.0, 1.0, ThemeMode.light),
     ('hi-res', const Size(3000, 2000), 2.0, 1.0, ThemeMode.light),
   ]) {
     testWidgets('pictures at $mode', skip: !reviewCapture, (tester) async {
@@ -914,11 +919,12 @@ void main() {
       tester.platformDispatcher.textScaleFactorTestValue = scale;
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
       final phone = mode == 'phone';
+      final quiet = mode == 'tablet-dark' || mode == 'phone-quiet';
       final state = UpdateState(
         phase: phone ? UpdatePhase.available : UpdatePhase.ready,
         size: phone ? 24600000 : null,
-        restarts: !phone && mode != 'tablet-dark',
-        quiet: mode == 'tablet-dark',
+        restarts: !phone && !quiet,
+        quiet: quiet,
         version: '3.32.0',
         download: releaseDownload('android-latest', 'SAHub.apk'),
         checkedAt: DateTime(2026, 12, 24, 9),

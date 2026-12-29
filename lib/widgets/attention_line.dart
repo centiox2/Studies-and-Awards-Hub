@@ -142,8 +142,8 @@ final attentionProvider = Provider<List<Attention>>((ref) {
         tone: update.problem == null ? PillTone.positive : PillTone.warning,
         text: update.problem == null
             ? update.quiet
-                  ? 'S&A Hub ${update.version} is ready. It installs by '
-                        'itself when you’re not using the app.'
+                  // Short: two lines on a phone.
+                  ? 'Update ready. It installs by itself when you’re away.'
                   : 'Update ready: S&A Hub ${update.version}.'
             : 'S&A Hub ${update.version} didn’t finish installing.',
         action: update.problem != null
