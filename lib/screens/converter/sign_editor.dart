@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 
 import '../../design/app_theme.dart';
 import '../../services/converter/converter_files.dart';
@@ -118,8 +119,7 @@ class _SignEditorState extends ConsumerState<_SignEditor> {
         w = h = 13;
       case MarkKind.text:
         if (_date) {
-          final d = DateTime.now();
-          text = '${d.day} ${_months[d.month - 1]} ${d.year}';
+          text = DateFormat('d MMMM yyyy').format(DateTime.now());
         } else {
           text = (await _ask(''))?.trimRight() ?? '';
           if (text.trim().isEmpty || !mounted) return;
@@ -370,11 +370,6 @@ class _SignEditorState extends ConsumerState<_SignEditor> {
     );
   }
 }
-
-const _months = [
-  'January', 'February', 'March', 'April', 'May', 'June', 'July', //
-  'August', 'September', 'October', 'November', 'December',
-];
 
 class _MarkView extends StatelessWidget {
   const _MarkView({

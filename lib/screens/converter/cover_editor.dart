@@ -39,7 +39,8 @@ class _CoverEditorState extends ConsumerState<_CoverEditor> {
   int get _id => widget.item.id;
   int get _pages =>
       widget.item.kind == FileKind.pdf ? widget.item.pages.length : 1;
-  List<Cover> get _covers => ref.read(converterProvider).covers[_id] ?? const [];
+  List<Cover> get _covers =>
+      ref.read(converterProvider).covers[_id] ?? const [];
   void _set(List<Cover> covers) =>
       ref.read(converterProvider.notifier).setCovers(_id, covers);
 
@@ -80,8 +81,9 @@ class _CoverEditorState extends ConsumerState<_CoverEditor> {
             !_covers.any((x) => x.page == p && x.x == c.x && x.y == c.y))
           Cover(id++, p, c.x, c.y, c.width, c.height),
     ]);
-    ScaffoldMessenger.maybeOf(context)
-        ?.showSnackBar(const SnackBar(content: Text('It’s on every page now.')));
+    ScaffoldMessenger.maybeOf(
+      context,
+    )?.showSnackBar(const SnackBar(content: Text('It’s on every page now.')));
   }
 
   @override

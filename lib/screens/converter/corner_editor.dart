@@ -271,7 +271,7 @@ class _Handle extends StatelessWidget {
                         shape: BoxShape.circle,
                         border: Border.all(
                           color: Focus.of(context).hasFocus && !held
-                              ? c.gold
+                              ? c.focus
                               : Colors.white,
                           width: 2.5,
                         ),

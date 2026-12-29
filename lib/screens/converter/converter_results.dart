@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../design/app_theme.dart';
@@ -134,10 +135,24 @@ class _ResultCardState extends ConsumerState<_ResultCard> {
         await shareConverted(files) ? null : 'Nothing here can take the file.',
   );
 
+  void _copy(ConvertedFile f) => _do(() async {
+    await Clipboard.setData(ClipboardData(text: f.text!));
+    return 'Copied.';
+  });
+
+  void _goOn(ConvertedFile f) =>
+      _do(() => ref.read(converterProvider.notifier).goOn(f).then((_) => null));
+
   void _look(ConvertedFile f) => showConverterPreview(
     context,
     f,
     actions: (context) => [
+      if (f.text != null)
+        OutlinedButton(
+          key: const ValueKey('converter-preview-copy'),
+          onPressed: () => _copy(f),
+          child: const Text('Copy text'),
+        ),
       if (opensFiles)
         OutlinedButton(onPressed: () => _open(f), child: const Text('Open')),
       if (sharesFiles)
@@ -214,6 +229,8 @@ class _ResultCardState extends ConsumerState<_ResultCard> {
                       Icon(
                         f.isPdf
                             ? Icons.picture_as_pdf_outlined
+                            : f.text != null || f.name.endsWith('.docx')
+                            ? Icons.description_outlined
                             : Icons.image_outlined,
                         size: 16,
                         color: c.textMuted,
@@ -283,6 +300,12 @@ class _ResultCardState extends ConsumerState<_ResultCard> {
                       : 'Save all as zip',
                 ),
               ),
+              if (one && files.single.text != null)
+                OutlinedButton(
+                  key: ValueKey('converter-copy-${_r.id}'),
+                  onPressed: _busy ? null : () => _copy(files.single),
+                  child: const Text('Copy text'),
+                ),
               if (one)
                 OutlinedButton(
                   key: ValueKey('converter-preview-${_r.id}'),
@@ -300,6 +323,15 @@ class _ResultCardState extends ConsumerState<_ResultCard> {
                   key: ValueKey('converter-share-${_r.id}'),
                   onPressed: _busy ? null : () => _share(files),
                   child: const Text('Share'),
+                ),
+              if (one && files.single.isPdf && files.single.password == null)
+                Tooltip(
+                  message: 'Sign, stamp or shrink this one next',
+                  child: OutlinedButton(
+                    key: ValueKey('converter-go-on-${_r.id}'),
+                    onPressed: _busy ? null : () => _goOn(files.single),
+                    child: const Text('Use this one'),
+                  ),
                 ),
               if (targets.task || targets.client)
                 PopupMenuButton<bool>(

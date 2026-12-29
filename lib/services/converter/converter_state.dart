@@ -13,6 +13,7 @@ import 'converter_jobs.dart';
 import 'converter_problem.dart';
 import 'jpeg.dart';
 import 'marks.dart';
+import 'page_scanner.dart';
 import 'pdf_form.dart';
 import 'pdf_pages.dart';
 import 'pdf_reader.dart';
@@ -244,6 +245,8 @@ class ConverterOptions {
   final InkPlace numberPlace;
   final int numberFrom;
   final String stamp;
+
+  /// Not kept for next time: there's often a date in it.
   final String under;
   final InkPlace stampPlace;
   final int stampColor;
@@ -353,7 +356,6 @@ class ConverterOptions {
     'numberWay': numberWay.name,
     'numberPlace': numberPlace.name,
     'stamp': stamp,
-    'stampUnder': under,
     'stampPlace': stampPlace.name,
     'stampColor': stampColor,
     'firstOnly': firstOnly,
@@ -389,7 +391,6 @@ class ConverterOptions {
       numberWay: one(NumberWay.values, j['numberWay']),
       numberPlace: one(InkPlace.values, j['numberPlace']),
       stamp: j['stamp'] as String?,
-      under: j['stampUnder'] as String?,
       stampPlace: one(InkPlace.values, j['stampPlace']),
       stampColor: number('stampColor', 0, 0xffffff),
       firstOnly: j['firstOnly'] as bool?,
@@ -493,6 +494,21 @@ class ConverterState {
 
   bool get busy => progress != null;
 
+  /// Whether passwords are taken off: only from files opened with theirs.
+  bool get takesOff => options.takeOff && taken.any((i) => i.opened);
+
+  /// Whether there's something to make now.
+  bool get canRun =>
+      reading == 0 &&
+      ready.isNotEmpty &&
+      switch (tool) {
+        ConverterTool.pages => slots.isNotEmpty,
+        ConverterTool.stamp =>
+          options.numbers || options.stamp.trim().isNotEmpty,
+        ConverterTool.password => takesOff || options.password.isNotEmpty,
+        _ => true,
+      };
+
   ConverterItem? item(int id) => items.where((i) => i.id == id).firstOrNull;
 
   /// The tools that can do something with the files here.
@@ -522,7 +538,7 @@ class ConverterState {
       for (final i in taken)
         if (answers[i.id]?.isNotEmpty ?? false) i,
     ],
-    ConverterTool.password when options.takeOff => [
+    ConverterTool.password when takesOff => [
       for (final i in taken)
         if (i.opened) i,
     ],
@@ -601,6 +617,10 @@ class ConverterTools {
     }
     return drawPdfPage(pdf, page, dpi);
   }
+
+  /// Whether papers can be scanned with this device's camera, and doing it.
+  bool get scans => scansPages;
+  Future<List<Uint8List>> scan() => scanPages();
 
   /// A look inside a file before it's added.
   Future<ConverterItem> look(int id, String name, Uint8List bytes) =>
@@ -743,6 +763,9 @@ class ConverterNotifier extends Notifier<ConverterState> {
   int _cleared = 0;
   late String _key;
 
+  /// What the files were chosen for, for when a locked one is opened.
+  ConverterTool? _wanted;
+
   @override
   ConverterState build() {
     final user = ref.watch(currentUserProvider.select((u) => u?.id));
@@ -828,6 +851,12 @@ class ConverterNotifier extends Notifier<ConverterState> {
                 caseSensitive: false,
               ).hasMatch(f.name)) {
             problem = ConverterLimits.wordTooBig.message;
+          } else if (f.size > ConverterLimits.sheetBytes &&
+              RegExp(
+                r'\.(xls[xm]?|csv|tsv)$',
+                caseSensitive: false,
+              ).hasMatch(f.name)) {
+            problem = ConverterLimits.sheetTooBig.message;
           } else if (all + f.size > ConverterLimits.allBytes) {
             problem =
                 'together the files are over '
@@ -881,6 +910,7 @@ class ConverterNotifier extends Notifier<ConverterState> {
         );
       }
       final tools = state.tools;
+      if (tool != null) _wanted = tool;
       final wanted = tool ?? state.tool;
       state = state.copyWith(
         tool: () => tools.contains(wanted) ? wanted : _suggested(tools),
@@ -940,6 +970,7 @@ class ConverterNotifier extends Notifier<ConverterState> {
   void startAgain() {
     if (state.busy) return;
     _cleared++;
+    _wanted = null;
     state = state.copyWith(
       reading: 0,
       items: const [],
@@ -1201,7 +1232,11 @@ class ConverterNotifier extends Notifier<ConverterState> {
       options: state.options.copyWith(takeOff: true),
     );
     resetPages();
-    if (state.tool == null) choose(_suggested(state.tools)!);
+    if (state.tool == null) {
+      final tools = state.tools;
+      final next = tools.contains(_wanted) ? _wanted : _suggested(tools);
+      if (next != null) choose(next);
+    }
     return null;
   }
 
@@ -1230,23 +1265,7 @@ class ConverterNotifier extends Notifier<ConverterState> {
     final clean = name.trim();
     if (tool == null || clean.isEmpty) return;
     final all = state.options.toJson();
-    final keep = switch (tool) {
-      ConverterTool.word => const <String>[],
-      ConverterTool.pages => const ['paper', 'margin', 'full'],
-      ConverterTool.shrink => const ['limit', 'flatten'],
-      ConverterTool.toPictures => const ['png', 'dpi'],
-      ConverterTool.picture => const [
-        'png', 'size', 'long', 'width', 'height', 'photo', 'whole', //
-        'under', 'limit',
-      ],
-      ConverterTool.scan => const ['look', 'searchable'],
-      ConverterTool.sheet => const ['sheetPaper', 'sheetLines'],
-      ConverterTool.stamp => const [
-        'numbers', 'numberWay', 'numberPlace', 'stamp', 'stampUnder', //
-        'stampPlace', 'stampColor', 'firstOnly',
-      ],
-      _ => const <String>[],
-    };
+    final keep = _kept(tool);
     state = state.copyWith(
       presets: [
         for (final p in state.presets)
@@ -1256,6 +1275,27 @@ class ConverterNotifier extends Notifier<ConverterState> {
     );
     _remember();
   }
+
+  /// Whether [tool] has choices worth keeping under a name.
+  static bool saves(ConverterTool tool) => _kept(tool).isNotEmpty;
+
+  static List<String> _kept(ConverterTool tool) => switch (tool) {
+    ConverterTool.word => const <String>[],
+    ConverterTool.pages => const ['paper', 'margin', 'full'],
+    ConverterTool.shrink => const ['limit', 'flatten'],
+    ConverterTool.toPictures => const ['png', 'dpi'],
+    ConverterTool.picture => const [
+      'png', 'size', 'long', 'width', 'height', 'photo', 'whole', //
+      'under', 'limit',
+    ],
+    ConverterTool.scan => const ['look', 'searchable'],
+    ConverterTool.sheet => const ['sheetPaper', 'sheetLines'],
+    ConverterTool.stamp => const [
+      'numbers', 'numberWay', 'numberPlace', 'stamp', //
+      'stampPlace', 'stampColor', 'firstOnly',
+    ],
+    _ => const <String>[],
+  };
 
   void removePreset(ConverterPreset preset) {
     state = state.copyWith(
@@ -1345,8 +1385,8 @@ class ConverterNotifier extends Notifier<ConverterState> {
           firstOnly: o.firstOnly,
         );
       case ConverterTool.password:
-        if (!o.takeOff && o.password.isEmpty) return null;
-        return PasswordJob(files, o.takeOff ? null : o.password);
+        if (!s.takesOff && o.password.isEmpty) return null;
+        return PasswordJob(files, s.takesOff ? null : o.password);
       case ConverterTool.text:
         return TextJob(files);
       case ConverterTool.toWord:

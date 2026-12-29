@@ -9,10 +9,17 @@ import '../../services/converter/converter_jobs.dart';
 import '../../services/converter/converter_problem.dart';
 import '../../services/converter/converter_state.dart';
 import '../../services/converter/pictures.dart';
+import '../../services/converter/text_reader.dart' show readsPictures;
 import '../../widgets/app_select.dart';
 import '../../widgets/clarity.dart';
 import '../../widgets/motion.dart';
+import 'more_options.dart';
+import 'option_fields.dart';
 import 'page_thumbs.dart';
+import 'take_drag.dart';
+
+const _noReading =
+    'Photos and scans can only be read in the Windows and Android app.';
 
 /// The chosen tool's choices, with good ones made already.
 class ConverterOptionsCard extends ConsumerWidget {
@@ -33,37 +40,71 @@ class ConverterOptionsCard extends ConsumerWidget {
     void set(ConverterOptions next) => notifier.setOptions(next);
     final pictures = s.items.any((i) => i.kind.picture);
     final pdfs = s.items.any((i) => i.kind == FileKind.pdf);
+    final split = !s.slots.any((p) => s.item(p.item)?.whole ?? false);
     final children = switch (s.tool!) {
       // Nothing to choose: it looks as it does in Word.
       ConverterTool.word => const <Widget>[],
+      ConverterTool.scan => [ScanOptions(state: s, thumbs: thumbs)],
+      ConverterTool.sheet => [SheetOptions(state: s)],
+      ConverterTool.stamp => [StampOptions(state: s)],
+      ConverterTool.password => [PasswordOptions(state: s)],
+      ConverterTool.sign ||
+      ConverterTool.fill ||
+      ConverterTool.cover => [PagesToDo(state: s, thumbs: thumbs)],
+      ConverterTool.text => [
+        const OptionNote(
+          'All the writing, to copy or save. Photos and scans are read on '
+          'this device: check names, dates and numbers.',
+        ),
+        if (!readsPictures) const OptionNote(_noReading),
+      ],
+      ConverterTool.toWord => [
+        const OptionNote(
+          'Text, tables and pictures you can change in Word. The layout is '
+          'close, not exact. Scans are read on this device: check names, '
+          'dates and numbers.',
+        ),
+        if (!readsPictures) const OptionNote(_noReading),
+      ],
       ConverterTool.pages => [
-        _Fields([
-          _Field('Name', _NameField(state: s)),
-          _Field(
-            'Save as',
-            AppSelect<SplitWay>(
-              key: const ValueKey('converter-split'),
-              value: o.split,
-              isExpanded: true,
-              decoration: const InputDecoration(isDense: true),
-              items: const [
-                DropdownMenuItem(value: SplitWay.one, child: Text('One PDF')),
-                DropdownMenuItem(
-                  value: SplitWay.each,
-                  child: Text('A PDF for each page'),
-                ),
-                DropdownMenuItem(
-                  value: SplitWay.parts,
-                  child: Text('Parts of a few pages'),
-                ),
-              ],
-              onChanged: (v) => set(o.copyWith(split: v)),
+        OptionFields([
+          OptionField(
+            'Name',
+            OptionText(
+              key: const ValueKey('converter-name'),
+              value: o.name,
+              most: 120,
+              hint: notifier.suggestedName,
+              onChanged: (v) => set(o.copyWith(name: v)),
             ),
           ),
-          if (o.split == SplitWay.parts)
-            _Field(
+          // A Word file's pages aren't known yet: it can't be split.
+          if (split)
+            OptionField(
+              'Save as',
+              AppSelect<SplitWay>(
+                key: const ValueKey('converter-split'),
+                value: o.split,
+                isExpanded: true,
+                decoration: const InputDecoration(isDense: true),
+                items: const [
+                  DropdownMenuItem(value: SplitWay.one, child: Text('One PDF')),
+                  DropdownMenuItem(
+                    value: SplitWay.each,
+                    child: Text('A PDF for each page'),
+                  ),
+                  DropdownMenuItem(
+                    value: SplitWay.parts,
+                    child: Text('Parts of a few pages'),
+                  ),
+                ],
+                onChanged: (v) => set(o.copyWith(split: v)),
+              ),
+            ),
+          if (split && o.split == SplitWay.parts)
+            OptionField(
               'Pages in each part',
-              _NumberField(
+              NumberField(
                 key: const ValueKey('converter-part-pages'),
                 value: o.partPages,
                 from: 1,
@@ -72,7 +113,7 @@ class ConverterOptionsCard extends ConsumerWidget {
               ),
             ),
           if (pictures)
-            _Field(
+            OptionField(
               'Paper for pictures',
               AppSelect<PagePaper>(
                 key: const ValueKey('converter-paper'),
@@ -88,13 +129,13 @@ class ConverterOptionsCard extends ConsumerWidget {
             ),
         ]),
         if (pictures) ...[
-          _Tick(
+          OptionTick(
             key: const ValueKey('converter-margin'),
             title: 'White margin round pictures',
             value: o.margin,
             onChanged: (v) => set(o.copyWith(margin: v)),
           ),
-          _Tick(
+          OptionTick(
             key: const ValueKey('converter-full'),
             title: 'Keep pictures at full quality',
             detail: 'Bigger file. Off: sharp on screen and on paper.',
@@ -104,7 +145,7 @@ class ConverterOptionsCard extends ConsumerWidget {
         ],
       ],
       ConverterTool.shrink => [
-        _Field(
+        OptionField(
           'Each file under',
           _LimitField(
             key: const ValueKey('converter-limit'),
@@ -113,7 +154,7 @@ class ConverterOptionsCard extends ConsumerWidget {
           ),
         ),
         if (pdfs)
-          _Tick(
+          OptionTick(
             key: const ValueKey('converter-flatten'),
             title: 'Pages may become pictures if nothing else is enough',
             detail:
@@ -124,9 +165,9 @@ class ConverterOptionsCard extends ConsumerWidget {
           ),
       ],
       ConverterTool.toPictures => [
-        _Fields([
-          _Field('Format', _Format(options: o, onChanged: set)),
-          _Field(
+        OptionFields([
+          OptionField('Format', _Format(options: o, onChanged: set)),
+          OptionField(
             'Detail',
             AppSelect<int>(
               key: const ValueKey('converter-dpi'),
@@ -144,9 +185,9 @@ class ConverterOptionsCard extends ConsumerWidget {
         ]),
       ],
       ConverterTool.picture => [
-        _Fields([
-          _Field('Format', _Format(options: o, onChanged: set)),
-          _Field(
+        OptionFields([
+          OptionField('Format', _Format(options: o, onChanged: set)),
+          OptionField(
             'Size',
             AppSelect<String>(
               key: const ValueKey('converter-size'),
@@ -196,9 +237,9 @@ class ConverterOptionsCard extends ConsumerWidget {
             ),
           ),
           if (o.size == SizeWay.longSide)
-            _Field(
+            OptionField(
               'Pixels on the longer side',
-              _NumberField(
+              NumberField(
                 key: const ValueKey('converter-long'),
                 value: o.longSide,
                 from: 16,
@@ -207,9 +248,9 @@ class ConverterOptionsCard extends ConsumerWidget {
               ),
             ),
           if (o.size == SizeWay.exact && o.photo == null) ...[
-            _Field(
+            OptionField(
               'Width, pixels',
-              _NumberField(
+              NumberField(
                 key: const ValueKey('converter-width'),
                 value: o.width,
                 from: 16,
@@ -217,9 +258,9 @@ class ConverterOptionsCard extends ConsumerWidget {
                 onChanged: (v) => set(o.copyWith(width: v)),
               ),
             ),
-            _Field(
+            OptionField(
               'Height, pixels',
-              _NumberField(
+              NumberField(
                 key: const ValueKey('converter-height'),
                 value: o.height,
                 from: 16,
@@ -229,7 +270,7 @@ class ConverterOptionsCard extends ConsumerWidget {
             ),
           ],
         ]),
-        _Tick(
+        OptionTick(
           key: const ValueKey('converter-under'),
           title: 'Keep each under ${sizeInWords(o.limit)}',
           value: o.underLimit,
@@ -245,7 +286,7 @@ class ConverterOptionsCard extends ConsumerWidget {
             ),
           ),
         if (o.size == SizeWay.exact)
-          _Tick(
+          OptionTick(
             key: const ValueKey('converter-whole'),
             title: 'Keep the whole picture',
             detail: 'White at the sides, instead of cutting it to fit.',
@@ -264,10 +305,11 @@ class ConverterOptionsCard extends ConsumerWidget {
           children: [
             _Presets(state: s),
             ...children,
-            const Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: _SavePreset(),
-            ),
+            if (ConverterNotifier.saves(s.tool!))
+              const Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: _SavePreset(),
+              ),
           ],
         ),
       ),
@@ -390,101 +432,6 @@ class _PresetNameState extends State<_PresetName> {
   );
 }
 
-/// Fields beside each other where there's room.
-class _Fields extends StatelessWidget {
-  const _Fields(this.children);
-  final List<Widget> children;
-
-  @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, box) {
-      const gap = 12.0;
-      final scale = MediaQuery.textScalerOf(context).scale(1);
-      final n = (box.maxWidth / (215 * scale)).floor().clamp(
-        1,
-        math.max(1, children.length),
-      );
-      final width = (box.maxWidth - gap * (n - 1)) / n;
-      return Wrap(
-        spacing: gap,
-        children: [
-          for (final f in children) SizedBox(width: width - .01, child: f),
-        ],
-      );
-    },
-  );
-}
-
-class _Field extends StatelessWidget {
-  const _Field(this.label, this.child);
-  final String label;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: 10),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text(label, style: Theme.of(context).textTheme.bodySmall),
-        const SizedBox(height: 4),
-        child,
-      ],
-    ),
-  );
-}
-
-class _Tick extends StatelessWidget {
-  const _Tick({
-    super.key,
-    required this.title,
-    this.detail,
-    required this.value,
-    required this.onChanged,
-  });
-
-  final String title;
-  final String? detail;
-  final bool value;
-  final ValueChanged<bool> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Semantics(
-      checked: value,
-      child: InkWell(
-        onTap: () => onChanged(!value),
-        borderRadius: BorderRadius.circular(Dt.rMd),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 48),
-          child: Row(
-            children: [
-              ExcludeSemantics(
-                child: Checkbox(
-                  value: value,
-                  onChanged: (v) => onChanged(v ?? false),
-                ),
-              ),
-              const SizedBox(width: 4),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(title, style: theme.textTheme.bodyMedium),
-                    if (detail != null)
-                      Text(detail!, style: theme.textTheme.bodySmall),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 class _Format extends StatelessWidget {
   const _Format({required this.options, required this.onChanged});
   final ConverterOptions options;
@@ -501,123 +448,6 @@ class _Format extends StatelessWidget {
       DropdownMenuItem(value: true, child: Text('PNG (exact)')),
     ],
     onChanged: (v) => onChanged(options.copyWith(png: v)),
-  );
-}
-
-/// The new PDF's name; the suggested one until something is typed.
-class _NameField extends ConsumerStatefulWidget {
-  const _NameField({required this.state});
-  final ConverterState state;
-
-  @override
-  ConsumerState<_NameField> createState() => _NameFieldState();
-}
-
-class _NameFieldState extends ConsumerState<_NameField> {
-  late final _text = TextEditingController(text: widget.state.options.name);
-
-  @override
-  void didUpdateWidget(_NameField old) {
-    super.didUpdateWidget(old);
-    if (widget.state.options.name != _text.text) {
-      _text.text = widget.state.options.name;
-    }
-  }
-
-  @override
-  void dispose() {
-    _text.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => TextField(
-    key: const ValueKey('converter-name'),
-    controller: _text,
-    textCapitalization: TextCapitalization.sentences,
-    decoration: InputDecoration(
-      isDense: true,
-      hintText: ref.read(converterProvider.notifier).suggestedName,
-    ),
-    onChanged: (v) => ref
-        .read(converterProvider.notifier)
-        .setOptions(widget.state.options.copyWith(name: v)),
-  );
-}
-
-/// A whole number; what's out of range isn't taken and says so.
-class _NumberField extends StatefulWidget {
-  const _NumberField({
-    super.key,
-    required this.value,
-    required this.from,
-    required this.to,
-    required this.onChanged,
-  });
-
-  final int value;
-  final int from;
-  final int to;
-  final ValueChanged<int> onChanged;
-
-  @override
-  State<_NumberField> createState() => _NumberFieldState();
-}
-
-class _NumberFieldState extends State<_NumberField> {
-  late final _text = TextEditingController(text: '${widget.value}');
-  bool _wrong = false;
-
-  @override
-  void didUpdateWidget(_NumberField old) {
-    super.didUpdateWidget(old);
-    if (widget.value != old.value && int.tryParse(_text.text) != widget.value) {
-      _text.text = '${widget.value}';
-      _wrong = false;
-    }
-  }
-
-  @override
-  void dispose() {
-    _text.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => _Checked(
-    wrong: () => _wrong,
-    child: TextField(
-      controller: _text,
-      keyboardType: TextInputType.number,
-      inputFormatters: [
-        FilteringTextInputFormatter.digitsOnly,
-        LengthLimitingTextInputFormatter(5),
-      ],
-      decoration: InputDecoration(
-        isDense: true,
-        errorText: _wrong ? '${widget.from} to ${widget.to}' : null,
-      ),
-      onChanged: (v) {
-        final n = int.tryParse(v);
-        final ok = n != null && n >= widget.from && n <= widget.to;
-        setState(() => _wrong = !ok);
-        if (ok) widget.onChanged(n);
-      },
-    ),
-  );
-}
-
-/// A field the page's [Form] asks before anything is made, so a refused
-/// number doesn't quietly run with the one before it.
-class _Checked extends StatelessWidget {
-  const _Checked({required this.wrong, required this.child});
-  final bool Function() wrong;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) => FormField<void>(
-    validator: (_) => wrong() ? '' : null,
-    builder: (_) => child,
   );
 }
 
@@ -676,7 +506,7 @@ class _LimitFieldState extends State<_LimitField> {
     children: [
       Flexible(
         flex: 3,
-        child: _Checked(
+        child: CheckedField(
           wrong: () => _wrong,
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 150),

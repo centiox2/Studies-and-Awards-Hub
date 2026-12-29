@@ -25,6 +25,13 @@ abstract final class ConverterLimits {
     'Tools › Compress Pictures, or split it in two.',
   );
 
+  /// A table.
+  static const int sheetBytes = 30 * 1000 * 1000;
+  static const sheetTooBig = ConverterProblem(
+    'this table is over 30 MB, too big for this page. Save the sheet you '
+    'need as a file of its own.',
+  );
+
   /// Everything chosen together.
   static const int allBytes = 300 * 1024 * 1024;
 

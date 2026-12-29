@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../design/app_theme.dart';
+import '../../services/app_diagnostic_log.dart';
 import '../../services/converter/converter_files.dart';
 import '../../services/converter/converter_problem.dart';
 import '../../services/converter/converter_state.dart';
@@ -18,23 +19,33 @@ import '../../widgets/clarity.dart';
 import '../../widgets/kept_pages.dart';
 import 'converter_options.dart';
 import 'converter_results.dart';
+import 'more_options.dart';
 import 'page_grid.dart';
 import 'page_thumbs.dart';
 
+const _pictureEndings = [
+  'jpg', 'jpeg', 'png', 'webp', 'heic', 'heif', 'gif', 'bmp', //
+];
+const _wordEndings = ['docx', 'doc'];
+const _tableEndings = ['xlsx', 'xlsm', 'xls', 'csv', 'tsv'];
+
 /// Endings the file chooser offers.
 const converterEndings = [
-  'docx',
-  'doc',
+  ..._wordEndings,
+  ..._tableEndings,
   'pdf',
-  'jpg',
-  'jpeg',
-  'png',
-  'webp',
-  'heic',
-  'heif',
-  'gif',
-  'bmp', //
+  ..._pictureEndings,
 ];
+
+/// Those [tool] works on.
+List<String> endingsFor(ConverterTool? tool) => tool == null
+    ? converterEndings
+    : [
+        if (tool.takes(FileKind.word)) ..._wordEndings,
+        if (tool.takes(FileKind.sheet)) ..._tableEndings,
+        if (tool.takes(FileKind.pdf)) 'pdf',
+        if (tool.takes(FileKind.jpeg)) ..._pictureEndings,
+      ];
 
 /// File converter: PDFs and pictures changed on the device itself, so
 /// nobody takes a client's passport to a converter site.
@@ -74,19 +85,7 @@ class _ConverterScreenState extends ConsumerState<ConverterScreen> {
         allowMultiple: true,
         withData: kIsWeb,
         type: FileType.custom,
-        allowedExtensions: switch (tool) {
-          ConverterTool.word => const ['docx', 'doc'],
-          ConverterTool.toPictures => const ['pdf'],
-          ConverterTool.picture =>
-            converterEndings
-                .where((e) => !const {'pdf', 'docx', 'doc'}.contains(e))
-                .toList(),
-          ConverterTool.pages || ConverterTool.shrink =>
-            converterEndings
-                .where((e) => !const {'docx', 'doc'}.contains(e))
-                .toList(),
-          _ => converterEndings,
-        },
+        allowedExtensions: endingsFor(tool),
         dialogTitle: 'Choose files to convert',
       );
     } catch (_) {
@@ -117,6 +116,34 @@ class _ConverterScreenState extends ConsumerState<ConverterScreen> {
     ], tool: tool);
     await forgetPicked(copies);
   }
+
+  /// Papers scanned with this device's camera.
+  Future<void> _scan() async {
+    if (_scanning) return;
+    _scanning = true;
+    try {
+      final pages = await ref.read(converterToolsProvider).scan();
+      if (!mounted || pages.isEmpty) return;
+      await ref.read(converterProvider.notifier).addScans(pages);
+    } on ConverterProblem catch (e) {
+      _say(e.message);
+      if (e.detail != null) {
+        AppDiagnosticLog.noteHandled('converter', e.detail!, StackTrace.empty);
+      }
+    } catch (_) {
+      _say('The scanner didn’t open. Try again.');
+    } finally {
+      _scanning = false;
+    }
+  }
+
+  bool _scanning = false;
+
+  bool get _scans => ref.read(converterToolsProvider).scans;
+
+  /// A tool's card: the camera for scans where there is one, else files.
+  void _start(ConverterTool tool) =>
+      tool == ConverterTool.scan && _scans ? _scan() : _pick(tool);
 
   Future<void> _dropped(DropDoneDetails details) async {
     setState(() => _dragging = false);
@@ -161,7 +188,13 @@ class _ConverterScreenState extends ConsumerState<ConverterScreen> {
 
   Future<void> _run() async {
     if (!(_form.currentState?.validate() ?? true)) {
-      _say('One of the numbers can’t be used. It says which ones can.');
+      _say('One of the choices can’t be used. It says why.');
+      return;
+    }
+    final s = ref.read(converterProvider);
+    if (s.ready.isEmpty && s.taken.isNotEmpty) {
+      // Nothing is signed, filled in or blacked out yet.
+      await openPagesFor(context, s.tool!, s.taken.first);
       return;
     }
     final made = await ref.read(converterProvider.notifier).run();
@@ -311,29 +344,48 @@ class _ConverterScreenState extends ConsumerState<ConverterScreen> {
       return [
         ...results,
         ...problems,
-        box(_Welcome(reading: s.reading > 0, onPick: _pick)),
-        box(_WhatItDoes(onPick: _pick)),
+        box(
+          _Welcome(
+            reading: s.reading > 0,
+            onPick: _pick,
+            onScan: _scans ? _scan : null,
+          ),
+        ),
+        for (final g in ToolGroup.values)
+          box(_WhatItDoes(group: g, onPick: _start)),
       ];
     }
     return [
       ...results,
       ...problems,
-      box(_Files(state: s, thumbs: _thumbs, onAdd: _pick)),
+      box(
+        _Files(
+          state: s,
+          thumbs: _thumbs,
+          onAdd: _pick,
+          onScan: _scans ? _scan : null,
+        ),
+      ),
       if (s.tools.isNotEmpty) box(_ToolPicker(state: s)),
       if (s.tool != null && s.tool != ConverterTool.word)
         box(ConverterOptionsCard(state: s, thumbs: _thumbs)),
-      if (s.tool == ConverterTool.pages) ...[
-        PageGrid(state: s, thumbs: _thumbs),
-      ],
+      if (s.tool == ConverterTool.pages) PageGrid(state: s, thumbs: _thumbs),
     ];
   }
 }
 
 /// Nothing added yet: where to drop, and the promise.
 class _Welcome extends StatelessWidget {
-  const _Welcome({required this.reading, required this.onPick});
+  const _Welcome({
+    required this.reading,
+    required this.onPick,
+    required this.onScan,
+  });
   final bool reading;
   final VoidCallback onPick;
+
+  /// Where there's a camera to scan with.
+  final VoidCallback? onScan;
 
   @override
   Widget build(BuildContext context) {
@@ -380,22 +432,48 @@ class _Welcome extends StatelessWidget {
                     ? 'Reading your files'
                     : photoDropSupported
                     ? 'Drop files here'
+                    : onScan != null
+                    ? 'Scan papers or choose files'
                     : 'Choose files',
                 textAlign: TextAlign.center,
                 style: theme.textTheme.titleLarge,
               ),
               const SizedBox(height: 6),
               Text(
-                'Word, PDF, JPG, PNG, WebP and iPhone HEIC photos. One or many.',
+                'Word, Excel, PDF, JPG, PNG and iPhone HEIC photos. One or many.',
                 textAlign: TextAlign.center,
                 style: theme.textTheme.bodyMedium?.copyWith(color: c.textMuted),
               ),
               const SizedBox(height: Dt.s20),
-              FilledButton.icon(
-                key: const ValueKey('converter-pick'),
-                onPressed: reading ? null : onPick,
-                icon: const Icon(Icons.add, size: 18),
-                label: const Text('Choose files'),
+              Wrap(
+                spacing: Dt.s12,
+                runSpacing: Dt.s12,
+                alignment: WrapAlignment.center,
+                children: [
+                  if (onScan != null) ...[
+                    FilledButton.icon(
+                      key: const ValueKey('converter-scan'),
+                      onPressed: reading ? null : onScan,
+                      icon: const Icon(
+                        Icons.document_scanner_outlined,
+                        size: 18,
+                      ),
+                      label: const Text('Scan'),
+                    ),
+                    OutlinedButton.icon(
+                      key: const ValueKey('converter-pick'),
+                      onPressed: reading ? null : onPick,
+                      icon: const Icon(Icons.add, size: 18),
+                      label: const Text('Choose files'),
+                    ),
+                  ] else
+                    FilledButton.icon(
+                      key: const ValueKey('converter-pick'),
+                      onPressed: reading ? null : onPick,
+                      icon: const Icon(Icons.add, size: 18),
+                      label: const Text('Choose files'),
+                    ),
+                ],
               ),
               const SizedBox(height: Dt.s20),
               const _Promise(),
@@ -438,7 +516,16 @@ class _Promise extends StatelessWidget {
 }
 
 IconData converterToolIcon(ConverterTool t) => switch (t) {
+  ConverterTool.scan => Icons.document_scanner_outlined,
   ConverterTool.word => Icons.description_outlined,
+  ConverterTool.sheet => Icons.table_chart_outlined,
+  ConverterTool.sign => Icons.draw_outlined,
+  ConverterTool.fill => Icons.checklist_outlined,
+  ConverterTool.stamp => Icons.approval_outlined,
+  ConverterTool.cover => Icons.format_color_fill,
+  ConverterTool.password => Icons.lock_outline,
+  ConverterTool.text => Icons.text_snippet_outlined,
+  ConverterTool.toWord => Icons.edit_document,
   ConverterTool.pages => Icons.auto_awesome_motion_outlined,
   ConverterTool.shrink => Icons.compress,
   ConverterTool.toPictures => Icons.photo_library_outlined,
@@ -447,21 +534,40 @@ IconData converterToolIcon(ConverterTool t) => switch (t) {
 
 /// What can be done, each opening the file chooser for it.
 class _WhatItDoes extends StatelessWidget {
-  const _WhatItDoes({required this.onPick});
+  const _WhatItDoes({required this.group, required this.onPick});
+  final ToolGroup group;
   final void Function(ConverterTool tool) onPick;
 
   @override
-  Widget build(BuildContext context) => _Cards(
-    children: [
-      for (final t in ConverterTool.values)
-        _ToolCard(
-          key: ValueKey('converter-start-${t.name}'),
-          tool: t,
-          chosen: false,
-          onTap: () => onPick(t),
+  Widget build(BuildContext context) {
+    final phone = MediaQuery.sizeOf(context).width < 600;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: Text(
+            group.label,
+            style: Theme.of(context).textTheme.titleSmall,
+          ),
         ),
-    ],
-  );
+        _Cards(
+          least: 2,
+          children: [
+            for (final t in ConverterTool.values)
+              if (t.group == group)
+                _ToolCard(
+                  key: ValueKey('converter-start-${t.name}'),
+                  tool: t,
+                  chosen: false,
+                  brief: phone,
+                  onTap: () => onPick(t),
+                ),
+          ],
+        ),
+      ],
+    );
+  }
 }
 
 /// Equal cards, as many beside each other as fit.
@@ -592,7 +698,9 @@ class _ToolPicker extends ConsumerWidget {
           tool: t,
           chosen: t == state.tool,
           // A phone: the names are enough, the choices are what's next.
-          brief: MediaQuery.sizeOf(context).width < 600,
+          // Many: the same, so they don't push the choices away.
+          brief:
+              state.tools.length > 6 || MediaQuery.sizeOf(context).width < 600,
           onTap: state.busy
               ? null
               : () => ref.read(converterProvider.notifier).choose(t),
@@ -607,11 +715,13 @@ class _Files extends ConsumerWidget {
     required this.state,
     required this.thumbs,
     required this.onAdd,
+    required this.onScan,
   });
 
   final ConverterState state;
   final PageThumbs thumbs;
   final VoidCallback onAdd;
+  final VoidCallback? onScan;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -657,6 +767,15 @@ class _Files extends ConsumerWidget {
                   child: const Text('Clear'),
                 ),
                 const SizedBox(width: 4),
+                if (onScan != null) ...[
+                  IconButton.outlined(
+                    key: const ValueKey('converter-scan-more'),
+                    tooltip: 'Scan more pages',
+                    onPressed: state.busy ? null : onScan,
+                    icon: const Icon(Icons.document_scanner_outlined, size: 20),
+                  ),
+                  const SizedBox(width: 8),
+                ],
                 if (MediaQuery.sizeOf(context).width < 600)
                   IconButton.outlined(
                     key: const ValueKey('converter-add'),
@@ -676,14 +795,16 @@ class _Files extends ConsumerWidget {
           ),
           ConstrainedBox(
             // Many files: they scroll here, so the choices stay near.
-            constraints: const BoxConstraints(maxHeight: 268),
+            constraints: BoxConstraints(
+              maxHeight: state.items.any((i) => i.locked) ? 360 : 268,
+            ),
             child: ListView.builder(
               shrinkWrap: true,
               padding: EdgeInsets.zero,
               itemCount: n,
               itemBuilder: (context, i) => _FileRow(
                 item: state.items[i],
-                used: state.tool?.takes(state.items[i].kind) ?? true,
+                used: state.tool?.works(state.items[i]) ?? true,
                 thumbs: thumbs,
                 onRemove: state.busy
                     ? null
@@ -721,9 +842,15 @@ class _FileRow extends StatelessWidget {
     final facts = [
       sizeInWords(item.size),
       if (item.kind == FileKind.word) 'Word',
-      if (item.kind == FileKind.pdf) pages == 1 ? '1 page' : '$pages pages',
+      if (item.kind == FileKind.sheet) 'Excel',
+      if (item.kind == FileKind.csv) 'Table',
+      if (item.locked)
+        'needs its password'
+      else if (item.kind == FileKind.pdf)
+        pages == 1 ? '1 page' : '$pages pages',
       if (item.kind.picture) '${item.width} × ${item.height}',
-      if (!used) 'not used here',
+      if (item.opened) 'opened with its password',
+      if (!used && !item.locked) 'not used here',
     ].join(' · ');
     final caution = item.notes.adobeOnly
         ? 'Adobe form: it only shows in full in Adobe Reader. Print it to a '
@@ -738,7 +865,7 @@ class _FileRow extends StatelessWidget {
         border: Border(top: BorderSide(color: line)),
       ),
       child: Opacity(
-        opacity: used ? 1 : .55,
+        opacity: used || item.locked ? 1 : .55,
         child: Row(
           children: [
             SizedBox(
@@ -772,6 +899,7 @@ class _FileRow extends StatelessWidget {
                         color: c.warningFg,
                       ),
                     ),
+                  if (item.locked) _Unlock(item),
                 ],
               ),
             ),
@@ -786,6 +914,87 @@ class _FileRow extends StatelessWidget {
       ),
     );
   }
+}
+
+/// A locked PDF's password, asked for in its row.
+class _Unlock extends ConsumerStatefulWidget {
+  const _Unlock(this.item);
+  final ConverterItem item;
+
+  @override
+  ConsumerState<_Unlock> createState() => _UnlockState();
+}
+
+class _UnlockState extends ConsumerState<_Unlock> {
+  final _text = TextEditingController();
+  bool _busy = false;
+  bool _hidden = true;
+  String? _wrong;
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
+
+  Future<void> _open() async {
+    if (_busy || _text.text.isEmpty) return;
+    setState(() => _busy = true);
+    final why = await ref
+        .read(converterProvider.notifier)
+        .unlock(widget.item.id, _text.text);
+    if (mounted) {
+      setState(() {
+        _busy = false;
+        _wrong = why;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: 6, right: 8),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Flexible(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 260),
+            child: TextField(
+              key: ValueKey('converter-unlock-${widget.item.id}'),
+              controller: _text,
+              obscureText: _hidden,
+              autocorrect: false,
+              enableSuggestions: false,
+              decoration: InputDecoration(
+                isDense: true,
+                hintText: 'Password',
+                errorText: _wrong,
+                errorMaxLines: 2,
+                suffixIcon: IconButton(
+                  tooltip: _hidden ? 'Show it' : 'Hide it',
+                  onPressed: () => setState(() => _hidden = !_hidden),
+                  icon: Icon(
+                    _hidden
+                        ? Icons.visibility_outlined
+                        : Icons.visibility_off_outlined,
+                    size: 18,
+                  ),
+                ),
+              ),
+              onSubmitted: (_) => _open(),
+            ),
+          ),
+        ),
+        const SizedBox(width: 8),
+        OutlinedButton(
+          key: ValueKey('converter-unlock-go-${widget.item.id}'),
+          onPressed: _busy ? null : _open,
+          child: Text(_busy ? 'Opening' : 'Open'),
+        ),
+      ],
+    ),
+  );
 }
 
 /// What couldn't be added or converted, until it's closed.
@@ -853,42 +1062,79 @@ class _RunBar extends ConsumerWidget {
     final n = s.taken.length;
     final parts = ConverterNotifier.partsOf(
       s.slots.length,
-      o.split,
+      ConverterNotifier.splitOf(s),
       o.partPages,
     ).length;
     final pages = s.taken.fold(0, (a, i) => a + i.pages.length);
-    final (label, sub, ok) = switch (s.tool!) {
-      ConverterTool.word => (
-        n == 1 ? 'Make PDF' : 'Make $n PDFs',
-        n == 1 ? '1 Word file' : '$n Word files',
-        true,
+    String count(int n, String one, String many) =>
+        n == 1 ? '1 $one' : '$n $many';
+    final files = count(n, 'file', 'files');
+    final made = s.ready.length;
+    final todo = made == 0;
+    final copies = count(made, 'file ready', 'files ready');
+    final pdfs = n == 1 ? 'Make PDF' : 'Make $n PDFs';
+    // Whole files among the pages: how many pages they have isn't known.
+    final whole = s.slots.where((p) => s.item(p.item)?.whole ?? false).length;
+    final (label, sub) = switch (s.tool!) {
+      ConverterTool.scan => (
+        o.scanPictures
+            ? (n == 1 ? 'Make picture' : 'Make $n pictures')
+            : 'Make PDF',
+        count(n, 'page', 'pages'),
       ),
+      ConverterTool.word => (pdfs, count(n, 'Word file', 'Word files')),
+      ConverterTool.sheet => (pdfs, count(n, 'table', 'tables')),
       ConverterTool.pages => (
-        parts == 1 ? 'Make PDF' : 'Make $parts PDFs',
+        parts <= 1 ? 'Make PDF' : 'Make $parts PDFs',
         s.slots.isEmpty
             ? 'No pages left'
-            : s.slots.length == 1
-            ? '1 page'
-            : '${s.slots.length} pages',
-        s.slots.isNotEmpty,
+            : whole == 0
+            ? count(s.slots.length, 'page', 'pages')
+            : [
+                count(whole, 'whole file', 'whole files'),
+                if (s.slots.length > whole)
+                  count(s.slots.length - whole, 'page', 'pages'),
+              ].join(' and '),
       ),
+      ConverterTool.sign ||
+      ConverterTool.fill ||
+      ConverterTool.cover when todo => (
+        editorVerb(s.tool!),
+        'Opens ${n == 1 ? 'its pages' : 'the first file'}',
+      ),
+      ConverterTool.sign => ('Make signed copy', copies),
+      ConverterTool.fill => ('Make filled-in copy', copies),
+      ConverterTool.cover => ('Make blacked-out copy', copies),
+      ConverterTool.stamp => (
+        'Stamp',
+        s.canRun ? files : 'Choose page numbers or a stamp',
+      ),
+      ConverterTool.password =>
+        s.takesOff
+            ? ('Take password off', count(made, 'file', 'files'))
+            : (
+                'Put password on',
+                o.password.isEmpty ? 'Type a password' : files,
+              ),
       ConverterTool.shrink => (
         'Make smaller',
-        '${n == 1 ? '1 file' : '$n files'}, each under '
-            '${sizeInWords(o.limit)}',
-        true,
+        '$files, each under ${sizeInWords(o.limit)}',
+      ),
+      ConverterTool.text => ('Get the text', files),
+      ConverterTool.toWord => (
+        n == 1 ? 'Make Word file' : 'Make $n Word files',
+        files,
       ),
       ConverterTool.toPictures => (
         'Make pictures',
-        pages == 1 ? '1 page' : '$pages pages',
-        true,
+        count(pages, 'page', 'pages'),
       ),
       ConverterTool.picture => (
         n == 1 ? 'Change picture' : 'Change $n pictures',
         o.size == SizeWay.exact ? '${o.width} × ${o.height} pixels' : '',
-        true,
       ),
     };
+    final ok = s.canRun || (todo && n > 0);
     return Container(
       decoration: BoxDecoration(
         color: c.bg,

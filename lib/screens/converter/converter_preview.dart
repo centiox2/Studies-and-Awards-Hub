@@ -48,10 +48,16 @@ class _PreviewState extends ConsumerState<_Preview> {
   }
 
   Future<void> _look() async {
+    if (widget.file.text != null) return;
     try {
-      final item = await ref
-          .read(converterToolsProvider)
-          .look(0, widget.file.name, widget.file.bytes);
+      final tools = ref.read(converterToolsProvider);
+      final f = widget.file;
+      final word = f.password;
+      final item = await tools.look(
+        0,
+        f.name,
+        word == null ? f.bytes : await tools.unlock(f.bytes, word),
+      );
       if (mounted) setState(() => _item = item);
     } catch (_) {
       if (mounted) {
@@ -106,12 +112,23 @@ class _PreviewState extends ConsumerState<_Preview> {
         Expanded(
           child: ColoredBox(
             color: c.chrome,
-            child: _problem != null
+            child: f.text != null
+                ? SingleChildScrollView(
+                    padding: const EdgeInsets.all(20),
+                    child: SelectableText(
+                      f.text!,
+                      key: const ValueKey('converter-preview-text'),
+                      style: theme.textTheme.bodyMedium,
+                    ),
+                  )
+                : _problem != null
                 ? Center(child: Text(_problem!))
                 : item == null
                 ? const Center(child: CircularProgressIndicator())
                 : item.kind == FileKind.pdf
                 ? _pdf(item)
+                : item.whole
+                ? const Center(child: Text('Save it to look at it.'))
                 : InteractiveViewer(
                     maxScale: 8,
                     child: Padding(
