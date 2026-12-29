@@ -975,6 +975,10 @@ class ConverterNotifier extends Notifier<ConverterState> {
       covers: {...state.covers}..remove(id),
       answers: {...state.answers}..remove(id),
       corners: {...state.corners}..remove(id),
+      // A password goes with the last of the files.
+      options: state.items.every((i) => i.id == id)
+          ? state.options.copyWith(password: '', takeOff: false)
+          : null,
     );
     if (!state.tools.contains(state.tool)) {
       final next = _suggested(state.tools);
