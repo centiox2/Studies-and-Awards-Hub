@@ -647,9 +647,9 @@ The connection to Supabase and the sync engine.
 | [source_bytes.dart](../lib/services/converter/source_bytes.dart) | Reads a chosen file where the conversion runs, so it isn't kept in memory before or after. |  |
 | [source_bytes_io.dart](../lib/services/converter/source_bytes_io.dart) |  | readSource() |
 | [source_bytes_none.dart](../lib/services/converter/source_bytes_none.dart) | A browser gives a file's contents, never its place. | readSource() |
-| [text_line.dart](../lib/services/converter/text_line.dart) | A line of writing in a picture, and where it is: parts (0 to 1) of the picture's width and height. | ReadLine |
+| [text_line.dart](../lib/services/converter/text_line.dart) | A line of writing in a picture, and where it is: parts (0 to 1) of the picture's width and height. | ReadLine, placedLines() |
 | [text_reader.dart](../lib/services/converter/text_reader.dart) | Reads what's written in pictures, on the device itself: Google's reader on phones, Windows' own on computers. Nothing is uploaded. |  |
-| [text_reader_io.dart](../lib/services/converter/text_reader_io.dart) | What's written in each of [jpegs]. They're on the device's disk only while they're read. | readPictures(), placedLines() |
+| [text_reader_io.dart](../lib/services/converter/text_reader_io.dart) | What's written in each of [jpegs]. They're on the device's disk only while they're read. | readPictures() |
 | [text_reader_none.dart](../lib/services/converter/text_reader_none.dart) | Whether this device can read what's in a picture. | readPictures() |
 
 ### `lib/services/converter/scan/`
