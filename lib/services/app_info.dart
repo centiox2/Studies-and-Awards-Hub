@@ -7,7 +7,7 @@ import 'package:flutter/foundation.dart'
 /// pubspec.yaml (a test checks), so Settings, the "What's new" window and
 /// the installers all say the same.
 abstract final class AppInfo {
-  static const version = '3.38.0';
+  static const version = '3.39.0';
 
   /// Show "What's new" after an update (the real app only; tests leave it
   /// off so it never covers the screen under test).
@@ -39,6 +39,12 @@ abstract final class AppInfo {
 
   /// Newest first.
   static const releases = <Release>[
+    Release('3.39.0', 'December 2026', [
+      'File converter: Scan papers with an Android phone or tablet. It finds the edges, cleans up the page, puts both sides of an ID on one page, and saves, shares or sends the PDF to a client’s folder or a task. On a computer, it cleans up photos of papers.',
+      'File converter: make one PDF out of pictures, Word files, sheets and PDFs, and turn Excel and CSV files into PDF.',
+      'File converter: sign a PDF, fill in a form, add page numbers or a stamp, put a password on or take it off, and black out details for good.',
+      'File converter: copy the text from a photo or scan, and turn a PDF into a Word file you can edit.',
+    ]),
     Release('3.38.0', 'December 2026', [
       'Android 12 and newer: updates go in by themselves while you’re not using the app, or with one tap on “Update now”. After this one, the phone no longer asks each time.',
     ]),
