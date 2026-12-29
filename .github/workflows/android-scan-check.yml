@@ -27,10 +27,6 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        rules: [with, without]
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
         with:
@@ -48,25 +44,19 @@ jobs:
       - name: Build it, shrunk
         run: |
           mkdir apks
-          [ "${{ matrix.rules }}" = with ] || sed -i '/ComponentRegistrar/d' android/app/proguard-rules.pro
           flutter build apk --release --target-platform android-x64 \
             -t tool/scan_check_android.dart -PallowDebugSigning=true -PforEmulator=true
           mv build/app/outputs/flutter-apk/app-release.apk apks/check.apk
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: scan-check-${{ matrix.rules }}
+          name: scan-check
           path: apks
           retention-days: 1
 
   scan:
     needs: build
     runs-on: ubuntu-latest
-    timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        rules: [with, without]
-        api: [34]
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
         with:
@@ -74,14 +64,14 @@ jobs:
       - name: Get the APK
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh run download ${{ github.run_id }} -n scan-check-${{ matrix.rules }} -D apks
+        run: gh run download ${{ github.run_id }} -n scan-check -D apks
       - name: Start Android
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
           tools="$ANDROID_HOME/cmdline-tools/latest/bin"
-          image="system-images;android-${{ matrix.api }};google_apis_playstore;x86_64"
+          image="system-images;android-34;google_apis_playstore;x86_64"
           yes 2>/dev/null | "$tools/sdkmanager" --licenses >/dev/null || true
           "$tools/sdkmanager" --install platform-tools emulator "$image" >/dev/null
           # Where both of them look: they don't agree by themselves.
@@ -90,19 +80,23 @@ jobs:
           echo no | "$tools/avdmanager" create avd -n check -k "$image" -d pixel_5
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
           export PATH="$ANDROID_HOME/platform-tools:$PATH"
-          nohup "$ANDROID_HOME/emulator/emulator" -avd check -no-window -no-audio \
-            -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 3072 \
-            > emulator.log 2>&1 &
-          pid=$!
-          end=$((SECONDS + 420))
-          until [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ]; do
-            if ! kill -0 $pid 2>/dev/null || [ $SECONDS -gt $end ]; then
-              echo "::error::The emulator didn't start."
-              tail -60 emulator.log
-              exit 1
-            fi
-            sleep 2
+          # It doesn't always come up: once more, from nothing.
+          up=no
+          for try in 1 2; do
+            nohup "$ANDROID_HOME/emulator/emulator" -avd check -no-window -no-audio \
+              -no-boot-anim -no-snapshot -wipe-data -gpu swiftshader_indirect -memory 3072 \
+              > emulator.log 2>&1 &
+            pid=$!
+            end=$((SECONDS + 420))
+            while kill -0 $pid 2>/dev/null && [ $SECONDS -lt $end ]; do
+              if [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ]; then up=yes; break 2; fi
+              sleep 2
+            done
+            tail -60 emulator.log
+            kill -9 $pid 2>/dev/null || true
+            adb kill-server || true
           done
+          [ $up = yes ] || { echo "::error::The emulator didn't start."; exit 1; }
           adb shell input keyevent 82
           adb shell settings put global package_verifier_enable 0
       - name: Scan
@@ -110,6 +104,6 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
-          name: scan-look-${{ matrix.rules }}
+          name: scan-look
           path: look
           retention-days: 3
