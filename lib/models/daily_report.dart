@@ -1713,6 +1713,8 @@ class ReportNotification {
       NotificationKind.gridComment => '$who commented on a record',
       NotificationKind.gridFollow => 'A record you follow changed',
       NotificationKind.message => '$who sent you a message',
+      NotificationKind.newDevice =>
+        'Your account was signed in on a new device',
       NotificationKind.other => 'New in S&A Hub',
     };
   }
