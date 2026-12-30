@@ -419,6 +419,7 @@ Reading and writing the device database.
 | [notification_sound_section.dart](../lib/screens/settings/notification_sound_section.dart) | Settings › Notifications › Sound: which one (kept on this device), with a preview, and a test which says what stops notifications here. | NotificationSoundSection |
 | [notifications_section.dart](../lib/screens/settings/notifications_section.dart) | Settings › Your account › Notifications: which Daily reports notifications you get (kept online, for every device), and to-do reminders on this device. | todoRemindersOn(), NotificationsSection |
 | [roles_dialog.dart](../lib/screens/settings/roles_dialog.dart) | Settings › Users › Roles: the named roles, with how many people have each. Add one, change one (everyone who has it changes with it) or delete one (its people keep their settings). Returns whether anything changed. | describeRole(), RolesDialog, RoleEditor |
+| [security_section.dart](../lib/screens/settings/security_section.dart) | Settings › People › Security (admins): sign-ins that went wrong, new devices, and accounts to tidy up. A press shows that account's sign-ins, where it can be signed out everywhere. | SecuritySection |
 | [settings_screen.dart](../lib/screens/settings/settings_screen.dart) | The online database: status, waiting changes, sync now, and the way out when something can't be sent. | SettingsScreen |
 | [table_access_section.dart](../lib/screens/settings/table_access_section.dart) | Settings › People › Tables staff can use (admins only): every table with who has it. Tick some to give them all to the same people at once, or open one to change just that one. | TableAccessSection |
 | [tour_dialog.dart](../lib/screens/settings/tour_dialog.dart) | One page of the 3.0 tour. | TourPage, showTour() |
@@ -516,7 +517,7 @@ Work that isn't UI: online calls, sync, notifications, logs, exports.
 
 | File | What it is | Declares |
 | --- | --- | --- |
-| [account_services.dart](../lib/services/account_services.dart) | One place the person is signed in. | AccountSession, SessionsService, SignInAttempt, UserSignIns, AccountSignInsService, accountSignInsProvider, NotifyPrefsService, notifyPrefsProvider, sessionsServiceProvider, AuditEntry, AuditFilter, AuditPage, AuditService, auditServiceProvider +4 more |
+| [account_services.dart](../lib/services/account_services.dart) | One place the person is signed in. | AccountSession, SessionsService, SignInAttempt, UserSignIns, AccountSignInsService, accountSignInsProvider, SecurityFinding, SecurityOverview, securityOverviewProvider, NotifyPrefsService, notifyPrefsProvider, sessionsServiceProvider, AuditEntry, AuditFilter +7 more |
 | [ai_summary_service.dart](../lib/services/ai_summary_service.dart) | A request that didn't get through is tried again three times, slowly (5, 10, then 20 seconds on); an answer from the server, or a page that may not be shown, is not. Coming back online loads it again anyway. | aiSummaryServiceProvider, AiSummaryService, summaryRetry(), aiSummaryAccessProvider, aiSummariesProvider, aiAskProvider, askError(), aiSummarySettingsProvider, summaryStatus(), summaryMissed(), summaryAccessGranted() |
 | [airtable_sync_service.dart](../lib/services/airtable_sync_service.dart) | How the online database's Airtable sync is doing (it reads the Applications Tracker itself: what changed every 5 minutes in working hours, everything at night). | AirtableStatus, StudentSyncHealth, AirtableSyncResult, AirtableSyncService, describeAirtableError() |
 | [alert_check.dart](../lib/services/alert_check.dart) | Where to put it right. | AlertFix, AlertProblem, AlertCheck, alertCheckProvider, alertProblems() |
@@ -851,7 +852,7 @@ first (`p_token`) and checks access with `private.` helpers.
 | `admin_save_department` | [20261109120000_daily_reports.sql](../supabase/migrations/20261109120000_daily_reports.sql) |  | [daily_reports_service.dart](../lib/services/daily_reports_service.dart) |
 | `admin_save_role` | [20270106090000_action_rights.sql](../supabase/migrations/20270106090000_action_rights.sql) |  | [cloud_sync.dart](../lib/state/cloud_sync.dart) |
 | `admin_save_user` | [20261109120000_daily_reports.sql](../supabase/migrations/20261109120000_daily_reports.sql) |  | [supabase_cloud_api.dart](../lib/services/cloud/supabase_cloud_api.dart) |
-| `admin_security` | [20270127090000_security_overview.sql](../supabase/migrations/20270127090000_security_overview.sql) |  |  |
+| `admin_security` | [20270127090000_security_overview.sql](../supabase/migrations/20270127090000_security_overview.sql) |  | [account_services.dart](../lib/services/account_services.dart) |
 | `admin_set_department_members` | [20261206090000_departments_manage.sql](../supabase/migrations/20261206090000_departments_manage.sql) |  | [daily_reports_service.dart](../lib/services/daily_reports_service.dart) |
 | `admin_set_password` | [20261121090000_review2_auth.sql](../supabase/migrations/20261121090000_review2_auth.sql) |  | [supabase_cloud_api.dart](../lib/services/cloud/supabase_cloud_api.dart) |
 | `admin_set_profile_password` | [20261121090000_review2_auth.sql](../supabase/migrations/20261121090000_review2_auth.sql) |  | [supabase_cloud_api.dart](../lib/services/cloud/supabase_cloud_api.dart) |
@@ -1750,6 +1751,7 @@ suites: `test/cloud_sync_test.dart` (a fake online database in memory,
 | [review_fixes_test.dart](../test/review_fixes_test.dart) | Fixes from the security and bug review. |
 | [round2_test.dart](../test/round2_test.dart) | Tests: figures count up; a figure with one number in it is read with its words; it counts with its commas and ends on the exact text |
 | [search_test.dart](../test/search_test.dart) | Search ignores punctuation, and quick search finds a client from any page and opens their card. |
+| [security_section_test.dart](../test/security_section_test.dart) | Settings › People › Security: what an admin sees about the accounts. |
 | [security_sweep_test.dart](../test/security_sweep_test.dart) | Tests: programs and scripts are never attached or opened; PowerShell is started by its full path; the server’s own refusals keep their words |
 | [shell_review_fixes_test.dart](../test/shell_review_fixes_test.dart) | Tests: to-do page; keys typed in a text box are text, not page shortcuts; closing the pane keeps what was typed in it |
 | [staff_profiles_test.dart](../test/staff_profiles_test.dart) | Staff profiles (work basics, a photo, an activity summary) and the welcome checklist for new people. |

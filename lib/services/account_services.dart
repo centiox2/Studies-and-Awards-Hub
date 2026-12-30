@@ -134,6 +134,100 @@ final accountSignInsProvider = Provider<AccountSignInsService>(
       AccountSignInsService(ref.read(cloudSyncProvider.notifier).callAsUser),
 );
 
+// ------------------------------------------------------------ security ---
+
+/// One account in the security overview: whose, when, and how often or
+/// where.
+class SecurityFinding {
+  const SecurityFinding({
+    required this.userId,
+    required this.name,
+    this.at,
+    this.times = 0,
+    this.device,
+  });
+
+  final int userId;
+  final String name;
+  final DateTime? at;
+  final int times;
+  final String? device;
+
+  static SecurityFinding fromJson(Map<String, Object?> j) => SecurityFinding(
+    userId: (j['user_id'] as num?)?.toInt() ?? 0,
+    name: j['name'] as String? ?? '',
+    at: _time(j['at']),
+    times: (j['times'] as num?)?.toInt() ?? 0,
+    device: j['device'] as String?,
+  );
+}
+
+/// What an admin should know about the accounts (Settings › People ›
+/// Security).
+class SecurityOverview {
+  const SecurityOverview({
+    this.failed = const [],
+    this.locked = const [],
+    this.devices = const [],
+    this.temporary = const [],
+    this.unused = const [],
+    this.admins = 0,
+    this.signedIn = 0,
+  });
+
+  /// Wrong passwords in the last 7 days.
+  final List<SecurityFinding> failed;
+
+  /// Locked for now, after too many of them.
+  final List<SecurityFinding> locked;
+
+  /// Sign-ins on a new device in the last 30 days.
+  final List<SecurityFinding> devices;
+
+  /// Still on the password an admin gave them.
+  final List<SecurityFinding> temporary;
+
+  /// Not used for 60 days.
+  final List<SecurityFinding> unused;
+  final int admins;
+
+  /// Places where someone is signed in.
+  final int signedIn;
+
+  bool get allWell =>
+      failed.isEmpty &&
+      locked.isEmpty &&
+      devices.isEmpty &&
+      temporary.isEmpty &&
+      unused.isEmpty;
+
+  static SecurityOverview fromJson(Map<String, Object?> j) {
+    List<SecurityFinding> list(String key) => [
+      for (final f in (j[key] as List? ?? const []))
+        SecurityFinding.fromJson(_map(f)),
+    ];
+    return SecurityOverview(
+      failed: list('failed'),
+      locked: list('locked'),
+      devices: list('devices'),
+      temporary: list('temporary'),
+      unused: list('unused'),
+      admins: (j['admins'] as num?)?.toInt() ?? 0,
+      signedIn: (j['signed_in'] as num?)?.toInt() ?? 0,
+    );
+  }
+}
+
+/// Read when it's opened, and again when asked. Admins only.
+final securityOverviewProvider = FutureProvider.autoDispose<SecurityOverview>(
+  (ref) async => SecurityOverview.fromJson(
+    _map(
+      await ref.read(cloudSyncProvider.notifier).callAsUser('admin_security'),
+    ),
+  ),
+  retry: (_, _) => null,
+);
+
 // ------------------------------------------------------- notifications ---
 
 class NotifyPrefsService {

@@ -201,6 +201,17 @@ enum NotificationKind {
     popsUp: true,
   ),
 
+  /// Someone signed in to this account on a device it wasn't on before.
+  newDevice(
+    'new_device',
+    Icons.shield_outlined,
+    Tone.amber,
+    NotificationTopic.other,
+    label: 'Your account is used on a new device',
+    hint: 'So you can act when it wasn’t you',
+    popsUp: true,
+  ),
+
   /// One added to the server after this version: shown with the server's
   /// own title, words and link.
   other(

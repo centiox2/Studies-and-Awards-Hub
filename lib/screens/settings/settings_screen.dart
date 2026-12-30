@@ -50,6 +50,7 @@ import 'departments_section.dart';
 import 'design_gallery.dart';
 import 'diagnostics_section.dart';
 import '../people/profile_sheet.dart' show MyProfileCard;
+import 'security_section.dart';
 import 'table_access_section.dart';
 import 'updates_section.dart';
 import 'users_section.dart';
@@ -441,6 +442,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           DepartmentsSection(),
         ),
         const _Entry(
+          'security',
+          'Security',
+          'security safe sign-ins wrong password locked new device temporary '
+              'unused accounts admins',
+          SecuritySection(),
+        ),
+        const _Entry(
           'table-access',
           'Tables staff can use',
           'airtable tables access permission share staff people view edit '
@@ -539,7 +547,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           'People',
           Icons.groups_2_outlined,
           accounts
-              ? 'Accounts, departments and the tables staff can use.'
+              ? 'Accounts, departments, security and the tables staff can use.'
               : 'Profiles and the admin password.',
           _Group.organisation,
           people,
