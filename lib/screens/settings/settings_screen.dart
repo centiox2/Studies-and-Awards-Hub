@@ -16,6 +16,7 @@ import '../../services/export_actions.dart';
 import '../../services/file_delivery.dart';
 import '../../services/search_text.dart';
 import '../../state/app_state.dart';
+import '../../state/sidebar_state.dart';
 import '../../widgets/app_dialog.dart';
 import '../../widgets/app_layout.dart';
 import '../../widgets/parts/logo_loading.dart';
@@ -202,7 +203,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         'theme',
         'Theme and text size',
         'dark light mode colour font bigger smaller zoom read compact '
-            'comfortable density row height more on screen',
+            'comfortable density row height more on screen menu sidebar '
+            'recent recently opened',
         _Section(
           title: 'Theme and text size',
           icon: Icons.palette_outlined,
@@ -234,6 +236,16 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   showSelectedIcon: false,
                   onSelectionChanged: (s) =>
                       ref.read(compactProvider.notifier).set(s.first),
+                ),
+              if (AppLayout.sidebar(context))
+                FilterChip(
+                  key: const ValueKey('menu-recent-switch'),
+                  label: const Text('Recently opened in the menu'),
+                  tooltip:
+                      'The last 3 records, tasks or tables you opened, at '
+                      'the foot of the menu',
+                  selected: ref.watch(menuRecentProvider),
+                  onSelected: ref.read(menuRecentProvider.notifier).set,
                 ),
             ],
           ),

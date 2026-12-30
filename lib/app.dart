@@ -44,6 +44,7 @@ import 'screens/revenue/revenue_screen.dart';
 import 'screens/revenue/scan_payments.dart';
 import 'services/share_receiver.dart';
 import 'screens/settings/settings_screen.dart';
+import 'screens/sidebar/app_sidebar.dart';
 import 'screens/todo/quick_todo.dart';
 import 'screens/todo/todo_screen.dart';
 import 'services/ai_summary_service.dart' show aiSummariesProvider;
@@ -57,6 +58,7 @@ import 'state/app_state.dart';
 import 'state/app_visibility.dart';
 import 'state/menu_pages.dart';
 import 'state/mobile_navigation.dart';
+import 'state/sidebar_state.dart';
 import 'services/auto_backup.dart';
 import 'services/error_reporter.dart';
 import 'services/app_diagnostic_log.dart';
@@ -72,9 +74,7 @@ import 'widgets/kept_pages.dart';
 import 'widgets/parts/lists.dart' show AppListRow;
 import 'widgets/numeric_field.dart';
 import 'widgets/app_page_header.dart';
-import 'widgets/clarity.dart';
 import 'services/converter/converter_state.dart' show converterProvider;
-import 'services/export_actions.dart';
 import 'services/export_mark.dart';
 import 'services/change_history.dart';
 import 'services/grid_tables.dart' show gridTablesProvider;
@@ -526,6 +526,15 @@ class _HomeShellState extends ConsumerState<HomeShell> {
     if (event.logicalKey == LogicalKeyboardKey.keyK) {
       // Handled, so the browser doesn't also open its own Ctrl+K search.
       showQuickSearch(context);
+      return KeyEventResult.handled;
+    }
+    // The sidebar, for everyone. (Nothing here is made bold with Ctrl+B.)
+    if (event.logicalKey == LogicalKeyboardKey.keyB &&
+        !HardwareKeyboard.instance.isShiftPressed &&
+        !HardwareKeyboard.instance.isAltPressed &&
+        AppLayout.sidebar(context) &&
+        ModalRoute.of(context)?.isCurrent != false) {
+      moveSidebar(ref, collapsed: !ref.read(sidebarCollapsedProvider));
       return KeyEventResult.handled;
     }
     if (_isViewer) return KeyEventResult.ignored;
@@ -1225,8 +1234,9 @@ class _HomeShellState extends ConsumerState<HomeShell> {
         child: Consumer(
           builder: (context, ref, column) => _SettledWidth(
             // Over the page, the menu doesn't change the page's width.
-            moving: !overPage && ref.watch(_sidebarMovingProvider),
+            moving: !overPage && ref.watch(sidebarMovingProvider),
             collapsed: ref.watch(sidebarCollapsedProvider),
+            openWidth: ref.watch(sidebarWidthProvider),
             child: column!,
           ),
           child: Column(
@@ -1247,14 +1257,16 @@ class _HomeShellState extends ConsumerState<HomeShell> {
           Consumer(
             builder: (context, ref, page) {
               final sideWidth = overPage || ref.watch(sidebarCollapsedProvider)
-                  ? _AppSidebar.stripWidth
-                  : _AppSidebar.fullWidth;
+                  ? AppSidebar.stripWidth
+                  : ref.watch(sidebarWidthProvider);
               return TweenAnimationBuilder<double>(
                 tween: Tween(end: sideWidth),
-                duration: Motion.of(context, _AppSidebar.duration),
-                curve: _AppSidebar.curve,
+                duration: ref.watch(sidebarDraggedProvider)
+                    ? Duration.zero
+                    : Motion.of(context, AppSidebar.duration),
+                curve: AppSidebar.curve,
                 onEnd: () =>
-                    ref.read(_sidebarMovingProvider.notifier).set(false),
+                    ref.read(sidebarMovingProvider.notifier).set(false),
                 builder: (_, edge, page) =>
                     Positioned.fill(left: edge, child: page!),
                 child: page,
@@ -1272,11 +1284,11 @@ class _HomeShellState extends ConsumerState<HomeShell> {
                     ignoring: !open,
                     child: AnimatedOpacity(
                       opacity: open ? 1 : 0,
-                      duration: Motion.of(context, _AppSidebar.duration),
-                      curve: _AppSidebar.curve,
+                      duration: Motion.of(context, AppSidebar.duration),
+                      curve: AppSidebar.curve,
                       child: GestureDetector(
                         key: const ValueKey('sidebar-scrim'),
-                        onTap: () => _moveSidebar(ref, collapsed: true),
+                        onTap: () => moveSidebar(ref, collapsed: true),
                         child: ColoredBox(color: c.scrim),
                       ),
                     ),
@@ -1289,16 +1301,17 @@ class _HomeShellState extends ConsumerState<HomeShell> {
             top: 0,
             bottom: 0,
             child: RepaintBoundary(
-              child: _AppSidebar(
+              child: AppSidebar(
+                overPage: overPage,
                 reportDue: reportDue,
                 reportCount: reportCount,
                 menu: ref.watch(menuEntriesProvider),
                 selected: tab,
                 onOpened: () {
-                  if (overPage) _moveSidebar(ref, collapsed: true);
+                  if (overPage) moveSidebar(ref, collapsed: true);
                 },
                 onSearch: () {
-                  if (overPage) _moveSidebar(ref, collapsed: true);
+                  if (overPage) moveSidebar(ref, collapsed: true);
                   showQuickSearch(context);
                 },
               ),
@@ -1365,821 +1378,6 @@ class _MoreBadge extends ConsumerWidget {
         ? of(MenuPage.inbox) ?? of(MenuPage.tasks)
         : of(MenuPage.tasks);
     return entry == null ? icon : _EntryBadge(entry, count, due, icon);
-  }
-}
-
-/// The sidebar (248px): the brand, search, the menu, a backup notice when
-/// one is due, and who's signed in with the light/dark switch and sign out.
-class _AppSidebar extends ConsumerWidget {
-  const _AppSidebar({
-    this.reportDue = false,
-    this.reportCount = 0,
-    required this.menu,
-    required this.selected,
-    required this.onOpened,
-    required this.onSearch,
-  });
-  final List<MenuEntry> menu;
-
-  /// Nothing recorded today yet: a dot on Daily reports.
-  final bool reportDue;
-
-  /// Unread notifications plus work to review.
-  final int reportCount;
-  final AppTab selected;
-
-  /// Something in it was opened (a menu over the page closes).
-  final VoidCallback onOpened;
-
-  /// Null hides the search box (signed out there's nothing to search).
-  final VoidCallback? onSearch;
-
-  static const fullWidth = 248.0;
-  static const stripWidth = 64.0;
-
-  /// Opening and closing: the sidebar and the page beside it move together.
-  static const duration = Duration(milliseconds: 240);
-  static const curve = Curves.easeInOutCubic;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final c = context.clarity;
-    // Each layout keeps its own width while the sidebar opens or closes:
-    // the edge reveals or covers it (nothing is squeezed or laid out again
-    // on each frame), and the menu and the strip of icons fade into each
-    // other.
-    Widget fixed(double width, Widget child) => OverflowBox(
-      alignment: Alignment.topLeft,
-      minWidth: width,
-      maxWidth: width,
-      child: child,
-    );
-    final strip = fixed(stripWidth, _strip(context, ref));
-    final full = fixed(fullWidth, _full(context, ref));
-    return Consumer(
-      builder: (context, ref, _) {
-        final collapsed = ref.watch(sidebarCollapsedProvider);
-        return AnimatedContainer(
-          key: const ValueKey('sidebar'),
-          duration: Motion.of(context, duration),
-          curve: curve,
-          width: collapsed ? stripWidth : fullWidth,
-          // The frame's colour; the page panel beside it draws the edge.
-          decoration: BoxDecoration(color: c.chrome),
-          clipBehavior: Clip.hardEdge,
-          // Both are kept built and cross-fade: opening the sidebar used to
-          // build the whole menu afresh (over a thousand widgets in one frame),
-          // which made it stutter. The hidden one is offstage (not laid out or
-          // painted) once the move has finished.
-          child: _fade(context, collapsed, strip, full),
-        );
-      },
-    );
-  }
-
-  /// The strip of icons and the full menu, built once each; only their
-  /// fade changes from frame to frame.
-  Widget _fade(
-    BuildContext context,
-    bool collapsed,
-    Widget strip,
-    Widget full,
-  ) {
-    return TweenAnimationBuilder<double>(
-      tween: Tween(end: collapsed ? 0 : 1),
-      duration: Motion.of(context, duration),
-      builder: (context, open, _) {
-        Widget layer(String key, double opacity, Widget child) {
-          final shown = opacity > 0;
-          return Offstage(
-            offstage: !shown,
-            child: IgnorePointer(
-              ignoring: opacity < 1,
-              child: ExcludeFocus(
-                excluding: opacity < 1,
-                child: Opacity(
-                  opacity: opacity,
-                  child: KeyedSubtree(key: ValueKey(key), child: child),
-                ),
-              ),
-            ),
-          );
-        }
-
-        final fullOpacity = const Interval(
-          0.25,
-          1,
-          curve: Curves.easeOut,
-        ).transform(open);
-        final stripOpacity = const Interval(
-          0.5,
-          1,
-          curve: Curves.easeIn,
-        ).transform(1 - open);
-        return Stack(
-          alignment: Alignment.topLeft,
-          fit: StackFit.expand,
-          children: [
-            layer('sidebar-strip', stripOpacity, strip),
-            layer('sidebar-full', fullOpacity, full),
-          ],
-        );
-      },
-    );
-  }
-
-  /// What's waiting on a page of the menu: a count, or a dot when nothing
-  /// has been submitted today.
-  Widget? _waiting(BuildContext context, WidgetRef ref, MenuEntry e) {
-    if (e.page == MenuPage.inbox) {
-      final chats = ref.watch(inboxCountProvider);
-      return chats == 0
-          ? null
-          : Tooltip(
-              message: 'Chats with something new',
-              child: Badge.count(
-                key: const ValueKey('inbox-count'),
-                count: chats,
-              ),
-            );
-    }
-    final reports = e.has(AppTab.dailyReports) ? reportCount : 0;
-    final given = e.has(AppTab.todo) ? ref.watch(todoNewCountProvider) : 0;
-    if (reports + given > 0) {
-      return Tooltip(
-        message: [
-          if (reports > 0) 'New notifications or work to review',
-          if (given > 0) 'To-dos given to you by a colleague',
-        ].join('\n'),
-        child: Badge.count(
-          key: ValueKey(reports > 0 ? 'report-count' : 'todo-new-count'),
-          count: reports + given,
-        ),
-      );
-    }
-    if (e.has(AppTab.dailyReports) && reportDue) {
-      return Tooltip(
-        message: 'Nothing submitted today yet',
-        child: Container(
-          key: const ValueKey('report-due-dot'),
-          width: 8,
-          height: 8,
-          decoration: BoxDecoration(
-            color: context.clarity.seriesNew,
-            shape: BoxShape.circle,
-          ),
-        ),
-      );
-    }
-    return null;
-  }
-
-  /// One page of the menu.
-  Widget _navItem(
-    BuildContext context,
-    WidgetRef ref,
-    MenuEntry e, {
-    bool strip = false,
-  }) {
-    final active = e.has(selected);
-    void open() {
-      openMenuEntry(ref, e);
-      onOpened();
-    }
-
-    final dot = _waiting(context, ref, e);
-    return strip
-        ? _railItem(context, e, dot, active, open)
-        : _line(
-            context,
-            key: ValueKey('menu-${e.lead.name}'),
-            icon: e.icon,
-            label: e.label,
-            active: active,
-            onTap: open,
-            trailing: [
-              ?dot,
-              if (e.has(AppTab.todo)) const QuickTodoButton(compact: true),
-            ],
-          );
-  }
-
-  /// A line of the full menu: an icon and a name.
-  Widget _line(
-    BuildContext context, {
-    required Key key,
-    required IconData icon,
-    required String label,
-    required VoidCallback onTap,
-    bool active = false,
-    List<Widget> trailing = const [],
-  }) {
-    final c = context.clarity;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 1),
-      child: AnimatedHighlight(
-        on: active,
-        color: c.selectedBg,
-        radius: Dt.rSm,
-        child: Material(
-          color: Colors.transparent,
-          borderRadius: BorderRadius.circular(Dt.rSm),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            key: key,
-            borderRadius: BorderRadius.circular(Dt.rSm),
-            hoverColor: c.text.withValues(alpha: 0.05),
-            onTap: onTap,
-            child: Semantics(
-              selected: active,
-              button: true,
-              child: ConstrainedBox(
-                constraints: BoxConstraints(
-                  minHeight: MediaQuery.textScalerOf(context).scale(13) + 21,
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  child: Row(
-                    children: [
-                      Icon(
-                        icon,
-                        size: 18,
-                        color: active ? c.text : c.textMuted,
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Text(
-                          label,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context).textTheme.labelMedium
-                              ?.copyWith(
-                                fontWeight: active
-                                    ? FontWeight.w600
-                                    : FontWeight.w500,
-                                color: active ? c.text : c.textSecondary,
-                              ),
-                        ),
-                      ),
-                      ...trailing,
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  /// One page in the icon rail: a 36px square on a soft tile when it's the
-  /// open page; the name shows on hover.
-  Widget _railItem(
-    BuildContext context,
-    MenuEntry e,
-    Widget? dot,
-    bool active,
-    VoidCallback onTap,
-  ) {
-    final c = context.clarity;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: Center(
-        child: Tooltip(
-          message: e.label,
-          preferBelow: false,
-          verticalOffset: 0,
-          margin: const EdgeInsets.only(left: 56),
-          child: Semantics(
-            selected: active,
-            button: true,
-            label: e.label,
-            child: AnimatedHighlight(
-              on: active,
-              color: c.selectedBg,
-              radius: Dt.rSm,
-              child: Material(
-                color: Colors.transparent,
-                borderRadius: BorderRadius.circular(Dt.rSm),
-                clipBehavior: Clip.antiAlias,
-                child: InkWell(
-                  key: ValueKey('strip-${e.lead.name}'),
-                  hoverColor: c.text.withValues(alpha: 0.06),
-                  onTap: onTap,
-                  child: SizedBox.square(
-                    dimension: 36,
-                    child: Stack(
-                      clipBehavior: Clip.none,
-                      alignment: Alignment.center,
-                      children: [
-                        Icon(
-                          e.icon,
-                          size: 19,
-                          color: active ? c.text : c.textMuted,
-                        ),
-                        if (dot != null)
-                          Positioned(right: 2, top: 2, child: dot),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  /// The menu in the middle, scrolling only if the window is very short:
-  /// Home, what's starred, then the pages under their headings. The rail has
-  /// a thin line where a heading would be.
-  Widget _menu(BuildContext context, WidgetRef ref, {required bool strip}) {
-    final theme = Theme.of(context);
-    final c = context.clarity;
-    Widget heading(String text) => Padding(
-      padding: const EdgeInsets.fromLTRB(12, 14, 12, 6),
-      child: Text(text, style: microLabel(theme)),
-    );
-    final top = [
-      for (final e in menu)
-        if (e.page.group == MenuGroup.top)
-          _navItem(context, ref, e, strip: strip),
-    ];
-    return Expanded(
-      child: ScrollConfiguration(
-        behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
-        child: SingleChildScrollView(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              ...top,
-              if (!strip) _stars(context, ref, heading('Starred')),
-              for (final g in MenuGroup.values)
-                if (g != MenuGroup.top && g != MenuGroup.foot)
-                  if ([
-                        for (final e in menu)
-                          if (e.page.group == g)
-                            _navItem(context, ref, e, strip: strip),
-                      ]
-                      case final items when items.isNotEmpty) ...[
-                    if (strip)
-                      Container(
-                        margin: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-                        height: 1,
-                        color: c.border,
-                      )
-                    else
-                      heading(g.label),
-                    ...items,
-                  ],
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  /// Starred pages, tables and reports (nothing when none are starred).
-  Widget _stars(BuildContext context, WidgetRef ref, Widget heading) {
-    final stars = ref.watch(menuStarsProvider);
-    if (stars.isEmpty) return const SizedBox.shrink();
-    return Column(
-      key: const ValueKey('menu-favourites'),
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        heading,
-        for (final s in stars)
-          _line(
-            context,
-            key: ValueKey('favourite-${s.id}'),
-            icon: s.icon,
-            label: s.label,
-            active: s.view == selected,
-            onTap: () {
-              s.open(ref);
-              onOpened();
-            },
-          ),
-      ],
-    );
-  }
-
-  Widget _full(BuildContext context, WidgetRef ref) {
-    final c = context.clarity;
-    final backupDue = ref.watch(backupDueProvider);
-    final lastBackup = ref.watch(lastBackupProvider);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 18, 12, 14),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              const Expanded(child: _Brand()),
-              IconButton(
-                key: const ValueKey('sidebar-collapse'),
-                tooltip: 'Close sidebar',
-                onPressed: () => _moveSidebar(ref, collapsed: true),
-                icon: const Icon(Icons.chevron_left_rounded, size: 20),
-              ),
-            ],
-          ),
-          const SizedBox(height: 14),
-          if (onSearch != null) ...[
-            _SearchBox(onTap: onSearch!),
-            const SizedBox(height: 18),
-          ],
-          _menu(context, ref, strip: false),
-          const SizedBox(height: 12),
-          if (backupDue) ...[
-            NoticeBox(
-              key: const ValueKey('backup-notice'),
-              title: lastBackup == null
-                  ? 'No backup yet'
-                  : 'Last backup '
-                        '${DateTime.now().difference(lastBackup).inDays} days ago',
-              message:
-                  'Data lives only on this device. Save a copy to USB or '
-                  'email.',
-              actionLabel: 'Back up now',
-              onAction: () => backupToFile(context, ref),
-            ),
-            const SizedBox(height: 12),
-          ],
-          // Settings at the foot of the menu, above who's signed in.
-          for (final e in menu)
-            if (e.page.group == MenuGroup.foot) _navItem(context, ref, e),
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 10),
-            child: Divider(height: 1, color: c.border),
-          ),
-          const _UserRow(),
-        ],
-      ),
-    );
-  }
-
-  /// The icon rail (the default): the mark, the pages, then search,
-  /// settings, opening the full sidebar and who's signed in at the foot.
-  Widget _strip(BuildContext context, WidgetRef ref) {
-    final c = context.clarity;
-    final backupDue = ref.watch(backupDueProvider);
-    Widget railButton({
-      required Key key,
-      required String tooltip,
-      required IconData icon,
-      required VoidCallback onPressed,
-    }) => Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: Center(
-        child: IconButton(
-          key: key,
-          tooltip: tooltip,
-          onPressed: onPressed,
-          style: IconButton.styleFrom(
-            fixedSize: const Size.square(36),
-            minimumSize: const Size.square(36),
-            foregroundColor: c.textMuted,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(Dt.rSm),
-            ),
-          ),
-          icon: Icon(icon, size: 19),
-        ),
-      ),
-    );
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(0, 16, 0, 16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const Center(child: _BrandMark(size: 36)),
-          const SizedBox(height: 18),
-          _menu(context, ref, strip: true),
-          if (backupDue)
-            Center(
-              child: Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: IconButton(
-                  key: const ValueKey('strip-backup'),
-                  tooltip: 'No recent backup — back up now',
-                  onPressed: () => backupToFile(context, ref),
-                  style: IconButton.styleFrom(
-                    backgroundColor: c.noticeBg,
-                    foregroundColor: c.noticeFg,
-                    side: BorderSide(color: c.noticeBorder),
-                  ),
-                  icon: const Icon(Icons.backup_outlined, size: 18),
-                ),
-              ),
-            ),
-          if (onSearch != null)
-            railButton(
-              key: const ValueKey('strip-search'),
-              tooltip: 'Search (Ctrl K)',
-              icon: Icons.search,
-              onPressed: onSearch!,
-            ),
-          for (final e in menu)
-            if (e.page.group == MenuGroup.foot)
-              _navItem(context, ref, e, strip: true),
-          railButton(
-            key: const ValueKey('sidebar-expand'),
-            tooltip: 'Open sidebar',
-            icon: Icons.keyboard_double_arrow_right_rounded,
-            onPressed: () => _moveSidebar(ref, collapsed: false),
-          ),
-          const SizedBox(height: 4),
-          const _UserRow(strip: true),
-        ],
-      ),
-    );
-  }
-}
-
-/// The "S&A" mark and the company.
-class _Brand extends StatelessWidget {
-  const _Brand();
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final c = context.clarity;
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      child: Row(
-        children: [
-          const _BrandMark(size: 32),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  Dt.appName,
-                  style: theme.textTheme.titleSmall?.copyWith(fontSize: 15),
-                ),
-                Tooltip(
-                  message: Dt.companyName,
-                  child: Text(
-                    Dt.companyShort,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: c.textMuted,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Looks like a field; opens the quick search (Ctrl K).
-class _SearchBox extends StatelessWidget {
-  const _SearchBox({required this.onTap});
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final c = context.clarity;
-    return Semantics(
-      button: true,
-      label: 'Search',
-      child: Material(
-        color: c.surface,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(Dt.rSm),
-          side: BorderSide(color: c.border),
-        ),
-        child: InkWell(
-          key: const ValueKey('sidebar-search'),
-          borderRadius: BorderRadius.circular(Dt.rSm),
-          onTap: onTap,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 36),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              child: Row(
-                children: [
-                  Icon(Icons.search, size: 18, color: c.textMuted),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      'Search…',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.labelMedium?.copyWith(
-                        color: c.textMuted,
-                      ),
-                    ),
-                  ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 5,
-                      vertical: 1,
-                    ),
-                    decoration: BoxDecoration(
-                      border: Border.all(color: c.border),
-                      borderRadius: BorderRadius.circular(Dt.rTag),
-                    ),
-                    child: Text(
-                      'Ctrl K',
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        fontSize: 11,
-                        color: c.textMuted,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Who's signed in (tap for the account menu), the light/dark switch and
-/// sign out.
-class _UserRow extends ConsumerWidget {
-  const _UserRow({this.strip = false});
-
-  /// The closed sidebar: avatar, light/dark and sign out, one under another.
-  final bool strip;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final theme = Theme.of(context);
-    final c = context.clarity;
-    final role = ref.watch(sessionProvider);
-    final user = ref.watch(currentUserProvider);
-    final name = user?.fullName ?? role?.label ?? '';
-    final dark = theme.brightness == Brightness.dark;
-    final avatar = PersonFace(name, size: 30);
-    final account = MenuAnchor(
-      alignmentOffset: const Offset(0, -4),
-      menuChildren: [
-        if (ref.watch(linkedStaffProvider) case final me?)
-          MenuItemButton(
-            key: const ValueKey('menu-your-record'),
-            leadingIcon: const Icon(Icons.badge_outlined, size: 16),
-            onPressed: () => showStaffProfile(context, me.id),
-            child: Text('Your record · ${me.name}'),
-          ),
-        if (user != null) ...[
-          MenuItemButton(
-            leadingIcon: const Icon(Icons.key_outlined, size: 16),
-            onPressed: () => showChangeOwnPassword(context),
-            child: const Text('Change password'),
-          ),
-          MenuItemButton(
-            key: const ValueKey('menu-sessions'),
-            leadingIcon: const Icon(Icons.devices_outlined, size: 16),
-            onPressed: () => showSessions(context),
-            child: const Text('Your sessions'),
-          ),
-        ],
-        if (user != null || !ref.watch(accountsEnabledProvider))
-          MenuItemButton(
-            key: const ValueKey('menu-recent-changes'),
-            leadingIcon: const Icon(Icons.history_toggle_off, size: 16),
-            onPressed: () => showRecentChanges(context),
-            child: const Text('Recent changes'),
-          ),
-        MenuItemButton(
-          key: const ValueKey('menu-text-size'),
-          leadingIcon: const Icon(Icons.format_size, size: 16),
-          onPressed: () => showTextSize(context),
-          child: const Text('Text size'),
-        ),
-        MenuItemButton(
-          leadingIcon: const Icon(Icons.keyboard_outlined, size: 16),
-          onPressed: () => showShortcutsDialog(context),
-          child: const Text('Keyboard shortcuts'),
-        ),
-        MenuItemButton(
-          leadingIcon: const Icon(Icons.refresh, size: 16),
-          onPressed: () => ref.read(dataVersionProvider.notifier).bump(),
-          child: const Text('Refresh data'),
-        ),
-        // The rail keeps only the avatar: light/dark and signing out live
-        // in its menu.
-        if (strip) ...[
-          const Divider(height: 1),
-          MenuItemButton(
-            key: const ValueKey('theme-toggle'),
-            leadingIcon: Icon(
-              dark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
-              size: 16,
-            ),
-            onPressed: () => ref
-                .read(themeModeProvider.notifier)
-                .toggle(MediaQuery.platformBrightnessOf(context)),
-            child: Text(dark ? 'Switch to light' : 'Switch to dark'),
-          ),
-          MenuItemButton(
-            key: ValueKey(user != null ? 'sign-out' : 'switch-profile'),
-            leadingIcon: Icon(
-              user != null ? Icons.logout : Icons.switch_account_outlined,
-              size: 16,
-            ),
-            onPressed: () => ref.read(sessionProvider.notifier).signOut(),
-            child: Text(user != null ? 'Sign out' : 'Switch profile'),
-          ),
-        ],
-      ],
-      builder: (context, controller, _) => Tooltip(
-        message: strip ? name : '',
-        child: InkWell(
-          key: const ValueKey('account-menu'),
-          borderRadius: BorderRadius.circular(Dt.rSm),
-          onTap: () =>
-              controller.isOpen ? controller.close() : controller.open(),
-          child: Padding(
-            padding: const EdgeInsets.all(4),
-            child: strip
-                ? avatar
-                : Row(
-                    children: [
-                      avatar,
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              name,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: theme.textTheme.labelMedium?.copyWith(
-                                fontWeight: FontWeight.w600,
-                                color: c.text,
-                              ),
-                            ),
-                            Text(
-                              user?.role == UserRole.admin
-                                  ? 'Administrator'
-                                  : user?.role.label ??
-                                        (role == null ? '' : 'Profile'),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                color: c.textMuted,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-          ),
-        ),
-      ),
-    );
-    final themeButton = IconButton(
-      key: const ValueKey('theme-toggle'),
-      tooltip: dark ? 'Switch to light' : 'Switch to dark',
-      onPressed: () => ref
-          .read(themeModeProvider.notifier)
-          .toggle(MediaQuery.platformBrightnessOf(context)),
-      icon: Icon(
-        dark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
-        size: 18,
-      ),
-    );
-    final signOut = user != null
-        ? IconButton(
-            key: const ValueKey('sign-out'),
-            tooltip: 'Sign out',
-            onPressed: () => ref.read(sessionProvider.notifier).signOut(),
-            icon: const Icon(Icons.logout, size: 18),
-          )
-        : IconButton(
-            key: const ValueKey('switch-profile'),
-            tooltip: 'Switch profile',
-            onPressed: () => ref.read(sessionProvider.notifier).signOut(),
-            icon: const Icon(Icons.switch_account_outlined, size: 18),
-          );
-    if (strip) return Center(child: account);
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 4),
-      child: Row(
-        children: [
-          Expanded(child: account),
-          themeButton,
-          signOut,
-        ],
-      ),
-    );
   }
 }
 
@@ -2522,27 +1720,6 @@ void _showAccountSheet(BuildContext context, WidgetRef ref) {
   );
 }
 
-/// The S&A mark: the brand gold square with "S&A" in the page colour.
-class _BrandMark extends StatelessWidget {
-  const _BrandMark({this.size = 28});
-  final double size;
-
-  // The Studies and Awards logo on its light square, readable on both
-  // themes.
-  @override
-  Widget build(BuildContext context) => ClipRRect(
-    borderRadius: BorderRadius.circular(size * 0.28),
-    child: Image.asset(
-      Dt.logoAsset,
-      key: const ValueKey('brand-logo'),
-      width: size,
-      height: size,
-      filterQuality: FilterQuality.medium,
-      semanticLabel: '${Dt.companyName} logo',
-    ),
-  );
-}
-
 /// A page's title above its content. Once the content is scrolled, a thin
 /// line shows under the title, so the content reads as sliding beneath it
 /// rather than being cut off.
@@ -2612,29 +1789,6 @@ class _ScrollEdgeHeaderState extends State<_ScrollEdgeHeader> {
   }
 }
 
-/// The sidebar opening or closing: the page keeps its width until it ends.
-final _sidebarMovingProvider = NotifierProvider<_SidebarMoving, bool>(
-  _SidebarMoving.new,
-);
-
-class _SidebarMoving extends Notifier<bool> {
-  @override
-  bool build() => false;
-  void set(bool v) => state = v;
-}
-
-/// Opens or closes the sidebar, the page keeping its width while it moves.
-void _moveSidebar(WidgetRef ref, {required bool collapsed}) {
-  if (ref.read(sidebarCollapsedProvider) == collapsed) return;
-  final moving = ref.read(_sidebarMovingProvider.notifier)..set(true);
-  ref.read(sidebarCollapsedProvider.notifier).set(collapsed);
-  // In case the move's end is never heard (no animation at all).
-  Future.delayed(
-    _AppSidebar.duration + const Duration(milliseconds: 120),
-    () => moving.set(false),
-  );
-}
-
 /// [child] laid out once at the width it will have when the sidebar has
 /// finished moving, while the box around it changes size frame by frame:
 /// closing, the page is already at its wider width and is uncovered as the
@@ -2644,10 +1798,14 @@ class _SettledWidth extends StatefulWidget {
   const _SettledWidth({
     required this.moving,
     required this.collapsed,
+    required this.openWidth,
     required this.child,
   });
   final bool moving;
   final bool collapsed;
+
+  /// How wide the sidebar is when it's open.
+  final double openWidth;
   final Widget child;
 
   @override
@@ -2668,7 +1826,7 @@ class _SettledWidthState extends State<_SettledWidth> {
         _measuredCollapsed = widget.collapsed;
       } else if (_measuredCollapsed != widget.collapsed) {
         // The move has just begun: the room the page will have at its end.
-        const change = _AppSidebar.fullWidth - _AppSidebar.stripWidth;
+        final change = widget.openWidth - AppSidebar.stripWidth;
         _width = (_width! + (widget.collapsed ? change : -change)).clamp(
           0.0,
           double.infinity,

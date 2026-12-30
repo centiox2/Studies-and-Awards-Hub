@@ -207,6 +207,8 @@ void main() {
     );
 
     // Switch profile goes back to the profiles.
+    await tester.tap(find.byKey(const ValueKey('account-menu')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('switch-profile')));
     await tester.pumpAndSettle();
     expect(find.text('Who’s using the app?'), findsOneWidget);
@@ -244,6 +246,8 @@ void main() {
     );
 
     // Switch profile signs out for good.
+    await tester.tap(find.byKey(const ValueKey('account-menu')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('switch-profile')));
     await tester.pumpAndSettle();
     expect(auth.rememberedProfile, isNull);
@@ -391,6 +395,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('home-page')), findsOneWidget);
 
+    await tester.tap(find.byKey(const ValueKey('account-menu')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('switch-profile')));
     await tester.pumpAndSettle();
     expect(find.text('Who’s using the app?'), findsOneWidget);

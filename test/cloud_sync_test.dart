@@ -2936,6 +2936,8 @@ void main() {
 
     // Signing out forgets it, online too.
     final tokensBefore = cloud.userTokens.length;
+    await tester.tap(find.byKey(const ValueKey('account-menu')));
+    await settle(tester);
     await tester.tap(find.byKey(const ValueKey('sign-out')));
     await settle(tester);
     expect(container.read(currentUserProvider), isNull);
@@ -6696,6 +6698,8 @@ void main() {
     // once the page is drawn, not before; see LoginScreen.initState).
     expect(focused('login-username'), isTrue);
     await signIn(tester, 'mary.wanjiku', 'mary-pass-1');
+    await tester.tap(find.byKey(const ValueKey('account-menu')));
+    await settle(tester);
     await tester.tap(find.byKey(const ValueKey('sign-out')));
     await settle(tester);
     container.dispose();

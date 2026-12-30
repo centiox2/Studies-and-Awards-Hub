@@ -6,14 +6,17 @@ import 'package:client_tracker/screens/home/home_moved_note.dart';
 import 'package:client_tracker/screens/menu_stars.dart';
 import 'package:client_tracker/screens/staff_management/staff_management_screen.dart';
 import 'package:client_tracker/services/ai_summary_service.dart';
+import 'package:client_tracker/services/app_links.dart';
 import 'package:client_tracker/services/daily_reports_service.dart';
 import 'package:client_tracker/services/favourites_service.dart';
 import 'package:client_tracker/services/grid_tables.dart';
 import 'package:client_tracker/state/app_state.dart';
 import 'package:client_tracker/state/menu_pages.dart';
 import 'package:client_tracker/state/mobile_navigation.dart';
+import 'package:client_tracker/state/sidebar_state.dart';
 import 'package:client_tracker/widgets/clarity.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -348,6 +351,204 @@ void main() {
     expect(container.read(navTabProvider), AppTab.tables);
   });
 
+  group('the sidebar', () {
+    double width(WidgetTester tester) => tester.getSize(key('sidebar')).width;
+    // The full menu's row and the strip's are both built; only one shows.
+    double top(WidgetTester tester, String k) =>
+        tester.getTopLeft(find.byKey(ValueKey(k), skipOffstage: false)).dy;
+
+    Future<TestGesture> mouse(WidgetTester tester) async {
+      final g = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await g.addPointer(location: const Offset(900, 500));
+      addTearDown(g.removePointer);
+      return g;
+    }
+
+    testWidgets('an icon is at one height, open and closed', (tester) async {
+      final container = await pump(tester);
+      await container
+          .read(favouritesProvider.notifier)
+          .toggle(FavouriteKind.page, AppTab.todo.name);
+      await tester.pumpAndSettle();
+      for (final page in ['start', 'dailyReports', 'tables', 'converter']) {
+        expect(
+          top(tester, 'strip-row-$page'),
+          closeTo(top(tester, 'full-row-$page'), .5),
+          reason: page,
+        );
+      }
+      expect(
+        top(tester, 'sidebar-expand'),
+        closeTo(top(tester, 'sidebar-collapse'), .5),
+      );
+      expect(
+        top(tester, 'strip-favourite-page-todo'),
+        closeTo(top(tester, 'favourite-page-todo'), .5),
+      );
+    });
+
+    testWidgets('closed: resting on it shows the names over the page', (
+      tester,
+    ) async {
+      final container = await pump(tester);
+      await tap(tester, 'sidebar-collapse');
+      final page = tester.getRect(key('page-panel'));
+      final g = await mouse(tester);
+      // Only passing by.
+      await g.moveTo(const Offset(30, 300));
+      await tester.pump(const Duration(milliseconds: 200));
+      await g.moveTo(const Offset(900, 500));
+      await tester.pumpAndSettle(const Duration(milliseconds: 300));
+      expect(width(tester), 64);
+      // Staying.
+      await g.moveTo(const Offset(30, 300));
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pumpAndSettle();
+      expect(width(tester), 248);
+      expect(tester.getRect(key('page-panel')), page);
+      expect(find.text('Keep open'), findsOneWidget);
+      expect(container.read(sidebarCollapsedProvider), isTrue);
+      // A page opened from it: the names go.
+      await tester.tap(key('menu-news'));
+      await tester.pumpAndSettle();
+      expect(width(tester), 64);
+      expect(container.read(navTabProvider), AppTab.news);
+      // Away and back, then kept.
+      await g.moveTo(const Offset(900, 500));
+      await tester.pumpAndSettle(const Duration(milliseconds: 300));
+      await g.moveTo(const Offset(30, 300));
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pumpAndSettle();
+      await tester.tap(key('sidebar-collapse'));
+      await tester.pumpAndSettle();
+      expect(container.read(sidebarCollapsedProvider), isFalse);
+      expect(tester.getRect(key('page-panel')).left, 248);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('Ctrl+B opens and closes it, not under a window', (
+      tester,
+    ) async {
+      final container = await pump(tester);
+      Future<void> press() async {
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+        await tester.sendKeyEvent(LogicalKeyboardKey.keyB);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+        await tester.pumpAndSettle();
+      }
+
+      await press();
+      expect(container.read(sidebarCollapsedProvider), isTrue);
+      await press();
+      expect(container.read(sidebarCollapsedProvider), isFalse);
+      await tap(tester, 'sidebar-search');
+      await press();
+      expect(container.read(sidebarCollapsedProvider), isFalse);
+    });
+
+    testWidgets('a heading folds its pages, never the open one', (
+      tester,
+    ) async {
+      final container = await pump(tester);
+      container.read(navTabProvider.notifier).set(AppTab.revenue);
+      await tester.pumpAndSettle();
+      expect(key('menu-reports'), findsOneWidget);
+      await tap(tester, 'group-numbers');
+      expect(key('menu-reports'), findsNothing);
+      expect(key('menu-revenue'), findsOneWidget);
+      container.read(navTabProvider.notifier).set(AppTab.start);
+      await tester.pumpAndSettle();
+      expect(key('menu-revenue'), findsNothing);
+      // Kept on this device.
+      expect(container.read(uiPrefProvider).get('sidebar_folded'), 'numbers');
+      await tap(tester, 'group-numbers');
+      expect(key('menu-revenue'), findsOneWidget);
+    });
+
+    testWidgets('its edge makes it wider, and pressed twice, usual again', (
+      tester,
+    ) async {
+      final container = await pump(tester);
+      final edge = tester.getCenter(key('sidebar-edge'));
+      final g = await tester.startGesture(edge, kind: PointerDeviceKind.mouse);
+      await g.moveBy(const Offset(30, 0));
+      await tester.pump();
+      await g.moveBy(const Offset(40, 0));
+      await tester.pump();
+      expect(tester.getRect(key('page-panel')).left, width(tester));
+      await g.moveBy(const Offset(600, 0));
+      await g.up();
+      await tester.pumpAndSettle();
+      expect(width(tester), SidebarWidth.most);
+      expect(container.read(uiPrefProvider).get('sidebar_width'), '360');
+      container.read(sidebarWidthProvider.notifier).reset();
+      await tester.pumpAndSettle();
+      expect(width(tester), 248);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a short window: the menu fades where it goes on', (
+      tester,
+    ) async {
+      await pump(tester, size: const Size(1366, 640));
+      double shown(String k) => tester
+          .widget<AnimatedOpacity>(
+            find.descendant(of: key('sidebar-full'), matching: key(k)),
+          )
+          .opacity;
+      expect(shown('more-below'), 1);
+      expect(shown('more-above'), 0);
+      await tester.ensureVisible(key('menu-converter'));
+      await tester.pumpAndSettle();
+      expect(shown('more-above'), 1);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('starred things keep the order they’re dragged into', (
+      tester,
+    ) async {
+      final container = await pump(tester);
+      final stars = container.read(favouritesProvider.notifier);
+      await stars.toggle(FavouriteKind.page, starredTableRef(2));
+      await stars.toggle(FavouriteKind.page, AppTab.todo.name);
+      await tester.pumpAndSettle();
+      final g = await tester.startGesture(
+        tester.getCenter(key('favourite-page-todo')),
+        kind: PointerDeviceKind.mouse,
+      );
+      await tester.pump(const Duration(milliseconds: 20));
+      for (var i = 0; i < 6; i++) {
+        await g.moveBy(const Offset(0, 10));
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      await g.up();
+      await tester.pumpAndSettle();
+      List<String> order() => [
+        for (final s in container.read(menuStarsProvider)) s.id,
+      ];
+      expect(order(), ['table-2', 'page-todo']);
+      // One starred since comes after them.
+      await stars.toggle(FavouriteKind.page, AppTab.news.name);
+      await tester.pumpAndSettle();
+      expect(order(), ['table-2', 'page-todo', 'page-news']);
+    });
+
+    testWidgets('what was opened last, for who wants it', (tester) async {
+      final container = await pump(tester);
+      final recent = container.read(recentlyViewedProvider.notifier);
+      for (var i = 1; i <= 4; i++) {
+        recent.note(AppLink(LinkKind.task, '$i'), 'Task number $i');
+      }
+      await tester.pumpAndSettle();
+      expect(key('menu-recent'), findsNothing);
+      container.read(menuRecentProvider.notifier).set(true);
+      await tester.pumpAndSettle();
+      expect(key('menu-recent'), findsOneWidget);
+      expect(find.text('Task number 4'), findsOneWidget);
+      expect(find.text('Task number 1'), findsNothing);
+    });
+  });
+
   testWidgets('search finds pages by what they were called', (tester) async {
     final container = await pump(tester);
     for (final (typed, found, opens) in const [
@@ -556,6 +757,22 @@ void main() {
       } else if (size.width > 1000) {
         await tap(tester, 'sidebar-collapse');
         await shot('rail');
+        final g = await tester.createGesture(kind: PointerDeviceKind.mouse);
+        await g.addPointer(location: const Offset(900, 500));
+        await g.moveTo(const Offset(30, 300));
+        await tester.pump(const Duration(milliseconds: 500));
+        await tester.pumpAndSettle();
+        await shot('peek');
+        await g.removePointer();
+        await tester.pumpAndSettle(const Duration(milliseconds: 300));
+        container.read(foldedGroupsProvider.notifier).toggle(MenuGroup.clients);
+        await tester.pumpAndSettle();
+        await shot('rail-folded');
+        await tap(tester, 'sidebar-expand');
+        // A small laptop.
+        tester.view.physicalSize = Size(1366 * ratio, 680 * ratio);
+        await tester.pumpAndSettle();
+        await shot('short');
       } else {
         await tap(tester, 'sidebar-expand');
         await shot('open');

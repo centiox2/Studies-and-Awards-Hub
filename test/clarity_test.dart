@@ -127,10 +127,14 @@ void main() {
     final app = tester.widget<MaterialApp>(find.byType(MaterialApp));
     // Dark first, as designed.
     expect(app.themeMode, ThemeMode.dark);
+    await tester.tap(find.byKey(const ValueKey('account-menu')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('theme-toggle')));
     await tester.pumpAndSettle();
     final after = tester.widget<MaterialApp>(find.byType(MaterialApp));
     expect(after.themeMode, ThemeMode.light);
+    await tester.tap(find.byKey(const ValueKey('account-menu')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('theme-toggle')));
     await tester.pumpAndSettle();
     expect(

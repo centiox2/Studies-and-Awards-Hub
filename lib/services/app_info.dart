@@ -7,7 +7,7 @@ import 'package:flutter/foundation.dart'
 /// pubspec.yaml (a test checks), so Settings, the "What's new" window and
 /// the installers all say the same.
 abstract final class AppInfo {
-  static const version = '3.43.0';
+  static const version = '3.44.0';
 
   /// Who designed and built the app (Settings › Updates).
   static const developer = 'Mikiyas Welela';
@@ -42,6 +42,13 @@ abstract final class AppInfo {
 
   /// Newest first.
   static const releases = <Release>[
+    Release('3.44.0', 'January 2027', [
+      'Tasks: on a phone each task is a slip of its own. The coloured band on top says how it stands and when it’s due, so you can see where one ends and the next begins.',
+      'Menu: closed, rest the mouse on it to see the names over the page. Ctrl+B opens and closes it.',
+      'Menu: drag its edge to make it wider, fold the headings you don’t use, and drag what you starred into your own order. Starred pages and tables also show when it’s closed.',
+      'Menu: icons stay in place when it opens, a gold line marks the page you’re on, and pointing at an icon says what’s waiting there.',
+      'Menu: light or dark and signing out are under your name. In Settings › Appearance you can also show what you opened last.',
+    ]),
     Release('3.43.0', 'December 2026', [
       'Inbox: a new page to write to a colleague or a group you make yourself. Only the people in a chat can open it, admins included, and what is written is stored encrypted. The conversations of your tasks are there too.',
       'Inbox: share a task, a record, a student, news or revenue in a chat. Each person sees only what they may open.',

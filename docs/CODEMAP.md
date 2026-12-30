@@ -250,6 +250,7 @@ Reading and writing the device database.
 | [task_detail.dart](../lib/screens/daily_reports/task_detail.dart) | A task in full: where it is, when it's due, who it's for, its steps and files, and beside them what it is and its conversation ([talk]: a phone opens on that). | showReportDetails() |
 | [task_files.dart](../lib/screens/daily_reports/task_files.dart) | A task's files: each with its size, who added it and when; Open hands it to the app the computer uses for that kind of file (a phone or the browser saves a copy instead). Attach adds files (10 MB each); | TaskFiles |
 | [task_records.dart](../lib/screens/daily_reports/task_records.dart) | The records linked to a task, each with its main fields, to change here. [onLeave] closes the task, to go to the Tables page. | linkTaskRecord(), TaskRecordsBox, NewTaskRecords |
+| [task_slip.dart](../lib/screens/daily_reports/task_slip.dart) | One task in a phone's list, like a boarding pass: a tinted band on top says how it stands and when it's due, then a tear line with a notch at each side, then the task itself. | TaskSlip, SlipBorder |
 | [task_templates.dart](../lib/screens/daily_reports/task_templates.dart) | A template's name, who sees it and what it fills in: for a new one (Save as template) or one being changed ([existing]). | templateSummary(), showTemplatePicker(), showSaveTemplate(), TemplateEditor |
 | [team_people.dart](../lib/screens/daily_reports/team_people.dart) | Team › People: who has reported today, how yesterday went, what's waiting for you, and each person's week. | previousWorkday(), TeamPeople |
 | [visa_assign.dart](../lib/screens/daily_reports/visa_assign.dart) | Where finding the client's Drive folder got to. | visaListsProvider, VisaClient, VisaFolderState, VisaController, visaCountryName(), countryOfDepartment(), VisaFields |
@@ -427,6 +428,14 @@ Reading and writing the device database.
 | [updates_section.dart](../lib/screens/settings/updates_section.dart) | Settings › Updates: the version on the logo's own colours, what's new in it, who makes the app, and every version before. | UpdatesSection, showWhatsNew(), UpdatesPanel, ReleaseNews |
 | [user_sign_ins.dart](../lib/screens/settings/user_sign_ins.dart) | Settings › Users › ⋯ › Sign-ins and devices: where an account is signed in now, its recent sign-ins (wrong passwords too), and signing it out everywhere. For the admin. | showUserSignIns() |
 | [users_section.dart](../lib/screens/settings/users_section.dart) | Settings › Users (admins only): everyone's account. The admin adds people with a temporary password, gives out roles, resets forgotten passwords and switches accounts off when someone leaves. | UsersSection, pagesForRole(), generateTemporaryPassword(), describeAccountError(), staffLinkSuggestions() |
+
+### `lib/screens/sidebar/`
+
+| File | What it is | Declares |
+| --- | --- | --- |
+| [account_menu.dart](../lib/screens/sidebar/account_menu.dart) | Who's signed in, at the foot of the sidebar. Pressed, it has all that's theirs: light or dark, their password and devices, and signing out. | AccountMenu |
+| [app_sidebar.dart](../lib/screens/sidebar/app_sidebar.dart) | The menu beside the page: open, with names, or closed to a strip of icons. Both have the same rows at the same height, so opening it only brings the names: no icon moves away from under the pointer. | moveSidebar(), AppSidebar, BrandMark |
+| [edge_fade.dart](../lib/screens/sidebar/edge_fade.dart) | Something that scrolls without a bar: where there's more of it, its edge fades into [color], so a list that goes on doesn't look like it's over. | EdgeFade |
 
 ### `lib/screens/staff_management/`
 
@@ -759,6 +768,7 @@ App-wide Riverpod providers.
 | [mobile_navigation.dart](../lib/state/mobile_navigation.dart) | The same access rules drive the sidebar, bottom bar and its editor. | availableAppTabsProvider, mobileNavigationProvider, MobileNavigationNotifier, mobileBarProvider, suggestedMobileBar(), mobileNavigationAskedProvider, markMobileNavigationAsked() |
 | [page_subline.dart](../lib/state/page_subline.dart) | What stands under a page's title: one short fact about the page itself, from what's already on this device (nothing is asked for it). Without one, the day; so the line is always there and the tabs never move. | pageSublineProvider, tasksSubline() |
 | [providers.dart](../lib/state/providers.dart) | Initializes the database once at startup. Overridable in tests. | databaseProvider, databaseKeyProvider, staffRepositoryProvider, weekRepositoryProvider, clientCountRepositoryProvider, timeOffRepositoryProvider, authRepositoryProvider, dayNotesRepositoryProvider, appSettingsRepositoryProvider, applicationRepositoryProvider, revenueRepositoryProvider, reportRepositoryProvider, statisticsServiceProvider, exportServiceProvider +4 more |
+| [sidebar_state.dart](../lib/state/sidebar_state.dart) | The open sidebar's width, dragged at its edge. | sidebarWidthProvider, SidebarWidth, foldedGroupsProvider, FoldedGroups, menuRecentProvider, MenuRecent, starOrderProvider, StarOrder, sidebarMovingProvider, SidebarMoving, sidebarDraggedProvider |
 | [unfinished.dart](../lib/state/unfinished.dart) | Whether closing the app now would lose something, or somebody's place in it: | unfinishedProvider |
 
 ### `lib/widgets/`

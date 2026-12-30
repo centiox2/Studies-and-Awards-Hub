@@ -1,7 +1,4 @@
 {
-  "lib/app.dart": {
-    "letters": 2
-  },
   "lib/main.dart": {
     "window": 1
   },
