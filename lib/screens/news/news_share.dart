@@ -8,6 +8,7 @@ import '../../services/todo_model.dart' show cutText;
 import '../../state/app_state.dart';
 import '../../state/mobile_navigation.dart';
 import '../daily_reports/report_editor.dart' show showReportEditor;
+import '../inbox/share_things.dart';
 import '../todo/quick_todo.dart' show showQuickTodo;
 
 /// What an article becomes when it's shared to a task or a to-do: its
@@ -18,8 +19,8 @@ String newsShareNotes(NewsArticle a) => [
   a.url.toString(),
 ].join('\n');
 
-/// "Add to…": the article as a personal to-do, or as a Daily reports task,
-/// with its title and link filled in. Shows only what the signed-in
+/// "Add to…": the article as a personal to-do or a Daily reports task, with
+/// its title and link filled in, or shared to a chat. Shows only what the signed-in
 /// person has.
 class NewsShareButton extends ConsumerWidget {
   const NewsShareButton({super.key, required this.article});
@@ -31,13 +32,30 @@ class NewsShareButton extends ConsumerWidget {
     final tabs = ref.watch(availableAppTabsProvider);
     final todo = tabs.contains(AppTab.todo);
     final task = tabs.contains(AppTab.dailyReports);
-    if (!todo && !task) return const SizedBox.shrink();
+    final chat = tabs.contains(AppTab.inbox);
+    if (!todo && !task && !chat) return const SizedBox.shrink();
     return PopupMenuButton<String>(
       key: const ValueKey('news-share'),
-      tooltip: 'Add to a to-do or a task',
+      tooltip: 'Add to a to-do or a task, or share it',
       position: PopupMenuPosition.under,
-      onSelected: (v) => v == 'todo' ? _toTodo(context) : _toTask(context, ref),
+      onSelected: (v) => switch (v) {
+        'chat' => shareToChat(context, newsCard(article)),
+        'todo' => _toTodo(context),
+        _ => _toTask(context, ref),
+      },
       itemBuilder: (_) => [
+        if (chat)
+          const PopupMenuItem(
+            key: ValueKey('news-share-chat'),
+            height: Dt.menuRow,
+            value: 'chat',
+            child: ListTile(
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+              leading: Icon(Icons.forum_outlined, size: 18),
+              title: Text('A chat in the Inbox'),
+            ),
+          ),
         if (todo)
           const PopupMenuItem(
             key: ValueKey('news-share-todo'),

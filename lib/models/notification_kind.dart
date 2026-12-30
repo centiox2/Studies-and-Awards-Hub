@@ -190,6 +190,17 @@ enum NotificationKind {
     popsUp: true,
   ),
 
+  /// A message in the Inbox: shown there, not under the bell.
+  message(
+    'message',
+    Icons.forum_outlined,
+    Tone.blue,
+    NotificationTopic.other,
+    label: 'Messages in the Inbox',
+    hint: 'From one person or a group. A muted chat stays quiet',
+    popsUp: true,
+  ),
+
   /// One added to the server after this version: shown with the server's
   /// own title, words and link.
   other(

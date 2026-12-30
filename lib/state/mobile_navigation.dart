@@ -29,6 +29,7 @@ final availableAppTabsProvider = Provider<List<AppTab>>((ref) {
           // Overview holds what Reports' Quick view used to.
           AppTab.home,
           AppTab.dailyReports,
+          AppTab.inbox,
           AppTab.todo,
           AppTab.reports,
           AppTab.revenue,
@@ -48,6 +49,8 @@ final availableAppTabsProvider = Provider<List<AppTab>>((ref) {
               (role?.seesRevenue ?? false) ||
               (user?.seesTransactions ?? false)) &&
           (tab != AppTab.dailyReports || accounts) &&
+          // Chats are between accounts.
+          (tab != AppTab.inbox || user != null && accounts) &&
           // News is collected online: online accounts only.
           (tab != AppTab.news || accounts) &&
           // The student tracker is read online, per person.
@@ -65,6 +68,8 @@ final availableAppTabsProvider = Provider<List<AppTab>>((ref) {
           // Everyone's, whatever pages they were given: so nobody takes
           // a client's passport to a converter site.
           tab == AppTab.converter ||
+          // Everyone can be written to, so everyone can answer.
+          tab == AppTab.inbox ||
           tab == AppTab.settings ||
           (user?.mayOpen(tab.name) ?? true) ||
           // Staff allowed to see all transactions, whatever their pages.
@@ -161,27 +166,23 @@ List<MenuEntry> suggestedMobileBar(List<MenuEntry> menu, UserRole? role) {
     UserRole.admin => [
       MenuPage.home,
       MenuPage.tasks,
+      MenuPage.inbox,
       MenuPage.revenue,
-      MenuPage.reports,
     ],
     UserRole.adminTeam => [
       MenuPage.home,
       MenuPage.tasks,
+      MenuPage.inbox,
       MenuPage.tracker,
-      MenuPage.applications,
     ],
     UserRole.director => [
       MenuPage.home,
       MenuPage.tasks,
+      MenuPage.inbox,
       MenuPage.reports,
-      MenuPage.revenue,
     ],
-    UserRole.team || null => [
-      MenuPage.home,
-      MenuPage.tasks,
-      MenuPage.students,
-      MenuPage.applications,
-    ],
+    UserRole.team ||
+    null => [MenuPage.home, MenuPage.tasks, MenuPage.inbox, MenuPage.students],
   };
   return _firstFour(menu, byRole);
 }

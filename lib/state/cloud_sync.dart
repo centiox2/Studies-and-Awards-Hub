@@ -406,6 +406,10 @@ class CloudSyncController extends Notifier<CloudSyncState> {
   /// Some device changed the data: read the latest (once for a burst of
   /// changes, e.g. while someone types numbers in).
   void _onRemote(CloudChange change) {
+    if (change.table == CloudChange.inbox) {
+      if (ref.mounted) ref.read(inboxRingProvider.notifier).ring();
+      return;
+    }
     _pingTimer?.cancel();
     _pingTimer = Timer(const Duration(milliseconds: 800), () {
       if (ref.mounted) _connect(remote: true);
@@ -1224,4 +1228,14 @@ class CloudSyncController extends Notifier<CloudSyncState> {
     _connection?.cancel();
     _api?.dispose();
   }
+}
+
+/// Goes up when the online database says something is new in the Inbox.
+final inboxRingProvider = NotifierProvider<InboxRing, int>(InboxRing.new);
+
+class InboxRing extends Notifier<int> {
+  @override
+  int build() => 0;
+
+  void ring() => state++;
 }

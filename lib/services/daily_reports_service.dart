@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:math';
+import 'dart:math' show max;
 import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show visibleForTesting;
@@ -13,8 +13,10 @@ import '../state/cloud_sync.dart';
 import 'cloud/cloud_api.dart';
 import 'cloud/connection_error.dart';
 import 'app_diagnostic_log.dart';
+import 'chat_book.dart';
 import 'edit_queue.dart';
 import 'error_reporter.dart';
+import 'inbox_service.dart' show inboxChangedProvider;
 import 'phone_alerts.dart';
 import 'uploads.dart';
 
@@ -330,7 +332,7 @@ class DailyReportsService {
   // What a task's panel shows beside its fields (its conversation and
   // files), kept from the last time they were fetched, so a panel opens
   // with them at once and checks for newer ones in the background.
-  final _chats = <int, TaskChat>{};
+  final _chats = ChatBook();
   final _files = <int, List<ReportFile>>{};
   final _recent = <int>[];
   final _prefetching = <int>{};
@@ -344,8 +346,7 @@ class DailyReportsService {
       ..add(id);
     while (_recent.length > keptFeeds) {
       final old = _recent.removeAt(0);
-      _chats.remove(old);
-      _answered.remove(old);
+      _chats.forget(old);
       _files.remove(old);
     }
     return value;
@@ -357,7 +358,7 @@ class DailyReportsService {
   /// Fetches a task's conversation and files ahead of it being opened
   /// (pointing at its card), unless they're kept already.
   void prefetch(int id) {
-    if (_chats.containsKey(id) || !_prefetching.add(id)) return;
+    if (_chats[id] != null || !_prefetching.add(id)) return;
     Future.wait<Object>([chat(id), files(id)])
         .then<void>((_) {}, onError: (Object _) {})
         .whenComplete(() => _prefetching.remove(id));
@@ -366,7 +367,6 @@ class DailyReportsService {
   /// Forgets everything kept (signing out).
   void clearKept() {
     _chats.clear();
-    _answered.clear();
     _files.clear();
     _recent.clear();
   }
@@ -412,44 +412,19 @@ class DailyReportsService {
 
   // -------------------------------------------------------- Conversation ---
 
-  /// Counts what's asked: an answer that comes after a later question's
-  /// is old news.
-  int _asked = 0;
-  final _answered = <int, int>{};
-
-  /// Changes made so far (sent, edited…). A check that was on its way
-  /// while one was made may not have it: it's dropped, whichever of the two
-  /// was asked or answered first.
-  final _changes = <int, int>{};
-
   Future<TaskChat> _chat(
     int reportId,
     String name,
     Map<String, Object?> params,
-  ) async {
-    final turn = ++_asked;
-    final change = name != 'task_chat';
-    final changes = _changes[reportId] ?? 0;
-    final known = _chats[reportId]?.stamp;
-    final reply = _map(await _call(name, params));
-    final now = _chats[reportId];
-    if (change) {
-      _changes[reportId] = (_changes[reportId] ?? 0) + 1;
-    } else if (now != null &&
-        (turn < (_answered[reportId] ?? 0) ||
-            changes != (_changes[reportId] ?? 0))) {
-      return now;
-    }
-    // "The same as you have", but it isn't had any more.
-    if (reply['messages'] == null && now?.stamp != known) {
-      return chat(reportId);
-    }
-    _answered[reportId] = max(turn, _answered[reportId] ?? 0);
-    return _chats[reportId] = _keep(
+  ) async => _keep(
+    reportId,
+    await _chats.ask(
       reportId,
-      TaskChat.fromJson(reply, _chats[reportId]),
-    );
-  }
+      () async => _map(await _call(name, params)),
+      change: name != 'task_chat',
+      again: () => chat(reportId),
+    ),
+  );
 
   /// A task's conversation. [seen]: the last message on the person's
   /// screen; [typing]: they're writing one (or have stopped).
@@ -846,6 +821,7 @@ final reportBadgeProvider = NotifierProvider<ReportBadgeNotifier, ReportBadge?>(
 
 class ReportBadgeNotifier extends Notifier<ReportBadge?> {
   Timer? _timer;
+  Timer? _soon;
 
   /// How often the badge is checked while online.
   static const every = Duration(seconds: 60);
@@ -873,6 +849,13 @@ class ReportBadgeNotifier extends Notifier<ReportBadge?> {
     ref.listen(appVisibleProvider, (before, visible) {
       if (visible && before == false) refresh();
     });
+    // A message came, or one was read: counted once they stop for a moment.
+    ref.listen(inboxChangedProvider, (_, _) {
+      if (!ref.read(appVisibleProvider) && !checkWhileHidden) return;
+      _soon?.cancel();
+      _soon = Timer(const Duration(milliseconds: 700), refresh);
+    });
+    ref.onDispose(() => _soon?.cancel());
     unawaited(refresh());
     return stateOrNull;
   }

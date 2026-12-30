@@ -1,0 +1,392 @@
+import 'dart:convert';
+
+import 'package:client_tracker/services/cloud/cloud_api.dart';
+
+import 'chat_fake.dart' show FakeChat;
+
+/// The online database's side of the Inbox, for person [me]: answers the
+/// `inbox_…` calls and keeps what they change. Everyone in it is made up.
+class FakeInbox {
+  FakeInbox({this.me = 1});
+
+  final int me;
+
+  /// Everything asked, oldest first.
+  final calls = <(String, Map<String, Object?>)>[];
+
+  /// Everyone with an account.
+  final staff = <int, String>{
+    1: 'Amina Wanjiku',
+    2: 'Ellis Ndegwa',
+    3: 'Grace Otieno',
+    4: 'Brian Kamau',
+    5: 'Tori Mwangi',
+  };
+
+  /// Chats by number: name (null between two), people, messages, and this
+  /// person's own settings.
+  final chats = <int, Map<String, Object?>>{};
+  final tasks = <Map<String, Object?>>[];
+  int _next = 900;
+
+  static String ago(int minutes) => DateTime.now()
+      .subtract(Duration(minutes: minutes))
+      .toUtc()
+      .toIso8601String();
+
+  void add(
+    int id, {
+    String? name,
+    required List<int> people,
+    List<Map<String, Object?>> messages = const [],
+    int upto = 1 << 30,
+    Set<int> managers = const {1},
+    bool pinned = false,
+    bool muted = false,
+    bool archived = false,
+  }) => chats[id] = {
+    'id': id,
+    'name': name,
+    'people': [...people],
+    'managers': {...managers},
+    'messages': [
+      for (final m in messages) {...m},
+    ],
+    'upto': upto,
+    'pinned': pinned,
+    'muted': muted,
+    'archived': archived,
+    'marked': false,
+    'made': ago(1),
+  };
+
+  Map<String, Object?> message(
+    int id,
+    int user,
+    String body,
+    int minutes, {
+    Map<String, Object?> more = const {},
+  }) => {
+    'id': id,
+    'user_id': user,
+    'user_name': staff[user],
+    'kind': 'comment',
+    'body': body,
+    'created_at': ago(minutes),
+    ...more,
+  };
+
+  List<Map<String, Object?>> _messages(Map<String, Object?> c) =>
+      c['messages']! as List<Map<String, Object?>>;
+  List<int> _ids(Map<String, Object?> c) => c['people']! as List<int>;
+
+  Map<String, Object?> _chat(Object? id) {
+    final c = chats[id];
+    if (c == null || !_ids(c).contains(me))
+      throw CloudException('unknown_chat');
+    return c;
+  }
+
+  List<Map<String, Object?>> _people(Map<String, Object?> c) => [
+    for (final id in _ids(c))
+      {
+        'id': id,
+        'name': staff[id],
+        'username': staff[id]!.split(' ').first.toLowerCase(),
+        'manager':
+            c['name'] != null && (c['managers']! as Set<int>).contains(id),
+        'active': true,
+        'upto': id == 2 ? 1 << 30 : 0,
+      },
+  ];
+
+  Map<String, Object?> _own(Map<String, Object?> c) => {
+    'id': c['id'],
+    'name': c['name'],
+    'manager': c['name'] != null && (c['managers']! as Set<int>).contains(me),
+    'pinned': c['pinned'],
+    'muted': c['muted'],
+    'archived': c['archived'],
+    'marked': c['marked'],
+    'closed': false,
+  };
+
+  Map<String, Object?> _list() => {
+    'stamp': '${calls.length}',
+    'chats': [
+      for (final c in chats.values)
+        if (_ids(c).contains(me) &&
+            (c['name'] != null || _messages(c).isNotEmpty))
+          {
+            ..._own(c),
+            'people': _people(c),
+            'at': _messages(c).lastOrNull?['created_at'] ?? c['made'],
+            'unread': _messages(c)
+                .where(
+                  (m) =>
+                      m['user_id'] != me &&
+                      (m['id']! as int) > (c['upto']! as int),
+                )
+                .length,
+            'last': switch (_messages(c).lastOrNull) {
+              final m? => {
+                'id': m['id'],
+                'words': m['body'],
+                'at': m['created_at'],
+                'kind': m['kind'],
+                'user_id': m['user_id'],
+                'user_name': m['user_name'],
+                'seen': _ids(c).length == 2 && _ids(c).contains(2),
+              },
+              null => null,
+            },
+          },
+    ],
+    'tasks': tasks,
+  };
+
+  Map<String, Object?> _reply(Map<String, Object?> c) => {
+    'stamp': '${calls.length}',
+    'messages': [
+      for (final m in _messages(c)) {...m},
+    ],
+    'upto': c['upto'],
+    'people': _people(c),
+    'typing': const <Object?>[],
+    'more': false,
+    'chat': _own(c),
+  };
+
+  Map<String, Object?> _of(Object? message) => chats.values.firstWhere(
+    (c) => _messages(c).any((m) => m['id'] == message),
+  );
+
+  Map<String, Object?> last(String name) =>
+      calls.lastWhere((c) => c.$1 == name).$2;
+
+  Future<Object?> call(String name, [Map<String, Object?>? params]) async {
+    final p = params ?? const <String, Object?>{};
+    calls.add((name, p));
+    // (As it comes over the wire.)
+    return jsonDecode(jsonEncode(_answer(name, p)));
+  }
+
+  Object? _answer(String name, Map<String, Object?> p) {
+    switch (name) {
+      case 'inbox_list':
+        return _list();
+      case 'inbox_staff':
+        return [
+          for (final MapEntry(:key, :value) in staff.entries)
+            if (key != me) {'id': key, 'name': value},
+        ];
+      case 'inbox_direct':
+        final other = p['p_user']! as int;
+        for (final c in chats.values) {
+          if (c['name'] == null && _ids(c).contains(other)) return c['id'];
+        }
+        final id = _next++;
+        add(id, people: [me, other]);
+        return id;
+      case 'inbox_group':
+        final id = _next++;
+        add(
+          id,
+          name: p['p_name']! as String,
+          people: [me, ...(p['p_users']! as List).cast<int>()],
+          managers: {me},
+          messages: [
+            {
+              ...message(_next++, me, p['p_name']! as String, 0),
+              'kind': 'group',
+            },
+          ],
+        );
+        return id;
+      case 'inbox_group_change':
+        final c = _chat(p['p_chat']);
+        final who = ((p['p_users'] as List?) ?? const []).cast<int>();
+        final managers = c['managers']! as Set<int>;
+        switch (p['p_what']) {
+          case 'rename':
+            c['name'] = p['p_name'];
+          case 'add':
+            _ids(c).addAll(who);
+          case 'remove':
+            _ids(c).removeWhere(who.contains);
+          case 'manager':
+            managers.addAll(who);
+          case 'member':
+            managers.removeAll(who);
+          case 'leave':
+            _ids(c).remove(me);
+        }
+        return null;
+      case 'inbox_mine':
+        final c = _chat(p['p_chat']);
+        for (final what in ['pinned', 'muted', 'archived', 'marked']) {
+          if (p['p_$what'] case final bool on) c[what] = on;
+        }
+        if (p['p_marked'] == false) c['upto'] = 1 << 30;
+        return null;
+      case 'inbox_search':
+        final words = '${p['p_words']}'.toLowerCase();
+        return [
+          for (final c in chats.values)
+            for (final m in _messages(c))
+              if ('${m['body']}'.toLowerCase().contains(words))
+                {
+                  'chat': c['id'],
+                  'id': m['id'],
+                  'at': m['created_at'],
+                  'user_id': m['user_id'],
+                  'user_name': m['user_name'],
+                  'words': m['body'],
+                },
+        ];
+      case 'inbox_chat':
+        final c = _chat(p['p_chat']);
+        if (p['p_seen'] case final int seen) {
+          c['upto'] = seen;
+          c['marked'] = false;
+        }
+        return _reply(c);
+      case 'inbox_send':
+        final c = _chat(p['p_chat']);
+        _messages(c).add({
+          ...message(_next++, me, '${p['p_body']}', 0),
+          'created_at': FakeChat.now(),
+          'parent_id': p['p_reply'],
+          if (p['p_card'] case final String link)
+            'card': {'link': link, 'kind': 'page', 'ok': true},
+        });
+        return _reply(c);
+      case 'inbox_delete':
+        final c = _of(p['p_message']);
+        _messages(c).firstWhere((m) => m['id'] == p['p_message'])
+          ..['body'] = ''
+          ..['deleted'] = true
+          ..['deleted_by'] = me;
+        return _reply(c);
+    }
+    return null;
+  }
+}
+
+/// An office's Inbox: a group with things shared in it, colleagues, one
+/// that's put away, and two tasks.
+FakeInbox sampleInbox() {
+  final inbox = FakeInbox();
+  Map<String, Object?> card(String kind, String link, Map<String, Object?> m) =>
+      {
+        'card': {'kind': kind, 'link': link, 'ok': true, ...m},
+      };
+  inbox
+    ..add(
+      1,
+      name: 'Admissions',
+      people: [1, 2, 3, 4],
+      pinned: true,
+      upto: 105,
+      messages: [
+        {...inbox.message(100, 1, 'Admissions', 2900), 'kind': 'group'},
+        inbox.message(
+          101,
+          2,
+          'Morning all. Who has the bank statement for this one?',
+          300,
+          more: card('student', 'sahub://student/s1', {
+            'title': 'Devon Achieng',
+            'status': 'Documents pending',
+            'about': 'Canada',
+            'who': 'Grace Otieno',
+          }),
+        ),
+        inbox.message(102, 1, 'Grace has it, I saw it yesterday 👍', 296),
+        inbox.message(
+          103,
+          3,
+          'Uploaded now. I made it a task so we don’t lose it.',
+          200,
+          more: card('task', 'sahub://task/12', {
+            'title': 'Check the bank statement and send the application',
+            'status': 'in_progress',
+            'review': 'none',
+            'who': 'Grace Otieno',
+          }),
+        ),
+        inbox.message(
+          104,
+          1,
+          'Last week’s figures, for the meeting',
+          90,
+          more: card('revenue', 'sahub://revenue/2026-12-21/2026-12-27', {
+            'from': '2026-12-21',
+            'to': '2026-12-27',
+            'cents': 48250000,
+            'before_cents': 41000000,
+            'count': 37,
+          }),
+        ),
+        inbox.message(
+          106,
+          4,
+          'This changes the proof of funds for January',
+          12,
+          more: card('news', 'sahub://news/7', {
+            'title': 'New proof of funds amounts from January',
+            'about': 'The amount a student must show goes up.',
+            'who': 'Immigration office',
+            'url': 'https://example.com/news',
+          }),
+        ),
+        inbox.message(107, 2, 'Thanks! I’ll tell my students today.', 9),
+      ],
+    )
+    ..add(
+      2,
+      people: [1, 2],
+      messages: [
+        inbox.message(201, 2, 'Are you in the office today?', 65),
+        inbox.message(202, 1, 'Yes, until five', 60),
+      ],
+    )
+    ..add(
+      3,
+      people: [1, 3],
+      upto: 0,
+      messages: [
+        inbox.message(301, 3, 'Can you look at the new offer letter?', 1500),
+      ],
+    )
+    ..add(
+      4,
+      name: 'Friday lunch',
+      people: [1, 3, 4, 5],
+      muted: true,
+      managers: {5},
+      messages: [inbox.message(401, 5, 'Pilau or chapati this week?', 4300)],
+    )
+    ..add(
+      5,
+      people: [1, 4],
+      archived: true,
+      messages: [inbox.message(501, 4, 'All done, thank you', 30000)],
+    );
+  inbox.tasks.add({
+    'id': 1,
+    'title': 'Follow up outstanding university application documents',
+    'at': FakeInbox.ago(30),
+    'unread': 2,
+    'last': {
+      'id': 48,
+      'words': 'I moved the appointment to Thursday',
+      'at': FakeInbox.ago(30),
+      'kind': 'comment',
+      'user_id': 2,
+      'user_name': 'Ellis Ndegwa',
+      'seen': false,
+    },
+  });
+  return inbox;
+}

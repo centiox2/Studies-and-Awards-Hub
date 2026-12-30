@@ -16,11 +16,13 @@ import 'screens/daily_reports/notifications_sheet.dart';
 import 'screens/daily_reports/open_notification.dart';
 import 'services/diagnostic_trail.dart';
 import 'services/home_widget.dart';
+import 'services/inbox_service.dart' show inboxCountProvider;
 import 'services/daily_reports_service.dart';
 import 'screens/dashboard/dashboard_screen.dart';
 import 'screens/history/history_screen.dart';
 import 'screens/home/home_data.dart' show homeGreetingProvider, refreshHome;
 import 'screens/home/home_screen.dart';
+import 'screens/inbox/inbox_screen.dart';
 import 'screens/bar_actions.dart';
 import 'screens/menu_stars.dart';
 import 'screens/open_link.dart';
@@ -618,6 +620,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
     AppTab.start => const HomeScreen(),
     AppTab.home => const DashboardScreen(),
     AppTab.dailyReports => const DailyReportsScreen(),
+    AppTab.inbox => const InboxScreen(),
     AppTab.todo => const WithSectionTabs(
       tab: SectionTab.todo,
       child: TodoScreen(),
@@ -659,6 +662,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
     AppTab.students,
     AppTab.tables,
     AppTab.dailyReports,
+    AppTab.inbox,
     AppTab.converter,
     AppTab.settings,
   };
@@ -776,6 +780,15 @@ class _HomeShellState extends ConsumerState<HomeShell> {
         if (narrow && AppLayout.sidebar(context))
           WeekRangeButton(canStart: canEdit),
         if (canEdit && !narrow) newWeek(),
+      ],
+      // (Phones: the button over the page.)
+      AppTab.inbox when AppLayout.sidebar(context) => [
+        FilledButton.icon(
+          key: const ValueKey('header-new-chat'),
+          onPressed: () => startChat(context, ref),
+          icon: const Icon(AppIcons.add),
+          label: const Text('New chat'),
+        ),
       ],
       // (Phones: in the calendar's menu.)
       AppTab.history => [if (canEdit && AppLayout.sidebar(context)) newWeek()],
@@ -1161,17 +1174,12 @@ class _HomeShellState extends ConsumerState<HomeShell> {
                           ),
                         if (useMore)
                           NavigationDestination(
-                            icon: switch (more
-                                .where((e) => e.page == MenuPage.tasks)
-                                .firstOrNull) {
-                              final tasks? => _EntryBadge(
-                                tasks,
-                                reportCount,
-                                reportDue,
-                                const Icon(Icons.menu),
-                              ),
-                              null => const Icon(Icons.menu),
-                            },
+                            icon: _MoreBadge(
+                              more,
+                              reportCount,
+                              reportDue,
+                              const Icon(Icons.menu),
+                            ),
                             selectedIcon: const Icon(Icons.menu),
                             label: 'More',
                             tooltip: '',
@@ -1304,6 +1312,16 @@ class _EntryBadge extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    if (entry.page == MenuPage.inbox) {
+      final chats = ref.watch(inboxCountProvider);
+      return chats == 0
+          ? icon
+          : Badge.count(
+              key: const ValueKey('inbox-count'),
+              count: chats,
+              child: icon,
+            );
+    }
     final daily = entry.has(AppTab.dailyReports);
     final reports = daily ? count : 0;
     final given = entry.has(AppTab.todo) ? ref.watch(todoNewCountProvider) : 0;
@@ -1315,6 +1333,27 @@ class _EntryBadge extends ConsumerWidget {
       );
     }
     return daily && due ? Badge(smallSize: 8, child: icon) : icon;
+  }
+}
+
+/// Phones: More, with what's waiting on the pages under it. The Inbox's
+/// chats, else the tasks'.
+class _MoreBadge extends ConsumerWidget {
+  const _MoreBadge(this.more, this.count, this.due, this.icon);
+
+  final List<MenuEntry> more;
+  final int count;
+  final bool due;
+  final Widget icon;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    MenuEntry? of(MenuPage page) =>
+        more.where((e) => e.page == page).firstOrNull;
+    final entry = ref.watch(inboxCountProvider) > 0
+        ? of(MenuPage.inbox) ?? of(MenuPage.tasks)
+        : of(MenuPage.tasks);
+    return entry == null ? icon : _EntryBadge(entry, count, due, icon);
   }
 }
 
@@ -1441,6 +1480,18 @@ class _AppSidebar extends ConsumerWidget {
   /// What's waiting on a page of the menu: a count, or a dot when nothing
   /// has been submitted today.
   Widget? _waiting(BuildContext context, WidgetRef ref, MenuEntry e) {
+    if (e.page == MenuPage.inbox) {
+      final chats = ref.watch(inboxCountProvider);
+      return chats == 0
+          ? null
+          : Tooltip(
+              message: 'Chats with something new',
+              child: Badge.count(
+                key: const ValueKey('inbox-count'),
+                count: chats,
+              ),
+            );
+    }
     final reports = e.has(AppTab.dailyReports) ? reportCount : 0;
     final given = e.has(AppTab.todo) ? ref.watch(todoNewCountProvider) : 0;
     if (reports + given > 0) {

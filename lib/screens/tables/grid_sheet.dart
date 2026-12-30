@@ -78,6 +78,7 @@ class GridSheet extends StatefulWidget {
     this.mayDelete = false,
     this.inAirtable = false,
     this.onAirtable,
+    this.onShare,
     this.terms = const [],
     this.found,
     this.link,
@@ -141,6 +142,9 @@ class GridSheet extends StatefulWidget {
 
   /// Opens a record in Airtable.
   final ValueChanged<GridRow>? onAirtable;
+
+  /// Shares a record to a chat of the Inbox.
+  final ValueChanged<GridRow>? onShare;
 
   final GridSheetLink? link;
 
@@ -891,6 +895,13 @@ class _GridSheetState extends State<GridSheet> {
             copyGridLink(table, r.rec);
             gridSay(context, gridLinkCopied);
           }),
+        if (widget.onShare case final share?)
+          item(
+            'grid-do-share',
+            AppIcons.share,
+            'Share to a chat',
+            () => share(r),
+          ),
         if (editing != null) ...[
           item(
             'grid-do-duplicate',

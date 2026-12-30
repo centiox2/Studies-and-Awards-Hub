@@ -1,0 +1,422 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../models/daily_report.dart';
+import '../state/app_state.dart';
+import '../state/app_visibility.dart';
+import '../state/cloud_sync.dart';
+import 'chat_book.dart';
+import 'cloud/cloud_api.dart';
+import 'daily_reports_service.dart';
+import 'uploads.dart';
+
+/// The Inbox, read and written online as the signed-in person. Only the
+/// people in a chat get anything of it; the online database sees to that.
+class InboxService {
+  InboxService(this._call, {this.onChanged});
+
+  final Future<Object?> Function(String name, [Map<String, Object?>? params])
+  _call;
+
+  /// Something was sent or changed: the list is read again.
+  final void Function()? onChanged;
+
+  static Map<String, Object?> _map(Object? v) =>
+      (v as Map).cast<String, Object?>();
+
+  /// Calls [name] as it is (messages sent later, from the queue).
+  Future<Object?> call(String name, Map<String, Object?> params) =>
+      _call(name, params);
+
+  // ------------------------------------------------------------ The list ---
+
+  Future<InboxList> list([InboxList? before]) async => InboxList.fromJson(
+    _map(await _call('inbox_list', {'p_known': before?.stamp})),
+    before,
+  );
+
+  /// Everyone there is to write to.
+  Future<List<ChatPerson>> staff() async => [
+    for (final p in (await _call('inbox_staff')) as List)
+      ChatPerson.fromJson(_map(p)),
+  ];
+
+  /// The chat with [user], made the first time.
+  Future<int> direct(int user) async =>
+      (await _call('inbox_direct', {'p_user': user}) as num).toInt();
+
+  Future<int> makeGroup(String name, List<int> people) async {
+    final id = await _call('inbox_group', {
+      'p_name': name.trim(),
+      'p_users': people,
+    });
+    onChanged?.call();
+    return (id as num).toInt();
+  }
+
+  /// Changes a group: rename, add, remove, manager, member, leave.
+  Future<void> changeGroup(
+    int chat,
+    String what, {
+    List<int>? people,
+    String? name,
+  }) async {
+    await _call('inbox_group_change', {
+      'p_chat': chat,
+      'p_what': what,
+      'p_users': people,
+      'p_name': name?.trim(),
+    });
+    if (what == 'leave') _forget(chat);
+    onChanged?.call();
+  }
+
+  /// This person's own settings for a chat.
+  Future<void> mine(
+    int chat, {
+    bool? pinned,
+    bool? muted,
+    bool? archived,
+    bool? marked,
+  }) async {
+    await _call('inbox_mine', {
+      'p_chat': chat,
+      'p_pinned': pinned,
+      'p_muted': muted,
+      'p_archived': archived,
+      'p_marked': marked,
+    });
+    onChanged?.call();
+  }
+
+  Future<List<InboxFound>> search(String words) async => [
+    for (final f in (await _call('inbox_search', {'p_words': words})) as List)
+      InboxFound.fromJson(_map(f)),
+  ];
+
+  // --------------------------------------------------------------- A chat ---
+
+  /// How many messages a chat opens with, and how many more each time one
+  /// goes further back.
+  static const page = 60;
+
+  final _book = ChatBook();
+  final _count = <int, int>{};
+  final _recent = <int>[];
+
+  /// The most chats kept in memory.
+  static const kept = 20;
+
+  TaskChat? cached(int chat) => _book[chat];
+
+  void _forget(int chat) {
+    _book.forget(chat);
+    _count.remove(chat);
+    _recent.remove(chat);
+  }
+
+  /// Forgets everything kept (signing out).
+  void clearKept() {
+    _book.clear();
+    _count.clear();
+    _recent.clear();
+  }
+
+  /// Closed: opened again it starts from its newest messages, so a chat
+  /// read far back doesn't stay in memory whole.
+  void closed(int chat) {
+    if ((_count[chat] ?? page) > page) _forget(chat);
+  }
+
+  Future<TaskChat> _ask(
+    int chat,
+    String name,
+    Map<String, Object?> params,
+  ) async {
+    final TaskChat out;
+    try {
+      out = await _book.ask(
+        chat,
+        () async => _map(
+          await _call(name, {...params, 'p_count': _count[chat] ?? page}),
+        ),
+        change: name != 'inbox_chat',
+        again: () => read(chat),
+      );
+    } catch (e) {
+      // Taken out of the group: nothing of it stays here.
+      if (leftChat(e)) _forget(chat);
+      rethrow;
+    }
+    _recent
+      ..remove(chat)
+      ..add(chat);
+    while (_recent.length > kept) {
+      _forget(_recent.first);
+    }
+    if (name != 'inbox_chat') onChanged?.call();
+    return out;
+  }
+
+  Future<TaskChat> read(int chat, {int? seen, bool? typing}) async {
+    final out = await _ask(chat, 'inbox_chat', {
+      'p_chat': chat,
+      'p_known': _book[chat]?.stamp,
+      'p_seen': seen,
+      'p_typing': typing,
+    });
+    // One fewer waiting.
+    if (seen != null) onChanged?.call();
+    return out;
+  }
+
+  /// Reads further back.
+  Future<TaskChat> older(int chat) {
+    _count[chat] = (_count[chat] ?? page) + page * 2;
+    return read(chat);
+  }
+
+  static Map<String, Object?> messageParams(
+    int chat,
+    String body, {
+    int? reply,
+    List<int> files = const [],
+    String? key,
+    String? card,
+  }) => {
+    'p_chat': chat,
+    'p_body': body.trim(),
+    'p_reply': reply,
+    'p_files': files.isEmpty ? null : files,
+    'p_key': key,
+    'p_card': card,
+  };
+
+  Future<TaskChat> send(
+    int chat,
+    String body, {
+    int? reply,
+    List<int> files = const [],
+    String? key,
+    String? card,
+  }) => _ask(
+    chat,
+    'inbox_send',
+    messageParams(chat, body, reply: reply, files: files, key: key, card: card),
+  );
+
+  Future<ReportFile> addFile(
+    int chat, {
+    required String name,
+    required Uint8List bytes,
+    String mime = '',
+    int? voiceMs,
+    List<int> wave = const [],
+  }) async => ReportFile.fromJson(
+    _map(
+      await Uploads.track(
+        () => _call('inbox_file', {
+          'p_chat': chat,
+          'p_name': name,
+          'p_mime': mime,
+          'p_data': base64Encode(bytes),
+          'p_voice_ms': voiceMs,
+          'p_wave': wave.isEmpty ? null : wave,
+        }),
+      ),
+    ),
+  );
+
+  Future<Uint8List> fileBytes(int file) async => sentBytes(
+    '${_map(await _call('inbox_file_get', {'p_file': file}))['data']}',
+  );
+
+  Future<TaskChat> edit(int chat, int message, String body) =>
+      _ask(chat, 'inbox_edit', {'p_message': message, 'p_body': body.trim()});
+
+  Future<TaskChat> delete(int chat, int message) =>
+      _ask(chat, 'inbox_delete', {'p_message': message});
+
+  Future<TaskChat> react(int chat, int message, String emoji) =>
+      _ask(chat, 'inbox_react', {'p_message': message, 'p_emoji': emoji});
+
+  /// Sends a message on, from a chat or a task's conversation.
+  Future<void> forward(
+    int message, {
+    required bool fromTask,
+    List<int> chats = const [],
+    List<int> tasks = const [],
+  }) async {
+    await _call('inbox_forward', {
+      'p_from': fromTask ? 'task' : 'chat',
+      'p_message': message,
+      'p_chats': chats,
+      'p_tasks': tasks,
+    });
+    onChanged?.call();
+  }
+
+  Future<Uint8List?> linkPicture(int message) async {
+    final data = await _call('inbox_page_picture', {'p_message': message});
+    return data is String && data.isNotEmpty ? sentBytes(data) : null;
+  }
+}
+
+final inboxServiceProvider = Provider<InboxService>((ref) {
+  final service = InboxService(
+    ref.read(cloudSyncProvider.notifier).callAsUser,
+    onChanged: () => ref.read(inboxChangedProvider.notifier).bump(),
+  );
+  // Signing out or in: nothing kept of the last person's chats.
+  ref.listen(
+    currentUserProvider.select((u) => u?.id),
+    (_, _) => service.clearKept(),
+  );
+  return service;
+});
+
+/// Goes up when something may be new in the Inbox: sent from here, or the
+/// online database rang (it says only that, not what or whose).
+final inboxChangedProvider = NotifierProvider<InboxChanged, int>(
+  InboxChanged.new,
+);
+
+class InboxChanged extends Notifier<int> {
+  @override
+  int build() {
+    ref.listen(inboxRingProvider, (_, _) => bump());
+    return 0;
+  }
+
+  void bump() => state++;
+}
+
+/// The Inbox's list, while someone looks at it: read when it opens, when
+/// something is new, and now and then.
+final inboxListProvider =
+    AsyncNotifierProvider.autoDispose<InboxListNotifier, InboxList>(
+      InboxListNotifier.new,
+      retry: (_, _) => null,
+    );
+
+class InboxListNotifier extends AsyncNotifier<InboxList> {
+  /// The bell rings for something new; this is for when that's missed.
+  static const every = Duration(seconds: 45);
+
+  Future<void>? _reading;
+  bool _again = false;
+
+  @override
+  Future<InboxList> build() async {
+    final me = ref.watch(currentUserProvider.select((u) => u?.id));
+    if (me == null) return const InboxList();
+    final timer = Timer.periodic(every, (_) => refresh());
+    ref.onDispose(timer.cancel);
+    ref.listen(inboxChangedProvider, (_, _) => refresh());
+    ref.listen(appVisibleProvider, (_, on) {
+      if (on) refresh();
+    });
+    await ref.read(cloudSyncProvider.notifier).ready;
+    return ref.read(inboxServiceProvider).list();
+  }
+
+  /// Reads it now; what's shown stays when it can't. (Asked again while
+  /// it's being read: once more after.)
+  Future<void> refresh() {
+    if (_reading case final now?) {
+      _again = true;
+      return now;
+    }
+    return _reading = _refresh().whenComplete(() {
+      _reading = null;
+      if (_again && ref.mounted) {
+        _again = false;
+        unawaited(refresh());
+      }
+    });
+  }
+
+  Future<void> _refresh() async {
+    if (!ref.read(appVisibleProvider)) return;
+    final me = ref.read(currentUserProvider)?.id;
+    final had = state.value;
+    try {
+      final next = await ref.read(inboxServiceProvider).list(had);
+      if (!ref.mounted || ref.read(currentUserProvider)?.id != me) return;
+      if (!identical(next, had)) state = AsyncData(next);
+    } catch (e, s) {
+      if (ref.mounted && had == null) state = AsyncError(e, s);
+    }
+  }
+}
+
+/// The chat on screen (null: none): what's new in it isn't announced.
+final openChatProvider = NotifierProvider<OpenChat, int?>(OpenChat.new);
+
+class OpenChat extends Notifier<int?> {
+  @override
+  int? build() => null;
+
+  void set(int? chat) => state = chat;
+
+  /// [chat] is no longer on screen (another may be by now).
+  void closed(int chat) {
+    if (ref.mounted && state == chat) state = null;
+  }
+}
+
+/// A chat, or a message in it, asked for from elsewhere (a notification, a
+/// link): the Inbox opens it.
+class ChatRequest {
+  const ChatRequest(this.chat, {this.message});
+
+  final int chat;
+  final int? message;
+}
+
+final chatRequestProvider = NotifierProvider<ChatRequests, ChatRequest?>(
+  ChatRequests.new,
+);
+
+class ChatRequests extends Notifier<ChatRequest?> {
+  @override
+  ChatRequest? build() => null;
+
+  void open(ChatRequest request) => state = request;
+  void done() => state = null;
+}
+
+/// Whether [e] says this person is no longer in the chat.
+bool leftChat(Object e) => e is CloudException && e.code == 'unknown_chat';
+
+/// How many chats have something new (muted ones left out).
+final inboxCountProvider = Provider<int>(
+  (ref) => ref.watch(reportBadgeProvider.select((b) => b?.inbox ?? 0)),
+);
+
+/// A short, plain message for something in the Inbox that didn't work.
+String describeInboxError(Object e) => switch (e is CloudException
+    ? e.code
+    : '') {
+  'unknown_chat' => 'You’re no longer in this chat.',
+  'person_left' => 'They no longer have an account, so nothing can be sent.',
+  'group_name' => 'Give the group a name (60 letters at most).',
+  'group_empty' => 'Pick at least one other person.',
+  'group_full' => 'A group takes 200 people at most.',
+  'last_manager' =>
+    'A group needs a manager. Make someone else a manager first.',
+  'unknown_user' => 'That person isn’t there any more.',
+  'comment_too_long' => 'That’s too long for one message.',
+  'bad_card' => 'That can’t be shared: it’s gone, or isn’t yours to see.',
+  'nothing_to_send' => 'There’s nothing in it that can be sent on.',
+  'inbox_full' =>
+    'The Inbox’s room for files is used up. Send it as a Google Drive link, '
+        'or delete messages with files you no longer need.',
+  'unknown_file' => 'That file isn’t there any more.',
+  'not_allowed' => 'You can’t do that here.',
+  'inbox_closed' => 'The Inbox can’t be opened right now. Tell an admin.',
+  _ => describeReportError(e),
+};

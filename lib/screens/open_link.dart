@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../services/app_links.dart';
 import '../services/daily_reports_service.dart';
+import '../services/inbox_service.dart';
 import '../services/students_service.dart';
 import '../state/app_state.dart';
 import '../state/mobile_navigation.dart';
@@ -68,6 +69,18 @@ Future<bool> openAppLink(
       return true;
     case LinkKind.table:
       return openTableLink(context, ref, link, say);
+    case LinkKind.chat:
+      final [chat, ...rest] = link.id.split('/');
+      ref
+          .read(chatRequestProvider.notifier)
+          .open(
+            ChatRequest(
+              int.parse(chat),
+              message: rest.isEmpty ? null : int.parse(rest.first),
+            ),
+          );
+      actions.selectTab(AppTab.inbox);
+      return true;
     case LinkKind.notification:
       return false; // (above)
     case LinkKind.newTask:
@@ -85,11 +98,15 @@ Future<bool> openAppLink(
           .request(StudentsFocus(studentId: link.id));
       return true;
     case LinkKind.client:
-      final a = ref
-          .read(applicationRepositoryProvider)
-          .all()
-          .where((a) => a.key == link.id)
-          .firstOrNull;
+      final all = ref.read(applicationRepositoryProvider).all();
+      // (Shared in a chat, it's the client's name.)
+      final a =
+          all.where((a) => a.key == link.id).firstOrNull ??
+          all
+              .where(
+                (a) => a.student.trim().toLowerCase() == link.id.toLowerCase(),
+              )
+              .firstOrNull;
       if (a == null) {
         ref.read(recentlyViewedProvider.notifier).forget(link);
         say('That application isn’t in Applications any more.');

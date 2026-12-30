@@ -34,8 +34,8 @@ const _other = AppUser(
 const _adminBar = [
   MenuPage.home,
   MenuPage.tasks,
+  MenuPage.inbox,
   MenuPage.revenue,
-  MenuPage.reports,
 ];
 
 void main() {
@@ -67,20 +67,20 @@ void main() {
     expect(suggested(all, UserRole.adminTeam), [
       MenuPage.home,
       MenuPage.tasks,
+      MenuPage.inbox,
       MenuPage.tracker,
-      MenuPage.applications,
     ]);
     expect(suggested(all, UserRole.team), [
       MenuPage.home,
       MenuPage.tasks,
+      MenuPage.inbox,
       MenuPage.students,
-      MenuPage.applications,
     ]);
     expect(suggested(all, UserRole.director), [
       MenuPage.home,
       MenuPage.tasks,
+      MenuPage.inbox,
       MenuPage.reports,
-      MenuPage.revenue,
     ]);
     // Only pages the person may open, filled up from the others.
     expect(

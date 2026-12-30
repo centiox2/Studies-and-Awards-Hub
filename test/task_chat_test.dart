@@ -483,8 +483,15 @@ void main() {
     expect(key('forward-dialog'), findsOne);
     // Never to the task it's on.
     expect(key('forward-1'), findsNothing);
-    final some = find.byType(CheckboxListTile);
-    await tester.tap(some.first);
+    final other = find.byWidgetPredicate(
+      (w) => switch (w.key) {
+        ValueKey<String>(:final value) => RegExp(
+          r'^forward-\d+$',
+        ).hasMatch(value),
+        _ => false,
+      },
+    );
+    await tester.tap(other.first);
     await tester.pumpAndSettle();
     await tap(tester, 'forward-send');
     expect(last('task_chat_forward')['p_comment'], 49);

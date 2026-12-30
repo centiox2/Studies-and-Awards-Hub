@@ -642,7 +642,7 @@ void main() {
       chat.typing = [
         {'id': 3, 'name': 'Grace Otieno'},
       ];
-      await tester.pump(TaskChatController.every);
+      await tester.pump(ChatController.every);
       await tester.pump();
       expect(
         find.textContaining('Grace is typing…', findRichText: true),

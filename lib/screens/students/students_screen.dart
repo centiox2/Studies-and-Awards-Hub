@@ -54,6 +54,7 @@ import '../../repositories/application_repository.dart' show Application;
 import 'client_timeline.dart';
 import 'student_documents_section.dart';
 import '../../widgets/parts/messages.dart';
+import '../inbox/share_things.dart';
 
 /// Student tracker: the students in Airtable's STUDENT TRACKER, laid out
 /// like Applications: My students / All students, four counts that filter
@@ -3110,7 +3111,13 @@ class _StudentDialogState extends ConsumerState<_StudentDialog> {
             size: 20,
             compact: false,
           ),
-          CopyLinkButton(AppLink(LinkKind.student, s.id), what: 'this student'),
+          CopyLinkButton(
+            AppLink(LinkKind.student, s.id),
+            what: 'this student',
+            onShare: mayShareToChat(ref)
+                ? () => shareToChat(context, studentCard(s))
+                : null,
+          ),
           if (page && s.full && data.airtableUrl(s) != null)
             PhoneMoreMenu(
               key: const ValueKey('student-more'),

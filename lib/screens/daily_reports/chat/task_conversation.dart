@@ -8,7 +8,6 @@ import 'package:intl/intl.dart';
 
 import '../../../design/app_theme.dart';
 import '../../../models/daily_report.dart';
-import '../../../services/daily_reports_service.dart';
 import '../../../services/edit_queue.dart';
 import '../../../widgets/app_dialog.dart';
 import '../../../widgets/kept_pages.dart';
@@ -20,6 +19,7 @@ import '../report_style.dart';
 import 'chat_bubble.dart';
 import 'chat_composer.dart';
 import 'chat_controller.dart';
+import 'chat_source.dart';
 import 'chat_style.dart';
 import 'chat_wallpaper.dart';
 import 'forward_dialog.dart';
@@ -35,11 +35,40 @@ String _first(String name) {
   return n.isEmpty ? 'Someone' : n.split(RegExp(r'\s+')).first;
 }
 
+/// "Mike is typing…"; null when nobody is.
+String? typingText(TaskChat? chat) {
+  final typing = [
+    for (final p in chat?.typing ?? const <ChatPerson>[]) _first(p.name),
+  ];
+  return typing.isEmpty
+      ? null
+      : '${namesText(typing)} ${typing.length == 1 ? 'is' : 'are'} typing…';
+}
+
+/// What happened in a group, in a line. [who]: "You" or their first name;
+/// [mine]: the person reading did it.
+String groupEventText(CommentKind kind, String who, String what) {
+  final names = namesText([
+    for (final n in what.split(','))
+      if (n.trim().isNotEmpty) _first(n),
+  ]);
+  return switch (kind) {
+    CommentKind.groupMade => '$who made the group “$what”',
+    CommentKind.groupRenamed => '$who named the group “$what”',
+    CommentKind.groupAdded => '$who added $names',
+    CommentKind.groupRemoved => '$who removed $names',
+    CommentKind.groupManager => '$who made $names a manager',
+    CommentKind.groupMember => '$names is no longer a manager',
+    CommentKind.groupLeft => '$who left the group',
+    _ => '',
+  };
+}
+
 /// Who is in the conversation, and who is typing.
 class ChatHeader extends StatelessWidget {
   const ChatHeader({super.key, required this.controller, this.named = true});
 
-  final TaskChatController controller;
+  final ChatController controller;
 
   /// Says it's the conversation (not under a tab that says so).
   final bool named;
@@ -60,10 +89,7 @@ class ChatHeader extends StatelessWidget {
           if (others.length < people.length) 'You',
           for (final p in others) _first(p.name),
         ];
-        final typing = [
-          for (final p in controller.chat?.typing ?? const <ChatPerson>[])
-            _first(p.name),
-        ];
+        final typing = typingText(controller.chat);
         final faces = others.take(3).toList();
         final size = named ? 34.0 : 28.0;
         final step = named ? 25.0 : 20.0;
@@ -117,7 +143,7 @@ class ChatHeader extends StatelessWidget {
                         children: [
                           // Whoever is typing takes the names' place: there
                           // is rarely room for both.
-                          if (typing.isEmpty)
+                          if (typing == null)
                             TextSpan(
                               text: names.length == 1 && others.isEmpty
                                   ? 'Only you so far'
@@ -125,10 +151,7 @@ class ChatHeader extends StatelessWidget {
                             )
                           else
                             TextSpan(
-                              text:
-                                  '${namesText(typing)} '
-                                  '${typing.length == 1 ? 'is' : 'are'} '
-                                  'typing…',
+                              text: typing,
                               style: TextStyle(
                                 color: StateColors.approved(theme),
                                 fontWeight: FontWeight.w600,
@@ -155,26 +178,50 @@ class ChatHeader extends StatelessWidget {
   }
 }
 
-/// A task's conversation: its messages from the newest up, what happened
-/// to the task between them, and the message box.
-class TaskConversation extends ConsumerStatefulWidget {
-  const TaskConversation({
+/// More that can be done with a message (the Inbox: make a task of it).
+class ChatAction {
+  const ChatAction(this.id, this.icon, this.label, this.run);
+
+  final String id;
+  final IconData icon;
+  final String label;
+  final void Function(ReportComment m) run;
+}
+
+/// A conversation, a task's or a chat's: its messages from the newest up,
+/// what happened between them, and the message box.
+class ChatConversation extends ConsumerStatefulWidget {
+  const ChatConversation({
     super.key,
     required this.controller,
-    required this.task,
     required this.meta,
     required this.admin,
+    this.task,
+    this.actions = const [],
+    this.share,
+    this.goTo,
   });
 
-  final TaskChatController controller;
-  final ActivityReport task;
+  final ChatController controller;
   final ReportsMeta meta;
 
-  /// May delete anyone's message.
+  /// May delete anyone's message (an admin on a task, a group's manager).
   final bool admin;
 
+  /// The task it's about (null: a chat of the Inbox).
+  final ActivityReport? task;
+
+  /// More for each message's menu.
+  final List<ChatAction> actions;
+
+  /// Things of the app that can be put with a message.
+  final ChatShare? share;
+
+  /// A message to open at.
+  final int? goTo;
+
   @override
-  ConsumerState<TaskConversation> createState() => _TaskConversationState();
+  ConsumerState<ChatConversation> createState() => _ChatConversationState();
 }
 
 /// One thing in the list, from the oldest to the newest.
@@ -194,6 +241,9 @@ class _Said extends _Item {
   final bool first;
 }
 
+/// Older messages are on their way.
+class _Older extends _Item {}
+
 class _Leaving extends _Item {
   _Leaving(this.out, {required this.first});
   final Outgoing out;
@@ -206,7 +256,7 @@ class _Queued extends _Item {
   final bool first;
 }
 
-class _TaskConversationState extends ConsumerState<TaskConversation> {
+class _ChatConversationState extends ConsumerState<ChatConversation> {
   final _scroll = ScrollController();
   final _composer = GlobalKey<ChatComposerState>();
   final _spots = <int, GlobalKey>{};
@@ -217,8 +267,10 @@ class _TaskConversationState extends ConsumerState<TaskConversation> {
   int? _lit;
   Timer? _dim;
 
-  TaskChatController get _chat => widget.controller;
+  ChatController get _chat => widget.controller;
   ReportsMeta get _meta => widget.meta;
+
+  bool get _isGroup => _chat.chat?.info?.isGroup ?? true;
 
   static final _dayName = DateFormat('EEEE d MMMM');
   static final _dayYear = DateFormat('EEEE d MMMM y');
@@ -230,7 +282,40 @@ class _TaskConversationState extends ConsumerState<TaskConversation> {
     _scroll.addListener(() {
       final away = _scroll.hasClients && _scroll.offset > 300;
       if (away != _away) setState(() => _away = away);
+      if (_scroll.hasClients) _older();
     });
+    if (widget.goTo case final id?) _whenRead(() => _goTo(id));
+  }
+
+  @override
+  void didUpdateWidget(ChatConversation old) {
+    super.didUpdateWidget(old);
+    if (widget.goTo case final id? when id != old.goTo) {
+      _whenRead(() => _goTo(id));
+    }
+  }
+
+  /// Runs [what] once the conversation is there.
+  void _whenRead(VoidCallback what) {
+    void run() => WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) what();
+    });
+    if (_chat.chat != null) return run();
+    void wait() {
+      if (_chat.chat == null) return;
+      _chat.removeListener(wait);
+      run();
+    }
+
+    _chat.addListener(wait);
+  }
+
+  /// Near the oldest message shown: the ones before it are read.
+  void _older() {
+    final p = _scroll.position;
+    if (p.pixels < p.maxScrollExtent - 600) return;
+    if (!(_chat.chat?.more ?? false) || _chat.readingOlder) return;
+    unawaited(_chat.older());
   }
 
   @override
@@ -296,6 +381,7 @@ class _TaskConversationState extends ConsumerState<TaskConversation> {
       CommentKind.helpersRemoved =>
         '${_names(what)} no longer ${what.contains(',') ? 'help' : 'helps'}',
       CommentKind.comment => '',
+      _ => groupEventText(m.kind, who, what),
     };
   }
 
@@ -306,7 +392,7 @@ class _TaskConversationState extends ConsumerState<TaskConversation> {
 
   List<_Item> _items(List<QueuedEdit> queued) {
     final t = widget.task;
-    final out = <_Item>[];
+    final out = <_Item>[if (_chat.chat?.more ?? false) _Older()];
     DateTime? day;
     int? last;
     void onDay(DateTime at) {
@@ -317,7 +403,7 @@ class _TaskConversationState extends ConsumerState<TaskConversation> {
       out.add(_Chip(_day(d), strong: true));
     }
 
-    if (t.createdAt case final at?) {
+    if (t?.createdAt case final at? when t != null) {
       onDay(at);
       final owner = t.userId == _meta.myId ? 'you' : _first(t.userName);
       out.add(
@@ -381,24 +467,23 @@ class _TaskConversationState extends ConsumerState<TaskConversation> {
   // ------------------------------------------------------------ Actions ---
 
   Future<void> _view(ReportFile f) async {
-    final service = ref.read(dailyReportsProvider);
     if (previewKindOf(f.openName) == PreviewKind.none) {
       await _do(() async {
-        await openReportFile(f, await service.fileBytes(f.id));
+        await openReportFile(f, await _chat.fileBytes(f));
       }, 'Couldn’t open ${f.name}.');
       return;
     }
     await showFilePreview(
       context,
       file: f,
-      load: () => service.fileBytes(f.id),
+      load: () => _chat.fileBytes(f),
       onOpen: (bytes) => openReportFile(f, bytes),
       onSave: (bytes) => saveReportFile(f, bytes),
     );
   }
 
   Future<void> _save(ReportFile f) => _do(() async {
-    final bytes = await ref.read(dailyReportsProvider).fileBytes(f.id);
+    final bytes = await _chat.fileBytes(f);
     await saveReportFile(f, bytes);
   }, 'Couldn’t save ${f.name}.');
 
@@ -408,7 +493,7 @@ class _TaskConversationState extends ConsumerState<TaskConversation> {
       await what();
       return true;
     } catch (e) {
-      final why = describeReportError(e);
+      final why = _chat.source.describe(e);
       _chat.say(problem == null ? why : '$problem $why');
       return false;
     }
@@ -443,13 +528,18 @@ class _TaskConversationState extends ConsumerState<TaskConversation> {
   }
 
   Future<void> _forward(ReportComment m) async {
-    final to = await pickForwardTasks(context, except: widget.task.id!);
-    if (to == null || to.isEmpty) return;
-    if (await _do(() => _chat.forward(m, [for (final t in to) t.id!]))) {
+    final source = _chat.source;
+    final to = await pickForward(
+      context,
+      exceptTask: source is TaskChatSource ? source.id : null,
+      exceptChat: source is InboxChatSource ? source.id : null,
+    );
+    if (to == null || to.names.isEmpty) return;
+    if (await _do(() => _chat.forward(m, chats: to.chats, tasks: to.tasks))) {
       _chat.say(
-        to.length == 1
-            ? 'Forwarded to “${to.single.description}”'
-            : 'Forwarded to ${to.length} tasks',
+        to.names.length == 1
+            ? 'Forwarded to “${to.names.single}”'
+            : 'Forwarded to ${to.names.length} conversations',
       );
     }
   }
@@ -495,6 +585,7 @@ class _TaskConversationState extends ConsumerState<TaskConversation> {
             Icons.download_rounded,
             m.files.length == 1 ? 'Save a copy' : 'Save copies',
           ),
+        for (final a in widget.actions) item(a.id, a.icon, a.label),
         if (mine && !m.forwarded) item('edit', Icons.edit_outlined, 'Edit'),
         if (mine || widget.admin)
           item(
@@ -538,6 +629,8 @@ class _TaskConversationState extends ConsumerState<TaskConversation> {
       case 'delete':
         await _delete(m);
       default:
+        final more = widget.actions.where((a) => a.id == picked).firstOrNull;
+        if (more != null) return more.run(m);
         await _chat.react(m, picked);
     }
   }
@@ -545,7 +638,20 @@ class _TaskConversationState extends ConsumerState<TaskConversation> {
   /// Goes to message [id], further up. Only what's near the screen is laid
   /// out, so it goes up a screen at a time until it's there.
   Future<void> _goTo(int id) async {
-    if (!_chat.messages.any((m) => m.id == id)) return;
+    // One from further back: read until it's there.
+    bool there() => _chat.messages.any((m) => m.id == id);
+    for (var i = 0; !there() && i < 20; i++) {
+      final had = _chat.messages.firstOrNull?.id;
+      if (!(_chat.chat?.more ?? false) || had == null || id > had) break;
+      await _chat.older();
+      if (!mounted || _chat.messages.firstOrNull?.id == had) break;
+    }
+    if (!mounted) return;
+    if (!there()) {
+      _chat.say('That message isn’t there any more.');
+      return;
+    }
+    await WidgetsBinding.instance.endOfFrame;
     for (var i = 0; i < 400 && mounted; i++) {
       final spot = _spots[id]?.currentContext;
       if (spot != null && spot.mounted) {
@@ -578,10 +684,7 @@ class _TaskConversationState extends ConsumerState<TaskConversation> {
     final c = ChatColors.of(context);
     final waiting = [
       for (final q in ref.watch(editQueueProvider))
-        if (q.area == EditArea.reports &&
-            q.target == '${widget.task.id}' &&
-            q.text != null)
-          q,
+        if (_chat.source.waits(q)) q,
     ];
     final list = ListenableBuilder(
       listenable: _chat,
@@ -625,13 +728,18 @@ class _TaskConversationState extends ConsumerState<TaskConversation> {
           ),
         ),
         if (_chat.live)
-          ChatComposer(
-            key: _composer,
-            controller: _chat,
-            taskId: widget.task.id!,
-            meta: _meta,
-            nameOf: (m) => _who(m.userId, m.userName),
-            onSent: _toEnd,
+          ListenableBuilder(
+            listenable: _chat,
+            builder: (context, _) => _chat.chat?.info?.closed ?? false
+                ? const _ClosedNote()
+                : ChatComposer(
+                    key: _composer,
+                    controller: _chat,
+                    meta: _meta,
+                    nameOf: (m) => _who(m.userId, m.userName),
+                    onSent: _toEnd,
+                    share: widget.share,
+                  ),
           ),
       ],
     );
@@ -695,6 +803,10 @@ class _TaskConversationState extends ConsumerState<TaskConversation> {
       itemBuilder: (context, i) => switch (items[items.length - 1 - i]) {
         final _Chip chip => _chip(theme, c, chip),
         final _Said said => _said(said, byId),
+        _Older() => const AppLoading(
+          key: ValueKey('chat-older'),
+          what: 'Loading older messages',
+        ),
         final _Queued q => _queued(theme, c, q, byId),
         final _Leaving o => _leaving(theme, c, o, byId),
       },
@@ -742,11 +854,13 @@ class _TaskConversationState extends ConsumerState<TaskConversation> {
   ChatQuote? _quoteOf(int? id, Map<int, ReportComment> byId) {
     if (id == null) return null;
     final m = byId[id];
+    // (Perhaps only further back than what's been read.)
+    final earlier = m == null && (_chat.chat?.more ?? false);
     return ChatQuote(
       who: m == null ? 'Message' : _who(m.userId, m.userName),
       mine: m == null || m.userId == _meta.myId,
       words: m == null
-          ? 'No longer there'
+          ? (earlier ? 'An earlier message' : 'No longer there')
           : shortMessage(
               body: m.body,
               deleted: m.deleted,
@@ -754,8 +868,9 @@ class _TaskConversationState extends ConsumerState<TaskConversation> {
                 for (final f in m.files)
                   (name: f.name, photo: f.isPhoto, voiceMs: f.voiceMs),
               ],
+              card: m.card,
             ),
-      onTap: m == null ? null : () => _goTo(id),
+      onTap: m == null && !earlier ? null : () => _goTo(id),
     );
   }
 
@@ -774,6 +889,7 @@ class _TaskConversationState extends ConsumerState<TaskConversation> {
         ),
         mine: mine,
         first: said.first,
+        faces: _isGroup,
         name: _first(m.userName),
         body: m.body.trim(),
         at: m.editedAt ?? m.createdAt,
@@ -794,7 +910,9 @@ class _TaskConversationState extends ConsumerState<TaskConversation> {
             : m.deletedBy == _meta.myId
             ? 'You deleted this message'
             : m.deletedBy != null && m.deletedBy != m.userId
-            ? 'An admin deleted this message'
+            ? widget.task != null
+                  ? 'An admin deleted this message'
+                  : 'A manager deleted this message'
             : 'This message was deleted',
         onMenu: can ? (at) => _menu(m, at) : null,
         onFile: _view,
@@ -903,6 +1021,7 @@ class _TaskConversationState extends ConsumerState<TaskConversation> {
       at: o.at,
       controller: _chat,
       outgoing: o.files,
+      card: o.card,
       quote: _quoteOf(o.reply, byId),
       tick: o.problem == null ? ChatTick.waiting : ChatTick.failed,
       below: o.problem == null
@@ -916,6 +1035,30 @@ class _TaskConversationState extends ConsumerState<TaskConversation> {
                 ('outgoing-drop', 'Discard', () => _chat.drop(o)),
               ],
             ),
+    );
+  }
+}
+
+/// Instead of the message box, when the other person has left the office.
+class _ClosedNote extends StatelessWidget {
+  const _ClosedNote();
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.clarity;
+    return Container(
+      key: const ValueKey('chat-closed'),
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+      decoration: BoxDecoration(
+        color: c.surface,
+        border: Border(top: BorderSide(color: c.border)),
+      ),
+      child: Text(
+        'They no longer have an account, so nothing more can be sent.',
+        textAlign: TextAlign.center,
+        style: Theme.of(context).textTheme.bodySmall
+            ?.copyWith(color: c.textMuted),
+      ),
     );
   }
 }

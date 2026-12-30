@@ -10,7 +10,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../design/app_theme.dart';
 import '../../../models/daily_report.dart';
 import '../../../services/camera_photo.dart';
-import '../../../services/daily_reports_service.dart' show describeReportError;
 import '../../../services/drafts.dart';
 import '../../../services/photo_text.dart'
     show photoDropSupported, photoPasteSupported;
@@ -22,6 +21,8 @@ import '../../../widgets/draft_line.dart';
 import '../../../widgets/mentions.dart';
 import '../../revenue/scan_payments.dart' show ClipboardPhotos;
 import 'chat_controller.dart';
+import 'chat_shared_card.dart' show sharedTitle;
+import 'chat_source.dart';
 import 'chat_style.dart';
 
 /// Whether Enter sends (a keyboard) rather than starting a new line.
@@ -32,20 +33,29 @@ bool get _keyboard => switch (defaultTargetPlatform) {
   _ => false,
 };
 
+/// The things of the app a message can carry, for the + menu.
+class ChatShare {
+  const ChatShare(this.choices);
+
+  /// What there is to choose from: its icon, its name, and what asks which
+  /// one (null: cancelled).
+  final List<(IconData, String, Future<SharedCard?> Function(BuildContext))>
+  choices;
+}
+
 /// The message box: words, photos and files to go with them, and voice
 /// messages. What's being answered or changed shows over it.
 class ChatComposer extends ConsumerStatefulWidget {
   const ChatComposer({
     super.key,
     required this.controller,
-    required this.taskId,
     required this.meta,
     required this.nameOf,
     this.onSent,
+    this.share,
   });
 
-  final TaskChatController controller;
-  final int taskId;
+  final ChatController controller;
   final ReportsMeta meta;
 
   /// Who wrote a message ("You", "Grace").
@@ -53,6 +63,7 @@ class ChatComposer extends ConsumerStatefulWidget {
 
   /// A message is on its way: the conversation goes to its end.
   final VoidCallback? onSent;
+  final ChatShare? share;
 
   @override
   ConsumerState<ChatComposer> createState() => ChatComposerState();
@@ -64,9 +75,11 @@ class ChatComposerState extends ConsumerState<ChatComposer> {
   late final DraftStore _drafts = ref.read(draftsProvider);
   late final DraftKeeper _draft = DraftKeeper(
     store: _drafts,
-    key: 'comment-${widget.taskId}',
+    key: _draftKey,
     read: _asDraft,
   );
+  late final String _draftKey = _chat.source.draftKey;
+  int get _maxLetters => _chat.source.maxLetters;
   bool _restored = false;
 
   /// The message being answered.
@@ -78,6 +91,9 @@ class ChatComposerState extends ConsumerState<ChatComposer> {
   bool _saving = false;
 
   final _files = <ChatFile>[];
+
+  /// What's shared with the message.
+  SharedCard? _card;
 
   /// Files being read (and photos made smaller).
   int _reading = 0;
@@ -92,7 +108,7 @@ class ChatComposerState extends ConsumerState<ChatComposer> {
   final _levels = <double>[];
   Timer? _second;
 
-  TaskChatController get _chat => widget.controller;
+  ChatController get _chat => widget.controller;
 
   Map<String, String> _asDraft() {
     final words = _editing == null ? _text.text : _before;
@@ -124,8 +140,10 @@ class ChatComposerState extends ConsumerState<ChatComposer> {
   Future<void> _restore() async {
     var kept = await _draft.load();
     // An answer left unsent in an older version.
-    final old = 'reply-${widget.taskId}';
-    if (kept == null || kept['body'].trim().isEmpty) {
+    final source = _chat.source;
+    final old = 'reply-${source.id}';
+    if (source is TaskChatSource &&
+        (kept == null || kept['body'].trim().isEmpty)) {
       kept = await _drafts.read(old);
       if (kept != null) unawaited(_drafts.clear(old));
     }
@@ -190,23 +208,25 @@ class ChatComposerState extends ConsumerState<ChatComposer> {
 
   // ------------------------------------------------------------ Sending ---
 
-  bool get _empty => _text.text.trim().isEmpty && _files.isEmpty;
+  bool get _empty =>
+      _text.text.trim().isEmpty && _files.isEmpty && _card == null;
 
   Future<void> _send() async {
     if (_saving || _reading > 0) return;
     final body = _text.text.trim();
     if (_editing case final m?) return _saveEdit(m, body);
     if (_empty) return;
-    final (to, files) = (_reply, [..._files]);
+    final (to, files, card) = (_reply, [..._files], _card);
     setState(() {
       _text.clear();
       _files.clear();
+      _card = null;
       _reply = null;
       _restored = false;
       _problem = null;
     });
     unawaited(_draft.done());
-    final sending = _chat.send(body, reply: to, files: files);
+    final sending = _chat.send(body, reply: to, files: files, card: card);
     widget.onSent?.call();
     if (_keyboard) _focus.requestFocus();
     if (await sending) return;
@@ -217,22 +237,26 @@ class ChatComposerState extends ConsumerState<ChatComposer> {
         _reply = to;
       });
     } else if (!mounted) {
-      await _drafts.save('comment-${widget.taskId}', {
+      await _drafts.save(_draftKey, {
         'body': body,
         'to': to == null ? '' : '$to',
       });
     }
   }
 
+  /// It has more than its words, so they may go.
+  static bool _withMore(ReportComment m) =>
+      m.files.isNotEmpty || m.card != null;
+
   Future<void> _saveEdit(ReportComment m, String body) async {
-    if (body.isEmpty && m.files.isEmpty) return;
+    if (body.isEmpty && !_withMore(m)) return;
     if (body == m.body) return stopEditing();
     setState(() => _saving = true);
     try {
       await _chat.edit(m, body);
       if (mounted) stopEditing();
     } catch (e) {
-      if (mounted) setState(() => _problem = describeReportError(e));
+      if (mounted) setState(() => _problem = _chat.source.describe(e));
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -317,6 +341,13 @@ class ChatComposerState extends ConsumerState<ChatComposer> {
     }
   }
 
+  Future<void> _share(Future<SharedCard?> Function(BuildContext) ask) async {
+    final card = await ask(context);
+    if (card == null || !mounted) return;
+    setState(() => _card = card);
+    if (_keyboard) _focus.requestFocus();
+  }
+
   static String _photoName() {
     final n = DateTime.now();
     String two(int v) => v.toString().padLeft(2, '0');
@@ -394,8 +425,6 @@ class ChatComposerState extends ConsumerState<ChatComposer> {
     var used = 0;
     return (letter) => (used += letter.length) <= room;
   }
-
-  static const _maxLetters = 1000;
 
   // -------------------------------------------------------------- Voice ---
 
@@ -532,6 +561,16 @@ class ChatComposerState extends ConsumerState<ChatComposer> {
             )
           else if (_reply case final id?)
             _replyBar(theme, c, id),
+          if (_card case final card? when _editing == null)
+            _over(
+              theme,
+              c,
+              key: const ValueKey('chat-sharing'),
+              title: sharedName(card),
+              words: sharedTitle(card),
+              closeKey: const ValueKey('chat-sharing-cancel'),
+              onClose: () => setState(() => _card = null),
+            ),
           if (_files.isNotEmpty || _reading > 0) _chosen(theme, clarity),
           if (_problem != null)
             Padding(
@@ -568,6 +607,7 @@ class ChatComposerState extends ConsumerState<ChatComposer> {
                 for (final f in m.files)
                   (name: f.name, photo: f.isPhoto, voiceMs: f.voiceMs),
               ],
+              card: m.card,
             ),
       closeKey: const ValueKey('reply-cancel'),
       onClose: _stopReply,
@@ -788,7 +828,9 @@ class ChatComposerState extends ConsumerState<ChatComposer> {
               ? (_starting ? null : _record)
               : _saving ||
                     _reading > 0 ||
-                    (_empty && !(editing && _editing!.files.isNotEmpty))
+                    (editing
+                        ? _text.text.trim().isEmpty && !_withMore(_editing!)
+                        : _empty)
               ? null
               : _send,
         ),
@@ -819,30 +861,40 @@ class ChatComposerState extends ConsumerState<ChatComposer> {
   );
 
   Widget _plus(Clarity c) {
+    final share = widget.share?.choices ?? const [];
     Widget button(VoidCallback onPressed) => IconButton(
       key: const ValueKey('chat-attach'),
-      tooltip: 'Photos and files',
+      tooltip: share.isEmpty ? 'Photos and files' : 'Photos, files and more',
       constraints: const BoxConstraints.tightFor(width: 40, height: 44),
       padding: EdgeInsets.zero,
       onPressed: onPressed,
       icon: Icon(Icons.add_rounded, size: 25, color: c.textSecondary),
     );
-    if (!cameraPhotoSupported) return button(_pick);
+    if (!cameraPhotoSupported && share.isEmpty) return button(_pick);
     return MenuAnchor(
       alignmentOffset: const Offset(0, 6),
       menuChildren: [
-        MenuItemButton(
-          key: const ValueKey('chat-attach-camera'),
-          leadingIcon: const Icon(Icons.photo_camera_outlined, size: 19),
-          onPressed: _takePhoto,
-          child: const Text('Take a photo'),
-        ),
+        if (cameraPhotoSupported)
+          MenuItemButton(
+            key: const ValueKey('chat-attach-camera'),
+            leadingIcon: const Icon(Icons.photo_camera_outlined, size: 19),
+            onPressed: _takePhoto,
+            child: const Text('Take a photo'),
+          ),
         MenuItemButton(
           key: const ValueKey('chat-attach-file'),
           leadingIcon: const Icon(Icons.attach_file_rounded, size: 19),
           onPressed: _pick,
           child: const Text('Photos and files'),
         ),
+        if (share.isNotEmpty) const Divider(height: 9),
+        for (final (icon, label, ask) in share)
+          MenuItemButton(
+            key: ValueKey('chat-share-${label.toLowerCase()}'),
+            leadingIcon: Icon(icon, size: 19),
+            onPressed: () => _share(ask),
+            child: Text(label),
+          ),
       ],
       builder: (_, menu, _) =>
           button(() => menu.isOpen ? menu.close() : menu.open()),

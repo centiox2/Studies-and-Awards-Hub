@@ -336,6 +336,19 @@ class SupabaseCloudApi implements CloudApi {
             ),
           ),
         )
+        // "Something new in the Inbox": not in which chat, or whose.
+        .onPostgresChanges(
+          event: PostgresChangeEvent.update,
+          schema: 'public',
+          table: CloudChange.inbox,
+          callback: (_) => _changes.add(
+            const CloudChange(
+              table: CloudChange.inbox,
+              deleted: false,
+              row: {},
+            ),
+          ),
+        )
         .subscribe((status, _) {
           AppDiagnosticLog.record(DiagnosticEvent.realtime, status.name);
           _connection.add(status == RealtimeSubscribeStatus.subscribed);

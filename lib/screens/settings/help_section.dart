@@ -23,6 +23,11 @@ const pageHowTos = <AppTab, List<String>>{
     'Reviewers approve it or return it with a comment. On a phone, swipe a card right to approve, left to return.',
     'Type @ and a name in a comment to tell that person. A task can repeat every week or month.',
   ],
+  AppTab.inbox: [
+    'Write to one colleague, or start a group: you manage the groups you make. Only the people in a chat can open it, not even an admin.',
+    'The + by the message box also shares a task, a record from Tables, a student, news or revenue. Everyone sees only what they may open.',
+    'Hold a chat (or right-click it) to pin, mute or archive it. The Tasks filter has the conversations of your tasks.',
+  ],
   AppTab.todo: [
     'It is a tab of Tasks. Type and press Enter to add. Star what matters; tick it when done.',
     'Give an item a time for a reminder (switch reminders off in Settings › Your account › Notifications).',

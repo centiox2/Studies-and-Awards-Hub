@@ -8,6 +8,7 @@ import '../../../models/daily_report.dart';
 import '../../../widgets/parts/people.dart';
 import '../comment_reactions.dart' show reactedBy;
 import 'chat_controller.dart';
+import 'chat_shared_card.dart';
 import 'chat_style.dart';
 
 final _clock = DateFormat('HH:mm');
@@ -47,6 +48,8 @@ class ChatBubble extends StatefulWidget {
     this.message,
     this.files = const [],
     this.outgoing = const [],
+    this.card,
+    this.faces = true,
     this.quote,
     this.tick = ChatTick.none,
     this.seenBy = '',
@@ -69,7 +72,7 @@ class ChatBubble extends StatefulWidget {
 
   final String body;
   final DateTime at;
-  final TaskChatController controller;
+  final ChatController controller;
 
   /// Null: a note that came with a review, or a message on its way.
   final ReportComment? message;
@@ -77,6 +80,12 @@ class ChatBubble extends StatefulWidget {
 
   /// Files still on their way.
   final List<ChatFile> outgoing;
+
+  /// What's shared with one on its way ([message] has its own).
+  final SharedCard? card;
+
+  /// Others' names and initials show (not between two people).
+  final bool faces;
   final ChatQuote? quote;
   final ChatTick tick;
 
@@ -118,7 +127,8 @@ class _ChatBubbleState extends State<ChatBubble> {
     final reactions = w.message?.reactions ?? const <CommentReaction>[];
     return LayoutBuilder(
       builder: (context, box) {
-        final room = box.maxWidth - (w.mine ? 0 : _gutter) - 10;
+        final gutter = w.faces ? _gutter : BubblePainter.point;
+        final room = box.maxWidth - (w.mine ? 0 : gutter) - 10;
         final widest = math.min(math.min(room, box.maxWidth * .86), 460.0);
         final bubble = _bubble(context, theme, c, widest);
         final column = Column(
@@ -142,8 +152,8 @@ class _ChatBubbleState extends State<ChatBubble> {
             children: [
               if (!w.mine)
                 SizedBox(
-                  width: _gutter,
-                  child: w.first
+                  width: gutter,
+                  child: w.first && w.faces
                       ? Align(
                           alignment: Alignment.topLeft,
                           child: PersonFace(w.name, size: 30),
@@ -255,6 +265,16 @@ class _ChatBubbleState extends State<ChatBubble> {
           ),
         ),
       for (final f in others) _fileCard(f, base, small, soft, c, wide),
+      if (message?.card ?? w.card case final card? when w.deleted == null)
+        ChatSharedCard(
+          key: ValueKey('shared-${message?.id ?? 'going'}'),
+          card: card,
+          width: wide,
+          soft: soft,
+          base: base,
+          small: small,
+          going: message == null,
+        ),
       if (message?.link case final link?)
         _LinkCard(
           key: ValueKey(link.url),
@@ -274,7 +294,7 @@ class _ChatBubbleState extends State<ChatBubble> {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (!w.mine && w.first)
+        if (!w.mine && w.first && w.faces)
           _in(
             Text(
               w.name,
@@ -745,7 +765,7 @@ class _ChatPhoto extends StatefulWidget {
   });
 
   final ReportFile file;
-  final TaskChatController controller;
+  final ChatController controller;
   final double width;
   final double height;
   final Color soft;
@@ -834,7 +854,7 @@ class _LinkCard extends StatefulWidget {
 
   final ReportComment message;
   final LinkPreview link;
-  final TaskChatController controller;
+  final ChatController controller;
   final double width;
   final Color soft;
   final TextStyle base;
@@ -938,7 +958,7 @@ class ChatVoice extends StatelessWidget {
   });
 
   final ReportFile file;
-  final TaskChatController controller;
+  final ChatController controller;
   final bool mine;
 
   @override

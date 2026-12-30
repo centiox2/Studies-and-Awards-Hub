@@ -1,0 +1,910 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
+
+import '../../design/app_theme.dart';
+import '../../models/daily_report.dart';
+import '../../services/daily_reports_service.dart';
+import '../../services/inbox_service.dart';
+import '../../state/app_state.dart';
+import '../../state/mobile_navigation.dart';
+import '../../widgets/app_layout.dart';
+import '../../widgets/clarity.dart';
+import '../../widgets/menu_row.dart';
+import '../../widgets/motion.dart';
+import '../../widgets/parts/parts.dart';
+import '../../widgets/phone_bits.dart';
+import '../daily_reports/report_editor.dart' show reportSnack;
+import '../daily_reports/task_detail.dart' show showReportDetails;
+import 'chat_face.dart';
+import 'chat_pane.dart';
+import 'group_window.dart';
+import 'pick_things.dart';
+
+/// "New chat": a colleague, or a new group. The Inbox opens it.
+Future<void> startChat(BuildContext context, WidgetRef ref) async {
+  final service = ref.read(inboxServiceProvider);
+  final requests = ref.read(chatRequestProvider.notifier);
+  final messenger = ScaffoldMessenger.maybeOf(context);
+  // (No person: the group.)
+  const group = ChatPerson(id: 0, name: '');
+  List<ChatPerson>? staff;
+  final picked = await pickThings<ChatPerson>(
+    context,
+    title: 'New chat',
+    hint: 'Search colleagues',
+    keys: 'people',
+    describe: describeInboxError,
+    none: 'No one by that name.',
+    first: const PickRow(
+      group,
+      id: 'group',
+      title: 'New group',
+      second: 'Pick people and give it a name',
+      leading: ChatFace.group(size: 32),
+    ),
+    load: (words) async {
+      staff ??= await service.staff();
+      return [
+        (
+          'Colleagues',
+          [
+            for (final p in staff!)
+              if (p.name.toLowerCase().contains(words.toLowerCase()))
+                personRow(p),
+          ],
+        ),
+      ];
+    },
+  );
+  final person = picked?.firstOrNull;
+  if (person == null || !context.mounted) return;
+  if (person.id != group.id) {
+    try {
+      requests.open(ChatRequest(await service.direct(person.id)));
+    } catch (e) {
+      if (messenger != null) reportSnack(messenger, describeInboxError(e));
+    }
+    return;
+  }
+  final people = await pickPeople(context, title: 'New group', main: 'Next');
+  if (people == null || people.isEmpty || !context.mounted) return;
+  await askGroupName(
+    context,
+    title: 'Name the group',
+    main: 'Make the group',
+    save: (name) async => requests.open(
+      ChatRequest(
+        await service.makeGroup(name, [for (final p in people) p.id]),
+      ),
+    ),
+  );
+}
+
+enum InboxFilter {
+  all('All'),
+  people('People'),
+  groups('Groups'),
+  tasks('Tasks');
+
+  const InboxFilter(this.label);
+  final String label;
+}
+
+/// The office's chats: between two people, in groups, and those of tasks.
+/// The list, and the open chat beside it where there's room.
+class InboxScreen extends ConsumerStatefulWidget {
+  const InboxScreen({super.key});
+
+  @override
+  ConsumerState<InboxScreen> createState() => _InboxScreenState();
+}
+
+class _InboxScreenState extends ConsumerState<InboxScreen> {
+  final _query = TextEditingController();
+  InboxFilter _filter = InboxFilter.all;
+  bool _archive = false;
+
+  /// The open chat, where it shows beside or in place of the list.
+  int? _open;
+  String _name = '';
+  int? _message;
+
+  /// A phone's page with a chat.
+  Route<void>? _page;
+
+  // Messages found by their words.
+  List<InboxFound>? _found;
+  Timer? _typing;
+  int _asked = 0;
+
+  int get _me => ref.read(currentUserProvider)?.id ?? 0;
+  String get _words => _query.text.trim();
+
+  @override
+  void dispose() {
+    _typing?.cancel();
+    _query.dispose();
+    super.dispose();
+  }
+
+  // ------------------------------------------------------------ Opening ---
+
+  void _show(int chat, {String? name, int? message}) {
+    final known =
+        name ??
+        ref.read(inboxListProvider).value?.chat(chat)?.title(_me) ??
+        'Chat';
+    if (AppLayout.sidebar(context)) {
+      setState(() {
+        _open = chat;
+        _name = known;
+        _message = message;
+      });
+      return;
+    }
+    final navigator = Navigator.of(context);
+    // One chat at a time: opened from a notification, it takes its place.
+    if (_page case final was? when was.isActive) navigator.removeRoute(was);
+    late final Route<void> page;
+    page = PhonePageRoute<void>(
+      animate: !(MediaQuery.maybeDisableAnimationsOf(context) ?? false),
+      builder: (_) => ChatPane(
+        key: ValueKey('chat-$chat'),
+        chat: chat,
+        name: known,
+        message: message,
+        page: true,
+        onLeft: () {
+          if (page.isActive) navigator.removeRoute(page);
+        },
+      ),
+    );
+    _page = page;
+    unawaited(navigator.push(page));
+  }
+
+  void _close() => setState(() {
+    _open = null;
+    _message = null;
+  });
+
+  /// The same conversation as in the task, with the task it's about.
+  Future<void> _showTask(InboxTask t) async {
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    final service = ref.read(dailyReportsProvider);
+    void say(String text) {
+      if (messenger != null && messenger.mounted) reportSnack(messenger, text);
+    }
+
+    try {
+      final meta = ref.read(reportStartProvider)?.meta ?? await service.meta();
+      final found = await service.list(
+        ReportFilter(search: '#${t.id}', limit: 1),
+      );
+      final task = found.where((x) => x.id == t.id).firstOrNull;
+      if (!mounted) return;
+      if (task == null) {
+        return say('That task was deleted, or isn’t one you can see.');
+      }
+      await showReportDetails(context, meta: meta, report: task, talk: true);
+      if (mounted) await ref.read(inboxListProvider.notifier).refresh();
+    } catch (e) {
+      say(describeReportError(e));
+    }
+  }
+
+  // ------------------------------------------------------------- Search ---
+
+  void _typed(String _) {
+    _typing?.cancel();
+    final words = _words;
+    setState(() {
+      if (words.length < 2) _found = null;
+    });
+    _asked++;
+    if (words.length < 2) return;
+    _typing = Timer(const Duration(milliseconds: 350), () => _search(words));
+  }
+
+  Future<void> _search(String words) async {
+    final asked = ++_asked;
+    try {
+      final found = await ref.read(inboxServiceProvider).search(words);
+      if (mounted && asked == _asked) setState(() => _found = found);
+    } catch (_) {
+      // Names are still found, on this device.
+      if (mounted && asked == _asked) setState(() => _found = const []);
+    }
+  }
+
+  // ----------------------------------------------------------- One's own ---
+
+  Future<void> _mine(
+    InboxChat chat, {
+    bool? pinned,
+    bool? muted,
+    bool? archived,
+    bool? marked,
+  }) async {
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    try {
+      await ref
+          .read(inboxServiceProvider)
+          .mine(
+            chat.id,
+            pinned: pinned,
+            muted: muted,
+            archived: archived,
+            marked: marked,
+          );
+    } catch (e) {
+      if (messenger != null && messenger.mounted) {
+        reportSnack(messenger, describeInboxError(e));
+      }
+    }
+  }
+
+  Future<void> _menu(InboxChat chat, Offset at) async {
+    final area =
+        Overlay.of(context, rootOverlay: true).context.findRenderObject()!
+            as RenderBox;
+    PopupMenuItem<VoidCallback> item(
+      String id,
+      IconData icon,
+      String label,
+      VoidCallback run,
+    ) => PopupMenuItem(
+      key: ValueKey('chat-row-$id'),
+      value: run,
+      height: context.sizes.menuRow,
+      child: MenuRow(icon, label),
+    );
+    final picked = await showMenu<VoidCallback>(
+      context: context,
+      useRootNavigator: true,
+      position: RelativeRect.fromRect(at & Size.zero, Offset.zero & area.size),
+      items: [
+        chat.isNew
+            ? item(
+                'read',
+                Icons.done_all_rounded,
+                'Mark as read',
+                () => _mine(chat, marked: false),
+              )
+            : item(
+                'unread',
+                Icons.mark_chat_unread_outlined,
+                'Mark as unread',
+                () => _mine(chat, marked: true),
+              ),
+        item(
+          'pin',
+          Icons.push_pin_outlined,
+          chat.pinned ? 'Take off the top' : 'Keep at the top',
+          () => _mine(chat, pinned: !chat.pinned),
+        ),
+        item(
+          'mute',
+          chat.muted
+              ? Icons.notifications_none
+              : Icons.notifications_off_outlined,
+          chat.muted ? 'Turn notifications on' : 'Mute',
+          () => _mine(chat, muted: !chat.muted),
+        ),
+        item(
+          'archive',
+          Icons.archive_outlined,
+          chat.archived ? 'Out of the archive' : 'Archive',
+          () => _mine(chat, archived: !chat.archived),
+        ),
+      ],
+    );
+    if (mounted) picked?.call();
+  }
+
+  // ------------------------------------------------------------- Layout ---
+
+  @override
+  Widget build(BuildContext context) {
+    // Asked to open a chat (a notification, a link, a new one).
+    if (ref.watch(chatRequestProvider) != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final asked = mounted ? ref.read(chatRequestProvider) : null;
+        if (asked == null) return;
+        ref.read(chatRequestProvider.notifier).done();
+        _show(asked.chat, message: asked.message);
+      });
+    }
+    final c = context.clarity;
+    if (!AppLayout.sidebar(context)) {
+      return WithPhoneFab(
+        page: _list(context, edge: false),
+        fab: PhoneFab(
+          key: const ValueKey('inbox-new'),
+          tooltip: 'New chat',
+          onPressed: () => startChat(context, ref),
+        ),
+      );
+    }
+    final pad = clarityHPad(context);
+    return Padding(
+      padding: EdgeInsets.fromLTRB(pad, clarityTop(context), pad, 24),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: Dt.contentMaxWidth),
+          child: LayoutBuilder(
+            builder: (context, box) {
+              // Room for both; else one at a time.
+              final both = box.maxWidth >= 760;
+              final open = _open;
+              final pane = open == null
+                  ? null
+                  : ChatPane(
+                      key: ValueKey('chat-$open'),
+                      chat: open,
+                      name: _name,
+                      message: _message,
+                      onBack: both ? null : _close,
+                      onLeft: _close,
+                    );
+              return Container(
+                clipBehavior: Clip.antiAlias,
+                decoration: BoxDecoration(
+                  color: c.surface,
+                  borderRadius: BorderRadius.circular(Dt.rMd),
+                  border: Border.all(color: c.border),
+                  boxShadow: c.shadowCard,
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (both)
+                      SizedBox(
+                        width: (box.maxWidth * .34).clamp(300.0, 380.0),
+                        child: _list(context),
+                      )
+                    else if (pane == null)
+                      Expanded(child: _list(context)),
+                    if (both) VerticalDivider(width: 1, color: c.border),
+                    if (both || pane != null)
+                      Expanded(
+                        key: const ValueKey('inbox-pane'),
+                        child: pane ?? const _NothingOpen(),
+                      ),
+                  ],
+                ),
+              );
+            },
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _list(BuildContext context, {bool edge = true}) {
+    final c = context.clarity;
+    final list = ref.watch(inboxListProvider);
+    final hasTasks = ref
+        .watch(availableAppTabsProvider)
+        .contains(AppTab.dailyReports);
+    final side = edge ? 12.0 : 16.0;
+    final taskNews = list.value?.tasks.where((t) => t.isNew).length ?? 0;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: EdgeInsets.fromLTRB(side, edge ? 12 : 4, side, 8),
+          child: TextField(
+            key: const ValueKey('inbox-search'),
+            controller: _query,
+            onChanged: _typed,
+            textInputAction: TextInputAction.search,
+            decoration: InputDecoration(
+              hintText: 'Search chats and messages',
+              prefixIcon: Icon(AppIcons.search, size: context.sizes.icon),
+              suffixIcon: _query.text.isEmpty
+                  ? null
+                  : IconButton(
+                      tooltip: 'Clear',
+                      icon: Icon(AppIcons.close, size: context.sizes.icon),
+                      onPressed: () {
+                        _query.clear();
+                        _typed('');
+                      },
+                    ),
+            ),
+          ),
+        ),
+        Padding(
+          padding: EdgeInsets.fromLTRB(side, 0, side, 8),
+          child: AppSegments<InboxFilter>(
+            expand: true,
+            selected: _filter,
+            onChanged: (f) => setState(() {
+              _filter = f;
+              _archive = false;
+            }),
+            options: [
+              for (final f in InboxFilter.values)
+                if (f != InboxFilter.tasks || hasTasks)
+                  (
+                    f,
+                    f == InboxFilter.tasks && taskNews > 0
+                        ? '${f.label} $taskNews'
+                        : f.label,
+                    ValueKey('inbox-filter-${f.name}'),
+                  ),
+            ],
+          ),
+        ),
+        Divider(height: 1, color: c.borderSubtle),
+        Expanded(
+          child: switch (list) {
+            AsyncValue(value: final all?) => RefreshIndicator(
+              onRefresh: ref.read(inboxListProvider.notifier).refresh,
+              child: _rows(context, all, edge),
+            ),
+            AsyncValue(:final error?) => Center(
+              child: SingleChildScrollView(
+                child: EmptyMessage(
+                  key: const ValueKey('inbox-problem'),
+                  icon: AppIcons.notSent,
+                  title: 'The Inbox can’t be read now',
+                  text: describeInboxError(error),
+                  actions: [
+                    AppButton(
+                      'Try again',
+                      onPressed: () => ref.invalidate(inboxListProvider),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            _ => const AppLoading(),
+          },
+        ),
+      ],
+    );
+  }
+
+  Widget _rows(BuildContext context, InboxList all, bool edge) {
+    final words = _words.toLowerCase();
+    final searching = words.isNotEmpty;
+    final me = _me;
+    bool fits(InboxRow r) =>
+        !searching ||
+        (r is InboxChat
+                ? r.title(me)
+                : r is InboxTask
+                ? r.title
+                : '')
+            .toLowerCase()
+            .contains(words);
+    final chats = [
+      for (final c in all.chats)
+        if (fits(c) &&
+            // Archived ones too when something is looked for.
+            (searching || c.archived == _archive) &&
+            switch (_filter) {
+              InboxFilter.all => true,
+              InboxFilter.people => !c.isGroup,
+              InboxFilter.groups => c.isGroup,
+              InboxFilter.tasks => false,
+            })
+          c,
+    ];
+    // (The newest first, as they came; those kept at the top before them.)
+    final rows = <InboxRow>[
+      ...chats.where((c) => c.pinned),
+      ...chats.where((c) => !c.pinned),
+    ];
+    final tasks = [
+      if (_filter == InboxFilter.tasks ||
+          (searching && _filter == InboxFilter.all))
+        for (final t in all.tasks)
+          if (fits(t)) t,
+    ];
+    final archived = searching || _archive || _filter == InboxFilter.tasks
+        ? 0
+        : all.chats.where((c) => c.archived).length;
+    final found = !searching || _filter == InboxFilter.tasks
+        ? const <InboxFound>[]
+        : [
+            for (final f in _found ?? const <InboxFound>[])
+              if (all.chat(f.chat) case final c?
+                  when _filter == InboxFilter.all ||
+                      c.isGroup == (_filter == InboxFilter.groups))
+                f,
+          ];
+    Widget heading(String text) => Padding(
+      padding: EdgeInsets.fromLTRB(edge ? 14 : 16, 14, 14, 4),
+      child: GroupHeading(text),
+    );
+    final lines = <Widget>[
+      if (_archive && !searching)
+        _SmallRow(
+          key: const ValueKey('inbox-archive-back'),
+          icon: AppIcons.back,
+          text: 'Archived',
+          onTap: () => setState(() => _archive = false),
+        ),
+      for (final r in rows) _row(r),
+      if (tasks.isNotEmpty) ...[
+        if (_filter != InboxFilter.tasks) heading('Tasks'),
+        for (final t in tasks) _row(t),
+      ],
+      if (found.isNotEmpty) ...[
+        heading('Messages'),
+        for (final f in found)
+          _InboxTile(
+            key: ValueKey('inbox-found-${f.id}'),
+            face: ChatFace.of(all.chat(f.chat)!, me),
+            title: all.chat(f.chat)!.title(me),
+            line: f.words.replaceAll(RegExp(r'\s+'), ' ').trim(),
+            at: f.at,
+            onTap: () => _show(f.chat, message: f.id),
+          ),
+      ],
+      if (archived > 0)
+        _SmallRow(
+          key: const ValueKey('inbox-archive'),
+          icon: Icons.archive_outlined,
+          text: 'Archived',
+          count: archived,
+          onTap: () => setState(() => _archive = true),
+        ),
+    ];
+    final nothing = rows.isEmpty && tasks.isEmpty && found.isEmpty;
+    if (nothing && (archived == 0 || searching)) {
+      return LayoutBuilder(
+        builder: (context, box) => SingleChildScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: box.maxHeight),
+            child: Center(child: _empty(searching)),
+          ),
+        ),
+      );
+    }
+    return ListView.builder(
+      key: const ValueKey('inbox-list'),
+      physics: const AlwaysScrollableScrollPhysics(),
+      // Clear of the button on a phone.
+      padding: EdgeInsets.only(bottom: edge ? 8 : 88),
+      itemCount: lines.length,
+      itemBuilder: (_, i) => lines[i],
+    );
+  }
+
+  Widget _empty(bool searching) {
+    if (searching) {
+      return EmptyMessage(
+        icon: AppIcons.search,
+        title: _found == null && _words.length > 1
+            ? 'Looking…'
+            : 'Nothing found',
+        text: 'Search by a person, a group or words of a message.',
+        compact: true,
+      );
+    }
+    if (_filter == InboxFilter.tasks) {
+      return const EmptyMessage(
+        icon: AppIcons.task,
+        title: 'No task conversations yet',
+        text: 'What’s said on your tasks shows here too.',
+        compact: true,
+      );
+    }
+    return EmptyMessage(
+      key: const ValueKey('inbox-empty'),
+      icon: Icons.forum_outlined,
+      title: switch (_filter) {
+        _ when _archive => 'Nothing archived',
+        InboxFilter.groups => 'No groups yet',
+        _ => 'No chats yet',
+      },
+      text: _filter == InboxFilter.groups
+          ? 'Anyone can start a group and choose who is in it.'
+          : 'Write to a colleague or start a group. Only the people in a '
+                'chat can open it.',
+      actions: [
+        if (!_archive)
+          AppButton(
+            'New chat',
+            key: const ValueKey('inbox-empty-new'),
+            kind: ButtonKind.main,
+            icon: AppIcons.add,
+            onPressed: () => startChat(context, ref),
+          ),
+      ],
+    );
+  }
+
+  Widget _row(InboxRow r) {
+    final me = _me;
+    final last = r.last;
+    switch (r) {
+      case InboxChat():
+        final group = r.isGroup;
+        return _InboxTile(
+          key: ValueKey('inbox-chat-${r.id}'),
+          face: ChatFace.of(r, me),
+          title: r.title(me),
+          line: last == null ? '' : lastLine(last, me, group: group),
+          at: r.at,
+          tick:
+              last != null &&
+                  last.userId == me &&
+                  last.kind == CommentKind.comment
+              ? last.seen
+              : null,
+          unread: r.unread,
+          isNew: r.isNew,
+          muted: r.muted,
+          pinned: r.pinned,
+          selected: AppLayout.sidebar(context) && _open == r.id,
+          onTap: () => _show(r.id, name: r.title(me)),
+          onMenu: (at) => _menu(r, at),
+        );
+      case InboxTask():
+        return _InboxTile(
+          key: ValueKey('inbox-task-${r.id}'),
+          face: const ChatFace.task(),
+          title: r.title,
+          line: last == null ? '' : lastLine(last, me, group: true),
+          at: r.at,
+          unread: r.unread,
+          isNew: r.isNew,
+          onTap: () => _showTask(r),
+        );
+    }
+  }
+}
+
+/// Beside the list, until a chat is opened.
+class _NothingOpen extends StatelessWidget {
+  const _NothingOpen();
+
+  @override
+  Widget build(BuildContext context) => ColoredBox(
+    color: context.clarity.bg,
+    child: const Center(
+      child: EmptyMessage(
+        key: ValueKey('inbox-nothing-open'),
+        icon: Icons.forum_outlined,
+        title: 'Pick a chat',
+        text:
+            'Messages and files are stored encrypted, and only the people '
+            'in a chat can open it.',
+      ),
+    ),
+  );
+}
+
+/// "Archived 3".
+class _SmallRow extends StatelessWidget {
+  const _SmallRow({
+    super.key,
+    required this.icon,
+    required this.text,
+    required this.onTap,
+    this.count,
+  });
+
+  final IconData icon;
+  final String text;
+  final int? count;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.clarity;
+    final style = Theme.of(context).textTheme.bodyMedium
+        ?.copyWith(color: c.textSecondary);
+    return Material(
+      type: MaterialType.transparency,
+      child: InkWell(
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minHeight: context.sizes.listRow),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            child: Row(
+              children: [
+                SizedBox(
+                  width: 44,
+                  child: Icon(icon, size: 20, color: c.textMuted),
+                ),
+                const SizedBox(width: Dt.s12),
+                Expanded(child: Text(text, style: style)),
+                if (count case final n?) Text('$n', style: style),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// One conversation in the list: its face, its name and when something was
+/// last said, then what was, with ticks, and how much is new.
+class _InboxTile extends StatelessWidget {
+  const _InboxTile({
+    super.key,
+    required this.face,
+    required this.title,
+    required this.line,
+    required this.at,
+    required this.onTap,
+    this.tick,
+    this.unread = 0,
+    this.isNew = false,
+    this.muted = false,
+    this.pinned = false,
+    this.selected = false,
+    this.onMenu,
+  });
+
+  final Widget face;
+  final String title;
+  final String line;
+  final DateTime at;
+
+  /// Their own message: whether everyone has seen it (null: someone
+  /// else's).
+  final bool? tick;
+  final int unread;
+  final bool isNew;
+  final bool muted;
+  final bool pinned;
+  final bool selected;
+  final VoidCallback onTap;
+  final void Function(Offset at)? onMenu;
+
+  static final _time = DateFormat('HH:mm');
+  static final _weekday = DateFormat('EEE');
+  static final _day = DateFormat('d MMM');
+  static final _year = DateFormat('d MMM y');
+
+  static String when(DateTime at, DateTime now) {
+    final today = DateTime(now.year, now.month, now.day);
+    final day = DateTime(at.year, at.month, at.day);
+    // (Rounded: a day is 23 hours when the clocks change.)
+    final ago = (today.difference(day).inHours / 24).round();
+    if (ago <= 0) return _time.format(at);
+    if (ago == 1) return 'Yesterday';
+    if (ago < 7) return _weekday.format(at);
+    return (at.year == now.year ? _day : _year).format(at);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final c = context.clarity;
+    final loud = isNew && !muted;
+    final small = theme.textTheme.bodySmall?.copyWith(
+      color: loud ? c.text : c.textMuted,
+    );
+    final mark = theme.textTheme.bodySmall?.copyWith(
+      color: loud ? c.text : c.textMuted,
+      fontWeight: loud ? FontWeight.w600 : null,
+    );
+    return Semantics(
+      selected: selected,
+      child: Material(
+        color: selected ? c.selectedBg : Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          // Touch: held. A mouse: the right button.
+          onLongPress: onMenu == null
+              ? null
+              : () {
+                  final box = context.findRenderObject()! as RenderBox;
+                  onMenu!(box.localToGlobal(box.size.center(Offset.zero)));
+                },
+          onSecondaryTapUp: onMenu == null
+              ? null
+              : (d) => onMenu!(d.globalPosition),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            child: Row(
+              children: [
+                face,
+                const SizedBox(width: Dt.s12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.bodyMedium?.copyWith(
+                                fontWeight: isNew
+                                    ? FontWeight.w600
+                                    : FontWeight.w500,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: Dt.s8),
+                          Text(when(at, DateTime.now()), style: mark),
+                        ],
+                      ),
+                      const SizedBox(height: 2),
+                      Row(
+                        children: [
+                          if (tick case final seen?) ...[
+                            Icon(
+                              Icons.done_all_rounded,
+                              size: 16,
+                              color: seen ? seenColor(context) : c.textMuted,
+                              semanticLabel: seen ? 'Seen' : 'Sent',
+                            ),
+                            const SizedBox(width: 4),
+                          ],
+                          Expanded(
+                            child: Text(
+                              line,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: small,
+                            ),
+                          ),
+                          if (muted) ...[
+                            const SizedBox(width: 6),
+                            Icon(
+                              Icons.notifications_off_outlined,
+                              size: 15,
+                              color: c.textMuted,
+                              semanticLabel: 'Muted',
+                            ),
+                          ],
+                          if (pinned) ...[
+                            const SizedBox(width: 6),
+                            Icon(
+                              Icons.push_pin,
+                              size: 14,
+                              color: c.textMuted,
+                              semanticLabel: 'Kept at the top',
+                            ),
+                          ],
+                          if (unread > 0) ...[
+                            const SizedBox(width: 6),
+                            Semantics(
+                              label: 'New messages',
+                              child: CountBadge(unread, forYou: !muted),
+                            ),
+                          ] else if (isNew) ...[
+                            const SizedBox(width: 6),
+                            Semantics(
+                              label: 'Marked as unread',
+                              child: Container(
+                                width: 10,
+                                height: 10,
+                                decoration: BoxDecoration(
+                                  color: muted ? c.textMuted : c.accent,
+                                  shape: BoxShape.circle,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

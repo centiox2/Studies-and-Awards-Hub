@@ -28,6 +28,9 @@ enum LinkKind {
   /// sahub://table/3/rec…/comments
   table,
 
+  /// A chat of the Inbox, or a message in it: sahub://chat/5/123
+  chat,
+
   /// A notification, as tapped in the list: sahub://notification/123; the
   /// list itself: sahub://notifications
   notification,
@@ -58,6 +61,8 @@ class AppLink {
 
   AppLink.table(int table, [String? rec])
     : this(LinkKind.table, rec == null ? '$table' : '$table/$rec');
+  AppLink.chat(int chat, [int? message])
+    : this(LinkKind.chat, message == null ? '$chat' : '$chat/$message');
   AppLink.notification(int id) : this(LinkKind.notification, '$id');
 
   /// The page, for a page link (null for an unknown one).
@@ -69,6 +74,7 @@ class AppLink {
     LinkKind.newTask => '$scheme://new/task',
     LinkKind.newTodo => '$scheme://new/todo',
     LinkKind.table => '$scheme://table/$id',
+    LinkKind.chat => '$scheme://chat/$id',
     LinkKind.notification when id.isEmpty => '$scheme://notifications',
     _ => '$scheme://${kind.name}/${Uri.encodeComponent(id)}',
   };
@@ -120,6 +126,11 @@ class AppLink {
         return RegExp(r'^[1-9]\d{0,14}(/rec[A-Za-z0-9]{14}(/comments)?)?$')
                 .hasMatch(path)
             ? AppLink(LinkKind.table, path)
+            : null;
+      case 'chat':
+        final path = rest.join('/');
+        return RegExp(r'^[1-9]\d{0,14}(/[1-9]\d{0,14})?$').hasMatch(path)
+            ? AppLink(LinkKind.chat, path)
             : null;
       case 'client':
         return id.trim().isEmpty ? null : AppLink(LinkKind.client, id);
@@ -330,6 +341,7 @@ AppTab linkTab(AppLink link) => switch (link.kind) {
   LinkKind.client => AppTab.applications,
   LinkKind.staff => AppTab.staff,
   LinkKind.table => AppTab.tables,
+  LinkKind.chat => AppTab.inbox,
   // (Everyone has the bell: openAppLink doesn't ask for a page.)
   LinkKind.notification => AppTab.home,
   LinkKind.newTodo => AppTab.todo,

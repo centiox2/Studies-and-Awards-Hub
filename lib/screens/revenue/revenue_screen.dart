@@ -24,6 +24,7 @@ import 'pipeline_forecast.dart';
 import 'receipt_preview.dart';
 import 'scan_payments.dart';
 import '../../widgets/app_select.dart';
+import '../inbox/share_things.dart';
 
 /// Revenue for one day: the admin types in each transaction (e.g. from the
 /// WhatsApp payment photos) and the day's total adds itself up. Below: every
@@ -125,6 +126,11 @@ class _RevenueScreenState extends ConsumerState<RevenueScreen> {
 
   /// Search (or a payer's history, when [query] is their name); picking a
   /// result opens its day.
+  Future<void> _shareDay() {
+    final day = ref.read(revenueDateProvider);
+    return shareToChat(context, revenueCard(day, day));
+  }
+
   Future<void> _openSearch(String query) async {
     final picked = await showRevenueSearch(context, ref, initial: query);
     if (picked == null || !mounted) return;
@@ -211,6 +217,13 @@ class _RevenueScreenState extends ConsumerState<RevenueScreen> {
                       label: 'Find a payment',
                       onTap: () => _openSearch(''),
                     ),
+                    if (_view == RevenueView.day && mayShareToChat(ref))
+                      (
+                        key: const ValueKey('revenue-share'),
+                        icon: AppIcons.share,
+                        label: 'Share this day to a chat',
+                        onTap: _shareDay,
+                      ),
                     (
                       key: const ValueKey('revenue-history'),
                       icon: Icons.history,
@@ -228,6 +241,13 @@ class _RevenueScreenState extends ConsumerState<RevenueScreen> {
                       onPressed: () => _openSearch(''),
                       icon: const Icon(Icons.search),
                     ),
+                    if (_view == RevenueView.day && mayShareToChat(ref))
+                      IconButton(
+                        key: const ValueKey('revenue-share'),
+                        tooltip: 'Share this day to a chat',
+                        onPressed: _shareDay,
+                        icon: const Icon(AppIcons.share),
+                      ),
                     // Wide screens have "Change log" in the page header.
                     if (MediaQuery.sizeOf(context).width < 920)
                       IconButton(

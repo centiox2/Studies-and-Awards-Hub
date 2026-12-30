@@ -8,12 +8,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../models/daily_report.dart';
 import '../../../services/cloud/connection_error.dart';
-import '../../../services/daily_reports_service.dart';
-import '../../../services/edit_queue.dart';
+import '../../../services/inbox_service.dart' show leftChat;
 import '../../../services/voice.dart';
 import '../../../state/app_visibility.dart';
 import '../../../state/cloud_sync.dart';
 import '../comment_reactions.dart' show toggledReaction;
+import 'chat_source.dart';
 
 /// A photo, file or voice message chosen here, not online yet.
 class ChatFile {
@@ -34,13 +34,16 @@ class ChatFile {
 
 /// A message on its way: shown at once, with a clock.
 class Outgoing {
-  Outgoing({required this.body, this.reply, this.files = const []});
+  Outgoing({required this.body, this.reply, this.files = const [], this.card});
 
   final String key = _newKey();
   final DateTime at = DateTime.now();
   final String body;
   final int? reply;
   final List<ChatFile> files;
+
+  /// The link of what's shared with it (the Inbox).
+  final SharedCard? card;
 
   /// Why it hasn't gone (null: it's going).
   String? problem;
@@ -68,22 +71,25 @@ class VoiceState {
   final bool loading;
 }
 
-/// A task's conversation while its panel is open: reads it every few
-/// seconds, says what this person has seen and that they're typing, and
-/// sends. Messages still on their way when the panel closes go all the
+/// A conversation while it's open (a task's, or a chat of the Inbox): reads
+/// it every few seconds, says what this person has seen and that they're
+/// typing, and sends. Messages still on their way when it closes go all the
 /// same; [say] tells the person about one that couldn't.
-class TaskChatController extends ChangeNotifier {
-  TaskChatController({
-    required this.container,
-    required this._task,
-    required this.me,
-    required this.say,
-  }) {
-    _chat = _id == null ? null : _service.cachedChat(_id!);
+class ChatController extends ChangeNotifier {
+  ChatController({required this.source, required this.me, required this.say}) {
+    _chat = source.cached;
+    // The Inbox's bell: something new, perhaps here.
+    if (source is InboxChatSource) {
+      _ring = container.listen(inboxRingProvider, (_, _) {
+        if (_shown && container.read(appVisibleProvider)) unawaited(refresh());
+      });
+    }
     _begin();
   }
 
-  final ProviderContainer container;
+  final ChatSource source;
+  ProviderContainer get container => source.container;
+  ProviderSubscription<int>? _ring;
   final int me;
   final void Function(String text) say;
 
@@ -92,7 +98,7 @@ class TaskChatController extends ChangeNotifier {
   static const every = Duration(seconds: 5);
   static const everyHidden = Duration(seconds: 15);
 
-  ActivityReport _task;
+  int? _was;
   TaskChat? _chat;
   Object? _failed;
   Timer? _timer;
@@ -102,10 +108,7 @@ class TaskChatController extends ChangeNotifier {
   int? _newFrom;
   int _newCount = 0;
 
-  DailyReportsService get _service => container.read(dailyReportsProvider);
-
-  /// Null: only on this device so far, so nobody can talk about it.
-  int? get _id => _task.isSaved && !_task.pending ? _task.id : null;
+  int? get _id => source.id;
 
   /// Messages can be written.
   bool get live => _id != null;
@@ -113,6 +116,9 @@ class TaskChatController extends ChangeNotifier {
   /// Null: not read yet.
   TaskChat? get chat => _chat;
   List<ReportComment> get messages => _chat?.messages ?? const [];
+
+  /// This person is no longer in the chat.
+  bool gone = false;
 
   /// It has never been read and couldn't be.
   bool get unreachable => _chat == null && _failed != null;
@@ -126,15 +132,25 @@ class TaskChatController extends ChangeNotifier {
 
   int get unread => _chat?.unread(me) ?? 0;
 
-  /// The panel's task changed (sent for the first time, say).
-  void take(ActivityReport task) {
-    final was = _id;
-    _task = task;
-    if (_id != was) _begin();
+  /// What it's about changed (a task sent for the first time, say).
+  void sourceChanged() {
+    if (_id != _was) _begin();
   }
+
+  /// Reads further back, while there is more.
+  Future<void>? _older;
+  bool get readingOlder => _older != null;
+  Future<void> older() => _older ??= () async {
+    try {
+      _set(await source.older());
+    } catch (e) {
+      if (!_closed) say(source.describe(e));
+    }
+  }().whenComplete(() => _older = null);
 
   void _begin() {
     _timer?.cancel();
+    _was = _id;
     if (_id == null) return;
     unawaited(refresh());
     _timer = Timer.periodic(every, (_) => _tick());
@@ -144,11 +160,16 @@ class TaskChatController extends ChangeNotifier {
   set shown(bool on) {
     if (_shown == on) return;
     _shown = on;
-    if (on) _seen();
+    if (!on) return;
+    _seen();
+    // (Not read while it's hidden, and it was asked for as it was made.)
+    if (source is InboxChatSource && _chat != null) unawaited(refresh());
   }
 
   void _tick() {
     if (!container.read(appVisibleProvider)) return;
+    // A chat in the background: the list says what's new.
+    if (!_shown && source is InboxChatSource) return;
     if (!_shown && DateTime.now().difference(_read) < everyHidden) return;
     unawaited(refresh());
   }
@@ -160,19 +181,22 @@ class TaskChatController extends ChangeNotifier {
       _refreshing ??= _refresh().whenComplete(() => _refreshing = null);
 
   Future<void> _refresh() async {
-    final id = _id;
-    if (id == null) return;
+    if (_id == null) return;
     _read = DateTime.now();
     final typing = _typingNow;
     try {
       _set(
-        await _service.chat(
-          id,
+        await source.read(
           // Kept up while they go on writing.
           typing: typing ? true : null,
         ),
       );
     } catch (e) {
+      if (leftChat(e)) {
+        gone = true;
+        _chat = null;
+        return _changed();
+      }
       // The one shown stays; asked again in a moment.
       if (_chat == null && _failed == null) {
         _failed = e;
@@ -188,6 +212,8 @@ class TaskChatController extends ChangeNotifier {
     if (!_opened && _shown) _open();
     if (!identical(before?.messages, next.messages) ||
         before?.upto != next.upto ||
+        before?.more != next.more ||
+        !identical(before?.info, next.info) ||
         !_same(before?.people, next.people) ||
         !_same(before?.typing, next.typing)) {
       _changed();
@@ -221,20 +247,24 @@ class TaskChatController extends ChangeNotifier {
 
   /// Tells the others how far this person has read.
   void _seen() {
-    final (id, chat) = (_id, _chat);
-    if (!_shown || _closed || id == null || chat == null) return;
+    final chat = _chat;
+    if (!_shown || _closed || _id == null || chat == null) return;
     if (!container.read(appVisibleProvider)) return;
     if (!_opened) {
       _open();
       if (_newFrom != null) _changed();
     }
     final last = chat.messages.isEmpty ? 0 : chat.messages.last.id;
-    if (last <= chat.upto || last <= _told) return;
+    // A chat marked as unread is said to be seen though nothing is new.
+    if ((last <= chat.upto && _saidOpen) || last <= _told) return;
+    if (last <= chat.upto && source is! InboxChatSource) return;
+    _saidOpen = true;
     _told = last;
-    _service.chat(id, seen: last).then(_set).catchError((_) => _told = 0);
+    source.read(seen: last).then(_set).catchError((_) => _told = 0);
   }
 
   int _told = 0;
+  bool _saidOpen = false;
 
   // ------------------------------------------------------------- Typing ---
 
@@ -272,9 +302,8 @@ class TaskChatController extends ChangeNotifier {
   }
 
   void _tellTyping(bool on) {
-    final id = _id;
-    if (id == null) return;
-    _service.chat(id, typing: on).then(_set).catchError((_) {});
+    if (_id == null) return;
+    source.read(typing: on).then(_set).catchError((_) {});
   }
 
   // ------------------------------------------------------------ Sending ---
@@ -288,8 +317,14 @@ class TaskChatController extends ChangeNotifier {
     String body, {
     int? reply,
     List<ChatFile> files = const [],
+    SharedCard? card,
   }) {
-    final out = Outgoing(body: body.trim(), reply: reply, files: files);
+    final out = Outgoing(
+      body: body.trim(),
+      reply: reply,
+      files: files,
+      card: card,
+    );
     outgoing.add(out);
     _saidTyping = false;
     _typed = DateTime(0);
@@ -316,12 +351,10 @@ class TaskChatController extends ChangeNotifier {
   }
 
   Future<bool> _sendNow(Outgoing out) async {
-    final task = _task;
+    final onlyWords = out.files.isEmpty && out.card == null;
     try {
-      if (out.files.isEmpty) {
-        final sent = await container
-            .read(editQueueProvider.notifier)
-            .message(task, out.body, reply: out.reply);
+      if (onlyWords) {
+        final sent = await source.sendWords(out.body, reply: out.reply);
         outgoing.remove(out);
         // Null: it waits on this device, and shows as "Waiting to send".
         if (sent == null) {
@@ -333,8 +366,7 @@ class TaskChatController extends ChangeNotifier {
         return true;
       }
       for (final f in out.files) {
-        f.id ??= (await _service.addChatFile(
-          task.id!,
+        f.id ??= (await source.addFile(
           name: f.name,
           bytes: f.bytes,
           mime: f.voice == null ? _mime(f.name) : VoiceNote.mime,
@@ -342,27 +374,25 @@ class TaskChatController extends ChangeNotifier {
           wave: f.voice?.wave ?? const [],
         )).id;
       }
-      final sent = await _service.sendMessage(
-        task.id!,
+      final sent = await source.send(
         out.body,
         reply: out.reply,
         files: [for (final f in out.files) f.id!],
         key: out.key,
+        card: out.card?.link,
       );
       outgoing.remove(out);
       _set(sent);
       _changed();
       return true;
     } catch (e) {
-      final why = isConnectionError(e)
-          ? 'No connection'
-          : describeReportError(e);
-      if (out.files.isEmpty) {
+      final why = isConnectionError(e) ? 'No connection' : source.describe(e);
+      if (onlyWords) {
         outgoing.remove(out);
         _changed();
         say(
           _closed
-              ? 'A message on “${task.description}” didn’t go: $why '
+              ? 'A message on “${source.name}” didn’t go: $why '
                     'It’s kept in the message box.'
               : why,
         );
@@ -371,7 +401,7 @@ class TaskChatController extends ChangeNotifier {
       out.problem = why;
       _changed();
       if (_closed) {
-        say('A message on “${task.description}” didn’t go: $why');
+        say('A message on “${source.name}” didn’t go: $why');
       }
       return true;
     }
@@ -390,13 +420,17 @@ class TaskChatController extends ChangeNotifier {
   // ------------------------------------------------------------ Changes ---
 
   Future<void> edit(ReportComment m, String body) async =>
-      _set(await _service.editMessage(_id!, m.id, body));
+      _set(await source.edit(m.id, body));
 
-  Future<void> delete(ReportComment m) async =>
-      _set(await _service.deleteMessage(_id!, m.id));
+  Future<void> delete(ReportComment m) async => _set(await source.delete(m.id));
 
-  Future<void> forward(ReportComment m, List<int> tasks) =>
-      _service.forwardMessage(m.id, tasks);
+  Future<void> forward(
+    ReportComment m, {
+    List<int> chats = const [],
+    List<int> tasks = const [],
+  }) => source.forward(m.id, chats: chats, tasks: tasks);
+
+  Future<Uint8List> fileBytes(ReportFile f) => source.fileBytes(f.id);
 
   /// Reactions on their way (message and emoji): a second press waits.
   final _reacting = <String>{};
@@ -424,14 +458,14 @@ class TaskChatController extends ChangeNotifier {
     press(true);
     _changed();
     try {
-      final next = await _service.reactMessage(_id!, m.id, emoji);
+      final next = await source.react(m.id, emoji);
       press(false);
       _set(next);
       _changed();
     } catch (e) {
       press(false);
       _changed();
-      say(describeReportError(e));
+      say(source.describe(e));
     } finally {
       _reacting.remove(which);
     }
@@ -455,14 +489,15 @@ class TaskChatController extends ChangeNotifier {
       if (ask.length == 5 || m.createdAt.isBefore(since)) break;
       if (m.link != null || !m.isMessage || m.deleted) continue;
       final url = _link.stringMatch(m.body);
-      if (url != null && _askedLinks.add('${m.id} $url')) ask.add(m.id);
+      if (url != null && _askedLinks.add('${source.draftKey} ${m.id} $url'))
+        ask.add(m.id);
     }
     for (final id in ask) {
       unawaited(() async {
         try {
           final found = await container
               .read(cloudSyncProvider.notifier)
-              .callEdgeAsUser('link-preview', {'comment': id});
+              .callEdgeAsUser('link-preview', source.pageOf(id));
           if (found is Map && found['read'] == true && !_closed) {
             await refresh();
           }
@@ -491,10 +526,10 @@ class TaskChatController extends ChangeNotifier {
   }
 
   Future<ImageProvider?> photo(ReportFile f) =>
-      _photo('f${f.id}', () => _service.fileBytes(f.id));
+      _photo('f${f.id}', () => source.fileBytes(f.id));
 
   Future<ImageProvider?> linkPicture(ReportComment m) =>
-      _photo('l${m.link!.url}', () => _service.linkPicture(m.id));
+      _photo('l${m.link!.url}', () => source.linkPicture(m.id));
 
   Future<ImageProvider?> _photo(
     String key,
@@ -545,7 +580,7 @@ class TaskChatController extends ChangeNotifier {
     try {
       final player = _player ??= _makePlayer();
       if (now?.playing ?? false) await player.pause();
-      final bytes = await _service.fileBytes(f.id);
+      final bytes = await source.fileBytes(f.id);
       // Another one was pressed meanwhile, or it was closed.
       if (_closed || voice.value?.file != f.id) return;
       await player.play(bytes);
@@ -599,7 +634,9 @@ class TaskChatController extends ChangeNotifier {
   void dispose() {
     if (_saidTyping) _tellTyping(false);
     _closed = true;
+    _ring?.close();
     _timer?.cancel();
+    source.closed();
     _pause?.cancel();
     unawaited(_player?.dispose());
     for (final (image, _) in _photos.values) {

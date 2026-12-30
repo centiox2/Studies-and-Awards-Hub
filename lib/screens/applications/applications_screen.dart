@@ -42,6 +42,7 @@ import '../../services/students_service.dart' show studentLinksProvider;
 import '../../widgets/app_select.dart';
 import '../../widgets/mentions.dart';
 import '../open_link.dart';
+import '../inbox/share_things.dart';
 
 /// Applications: the Airtable "Applications Tracker", uploaded as its CSV
 /// export. Shows where every application stands, grouped by status as in
@@ -2329,6 +2330,9 @@ Future<void> showApplicationDetails(
             CopyLinkButton(
               AppLink(LinkKind.client, a.key),
               what: 'this application',
+              onShare: mayShareToChat(ref)
+                  ? () => shareToChat(context, clientCard(a.student))
+                  : null,
             ),
             if (page)
               PhoneMoreMenu(

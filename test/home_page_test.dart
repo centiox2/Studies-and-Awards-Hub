@@ -477,6 +477,7 @@ void main() {
       );
       expect(container.read(availableAppTabsProvider), [
         AppTab.start,
+        AppTab.inbox,
         AppTab.todo,
         AppTab.converter,
         AppTab.settings,

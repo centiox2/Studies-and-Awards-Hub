@@ -16,6 +16,12 @@ final pageSublineProvider = Provider.autoDispose
       final fact = switch (tab) {
         AppTab.dailyReports ||
         AppTab.todo => tasksSubline(ref.watch(reportViewProvider), today),
+        AppTab.inbox => switch (ref.watch(
+          reportBadgeProvider.select((b) => b?.inbox ?? 0),
+        )) {
+          0 => 'Chats with colleagues',
+          final n => _n(n, 'unread chat'),
+        },
         AppTab.week => switch (ref.watch(currentWeekProvider)) {
           final w? =>
             '${shortRangeLabel(w.week.startDate, w.week.endDate)}, '

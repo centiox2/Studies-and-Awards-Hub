@@ -20,6 +20,7 @@ import '../../repositories/revenue_repository.dart' show formatMoney;
 import '../../state/app_state.dart';
 import '../../widgets/app_dialog.dart';
 import 'chat/chat_controller.dart';
+import 'chat/chat_source.dart';
 import 'chat/chat_style.dart' show ChatColors, ChatWords;
 import 'chat/task_conversation.dart';
 import 'checklist.dart';
@@ -37,6 +38,7 @@ import 'task_records.dart';
 import '../revenue/payment_links.dart' show TaskPaymentsField;
 import '../../widgets/mentions.dart';
 import '../../services/spell_check.dart';
+import '../inbox/share_things.dart';
 
 /// From this width the task opens as a window over the page; narrower, it
 /// fills the screen with a back arrow.
@@ -196,7 +198,8 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
   DraftKeeper? _returnDraft;
 
   /// Its conversation, read while this is open.
-  late final TaskChatController _chat;
+  late final ChatController _chat;
+  late final TaskChatSource _talkSource;
   bool _busy = false;
   bool _changed = false;
 
@@ -264,9 +267,11 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
     // Found once, without listening to it (it's asked for here).
     final messenger = context
         .findAncestorStateOfType<ScaffoldMessengerState>()!;
-    _chat = TaskChatController(
-      container: ProviderScope.containerOf(context, listen: false),
-      task: _task,
+    _chat = ChatController(
+      source: _talkSource = TaskChatSource(
+        ProviderScope.containerOf(context, listen: false),
+        _task,
+      ),
       me: meta.myId,
       say: (text) {
         if (mounted) {
@@ -488,7 +493,8 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
             if (e.value > 0) e.key: e.value,
         });
         _task = outcome.task;
-        _chat.take(_task);
+        _talkSource.task = _task;
+        _chat.sourceChanged();
         if (!counted) _counts = {...outcome.task.outputs};
         _changed = true;
         _edits = true;
@@ -584,7 +590,8 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
       _blocker.text = saved.blocker;
       _blocking = null;
     });
-    _chat.take(saved);
+    _talkSource.task = saved;
+    _chat.sourceChanged();
     _chat.refresh();
   }
 
@@ -1209,7 +1216,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
     children: [
       ChatHeader(controller: _chat, named: _beside),
       Expanded(
-        child: TaskConversation(
+        child: ChatConversation(
           controller: _chat,
           task: _task,
           meta: meta,
@@ -1437,11 +1444,15 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
           if (t.id case final id?)
             PopupMenuButton<String>(
               key: const ValueKey('detail-copy-ref'),
-              tooltip: 'Copy a link or the task number',
+              tooltip: mayShareToChat(ref)
+                  ? 'Copy or share this task'
+                  : 'Copy a link or the task number',
               style: IconButton.styleFrom(visualDensity: VisualDensity.compact),
               icon: Icon(Icons.link_rounded, size: 19, color: c.textMuted),
               onSelected: (what) {
-                if (what == 'link') {
+                if (what == 'share') {
+                  shareToChat(context, taskCard(t));
+                } else if (what == 'link') {
                   copyAppLink(AppLink.task(id));
                   _snack(
                     'Link copied. It opens this task in S&A Hub on a '
@@ -1453,6 +1464,12 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
                 }
               },
               itemBuilder: (_) => [
+                if (mayShareToChat(ref))
+                  const PopupMenuItem(
+                    key: ValueKey('share-task'),
+                    value: 'share',
+                    child: Text('Share to a chat'),
+                  ),
                 const PopupMenuItem(
                   key: ValueKey('copy-task-link'),
                   value: 'link',

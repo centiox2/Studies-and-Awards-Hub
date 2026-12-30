@@ -296,6 +296,9 @@ enum AppTab {
   /// roles, so it stays "home".
   home('Overview', Icons.grid_view_outlined),
   dailyReports('Tasks', Icons.description_outlined),
+
+  /// The office's chats (docs/inbox.md). Everyone with an account has it.
+  inbox('Inbox', Icons.forum_outlined),
   todo('To-do', Icons.checklist),
   week('Tracker', Icons.calendar_today_outlined),
   revenue('Revenue', Icons.payments_outlined),

@@ -144,6 +144,9 @@ class CloudChange {
     required this.row,
   });
 
+  /// The Inbox's bell: nothing to download, only its chats to read again.
+  static const inbox = 'inbox_ping';
+
   final String table;
   final bool deleted;
 

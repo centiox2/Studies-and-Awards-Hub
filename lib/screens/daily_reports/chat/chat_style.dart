@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../design/app_theme.dart';
+import '../../../models/inbox.dart';
 import '../../../widgets/mentions.dart' show mentionPattern;
 
 /// The conversation's own colours: a warm paper, your messages in the
@@ -338,14 +339,27 @@ String shortMessage({
   required String body,
   required List<({String name, bool photo, int? voiceMs})> files,
   bool deleted = false,
+  SharedCard? card,
 }) {
   if (deleted) return 'This message was deleted';
   if (body.trim().isNotEmpty) return body.trim();
   final f = files.firstOrNull;
-  if (f == null) return '';
+  if (f == null) return card == null ? '' : sharedName(card);
   final more = files.length > 1 ? ' and ${files.length - 1} more' : '';
   if (f.voiceMs case final ms?) {
     return 'Voice message · ${clockText(Duration(milliseconds: ms))}$more';
   }
   return '${f.photo ? 'Photo' : f.name}$more';
 }
+
+/// What kind of thing is shared in a message, in a word.
+String sharedName(SharedCard card) => switch (card.kind) {
+  SharedKind.task => 'Task',
+  SharedKind.table => card.link.split('/').length > 4 ? 'Record' : 'Table',
+  SharedKind.student => 'Student',
+  SharedKind.client => 'Client',
+  SharedKind.news => 'News',
+  SharedKind.revenue => 'Revenue',
+  SharedKind.page => 'Page',
+  null => 'Something from S&A Hub',
+};

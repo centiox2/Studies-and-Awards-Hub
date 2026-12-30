@@ -13,6 +13,7 @@ import '../../state/menu_pages.dart' show starredTableRef;
 import '../../widgets/menu_row.dart';
 import '../../widgets/phone_bits.dart';
 import '../../widgets/star_button.dart' show toggleStar;
+import '../inbox/share_things.dart';
 import 'grid_access_dialog.dart';
 import 'grid_editing.dart' show gridSay;
 import 'grid_make_dialog.dart';
@@ -57,6 +58,16 @@ Future<void> copyGridTableLink(BuildContext context, int table) async {
     gridSay(context, 'Link copied. It opens this table in S&A Hub.');
   }
 }
+
+/// What [table] is called, as this device knows it.
+String gridTableName(WidgetRef ref, int table) =>
+    ref
+        .read(gridTablesProvider)
+        .value
+        ?.where((t) => t.id == table)
+        .firstOrNull
+        ?.name ??
+    'Tables';
 
 /// Leaves [table] out of the tabs, or puts it back, for everyone.
 Future<void> hideGridTable(
@@ -121,6 +132,16 @@ List<PhoneMenuItem> gridTableActions(
       'Copy a link to this table',
       () => copyGridTableLink(page, table.id),
     ),
+    if (mayShareToChat(ref))
+      item(
+        'share',
+        AppIcons.share,
+        'Share to a chat',
+        () => shareToChat(
+          page,
+          tableCard(table.id, table.name, table.description),
+        ),
+      ),
     if (!short && maker.change(table.id))
       item(
         'rename',

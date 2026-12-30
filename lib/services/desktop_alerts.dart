@@ -12,6 +12,7 @@ import 'toaster.dart';
 import '../state/app_state.dart';
 import '../state/mobile_navigation.dart';
 import 'daily_reports_service.dart';
+import 'inbox_service.dart' show openChatProvider;
 import '../state/app_visibility.dart';
 import '../state/cloud_sync.dart';
 import 'phone_alerts.dart';
@@ -225,12 +226,16 @@ class DesktopAlerts extends Notifier<int> {
     // (Or signed out while waiting: not shown to the next person.)
     bool theirs() => ref.mounted && ref.read(currentUserProvider)?.id == user;
     if (!theirs() || (settings?.quietAt(clock()) ?? false)) return;
+    final front = ref.read(appInFrontProvider);
+    // The chat being read: its messages are on screen already.
+    final open = front ? ref.read(openChatProvider) : null;
     final said = [
       for (final n in unseen)
-        if (settings?.wants(n.code) ?? true) n,
+        if ((settings?.wants(n.code) ?? true) &&
+            (open == null || !n.link.startsWith('sahub://chat/$open/')))
+          n,
     ];
     if (said.isEmpty) return;
-    final front = ref.read(appInFrontProvider);
     final show = front ? null : await _toaster();
     if (!theirs()) return;
     if (show == null) {

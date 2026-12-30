@@ -12,9 +12,11 @@ library;
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 
+import 'inbox.dart';
 import 'notification_kind.dart';
 import 'visa.dart';
 
+export 'inbox.dart';
 export 'notification_kind.dart';
 export 'task_template.dart';
 export 'visa.dart';
@@ -1068,7 +1070,17 @@ enum CommentKind {
 
   /// People asked to help, or no longer (the body names them).
   helpersAdded('helpers_added'),
-  helpersRemoved('helpers_removed');
+  helpersRemoved('helpers_removed'),
+
+  /// A group in the Inbox: made, renamed, someone added, taken out, made a
+  /// manager or no longer one, gone (the body: its name, or theirs).
+  groupMade('group_made'),
+  groupRenamed('group_renamed'),
+  groupAdded('group_added'),
+  groupRemoved('group_removed'),
+  groupManager('group_manager'),
+  groupMember('group_member'),
+  groupLeft('group_left');
 
   const CommentKind(this.code);
   final String code;
@@ -1093,6 +1105,7 @@ class ReportComment {
     this.forwarded = false,
     this.files = const [],
     this.link,
+    this.card,
   });
 
   final int id;
@@ -1124,6 +1137,9 @@ class ReportComment {
   /// The page its first link opens, once that's been read.
   final LinkPreview? link;
 
+  /// Something of the app shared in it (the Inbox).
+  final SharedCard? card;
+
   /// Something a person wrote (not a line saying what happened).
   bool get isMessage => kind == CommentKind.comment;
 
@@ -1142,6 +1158,7 @@ class ReportComment {
     forwarded: forwarded,
     files: files,
     link: link,
+    card: card,
   );
 
   /// [me] reacted with [emoji].
@@ -1171,6 +1188,9 @@ class ReportComment {
     ],
     link: json['link'] is Map
         ? LinkPreview.fromJson((json['link'] as Map).cast<String, Object?>())
+        : null,
+    card: json['card'] is Map
+        ? SharedCard((json['card'] as Map).cast<String, Object?>())
         : null,
   );
 }
@@ -1206,16 +1226,32 @@ class LinkPreview {
 
 /// Someone on a task, and the last message they've seen.
 class ChatPerson {
-  const ChatPerson({required this.id, required this.name, this.upto = 0});
+  const ChatPerson({
+    required this.id,
+    required this.name,
+    this.upto = 0,
+    this.username = '',
+    this.manager = false,
+    this.active = true,
+  });
 
   final int id;
   final String name;
   final int upto;
 
+  /// In the Inbox: the name they're tagged with, whether they manage the
+  /// group, and whether they still have an account.
+  final String username;
+  final bool manager;
+  final bool active;
+
   factory ChatPerson.fromJson(Map<String, Object?> json) => ChatPerson(
     id: (json['id'] as num).toInt(),
     name: json['name'] as String? ?? '',
     upto: (json['upto'] as num?)?.toInt() ?? 0,
+    username: json['username'] as String? ?? '',
+    manager: json['manager'] == true,
+    active: json['active'] != false,
   );
 }
 
@@ -1228,6 +1264,8 @@ class TaskChat {
     this.upto = 0,
     this.people = const [],
     this.typing = const [],
+    this.more = false,
+    this.info,
   });
 
   /// Tells one state of the messages from another.
@@ -1238,6 +1276,12 @@ class TaskChat {
   final int upto;
   final List<ChatPerson> people;
   final List<ChatPerson> typing;
+
+  /// There are older messages than these.
+  final bool more;
+
+  /// The chat itself, in the Inbox (null: a task's conversation).
+  final ChatInfo? info;
 
   /// Messages from others that [me] hasn't seen.
   int unread(int me) => messages
@@ -1263,6 +1307,10 @@ class TaskChat {
       upto: (json['upto'] as num?)?.toInt() ?? 0,
       people: people(json['people']),
       typing: people(json['typing']),
+      more: json['more'] == true,
+      info: json['chat'] is Map
+          ? ChatInfo.fromJson((json['chat'] as Map).cast<String, Object?>())
+          : null,
     );
   }
 }
@@ -1481,10 +1529,17 @@ class ReportBadge {
     this.toReview = 0,
     this.submittedToday = false,
     this.needsReport = false,
+    this.messages = 0,
+    this.inbox = 0,
   });
 
-  /// Notifications not read yet.
+  /// Notifications not read yet, without those about messages.
   final int unread;
+
+  /// Unread ones about messages, and chats with something new: the Inbox
+  /// has a number of its own.
+  final int messages;
+  final int inbox;
 
   /// The newest unread one's number, 0 for none: goes up with each new one,
   /// also when others are read meanwhile. Null: an older online database.
@@ -1503,6 +1558,8 @@ class ReportBadge {
     toReview: toReview,
     submittedToday: submittedToday,
     needsReport: needsReport,
+    messages: messages,
+    inbox: inbox,
   );
 
   /// Submitted work waiting for this person to review.
@@ -1516,7 +1573,11 @@ class ReportBadge {
   int get count => unread + toReview;
 
   factory ReportBadge.fromJson(Map<String, Object?> json) => ReportBadge(
-    unread: (json['unread'] as num?)?.toInt() ?? 0,
+    unread:
+        ((json['unread'] as num?)?.toInt() ?? 0) -
+        ((json['messages'] as num?)?.toInt() ?? 0),
+    messages: (json['messages'] as num?)?.toInt() ?? 0,
+    inbox: (json['inbox'] as num?)?.toInt() ?? 0,
     latest: (json['latest'] as num?)?.toInt(),
     toReview: (json['to_review'] as num?)?.toInt() ?? 0,
     submittedToday: json['submitted_today'] as bool? ?? false,
@@ -1524,7 +1585,10 @@ class ReportBadge {
   );
 
   Map<String, Object?> toJson() => {
-    'unread': unread,
+    // As the server says it: all of them.
+    'unread': unread + messages,
+    'messages': messages,
+    'inbox': inbox,
     'latest': ?latest,
     'to_review': toReview,
     'submitted_today': submittedToday,

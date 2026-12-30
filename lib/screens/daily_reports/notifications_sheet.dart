@@ -284,7 +284,10 @@ class _NotificationsState extends ConsumerState<_Notifications> {
       if (!mounted) return;
       setState(() {
         _items = [
-          for (final n in items) _readHere.contains(n.id) ? n.asRead() : n,
+          for (final n in items)
+            // Messages are in the Inbox, which has a number of its own.
+            if (n.kind != NotificationKind.message)
+              _readHere.contains(n.id) ? n.asRead() : n,
         ];
         _error = null;
       });

@@ -55,6 +55,7 @@ import 'grid_table_menu.dart';
 import 'grid_tabs.dart';
 import 'grid_talk.dart';
 import 'grid_undo.dart';
+import '../inbox/share_things.dart';
 
 /// Tables: what used to be in Airtable, one sheet per table, laid out as
 /// people know it from there: the tables as tabs along the top, then the
@@ -1946,6 +1947,7 @@ class _TableViewState extends ConsumerState<_TableView> {
                   : null,
               mayDelete: data.mayDelete,
               inAirtable: data.fromAirtable,
+              onShare: mayShareToChat(ref) ? (r) => _share(data, r) : null,
               onAirtable: data.fromAirtable
                   ? (r) => openGridInAirtable(context, ref, _id, r.rec)
                   : null,
@@ -2072,6 +2074,16 @@ class _TableViewState extends ConsumerState<_TableView> {
     );
   }
 
+  Future<void> _share(GridData data, GridRow r) => shareToChat(
+    context,
+    recordCard(
+      _id,
+      gridTableName(ref, _id),
+      r.rec,
+      ref.read(gridWordsProvider(_id)).name(data, r),
+    ),
+  );
+
   /// What can be done with a record held on a phone, or a card of a board
   /// ([move]: to another of its columns).
   Future<void> _cardMenu(
@@ -2128,6 +2140,13 @@ class _TableViewState extends ConsumerState<_TableView> {
           copyGridLink(_id, r.rec);
           _say(gridLinkCopied);
         }),
+        if (mayShareToChat(ref))
+          item(
+            'share',
+            AppIcons.share,
+            'Share to a chat',
+            () => _share(data, r),
+          ),
         if (data.mayEdit)
           item(
             'duplicate',

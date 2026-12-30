@@ -1,0 +1,417 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../design/app_theme.dart';
+import '../../models/daily_report.dart';
+import '../../services/daily_reports_service.dart';
+import '../../services/inbox_service.dart';
+import '../../state/app_state.dart';
+import '../../state/mobile_navigation.dart';
+import '../../widgets/app_dialog.dart';
+import '../../widgets/kept_pages.dart';
+import '../../widgets/parts/parts.dart';
+import '../../widgets/phone_bits.dart';
+import '../daily_reports/chat/chat_composer.dart' show ChatShare;
+import '../daily_reports/chat/chat_controller.dart';
+import '../daily_reports/chat/chat_source.dart';
+import '../daily_reports/chat/chat_style.dart';
+import '../daily_reports/chat/task_conversation.dart';
+import '../daily_reports/report_editor.dart' show reportSnack, showReportEditor;
+import '../todo/quick_todo.dart' show showQuickTodo;
+import 'chat_face.dart';
+import 'group_window.dart';
+import 'share_things.dart';
+
+/// One chat of the Inbox: who it's with, what can be done with it, and the
+/// conversation, as on a task. Beside the list, or a phone's whole page.
+class ChatPane extends ConsumerStatefulWidget {
+  const ChatPane({
+    super.key,
+    required this.chat,
+    required this.name,
+    this.message,
+    this.onBack,
+    this.page = false,
+    required this.onLeft,
+  });
+
+  final int chat;
+
+  /// What it's called, until it's read.
+  final String name;
+
+  /// A message to open at.
+  final int? message;
+
+  /// Back to the list, where there's only room for one of them.
+  final VoidCallback? onBack;
+
+  /// A phone's page of its own, with its back arrow.
+  final bool page;
+
+  /// They left the group, or are no longer in it.
+  final VoidCallback onLeft;
+
+  @override
+  ConsumerState<ChatPane> createState() => _ChatPaneState();
+}
+
+class _ChatPaneState extends ConsumerState<ChatPane> {
+  late final ProviderContainer _container = ProviderScope.containerOf(
+    context,
+    listen: false,
+  );
+  late final int _me = ref.read(currentUserProvider)?.id ?? 0;
+  late final InboxChatSource _source;
+  late final ChatController _chat;
+  late final ChatShare _share = chatShare(_container);
+  late final OpenChat _open = ref.read(openChatProvider.notifier);
+  bool _shown = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    _source = InboxChatSource(_container, widget.chat, widget.name);
+    _chat = ChatController(
+      source: _source,
+      me: _me,
+      say: (text) {
+        final here = mounted ? ScaffoldMessenger.maybeOf(context) : null;
+        final to = here ?? messenger;
+        if (to != null && to.mounted) reportSnack(to, text);
+      },
+    );
+    _chat.addListener(_named);
+  }
+
+  void _named() => _source.name = _title;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final shown = PageActivity.of(context);
+    if (shown == _shown) return;
+    _shown = shown;
+    // After this frame: both tell others.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _chat.shown = _shown;
+      _open.set(_shown ? widget.chat : null);
+    });
+  }
+
+  @override
+  void dispose() {
+    final (open, chat) = (_open, widget.chat);
+    scheduleMicrotask(() => open.closed(chat));
+    _chat.dispose();
+    super.dispose();
+  }
+
+  // -------------------------------------------------------------- Words ---
+
+  List<ChatPerson> get _people => _chat.chat?.people ?? const [];
+  ChatPerson? get _other => _people.where((p) => p.id != _me).firstOrNull;
+  bool get _isGroup => _chat.chat?.info?.isGroup ?? false;
+
+  String get _title =>
+      _chat.chat?.info?.name ??
+      (_chat.chat == null ? widget.name : _other?.name ?? 'Someone who left');
+
+  static String _first(String name) => name.trim().split(RegExp(r'\s+')).first;
+
+  String get _line {
+    if (typingText(_chat.chat) case final typing?) return typing;
+    if (_chat.chat == null) return '';
+    if (!_isGroup) return 'Only the two of you can open this';
+    return namesText([
+      if (_people.any((p) => p.id == _me)) 'You',
+      for (final p in _people)
+        if (p.id != _me) _first(p.name),
+    ]);
+  }
+
+  ReportsMeta get _meta => ReportsMeta(
+    today: DateUtils.dateOnly(DateTime.now()),
+    myId: _me,
+    myName: ref.read(currentUserProvider)?.fullName ?? 'You',
+    myDepartmentId: null,
+    scope: ReportScope.own,
+    departments: const [],
+    people: const [],
+    mentionable: [
+      if (_isGroup)
+        for (final p in _people)
+          if (p.id != _me && p.active) MentionPerson(p.id, p.name, p.username),
+    ],
+  );
+
+  // ------------------------------------------------------------ Actions ---
+
+  Future<void> _do(Future<void> Function() what) async {
+    try {
+      await what();
+      if (mounted) await _chat.refresh();
+    } catch (e) {
+      _chat.say(describeInboxError(e));
+    }
+  }
+
+  Future<void> _mine({bool? pinned, bool? muted, bool? archived}) => _do(
+    () => ref
+        .read(inboxServiceProvider)
+        .mine(widget.chat, pinned: pinned, muted: muted, archived: archived),
+  );
+
+  Future<void> _group() async {
+    final left = await showGroupWindow(context, _chat);
+    if (left && mounted) widget.onLeft();
+  }
+
+  Future<void> _leave() async {
+    if (await leaveGroup(context, widget.chat, _title) && mounted) {
+      widget.onLeft();
+    }
+  }
+
+  List<PhoneMenuItem> get _items {
+    final info = _chat.chat?.info;
+    if (info == null) return const [];
+    return [
+      if (info.isGroup)
+        (
+          key: const ValueKey('chat-group'),
+          icon: AppIcons.team,
+          label: 'People and group',
+          onTap: _group,
+        ),
+      (
+        key: const ValueKey('chat-mute'),
+        icon: info.muted
+            ? Icons.notifications_none
+            : Icons.notifications_off_outlined,
+        label: info.muted ? 'Turn notifications on' : 'Mute',
+        onTap: () => _mine(muted: !info.muted),
+      ),
+      (
+        key: const ValueKey('chat-pin'),
+        icon: Icons.push_pin_outlined,
+        label: info.pinned ? 'Take off the top' : 'Keep at the top',
+        onTap: () => _mine(pinned: !info.pinned),
+      ),
+      (
+        key: const ValueKey('chat-archive'),
+        icon: Icons.archive_outlined,
+        label: info.archived ? 'Out of the archive' : 'Archive',
+        onTap: () => _mine(archived: !info.archived),
+      ),
+      if (info.isGroup)
+        (
+          key: const ValueKey('chat-leave'),
+          icon: Icons.logout,
+          label: 'Leave the group',
+          onTap: _leave,
+        ),
+    ];
+  }
+
+  /// A message as a task: its first line is the title, the rest its
+  /// details, for them to look over first.
+  Future<void> _toTask(ReportComment m) async {
+    try {
+      final meta =
+          ref.read(reportStartProvider)?.meta ??
+          await ref.read(dailyReportsProvider).meta();
+      if (!mounted) return;
+      final (title, details) = _titled(m.body);
+      final made = await showReportEditor(
+        context,
+        meta: meta,
+        title: title,
+        details: details,
+      );
+      if (made != null) _chat.say('Added to Tasks');
+    } catch (e) {
+      _chat.say(describeReportError(e));
+    }
+  }
+
+  Future<void> _toTodo(ReportComment m) {
+    final (title, notes) = _titled(m.body);
+    return showQuickTodo(context, title: title, notes: notes);
+  }
+
+  static (String, String) _titled(String body) {
+    final words = body.trim();
+    final line = words.split('\n').first.trim();
+    return line.length <= 120
+        ? (line, words == line ? '' : words)
+        : ('${line.characters.take(117)}…', words);
+  }
+
+  late final _tabs = ref.read(availableAppTabsProvider);
+  late final _actions = [
+    if (_tabs.contains(AppTab.dailyReports))
+      ChatAction('make-task', AppIcons.task, 'Make a task', _toTask),
+    if (_tabs.contains(AppTab.todo))
+      ChatAction('make-todo', Icons.checklist, 'Add to your to-do', _toTodo),
+  ];
+
+  // ------------------------------------------------------------- Layout ---
+
+  Widget _who(BuildContext context) {
+    final theme = Theme.of(context);
+    final c = context.clarity;
+    final typing = typingText(_chat.chat) != null;
+    final muted = _chat.chat?.info?.muted ?? false;
+    final row = Row(
+      children: [
+        if (_isGroup)
+          const ChatFace.group(size: 36)
+        else
+          ChatFace.person(_title, size: 36),
+        const SizedBox(width: 11),
+        Expanded(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Flexible(
+                    child: Text(
+                      _title,
+                      key: const ValueKey('chat-name'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.titleMedium,
+                    ),
+                  ),
+                  if (muted) ...[
+                    const SizedBox(width: 6),
+                    Icon(
+                      Icons.notifications_off_outlined,
+                      size: 15,
+                      color: c.textMuted,
+                      semanticLabel: 'Muted',
+                    ),
+                  ],
+                ],
+              ),
+              if (_line.isNotEmpty)
+                Text(
+                  _line,
+                  key: const ValueKey('chat-people'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: typing ? c.tone(Tone.green).fg : c.textMuted,
+                    fontWeight: typing ? FontWeight.w600 : null,
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ],
+    );
+    if (!_isGroup) return row;
+    return Semantics(
+      button: true,
+      child: InkWell(
+        key: const ValueKey('chat-who'),
+        borderRadius: BorderRadius.circular(Dt.rSm),
+        onTap: _group,
+        child: row,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: _chat,
+    builder: (context, _) {
+      final c = context.clarity;
+      final gone = _chat.gone;
+      final menu = gone ? const <PhoneMenuItem>[] : _items;
+      final talk = gone
+          ? Center(
+              child: EmptyMessage(
+                key: const ValueKey('chat-gone'),
+                icon: AppIcons.locked,
+                title: 'You’re no longer in this chat',
+                text: 'You left it, or a manager took you off.',
+                actions: [
+                  AppButton('Back to the Inbox', onPressed: widget.onLeft),
+                ],
+              ),
+            )
+          : ChatConversation(
+              controller: _chat,
+              meta: _meta,
+              admin: _chat.chat?.info?.manager ?? false,
+              actions: _actions,
+              share: _share,
+              goTo: widget.message,
+            );
+      if (widget.page) {
+        return PhonePageFrame(
+          title: _who(context),
+          tools: [PhoneMoreMenu(key: const ValueKey('chat-more'), items: menu)],
+          padding: EdgeInsets.zero,
+          fill: true,
+          child: talk,
+        );
+      }
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Container(
+            padding: EdgeInsets.fromLTRB(
+              widget.onBack == null ? 16 : 4,
+              6,
+              8,
+              6,
+            ),
+            decoration: BoxDecoration(
+              color: c.surface,
+              border: Border(bottom: BorderSide(color: c.border)),
+            ),
+            child: Row(
+              children: [
+                if (widget.onBack case final back?)
+                  AppIconButton(
+                    AppIcons.back,
+                    key: const ValueKey('chat-back'),
+                    name: 'All chats',
+                    onPressed: back,
+                  ),
+                Expanded(child: _who(context)),
+                PhoneMoreMenu(key: const ValueKey('chat-more'), items: menu),
+              ],
+            ),
+          ),
+          Expanded(child: talk),
+        ],
+      );
+    },
+  );
+}
+
+/// What a chat last said, in a line: the list's second line.
+String lastLine(LastMessage m, int me, {required bool group}) {
+  final who = m.userId == me
+      ? 'You'
+      : m.userName.isEmpty
+      ? 'Someone'
+      : _ChatPaneState._first(m.userName);
+  if (m.kind != CommentKind.comment)
+    return groupEventText(m.kind, who, m.words);
+  final words = m.words.replaceAll(RegExp(r'\s+'), ' ').trim();
+  return group && m.userId != me ? '$who: $words' : words;
+}
+
+/// The colour of a chat's ticks once everyone has seen it.
+Color seenColor(BuildContext context) => ChatColors.of(context).link;

@@ -28,6 +28,8 @@ import 'grid_links.dart';
 import 'grid_talk.dart';
 import 'grid_tasks.dart';
 import 'grid_print_dialog.dart';
+import '../inbox/share_things.dart';
+import 'grid_table_menu.dart' show gridTableName;
 
 /// Everything in one record of [table], and its history; changed here too
 /// by whoever may ([editing]: as the page it's opened from does). [among]:
@@ -375,6 +377,21 @@ class _RecordDialogState extends ConsumerState<_RecordDialog> {
                 setState(() => _note = gridLinkCopied);
               },
             ),
+            if (mayShareToChat(ref))
+              (
+                key: const ValueKey('grid-record-share'),
+                icon: AppIcons.share,
+                label: 'Share to a chat',
+                onTap: () => shareToChat(
+                  context,
+                  recordCard(
+                    widget.table,
+                    gridTableName(ref, widget.table),
+                    _rec,
+                    _words.name(data, row),
+                  ),
+                ),
+              ),
             if (data.fromAirtable)
               (
                 key: const ValueKey('grid-record-airtable'),

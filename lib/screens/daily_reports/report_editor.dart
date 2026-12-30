@@ -94,16 +94,17 @@ ScaffoldFeatureController<SnackBar, SnackBarClosedReason> reportSnack(
   ScaffoldMessengerState messenger,
   String text, {
   VoidCallback? onUndo,
+  SnackBarAction? action,
 }) {
   // A new message replaces the last (a queue would show Undo too late).
   messenger.clearSnackBars();
   return messenger.showSnackBar(
     SnackBar(
       content: Text(text),
-      duration: Duration(seconds: onUndo == null ? 4 : 6),
+      duration: Duration(seconds: onUndo == null && action == null ? 4 : 6),
       persist: false,
       action: onUndo == null
-          ? null
+          ? action
           : SnackBarAction(
               key: const ValueKey('report-undo'),
               label: 'Undo',

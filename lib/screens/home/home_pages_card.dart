@@ -41,6 +41,9 @@ final homePageLineProvider = Provider.autoDispose.family<String?, AppTab>((
       return open == null
           ? 'Your tasks and reports'
           : '$open open${review > 0 ? ' · $review to review' : ''}';
+    case AppTab.inbox:
+      final n = ref.watch(reportBadgeProvider.select((b) => b?.inbox ?? 0));
+      return n == 0 ? 'Chats with colleagues' : _count(n, 'unread chat');
     case AppTab.todo:
       final n = ref.watch(homeTodosProvider).length;
       return n == 0 ? 'Nothing for today' : '$n for today';

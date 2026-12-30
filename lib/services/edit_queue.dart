@@ -12,6 +12,7 @@ import 'cloud/cloud_api.dart';
 import 'cloud/connection_error.dart';
 import 'daily_reports_service.dart';
 import 'grid_tables.dart' show describeGridError, gridServiceProvider;
+import 'inbox_service.dart';
 import 'student_undo.dart';
 import 'students_service.dart';
 import 'todo_model.dart' show cutText;
@@ -26,7 +27,10 @@ enum EditArea {
   students,
 
   /// Tables: a record's cells, a new record, or deleting one.
-  grid;
+  grid,
+
+  /// The Inbox: a message.
+  inbox;
 
   static EditArea fromCode(String? code) =>
       values.firstWhere((a) => a.name == code, orElse: () => reports);
@@ -76,6 +80,7 @@ class QueuedEdit {
   /// Something to show meanwhile: the comment or the note.
   String? get text => switch (rpc) {
     'task_chat_send' ||
+    'inbox_send' ||
     // Written before 3.36.
     'report_comment_add' ||
     'report_comment_reply' => params['p_body'] as String?,
@@ -259,6 +264,7 @@ class EditQueueNotifier extends Notifier<List<QueuedEdit>> {
     EditArea.reports => ref.read(dailyReportsProvider).call(q.rpc, q.params),
     EditArea.students => ref.read(studentsProvider).call(q.rpc, q.params),
     EditArea.grid => _callGrid(q),
+    EditArea.inbox => ref.read(inboxServiceProvider).call(q.rpc, q.params),
   };
 
   /// Tables that are open, told what a change of theirs came to. (They
@@ -461,6 +467,7 @@ class EditQueueNotifier extends Notifier<List<QueuedEdit>> {
           EditArea.reports => describeReportError(e),
           EditArea.students => describeStudentsError(e),
           EditArea.grid => describeGridError(e),
+          EditArea.inbox => describeInboxError(e),
         };
         if (_holds(q.withError(why))) blocked.add(where);
         _set([for (final x in state) x.id == q.id ? x.withError(why) : x]);
@@ -490,6 +497,9 @@ class EditQueueNotifier extends Notifier<List<QueuedEdit>> {
     if (sent.isEmpty || !ref.mounted) return;
     if (sent.contains(EditArea.reports)) {
       ref.read(reportsChangedProvider.notifier).bump();
+    }
+    if (sent.contains(EditArea.inbox)) {
+      ref.read(inboxChangedProvider.notifier).bump();
     }
     ref.read(editsSentProvider.notifier).sent(sent);
   }
@@ -589,6 +599,25 @@ class EditQueueNotifier extends Notifier<List<QueuedEdit>> {
       online: () => ref
           .read(dailyReportsProvider)
           .sendMessage(t.id!, body, reply: reply, key: key),
+    );
+  }
+
+  /// The same for a message in chat [id] of the Inbox, called [name].
+  Future<TaskChat?> chatMessage(
+    int id,
+    String name,
+    String body, {
+    int? reply,
+  }) {
+    final key = _newId();
+    return run(
+      area: EditArea.inbox,
+      rpc: 'inbox_send',
+      params: InboxService.messageParams(id, body, reply: reply, key: key),
+      target: '$id',
+      label: 'Message to $name',
+      online: () =>
+          ref.read(inboxServiceProvider).send(id, body, reply: reply, key: key),
     );
   }
 

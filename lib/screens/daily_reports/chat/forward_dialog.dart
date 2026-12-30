@@ -1,203 +1,191 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../design/app_theme.dart';
 import '../../../models/daily_report.dart';
 import '../../../services/daily_reports_service.dart';
-import '../../../widgets/app_dialog.dart';
-import '../../../widgets/motion.dart';
-import '../report_style.dart';
-import '../../../widgets/parts/messages.dart';
+import '../../../services/inbox_service.dart';
+import '../../../state/app_state.dart';
+import '../../../state/mobile_navigation.dart';
+import '../../inbox/chat_face.dart';
+import '../../inbox/pick_things.dart';
+import '../report_editor.dart' show reportSnack;
 
-/// The most tasks a message is sent on to at once.
+/// The most conversations a message is sent on to at once.
 const maxForward = 5;
 
-/// Asks which tasks to send a message on to. Null: cancelled.
-Future<List<ActivityReport>?> pickForwardTasks(
+/// A conversation picked from the list. Nobody has written to [person] yet:
+/// their chat is made when it's needed.
+typedef _Talk = ({int? chat, int? person, int? task, String name});
+
+typedef PickedTalks = ({List<int> chats, List<int> tasks, List<String> names});
+
+/// Asks which chats and tasks to send a message on to. Null: cancelled.
+Future<PickedTalks?> pickForward(
   BuildContext context, {
-  required int except,
-}) => showAppDialog<List<ActivityReport>>(
-  page: true,
-  context: context,
-  builder: (_) => ReportTheme(child: _ForwardDialog(except: except)),
-);
-
-class _ForwardDialog extends ConsumerStatefulWidget {
-  const _ForwardDialog({required this.except});
-
-  /// The task the message is in.
-  final int except;
-
-  @override
-  ConsumerState<_ForwardDialog> createState() => _ForwardDialogState();
+  int? exceptTask,
+  int? exceptChat,
+}) async {
+  final picked = await _pickTalks(
+    context,
+    title: 'Forward to',
+    most: maxForward,
+    exceptTask: exceptTask,
+    exceptChat: exceptChat,
+    tasks: true,
+  );
+  if (picked == null || !context.mounted) return null;
+  final chats = await _chatsOf(context, picked);
+  if (chats == null) return null;
+  return (
+    chats: chats,
+    tasks: [for (final t in picked) ?t.task],
+    names: [for (final t in picked) t.name],
+  );
 }
 
-class _ForwardDialogState extends ConsumerState<_ForwardDialog> {
-  final _query = TextEditingController();
-  final _chosen = <int, ActivityReport>{};
-  List<ActivityReport>? _found;
-  String? _error;
-  Timer? _typing;
+/// Asks for one chat. Null: cancelled.
+Future<({int id, String name})?> pickChat(
+  BuildContext context, {
+  required String title,
+}) async {
+  final picked = await _pickTalks(context, title: title);
+  if (picked == null || !context.mounted) return null;
+  final id = (await _chatsOf(context, picked))?.firstOrNull;
+  return id == null ? null : (id: id, name: picked.single.name);
+}
 
-  /// Answers to older searches are dropped.
-  int _asked = 0;
-
-  @override
-  void initState() {
-    super.initState();
-    _search();
+/// The chats of [picked], made for the people nobody has written to yet.
+/// Null when that didn't work (it's said).
+Future<List<int>?> _chatsOf(BuildContext context, List<_Talk> picked) async {
+  final service = ProviderScope.containerOf(
+    context,
+    listen: false,
+  ).read(inboxServiceProvider);
+  final messenger = ScaffoldMessenger.maybeOf(context);
+  try {
+    return [
+      for (final t in picked)
+        if (t.chat case final id?)
+          id
+        else if (t.person case final id?)
+          await service.direct(id),
+    ];
+  } catch (e) {
+    if (messenger != null) reportSnack(messenger, describeInboxError(e));
+    return null;
   }
+}
 
-  @override
-  void dispose() {
-    _typing?.cancel();
-    _query.dispose();
-    super.dispose();
-  }
-
-  Future<void> _search() async {
-    final asked = ++_asked;
-    final words = _query.text.trim();
-    try {
-      final found = await ref
-          .read(dailyReportsProvider)
-          .list(
-            ReportFilter(
-              search: words,
-              // Finished ones only when they're looked for.
-              openOnly: words.isEmpty,
-              limit: 40,
-            ),
-          );
-      if (!mounted || asked != _asked) return;
-      setState(() {
-        _error = null;
-        _found = [
-          for (final t in found)
-            if (t.isSaved && t.id != widget.except) t,
+Future<List<_Talk>?> _pickTalks(
+  BuildContext context, {
+  required String title,
+  int most = 1,
+  int? exceptTask,
+  int? exceptChat,
+  bool tasks = false,
+}) {
+  final container = ProviderScope.containerOf(context, listen: false);
+  final me = container.read(currentUserProvider)?.id ?? 0;
+  final mayTask =
+      tasks &&
+      container.read(availableAppTabsProvider).contains(AppTab.dailyReports);
+  final inbox = container.read(inboxServiceProvider);
+  // Asked for once; found by name on this device.
+  (InboxList, List<ChatPerson>)? known;
+  Future<(InboxList, List<ChatPerson>)> people() async =>
+      known ??= await () async {
+        final (list, staff) = await (inbox.list(), inbox.staff()).wait;
+        return (list, staff);
+      }();
+  return pickThings<_Talk>(
+    context,
+    title: title,
+    hint: mayTask
+        ? 'Search people, groups and tasks'
+        : 'Search people and groups',
+    keys: 'forward',
+    most: most,
+    mainFor: (n) => n < 2 ? 'Forward' : 'Forward to $n',
+    describe: describeInboxError,
+    load: (words) async {
+      final find = words.toLowerCase();
+      bool fits(String name) => name.toLowerCase().contains(find);
+      var chats = const <InboxChat>[];
+      var staff = const <ChatPerson>[];
+      Object? problem;
+      try {
+        final (list, everyone) = await people();
+        chats = [
+          for (final c in list.chats)
+            if (c.id != exceptChat && !c.closed && fits(c.title(me))) c,
         ];
-      });
-    } catch (e) {
-      if (mounted && asked == _asked) {
-        setState(() => _error = describeReportError(e));
+        final had = {for (final c in list.chats) ?c.other(me)?.id};
+        staff = [
+          for (final p in everyone)
+            if (!had.contains(p.id) && fits(p.name)) p,
+        ];
+      } catch (e) {
+        problem = e;
       }
-    }
-  }
-
-  void _typed(String _) {
-    _typing?.cancel();
-    _typing = Timer(const Duration(milliseconds: 300), _search);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final c = Clarity.of(theme);
-    final found = _found;
-    final n = _chosen.length;
-    Widget note(String text) => Center(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Text(
-          text,
-          textAlign: TextAlign.center,
-          style: theme.textTheme.bodySmall?.copyWith(color: c.textMuted),
-        ),
-      ),
-    );
-    return AppDialog(
-      key: const ValueKey('forward-dialog'),
-      insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
-      title: const Text('Forward to'),
-      content: SizedBox(
-        width: 440,
-        height: (MediaQuery.sizeOf(context).height - 320).clamp(200.0, 400.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            TextField(
-              key: const ValueKey('forward-search'),
-              controller: _query,
-              onChanged: _typed,
-              decoration: const InputDecoration(
-                isDense: true,
-                prefixIcon: Icon(Icons.search, size: 18),
-                hintText: 'Search tasks',
+      var found = const <ActivityReport>[];
+      if (mayTask) {
+        found = await container
+            .read(dailyReportsProvider)
+            .list(
+              ReportFilter(
+                search: words,
+                // Finished ones only when they're looked for.
+                openOnly: words.isEmpty,
+                limit: 40,
               ),
-            ),
-            const SizedBox(height: 8),
-            Expanded(
-              child: _error != null
-                  ? note(_error!)
-                  : found == null
-                  ? const AppLoading()
-                  : found.isEmpty
-                  ? note('No tasks found.')
-                  : ListView.builder(
-                      itemCount: found.length,
-                      itemBuilder: (context, i) {
-                        final t = found[i];
-                        final on = _chosen.containsKey(t.id);
-                        return ListTileTheme.merge(
-                          horizontalTitleGap: 6,
-                          child: CheckboxListTile(
-                            key: ValueKey('forward-${t.id}'),
-                            dense: true,
-                            contentPadding: const EdgeInsets.symmetric(
-                              horizontal: 4,
-                            ),
-                            controlAffinity: ListTileControlAffinity.leading,
-                            value: on,
-                            onChanged: !on && n >= maxForward
-                                ? null
-                                : (_) => setState(
-                                    () => on
-                                        ? _chosen.remove(t.id)
-                                        : _chosen[t.id!] = t,
-                                  ),
-                            title: Text(
-                              t.description,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                            subtitle: Text(
-                              [
-                                t.ref,
-                                if (t.userName.isNotEmpty) t.userName,
-                              ].join(' · '),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                        );
-                      },
-                    ),
-            ),
-            if (n >= maxForward)
-              Padding(
-                padding: const EdgeInsets.only(top: 6),
-                child: Text(
-                  'That’s the most at once.',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: c.textMuted,
-                  ),
-                ),
+            );
+      } else if (problem != null) {
+        throw problem;
+      }
+      return [
+        (
+          'Chats',
+          [
+            for (final c in chats)
+              PickRow(
+                (chat: c.id, person: null, task: null, name: c.title(me)),
+                id: 'chat-${c.id}',
+                title: c.title(me),
+                second: c.isGroup ? '${c.people.length} people' : null,
+                leading: ChatFace.of(c, me, size: 32),
               ),
           ],
         ),
-      ),
-      actions: [
-        DismissButton('Cancel', onPressed: () => Navigator.of(context).pop()),
-        FilledButton(
-          key: const ValueKey('forward-send'),
-          onPressed: n == 0
-              ? null
-              : () => Navigator.of(context).pop([..._chosen.values]),
-          child: Text(n < 2 ? 'Forward' : 'Forward to $n'),
+        (
+          'People',
+          [
+            for (final p in staff)
+              PickRow(
+                (chat: null, person: p.id, task: null, name: p.name),
+                id: 'person-${p.id}',
+                title: p.name,
+                leading: ChatFace.person(p.name, size: 32),
+              ),
+          ],
         ),
-      ],
-    );
-  }
+        (
+          'Tasks',
+          [
+            for (final t in found)
+              if (t.isSaved && t.id != exceptTask)
+                PickRow(
+                  (chat: null, person: null, task: t.id, name: t.description),
+                  id: '${t.id}',
+                  title: t.description,
+                  second: [
+                    t.ref,
+                    if (t.userName.isNotEmpty) t.userName,
+                  ].join(' · '),
+                  leading: const ChatFace.task(size: 32),
+                ),
+          ],
+        ),
+      ];
+    },
+  );
 }

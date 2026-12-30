@@ -7,7 +7,7 @@ import '../services/grid_tables.dart';
 import 'app_state.dart';
 import 'mobile_navigation.dart';
 
-/// The menu's headings. Home stands above them and Settings at the foot.
+/// The menu's headings. Home and the Inbox stand above them and Settings at the foot.
 enum MenuGroup {
   top(''),
   work('Work'),
@@ -25,6 +25,7 @@ enum MenuGroup {
 /// the menu, the phone's bar and the page's title go by page.
 enum MenuPage {
   home('Home', Icons.home_outlined, MenuGroup.top, AppTab.start),
+  inbox('Inbox', Icons.forum_outlined, MenuGroup.top, AppTab.inbox),
   tasks('Tasks', Icons.task_alt, MenuGroup.work, AppTab.dailyReports),
   tracker(
     'Tracker',
@@ -85,6 +86,7 @@ enum MenuPage {
 /// who only reads them ([allowed] has no tracker), with the reports.
 MenuPage menuPageOf(AppTab view, Iterable<AppTab> allowed) => switch (view) {
   AppTab.start => MenuPage.home,
+  AppTab.inbox => MenuPage.inbox,
   AppTab.dailyReports || AppTab.todo => MenuPage.tasks,
   AppTab.week => MenuPage.tracker,
   AppTab.history =>
