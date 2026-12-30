@@ -1,5 +1,6 @@
 #include "splash.h"
 
+#include <dwmapi.h>
 #include <objidl.h>
 
 #include <algorithm>
@@ -32,11 +33,32 @@ constexpr int kWidth = 616;
 constexpr int kHeight = 376;
 constexpr int kEdge = 28;
 
-constexpr UINT_PTR kFrameTimer = 1;
-constexpr UINT kFrameMs = 33;
-constexpr double kFadeMs = 160;
+constexpr double kFadeMs = 180;
 // However the start goes, it never stays longer.
-constexpr ULONGLONG kLongestMs = 45000;
+constexpr double kLongestMs = 45000;
+
+// Milliseconds, finer than a frame (GetTickCount64 moves 16 at a time, which
+// makes even drawing look uneven).
+double Now() {
+  static const double per_ms = [] {
+    LARGE_INTEGER f;
+    ::QueryPerformanceFrequency(&f);
+    return static_cast<double>(f.QuadPart) / 1000.0;
+  }();
+  LARGE_INTEGER t;
+  ::QueryPerformanceCounter(&t);
+  return static_cast<double>(t.QuadPart) / per_ms;
+}
+
+// Waits for the screen's next frame, so each step of the line is shown once
+// and for equally long. Where Windows can't say (a remote desktop), about 60
+// a second.
+void WaitForFrame(double drawn) {
+  const HRESULT waited = ::DwmFlush();
+  if (FAILED(waited) || Now() - drawn < 3) {
+    ::Sleep(15);
+  }
+}
 
 // The picture in the program itself.
 std::unique_ptr<Gdiplus::Bitmap> LoadPicture() {
@@ -139,8 +161,19 @@ class Card {
     blend.SourceConstantAlpha =
         static_cast<BYTE>(std::clamp(shown, 0.0, 1.0) * 255);
     blend.AlphaFormat = AC_SRC_ALPHA;
-    ::UpdateLayeredWindow(window, screen_, nullptr, &size, memory_, &from, 0,
-                          &blend, ULW_ALPHA);
+    // Once it's all there, only the line is sent.
+    const bool whole = blend.SourceConstantAlpha != shown_;
+    shown_ = blend.SourceConstantAlpha;
+    UPDATELAYEREDWINDOWINFO info = {};
+    info.cbSize = sizeof(info);
+    info.hdcDst = screen_;
+    info.psize = &size;
+    info.hdcSrc = memory_;
+    info.pptSrc = &from;
+    info.pblend = &blend;
+    info.dwFlags = ULW_ALPHA;
+    info.prcDirty = whole ? nullptr : &line_;
+    ::UpdateLayeredWindowIndirect(window, &info);
   }
 
  private:
@@ -166,32 +199,40 @@ class Card {
                  &brush);
   }
 
-  // A gold piece gliding along a thin track under the version.
+  // A gold light gliding along a thin track under the version, always at the
+  // same speed, its ends fading out. It's placed between pixels, so it never
+  // moves in steps.
   void DrawLine(double ms) {
-    const auto left = static_cast<Gdiplus::REAL>((kEdge + 41) * scale_);
-    const auto top = static_cast<Gdiplus::REAL>((kEdge + 282) * scale_);
-    const auto width = static_cast<Gdiplus::REAL>(176 * scale_);
+    const auto left = static_cast<Gdiplus::REAL>(Px(kEdge + 41));
+    const auto top = static_cast<Gdiplus::REAL>(Px(kEdge + 282));
+    const auto width = static_cast<Gdiplus::REAL>(Px(176));
     const auto height =
         static_cast<Gdiplus::REAL>(std::max(2, Px(2.5)));
     Gdiplus::Graphics g(frame_.get());
     const Gdiplus::RectF track(left, top, width, height);
+    line_ = {static_cast<LONG>(left), static_cast<LONG>(top),
+             static_cast<LONG>(left + width), static_cast<LONG>(top + height)};
     // Over the line before, on the card's own navy.
     Gdiplus::SolidBrush navy(Gdiplus::Color(255, 0, 26, 69));
     Gdiplus::SolidBrush dim(Gdiplus::Color(46, 255, 255, 255));
-    Gdiplus::SolidBrush gold(Gdiplus::Color(255, 245, 180, 0));
     g.FillRectangle(&navy, track);
     g.FillRectangle(&dim, track);
-    const double t = std::fmod(ms, 1500.0) / 1500.0;
-    const double eased = t * t * (3 - 2 * t);
-    const double piece = 0.38;
-    const double from = -piece + eased * (1 + piece);
-    const double begin = std::max(0.0, from);
-    const double end = std::min(1.0, from + piece);
-    if (end > begin) {
-      g.FillRectangle(&gold, left + static_cast<Gdiplus::REAL>(begin) * width,
-                      top, static_cast<Gdiplus::REAL>(end - begin) * width,
-                      height);
-    }
+    const double t = std::fmod(ms, 1300.0) / 1300.0;
+    const auto piece = static_cast<Gdiplus::REAL>(0.55 * width);
+    const auto from =
+        left - piece + static_cast<Gdiplus::REAL>(t) * (width + piece);
+    const Gdiplus::Color clear(0, 245, 180, 0);
+    // A little wider than what's drawn: a gradient repeats at its edge.
+    Gdiplus::LinearGradientBrush light(
+        Gdiplus::PointF(from - 1, top), Gdiplus::PointF(from + piece + 1, top),
+        clear, clear);
+    const Gdiplus::Color colors[] = {clear, Gdiplus::Color(255, 245, 180, 0),
+                                     Gdiplus::Color(255, 255, 205, 70), clear};
+    const Gdiplus::REAL places[] = {0.0f, 0.5f, 0.8f, 1.0f};
+    light.SetInterpolationColors(colors, places, 4);
+    g.SetClip(track);
+    g.SetSmoothingMode(Gdiplus::SmoothingModeAntiAlias);
+    g.FillRectangle(&light, from, top, piece, height);
   }
 
   const double scale_;
@@ -202,6 +243,9 @@ class Card {
   HBITMAP bitmap_ = nullptr;
   HGDIOBJ before_ = nullptr;
   void* bits_ = nullptr;
+  // Where the line is, and how much of the card showed last.
+  RECT line_ = {};
+  int shown_ = -1;
   std::unique_ptr<Gdiplus::Bitmap> frame_;
   bool ready_ = false;
 };
@@ -238,7 +282,7 @@ void Run(const std::atomic<bool>& closing) {
       picture = nullptr;
     }
     if (card != nullptr && card->ready() && !closing) {
-      const ULONGLONG opened = ::GetTickCount64();
+      const double opened = Now();
       card->Paint(window, 0, 0);
       // Not ShowWindow: the first call of it takes how the shortcut asks
       // for the app's window to open (maximised), which is not for this.
@@ -249,28 +293,25 @@ void Run(const std::atomic<bool>& closing) {
           monitor.rcWork.top +
               (monitor.rcWork.bottom - monitor.rcWork.top - card->height()) / 2,
           0, 0, SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
-      ::SetTimer(window, kFrameTimer, kFrameMs, nullptr);
-      ULONGLONG left = 0;
-      MSG message;
-      while (::GetMessageW(&message, nullptr, 0, 0) > 0) {
-        if (message.message != WM_TIMER || message.hwnd != window) {
+      double left = 0;
+      bool open = true;
+      while (open) {
+        MSG message;
+        while (::PeekMessageW(&message, nullptr, 0, 0, PM_REMOVE)) {
           ::DispatchMessageW(&message);
-          continue;
         }
-        const ULONGLONG now = ::GetTickCount64();
+        const double now = Now();
         if (left == 0 && (closing || now - opened > kLongestMs)) {
           left = now;
         }
-        const double in = static_cast<double>(now - opened) / kFadeMs;
-        const double out =
-            left == 0 ? 1 : 1 - static_cast<double>(now - left) / kFadeMs;
-        if (out <= 0) {
-          break;
+        const double in = (now - opened) / kFadeMs;
+        const double out = left == 0 ? 1 : 1 - (now - left) / kFadeMs;
+        open = out > 0;
+        if (open) {
+          card->Paint(window, now - opened, std::min(in, out));
+          WaitForFrame(now);
         }
-        card->Paint(window, static_cast<double>(now - opened),
-                    std::min(in, out));
       }
-      ::KillTimer(window, kFrameTimer);
     }
   }
   ::DestroyWindow(window);
@@ -291,6 +332,9 @@ void Splash::Show() {
     return;
   }
   thread_ = std::thread([this]() {
+    // Drawing takes next to nothing, but it has to come on time while the
+    // app is busy starting.
+    ::SetThreadPriority(::GetCurrentThread(), THREAD_PRIORITY_ABOVE_NORMAL);
     Gdiplus::GdiplusStartupInput input;
     ULONG_PTR token = 0;
     if (Gdiplus::GdiplusStartup(&token, &input, nullptr) != Gdiplus::Ok) {
