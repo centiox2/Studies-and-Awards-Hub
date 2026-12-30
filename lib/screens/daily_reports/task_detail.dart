@@ -2671,7 +2671,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
                 : 'Other date',
           ),
         ),
-        TextButton(
+        TextButton.icon(
           key: const ValueKey('detail-due-none'),
           // Chosen, it's as dark as a chosen day.
           style: t.dueDate == null
@@ -2680,7 +2680,10 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
           onPressed: _busy || t.dueDate == null
               ? null
               : () => _set((x) => x.copyWith(dueDate: null, dueMinute: null)),
-          child: Text(t.dueDate == null ? 'No date ✓' : 'No date'),
+          icon: t.dueDate == null
+              ? const Icon(Icons.check_rounded, size: 15)
+              : null,
+          label: const Text('No date'),
         ),
         if (t.dueDate != null)
           Row(

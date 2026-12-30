@@ -175,6 +175,8 @@ void main() {
         'id': 'p',
         'text': 'Passport',
         'done': true,
+        'records': <Object?>[],
+        'files': <Object?>[],
         'match': ['passport', 'bio page'],
         'auto': true,
       });
@@ -185,6 +187,8 @@ void main() {
         'id': 'x',
         'text': 'Call',
         'done': false,
+        'records': <Object?>[],
+        'files': <Object?>[],
       });
     });
 

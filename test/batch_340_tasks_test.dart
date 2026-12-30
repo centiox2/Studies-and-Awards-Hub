@@ -39,8 +39,13 @@ void main() {
       expect(back.boardRank, 3);
       // Sent with every save, so an edit offline keeps it.
       expect(t.toSaveJson()['checklist'], [
-        {'id': 'a', 'text': 'Passport', 'done': true},
-        {'id': 'b', 'text': 'Photos', 'done': false},
+        for (final (id, text, done) in [
+          ('a', 'Passport', true),
+          ('b', 'Photos', false),
+        ])
+          // Records and files always go: a step without them has had its
+          // own taken off.
+          {'id': id, 'text': text, 'done': done, 'records': [], 'files': []},
       ]);
       expect(reasonLine(t), 'Waiting on the embassy');
     });

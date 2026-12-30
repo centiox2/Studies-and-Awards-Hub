@@ -311,7 +311,7 @@ class _MentionAutocompleteState extends State<MentionAutocomplete> {
     final c = Clarity.of(theme);
     final box = this.context.findRenderObject() as RenderBox?;
     final sized = box?.hasSize ?? false;
-    final width = sized ? box!.size.width : 320.0;
+    final width = (sized ? box!.size.width : 320.0).clamp(240.0, 420.0);
     // Opens upwards when there isn't room for it below (a comment box at
     // the bottom of the screen).
     var up = false;
@@ -329,7 +329,7 @@ class _MentionAutocompleteState extends State<MentionAutocomplete> {
       up = below < needed && top > below;
     }
     return Positioned(
-      width: width.clamp(240.0, 420.0),
+      width: width,
       child: CompositedTransformFollower(
         link: _link,
         showWhenUnlinked: false,
@@ -379,7 +379,10 @@ class _MentionAutocompleteState extends State<MentionAutocomplete> {
                           children: [
                             PersonFace(p.fullName, size: 22),
                             const SizedBox(width: 10),
-                            Flexible(
+                            // The name first: only what's left over is for
+                            // the username.
+                            ConstrainedBox(
+                              constraints: BoxConstraints(maxWidth: width - 80),
                               child: Text(
                                 p.fullName,
                                 maxLines: 1,

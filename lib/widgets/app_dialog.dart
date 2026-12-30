@@ -308,7 +308,15 @@ class AppDialog extends StatelessWidget {
           ? Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Expanded(child: heading),
+                // Its first line level with the cross.
+                Expanded(
+                  child: heading is Text
+                      ? Padding(
+                          padding: const EdgeInsets.only(top: 8),
+                          child: heading,
+                        )
+                      : heading,
+                ),
                 const SizedBox(width: 8),
                 IconButton(
                   // In place of the button: its key too.

@@ -1054,35 +1054,39 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
     ),
   );
 
-  /// A small heading over a section opened from a chip, with a ✕ that
-  /// closes it again and clears what was picked in it.
-  Widget _closableLabel(
+  /// A part that was added, on a card: its name, and an x to take it off.
+  Widget _part(
     ThemeData theme,
+    Clarity c,
+    IconData icon,
+    Tone tone,
     String text, {
     required String closeKey,
     required String tooltip,
     required VoidCallback onClose,
-  }) => Padding(
-    padding: const EdgeInsets.only(bottom: 4),
-    child: Row(
+    required List<Widget> children,
+  }) => _card(
+    c,
+    padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
+    Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Expanded(
-          child: Text(
-            text,
-            style: theme.textTheme.titleSmall?.copyWith(
-              fontSize: 13.5,
-              fontWeight: FontWeight.w600,
-            ),
+        _cardTitle(
+          theme,
+          icon,
+          tone,
+          text,
+          end: IconButton(
+            key: ValueKey(closeKey),
+            tooltip: tooltip,
+            visualDensity: VisualDensity.compact,
+            iconSize: 18,
+            onPressed: _busy ? null : onClose,
+            icon: const Icon(Icons.close_rounded),
           ),
         ),
-        IconButton(
-          key: ValueKey(closeKey),
-          tooltip: tooltip,
-          visualDensity: VisualDensity.compact,
-          iconSize: 18,
-          onPressed: _busy ? null : onClose,
-          icon: const Icon(Icons.close_rounded),
-        ),
+        const SizedBox(height: 4),
+        ...children,
       ],
     ),
   );
@@ -1226,19 +1230,22 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
         Wrap(
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            TextButton(
+            TextButton.icon(
               key: const ValueKey('report-due'),
               style: link(),
               onPressed: _busy ? null : _pickDue,
-              child: Text(
+              icon: _due != null && !inWeek
+                  ? const Icon(Icons.check_rounded, size: 15)
+                  : null,
+              label: Text(
                 _due != null && !inWeek
-                    ? '${_dayFormat.format(_due!)} ✓'
+                    ? _dayFormat.format(_due!)
                     : 'Pick a date…',
                 style: small,
               ),
             ),
             dot,
-            TextButton(
+            TextButton.icon(
               key: const ValueKey('due-none'),
               style: link(),
               onPressed: _busy || _due == null
@@ -1247,7 +1254,10 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
                       _due = null;
                       _dueMinute = null;
                     }),
-              child: Text(_due == null ? 'No date ✓' : 'No date', style: small),
+              icon: _due == null
+                  ? const Icon(Icons.check_rounded, size: 15)
+                  : null,
+              label: Text('No date', style: small),
             ),
             if (_due != null) ...[
               dot,
@@ -1303,16 +1313,19 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
     final opens = items != null || !plus;
     final radius = BorderRadius.circular(Dt.rLg);
     final mark = icon ?? Icon(glyph, size: 17, color: look.fg);
-    final decoration = BoxDecoration(
+    // Its colour is under the ink, so pointing at it and pressing it show.
+    Widget onTile(Widget child) => Material(
       color: set ? c.selectedBg : c.surface,
-      borderRadius: radius,
-      border: Border.all(color: set ? c.borderStrong : c.border),
+      shape: RoundedRectangleBorder(
+        borderRadius: radius,
+        side: BorderSide(color: set ? c.borderStrong : c.border),
+      ),
+      child: child,
     );
     final face = page
         ? Container(
             height: 40,
             padding: const EdgeInsets.only(left: 12, right: 10),
-            decoration: decoration,
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -1338,12 +1351,9 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
               ],
             ),
           )
-        : AnimatedContainer(
-            duration: Motion.of(context, Motion.fast),
-            curve: Motion.curve,
+        : Container(
             height: MediaQuery.textScalerOf(context).scale(56),
-            padding: const EdgeInsets.fromLTRB(10, 0, 10, 0),
-            decoration: decoration,
+            padding: const EdgeInsets.symmetric(horizontal: 10),
             child: Row(
               children: [
                 Container(
@@ -1393,23 +1403,27 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
     if (items == null) {
       return Tooltip(
         message: tooltip,
-        child: InkWell(
-          key: ValueKey(key),
-          borderRadius: radius,
-          onTap: _busy ? null : onTap,
-          child: face,
+        child: onTile(
+          InkWell(
+            key: ValueKey(key),
+            borderRadius: radius,
+            onTap: _busy ? null : onTap,
+            child: face,
+          ),
         ),
       );
     }
-    return PopupMenuButton<T>(
-      key: ValueKey(key),
-      tooltip: tooltip,
-      enabled: !_busy,
-      borderRadius: radius,
-      position: PopupMenuPosition.under,
-      onSelected: onSelected,
-      itemBuilder: (_) => items(),
-      child: face,
+    return onTile(
+      PopupMenuButton<T>(
+        key: ValueKey(key),
+        tooltip: tooltip,
+        enabled: !_busy,
+        borderRadius: radius,
+        position: PopupMenuPosition.under,
+        onSelected: onSelected,
+        itemBuilder: (_) => items(),
+        child: face,
+      ),
     );
   }
 
@@ -2021,7 +2035,7 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
               VisaFields(controller: _visa, enabled: !_busy),
               const SizedBox(height: 18),
             ],
-            _written(page, c, [
+            _written(c, [
               TextField(
                 key: const ValueKey('report-description'),
                 controller: _title,
@@ -2143,26 +2157,34 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
               ),
             ],
             if (!_refs.isEmpty && !_asVisa) ...[
-              const SizedBox(height: 14),
-              _closableLabel(
+              const SizedBox(height: 12),
+              _part(
                 theme,
+                c,
+                Icons.school_outlined,
+                Tone.blue,
                 'Students',
                 closeKey: 'report-students-close',
                 tooltip: 'Take the students off',
                 onClose: () => setState(() => _refs = const TaskRefs()),
-              ),
-              StudentRefsChips(
-                key: const ValueKey('report-students'),
-                refs: _refs,
-                enabled: !_busy,
-                keyPrefix: 'report-student',
-                onChanged: (r) => setState(() => _refs = r),
+                children: [
+                  StudentRefsChips(
+                    key: const ValueKey('report-students'),
+                    refs: _refs,
+                    enabled: !_busy,
+                    keyPrefix: 'report-student',
+                    onChanged: (r) => setState(() => _refs = r),
+                  ),
+                ],
               ),
             ],
             if (_paymentsOpen && _isNew && !_asVisa) ...[
-              const SizedBox(height: 14),
-              _closableLabel(
+              const SizedBox(height: 12),
+              _part(
                 theme,
+                c,
+                Icons.payments_outlined,
+                Tone.amber,
                 'Payments',
                 closeKey: 'report-payments-close',
                 tooltip: 'No payments: close this',
@@ -2170,43 +2192,53 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
                   _paymentIds = [];
                   _paymentsOpen = false;
                 }),
-              ),
-              TaskPaymentsField(
-                key: const ValueKey('report-payments'),
-                ids: _paymentIds,
-                reference: _refs.text,
-                enabled: !_busy,
-                keyPrefix: 'report',
-                onLink: (id, on) => setState(
-                  () => _paymentIds = on
-                      ? [..._paymentIds, if (!_paymentIds.contains(id)) id]
-                      : [
-                          for (final x in _paymentIds)
-                            if (x != id) x,
-                        ],
-                ),
+                children: [
+                  TaskPaymentsField(
+                    key: const ValueKey('report-payments'),
+                    ids: _paymentIds,
+                    reference: _refs.text,
+                    enabled: !_busy,
+                    keyPrefix: 'report',
+                    onLink: (id, on) => setState(
+                      () => _paymentIds = on
+                          ? [..._paymentIds, if (!_paymentIds.contains(id)) id]
+                          : [
+                              for (final x in _paymentIds)
+                                if (x != id) x,
+                            ],
+                    ),
+                  ),
+                ],
               ),
             ],
             if (_records.isNotEmpty && _isNew) ...[
-              const SizedBox(height: 14),
-              _closableLabel(
+              const SizedBox(height: 12),
+              _part(
                 theme,
+                c,
+                Icons.table_chart_outlined,
+                Tone.green,
                 'Records',
                 closeKey: 'report-records-close',
                 tooltip: 'No records: close this',
                 onClose: () => setState(() => _records = []),
-              ),
-              NewTaskRecords(
-                key: const ValueKey('report-records'),
-                records: _records,
-                enabled: !_busy,
-                onChanged: (now) => setState(() => _records = now),
+                children: [
+                  NewTaskRecords(
+                    key: const ValueKey('report-records'),
+                    records: _records,
+                    enabled: !_busy,
+                    onChanged: (now) => setState(() => _records = now),
+                  ),
+                ],
               ),
             ],
             if (_helpersOpen && _isNew && !_assign) ...[
-              const SizedBox(height: 14),
-              _closableLabel(
+              const SizedBox(height: 12),
+              _part(
                 theme,
+                c,
+                Icons.group_add_outlined,
+                Tone.purple,
                 'Helpers',
                 closeKey: 'report-helpers-close',
                 tooltip: 'No helpers: close this',
@@ -2214,23 +2246,25 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
                   _helpers = const [];
                   _helpersOpen = false;
                 }),
-              ),
-              PeopleField(
-                key: const ValueKey('report-helpers'),
-                people: widget.meta.everyone(except: {widget.meta.myId}),
-                chosen: _helpers,
-                enabled: !_busy,
-                keyPrefix: 'report-helper',
-                hint: 'Ask someone to help',
-                onChanged: (h) => setState(() => _helpers = h),
-              ),
-              Padding(
-                padding: const EdgeInsets.only(top: 6),
-                child: Text(
-                  'They see it on their week, tick its steps and join the '
-                  'conversation, and get a notification.',
-                  style: muted,
-                ),
+                children: [
+                  PeopleField(
+                    key: const ValueKey('report-helpers'),
+                    people: widget.meta.everyone(except: {widget.meta.myId}),
+                    chosen: _helpers,
+                    enabled: !_busy,
+                    keyPrefix: 'report-helper',
+                    hint: 'Ask someone to help',
+                    onChanged: (h) => setState(() => _helpers = h),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Text(
+                      'They see it on their week, tick its steps and join the '
+                      'conversation, and get a notification.',
+                      style: muted,
+                    ),
+                  ),
+                ],
               ),
             ],
             if (!page && !showMore && extras.isNotEmpty)
@@ -2478,16 +2512,12 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
     );
   }
 
-  /// The title and the details: on a card of their own in a window.
-  Widget _written(bool page, Clarity c, List<Widget> fields) {
-    final both = Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: fields,
-    );
-    return page
-        ? both
-        : _card(c, both, padding: const EdgeInsets.fromLTRB(16, 12, 16, 10));
-  }
+  /// The title and the details, on a card of their own.
+  Widget _written(Clarity c, List<Widget> fields) => _card(
+    c,
+    padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
+    Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: fields),
+  );
 
   /// In a window the form scrolls under its top; a phone's page scrolls by
   /// itself.

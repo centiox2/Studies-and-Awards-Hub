@@ -104,7 +104,7 @@
   },
   "lib/screens/daily_reports/report_editor.dart": {
     "colour": 1,
-    "letters": 5,
+    "letters": 4,
     "corner": 2
   },
   "lib/screens/daily_reports/report_ui.dart": {

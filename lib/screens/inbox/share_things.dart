@@ -339,7 +339,26 @@ List<PickGroup<SharedCard>> _revenue(
             .take(30)
             .toList()
       : repo.search(words, limit: 60);
+  PickRow<SharedCard> row(RevenueEntry e) => PickRow(
+    paymentCard(e),
+    id: 'payment-${e.id}',
+    title: paymentName(e.note),
+    second: [
+      DateFormat('EEE d MMM y').format(e.date),
+      if (e.isRefund) 'Refund',
+      if (e.purpose.isNotEmpty) e.purpose,
+      if (payerOf(e.note) != null) e.note.split(' · ').first,
+    ].join(' · '),
+    end: formatMoney(e.amountCents, currency),
+    leading: const PickIcon(AppIcons.payment, Tone.amber),
+  );
+  // The last few payments, then the totals: both in sight without scrolling.
+  final first = words.isEmpty ? 4 : latest.length;
   return [
+    (
+      words.isEmpty ? 'Latest payments' : 'Payments',
+      [for (final e in latest.take(first)) row(e)],
+    ),
     if (container.read(seesRevenueProvider))
       (
         'Totals',
@@ -361,25 +380,7 @@ List<PickGroup<SharedCard>> _revenue(
               ),
         ],
       ),
-    (
-      words.isEmpty ? 'Latest payments' : 'Payments',
-      [
-        for (final e in latest)
-          PickRow(
-            paymentCard(e),
-            id: 'payment-${e.id}',
-            title: paymentName(e.note),
-            second: [
-              DateFormat('EEE d MMM y').format(e.date),
-              if (e.isRefund) 'Refund',
-              if (e.purpose.isNotEmpty) e.purpose,
-              if (payerOf(e.note) != null) e.note.split(' · ').first,
-            ].join(' · '),
-            end: formatMoney(e.amountCents, currency),
-            leading: const PickIcon(AppIcons.payment, Tone.amber),
-          ),
-      ],
-    ),
+    ('Earlier payments', [for (final e in latest.skip(first)) row(e)]),
   ];
 }
 

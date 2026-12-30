@@ -211,9 +211,9 @@ void main() {
     expect(
       find.descendant(
         of: find.byKey(const ValueKey('new-countries')),
-        matching: find.byType(Text),
+        matching: find.text('Germany, Ireland'),
       ),
-      findsNothing,
+      findsOneWidget,
     );
     expect(find.byKey(const ValueKey('report-country-clear')), findsOneWidget);
     await shot('countries-new-task');
