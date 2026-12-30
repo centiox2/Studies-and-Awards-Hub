@@ -7,7 +7,7 @@ import 'package:flutter/foundation.dart'
 /// pubspec.yaml (a test checks), so Settings, the "What's new" window and
 /// the installers all say the same.
 abstract final class AppInfo {
-  static const version = '3.40.0';
+  static const version = '3.41.1';
 
   /// Show "What's new" after an update (the real app only; tests leave it
   /// off so it never covers the screen under test).
@@ -39,6 +39,9 @@ abstract final class AppInfo {
 
   /// Newest first.
   static const releases = <Release>[
+    Release('3.41.1', 'December 2026', [
+      'Fixed: the app no longer offers the update you already have.',
+    ]),
     Release('3.41.0', 'December 2026', [
       'A new look for the whole app: one set of colours, text sizes, buttons and lists on every page, in light and dark.',
       'Phones: records, forms and larger windows open as full pages with one way back, lists run edge to edge, and buttons are easier to press.',
