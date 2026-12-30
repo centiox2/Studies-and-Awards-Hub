@@ -11,6 +11,7 @@ import '../state/app_state.dart';
 import '../state/cloud_sync.dart';
 import 'clarity.dart';
 import 'motion.dart';
+import 'offline_details.dart';
 import 'queued_edits.dart';
 import 'update_prompt.dart';
 
@@ -86,8 +87,8 @@ final attentionProvider = Provider<List<Attention>>((ref) {
         text: sync.pending + waiting > 0
             ? 'You’re offline. ${sync.pending + waiting == 1 ? '1 change is' : '${sync.pending + waiting} changes are'} saved here and will sync when you’re back online.'
             : 'You’re offline. Changes are saved here and will sync when you’re back online.',
-        action: 'Try again',
-        onAction: (_, ref) => ref.read(cloudSyncProvider.notifier).syncNow(),
+        action: 'Details',
+        onAction: (context, _) => showOfflineDetails(context),
       ),
     if (waiting > 0 && sync.phase != SyncPhase.offline)
       Attention(
