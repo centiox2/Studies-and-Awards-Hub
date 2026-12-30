@@ -39,6 +39,14 @@ abstract final class AppInfo {
 
   /// Newest first.
   static const releases = <Release>[
+    Release('3.41.0', 'December 2026', [
+      'A new look for the whole app: one set of colours, text sizes, buttons and lists on every page, in light and dark.',
+      'Phones: records, forms and larger windows open as full pages with one way back, lists run edge to edge, and buttons are easier to press.',
+      'Tables on a phone: search, views, filters and sorting sit on one line, and Add record is always in the corner.',
+      'Tablets held upright: Students, Applications and Reports have shorter toolbars, with the rest under ⋯.',
+      'Tasks: link a record from your tables instead of typing a student’s name. Students already on a task stay until you take them off, and visa tasks still name their client.',
+      'Fixed: on a phone, messages no longer cover the back arrow.',
+    ]),
     Release('3.40.0', 'December 2026', [
       'Tasks: link records from your tables to a task. Their status, dates and other main fields show in the task, and what you change there changes the table.',
       'Tables: a record shows the tasks about it, and New task makes one with the record linked.',
