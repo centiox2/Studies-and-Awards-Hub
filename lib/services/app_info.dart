@@ -7,7 +7,7 @@ import 'package:flutter/foundation.dart'
 /// pubspec.yaml (a test checks), so Settings, the "What's new" window and
 /// the installers all say the same.
 abstract final class AppInfo {
-  static const version = '3.41.1';
+  static const version = '3.42.0';
 
   /// Show "What's new" after an update (the real app only; tests leave it
   /// off so it never covers the screen under test).
@@ -39,6 +39,17 @@ abstract final class AppInfo {
 
   /// Newest first.
   static const releases = <Release>[
+    Release('3.42.0', 'December 2026', [
+      'Tables: see who else is in a table and which cell they are changing, with their name and colour on it.',
+      'Tables: type a tag that isn’t there yet in a cell’s list and choose Create.',
+      'Reports: hold a card to move it, on every tab. On Applications and Revenue you can also choose which cards show.',
+      'Voice messages, photos and files in conversations open and play again.',
+      'Notifications use your device’s own sound and play it in full. You can still pick one of ours in Settings.',
+      'Android: a new version keeps downloading while you use other apps.',
+      'Pages no longer jump when you change tabs, and task columns have lines between them.',
+      'A client’s Timeline also shows the tasks linked to their record.',
+      'A new typeface, Geist, on every page, receipt and report, and one look for everything that is loading.',
+    ]),
     Release('3.41.1', 'December 2026', [
       'Fixed: the app no longer offers the update you already have.',
     ]),
