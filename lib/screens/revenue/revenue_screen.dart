@@ -565,9 +565,8 @@ class _RevenueScreenState extends ConsumerState<RevenueScreen> {
           children: [
             Center(
               child: ConstrainedBox(
-                constraints: BoxConstraints(
-                  maxWidth: wide ? Dt.contentMaxWidth : 820,
-                ),
+                // As wide as the page's other tabs.
+                constraints: const BoxConstraints(maxWidth: Dt.contentMaxWidth),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [

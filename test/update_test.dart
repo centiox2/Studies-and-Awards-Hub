@@ -717,7 +717,8 @@ void main() {
     test('Android neither closes the app nor answers: said', () async {
       messenger.setMockMethodCallHandler(
         AndroidUpdateInstaller.channel,
-        (_) => Completer<Object?>().future,
+        (call) async =>
+            call.method == 'install' ? await Completer<Object?>().future : null,
       );
       final i = AndroidUpdateInstaller(
         folder: () async => folder.path,

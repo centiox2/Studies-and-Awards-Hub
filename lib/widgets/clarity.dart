@@ -77,6 +77,10 @@ class PageHeader extends StatelessWidget {
           const SizedBox(height: 4),
           Text(
             subtitle!,
+            // Beside buttons one line, so the page under it starts at the
+            // same height whichever buttons there are.
+            maxLines: actions.isEmpty || phone ? null : 1,
+            overflow: actions.isEmpty || phone ? null : TextOverflow.ellipsis,
             style: theme.textTheme.bodySmall?.copyWith(color: c.textMuted),
           ),
         ],

@@ -37,8 +37,12 @@ class SectionTabs extends ConsumerWidget {
   /// Under the page's title, above whatever scrolls.
   static const top = 4.0;
 
-  /// The row's, with the tallest tools it's given.
-  static const height = 48.0;
+  /// The row's, with the tallest tools it's given: a button's touch target
+  /// (48, where fingers are used) and the space under it.
+  static double height(BuildContext context) =>
+      Theme.of(context).materialTapTargetSize == MaterialTapTargetSize.padded
+      ? 56
+      : 48;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -71,7 +75,7 @@ class SectionTabs extends ConsumerWidget {
     // stay where they are, whichever is opened.
     final row = ConstrainedBox(
       constraints: BoxConstraints(
-        minHeight: AppLayout.sidebar(context) ? height : 0,
+        minHeight: AppLayout.sidebar(context) ? height(context) : 0,
       ),
       child: tabRow,
     );

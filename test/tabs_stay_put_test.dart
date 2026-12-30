@@ -33,7 +33,7 @@ void main() {
       (AppTab.week, 'section-tabs', ['Past weeks']),
       (AppTab.revenue, 'revenue-view', ['All transactions', 'Insights']),
       (AppTab.applications, 'applications-view', ['All applications', 'Table']),
-      (AppTab.students, 'students-tabs', ['Table', 'Workload', 'Check data']),
+      (AppTab.students, 'students-tabs', ['All students', 'Quick view']),
     ]) {
       testWidgets('${tab.name} at ${size.width.round()}: the tabs stay put', (
         tester,
