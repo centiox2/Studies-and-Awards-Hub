@@ -387,7 +387,7 @@ class _NewsScreenState extends ConsumerState<NewsScreen> {
       child: ListView(
         key: const ValueKey('news-page'),
         controller: _scroll,
-        padding: EdgeInsets.fromLTRB(pad, 12, pad, 28),
+        padding: EdgeInsets.fromLTRB(pad, width < 600 ? 4 : 12, pad, 28),
         children: [
           Center(
             child: ConstrainedBox(
@@ -412,20 +412,16 @@ class _NewsScreenState extends ConsumerState<NewsScreen> {
                             icon: const Icon(Icons.rss_feed, size: 18),
                             label: const Text('Sources'),
                           )
+                        : admin
+                        // Phones: its sign alone, so the tabs keep the room.
+                        ? IconButton(
+                            key: const ValueKey('news-sources'),
+                            tooltip: 'Sources',
+                            onPressed: () => openNewsSources(context),
+                            icon: const Icon(Icons.rss_feed),
+                          )
                         : null,
                   ),
-                  // Phones: Sources under the tabs, so all four tab names
-                  // fit ("Important" was cut short).
-                  if (admin && width < 600)
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: TextButton.icon(
-                        key: const ValueKey('news-sources'),
-                        onPressed: () => openNewsSources(context),
-                        icon: const Icon(Icons.rss_feed, size: 16),
-                        label: const Text('Sources'),
-                      ),
-                    ),
                   const SizedBox(height: 16),
                   if (todayView)
                     const NewsTodayView()

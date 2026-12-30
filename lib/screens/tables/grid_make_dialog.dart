@@ -27,7 +27,8 @@ import 'grid_manage.dart' show gridTypeName;
 Future<({int table, String said})?> showGridMake(
   BuildContext context, {
   GridMakeFrom from = GridMakeFrom.blank,
-}) => showAppDialog<(page: true,{int table, String said})>(
+}) => showAppDialog<({int table, String said})>(
+  page: true,
   context: context,
   // A slip outside it doesn't lose what was filled in.
   barrierDismissible: false,
@@ -1188,7 +1189,8 @@ class _NameDialogState extends ConsumerState<_NameDialog> {
 }
 
 /// The tables that were deleted in the app (admins), to put back.
-Future<void> showGridDeletedTables(BuildContext context) => showAppDialog<void>(page: true,
+Future<void> showGridDeletedTables(BuildContext context) => showAppDialog<void>(
+  page: true,
   context: context,
   builder: (_) => const _DeletedTables(),
 );
