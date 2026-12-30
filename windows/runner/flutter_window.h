@@ -8,8 +8,10 @@
 #include <windows.h>
 #include <shellapi.h>
 
+#include <functional>
 #include <memory>
 #include <string>
+#include <utility>
 
 #include "spell_check.h"
 #include "win32_window.h"
@@ -26,6 +28,12 @@ class FlutterWindow : public Win32Window {
   FlutterWindow(const flutter::DartProject& project, bool start_hidden,
                 std::string link);
   virtual ~FlutterWindow();
+
+  // [done] is called when the app has drawn its first page and its window
+  // is open. Before Create.
+  void SetOnFirstFrame(std::function<void()> done) {
+    on_first_frame_ = std::move(done);
+  }
 
   // Sent by a second copy of the app (opened from a shortcut) to bring
   // this one up instead.
@@ -56,6 +64,8 @@ class FlutterWindow : public Win32Window {
   flutter::DartProject project_;
 
   // The Flutter instance hosted by this window.
+  std::function<void()> on_first_frame_;
+
   std::unique_ptr<flutter::FlutterViewController> flutter_controller_;
 
   std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>> channel_;

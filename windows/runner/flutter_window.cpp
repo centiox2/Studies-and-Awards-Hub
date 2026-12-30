@@ -134,6 +134,9 @@ bool FlutterWindow::OnCreate() {
     if (!start_hidden_) {
       this->Show();
     }
+    if (on_first_frame_) {
+      on_first_frame_();
+    }
   });
 
   // Flutter can complete the first frame before the "show window" callback is

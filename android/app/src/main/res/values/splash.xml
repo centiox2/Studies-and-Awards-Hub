@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The logo's navy: the opening screen, in light and dark. -->
+    <color name="splash_navy">#001A45</color>
+</resources>

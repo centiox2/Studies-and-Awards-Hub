@@ -5,6 +5,7 @@
 #include <algorithm>
 
 #include "flutter_window.h"
+#include "splash.h"
 #include "utils.h"
 
 int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
@@ -68,7 +69,15 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
 
   project.set_dart_entrypoint_arguments(std::move(command_line_arguments));
 
+  // Something to look at while it starts; in the tray there's nothing to
+  // wait for.
+  Splash splash;
+  if (!background) {
+    splash.Show();
+  }
+
   FlutterWindow window(project, background, link);
+  window.SetOnFirstFrame([&splash]() { splash.Close(); });
   Win32Window::Point origin(10, 10);
   Win32Window::Size size(1280, 720);
   if (!window.Create(kTitle, origin, size)) {

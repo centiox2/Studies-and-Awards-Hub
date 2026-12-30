@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Android 12 and later draw the opening screen themselves, from these. -->
+    <style name="LaunchTheme" parent="@android:style/Theme.Black.NoTitleBar">
+        <item name="android:windowSplashScreenBackground">@color/splash_navy</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_moving</item>
+        <item name="android:windowSplashScreenAnimationDuration">640</item>
+        <item name="android:windowSplashScreenBrandingImage">@drawable/splash_name</item>
+        <item name="android:windowBackground">@color/splash_navy</item>
+        <item name="android:statusBarColor">@color/splash_navy</item>
+        <item name="android:navigationBarColor">@color/splash_navy</item>
+    </style>
+</resources>
