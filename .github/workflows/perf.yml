@@ -77,7 +77,7 @@ jobs:
           else
             # Same machine, taking turns, so the runner's speed cancels out.
             # Its packages too: plugins take memory as soon as the app opens.
-            parts="lib pubspec.yaml pubspec.lock windows"
+            parts="lib assets pubspec.yaml pubspec.lock windows"
             for round in 1 2; do
               git checkout -q "$BASE" -- $parts && drive "base$round"
               git checkout -q "$head" -- $parts && drive "head$round"
