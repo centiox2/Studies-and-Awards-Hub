@@ -124,9 +124,7 @@ class _HomeDayCardState extends ConsumerState<HomeDayCard> {
     return HomeRow(
       key: const ValueKey('home-report'),
       icon: sent ? Icons.check : Icons.edit_note_outlined,
-      iconColors: sent
-          ? (bg: c.positiveBg, fg: c.positiveFg)
-          : (bg: c.warningBg, fg: c.warningFg),
+      iconColors: sent ? c.green : c.amber,
       title: 'Today’s report',
       detail: sent ? 'Sent' : 'Not sent yet',
       trailing: sent
