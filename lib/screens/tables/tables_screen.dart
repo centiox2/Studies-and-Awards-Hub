@@ -11,6 +11,7 @@ import '../../design/app_theme.dart';
 import '../../services/app_links.dart';
 import '../../services/favourites_service.dart';
 import '../../services/grid_edits.dart';
+import '../../services/grid_here.dart';
 import '../../services/grid_social.dart';
 import '../../services/grid_search.dart';
 import '../../services/grid_make.dart';
@@ -41,6 +42,7 @@ import 'grid_contact.dart';
 import 'grid_dialogs.dart';
 import 'grid_editing.dart';
 import 'grid_find.dart';
+import 'grid_here.dart';
 import 'grid_import_dialog.dart';
 import 'grid_make_dialog.dart';
 import 'grid_manage.dart';
@@ -568,6 +570,7 @@ class _TableViewState extends ConsumerState<_TableView> {
   void initState() {
     super.initState();
     HardwareKeyboard.instance.addHandler(_key);
+    _life;
     // One that's in Airtable too: this also has the server ask there.
     _look = Timer.periodic(_lookEvery, (_) {
       final app = WidgetsBinding.instance.lifecycleState;
@@ -598,9 +601,27 @@ class _TableViewState extends ConsumerState<_TableView> {
     }
   }
 
+  /// Whether the others are told that the person is in the table: while it
+  /// can be seen, also beside another window.
+  late final _life = AppLifecycleListener(onStateChange: (_) => _tellHere());
+
+  void _tellHere() {
+    if (!mounted) return;
+    final app = WidgetsBinding.instance.lifecycleState;
+    ref
+        .read(gridHereProvider(_id).notifier)
+        .look(
+          _active &&
+              (app == null ||
+                  app == AppLifecycleState.resumed ||
+                  app == AppLifecycleState.inactive),
+        );
+  }
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _tellHere());
     final active = PageActivity.of(context);
     if (active && !_active) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -615,6 +636,7 @@ class _TableViewState extends ConsumerState<_TableView> {
   void dispose() {
     HardwareKeyboard.instance.removeHandler(_key);
     _look?.cancel();
+    _life.dispose();
     _searchFocus.dispose();
     _search.dispose();
     _findView.dispose();
@@ -1536,6 +1558,8 @@ class _TableViewState extends ConsumerState<_TableView> {
     final async = ref.watch(gridDataProvider(_id));
     final data = gridDataShown(async);
     ref.watch(gridOnScreenProvider(_id));
+    // Asked for while the page is there; the rows and faces show it.
+    ref.listen(gridHereProvider(_id), (_, _) {});
     // For "Mark all as seen" in the menu.
     ref.watch(gridMarksProvider(_id).select((m) => m.changed.isNotEmpty));
     if (_fresh && data != null) {
@@ -1854,7 +1878,16 @@ class _TableViewState extends ConsumerState<_TableView> {
           if (editable) _undoButtons(),
           Expanded(child: _count(data, shown.rows)),
           ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: box.maxWidth * .6),
+            constraints: BoxConstraints(maxWidth: box.maxWidth * .3),
+            child: GridHereFaces(
+              table: _id,
+              words: box.maxWidth >= 700,
+              nameOf: _nameOf,
+              onGo: _goToPerson,
+            ),
+          ),
+          ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: box.maxWidth * .5),
             child: _source(data),
           ),
           _refreshButton(data),
@@ -2215,6 +2248,27 @@ class _TableViewState extends ConsumerState<_TableView> {
     );
   }
 
+  String? _nameOf(String rec) {
+    final data = _data, row = data?.rowByRec[rec];
+    return row == null
+        ? null
+        : ref.read(gridWordsProvider(_id)).name(data!, row);
+  }
+
+  /// Shows the cell someone else is in, or the record when it isn't in this
+  /// view.
+  void _goToPerson(String rec, int? field) {
+    final data = _data;
+    if (data == null || !data.rowByRec.containsKey(rec)) return;
+    final inSheet =
+        !widget.phone &&
+        _calendar(data) == null &&
+        _board(data) == null &&
+        (_shownNow?.rows.any((r) => r.rec == rec) ?? false);
+    if (inSheet) return _link.goTo(rec, field ?? data.nameField!.id);
+    showGridRecord(context, table: _id, rec: rec, editing: _editing);
+  }
+
   Widget _refreshButton(GridData? data) => IconButton(
     key: const ValueKey('grid-refresh'),
     tooltip: 'Refresh',
@@ -2262,6 +2316,12 @@ class _TableViewState extends ConsumerState<_TableView> {
             ],
           ),
         ),
+      ),
+      GridHereFaces(
+        table: _id,
+        words: false,
+        nameOf: _nameOf,
+        onGo: _goToPerson,
       ),
       _refreshButton(data),
       ?more,
@@ -3161,75 +3221,80 @@ class _Card extends StatelessWidget {
     ].take(3).toList();
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
-      child: GestureDetector(
-        onLongPressStart: (d) => onHold(d.globalPosition),
-        child: ClarityCard(
-          onTap: onTap,
-          borderColor: found ? c.accent : null,
-          padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
-          child: IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (color case final color?) ...[
-                  Container(
-                    key: ValueKey('grid-color-${row.rec}'),
-                    width: 4,
-                    decoration: BoxDecoration(
-                      color: color,
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                ],
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        name,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.bodyLarge?.copyWith(
-                          fontWeight: FontWeight.w600,
-                        ),
+      child: GridHereCard(
+        table: table,
+        rec: row.rec,
+        radius: Dt.rMd,
+        child: GestureDetector(
+          onLongPressStart: (d) => onHold(d.globalPosition),
+          child: ClarityCard(
+            onTap: onTap,
+            borderColor: found ? c.accent : null,
+            padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
+            child: IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (color case final color?) ...[
+                    Container(
+                      key: ValueKey('grid-color-${row.rec}'),
+                      width: 4,
+                      decoration: BoxDecoration(
+                        color: color,
+                        borderRadius: BorderRadius.circular(2),
                       ),
-                      if (tags.isNotEmpty) ...[
-                        const SizedBox(height: 6),
-                        Wrap(
-                          spacing: 6,
-                          runSpacing: 6,
-                          children: [for (final t in tags) GridTag(t)],
-                        ),
-                      ],
-                      for (final f in others)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 5),
-                          child: Text.rich(
-                            TextSpan(
-                              text: '${f.name}  ',
-                              style: TextStyle(color: c.textMuted),
-                              children: [
-                                TextSpan(
-                                  text: words
-                                      .text(f, row[f])
-                                      .trim()
-                                      .replaceAll(RegExp(r'\s*\n\s*'), ' · '),
-                                  style: TextStyle(color: c.text),
-                                ),
-                              ],
-                            ),
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.bodySmall,
+                    ),
+                    const SizedBox(width: 10),
+                  ],
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          name,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodyLarge?.copyWith(
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
-                    ],
+                        if (tags.isNotEmpty) ...[
+                          const SizedBox(height: 6),
+                          Wrap(
+                            spacing: 6,
+                            runSpacing: 6,
+                            children: [for (final t in tags) GridTag(t)],
+                          ),
+                        ],
+                        for (final f in others)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 5),
+                            child: Text.rich(
+                              TextSpan(
+                                text: '${f.name}  ',
+                                style: TextStyle(color: c.textMuted),
+                                children: [
+                                  TextSpan(
+                                    text: words
+                                        .text(f, row[f])
+                                        .trim()
+                                        .replaceAll(RegExp(r'\s*\n\s*'), ' · '),
+                                    style: TextStyle(color: c.text),
+                                  ),
+                                ],
+                              ),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.bodySmall,
+                            ),
+                          ),
+                      ],
+                    ),
                   ),
-                ),
-                GridCardMarks(table: table, rec: row.rec),
-                Icon(Icons.chevron_right, size: 20, color: c.textMuted),
-              ],
+                  GridCardMarks(table: table, rec: row.rec),
+                  Icon(Icons.chevron_right, size: 20, color: c.textMuted),
+                ],
+              ),
             ),
           ),
         ),

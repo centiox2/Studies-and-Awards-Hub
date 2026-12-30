@@ -14,6 +14,7 @@ import '../../widgets/clarity.dart' show clarityHPad;
 import '../../widgets/motion.dart';
 import 'grid_cells.dart';
 import 'grid_editing.dart' show gridTouch, showGridNear;
+import 'grid_here.dart' show GridHereCard;
 import 'grid_talk.dart' show GridCardMarks;
 
 /// A column of a board: the records with one choice, or with none.
@@ -454,20 +455,35 @@ class _GridBoardState extends State<GridBoard> {
   }
 
   Widget _card(GridRow r, List<GridField> fields, {bool lifted = false}) =>
-      _BoardCard(
-        key: lifted ? null : ValueKey('grid-board-card-${r.rec}'),
-        table: widget.table,
-        row: r,
-        name: widget.words.name(widget.data, r),
-        fields: fields,
-        words: widget.words,
-        color: gridRowColor(widget.colorBy, r),
-        lifted: lifted,
-        onOpen: () => widget.onOpen(r),
-        onMenu: (at) => widget.onMenu(r, at),
-        hold: widget.phone,
-        onAsk: widget.onAsk == null ? null : (at) => widget.onAsk!(r, at),
+      _hereOn(
+        r,
+        lifted,
+        _BoardCard(
+          key: lifted ? null : ValueKey('grid-board-card-${r.rec}'),
+          table: widget.table,
+          row: r,
+          name: widget.words.name(widget.data, r),
+          fields: fields,
+          words: widget.words,
+          color: gridRowColor(widget.colorBy, r),
+          lifted: lifted,
+          onOpen: () => widget.onOpen(r),
+          onMenu: (at) => widget.onMenu(r, at),
+          hold: widget.phone,
+          onAsk: widget.onAsk == null ? null : (at) => widget.onAsk!(r, at),
+        ),
       );
+
+  /// [card], framed while someone else is in [r].
+  Widget _hereOn(GridRow r, bool lifted, Widget card) => lifted
+      ? card
+      : GridHereCard(
+          table: widget.table,
+          rec: r.rec,
+          radius: Dt.rSm,
+          margin: const EdgeInsets.only(bottom: 8),
+          child: card,
+        );
 
   Widget _draggable(GridRow r, List<GridField> fields) {
     final card = _card(r, fields);

@@ -10,6 +10,7 @@ import '../../design/app_theme.dart';
 import '../../services/cloud/cloud_api.dart' show CloudException;
 import '../../services/cloud/connection_error.dart';
 import '../../services/grid_edits.dart';
+import '../../services/grid_here.dart';
 import '../../services/grid_tables.dart';
 import '../../services/grid_view_config.dart';
 import '../../services/grid_words.dart';
@@ -66,6 +67,18 @@ class GridEditing {
 
   GridDataNotifier get _data => _ref.read(gridDataProvider(table).notifier);
   GridData? get _now => gridDataShown(_ref.read(gridDataProvider(table)));
+
+  GridHereNotifier? get _here {
+    final here = gridHereProvider(table);
+    return _state.mounted && _ref.exists(here)
+        ? _ref.read(here.notifier)
+        : null;
+  }
+
+  /// Where the person is, for the others who have the table open: this cell
+  /// (or record, or nowhere), [editing] it.
+  void here(String? rec, int? field, {bool editing = false}) =>
+      _here?.at(rec, field, editing: editing);
 
   void say(String text) {
     if (!_state.mounted) return;
@@ -153,6 +166,7 @@ class GridEditing {
         if (!gridSameCell(now[f], value)) f: value,
     };
     if (changed.isEmpty) return;
+    _here?.saved();
     final label = _label(data, now, changed.keys);
     final back = GridBefore(
       row.rec,
@@ -222,6 +236,7 @@ class GridEditing {
       );
       return true;
     }
+    _here?.saved();
     final step = GridCellsStep('${todo.length} records');
     final history = this.history
       ..add(step, did)
@@ -832,6 +847,21 @@ class GridEditing {
   /// Changes a cell that isn't typed in place: ticks a box, or asks (by
   /// the cell at [near], on a computer). [typed]: the letter it began with.
   Future<void> ask(
+    BuildContext context,
+    GridRow row,
+    GridField f, {
+    Rect? near,
+    String? typed,
+  }) async {
+    here(row.rec, f.id, editing: true);
+    try {
+      await _ask(context, row, f, near: near, typed: typed);
+    } finally {
+      here(row.rec, f.id);
+    }
+  }
+
+  Future<void> _ask(
     BuildContext context,
     GridRow row,
     GridField f, {
@@ -1470,10 +1500,14 @@ class GridTextBox extends StatefulWidget {
     required this.value,
     required this.onSave,
     required this.say,
+    this.onTyping,
   });
 
   final GridField field;
   final Object? value;
+
+  /// It's being typed in, or not any more.
+  final ValueChanged<bool>? onTyping;
 
   /// The new value, and what the cell held when it was started on.
   final void Function(Object? value, Object? from) onSave;
@@ -1498,6 +1532,7 @@ class _GridTextBoxState extends State<GridTextBox> {
     super.initState();
     _focus.addListener(() {
       if (!_focus.hasFocus && !gridAway) _save();
+      widget.onTyping?.call(_focus.hasFocus);
     });
   }
 

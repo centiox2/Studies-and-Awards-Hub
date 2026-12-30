@@ -12,6 +12,7 @@ import 'grid_editing.dart' show gridTouch, showGridNear;
 import 'grid_find.dart';
 import 'grid_make_dialog.dart' show GridMakeFrom;
 import 'grid_table_menu.dart';
+import 'grid_here.dart' show GridBusyFaces;
 import 'grid_talk.dart' show GridNewsDot;
 
 /// More tables than this get a box to find one by name.
@@ -243,6 +244,7 @@ class _GridTabsState extends ConsumerState<GridTabs> {
                       ),
                     ),
                     GridNewsDot(t.id),
+                    if (!on) GridBusyFaces(t.id, behind: strip),
                     if (t.description.isNotEmpty) GridTableAbout(t),
                     if (on)
                       Builder(
@@ -633,6 +635,7 @@ class _AllTablesState extends ConsumerState<_AllTables> {
                     ),
                   ),
                   GridNewsDot(t.id),
+                  GridBusyFaces(t.id),
                   if (admin)
                     tool(
                       IconButton(

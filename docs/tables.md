@@ -357,3 +357,14 @@ once those are in charge.
 | T5 | Files to Drive, links between tables, calendar view |
 | T6 | Columns, choices and access managed in the app |
 | T7 | Writing back to Airtable, and the switch itself |
+
+## Who else is here
+
+While a table is on the screen the app says which cell its person is in and hears where
+the others are (`grid_here`, `lib/services/grid_here.dart`): every 5 seconds with others
+there, 12 alone, and at once when someone starts to change a cell. The cell gets a frame
+in that person's colour with their name (a pencil: they're changing it), a card the same,
+and their faces are along the bottom (at the top on a phone): a click says who is where
+and goes there. Another table's tab shows who changed something in it in the last minute.
+The answer has the table's version, so what someone here saved shows within seconds.
+Someone not heard from for 30 seconds is gone. A column only managers see is never named.

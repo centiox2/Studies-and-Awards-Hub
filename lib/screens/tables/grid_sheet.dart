@@ -16,6 +16,7 @@ import 'grid_cells.dart';
 import 'grid_change.dart';
 import 'grid_contact.dart';
 import 'grid_editing.dart';
+import 'grid_here.dart';
 import 'grid_talk.dart';
 import 'grid_peek.dart';
 import 'grid_totals.dart';
@@ -1586,8 +1587,19 @@ class _GridSheetState extends State<GridSheet> {
   Widget build(BuildContext context) =>
       LayoutBuilder(builder: (context, box) => _sheet(context, box.maxWidth));
 
+  /// What the others were last told of where the person is.
+  ((String, int)?, bool) _told = (null, false);
+
+  void _tell() {
+    final now = (_at, _typing != null);
+    if (now == _told) return;
+    _told = now;
+    widget.editing?.here(_at?.$1, _at?.$2, editing: now.$2);
+  }
+
   /// The sheet in a page [room] wide.
   Widget _sheet(BuildContext context, double room) {
+    _tell();
     final theme = Theme.of(context);
     final c = context.clarity;
     final dark = theme.brightness == Brightness.dark;
@@ -1621,6 +1633,14 @@ class _GridSheetState extends State<GridSheet> {
       pinnedWidth + plus,
       (s, f) => s + widthOf(f),
     );
+    // Where each column is, for whoever else is in it.
+    final spots = <int, (double, double)>{};
+    final shownColumns = {for (final f in rest) f.id};
+    var left = pinnedWidth;
+    for (final f in rest) {
+      spots[f.id] = (left, widthOf(f));
+      left += widthOf(f);
+    }
     final small = theme.textTheme.labelSmall!;
 
     final lines = config.height.lines;
@@ -2164,125 +2184,155 @@ class _GridSheetState extends State<GridSheet> {
                 );
               },
             ),
+            Positioned.fill(
+              child: GridHereRow(table: widget.table, rec: r.rec, spots: spots),
+            ),
             _pinned(
               SizedBox(
                 width: pinnedWidth,
-                child: Row(
+                child: Stack(
+                  fit: StackFit.passthrough,
                   children: [
-                    Container(
-                      width: numbers,
-                      height: double.infinity,
-                      foregroundDecoration: under,
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: GestureDetector(
-                              key: ValueKey('grid-number-${r.rec}'),
-                              behavior: HitTestBehavior.opaque,
-                              onTap: () => _tick(r),
-                              onSecondaryTapUp: (d) =>
-                                  _menu(r, null, d.globalPosition),
-                              child: GridRowDot(
-                                table: widget.table,
-                                rec: r.rec,
-                                padding: room,
-                                alignment: up,
-                                long: _numberOf[r]! > 99,
-                                child: Align(
-                                  alignment: up,
-                                  // Under the pointer: a box to tick.
-                                  child: ticked || over && !touch
-                                      ? _TickBox(
-                                          on: ticked,
-                                          label: 'Tick record',
-                                        )
-                                      : Text(
-                                          '${_numberOf[r]}',
-                                          maxLines: 1,
-                                          style: Dt.tab(small)
-                                              .copyWith(color: c.textMuted),
-                                        ),
-                                ),
-                              ),
-                            ),
-                          ),
-                          SizedBox(
-                            width: 6,
-                            child: switch (gridRowColor(widget.colorBy, r)) {
-                              final color? => Padding(
-                                key: ValueKey('grid-color-${r.rec}'),
-                                padding: const EdgeInsets.fromLTRB(1, 5, 1, 5),
-                                child: DecoratedBox(
-                                  decoration: BoxDecoration(
-                                    color: color,
-                                    borderRadius: BorderRadius.circular(2),
-                                  ),
-                                  child: const SizedBox.expand(),
-                                ),
-                              ),
-                              null => null,
-                            },
-                          ),
-                          Tooltip(
-                            message: 'Expand record',
-                            waitDuration: const Duration(milliseconds: 600),
-                            child: GestureDetector(
-                              key: ValueKey('grid-open-${r.rec}'),
-                              behavior: HitTestBehavior.opaque,
-                              onTap: () => widget.onOpen(r),
-                              child: SizedBox(
-                                width: opening,
-                                height: double.infinity,
-                                child: Padding(
-                                  padding: room,
-                                  child: Align(
+                    Row(
+                      children: [
+                        Container(
+                          width: numbers,
+                          height: double.infinity,
+                          foregroundDecoration: under,
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: GestureDetector(
+                                  key: ValueKey('grid-number-${r.rec}'),
+                                  behavior: HitTestBehavior.opaque,
+                                  onTap: () => _tick(r),
+                                  onSecondaryTapUp: (d) =>
+                                      _menu(r, null, d.globalPosition),
+                                  child: GridRowDot(
+                                    table: widget.table,
+                                    rec: r.rec,
+                                    padding: room,
                                     alignment: up,
-                                    child: GridRowCount(
-                                      // Pointed at: how to open it instead.
-                                      table: over && !touch
-                                          ? null
-                                          : widget.table,
-                                      rec: r.rec,
-                                      child: here || touch
-                                          ? Icon(
-                                              Icons.open_in_full,
-                                              size: 14,
-                                              color: here
-                                                  ? _picked
-                                                  : c.textMuted.withValues(
-                                                      alpha: .7,
-                                                    ),
-                                              semanticLabel: 'Open the record',
+                                    long: _numberOf[r]! > 99,
+                                    child: Align(
+                                      alignment: up,
+                                      // Under the pointer: a box to tick.
+                                      child: ticked || over && !touch
+                                          ? _TickBox(
+                                              on: ticked,
+                                              label: 'Tick record',
                                             )
-                                          : null,
+                                          : Text(
+                                              '${_numberOf[r]}',
+                                              maxLines: 1,
+                                              style: Dt.tab(small)
+                                                  .copyWith(color: c.textMuted),
+                                            ),
                                     ),
                                   ),
                                 ),
                               ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    cell(
-                      name,
-                      r,
-                      r[name] == null
-                          ? Text(
-                              'No name',
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                color: c.textMuted,
+                              SizedBox(
+                                width: 6,
+                                child: switch (gridRowColor(
+                                  widget.colorBy,
+                                  r,
+                                )) {
+                                  final color? => Padding(
+                                    key: ValueKey('grid-color-${r.rec}'),
+                                    padding: const EdgeInsets.fromLTRB(
+                                      1,
+                                      5,
+                                      1,
+                                      5,
+                                    ),
+                                    child: DecoratedBox(
+                                      decoration: BoxDecoration(
+                                        color: color,
+                                        borderRadius: BorderRadius.circular(2),
+                                      ),
+                                      child: const SizedBox.expand(),
+                                    ),
+                                  ),
+                                  null => null,
+                                },
                               ),
-                            )
-                          : GridCell(
-                              field: name,
-                              value: r[name],
-                              words: widget.words,
-                              name: true,
-                              lines: lines,
-                            ),
-                      colour: colour(name),
-                      over: over,
+                              Tooltip(
+                                message: 'Expand record',
+                                waitDuration: const Duration(milliseconds: 600),
+                                child: GestureDetector(
+                                  key: ValueKey('grid-open-${r.rec}'),
+                                  behavior: HitTestBehavior.opaque,
+                                  onTap: () => widget.onOpen(r),
+                                  child: SizedBox(
+                                    width: opening,
+                                    height: double.infinity,
+                                    child: Padding(
+                                      padding: room,
+                                      child: Align(
+                                        alignment: up,
+                                        child: GridRowCount(
+                                          // Pointed at: how to open it instead.
+                                          table: over && !touch
+                                              ? null
+                                              : widget.table,
+                                          rec: r.rec,
+                                          child: here || touch
+                                              ? Icon(
+                                                  Icons.open_in_full,
+                                                  size: 14,
+                                                  color: here
+                                                      ? _picked
+                                                      : c.textMuted.withValues(
+                                                          alpha: .7,
+                                                        ),
+                                                  semanticLabel:
+                                                      'Open the record',
+                                                )
+                                              : null,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        cell(
+                          name,
+                          r,
+                          r[name] == null
+                              ? Text(
+                                  'No name',
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    color: c.textMuted,
+                                  ),
+                                )
+                              : GridCell(
+                                  field: name,
+                                  value: r[name],
+                                  words: widget.words,
+                                  name: true,
+                                  lines: lines,
+                                ),
+                          colour: colour(name),
+                          over: over,
+                        ),
+                      ],
+                    ),
+                    Positioned.fill(
+                      child: GridHereRow(
+                        table: widget.table,
+                        rec: r.rec,
+                        spots: const {},
+                        // Also whoever is in the record, or in a column that
+                        // isn't in this view.
+                        others: (
+                          spot: (numbers, widthOf(name)),
+                          all: shownColumns,
+                        ),
+                      ),
                     ),
                   ],
                 ),

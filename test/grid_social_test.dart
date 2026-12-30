@@ -8,6 +8,7 @@ import 'package:client_tracker/screens/tables/grid_talk.dart';
 import 'package:client_tracker/screens/tables/tables_screen.dart';
 import 'package:client_tracker/services/app_links.dart';
 import 'package:client_tracker/services/cloud/cloud_api.dart';
+import 'package:client_tracker/services/grid_here.dart';
 import 'package:client_tracker/services/grid_social.dart';
 import 'package:client_tracker/services/grid_tables.dart';
 import 'package:client_tracker/services/profile_service.dart'
@@ -60,6 +61,24 @@ class _Cloud {
   Set<String> changed = {};
   Set<String> follows = {};
   Set<int> news = {};
+
+  /// The others in table 1, and in the other tables.
+  List<Map<String, Object?>> here = [], busy = [];
+
+  Map<String, Object?> person(
+    int id,
+    String name, {
+    int? at,
+    int? field,
+    bool editing = false,
+  }) => {
+    'id': id,
+    'name': name,
+    'rec': at == null ? null : _rec(at),
+    'field': field,
+    'editing': editing,
+    'lately': editing,
+  };
   final gone = <String>{};
   final comments = <String, List<Map<String, Object?>>>{};
   int _next = 1;
@@ -182,6 +201,14 @@ class _Cloud {
         };
       case 'grid_news':
         return [...news];
+      case 'grid_here':
+        return p['p_leave'] == true
+            ? const <String, Object?>{}
+            : {
+                'version': version,
+                'people': p['p_table'] == 1 ? [...here] : const [],
+                'tables': [...busy],
+              };
       case 'grid_seen_set':
         p['p_rec'] == null ? changed.clear() : changed.remove(p['p_rec']);
         return null;
@@ -699,6 +726,119 @@ void main() {
     expect(find.textContaining('Couldn’t reach'), findsOneWidget);
   });
 
+  group('who else is here', () {
+    testWidgets('the cell someone changes is framed with their name, and the '
+        'list goes to it', (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      final cloud = _Cloud();
+      cloud
+        ..here = [
+          cloud.person(2, 'Devon Lake', at: 2, field: 12, editing: true),
+          cloud.person(3, 'Tori Banks'),
+        ]
+        ..busy = [
+          {'table': 2, 'id': 5, 'name': 'Amina Reyes'},
+        ];
+      await pump(tester, cloud);
+      final frame = key('grid-here-${_rec(2)}-2');
+      expect(frame, findsOneWidget);
+      expect(
+        tester.getRect(frame),
+        tester.getRect(key('grid-cell-${_rec(2)}-12')),
+      );
+      expect(find.text('Devon'), findsOneWidget);
+      expect(find.text('Devon is editing'), findsOneWidget);
+      // On the other table's tab.
+      expect(key('grid-busy-2'), findsOneWidget);
+      expect(key('grid-busy-1'), findsNothing);
+
+      await tap(tester, 'grid-here');
+      expect(find.text('Editing Notes · Cleo Marsh'), findsOneWidget);
+      expect(find.text('Looking at this table'), findsOneWidget);
+      await tap(tester, 'grid-here-person-2');
+      final told = cloud.named('grid_here').last;
+      expect((told['p_rec'], told['p_field']), (null, null));
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+      final now = cloud.named('grid_here').last;
+      expect((now['p_rec'], now['p_field']), (_rec(2), 12));
+
+      // They leave: so does the frame, at the next look.
+      cloud
+        ..here = []
+        ..busy = [];
+      await tester.pump(const Duration(seconds: 6));
+      await tester.pumpAndSettle();
+      expect(frame, findsNothing);
+      expect(key('grid-here'), findsNothing);
+      expect(key('grid-busy-2'), findsNothing);
+      debugDefaultTargetPlatformOverride = null;
+    });
+
+    testWidgets('the others are told which cell is being typed in, and that '
+        'the page was left', (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      final cloud = _Cloud();
+      final container = await pump(tester, cloud);
+      Future<Map<String, Object?>> told() async {
+        await tester.pump(const Duration(seconds: 1));
+        await tester.pumpAndSettle();
+        return cloud.named('grid_here').last;
+      }
+
+      await tester.tap(key('grid-cell-${_rec(1)}-12'));
+      await tester.pumpAndSettle();
+      var last = await told();
+      expect(
+        (last['p_rec'], last['p_field'], last['p_editing']),
+        (_rec(1), 12, false),
+      );
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      last = await told();
+      expect((last['p_rec'], last['p_editing']), (_rec(1), true));
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      last = await told();
+      expect(last['p_editing'], false);
+
+      await tap(tester, 'tables-item-2');
+      expect(
+        cloud
+            .named('grid_here')
+            .where((p) => p['p_leave'] == true)
+            .single['p_table'],
+        1,
+      );
+      expect(container.read(gridHereProvider(2)).people, isEmpty);
+      debugDefaultTargetPlatformOverride = null;
+    });
+
+    testWidgets('what someone here saved is read within seconds; a server '
+        'without this is asked once', (tester) async {
+      final cloud = _Cloud();
+      cloud.here = [cloud.person(2, 'Devon Lake')];
+      await pump(tester, cloud);
+      final reads = cloud.named('grid_read').length;
+      await tester.pump(const Duration(seconds: 6));
+      await tester.pumpAndSettle();
+      expect(cloud.named('grid_read').length, reads);
+      cloud.version++;
+      await tester.pump(const Duration(seconds: 6));
+      await tester.pumpAndSettle();
+      expect(cloud.named('grid_read').length, reads + 1);
+
+      cloud.fail['grid_here'] = CloudException('needs_update');
+      await tester.pump(const Duration(seconds: 6));
+      await tester.pumpAndSettle();
+      expect(find.text('Devon is here'), findsNothing);
+      final asked = cloud.named('grid_here').length;
+      await tester.pump(const Duration(minutes: 1));
+      await tester.pumpAndSettle();
+      expect(cloud.named('grid_here').length, asked);
+    });
+  });
+
   testWidgets('a dot cleared while the marks were being read stays cleared', (
     tester,
   ) async {
@@ -750,6 +890,9 @@ void main() {
         final cloud = _Cloud(records: 1230)
           ..changed = {_rec(0), _rec(2), _rec(5), _rec(11), _rec(1215)}
           ..news = {2}
+          ..busy = [
+            {'table': 2, 'id': 5, 'name': 'Amina Reyes'},
+          ]
           ..say(
             0,
             'Tori Banks',
@@ -769,6 +912,11 @@ void main() {
           ..say(0, 'Devon Lake', 'It did, thank you @ellis')
           ..say(2, 'Devon Lake', 'Hello')
           ..say(4, 'Devon Lake', 'Hello');
+        cloud.here = [
+          cloud.person(2, 'Devon Lake', at: 3, field: 12, editing: true),
+          cloud.person(3, 'Tori Banks', at: 6, field: 11, editing: true),
+          cloud.person(4, 'Jem Okoro', at: 8, field: 13),
+        ];
         await pump(
           tester,
           cloud,

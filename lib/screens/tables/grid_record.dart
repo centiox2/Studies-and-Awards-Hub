@@ -23,6 +23,7 @@ import 'grid_cells.dart';
 import 'grid_contact.dart';
 import 'grid_editing.dart';
 import 'grid_files.dart';
+import 'grid_here.dart';
 import 'grid_links.dart';
 import 'grid_talk.dart';
 import 'grid_tasks.dart';
@@ -121,7 +122,20 @@ class _RecordDialogState extends ConsumerState<_RecordDialog> {
 
   bool _adding = false;
 
+  @override
+  void initState() {
+    super.initState();
+    widget.editing?.here(_rec, null);
+  }
+
+  @override
+  void dispose() {
+    widget.editing?.here(null, null);
+    super.dispose();
+  }
+
   void _go(String rec, {String? note}) {
+    widget.editing?.here(rec, null);
     setState(() {
       _rec = rec;
       _note = note;
@@ -261,6 +275,14 @@ class _RecordDialogState extends ConsumerState<_RecordDialog> {
                       },
                     ),
                   ),
+                ),
+              ),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 200),
+                child: GridHereFaces(
+                  table: widget.table,
+                  rec: _rec,
+                  words: !phone,
                 ),
               ),
               if (page) ?bell,
@@ -580,6 +602,7 @@ class _RecordDialogState extends ConsumerState<_RecordDialog> {
         value: v,
         onSave: (to, from) => editing.save(row, {f: to}, seen: {f: from}),
         say: editing.say,
+        onTyping: (on) => editing.here(row.rec, on ? f.id : null, editing: on),
       );
     }
     if (f.type == GridType.checkbox) {
