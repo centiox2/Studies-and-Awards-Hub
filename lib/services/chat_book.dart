@@ -18,6 +18,10 @@ class ChatBook {
   /// was asked or answered first.
   final _changes = <int, int>{};
 
+  /// Goes up when all is forgotten (signing out): an answer still on its way
+  /// then is not kept, for it's the last person's.
+  int _cleared = 0;
+
   TaskChat? operator [](int id) => _chats[id];
 
   /// Asks for conversation [id] with [call]. [change]: it's a message sent,
@@ -31,7 +35,9 @@ class ChatBook {
     final turn = ++_asked;
     final changes = _changes[id] ?? 0;
     final known = _chats[id]?.stamp;
+    final cleared = _cleared;
     final reply = await call();
+    if (cleared != _cleared) return TaskChat.fromJson(reply, null);
     final now = _chats[id];
     if (change) {
       _changes[id] = (_changes[id] ?? 0) + 1;
@@ -51,6 +57,7 @@ class ChatBook {
   }
 
   void clear() {
+    _cleared++;
     _chats.clear();
     _answered.clear();
   }

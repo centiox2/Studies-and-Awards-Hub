@@ -21,6 +21,7 @@ import '../../services/grid_view_config.dart';
 import '../../services/grid_words.dart';
 import '../../services/table_copy.dart';
 import '../../services/table_export.dart';
+import '../../state/app_lock.dart';
 import '../../state/app_state.dart';
 import '../../state/menu_pages.dart' show starredTableRef;
 import '../../widgets/app_dialog.dart';
@@ -653,6 +654,8 @@ class _TableViewState extends ConsumerState<_TableView> {
   /// Undoing and searching, wherever on the page the last click was.
   bool _key(KeyEvent event) {
     if (event is! KeyDownEvent || !mounted || !_active) return false;
+    // Under the lock screen: Ctrl+Z there changes nothing here.
+    if (ref.read(appLockProvider).locked) return false;
     final keyboard = HardwareKeyboard.instance;
     if (event.logicalKey == LogicalKeyboardKey.f3 &&
         ModalRoute.of(context)?.isCurrent != false) {

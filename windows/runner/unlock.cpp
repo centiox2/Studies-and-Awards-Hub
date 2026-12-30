@@ -89,12 +89,12 @@ bool TellWhenDone(foundation::IAsyncOperation<T>* operation, HWND window,
 }
 
 template <typename T>
-bool Factory(ComPtr<T>* factory) {
+bool Factory(ComPtr<T>& factory) {
   return SUCCEEDED(::RoGetActivationFactory(
       HStringReference(
           RuntimeClass_Windows_Security_Credentials_UI_UserConsentVerifier)
           .Get(),
-      IID_PPV_ARGS(factory->ReleaseAndGetAddressOf())));
+      IID_PPV_ARGS(factory.ReleaseAndGetAddressOf())));
 }
 
 }  // namespace
@@ -138,7 +138,7 @@ bool UnlockChannel::StartAvailable(WPARAM request) {
   ComPtr<hello::IUserConsentVerifierStatics> verifier;
   ComPtr<foundation::IAsyncOperation<hello::UserConsentVerifierAvailability>>
       operation;
-  return Factory(&verifier) &&
+  return Factory(verifier) &&
          SUCCEEDED(verifier->CheckAvailabilityAsync(&operation)) &&
          TellWhenDone(operation.Get(), window_, request, answers_);
 }
@@ -148,7 +148,7 @@ bool UnlockChannel::StartAsk(WPARAM request, const std::wstring& title) {
       foundation::IAsyncOperation<hello::UserConsentVerificationResult>;
   ComPtr<IUserConsentVerifierInterop> verifier;
   ComPtr<Operation> operation;
-  return Factory(&verifier) &&
+  return Factory(verifier) &&
          SUCCEEDED(verifier->RequestVerificationForWindowAsync(
              window_,
              HStringReference(title.c_str(),

@@ -94,14 +94,7 @@ class _LockState extends ConsumerState<_Lock> {
                   Center(
                     child: _asking
                         ? const LogoLoading(size: 48, label: 'Waiting for you')
-                        : ClipRRect(
-                            borderRadius: BorderRadius.circular(Dt.rMd),
-                            child: Image.asset(
-                              'assets/branding/logo-mark.png',
-                              height: 48,
-                              excludeFromSemantics: true,
-                            ),
-                          ),
+                        : const LogoMark(size: 48),
                   ),
                   const SizedBox(height: Dt.s20),
                   Text(

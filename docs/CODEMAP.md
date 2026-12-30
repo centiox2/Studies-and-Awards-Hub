@@ -816,7 +816,7 @@ Shared widgets used across pages.
 | [choices.dart](../lib/widgets/parts/choices.dart) | Two to four short ways to look at the same thing (Day, Week, Month), on a grey track with the chosen one raised. More than four: a select. | AppSegments, AppChip, TickShape, TickMark, TickLine |
 | [fields.dart](../lib/widgets/parts/fields.dart) | A field with its label above it, where it stays readable after typing. [child] is one control, without a label of its own. | AppField, AppTextField |
 | [lists.dart](../lib/widgets/parts/lists.dart) | One thing in a list. In order: a tick, a person or icon, the title with a line under it, then urgency, status or date, then "more". Pressing it opens the thing; what's in it acts without opening. | AppListRow, AppRows, GroupHeading, ChosenBar |
-| [logo_loading.dart](../lib/widgets/parts/logo_loading.dart) | Something is being fetched or worked on: the company's logo, with its gold line running through the letters, over and over. The same movement as the opening screens. In place of a round spinner everywhere. | LogoLoading, LogoLoadingPainter |
+| [logo_loading.dart](../lib/widgets/parts/logo_loading.dart) | Something is being fetched or worked on: the company's logo, with its gold line running through the letters, over and over. The same movement as the opening screens. In place of a round spinner everywhere. | LogoLoading, LogoMark, LogoLoadingPainter |
 | [messages.dart](../lib/widgets/parts/messages.dart) | Something true for the whole page or window until it changes (offline, a file that couldn't be read), above what it's about. A calm tint; only its icon has the full colour. At most one on a page. | AppNote, EmptyMessage, AppLoading, LoadFailed |
 | [parts.dart](../lib/widgets/parts/parts.dart) | Every part of the design system, for a page to import at once. Settings › Help › Design system shows them. |  |
 | [people.dart](../lib/widgets/parts/people.dart) | Several people, overlapping, with how many more there are. | personLetters(), PersonFace, PeopleStack |
@@ -1681,6 +1681,7 @@ suites: `test/cloud_sync_test.dart` (a fake online database in memory,
 | [bug_sweep_test.dart](../test/bug_sweep_test.dart) | The bug sweep (item 85): on every page, at phone and desktop size, with |
 | [bugfixes_test.dart](../test/bugfixes_test.dart) | Tests: migration adds show-zeros column to an existing weeks table; week containment; midnight timestamps of the end date are inside the week |
 | [change_history_test.dart](../test/change_history_test.dart) | Recent changes: the person's own last changes on this device, each with Undo, refused when someone changed it again since. |
+| [chat_book_test.dart](../test/chat_book_test.dart) | Tests: an answer that comes after signing out is not kept |
 | [chat_wallpaper_test.dart](../test/chat_wallpaper_test.dart) | Tests: every drawing is used, and stays on its sheet; no two drawings are over each other, across the edges too; drawn once it’s there, in light and dark, and let go |
 | [check_public_cloud_config_test.dart](../test/check_public_cloud_config_test.dart) | Tests: builds accept only Supabase client keys |
 | [clarity_test.dart](../test/clarity_test.dart) | A page's entry in the sidebar (the page's name can also appear on the Overview, e.g. at the start of a week). |

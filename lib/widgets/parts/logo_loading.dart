@@ -78,6 +78,26 @@ class _LogoLoadingState extends State<LogoLoading>
   }
 }
 
+/// The company's logo, standing still: letters that can be read in light and
+/// dark. [size] is its height, as for [LogoLoading].
+class LogoMark extends StatelessWidget {
+  const LogoMark({super.key, required this.size});
+
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => CustomPaint(
+    size: Size(size * LogoLoading.widthFor, size),
+    painter: LogoLoadingPainter(
+      kAlwaysDismissedAnimation,
+      letters: Theme.of(context).brightness == Brightness.dark
+          ? context.clarity.text
+          : Dt.brandNavy,
+      line: Dt.brandGold,
+    ),
+  );
+}
+
 class LogoLoadingPainter extends CustomPainter {
   LogoLoadingPainter(
     this.turn, {
