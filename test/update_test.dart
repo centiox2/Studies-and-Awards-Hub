@@ -655,6 +655,48 @@ void main() {
       expect(asked.where((a) => a.$1 == 'install'), hasLength(1));
     });
 
+    test('the phone downloads it, also while another app is used', () async {
+      final asked = <String>[];
+      var looks = 0;
+      Uint8List arrived = bytes;
+      messenger.setMockMethodCallHandler(AndroidUpdateInstaller.channel, (
+        call,
+      ) async {
+        asked.add(call.method);
+        switch (call.method) {
+          case 'fetch':
+            expect((call.arguments as Map)['sha256'], package.sha256);
+            return true;
+          case 'fetched':
+            return ++looks < 3 ? ['going', looks * 1000] : ['done', 3000];
+          case 'takeFetched':
+            File('${call.arguments}').writeAsBytesSync(arrived);
+        }
+        return null;
+      });
+      final i = AndroidUpdateInstaller(
+        folder: () async => folder.path,
+        client: () => throw StateError('not by the app itself'),
+        look: Duration.zero,
+      );
+      arrived = Uint8List(bytes.length);
+      await expectLater(i.download(package), throwsA(isA<UpdateNotGenuine>()));
+      arrived = bytes;
+      looks = 0;
+      final done = <double>[];
+      await i.download(package, onProgress: done.add);
+      expect(done, [closeTo(.33, .01), closeTo(.67, .01)]);
+      expect(asked.last, 'takeFetched');
+      expect(
+        File('${folder.path}/updates/SAHub-3.33.0.apk').readAsBytesSync(),
+        bytes,
+      );
+      // Here already: nothing is asked.
+      asked.clear();
+      await i.download(package);
+      expect(asked, isEmpty);
+    });
+
     test('while the app isn’t used: the checked file too', () async {
       final asked = <(String, Object?)>[];
       messenger.setMockMethodCallHandler(AndroidUpdateInstaller.channel, (

@@ -21,6 +21,7 @@ import android.os.Looper
 import androidx.core.app.NotificationCompat
 import androidx.core.content.FileProvider
 import io.flutter.plugin.common.BinaryMessenger
+import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
 import java.lang.ref.WeakReference
@@ -75,6 +76,8 @@ object UpdateInstall {
                 "supported" -> result.success(Build.SUPPORTED_64_BIT_ABIS.isNotEmpty())
                 "costly" -> result.success(costly(context))
                 "quiet" -> result.success(quiet(context))
+                "fetch", "fetched", "takeFetched", "dropFetched" ->
+                    fetching(context, call, result)
                 "install" -> try {
                     val file = ours(context, call.arguments as String)
                     if (quiet(context)) installNow(context, file, result)
@@ -92,6 +95,43 @@ object UpdateInstall {
                     result.error("not_started", e.javaClass.simpleName, null)
                 }
                 else -> result.notImplemented()
+            }
+        }
+    }
+
+    /** The download (UpdateFetch.kt), off the main thread: it's another
+     *  app's, and a copy of 30 MB. */
+    private fun fetching(context: Context, call: MethodCall, result: MethodChannel.Result) {
+        thread {
+            val answer = try {
+                val value: Any? = when (call.method) {
+                    "fetch" -> UpdateFetch.start(
+                        context,
+                        call.argument<String>("url")!!,
+                        call.argument<String>("sha256")!!,
+                        metered = costly(context),
+                    )
+                    "fetched" -> UpdateFetch.state(context).toList()
+                    "takeFetched" -> {
+                        val to = File(call.arguments as String).canonicalFile
+                        require(to.parentFile == File(context.filesDir, "updates").canonicalFile)
+                        UpdateFetch.take(context, to)
+                        null
+                    }
+                    else -> {
+                        UpdateFetch.drop(context)
+                        null
+                    }
+                }
+                Result.success(value)
+            } catch (e: Exception) {
+                Result.failure(e)
+            }
+            main.post {
+                answer.fold(
+                    { result.success(it) },
+                    { result.error("not_fetched", it.javaClass.simpleName, null) },
+                )
             }
         }
     }

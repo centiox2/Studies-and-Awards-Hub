@@ -218,7 +218,8 @@ class UpdateCheckNotifier extends Notifier<UpdateState> {
     ref.listen(appVisibleProvider, (_, visible) {
       _away?.cancel();
       if (visible) {
-        _checkIfDue();
+        // A download that didn't get through while away: now, not later.
+        state.problem == UpdateProblem.download ? check() : _checkIfDue();
         unawaited(_askQuiet());
       } else {
         unawaited(_whenAway());

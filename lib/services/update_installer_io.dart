@@ -238,7 +238,16 @@ class AndroidUpdateInstaller extends _FileInstaller {
     required Future<String> Function() folder,
     http.Client Function()? client,
     this.closeWait = const Duration(minutes: 2),
+    this.look = const Duration(milliseconds: 700),
   }) : super(folder, client);
+
+  /// How often the phone is asked how far its download is.
+  final Duration look;
+
+  /// Asked this often without anything new arriving, it's left for later
+  /// (about three minutes). Counted, not timed: a phone stops the app while
+  /// another one is used, and that's no reason to give up.
+  static const _patience = 260;
 
   /// How long Android may take to close the app, or to answer.
   final Duration closeWait;
@@ -260,6 +269,74 @@ class AndroidUpdateInstaller extends _FileInstaller {
 
   @override
   Future<bool> supported() => _ask('supported', otherwise: false);
+
+  /// Android's own download service fetches it: that goes on while another
+  /// app is used, or this one is closed, and over a connection that comes
+  /// and goes. A download of the app's own is cut off then. Where the phone
+  /// has the service switched off, the app does it itself.
+  @override
+  Future<void> download(
+    UpdatePackage package, {
+    void Function(double done)? onProgress,
+  }) async {
+    final folder = await _folder();
+    final file = _file(folder, package);
+    if (await _FileInstaller._genuine(file, package)) return;
+    final part = File('${file.path}.part');
+    if (!await _fetched(package, part, onProgress)) {
+      return super.download(package, onProgress: onProgress);
+    }
+    if (!await _FileInstaller._genuine(part, package)) {
+      await _FileInstaller._delete(part);
+      throw const UpdateNotGenuine('its SHA-256 is different');
+    }
+    await part.rename(file.path);
+  }
+
+  /// The phone's download of [package], put in [part]. False when the phone
+  /// doesn't do it.
+  Future<bool> _fetched(
+    UpdatePackage package,
+    File part,
+    void Function(double done)? onProgress,
+  ) async {
+    try {
+      // One begun before this (the app was closed meanwhile) carries on.
+      final going = await channel.invokeMethod<Object?>('fetch', {
+        'url': '${package.url}',
+        'sha256': package.sha256,
+      });
+      if (going != true) return false;
+      var got = 0, still = 0;
+      while (true) {
+        final how = await channel.invokeMethod<Object?>('fetched');
+        if (how is! List || how.length != 2) return false;
+        final [state, bytes] = how;
+        if (state == 'done') break;
+        if (state != 'going' || bytes is! int) return false;
+        if (bytes > package.size) {
+          await channel.invokeMethod<void>('dropFetched');
+          throw const UpdateNotGenuine('too long');
+        }
+        if (bytes > got) {
+          got = bytes;
+          still = 0;
+          onProgress?.call(got / package.size);
+        } else if (++still > _patience) {
+          throw TimeoutException('The phone’s download stands still');
+        }
+        await Future<void>.delayed(look);
+      }
+      await cleanUp();
+      await part.parent.create(recursive: true);
+      await channel.invokeMethod<void>('takeFetched', part.path);
+      return true;
+    } on PlatformException {
+      return false;
+    } on MissingPluginException {
+      return false;
+    }
+  }
 
   @override
   bool get restarts => false;

@@ -95,6 +95,23 @@ if data_kept; then need 'its data stayed'; else fail 'its data stayed'; fi
 sh am start -n "$app/.MainActivity" >/dev/null
 until_ok 60 'the new version opens' reported 'opened with nothing to do'
 
+echo "-- Downloading while another app is used"
+sh input keyevent HOME
+begin fetch allow
+until_ok 60 'the download starts' reported 'fetching'
+sh input keyevent HOME
+sleep 1
+# Stopped, as phones do with an app nobody looks at.
+pid=$(sh pidof "$app")
+sh "run-as $app kill -STOP $pid" || fail 'the app is stopped'
+fetched() { has 'updates/[0-9a-f]+\.apk' "ls -d /sdcard/Android/data/$app/files/updates/*.apk"; }
+until_ok 120 'the phone downloads it by itself' fetched
+sleep 20
+if reported 'fetched and checked'; then fail 'the app was stopped meanwhile'; fi
+sh "run-as $app kill -CONT $pid"
+sh am start -n "$app/.MainActivity" >/dev/null
+until_ok 90 'it is there and right when the app is opened' reported 'fetched and checked'
+
 echo "-- Not allowed to install apps"
 sh input keyevent HOME
 begin now ignore
