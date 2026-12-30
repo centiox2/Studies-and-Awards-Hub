@@ -360,6 +360,28 @@ class _Cloud {
     return f['id']! as int;
   }
 
+  /// [v] with the tags it asks for by name made, as the database does.
+  Object? _made(Object? key, Object? v) {
+    if (v is List) return [for (final x in v) _made(key, x)];
+    final asked = GridChoice.asked('$v');
+    if (asked == null) return v;
+    final at = columns.indexWhere((f) => '${f['id']}' == '$key');
+    final options = {...columns[at]['options']! as Map};
+    final all = [...options['choices'] as List];
+    for (final c in all) {
+      if ('${(c as Map)['name']}'.toLowerCase() == asked.name.toLowerCase()) {
+        return c['id'];
+      }
+    }
+    final id = 'made${++schema}';
+    options['choices'] = [
+      ...all,
+      {'id': id, 'name': asked.name, 'color': asked.color},
+    ];
+    columns[at] = {...columns[at], 'options': options};
+    return id;
+  }
+
   /// The app's own table: its records can be changed.
   bool app = false;
 
@@ -456,13 +478,14 @@ class _Cloud {
         for (final MapEntry(:key, value: c)
             in (p['p_changes']! as Map).entries) {
           final now = cells[key];
-          if (gridSameCell(now, (c as Map)['to'])) continue;
+          final to = _made(key, (c as Map)['to']);
+          if (gridSameCell(now, to)) continue;
           if (!gridSameCell(now, c['from'])) {
             conflicts['$key'] = now;
-          } else if (c['to'] == null) {
+          } else if (to == null) {
             cells.remove(key);
           } else {
-            cells[key] = c['to'];
+            cells[key] = to;
           }
         }
         rows[at] = {...rows[at], 'cells': cells, 'v': ++version};
@@ -3113,6 +3136,7 @@ void main() {
       for (final code in [
         'airtable_bad_value',
         'airtable_budget',
+        'airtable_choice_refused',
         'airtable_columns',
         'airtable_gone',
         'airtable_limit',
@@ -3126,6 +3150,7 @@ void main() {
         'link_not_allowed',
         'table_read_only',
         'too_long',
+        'too_many_choices',
         'too_many_columns',
         'too_many_views',
         'unknown_choice',
@@ -3259,6 +3284,13 @@ void main() {
 
     Future<void> type(WidgetTester tester, String key, String text) async {
       await tester.enterText(find.byKey(ValueKey(key)), text);
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> ctrl(WidgetTester tester, LogicalKeyboardKey key) async {
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await tester.sendKeyEvent(key);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
       await tester.pumpAndSettle();
     }
 
@@ -3463,24 +3495,47 @@ void main() {
       debugDefaultTargetPlatformOverride = null;
     });
 
-    testWidgets('an option that isn’t there is added while picking', (
+    testWidgets('a tag that isn’t there is made by whoever fills in a cell', (
       tester,
     ) async {
-      final cloud = await open(tester);
+      final cloud = await open(tester, level: 2);
       await tap(tester, 'grid-cell-${rec(0)}-13');
       await tap(tester, 'grid-cell-${rec(0)}-13');
       await type(tester, 'grid-pick-find', 'uk');
       expect(find.byKey(const ValueKey('grid-pick-add')), findsNothing);
       await type(tester, 'grid-pick-find', 'Germany');
-      cloud.fail = CloudException('unreachable');
-      await tap(tester, 'grid-pick-add');
-      expect(find.byKey(const ValueKey('grid-pick')), findsOneWidget);
-      cloud.fail = null;
+      expect(find.text('Create'), findsOneWidget);
+      // Nothing is made until the cell is saved.
+      expect(cloud.calls.any((c) => c.$1 == 'grid_save'), isFalse);
       await tap(tester, 'grid-pick-add');
       expect(find.byKey(const ValueKey('grid-pick')), findsNothing);
       expect(find.text('Germany'), findsOneWidget);
-      expect('${cloud.cellsOf(0)['13']}', startsWith('new'));
+      final id = cloud.cellsOf(0)['13'];
+      expect('$id', startsWith('made'));
+      // It is an option like any other now, offered to the next record.
+      await tap(tester, 'grid-cell-${rec(1)}-13');
+      await tap(tester, 'grid-cell-${rec(1)}-13');
+      await type(tester, 'grid-pick-find', 'germany');
+      expect(find.byKey(const ValueKey('grid-pick-add')), findsNothing);
+      await tap(tester, 'grid-pick-$id');
+      expect(cloud.cellsOf(1)['13'], id);
+      // Taken back and done again: the same tag.
+      await ctrl(tester, LogicalKeyboardKey.keyZ);
+      await ctrl(tester, LogicalKeyboardKey.keyZ);
+      expect(cloud.cellsOf(0)['13'], isNot(id));
+      await ctrl(tester, LogicalKeyboardKey.keyY);
+      expect(cloud.cellsOf(0)['13'], id);
       debugDefaultTargetPlatformOverride = null;
+    });
+
+    test('a tag that isn’t there yet keeps its name and colour', () {
+      final o = GridChoice.fresh('Visa: refused', 'blueLight2');
+      final back = GridChoice.asked(o.id)!;
+      expect((back.name, back.color), ('Visa: refused', 'blueLight2'));
+      expect(GridChoice.asked('selAbc'), isNull);
+      expect(GridChoice.asks(['selAbc', o.id]), isTrue);
+      expect(GridChoice.asks('selAbc'), isFalse);
+      expect(GridChoice.asks(null), isFalse);
     });
 
     testWidgets('someone who only edits can’t change fields or access', (
@@ -3496,10 +3551,6 @@ void main() {
       expect(find.byKey(const ValueKey('grid-fields')), findsNothing);
       await tester.tapAt(Offset.zero);
       await tester.pumpAndSettle();
-      await tap(tester, 'grid-cell-${rec(0)}-13');
-      await tap(tester, 'grid-cell-${rec(0)}-13');
-      await type(tester, 'grid-pick-find', 'Germany');
-      expect(find.byKey(const ValueKey('grid-pick-add')), findsNothing);
       debugDefaultTargetPlatformOverride = null;
     });
   });

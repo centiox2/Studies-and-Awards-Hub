@@ -438,7 +438,7 @@ class GridWords {
 
   /// The options a cell holds (one it no longer knows is left out).
   static List<GridChoice> choicesOf(GridField f, Object? v) => [
-    for (final id in v is List ? v : [v]) ?f.choices['$id'],
+    for (final id in v is List ? v : [v]) ?f.choice('$id'),
   ];
 
   static final _lineBreak = RegExp(r'\s*\n\s*');

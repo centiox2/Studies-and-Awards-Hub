@@ -285,6 +285,8 @@ class TaskRecordsNotifier extends AsyncNotifier<TaskRecords> {
       }
       final now = (answer['row'] as Map?)?.cast<String, Object?>();
       if (now != null) _took(table, now);
+      // A tag was made: its field is read again.
+      if (GridChoice.asks(value)) await _reload();
       return (
         waiting: false,
         clashes: (answer['conflicts'] as Map? ?? const {})

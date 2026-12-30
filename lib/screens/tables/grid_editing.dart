@@ -829,29 +829,6 @@ class GridEditing {
     }
   }
 
-  /// Adds [name] to what [f] can be, or brings back the one called that.
-  /// Throws when it can't.
-  Future<GridChoice> addChoice(GridField f, String name) async {
-    GridChoice? named(GridField? f) => f?.choices.values
-        .where(
-          (o) => !o.gone && o.name.trim().toLowerCase() == name.toLowerCase(),
-        )
-        .firstOrNull;
-    final now = _now?.fieldById[f.id] ?? f;
-    await _ref.read(gridServiceProvider).saveField(table, {
-      'id': f.id,
-      ...gridChoicesJson(now, [
-        for (final o in now.choices.values)
-          if (!o.gone) (id: o.id, name: o.name, color: o.color),
-        (id: null, name: name, color: gridNextColour(now.choices.length)),
-      ]),
-    });
-    await _data.refreshAfter();
-    final added = named(_now?.fieldById[f.id]);
-    if (added == null) throw CloudException('unknown_choice');
-    return added;
-  }
-
   /// Changes a cell that isn't typed in place: ticks a box, or asks (by
   /// the cell at [near], on a computer). [typed]: the letter it began with.
   Future<void> ask(
@@ -885,14 +862,7 @@ class GridEditing {
       case GridType.people:
         say('This can’t be changed here yet.');
       default:
-        final to = await askGridValue(
-          context,
-          f,
-          v,
-          near: near,
-          typed: typed,
-          onAdd: _now?.mayManage ?? false ? (name) => addChoice(f, name) : null,
-        );
+        final to = await askGridValue(context, f, v, near: near, typed: typed);
         if (to != null) await save(row, {f: to.value});
     }
   }
@@ -980,21 +950,20 @@ Future<bool?> askGridClash(
 
 /// Asks what a cell of [f] that holds [v] should be (a tick box just turns
 /// over): by the cell at [near], or in a dialog of its own. Null: closed
-/// without an answer. [typed]: the letter it began with; [onAdd] adds an
-/// option that isn't there yet. Not for files, links and people.
+/// without an answer. [typed]: the letter it began with. Not for
+/// files, links and people.
 Future<({Object? value})?> askGridValue(
   BuildContext context,
   GridField f,
   Object? v, {
   Rect? near,
   String? typed,
-  Future<GridChoice> Function(String name)? onAdd,
 }) async {
   switch (f.type) {
     case GridType.checkbox:
       return (value: v == true ? null : true);
     case GridType.choice || GridType.choices:
-      return showGridPick(context, f, v, near: near, find: typed, onAdd: onAdd);
+      return showGridPick(context, f, v, near: near, find: typed);
     case GridType.date || GridType.datetime:
       final old = DateTime.tryParse('${v ?? ''}')?.toLocal();
       final picked = await showGridDay(context, f, old, near: near);
@@ -1029,15 +998,15 @@ Future<({Object? value})?> askGridValue(
 typedef _Picked = ({Object? value});
 
 /// The options of [f], to pick from: by the cell at [near], or a dialog of
-/// its own. Null when closed without picking. [onAdd] adds an option that
-/// isn't there yet (managers). [find]: typed already, to look for.
+/// its own. Null when closed without picking. One that isn't there yet is
+/// typed, and made when the cell is saved ([GridChoice.fresh]). [find]:
+/// typed already, to look for.
 Future<({Object? value})?> showGridPick(
   BuildContext context,
   GridField f,
   Object? value, {
   Rect? near,
   String? find,
-  Future<GridChoice> Function(String name)? onAdd,
 }) {
   if (near == null) {
     return showAppDialog<_Picked>(
@@ -1047,7 +1016,7 @@ Future<({Object? value})?> showGridPick(
         contentPadding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
         content: SizedBox(
           width: 380,
-          child: _PickList(field: f, value: value, find: find, onAdd: onAdd),
+          child: _PickList(field: f, value: value, find: find),
         ),
       ),
     );
@@ -1057,7 +1026,7 @@ Future<({Object? value})?> showGridPick(
     near: near,
     builder: (_) => Padding(
       padding: const EdgeInsets.all(8),
-      child: _PickList(field: f, value: value, find: find, onAdd: onAdd),
+      child: _PickList(field: f, value: value, find: find),
     ),
   );
 }
@@ -1146,16 +1115,10 @@ class _Near extends SingleChildLayoutDelegate {
 }
 
 class _PickList extends StatefulWidget {
-  const _PickList({
-    required this.field,
-    required this.value,
-    this.find,
-    this.onAdd,
-  });
+  const _PickList({required this.field, required this.value, this.find});
   final GridField field;
   final Object? value;
   final String? find;
-  final Future<GridChoice> Function(String name)? onAdd;
 
   @override
   State<_PickList> createState() => _PickListState();
@@ -1176,10 +1139,8 @@ class _PickListState extends State<_PickList> {
       '$v',
   ];
 
-  /// Added from here.
-  final _added = <GridChoice>[];
-  bool _adding = false;
-  String? _error;
+  /// Not made yet: typed here, or in a cell that is still being saved.
+  late final _added = [for (final id in _chosen) ?GridChoice.asked(id)];
 
   @override
   void dispose() {
@@ -1187,23 +1148,16 @@ class _PickListState extends State<_PickList> {
     super.dispose();
   }
 
-  Future<void> _add(String name) async {
-    if (_adding) return;
-    setState(() {
-      _adding = true;
-      _error = null;
-    });
-    try {
-      final o = await widget.onAdd!(name);
-      if (!mounted) return;
-      setState(() => _added.add(o));
-      _find.clear();
-      _pick(o);
-    } catch (e) {
-      if (mounted) setState(() => _error = describeGridError(e));
-    } finally {
-      if (mounted) setState(() => _adding = false);
-    }
+  /// What was typed, as an option of its own.
+  GridChoice _fresh(String name) => GridChoice.fresh(
+    name,
+    gridNextColour(widget.field.choices.length + _added.length),
+  );
+
+  void _add(GridChoice o) {
+    if (_many) _added.add(o);
+    _find.clear();
+    _pick(o);
   }
 
   void _close(Object? value) => Navigator.pop<_Picked>(context, (value: value));
@@ -1228,12 +1182,13 @@ class _PickListState extends State<_PickList> {
           o,
       ..._added,
     ];
-    final typed = _find.text.trim();
-    final mayAdd =
-        widget.onAdd != null &&
+    final typed = _find.text.trim().replaceAll(RegExp(r'\s+'), ' ');
+    final fresh =
         typed.isNotEmpty &&
-        typed.length <= 200 &&
-        !all.any((o) => o.name.trim().toLowerCase() == find);
+            typed.length <= 200 &&
+            !all.any((o) => o.name.trim().toLowerCase() == typed.toLowerCase())
+        ? _fresh(typed)
+        : null;
     final shown = [
       for (final o in all)
         if (o.name.toLowerCase().contains(find)) o,
@@ -1243,45 +1198,45 @@ class _PickListState extends State<_PickList> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // A short list on a phone needs no keyboard over it.
-        if (all.length > 8 || !gridTouch || widget.onAdd != null) ...[
-          TextField(
-            key: const ValueKey('grid-pick-find'),
-            controller: _find,
-            autofocus: all.length > 8 || !gridTouch,
-            // Enter picks, and the next one can be typed.
-            onEditingComplete: () {},
-            onChanged: (_) => setState(() => _error = null),
-            onSubmitted: (_) {
-              // Enter takes the first one found.
-              if (find.isNotEmpty && shown.isNotEmpty) {
-                _pick(shown.first);
-                _find.clear();
-              } else if (mayAdd) {
-                _add(typed);
-              } else if (_many) {
-                _done();
-              }
-            },
-            decoration: InputDecoration(
-              isDense: true,
-              hintText: widget.onAdd == null
-                  ? 'Find an option'
-                  : 'Find or add an option',
-              prefixIcon: const Icon(Icons.search, size: 18),
-            ),
+        TextField(
+          key: const ValueKey('grid-pick-find'),
+          controller: _find,
+          // A short list on a phone needs no keyboard over it.
+          autofocus: all.length > 8 || !gridTouch,
+          // Enter picks, and the next one can be typed.
+          onEditingComplete: () {},
+          onChanged: (_) => setState(() {}),
+          onSubmitted: (_) {
+            // Enter takes the first one found.
+            if (find.isNotEmpty && shown.isNotEmpty) {
+              _pick(shown.first);
+              _find.clear();
+            } else if (fresh != null) {
+              _add(fresh);
+            } else if (_many) {
+              _done();
+            }
+          },
+          decoration: const InputDecoration(
+            isDense: true,
+            hintText: 'Find or add an option',
+            prefixIcon: Icon(Icons.search, size: 18),
           ),
-          const SizedBox(height: 6),
-        ],
+        ),
+        const SizedBox(height: 6),
         Flexible(
           child: shown.isEmpty
-              ? Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: Text(
-                    all.isEmpty ? 'No options yet' : 'No option like that',
-                    style: TextStyle(color: c.textMuted),
-                  ),
-                )
+              ? fresh != null
+                    ? const SizedBox.shrink()
+                    : Padding(
+                        padding: const EdgeInsets.all(12),
+                        child: Text(
+                          all.isEmpty
+                              ? 'No options yet. Type one to add it.'
+                              : 'No option like that',
+                          style: TextStyle(color: c.textMuted),
+                        ),
+                      )
               : ListView.builder(
                   shrinkWrap: true,
                   itemCount: shown.length,
@@ -1319,29 +1274,35 @@ class _PickListState extends State<_PickList> {
                   },
                 ),
         ),
-        if (mayAdd)
-          Align(
-            alignment: Alignment.centerLeft,
-            child: TextButton.icon(
-              key: const ValueKey('grid-pick-add'),
-              onPressed: _adding ? null : () => _add(typed),
-              icon: const Icon(Icons.add, size: 16),
-              label: Text(
-                'Add “$typed”',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+        // As in Airtable: the tag it will be, ready to be made.
+        if (fresh != null) ...[
+          if (shown.isNotEmpty) const Divider(height: 9),
+          InkWell(
+            key: const ValueKey('grid-pick-add'),
+            borderRadius: BorderRadius.circular(Dt.rSm),
+            onTap: () => _add(fresh),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: Dt.menuRow),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                child: Row(
+                  children: [
+                    Icon(Icons.add, size: 16, color: c.textSecondary),
+                    const SizedBox(width: 6),
+                    Text('Create', style: TextStyle(color: c.textSecondary)),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: GridTag(fresh),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
-        if (_error != null)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(8, 4, 8, 4),
-            child: Text(
-              _error!,
-              style: Theme.of(context).textTheme.bodySmall
-                  ?.copyWith(color: c.negativeFg),
-            ),
-          ),
+        ],
         if (_many || widget.value != null) ...[
           const SizedBox(height: 6),
           Wrap(

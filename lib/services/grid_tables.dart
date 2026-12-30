@@ -81,6 +81,27 @@ class GridChoice {
 
   /// No longer offered; records that have it keep it.
   final bool gone;
+
+  /// One that isn't there yet. The online database makes it when a cell
+  /// that has it is saved, and gives it an id of its own.
+  factory GridChoice.fresh(String name, String color) =>
+      GridChoice('$_asked$color:$name', name, color);
+
+  /// [id] as [GridChoice.fresh] made it, or null: some other id.
+  static GridChoice? asked(String id) {
+    if (!id.startsWith(_asked)) return null;
+    final at = id.indexOf(':', _asked.length);
+    return at < 0
+        ? null
+        : GridChoice(id, id.substring(at + 1), id.substring(_asked.length, at));
+  }
+
+  /// Whether [cell] has one that isn't there yet.
+  static bool asks(Object? cell) => cell is List
+      ? cell.any((id) => asked('$id') != null)
+      : cell is String && asked(cell) != null;
+
+  static const _asked = 'new:';
 }
 
 class GridField {
@@ -119,6 +140,9 @@ class GridField {
           gone: c['gone'] == true,
         ),
   };
+
+  /// The option called [id], also one still being made.
+  GridChoice? choice(String id) => choices[id] ?? GridChoice.asked(id);
 
   /// Where each option comes in the column's own order, for sorting.
   late final Map<String, int> choiceOrder = {
@@ -1013,9 +1037,9 @@ class GridDataNotifier extends AsyncNotifier<GridData> {
     final me = ref.watch(currentUserProvider.select((u) => u?.id));
     if (me == null) throw CloudException('not_signed_in');
     final queue = ref.read(editQueueProvider.notifier);
-    queue.gridSaved[table] = _took;
+    queue.gridSaved[table] = _arrived;
     ref.onDispose(() {
-      if (queue.gridSaved[table] == _took) queue.gridSaved.remove(table);
+      if (queue.gridSaved[table] == _arrived) queue.gridSaved.remove(table);
     });
     ref.listen(editQueueProvider, (_, _) => _show());
     final read = await ref.read(gridServiceProvider).read(table);
@@ -1043,6 +1067,22 @@ class GridDataNotifier extends AsyncNotifier<GridData> {
     if (base != null && ref.mounted && !state.hasError) {
       state = AsyncData(_laidOver(base));
     }
+  }
+
+  /// A change that waited on this device was sent.
+  void _arrived(
+    String rpc,
+    Map<String, Object?> params,
+    Map<String, Object?> answer,
+  ) {
+    _took(rpc, params, answer);
+    unawaited(
+      _readOptions([
+        for (final c in (params['p_changes'] as Map? ?? const {}).values)
+          (c as Map)['to'],
+        ...(params['p_cells'] as Map? ?? const {}).values,
+      ]),
+    );
   }
 
   /// What the online database answered to a change.
@@ -1140,6 +1180,7 @@ class GridDataNotifier extends AsyncNotifier<GridData> {
       if (answer == null) return true;
       _took(rpc, sent, answer);
       took?.call(answer);
+      await _readOptions(edit.cells.values);
       return false;
     });
     _line = turn.then<void>((_) {}, onError: (_) {});
@@ -1149,6 +1190,17 @@ class GridDataNotifier extends AsyncNotifier<GridData> {
       _sending.remove(edit);
       _thought.remove(edit);
       _show();
+    }
+  }
+
+  /// Cells with tags that weren't there yet were saved: the columns are
+  /// read again, so the tags show under the ids they got.
+  Future<void> _readOptions(Iterable<Object?> cells) async {
+    if (!ref.mounted || !cells.any(GridChoice.asks)) return;
+    try {
+      await refreshAfter();
+    } catch (_) {
+      // It was saved; the next look reads them.
     }
   }
 
@@ -1298,7 +1350,10 @@ class GridDataNotifier extends AsyncNotifier<GridData> {
         'p_cells': cells,
       }),
     ) as Map).cast<String, Object?>();
-    if (ref.mounted) took(row);
+    if (ref.mounted) {
+      took(row);
+      await _readOptions(cells.values);
+    }
     return '${row['rec']}';
   }
 
@@ -1393,6 +1448,10 @@ String describeGridError(Object e) => switch (e is CloudException
   'link_not_allowed' =>
     'These link to a table that isn’t open to you, so they can’t be changed.',
   'unknown_file' => 'That file isn’t on this record any more.',
+  'airtable_choice_refused' =>
+    'Airtable didn’t take the new option, so nothing was saved. Add it to '
+        'the field in Airtable, and it shows here within minutes.',
+  'too_many_choices' => 'A field can have up to 1,000 options.',
   'unknown_choice' => 'That choice was taken away. Pick another.',
   'grid_conflict' =>
     'Someone else changed it meanwhile. Try again puts yours in its place.',

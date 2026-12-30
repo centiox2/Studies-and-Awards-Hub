@@ -1,8 +1,11 @@
 import 'package:client_tracker/app.dart';
+import 'package:client_tracker/database/app_database_io.dart';
 import 'package:client_tracker/services/ai_summary_service.dart';
 import 'package:client_tracker/services/daily_reports_service.dart';
+import 'package:client_tracker/services/student_history.dart';
 import 'package:client_tracker/services/students_service.dart';
 import 'package:client_tracker/state/app_state.dart';
+import 'package:client_tracker/widgets/detail_pane.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';

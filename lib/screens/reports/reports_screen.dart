@@ -31,8 +31,8 @@ import '../../widgets/panels.dart';
 import '../../widgets/phone_bits.dart';
 import '../../widgets/parts/people.dart';
 import '../../widgets/section_tabs.dart';
-import '../applications/applications_screen.dart'
-    show ApplicationUpdateRow, FirstFew;
+import '../applications/applications_quick_view.dart' show FirstFew;
+import '../applications/applications_screen.dart' show ApplicationUpdateRow;
 import '../../services/student_history.dart';
 import '../../services/students_checks.dart';
 import '../../services/students_service.dart';

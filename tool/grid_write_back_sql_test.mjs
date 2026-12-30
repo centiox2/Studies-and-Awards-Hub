@@ -37,6 +37,12 @@ create table vault.decrypted_secrets(name text, decrypted_secret text);
 create table private.drive_account(id boolean primary key default true, secret_id uuid);
 create function net.http_post(url text, headers jsonb, body jsonb, timeout_milliseconds int) returns bigint
   language sql as $$ select 1::bigint $$;
+create function private.air_missing(p_tbl text, p_fields jsonb) returns table(fid text, n text) language sql as $$
+  select f->>'id', v #>> '{}' from private.meta m, jsonb_array_elements(m.body->'tables') t, jsonb_array_elements(t->'fields') f,
+    jsonb_array_elements(case jsonb_typeof(p_fields->(f->>'id')) when 'array' then p_fields->(f->>'id')
+      when 'string' then jsonb_build_array(p_fields->(f->>'id')) else '[]' end) v
+   where t->>'id' = p_tbl and f->>'type' in ('singleSelect', 'multipleSelects')
+     and not exists (select 1 from jsonb_array_elements(f#>'{options,choices}') c where c->'name' = v) $$;
 create function private.air_answer(p_method text, p_path text, p_body jsonb) returns jsonb language plpgsql as $$
 declare
   v_tbl text := split_part(split_part(p_path, '?', 1), '/', 2);
@@ -50,6 +56,18 @@ begin
   end if;
   if p_path like 'meta/%' then
     return jsonb_build_object('status', 200, 'body', (select body from private.meta));
+  end if;
+  -- An option that isn't there: refused, or made when that is asked.
+  if p_body ? 'fields' and exists (select 1 from private.air_missing(v_tbl, p_body->'fields')) then
+    if not coalesce((p_body->>'typecast')::boolean, false) then return '{"status": 422}'; end if;
+    update private.meta set body = (
+      select jsonb_build_object('tables', jsonb_agg(case when t->>'id' <> v_tbl then t else t || jsonb_build_object('fields', (
+        select jsonb_agg(case when m.names is null then f else jsonb_set(f, '{options,choices}',
+                 (f#>'{options,choices}') || m.names) end order by fn)
+          from jsonb_array_elements(t->'fields') with ordinality y(f, fn)
+          left join lateral (select jsonb_agg(jsonb_build_object('id', 'selAir' || replace(n, ' ', ''), 'name', n, 'color', 'redLight2')) names
+            from private.air_missing(v_tbl, p_body->'fields') x(fid, n) where fid = f->>'id') m on true)) end order by tn))
+        from jsonb_array_elements(body->'tables') with ordinality z(t, tn));
   end if;
   if p_method = 'POST' then
     v_rec := 'recAIRTABLE' || lpad((select count(*) from private.air)::text, 6, '0');
@@ -370,6 +388,63 @@ await call("grid_save", "t1", practice, rec(2), { [name]: { from: "Sent", to: "P
 await call("grid_add", "t1", practice, rec(95), { [name]: "Play" });
 assert.deepEqual(await said(), []);
 assert.equal((await air("tblA", 2)).fName, "Sent");
+
+// ---- A tag that isn't there yet is made as the cell is saved
+const fakes = sql("20261226090000_daily_reports_fixes");
+const from = fakes.indexOf("create or replace function private.patch_function");
+await db.exec(fakes.slice(from, fakes.indexOf("end $$;", from) + 7));
+for (let i = 0; i < 2; i++) await db.exec(sql("20270125100000_grid_new_choices"));
+const options = async (t, name) => (await scalar("select options->'choices' from private.grid_fields where table_id = $1 and name = $2", [t, name]));
+await said();
+// In Airtable: made there, and here under the id and colour it got.
+let made = await put("t1", 2, "fStatus", "new:blueLight2:In  review");
+assert.deepEqual(made.conflicts, {});
+assert.equal(made.row.cells[F.fStatus], "selAirInreview");
+let log = await said();
+assert.deepEqual(log.map((x) => x.method), ["GET", "PATCH", "GET"]);
+assert.deepEqual(log[1].body, { fields: { fStatus: "In review" }, returnFieldsByFieldId: true, typecast: true });
+assert.deepEqual((await options(a, "Status")).at(-1), { id: "selAirInreview", name: "In review", color: "redLight2" });
+// The same one again, by someone who hasn't seen it: not made twice, and
+// what they thought was there may be asked for by name too.
+made = await put("t1", 3, "fStatus", "new:redLight2:in REVIEW");
+assert.equal(made.row.cells[F.fStatus], "selAirInreview");
+log = await said();
+assert.deepEqual(log.map((x) => x.method), ["GET", "PATCH"]);
+assert.equal(log[1].body.typecast, undefined);
+made = await put("t1", 3, "fStatus", null, "new:redLight2:In review");
+assert.deepEqual([made.conflicts, made.row.cells[F.fStatus]], [{}, undefined]);
+// Several, new and old together; and in a new record.
+made = await put("t1", 2, "fTags", ["selRed", "new:grayLight2:Blue", "new::Late one"]);
+assert.deepEqual(made.row.cells[F.fTags], ["selRed", "selAirBlue", "selAirLateone"]);
+await said();
+made = await call("grid_add", "t1", a, rec(96), { [F.fName]: "Neu", [F.fTags]: ["new::Fresh", "selAirBlue"] });
+assert.deepEqual(made.cells[F.fTags], ["selAirFresh", "selAirBlue"]);
+assert.deepEqual((await said()).map((x) => x.method), ["POST", "GET"]);
+// Refused there, or not answered: nothing is kept here.
+await db.exec("insert into private.trouble values (422, 'PATCH')");
+await fails(put("t1", 2, "fStatus", "new::Nope"), "airtable_choice_refused");
+await db.exec("delete from private.trouble");
+assert.ok(!(await options(a, "Status")).some((o) => o.name === "Nope"));
+await fails(put("t1", 2, "fStatus", "new:: "), "bad_choices");
+await fails(put("t1", 2, "fStatus", "new::" + "x".repeat(201)), "bad_choices");
+await fails(call("grid_save", "t3", a, rec(2), { [F.fStatus]: { from: null, to: "new::Sneaky" } }), "unknown_table|not_allowed");
+// Text that looks like one is only text.
+assert.equal((await put("t1", 2, "fName", "new::Text")).row.cells[F.fName], "new::Text");
+await said();
+// A table of the app's own: made here, once; one taken away comes back.
+const own = String((await db.query("select id from private.grid_fields where table_id = $1 and name = 'Status'", [practice])).rows[0].id);
+const mine = async (to, before) => call("grid_save", "t1", practice, rec(2), { [own]: { from: before, to } });
+let first = (await mine("new:cyanLight2:Own one", (await cells(practice, 2))[own] ?? null)).row.cells[own];
+assert.match(first, /^sel[0-9a-f]{14}$/);
+assert.deepEqual((await options(practice, "Status")).at(-1), { id: first, name: "Own one", color: "cyanLight2" });
+const size = (await options(practice, "Status")).length;
+await db.query("update private.grid_fields set options = jsonb_set(options, '{choices,-1}', (options#>'{choices,-1}') || '{\"gone\": true}') where id = $1", [own]);
+await mine(null, first);
+assert.equal((await mine("new::own ONE", null)).row.cells[own], first);
+assert.deepEqual((await options(practice, "Status")).slice(size - 1), [{ id: first, name: "Own one", color: "cyanLight2" }]);
+const born = await call("grid_add", "t1", practice, rec(97), { [own]: "new::Born" });
+assert.equal((await options(practice, "Status")).at(-1).id, born.cells[own]);
+assert.deepEqual(await said(), []);
 
 // ---- Only the app's own functions can be called from outside
 assert.deepEqual((await db.query(`select p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace

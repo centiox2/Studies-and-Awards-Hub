@@ -289,7 +289,12 @@ Until a table is switched over it can be changed in both (`grid_write_back`):
 - **Fields** can be added from the app by those who manage the table (`grid_field_add`):
   made in Airtable first, by its rules (a select needs an option; a link makes a field in
   the other table as well, so it takes someone who manages both). The Airtable token needs the scope `schema.bases:write`.
-- **Only in Airtable:** deleting records, files, renaming and deleting fields, options,
+- **Tags** that aren't there yet are made while a cell is filled in
+  (`20270125100000_grid_new_choices.sql`), by everyone who may change records: the app
+  sends `new:<colour>:<name>` in place of an option's id, Airtable makes it as it takes the
+  cell (`typecast`, sent only then), and its options are read again for the id and colour
+  it gave. One called that already is taken instead.
+- **Only in Airtable:** deleting records, files, renaming and deleting fields, changing options,
   and fields Airtable fills in itself or keeps by its own people (`locked` in the
   field's options). The app has no way to ask Airtable to delete anything.
 - **Calls:** 2 for each change, 1 for a record, 1 for each open table every 2 minutes.
