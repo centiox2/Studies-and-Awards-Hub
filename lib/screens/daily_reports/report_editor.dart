@@ -3,6 +3,9 @@ import '../../widgets/parts/logo_loading.dart';
 import '../../widgets/phone_bits.dart' show PhoneMoreMenu;
 import '../../widgets/motion.dart';
 import '../../widgets/mentions.dart';
+import '../inbox/pick_things.dart' show PickIcon;
+import 'chat/chat_style.dart' show ChatColors, navyButton;
+import 'chat/chat_wallpaper.dart' show NavyPanel;
 import 'checklist.dart';
 import 'checklist_links.dart';
 import '../revenue/payment_links.dart' show TaskPaymentsField;
@@ -1112,8 +1115,9 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
           : n == 1
           ? '1 task'
           : '$n tasks';
+      final look = ChatColors.of(context);
       final fg = selected
-          ? c.surface
+          ? look.mineText
           : past
           ? c.textMuted
           : c.text;
@@ -1122,15 +1126,15 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
           padding: const EdgeInsets.symmetric(horizontal: 3),
           child: Material(
             color: selected
-                ? c.text
+                ? look.mine
                 : past
                 ? c.chrome
-                : c.surface,
+                : c.surfaceRaised,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(Dt.rLg),
               side: BorderSide(
                 color: selected
-                    ? c.text
+                    ? look.gold
                     : isToday
                     ? c.borderStrong
                     : c.border,
@@ -1166,7 +1170,7 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
                       style: theme.textTheme.bodySmall?.copyWith(
                         fontSize: 12.5,
                         color: selected
-                            ? c.surface.withValues(alpha: 0.85)
+                            ? look.gold
                             : n > 2 && !past
                             ? c.warningFg
                             : c.textMuted,
@@ -1274,13 +1278,19 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
     );
   }
 
-  /// A rounded chip that opens a menu (or, without [items], does [onTap]).
+  /// Something that may go with the task: opens a menu (or, without [items],
+  /// does [onTap]). In a window it's a tile with its name and what is
+  /// chosen ([value]); on a phone a chip that slides by over the keyboard.
   Widget _chip<T>(
     ThemeData theme,
     Clarity c, {
     required String key,
     required String label,
     required String tooltip,
+    required String name,
+    String? value,
+    IconData? glyph,
+    Tone tone = Tone.neutral,
     Widget? icon,
     bool set = false,
     List<PopupMenuEntry<T>> Function()? items,
@@ -1288,44 +1298,104 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
     VoidCallback? onTap,
     bool plus = true,
   }) {
-    final face = Container(
-      height: 40,
-      padding: const EdgeInsets.only(left: 12, right: 10),
-      decoration: BoxDecoration(
-        color: c.surface,
-        borderRadius: BorderRadius.circular(Dt.rLg),
-        border: Border.all(color: set ? c.borderStrong : c.border),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          ?icon,
-          if (icon != null && label.isNotEmpty) const SizedBox(width: 6),
-          if (label.isNotEmpty)
-            Flexible(
-              child: Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.bodyLarge?.copyWith(
-                  color: c.text,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-            ),
-          if (items == null && !set && plus) ...[
-            const SizedBox(width: 4),
-            Icon(Icons.add, size: 16, color: c.textMuted),
-          ],
-        ],
-      ),
+    final page = PhonePageScope.here(context);
+    final look = c.tone(tone);
+    final opens = items != null || !plus;
+    final radius = BorderRadius.circular(Dt.rLg);
+    final mark = icon ?? Icon(glyph, size: 17, color: look.fg);
+    final decoration = BoxDecoration(
+      color: set ? c.selectedBg : c.surface,
+      borderRadius: radius,
+      border: Border.all(color: set ? c.borderStrong : c.border),
     );
+    final face = page
+        ? Container(
+            height: 40,
+            padding: const EdgeInsets.only(left: 12, right: 10),
+            decoration: decoration,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                mark,
+                if (label.isNotEmpty) ...[
+                  const SizedBox(width: 7),
+                  Flexible(
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodyLarge?.copyWith(
+                        color: c.text,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ),
+                ],
+                if (!opens && !set) ...[
+                  const SizedBox(width: 4),
+                  Icon(Icons.add, size: 16, color: c.textMuted),
+                ],
+              ],
+            ),
+          )
+        : AnimatedContainer(
+            duration: Motion.of(context, Motion.fast),
+            curve: Motion.curve,
+            height: MediaQuery.textScalerOf(context).scale(56),
+            padding: const EdgeInsets.fromLTRB(10, 0, 10, 0),
+            decoration: decoration,
+            child: Row(
+              children: [
+                Container(
+                  constraints: const BoxConstraints(minWidth: 34),
+                  height: 34,
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: look.bg,
+                    borderRadius: BorderRadius.circular(Dt.rMd),
+                  ),
+                  child: mark,
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: c.textMuted,
+                        ),
+                      ),
+                      Text(
+                        value ?? label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          color: set ? c.text : c.textSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Icon(
+                  opens ? Icons.expand_more_rounded : Icons.add_rounded,
+                  size: 18,
+                  color: c.textMuted,
+                ),
+              ],
+            ),
+          );
     if (items == null) {
       return Tooltip(
         message: tooltip,
         child: InkWell(
           key: ValueKey(key),
-          borderRadius: BorderRadius.circular(Dt.rLg),
+          borderRadius: radius,
           onTap: _busy ? null : onTap,
           child: face,
         ),
@@ -1335,10 +1405,163 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
       key: ValueKey(key),
       tooltip: tooltip,
       enabled: !_busy,
+      borderRadius: radius,
       position: PopupMenuPosition.under,
       onSelected: onSelected,
       itemBuilder: (_) => items(),
       child: face,
+    );
+  }
+
+  /// The tiles in rows of equal ones.
+  Widget _tiles(List<Widget> tiles) {
+    final narrow =
+        MediaQuery.sizeOf(context).width < 640 ||
+        MediaQuery.textScalerOf(context).scale(10) > 13;
+    final across = narrow || tiles.length == 4 ? 2 : 3;
+    return Column(
+      children: [
+        for (var i = 0; i < tiles.length; i += across)
+          Padding(
+            padding: EdgeInsets.only(top: i == 0 ? 0 : 8),
+            child: Row(
+              children: [
+                for (var k = i; k < i + across; k++) ...[
+                  if (k > i) const SizedBox(width: 8),
+                  Expanded(
+                    child: k < tiles.length ? tiles[k] : const SizedBox(),
+                  ),
+                ],
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+
+  /// A part of the form on a card of its own.
+  Widget _card(Clarity c, Widget child, {Key? key, EdgeInsets? padding}) =>
+      Container(
+        key: key,
+        padding: padding ?? const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: c.surface,
+          border: Border.all(color: c.border),
+          borderRadius: BorderRadius.circular(Dt.rLg),
+        ),
+        child: child,
+      );
+
+  /// A card's heading, its picture in front.
+  Widget _cardTitle(
+    ThemeData theme,
+    IconData icon,
+    Tone tone,
+    String text, {
+    Widget? end,
+  }) => Row(
+    children: [
+      PickIcon(icon, tone, size: 28),
+      const SizedBox(width: 10),
+      Expanded(child: Text(text, style: theme.textTheme.titleMedium)),
+      ?end,
+    ],
+  );
+
+  /// The top of the window: what is being made, on the app's navy with its
+  /// drawings, and the window's own buttons.
+  Widget _band(ThemeData theme, String title) {
+    final look = ChatColors.of(context);
+    final small = IconButton.styleFrom(foregroundColor: look.mineMuted);
+    return ClipRRect(
+      borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+      child: CustomPaint(
+        painter: NavyPanel(
+          look.mine,
+          line: look.mineText.withValues(alpha: .07),
+          gold: look.gold.withValues(alpha: .22),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(24, 16, 12, 16),
+          child: Row(
+            children: [
+              Container(
+                width: 42,
+                height: 42,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: look.mineSoft,
+                  borderRadius: BorderRadius.circular(Dt.rLg),
+                ),
+                child: Icon(
+                  _assign
+                      ? Icons.assignment_ind_outlined
+                      : _isNew
+                      ? Icons.add_task_rounded
+                      : Icons.edit_note_rounded,
+                  size: 23,
+                  color: look.gold,
+                ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Semantics(
+                      header: true,
+                      child: Text(
+                        title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.titleLarge?.copyWith(
+                          color: look.mineText,
+                        ),
+                      ),
+                    ),
+                    Text(
+                      _assign
+                          ? 'For someone on the team'
+                          : _isNew
+                          ? 'On your own week'
+                          : 'What it’s about, and when it’s due',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: look.mineMuted,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (_isNew && !_asVisa) ...[
+                TextButton.icon(
+                  key: const ValueKey('template-use'),
+                  style: navyButton(context, main: false),
+                  onPressed: _busy ? null : _useTemplate,
+                  icon: const Icon(Icons.bookmarks_outlined, size: 17),
+                  label: const Text('Use a template'),
+                ),
+                const SizedBox(width: 4),
+                IconButton(
+                  key: const ValueKey('template-save'),
+                  tooltip: 'Save as template',
+                  style: small,
+                  onPressed: _busy ? null : _saveTemplate,
+                  icon: const Icon(Icons.bookmark_add_outlined, size: 20),
+                ),
+              ],
+              IconButton(
+                key: const ValueKey('report-close'),
+                tooltip: 'Close',
+                style: small,
+                onPressed: _busy ? null : _close,
+                icon: const Icon(Icons.close, size: 20),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 
@@ -1375,15 +1598,13 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
           c,
           key: 'new-status',
           tooltip: 'Status',
+          name: 'Status',
           label: _mode == TaskMode.done ? 'Done' : _mode.label,
           set: _mode != TaskMode.todo,
-          icon: Icon(
-            _mode == TaskMode.done
-                ? Icons.check_circle_outline
-                : Icons.radio_button_unchecked,
-            size: 16,
-            color: c.textSecondary,
-          ),
+          glyph: _mode == TaskMode.done
+              ? Icons.check_circle_outline
+              : Icons.radio_button_unchecked,
+          tone: _mode == TaskMode.done ? Tone.green : Tone.blue,
           items: () => [
             for (final m in TaskMode.values)
               _menuItem(
@@ -1401,6 +1622,9 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
           c,
           key: 'edit-status',
           tooltip: 'Status',
+          name: 'Status',
+          glyph: Icons.radio_button_unchecked,
+          tone: Tone.blue,
           label: _status.label,
           set: _status != ReportStatus.toDo,
           items: () => [
@@ -1414,6 +1638,12 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
         c,
         key: 'new-urgency',
         tooltip: 'Urgency',
+        name: 'Urgency',
+        tone: switch (_urgency) {
+          TaskUrgency.urgent => Tone.red,
+          TaskUrgency.high => Tone.amber,
+          _ => Tone.neutral,
+        },
         label: _urgency.label,
         set: _urgency != TaskUrgency.normal,
         icon: UrgencyIcon(_urgency, labelled: false),
@@ -1440,8 +1670,11 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
             1 => '1 payment',
             final n => '$n payments',
           },
+          name: 'Payments',
+          value: _paymentIds.isEmpty ? 'None' : null,
           set: _paymentIds.isNotEmpty || _paymentsOpen,
-          icon: Icon(Icons.payments_outlined, size: 17, color: c.textSecondary),
+          glyph: Icons.payments_outlined,
+          tone: Tone.amber,
           onTap: () => setState(() => _paymentsOpen = !_paymentsOpen),
         ),
       if (_isNew &&
@@ -1457,12 +1690,11 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
             1 => '1 record',
             final n => '$n records',
           },
+          name: 'Records',
+          value: _records.isEmpty ? 'None' : null,
           set: _records.isNotEmpty,
-          icon: Icon(
-            Icons.table_chart_outlined,
-            size: 17,
-            color: c.textSecondary,
-          ),
+          glyph: Icons.table_chart_outlined,
+          tone: Tone.green,
           onTap: _records.length >= maxTaskRecords
               ? () {}
               : () async {
@@ -1483,12 +1715,11 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
               : _helpers.length == 1
               ? 'With ${_helpers.single.fullName.split(' ').first}'
               : 'With ${_helpers.length} people',
+          name: 'Helpers',
+          value: _helpers.isEmpty ? 'Just you' : null,
           set: _helpers.isNotEmpty || _helpersOpen,
-          icon: Icon(
-            Icons.group_add_outlined,
-            size: 17,
-            color: c.textSecondary,
-          ),
+          glyph: Icons.group_add_outlined,
+          tone: Tone.purple,
           onTap: () => setState(() => _helpersOpen = !_helpersOpen),
         ),
       if (!_asVisa)
@@ -1511,9 +1742,17 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
               <= 3 => '',
               final n => '+${n - 3}',
             },
+            name: 'Countries',
+            value: switch (_countries.length) {
+              0 => 'None',
+              <= 3 => countryNames(_countries),
+              final n => '$n countries',
+            },
             set: _countries.isNotEmpty,
+            glyph: Icons.flag_outlined,
+            tone: _countries.isEmpty ? Tone.blue : Tone.neutral,
             icon: _countries.isEmpty
-                ? Icon(Icons.flag_outlined, size: 17, color: c.textSecondary)
+                ? null
                 : TaskFlags(
                     _countries.take(3).toList(),
                     height: 12,
@@ -1584,6 +1823,15 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
           : Row(
               mainAxisSize: MainAxisSize.min,
               children: [
+                Icon(
+                  _assign || _submitting
+                      ? Icons.send_rounded
+                      : _isNew
+                      ? Icons.add_task_rounded
+                      : Icons.check_rounded,
+                  size: 18,
+                ),
+                const SizedBox(width: 8),
                 Flexible(
                   child: Text(
                     primary,
@@ -1608,13 +1856,11 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
                 c,
                 key: 'new-due',
                 tooltip: 'When it’s due',
+                name: 'Due',
                 label: _due == null ? 'Due' : _capitalised(_dayName(_due!)),
                 set: _due != null || _dueOpen,
-                icon: Icon(
-                  Icons.calendar_today_outlined,
-                  size: 16,
-                  color: c.textSecondary,
-                ),
+                glyph: Icons.calendar_today_outlined,
+                tone: Tone.amber,
                 onTap: () => setState(() => _dueOpen = !_dueOpen),
               ),
             ..._chips(theme, c),
@@ -1624,6 +1870,9 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
                 c,
                 key: 'report-more',
                 tooltip: _capitalised(_listed(extras)),
+                name: 'More',
+                glyph: Icons.checklist_rounded,
+                tone: Tone.blue,
                 label: _capitalised(_listed(extras)),
                 onTap: () => setState(() => _moreOpen = true),
               ),
@@ -1663,63 +1912,14 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
             ],
           ),
       ],
-      titlePadding: EdgeInsets.fromLTRB(phone ? 20 : 32, 22, 18, 0),
-      contentPadding: EdgeInsets.fromLTRB(
-        phone ? 20 : 32,
-        10,
-        phone ? 20 : 32,
-        16,
-      ),
+      titlePadding: EdgeInsets.zero,
+      contentPadding: EdgeInsets.zero,
       actionsPadding: EdgeInsets.zero,
-      title: page
-          ? Text(title)
-          : Row(
-              children: [
-                Text(
-                  '${_assign ? 'Team' : 'My week'} › ',
-                  style: theme.textTheme.bodyLarge?.copyWith(
-                    color: c.textMuted,
-                  ),
-                ),
-                Expanded(
-                  child: Text(
-                    title,
-                    style: theme.textTheme.bodyLarge?.copyWith(
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                ),
-                if (_isNew && !_asVisa) ...[
-                  TextButton.icon(
-                    key: const ValueKey('template-use'),
-                    style: TextButton.styleFrom(
-                      foregroundColor: c.textSecondary,
-                    ),
-                    onPressed: _busy ? null : _useTemplate,
-                    icon: const Icon(Icons.bookmarks_outlined, size: 17),
-                    label: const Text('Use a template'),
-                  ),
-                  IconButton(
-                    key: const ValueKey('template-save'),
-                    tooltip: 'Save as template',
-                    visualDensity: VisualDensity.compact,
-                    onPressed: _busy ? null : _saveTemplate,
-                    icon: const Icon(Icons.bookmark_add_outlined, size: 19),
-                  ),
-                ],
-                IconButton(
-                  key: const ValueKey('report-close'),
-                  tooltip: 'Close',
-                  visualDensity: VisualDensity.compact,
-                  onPressed: _busy ? null : _close,
-                  icon: const Icon(Icons.close, size: 20),
-                ),
-              ],
-            ),
-      scrollable: true,
-      content: SizedBox(
-        width: 600,
-        child: Column(
+      title: page ? Text(title) : _band(theme, title),
+      scrollable: page,
+      content: _scrolls(
+        page,
+        Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -1747,7 +1947,7 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
                               'From template “$_templateName”',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: muted?.copyWith(fontSize: 12.5),
+                              style: muted,
                             ),
                           ),
                         ],
@@ -1806,67 +2006,76 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
               ),
               const SizedBox(height: 16),
             ],
-            if (_assign) ..._peoplePicker(theme, muted),
+            if (_assign) ...[
+              _card(
+                c,
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: _peoplePicker(theme, muted),
+                ),
+              ),
+              const SizedBox(height: 12),
+            ],
             if (_asVisa) ...[
               const SizedBox(height: 6),
               VisaFields(controller: _visa, enabled: !_busy),
               const SizedBox(height: 18),
             ],
-            TextField(
-              key: const ValueKey('report-description'),
-              controller: _title,
-              autofocus: !_assign,
-              enabled: !_busy,
-              maxLength: 300,
-              textCapitalization: TextCapitalization.sentences,
-              spellCheckConfiguration: AppSpellCheck.configuration,
-              contextMenuBuilder: spellCheckMenu,
-              textInputAction: TextInputAction.next,
-              style: theme.textTheme.headlineSmall?.copyWith(
-                fontWeight: FontWeight.w600,
-                fontSize: phone ? 22 : 27,
-                letterSpacing: -0.3,
-              ),
-              decoration: _bare(
-                _submitting
-                    ? 'What you did, e.g. Followed up 12 applications'
-                    : 'Task title',
-                theme.textTheme.headlineSmall?.copyWith(
-                  fontWeight: FontWeight.w600,
-                  fontSize: phone ? 22 : 27,
-                  letterSpacing: -0.3,
-                  color: c.textMuted,
-                ),
-              ),
-            ),
-            // A line under the title: where the details go.
-            Divider(height: 14, thickness: 1, color: c.border),
-            MentionAutocomplete(
-              controller: _details,
-              people: widget.meta.mentionable,
-              keyPrefix: 'report-mention',
-              child: TextField(
-                key: const ValueKey('report-details'),
-                controller: _details,
+            _written(page, c, [
+              TextField(
+                key: const ValueKey('report-description'),
+                controller: _title,
+                autofocus: !_assign,
                 enabled: !_busy,
-                minLines: 2,
-                maxLines: 6,
-                maxLength: 4000,
+                maxLength: 300,
                 textCapitalization: TextCapitalization.sentences,
                 spellCheckConfiguration: AppSpellCheck.configuration,
                 contextMenuBuilder: spellCheckMenu,
-                style: theme.textTheme.bodyLarge,
+                textInputAction: TextInputAction.next,
+                style: theme.textTheme.headlineSmall?.copyWith(
+                  fontWeight: FontWeight.w600,
+                  letterSpacing: -0.3,
+                ),
                 decoration: _bare(
                   _submitting
-                      ? 'What was done, for the reviewer. Type @ to tell someone.'
-                      : _asVisa
-                      ? 'What to know about the client. Type @ to tell someone.'
-                      : 'Add details. Type @ to tell someone.',
-                  theme.textTheme.bodyLarge?.copyWith(color: c.textMuted),
+                      ? 'What you did, e.g. Followed up 12 applications'
+                      : 'Task title',
+                  theme.textTheme.headlineSmall?.copyWith(
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: -0.3,
+                    color: c.textMuted,
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(height: 14),
+              // A line under the title: where the details go.
+              Divider(height: 18, thickness: 1, color: c.borderSubtle),
+              MentionAutocomplete(
+                controller: _details,
+                people: widget.meta.mentionable,
+                keyPrefix: 'report-mention',
+                child: TextField(
+                  key: const ValueKey('report-details'),
+                  controller: _details,
+                  enabled: !_busy,
+                  minLines: 2,
+                  maxLines: 6,
+                  maxLength: 4000,
+                  textCapitalization: TextCapitalization.sentences,
+                  spellCheckConfiguration: AppSpellCheck.configuration,
+                  contextMenuBuilder: spellCheckMenu,
+                  style: theme.textTheme.bodyLarge,
+                  decoration: _bare(
+                    _submitting
+                        ? 'What was done, for the reviewer. Type @ to tell someone.'
+                        : _asVisa
+                        ? 'What to know about the client. Type @ to tell someone.'
+                        : 'Add details. Type @ to tell someone.',
+                    theme.textTheme.bodyLarge?.copyWith(color: c.textMuted),
+                  ),
+                ),
+              ),
+            ]),
+            const SizedBox(height: 12),
             if (_submitting)
               Container(
                 key: const ValueKey('report-done-note'),
@@ -1883,39 +2092,32 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
                 ),
               )
             else if (!page || _dueOpen)
-              Container(
+              _card(
+                c,
                 key: const ValueKey('report-due-box'),
                 padding: EdgeInsets.fromLTRB(
-                  phone ? 10 : 18,
+                  phone ? 10 : 14,
                   14,
-                  phone ? 10 : 18,
-                  10,
+                  phone ? 10 : 14,
+                  8,
                 ),
-                decoration: BoxDecoration(
-                  color: c.bg,
-                  border: Border.all(color: c.border),
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: Column(
+                Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Padding(
-                      padding: const EdgeInsets.only(left: 4, bottom: 12),
-                      child: Text(
-                        'When is it due?',
-                        style: theme.textTheme.titleSmall?.copyWith(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
+                    _cardTitle(
+                      theme,
+                      Icons.calendar_today_outlined,
+                      Tone.amber,
+                      'When is it due?',
                     ),
+                    const SizedBox(height: 12),
                     _dayTiles(theme, c),
                   ],
                 ),
               ),
             if (!page) ...[
-              const SizedBox(height: 16),
-              Wrap(spacing: 8, runSpacing: 8, children: _chips(theme, c)),
+              const SizedBox(height: 12),
+              _tiles(_chips(theme, c)),
             ],
             if (blocked) ...[
               const SizedBox(height: 12),
@@ -2032,32 +2234,51 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
               ),
             ],
             if (!page && !showMore && extras.isNotEmpty)
-              Align(
-                alignment: Alignment.centerLeft,
-                child: Padding(
-                  padding: const EdgeInsets.only(top: 10),
-                  child: DashedBorder(
-                    color: c.borderStrong,
-                    radius: Dt.rLg,
-                    child: Material(
-                      color: Colors.transparent,
-                      child: InkWell(
-                        key: const ValueKey('report-more'),
-                        borderRadius: BorderRadius.circular(Dt.rLg),
-                        onTap: _busy
-                            ? null
-                            : () => setState(() => _moreOpen = true),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 14,
-                            vertical: 10,
-                          ),
-                          child: Text(
-                            '+ ${_capitalised(_listed(extras))}',
-                            style: theme.textTheme.bodyLarge?.copyWith(
-                              color: c.textSecondary,
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: DashedBorder(
+                  color: c.borderStrong,
+                  radius: Dt.rLg,
+                  child: Material(
+                    color: Colors.transparent,
+                    child: InkWell(
+                      key: const ValueKey('report-more'),
+                      borderRadius: BorderRadius.circular(Dt.rLg),
+                      onTap: _busy
+                          ? null
+                          : () => setState(() => _moreOpen = true),
+                      child: Padding(
+                        padding: const EdgeInsets.all(11),
+                        child: Row(
+                          children: [
+                            const PickIcon(
+                              Icons.checklist_rounded,
+                              Tone.blue,
+                              size: 34,
                             ),
-                          ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    _capitalised(_listed(extras)),
+                                    style: theme.textTheme.titleSmall,
+                                  ),
+                                  Text(
+                                    'Break it into steps, or have it come '
+                                    'back every week or month',
+                                    style: muted,
+                                  ),
+                                ],
+                              ),
+                            ),
+                            Icon(
+                              Icons.add_rounded,
+                              size: 18,
+                              color: c.textMuted,
+                            ),
+                          ],
                         ),
                       ),
                     ),
@@ -2065,17 +2286,24 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
                 ),
               ),
             if (showMore && !_submitting) ...[
-              const SizedBox(height: 14),
-              ChecklistEditor(
-                key: const ValueKey('report-checklist'),
-                items: _checklist,
-                enabled: !_busy,
-                people: widget.meta.mentionable,
-                links: checklistLinks(ref, reference: _refs.text),
-                onChanged: (items) {
-                  setState(() => _checklist = items);
-                  _typedDraft();
-                },
+              const SizedBox(height: 12),
+              _card(
+                c,
+                ChecklistEditor(
+                  key: const ValueKey('report-checklist'),
+                  items: _checklist,
+                  enabled: !_busy,
+                  people: widget.meta.mentionable,
+                  links: checklistLinks(
+                    ref,
+                    reference: _refs.text,
+                    task: _e?.id,
+                  ),
+                  onChanged: (items) {
+                    setState(() => _checklist = items);
+                    _typedDraft();
+                  },
+                ),
               ),
               _sectionLabel(theme, 'Repeats'),
               Wrap(
@@ -2250,6 +2478,29 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
     );
   }
 
+  /// The title and the details: on a card of their own in a window.
+  Widget _written(bool page, Clarity c, List<Widget> fields) {
+    final both = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: fields,
+    );
+    return page
+        ? both
+        : _card(c, both, padding: const EdgeInsets.fromLTRB(16, 12, 16, 10));
+  }
+
+  /// In a window the form scrolls under its top; a phone's page scrolls by
+  /// itself.
+  Widget _scrolls(bool page, Widget form) => page
+      ? form
+      : SizedBox(
+          width: 660,
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(24, 18, 24, 20),
+            child: form,
+          ),
+        );
+
   static String _listed(List<String> parts) => parts.length < 2
       ? parts.join()
       : '${parts.sublist(0, parts.length - 1).join(', ')} and ${parts.last}';
@@ -2278,8 +2529,16 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
     ];
     final left = _assignable.length - chosen.length;
     return [
-      Text('FOR', style: microLabel(theme)),
-      const SizedBox(height: 6),
+      _cardTitle(
+        theme,
+        Icons.person_add_alt_1_outlined,
+        Tone.blue,
+        'Who is it for?',
+        end: chosen.length > 1
+            ? Text('${chosen.length} people', style: muted)
+            : null,
+      ),
+      const SizedBox(height: 10),
       // Type a name or department straight into the field; the matches
       // open under it.
       _PersonSearchField(
@@ -2303,6 +2562,7 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
             for (final p in chosen)
               InputChip(
                 key: ValueKey('assigned-${p.id}'),
+                avatar: Initial(p.fullName, size: 22),
                 label: Text(
                   [
                     p.fullName,
@@ -2319,12 +2579,10 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
       ],
       const SizedBox(height: 6),
       Text(
-        'Choose one or more people. Each gets their own copy on their list, '
-        'marked as from you, and a notification. When they submit it, it '
-        'comes to you for review.',
+        'Each person gets their own copy and a notification. It comes back '
+        'to you for review.',
         style: muted,
       ),
-      const SizedBox(height: 10),
     ];
   }
 }

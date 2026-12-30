@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../design/app_theme.dart';
-import '../../design/tone.dart';
 import '../../widgets/app_dialog.dart';
 import '../../widgets/motion.dart';
 import '../../widgets/parts/parts.dart';
@@ -397,11 +396,7 @@ class _PickDialogState<T> extends State<_PickDialog<T>> {
             // Looking: a line that's there without moving the list.
             SizedBox(
               height: 8,
-              child: _busy && found != null
-                  ? const Align(
-                      child: LinearProgressIndicator(minHeight: 2),
-                    ) // style: over the rows, which stay
-                  : null,
+              child: _busy && found != null ? const Align(child: _line) : null,
             ),
             Expanded(
               child: _error != null
@@ -454,3 +449,5 @@ class _PickDialogState<T> extends State<_PickDialog<T>> {
     );
   }
 }
+
+const _line = LinearProgressIndicator(minHeight: 2); // style: the rows stay

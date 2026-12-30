@@ -354,8 +354,7 @@ Future<List<int>> shownIds() async {
   final android = await _android();
   return [
     for (final n in await android?.getActiveNotifications() ?? const [])
-      if (int.tryParse('${n.tag}'.replaceFirst('report-', '')) case final id?)
-        id,
+      ?int.tryParse('${n.tag}'.replaceFirst('report-', '')),
   ];
 }
 

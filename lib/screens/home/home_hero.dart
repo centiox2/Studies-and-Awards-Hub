@@ -53,7 +53,7 @@ class HomeHero extends ConsumerWidget {
       key: const ValueKey('home-hero'),
       borderRadius: BorderRadius.circular(Dt.rLg),
       child: CustomPaint(
-        painter: _HeroPainter(
+        painter: NavyPanel(
           look.mine,
           line: look.mineText.withValues(alpha: .07),
           gold: look.gold.withValues(alpha: .22),
@@ -128,7 +128,6 @@ class _Actions extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final sizes = context.sizes;
     // One left over shows itself, rather than a menu of one.
     const n = 3;
     final most = few ? n + 2 : n + 1;
@@ -313,35 +312,4 @@ class _Tile extends StatelessWidget {
       ),
     );
   }
-}
-
-/// The panel's colour with the conversations' drawings faintly on it.
-class _HeroPainter extends CustomPainter {
-  const _HeroPainter(this.color, {required this.line, required this.gold});
-
-  final Color color;
-  final Color line;
-  final Color gold;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    canvas
-      ..drawRect(Offset.zero & size, Paint()..color = color)
-      ..clipRect(Offset.zero & size);
-    // On the right half only: the words are on the left.
-    final from = size.width > 700 ? size.width * .55 : size.width * .7;
-    for (var x = from; x < size.width; x += wallpaperTile.width) {
-      for (var y = 0.0; y < size.height; y += wallpaperTile.height) {
-        canvas
-          ..save()
-          ..translate(x, y);
-        paintWallpaperTile(canvas, line: line, gold: gold);
-        canvas.restore();
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(_HeroPainter old) =>
-      old.color != color || old.line != line || old.gold != gold;
 }

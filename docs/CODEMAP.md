@@ -227,7 +227,7 @@ Reading and writing the device database.
 | --- | --- | --- |
 | [bulk_bar.dart](../lib/screens/daily_reports/bulk_bar.dart) | The bar over the board while choosing cards: how many are chosen, what can be done with them, and Done. Esc leaves it too. | BulkAction, BulkBar, pickPerson() |
 | [checklist.dart](../lib/screens/daily_reports/checklist.dart) | A task's checklist: a progress line, each item with its box (tap the text to change it, drag the handle to move it, × to remove it), and a field to add the next. Every change goes to [onChanged] at once. | ChecklistEditor, showMatchWordsDialog() |
-| [checklist_links.dart](../lib/screens/daily_reports/checklist_links.dart) | What a checklist needs to link payments to its steps. | ChecklistLinks, checklistLinks() |
+| [checklist_links.dart](../lib/screens/daily_reports/checklist_links.dart) | What a checklist's steps can be about, and how to find, name and open each. What isn't given isn't offered. | ChecklistLinks, checklistLinks() |
 | [choice_bar.dart](../lib/screens/daily_reports/choice_bar.dart) | One of a few, side by side on a grey track with the chosen one raised. They share the width evenly when they fit, by their words when only that fits, else two in a row. | ChoiceBar |
 | [comment_reactions.dart](../lib/screens/daily_reports/comment_reactions.dart) | [comment] with [me]'s [emoji] added, or taken back if it was there (shown at once while the online database is asked). | toggledReaction(), reactedBy() |
 | [daily_reports_screen.dart](../lib/screens/daily_reports/daily_reports_screen.dart) | Daily reports, as tasks on boards. - My board: add work; your tasks in To do, In review and Approved. Drag a card onto In review to send it (or Wrap up my day), back to take it back. | DailyReportsScreen |
@@ -248,7 +248,7 @@ Reading and writing the device database.
 | [task_board.dart](../lib/screens/daily_reports/task_board.dart) | Tasks as a board: a column per stage with its count, each task a card with its title, labels (due date, who assigned it, comments) and, when it's High or Urgent, its urgency. | BoardColumn, boardColumnOf(), canMoveOnBoard(), canMoveOnTeamBoard(), TaskBoard |
 | [task_countries.dart](../lib/screens/daily_reports/task_countries.dart) | A task's flags in a row (nothing when it has none); pointing at them names the countries. | taskCountry(), countryNames(), TaskFlags, CountryPicker, CountryMenu |
 | [task_detail.dart](../lib/screens/daily_reports/task_detail.dart) | A task in full: where it is, when it's due, who it's for, its steps and files, and beside them what it is and its conversation ([talk]: a phone opens on that). | showReportDetails() |
-| [task_files.dart](../lib/screens/daily_reports/task_files.dart) | A task's files: each with its size, who added it and when; Open hands it to the app the computer uses for that kind of file (a phone or the browser saves a copy instead). Attach adds files (10 MB each); | TaskFiles |
+| [task_files.dart](../lib/screens/daily_reports/task_files.dart) | A task's files: each with its size, who added it and when; Open hands it to the app the computer uses for that kind of file (a phone or the browser saves a copy instead). Attach adds files (10 MB each); | TaskFiles, TaskFilesState |
 | [task_records.dart](../lib/screens/daily_reports/task_records.dart) | The records linked to a task, each with its main fields, to change here. [onLeave] closes the task, to go to the Tables page. | linkTaskRecord(), TaskRecordsBox, NewTaskRecords |
 | [task_slip.dart](../lib/screens/daily_reports/task_slip.dart) | One task in a phone's list, like a boarding pass: a tinted band on top says how it stands and when it's due, then a tear line with a notch at each side, then the task itself. | TaskSlip, SlipBorder |
 | [task_templates.dart](../lib/screens/daily_reports/task_templates.dart) | A template's name, who sees it and what it fills in: for a new one (Save as template) or one being changed ([existing]). | templateSummary(), showTemplatePicker(), showSaveTemplate(), TemplateEditor |
@@ -269,7 +269,7 @@ Reading and writing the device database.
 | [chat_shared_card.dart](../lib/screens/daily_reports/chat/chat_shared_card.dart) | Something of the app in a message: what it is, its name and the few facts that matter, as they are now. Pressed, it opens. | sharedIcon(), sharedTab(), sharedTitle(), paymentName(), openSharedCard(), showPaymentCard(), ChatSharedCard |
 | [chat_source.dart](../lib/screens/daily_reports/chat/chat_source.dart) | Where a conversation lives online: a task's, or a chat of the Inbox. Everything that shows one (chat_controller.dart and the rest of this folder) is the same for both. | ChatSource, TaskChatSource, InboxChatSource |
 | [chat_style.dart](../lib/screens/daily_reports/chat/chat_style.dart) | The conversation's own colours: a warm paper, your messages in the office's navy with its gold, others' on white. | ChatColors, chatName(), BubblePainter, openWebPage(), emojiSpans(), ChatWords, clockText(), shortMessage(), sharedName(), navyButton() |
-| [chat_wallpaper.dart](../lib/screens/daily_reports/chat/chat_wallpaper.dart) | The conversation's wallpaper: small line drawings of the office's work (caps, passports, planes, certificates) and its mark, repeated. They are drawn once into one small picture, which is then repeated: | ChatWallpaper, paintWallpaperTile(), wallpaperPath() |
+| [chat_wallpaper.dart](../lib/screens/daily_reports/chat/chat_wallpaper.dart) | The conversation's wallpaper: small line drawings of the office's work (caps, passports, planes, certificates) and its mark, repeated. They are drawn once into one small picture, which is then repeated: | ChatWallpaper, paintWallpaperTile(), wallpaperPath(), NavyPanel |
 | [forward_dialog.dart](../lib/screens/daily_reports/chat/forward_dialog.dart) | Asks which chats and tasks to send a message on to. Null: cancelled. | PickedTalks, pickForward(), pickChat() |
 | [task_conversation.dart](../lib/screens/daily_reports/chat/task_conversation.dart) | Who is in the conversation, and who is typing. | namesText(), typingText(), groupEventText(), ChatHeader, ChatAction, ChatConversation |
 
@@ -1158,11 +1158,13 @@ first (`p_token`) and checks access with `private.` helpers.
 | `check_token` | [20261104090000_profiles.sql](../supabase/migrations/20261104090000_profiles.sql) |  |
 | `clean_actions` | [20270106090000_action_rights.sql](../supabase/migrations/20270106090000_action_rights.sql) |  |
 | `clean_cards` | [20261227090000_account_roles.sql](../supabase/migrations/20261227090000_account_roles.sql) |  |
-| `clean_checklist` | [20270101090000_visa_tasks.sql](../supabase/migrations/20270101090000_visa_tasks.sql) |  |
+| `clean_checklist` | [20270129090000_step_links.sql](../supabase/migrations/20270129090000_step_links.sql) |  |
 | `clean_countries` | [20261228090000_task_countries.sql](../supabase/migrations/20261228090000_task_countries.sql) |  |
 | `clean_match` | [20270101090000_visa_tasks.sql](../supabase/migrations/20270101090000_visa_tasks.sql) |  |
 | `clean_outputs` | [20261109140000_review_fixes.sql](../supabase/migrations/20261109140000_review_fixes.sql) |  |
 | `clean_pages` | [20261227090000_account_roles.sql](../supabase/migrations/20261227090000_account_roles.sql) |  |
+| `clean_step_files` | [20270129090000_step_links.sql](../supabase/migrations/20270129090000_step_links.sql) |  |
+| `clean_step_records` | [20270129090000_step_links.sql](../supabase/migrations/20270129090000_step_links.sql) |  |
 | `clean_template_body` | [20270107090000_task_templates_comments.sql](../supabase/migrations/20270107090000_task_templates_comments.sql) |  |
 | `clean_username` | [20261109090000_user_accounts.sql](../supabase/migrations/20261109090000_user_accounts.sql) |  |
 | `clean_visa` | [20270101090000_visa_tasks.sql](../supabase/migrations/20270101090000_visa_tasks.sql) |  |
@@ -1288,7 +1290,7 @@ first (`p_token`) and checks access with `private.` helpers.
 | `inbox_words` | [20270126090000_inbox.sql](../supabase/migrations/20270126090000_inbox.sql) |  |
 | `is_helper` | [20261226090000_daily_reports_fixes.sql](../supabase/migrations/20261226090000_daily_reports_fixes.sql) |  |
 | `is_reviewer` | [20261230090000_tasks_reviewers_takeback.sql](../supabase/migrations/20261230090000_tasks_reviewers_takeback.sql) |  |
-| `keep_step_meta` | [20270101090000_visa_tasks.sql](../supabase/migrations/20270101090000_visa_tasks.sql) |  |
+| `keep_step_meta` | [20270129090000_step_links.sql](../supabase/migrations/20270129090000_step_links.sql) |  |
 | `kenya_now_text` | [20261110120000_airtable_sync.sql](../supabase/migrations/20261110120000_airtable_sync.sql) |  |
 | `known_user` | [20261120090000_review_fixes.sql](../supabase/migrations/20261120090000_review_fixes.sql) |  |
 | `leave_allowance` | [20270106100000_leave_calendar.sql](../supabase/migrations/20270106100000_leave_calendar.sql) |  |
@@ -1342,6 +1344,7 @@ first (`p_token`) and checks access with `private.` helpers.
 | `staff_profile_json` | [20270106110000_staff_profiles.sql](../supabase/migrations/20270106110000_staff_profiles.sql) |  |
 | `staff_sees_tasks` | [20270106110000_staff_profiles.sql](../supabase/migrations/20270106110000_staff_profiles.sql) |  |
 | `stamp_count_editor` | [20261208090000_count_editor.sql](../supabase/migrations/20261208090000_count_editor.sql) |  |
+| `step_records_link` | [20270129090000_step_links.sql](../supabase/migrations/20270129090000_step_links.sql) |  |
 | `student_access` | [20261206150000_student_tracker.sql](../supabase/migrations/20261206150000_student_tracker.sql) |  |
 | `student_audit` | [20261220090000_students_write_back.sql](../supabase/migrations/20261220090000_students_write_back.sql) |  |
 | `student_choices` | [20261220090000_students_write_back.sql](../supabase/migrations/20261220090000_students_write_back.sql) |  |
@@ -1634,6 +1637,7 @@ first (`p_token`) and checks access with `private.` helpers.
 - [20270126090000_inbox.sql](../supabase/migrations/20270126090000_inbox.sql): The Inbox: chats between two people and groups (docs/inbox.md). * Only the people in a chat read it. There is no way round that for an admin: every function here starts from private.inbox_me.
 - [20270127090000_security_overview.sql](../supabase/migrations/20270127090000_security_overview.sql): Security (5.0 plan, batch L): * Someone signing in on a device they haven't used before is told so on the devices they are signed in on already ("new_device"). * Admins get one look at the accounts:
 - [20270128090000_inbox_polish.sql](../supabase/migrations/20270128090000_inbox_polish.sql): The Inbox, after its first days in use. * One payment can be shared in a chat (sahub://payment/<number>), shown only to those who see money, as a period of revenue is. * Who is writing shows in the list of chats too:
+- [20270129090000_step_links.sql](../supabase/migrations/20270129090000_step_links.sql): Records and files on a checklist's steps (docs/tables.md). * A step keeps which records of the Tables page and which of the task's files it is about, by number only: {"records": [{"table", "rec"}], "files": [1, 2]}.
 
 ## Edge functions (`supabase/functions/`)
 

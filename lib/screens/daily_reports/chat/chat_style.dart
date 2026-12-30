@@ -315,7 +315,7 @@ class _ChatWordsState extends State<ChatWords> {
   Widget build(BuildContext context) {
     // Flutter makes what's between the words as much larger as the words
     // are; the room was measured that large already.
-    final letter = widget.style?.fontSize ?? 14;
+    final letter = widget.style.fontSize ?? 14;
     final scaled = MediaQuery.textScalerOf(context).scale(letter) / letter;
     return widget.selectable
         ? SelectableText.rich(TextSpan(children: _spans), style: widget.style)

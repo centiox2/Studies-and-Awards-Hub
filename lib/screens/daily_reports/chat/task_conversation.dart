@@ -674,12 +674,13 @@ class _ChatConversationState extends ConsumerState<ChatConversation> {
       await WidgetsBinding.instance.endOfFrame;
     }
     for (var i = 0; i < 400 && mounted; i++) {
+      final time = Motion.of(context, Motion.medium);
       final spot = _spots[id]?.currentContext;
       if (spot != null && spot.mounted) {
         await Scrollable.ensureVisible(
           spot,
           alignment: .5,
-          duration: Motion.of(context, Motion.medium),
+          duration: time,
           curve: Motion.curve,
         );
         break;

@@ -1,12 +1,15 @@
 import 'dart:async';
 
 import 'package:client_tracker/app.dart';
+import 'package:client_tracker/services/alert_sound.dart';
 import 'package:client_tracker/services/app_links.dart';
 import 'package:client_tracker/services/cloud/cloud_api.dart';
 import 'package:client_tracker/services/daily_reports_service.dart';
 import 'package:client_tracker/services/inbox_service.dart';
 import 'package:client_tracker/state/app_state.dart';
+import 'package:client_tracker/state/cloud_sync.dart';
 import 'package:client_tracker/widgets/detail_pane.dart';
+import 'package:client_tracker/widgets/notification_card.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -30,6 +33,9 @@ class _Me extends CurrentUserNotifier {
 
 void main() {
   late FakeInbox inbox;
+
+  /// The sounds played, by how loud.
+  final heard = <double>[];
   setUpAll(loadShotFonts);
 
   Finder key(String k) => find.byKey(ValueKey(k));
@@ -43,6 +49,7 @@ void main() {
     bool tasksDown = false,
   }) async {
     inbox = with_ ?? sampleInbox();
+    heard.clear();
     SharedPreferences.setMockInitialValues({
       'themeMode':
           (brightness == Brightness.dark ? ThemeMode.dark : ThemeMode.light)
@@ -58,6 +65,14 @@ void main() {
       ProviderScope(
         overrides: [
           databaseProvider.overrideWithValue(db),
+          alertPlayerProvider.overrideWithValue((
+            sound, {
+            double volume = 1,
+            bool anyway = false,
+          }) async {
+            heard.add(volume);
+            return true;
+          }),
           currentUserProvider.overrideWith(_Me.new),
           adminSessionProvider.overrideWith(SignedInSession.new),
           navTabProvider.overrideWith(() => InitialTab(AppTab.inbox)),
@@ -105,7 +120,14 @@ void main() {
     expect(key('inbox-nothing-open'), findsOne);
     expect(top(tester, 'inbox-chat-1'), lessThan(top(tester, 'inbox-chat-2')));
     expect(key('inbox-chat-5'), findsNothing);
-    expect(key('inbox-task-1'), findsNothing);
+    // A task's conversation among them, by when something was last said.
+    expect(
+      top(tester, 'inbox-task-1'),
+      allOf(
+        greaterThan(top(tester, 'inbox-chat-1')),
+        lessThan(top(tester, 'inbox-chat-2')),
+      ),
+    );
     expect(find.text('Ellis: Thanks! I’ll tell my students today.'), findsOne);
     expect(find.text('Yes, until five'), findsOne);
 
@@ -122,6 +144,7 @@ void main() {
     await tap(tester, 'inbox-filter-all');
     await tap(tester, 'inbox-archive');
     expect(key('inbox-chat-5'), findsOne);
+    expect(key('inbox-task-1'), findsNothing);
     expect(key('inbox-chat-1'), findsNothing);
     await tap(tester, 'inbox-archive-back');
     expect(key('inbox-chat-1'), findsOne);
@@ -302,6 +325,183 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  ProviderContainer container(WidgetTester tester) =>
+      ProviderScope.containerOf(tester.element(find.byType(ClientTrackerApp)));
+
+  /// Someone says something in [chat]; the online database rings.
+  Future<void> hear(WidgetTester tester, int chat, int id, String body) async {
+    (inbox.chats[chat]!['messages']! as List<Map<String, Object?>>).add(
+      inbox.message(id, 2, body, 0),
+    );
+    inbox.chats[chat]!['upto'] = id - 1;
+    container(tester).read(inboxRingProvider.notifier).ring();
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('a message in the open chat is heard, softly; not when muted', (
+    tester,
+  ) async {
+    await pump(tester);
+    await tap(tester, 'inbox-chat-2');
+    expect(heard, isEmpty);
+    await hear(tester, 2, 950, 'On my way');
+    expect(find.text('On my way', findRichText: true), findsWidgets);
+    expect(heard, [AlertSounds.frontVolume]);
+    // Your own aren't.
+    await say(tester, 'See you');
+    expect(heard, hasLength(1));
+
+    await pump(tester);
+    await tap(tester, 'inbox-chat-4');
+    await hear(tester, 4, 951, 'Chapati it is');
+    expect(heard, isEmpty);
+  });
+
+  testWidgets('a notification opens the message, also one that isn’t in the '
+      'copy kept here', (tester) async {
+    await pump(tester);
+    await tap(tester, 'inbox-chat-2');
+    await tap(tester, 'inbox-chat-1');
+    // Said since: nothing rang.
+    (inbox.chats[2]!['messages']! as List<Map<String, Object?>>).add(
+      inbox.message(960, 2, 'The letter came', 0),
+    );
+    container(tester)
+        .read(chatRequestProvider.notifier)
+        .open(const ChatRequest(2, message: 960));
+    await tester.pumpAndSettle();
+    expect(find.text('The letter came', findRichText: true), findsWidgets);
+    expect(find.textContaining('isn’t there'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('@ offers everyone, and says who isn’t in the chat', (
+    tester,
+  ) async {
+    await pump(tester);
+    await tap(tester, 'inbox-chat-2');
+    await tester.enterText(key('comment-field'), 'Ask @');
+    await tester.pumpAndSettle();
+    expect(key('mention-list'), findsOne);
+    expect(key('mention-ellis'), findsOne);
+    expect(key('mention-grace'), findsOne);
+    expect(find.text('Not in this chat'), findsWidgets);
+    await tap(tester, 'mention-ellis');
+    expect(find.textContaining('@ellis', findRichText: true), findsWidgets);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('who is writing shows under the chat’s name in the list', (
+    tester,
+  ) async {
+    await pump(tester);
+    expect(find.textContaining('typing'), findsNothing);
+    inbox.writing[2] = [2];
+    container(tester).read(inboxTypingRingProvider.notifier).ring();
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(
+        of: key('inbox-chat-2'),
+        matching: find.textContaining('typing'),
+      ),
+      findsOne,
+    );
+    inbox.writing.clear();
+    container(tester).read(inboxTypingRingProvider.notifier).ring();
+    await tester.pumpAndSettle();
+    expect(find.textContaining('typing'), findsNothing);
+  });
+
+  testWidgets('one window to share from: a payment is found and sent', (
+    tester,
+  ) async {
+    await pump(tester);
+    await tap(tester, 'inbox-chat-2');
+    await tap(tester, 'chat-attach');
+    for (final gone in [
+      'chat-share-student',
+      'chat-share-client',
+      'chat-share-table',
+    ]) {
+      expect(key(gone), findsNothing);
+    }
+    await tap(tester, 'chat-share-task');
+    for (final tab in ['task', 'revenue', 'news', 'page']) {
+      expect(key('share-tab-$tab'), findsOne);
+    }
+    await tap(tester, 'share-tab-revenue');
+    final payments = find.byWidgetPredicate(
+      (w) =>
+          w.key is ValueKey<String> &&
+          (w.key! as ValueKey<String>).value.startsWith('share-payment-'),
+    );
+    expect(payments, findsWidgets);
+    final id = (tester.widget(payments.first).key! as ValueKey<String>).value
+        .substring('share-payment-'.length);
+    await tester.tap(payments.first);
+    await tester.pumpAndSettle();
+    expect(key('chat-sharing'), findsOne);
+    await tap(tester, 'comment-send');
+    expect(inbox.last('inbox_send')['p_card'], 'sahub://payment/$id');
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a notification’s card: opens it, or marks it as read', (
+    tester,
+  ) async {
+    await pump(tester);
+    var opened = 0, read = 0;
+    void show() =>
+        ScaffoldMessenger.of(tester.element(key('inbox-list'))).showSnackBar(
+          SnackBar(
+            content: NotificationNotice(
+              text: 'Ellis Ndegwa',
+              detail: 'Are you in the office today?',
+              who: 'Ellis Ndegwa',
+              place: 'Inbox',
+              onOpen: () => opened++,
+              onRead: () => read++,
+            ),
+          ),
+        );
+    show();
+    await tester.pumpAndSettle();
+    expect(key('notification-card'), findsOne);
+    await tap(tester, 'notification-read');
+    expect((opened, read), (0, 1));
+    expect(key('notification-card'), findsNothing);
+    show();
+    await tester.pumpAndSettle();
+    await tap(tester, 'notification-card');
+    expect((opened, read), (1, 1));
+    expect(key('notification-card'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a phone’s keyboard: the chat is laid out once, over it', (
+    tester,
+  ) async {
+    await pump(tester, size: const Size(375, 812));
+    await tap(tester, 'inbox-chat-2');
+    final before = tester.getBottomLeft(key('comment-field')).dy;
+    for (final up in [80.0, 180.0, 300.0]) {
+      tester.view.viewInsets = FakeViewPadding(bottom: up);
+      await tester.pump(const Duration(milliseconds: 16));
+      // Moved along with it at once.
+      expect(
+        tester.getBottomLeft(key('comment-field')).dy,
+        closeTo(before - up, 40),
+      );
+    }
+    await tester.pump(const Duration(milliseconds: 150));
+    await tester.pumpAndSettle();
+    expect(tester.getBottomLeft(key('comment-field')).dy, lessThan(812 - 300));
+    tester.view.viewInsets = FakeViewPadding.zero;
+    await tester.pumpAndSettle();
+    expect(tester.getBottomLeft(key('comment-field')).dy, closeTo(before, .5));
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('a page is put with a message', (tester) async {
     await pump(tester);
     await tap(tester, 'inbox-chat-2');
@@ -345,6 +545,12 @@ void main() {
     expect(AppLink.chat(7, 31).url, 'sahub://chat/7/31');
   });
 
+  test('a link opens a payment', () {
+    final link = AppLink.parse(AppLink.payment(12).url)!;
+    expect((link.kind, link.id), (LinkKind.payment, '12'));
+    expect(AppLink.parse('sahub://payment/x'), isNull);
+  });
+
   test('problems are said in plain words', () {
     for (final code in ['unknown_chat', 'last_manager', 'inbox_full']) {
       expect(describeInboxError(CloudException(code)), isNot(contains('_')));
@@ -374,7 +580,39 @@ void main() {
       await shot('chat');
       await tap(tester, 'chat-attach');
       await shot('share');
+      await tap(tester, 'chat-share-task');
+      await shot('share-task');
+      await tap(tester, 'share-tab-revenue');
+      await shot('share-revenue');
       await tester.tapAt(const Offset(2, 2));
+      await tester.pumpAndSettle();
+      if (key('share-dialog').evaluate().isNotEmpty) {
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+      }
+      await tester.enterText(key('comment-field'), 'Ask @');
+      await tester.pumpAndSettle();
+      await shot('mention');
+      await tester.enterText(key('comment-field'), '');
+      await tester.pumpAndSettle();
+      ScaffoldMessenger.of(tester.element(key('comment-field'))).showSnackBar(
+        SnackBar(
+          content: NotificationNotice(
+            text: 'Ellis Ndegwa in Admissions',
+            detail:
+                'The offer letter is here. Can you check the dates before we '
+                'send it on?',
+            who: 'Ellis Ndegwa',
+            place: 'Inbox',
+            openLabel: 'Reply',
+            onOpen: () {},
+            onRead: () {},
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await shot('notification');
+      await tester.pump(const Duration(seconds: 20));
       await tester.pumpAndSettle();
       await tap(tester, 'chat-who');
       await shot('group');

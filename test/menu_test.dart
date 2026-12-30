@@ -215,7 +215,7 @@ void main() {
     final container = await pump(tester);
     AppTab open() => container.read(navTabProvider);
     await tap(tester, 'menu-dailyReports');
-    expect(tabs(tester), ['My week', 'To-do', 'Team', 'Insights']);
+    expect(tabs(tester), ['My week', 'Team', 'To-do', 'Insights']);
     await tap(tester, 'tab-To-do');
     expect(open(), AppTab.todo);
     expect(key('todo-input'), findsOneWidget);
@@ -260,7 +260,7 @@ void main() {
   ) async {
     final container = await pump(tester, scope: ReportScope.own);
     await tap(tester, 'menu-dailyReports');
-    expect(tabs(tester), ['My week', 'To-do', 'Team']);
+    expect(tabs(tester), ['My week', 'Team', 'To-do']);
     await tap(tester, 'tab-To-do');
     await tap(tester, 'tab-Team');
     expect(container.read(navTabProvider), AppTab.dailyReports);

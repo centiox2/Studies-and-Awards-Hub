@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../design/app_theme.dart';
-import '../design/tone.dart';
 import 'app_toast.dart';
 import 'parts/buttons.dart';
 import 'parts/people.dart';

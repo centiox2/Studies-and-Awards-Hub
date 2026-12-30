@@ -516,9 +516,49 @@ void main() {
           ],
         ),
       );
+      await shot('9-new-task-top');
       await tester.ensureVisible(byKey('report-records-add'));
       await tester.pumpAndSettle();
       await shot('9-new-task');
+      await press(tester, 'report-more');
+      await tester.enterText(byKey('checklist-add'), 'Buy a stamp');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+      await tester.enterText(byKey('checklist-add'), 'Ask for a copy');
+      await press(tester, 'checklist-attach');
+      await shot('9-step-attach');
+      await tester.tapAt(const Offset(2, 2));
+      await tester.pumpAndSettle();
+      await tester.pumpWidget(const SizedBox());
+      await start(
+        tester,
+        size: size,
+        text: text,
+        ratio: ratio,
+        brightness: brightness,
+        press: (context) => showReportEditor(
+          context,
+          meta: ReportsMeta(
+            today: today,
+            myId: 1,
+            myName: 'Amina Wanjiku',
+            myDepartmentId: 1,
+            scope: ReportScope.own,
+            canAssign: true,
+            people: const [
+              ReportPerson(id: 2, fullName: 'Ellis Ndegwa', departmentId: 1),
+              ReportPerson(id: 3, fullName: 'Grace Otieno', departmentId: 1),
+            ],
+            departments: const [
+              Department(id: 1, name: 'Applications', outputs: []),
+            ],
+          ),
+          assign: true,
+          assignTo: 2,
+          title: 'Collect the stamped slip',
+        ),
+      );
+      await shot('9-assign');
       await tester.pumpWidget(const SizedBox());
     });
   }

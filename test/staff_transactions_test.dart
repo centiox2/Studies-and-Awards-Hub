@@ -396,6 +396,22 @@ void main() {
       find.byKey(ValueKey('checklist-payment-$stepId-$id')),
       findsOneWidget,
     );
+    // And while a step is being typed: it's on it once it's added.
+    await tester.enterText(
+      find.byKey(const ValueKey('checklist-add')),
+      'Keep the slip',
+    );
+    await tester.ensureVisible(find.byKey(const ValueKey('checklist-attach')));
+    await tester.tap(find.byKey(const ValueKey('checklist-attach')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('checklist-link-payment-new')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(ValueKey('pick-payment-$id')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(ValueKey('checklist-payment-new-$id')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('checklist-add-button')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(ValueKey('checklist-payment-new-$id')), findsNothing);
     if (capture) await shot('new-task-payments');
     await tester.tap(find.byKey(const ValueKey('report-save')));
     await tester.pumpAndSettle();
@@ -403,12 +419,17 @@ void main() {
         (calls.lastWhere((c) => c.$1 == 'report_save').$2!['p_report']! as Map)
             .cast<String, Object?>();
     expect(save['payment_ids'], [id]);
-    expect(save['checklist'], [
+    final steps = save['checklist']! as List;
+    expect((steps.last as Map)['text'], 'Keep the slip');
+    expect((steps.last as Map)['payments'], [id]);
+    expect(steps.take(1), [
       {
         'id': stepId,
         'text': 'Send the receipt',
         'done': false,
         'payments': [id],
+        'records': <Object?>[],
+        'files': <Object?>[],
       },
     ]);
     expect(tester.takeException(), isNull);
