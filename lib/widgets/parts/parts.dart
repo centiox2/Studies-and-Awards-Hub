@@ -6,6 +6,7 @@ export 'buttons.dart';
 export 'choices.dart';
 export 'fields.dart';
 export 'lists.dart';
+export 'logo_loading.dart';
 export 'messages.dart';
 export 'people.dart';
 export 'tags.dart';

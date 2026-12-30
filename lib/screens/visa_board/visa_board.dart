@@ -11,6 +11,7 @@ import '../../widgets/app_layout.dart';
 import '../../widgets/app_select.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/motion.dart';
+import '../../widgets/parts/logo_loading.dart';
 import '../daily_reports/report_style.dart';
 import '../daily_reports/task_countries.dart';
 import '../daily_reports/task_detail.dart' show showReportDetails;
@@ -269,10 +270,7 @@ class _Header extends StatelessWidget {
                 tooltip: 'Refresh',
                 onPressed: loading ? null : onRefresh,
                 icon: loading
-                    ? const SizedBox.square(
-                        dimension: 16,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
+                    ? const LogoLoading()
                     : const Icon(Icons.refresh, size: 20),
               ),
             if (!page)

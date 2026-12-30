@@ -8,6 +8,7 @@ import '../../state/cloud_sync.dart';
 import '../../widgets/app_dialog.dart';
 import '../../widgets/app_select.dart';
 import '../../widgets/motion.dart';
+import '../../widgets/parts/logo_loading.dart';
 import 'action_rights_field.dart';
 import 'users_section.dart'
     show describeAccountError, overviewCardChoices, pagesForRole;
@@ -511,10 +512,7 @@ class _RoleEditorState extends ConsumerState<RoleEditor> {
           key: const ValueKey('role-save'),
           onPressed: _busy ? null : _save,
           child: _busy
-              ? const SizedBox.square(
-                  dimension: 16,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
+              ? const LogoLoading()
               : Text(widget.role == null ? 'Create role' : 'Save'),
         ),
       ],

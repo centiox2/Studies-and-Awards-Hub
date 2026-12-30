@@ -21,6 +21,7 @@ import 'news_share.dart';
 import 'news_sources_screen.dart';
 import 'news_today.dart';
 import '../../widgets/app_select.dart';
+import '../../widgets/parts/logo_loading.dart';
 
 /// Opens an article's official page in the browser. A provider so tests
 /// can see what would be opened.
@@ -348,11 +349,7 @@ class _NewsScreenState extends ConsumerState<NewsScreen> {
                 padding: const EdgeInsets.only(top: 12),
                 child: Center(
                   child: state.loadingMore
-                      ? const SizedBox(
-                          width: 20,
-                          height: 20,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
+                      ? const LogoLoading(size: 20)
                       : TextButton(
                           key: const ValueKey('news-more'),
                           onPressed: () => ref

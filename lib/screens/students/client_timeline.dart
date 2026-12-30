@@ -653,11 +653,11 @@ class _Line extends StatelessWidget {
                       borderRadius: BorderRadius.circular(Dt.rSm),
                     ),
                     child: busy
-                        ? Padding(
-                            padding: const EdgeInsets.all(6),
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
+                        ? Center(
+                            child: LogoLoading(
+                              size: 14,
                               color: fg,
+                              plain: true,
                             ),
                           )
                         : Icon(icon, size: 15, color: fg),

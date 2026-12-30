@@ -13,6 +13,7 @@ import '../../widgets/app_dialog.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/motion.dart';
 import '../../widgets/panels.dart';
+import '../../widgets/parts/logo_loading.dart';
 import '../daily_reports/task_detail.dart';
 import '../people/person_avatar.dart';
 import '../people/profile_sheet.dart' show showPersonProfile;
@@ -114,12 +115,7 @@ class _TeamActivityPanelState extends ConsumerState<TeamActivityPanel> {
     } else {
       body = const Padding(
         padding: EdgeInsets.symmetric(vertical: 18),
-        child: Center(
-          child: SizedBox.square(
-            dimension: 20,
-            child: CircularProgressIndicator(strokeWidth: 2),
-          ),
-        ),
+        child: Center(child: LogoLoading(size: 20)),
       );
     }
 

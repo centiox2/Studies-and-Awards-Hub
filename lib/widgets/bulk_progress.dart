@@ -131,7 +131,6 @@ Future<BulkOutcome<T>> runBulkWithProgress<T>(
 }) => whileWorking(
   context,
   title: title,
-  icon: Icons.checklist,
   total: items.length,
   key: const ValueKey('bulk-progress'),
   countKey: const ValueKey('bulk-progress-count'),

@@ -130,7 +130,6 @@ Future<void> importPaymentPhotos(
         context,
         title: photos.length == 1 ? 'Reading the photo' : 'Reading the photos',
         text: 'Looking for the amount, the sender and the date.',
-        icon: Icons.document_scanner_outlined,
         total: photos.length,
         key: const ValueKey('reading-photos'),
         work: (tell) => readPhotoTexts(photos, onProgress: tell),

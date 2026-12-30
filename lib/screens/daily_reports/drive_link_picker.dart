@@ -9,6 +9,7 @@ import '../../services/drive_service.dart';
 import '../../services/risky_files.dart';
 import '../../widgets/app_dialog.dart';
 import '../../widgets/motion.dart';
+import '../../widgets/parts/logo_loading.dart';
 import '../drive/drive_files.dart' show driveIcon;
 import 'report_style.dart';
 
@@ -230,10 +231,7 @@ class _DriveLinkPickerState extends ConsumerState<DriveLinkPicker> {
                   if (_loading)
                     const Padding(
                       padding: EdgeInsets.only(left: 8),
-                      child: SizedBox.square(
-                        dimension: 16,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      ),
+                      child: LogoLoading(),
                     ),
                 ],
               ),

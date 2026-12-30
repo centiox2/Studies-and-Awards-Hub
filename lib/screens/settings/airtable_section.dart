@@ -6,6 +6,7 @@ import '../../design/app_theme.dart';
 import '../../services/airtable_sync_service.dart';
 import '../../services/students_service.dart' show describeStudentsError;
 import '../../widgets/panels.dart';
+import '../../widgets/parts/logo_loading.dart';
 
 /// Settings › Airtable (admins): the sync's health in one place: when
 /// Applications and Student tracker were last read, any problem, and how
@@ -144,10 +145,7 @@ class _AirtableSectionState extends ConsumerState<AirtableSection> {
             if (async.isLoading && !async.hasError && s == null)
               const Align(
                 alignment: Alignment.centerLeft,
-                child: SizedBox.square(
-                  dimension: 18,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                ),
+                child: LogoLoading(size: 18),
               )
             else if (s == null)
               Text(
@@ -213,10 +211,7 @@ class _AirtableSectionState extends ConsumerState<AirtableSection> {
                   key: const ValueKey('airtable-read-all'),
                   onPressed: _busy ? null : _readAll,
                   icon: _busy
-                      ? const SizedBox.square(
-                          dimension: 14,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
+                      ? const LogoLoading(size: 14)
                       : const Icon(Icons.cloud_download_outlined, size: 16),
                   label: const Text('Read everything now'),
                 ),

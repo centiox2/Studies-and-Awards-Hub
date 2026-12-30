@@ -6,6 +6,7 @@ import '../../services/leave_service.dart';
 import '../../design/app_theme.dart';
 import '../../widgets/app_dialog.dart';
 import '../../widgets/motion.dart';
+import '../../widgets/parts/logo_loading.dart';
 
 /// "Ask for leave": the kind, the days, a note. Shows the working days and
 /// what's left after. Returns the request sent, or null.
@@ -316,12 +317,7 @@ class _LeaveRequestDialogState extends ConsumerState<LeaveRequestDialog> {
         FilledButton(
           key: const ValueKey('leave-request-send'),
           onPressed: _busy ? null : _send,
-          child: _busy
-              ? const SizedBox.square(
-                  dimension: 16,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              : const Text('Send request'),
+          child: _busy ? const LogoLoading() : const Text('Send request'),
         ),
       ],
     );

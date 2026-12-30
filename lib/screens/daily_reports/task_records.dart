@@ -10,6 +10,7 @@ import '../../services/grid_tables.dart';
 import '../../services/grid_view_config.dart';
 import '../../services/profile_service.dart' show staffDirectoryProvider;
 import '../../services/task_records.dart';
+import '../../widgets/parts/logo_loading.dart';
 import '../../widgets/phone_bits.dart';
 import '../../widgets/queued_edits.dart';
 import '../tables/grid_cells.dart';
@@ -439,13 +440,7 @@ class _RecordCardState extends ConsumerState<_RecordCard> {
                     style: _linkStyle(context),
                     onPressed: _reading ? null : _all,
                     child: _reading
-                        ? const SizedBox.square(
-                            dimension: 16,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              semanticsLabel: 'Opening the record',
-                            ),
-                          )
+                        ? const LogoLoading(label: 'Opening the record')
                         : const Text('Show all fields'),
                   ),
                 ),

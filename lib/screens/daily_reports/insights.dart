@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import '../../design/app_theme.dart';
 import '../../services/daily_reports_service.dart';
 import '../../state/app_state.dart';
+import '../../widgets/parts/logo_loading.dart';
 import 'report_style.dart';
 import 'week_view.dart' show clockText, mondayOf;
 
@@ -190,11 +191,7 @@ class _ReportInsightsState extends ConsumerState<ReportInsights> {
               ),
             ),
           ),
-        if (_loading)
-          const SizedBox.square(
-            dimension: 16,
-            child: CircularProgressIndicator(strokeWidth: 2),
-          ),
+        if (_loading) const LogoLoading(),
       ],
     );
 

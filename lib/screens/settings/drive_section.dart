@@ -8,6 +8,7 @@ import '../../services/drive_service.dart';
 import '../../widgets/app_dialog.dart';
 import '../../widgets/motion.dart';
 import '../../widgets/panels.dart';
+import '../../widgets/parts/logo_loading.dart';
 import '../drive/drive_files.dart' show DriveList, DriveRow;
 
 /// Settings › Connections › Google Drive (admins): connect the office
@@ -112,10 +113,7 @@ class _DriveSectionState extends ConsumerState<DriveSection> {
     );
     final async = ref.watch(driveStatusProvider);
     final s = async.value;
-    final spinner = const SizedBox.square(
-      dimension: 14,
-      child: CircularProgressIndicator(strokeWidth: 2),
-    );
+    final spinner = const LogoLoading(size: 14);
 
     Widget line(IconData icon, String label, String value, {Key? key}) =>
         Padding(
@@ -374,11 +372,7 @@ class _FolderPickerState extends ConsumerState<_FolderPicker> {
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
-                if (_loading)
-                  const SizedBox.square(
-                    dimension: 16,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  ),
+                if (_loading) const LogoLoading(),
               ],
             ),
             const SizedBox(height: 8),

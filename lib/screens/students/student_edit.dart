@@ -9,6 +9,7 @@ import '../../widgets/app_dialog.dart';
 import '../../widgets/detail_pane.dart' show isTouchDevice;
 import '../../widgets/motion.dart';
 import '../../services/spell_check.dart';
+import '../../widgets/parts/logo_loading.dart';
 
 /// Changing a student from the app: what's written goes straight to the
 /// Airtable tracker (the online database does the writing).
@@ -170,10 +171,7 @@ class EditableTag extends StatelessWidget {
               Flexible(child: child),
               const SizedBox(width: 6),
               busy
-                  ? const SizedBox.square(
-                      dimension: 14,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
+                  ? const LogoLoading(size: 14)
                   : Icon(Icons.edit_outlined, size: 14, color: c.textMuted),
             ],
           ),
@@ -453,10 +451,7 @@ class _TimelineRow extends StatelessWidget {
                     SizedBox.square(
                       dimension: 28,
                       child: busy
-                          ? const Padding(
-                              padding: EdgeInsets.all(7),
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
+                          ? const Center(child: LogoLoading())
                           : IconButton(
                               key: ValueKey('student-step-edit-$title'),
                               tooltip: date == null
@@ -630,10 +625,7 @@ class _StudentNoteComposerState extends State<StudentNoteComposer> {
                 ),
                 onPressed: _busy || _text.text.trim().isEmpty ? null : _add,
                 icon: _busy
-                    ? const SizedBox.square(
-                        dimension: 14,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
+                    ? const LogoLoading(size: 14)
                     : const Icon(Icons.add, size: 16),
                 label: const Text('Add note'),
               ),

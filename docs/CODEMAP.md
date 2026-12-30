@@ -119,6 +119,7 @@ Design tokens: sizes, colours, the light and dark palettes.
 | [app_theme.dart](../lib/design/app_theme.dart) | Design system for S&A Hub: "Clarity". Calm and data-focused: a quiet menu beside a warm neutral page, one accent, and colour kept for data and for what needs a person. The parts live in lib/widgets/parts; | Dt, MeaningDot, microLabel(), FieldRing, buildAppTheme(), touchTargets() |
 | [button_styles.dart](../lib/design/button_styles.dart) | How much a button matters. | ButtonKind, ButtonSize, buttonStyle() |
 | [clarity.dart](../lib/design/clarity.dart) | The colours of the design system, light and dark. Read them with `context.clarity` or `Clarity.of(theme)`; no page writes a colour of its own. test/design_system_test.dart checks that every pair is readable. | ToneSet, Clarity, ClarityContext |
+| [logo_shapes.dart](../lib/design/logo_shapes.dart) | The size the shapes are drawn at. |  |
 | [tone.dart](../lib/design/tone.dart) | The tones a tag, notice or notification can take (their colours, light and dark: toneColors in screens/daily_reports/report_style.dart). | Tone |
 
 ### `lib/models/`
@@ -265,7 +266,7 @@ Reading and writing the device database.
 | [chat_controller.dart](../lib/screens/daily_reports/chat/chat_controller.dart) | A conversation while it's open (a task's, or a chat of the Inbox): reads it every few seconds, says what this person has seen and that they're typing, and sends. | ChatFile, Outgoing, VoiceState, ChatController |
 | [chat_shared_card.dart](../lib/screens/daily_reports/chat/chat_shared_card.dart) | Something of the app in a message: what it is, its name and the few facts that matter, as they are now. Pressed, it opens. | sharedIcon(), sharedTab(), sharedTitle(), openSharedCard(), ChatSharedCard |
 | [chat_source.dart](../lib/screens/daily_reports/chat/chat_source.dart) | Where a conversation lives online: a task's, or a chat of the Inbox. Everything that shows one (chat_controller.dart and the rest of this folder) is the same for both. | ChatSource, TaskChatSource, InboxChatSource |
-| [chat_style.dart](../lib/screens/daily_reports/chat/chat_style.dart) | The conversation's own colours: a warm paper, your messages in the office's navy with its gold, others' on white. | ChatColors, chatName(), BubblePainter, openWebPage(), emojiSpans(), ChatWords, clockText(), shortMessage(), sharedName() |
+| [chat_style.dart](../lib/screens/daily_reports/chat/chat_style.dart) | The conversation's own colours: a warm paper, your messages in the office's navy with its gold, others' on white. | ChatColors, chatName(), BubblePainter, openWebPage(), emojiSpans(), ChatWords, clockText(), shortMessage(), sharedName(), navyButton() |
 | [chat_wallpaper.dart](../lib/screens/daily_reports/chat/chat_wallpaper.dart) | The conversation's wallpaper: small line drawings of the office's work (caps, passports, planes, certificates) and its mark, repeated. They are drawn once into one small picture, which is then repeated: | ChatWallpaper, paintWallpaperTile(), wallpaperPath() |
 | [forward_dialog.dart](../lib/screens/daily_reports/chat/forward_dialog.dart) | Asks which chats and tasks to send a message on to. Null: cancelled. | PickedTalks, pickForward(), pickChat() |
 | [task_conversation.dart](../lib/screens/daily_reports/chat/task_conversation.dart) | Who is in the conversation, and who is typing. | namesText(), typingText(), groupEventText(), ChatHeader, ChatAction, ChatConversation |
@@ -400,7 +401,7 @@ Reading and writing the device database.
 
 | File | What it is | Declares |
 | --- | --- | --- |
-| [about_section.dart](../lib/screens/settings/about_section.dart) | Settings › About: the version, what's new, and (admins) recent problems the app reported. | maybeShowWhatsNew(), showWhatsNew(), TextSizePicker, showTextSize(), showSessions(), AboutSection |
+| [about_section.dart](../lib/screens/settings/about_section.dart) | Settings › Help › About: the version, shortcuts, and (admins) recent problems the app reported. What's new is in Settings › Updates. | maybeShowWhatsNew(), TextSizePicker, showTextSize(), showSessions(), AboutSection |
 | [action_rights_field.dart](../lib/screens/settings/action_rights_field.dart) | The ACTIONS part of the account and role editors: a chip for each action, ticked when allowed. Unticking takes the action away; admins always keep every action, so they see a note instead. | ActionRightsField |
 | [activity_log.dart](../lib/screens/settings/activity_log.dart) | Everyone with an account, for the log's "Who" (admins only). | auditPeopleProvider, showActivityLog(), ActivityLogDialog |
 | [ai_summary_settings.dart](../lib/screens/settings/ai_summary_settings.dart) |  | AiSummarySettings |
@@ -421,6 +422,7 @@ Reading and writing the device database.
 | [settings_screen.dart](../lib/screens/settings/settings_screen.dart) | The online database: status, waiting changes, sync now, and the way out when something can't be sent. | SettingsScreen |
 | [table_access_section.dart](../lib/screens/settings/table_access_section.dart) | Settings › People › Tables staff can use (admins only): every table with who has it. Tick some to give them all to the same people at once, or open one to change just that one. | TableAccessSection |
 | [tour_dialog.dart](../lib/screens/settings/tour_dialog.dart) | One page of the 3.0 tour. | TourPage, showTour() |
+| [updates_section.dart](../lib/screens/settings/updates_section.dart) | Settings › Updates: the version on the logo's own colours, what's new in it, who makes the app, and every version before. | UpdatesSection, showWhatsNew(), UpdatesPanel, ReleaseNews |
 | [user_sign_ins.dart](../lib/screens/settings/user_sign_ins.dart) | Settings › Users › ⋯ › Sign-ins and devices: where an account is signed in now, its recent sign-ins (wrong passwords too), and signing it out everywhere. For the admin. | showUserSignIns() |
 | [users_section.dart](../lib/screens/settings/users_section.dart) | Settings › Users (admins only): everyone's account. The admin adds people with a temporary password, gives out roles, resets forgotten passwords and switches accounts off when someone leaves. | UsersSection, pagesForRole(), generateTemporaryPassword(), describeAccountError(), staffLinkSuggestions() |
 
@@ -809,6 +811,7 @@ Shared widgets used across pages.
 | [choices.dart](../lib/widgets/parts/choices.dart) | Two to four short ways to look at the same thing (Day, Week, Month), on a grey track with the chosen one raised. More than four: a select. | AppSegments, AppChip, TickShape, TickMark, TickLine |
 | [fields.dart](../lib/widgets/parts/fields.dart) | A field with its label above it, where it stays readable after typing. [child] is one control, without a label of its own. | AppField, AppTextField |
 | [lists.dart](../lib/widgets/parts/lists.dart) | One thing in a list. In order: a tick, a person or icon, the title with a line under it, then urgency, status or date, then "more". Pressing it opens the thing; what's in it acts without opening. | AppListRow, AppRows, GroupHeading, ChosenBar |
+| [logo_loading.dart](../lib/widgets/parts/logo_loading.dart) | Something is being fetched or worked on: the company's logo, with its gold line running through the letters, over and over. The same movement as the opening screens. In place of a round spinner everywhere. | LogoLoading, LogoLoadingPainter |
 | [messages.dart](../lib/widgets/parts/messages.dart) | Something true for the whole page or window until it changes (offline, a file that couldn't be read), above what it's about. A calm tint; only its icon has the full colour. At most one on a page. | AppNote, EmptyMessage, AppLoading |
 | [parts.dart](../lib/widgets/parts/parts.dart) | Every part of the design system, for a page to import at once. Settings › Help › Design system shows them. |  |
 | [people.dart](../lib/widgets/parts/people.dart) | Several people, overlapping, with how many more there are. | personLetters(), PersonFace, PeopleStack |
@@ -1710,6 +1713,7 @@ suites: `test/cloud_sync_test.dart` (a fake online database in memory,
 | [inbox_test.dart](../test/inbox_test.dart) | Tests: the list: kept at the top, put away, and by kind; a chat opens beside the list, is read, and answered; what’s shared shows as a card |
 | [leave_calendar_test.dart](../test/leave_calendar_test.dart) | The leave calendar: asking for leave, approving it, days left, the team's calendar, "Who's away" on the Overview, the Weekly tracker's "On leave" and the leave notifications. |
 | [less_work_test.dart](../test/less_work_test.dart) | Work the app no longer does: drawing again what didn't change, and making what isn't in sight. |
+| [logo_loading_test.dart](../test/logo_loading_test.dart) | Tests: a round starts with the whole logo and ends with it; navy letters in light, light ones in dark, and it moves; less motion: it only fades |
 | [memory_saver_test.dart](../test/memory_saver_test.dart) | A page that counts how often it's built and shows the provider's value. |
 | [mention_menu_test.dart](../test/mention_menu_test.dart) | The @mention menu in every Daily reports writing box: it opens on "@", narrows as you type, stays on screen (above the comment box at the bottom, inside a phone's width) and a tap puts the @name in and closes. |
 | [menu_test.dart](../test/menu_test.dart) | The menu: which pages it has for whom, the tabs that hold what used to be |
@@ -1765,6 +1769,7 @@ suites: `test/cloud_sync_test.dart` (a fake online database in memory,
 | [todo_model_test.dart](../test/todo_model_test.dart) | Tests: typing a to-do; plain text stays as it is; a day and a time |
 | [todo_page_access_test.dart](../test/todo_page_access_test.dart) | Tests: without the To-do page the list stays on the device; with the To-do page (or every page) the list goes online |
 | [update_test.dart](../test/update_test.dart) | Updating: what a release offers, downloading and checking it, installing it with one click, and what's said meanwhile. The installer's side runs for real in .github/workflows/windows-update-check.yml. |
+| [updates_page_test.dart](../test/updates_page_test.dart) | Settings › Updates: the version, what's new in it, who makes the app and |
 | [visa_board_test.dart](../test/visa_board_test.dart) | Five open visa tasks: two countries, three people, one folder gone, one never checked, one ticked by hand, one with every document in. |
 | [visa_tasks_test.dart](../test/visa_tasks_test.dart) | What students_read sends: three clients. |
 | [week_weekend_test.dart](../test/week_weekend_test.dart) | At the weekend My week shows the next week: work due before it (overdue, or due this weekend) is on its Monday, not lost. |

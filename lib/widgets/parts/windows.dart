@@ -4,6 +4,7 @@ import '../../design/app_theme.dart';
 import '../app_dialog.dart';
 import '../motion.dart';
 import 'buttons.dart';
+import 'logo_loading.dart';
 
 /// Opens [builder]'s [AppWindow]. On a phone, whatever is wider than
 /// [WindowWidth.small] is a page of its own.
@@ -188,8 +189,8 @@ Future<bool> askToDelete(
     ) ??
     false;
 
-/// The app is busy with something they asked for and they can only wait: a
-/// ring turning around [icon], what it's doing, and how far it got when
+/// The app is busy with something they asked for and they can only wait: the
+/// logo, what it's doing, and how far it got when
 /// that's known. Never for what's loading on a page (that's [AppLoading] or
 /// a skeleton).
 class WorkingWindow extends StatelessWidget {
@@ -197,7 +198,6 @@ class WorkingWindow extends StatelessWidget {
     super.key,
     required this.title,
     this.text,
-    this.icon,
     this.done,
     this.total = 1,
     this.countKey,
@@ -207,7 +207,6 @@ class WorkingWindow extends StatelessWidget {
 
   /// A line under the title: how long it takes, or what happens next.
   final String? text;
-  final IconData? icon;
 
   /// How many of [total] are done. With more than one, a bar shows it.
   final int? done;
@@ -233,24 +232,7 @@ class WorkingWindow extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                SizedBox.square(
-                  dimension: 48,
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      CircularProgressIndicator(
-                        strokeWidth: 3,
-                        backgroundColor: c.track,
-                        semanticsLabel: title,
-                      ),
-                      Icon(
-                        icon ?? AppIcons.time,
-                        size: 20,
-                        color: c.textSecondary,
-                      ),
-                    ],
-                  ),
-                ),
+                LogoLoading(size: 44, label: title),
                 const SizedBox(height: Dt.s16),
                 Text(
                   title,
@@ -288,7 +270,6 @@ Future<T> whileWorking<T>(
   BuildContext context, {
   required String title,
   String? text,
-  IconData? icon,
   int total = 1,
   Key? key,
   Key? countKey,
@@ -307,7 +288,6 @@ Future<T> whileWorking<T>(
         key: key,
         title: title,
         text: text,
-        icon: icon,
         done: n,
         total: total,
         countKey: countKey,

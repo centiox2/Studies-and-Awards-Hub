@@ -15,6 +15,7 @@ import '../../widgets/app_layout.dart';
 import '../../widgets/app_select.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/motion.dart';
+import '../../widgets/parts/logo_loading.dart';
 import '../daily_reports/report_style.dart';
 
 /// Shows [job] as it will be printed, with the paper and the buttons. For
@@ -361,10 +362,7 @@ class _GridPrintDialogState extends ConsumerState<GridPrintDialog> {
                       color: grey,
                     )
                   else
-                    const SizedBox.square(
-                      dimension: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    ),
+                    const LogoLoading(size: 20),
                   const SizedBox(height: 10),
                   Text(
                     _previewFailed

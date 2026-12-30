@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../design/app_theme.dart';
 import '../../design/tone.dart';
+import 'logo_loading.dart';
 
 /// Something true for the whole page or window until it changes (offline, a
 /// file that couldn't be read), above what it's about. A calm tint; only
@@ -185,8 +186,8 @@ class EmptyMessage extends StatelessWidget {
   }
 }
 
-/// Something is loading and there's no telling what shape it will have: one
-/// small ring in the middle of the room it gets. Where the shape is known, a
+/// Something is loading and there's no telling what shape it will have: the
+/// logo in the middle of the room it gets. Where the shape is known, a
 /// `Skeleton` is better; inside a button, the button's own.
 class AppLoading extends StatelessWidget {
   const AppLoading({super.key, this.what = 'Loading'});
@@ -198,13 +199,7 @@ class AppLoading extends StatelessWidget {
   Widget build(BuildContext context) => Center(
     child: Padding(
       padding: const EdgeInsets.all(Dt.s8),
-      child: SizedBox.square(
-        dimension: 24,
-        child: CircularProgressIndicator(
-          strokeWidth: 2.5,
-          semanticsLabel: what,
-        ),
-      ),
+      child: LogoLoading(size: 30, label: what),
     ),
   );
 }

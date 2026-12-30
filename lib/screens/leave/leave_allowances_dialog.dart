@@ -8,6 +8,7 @@ import '../../widgets/app_layout.dart';
 import '../../design/app_theme.dart';
 import '../../widgets/motion.dart';
 import 'leave_widgets.dart';
+import '../../widgets/parts/logo_loading.dart';
 import '../../widgets/parts/messages.dart';
 
 /// Admins: the days a year each type of leave gives everyone, and anyone's
@@ -321,12 +322,7 @@ class _LeaveAllowancesDialogState extends ConsumerState<LeaveAllowancesDialog> {
         FilledButton(
           key: const ValueKey('leave-allowances-save'),
           onPressed: _busy || saved == null ? null : _save,
-          child: _busy
-              ? const SizedBox.square(
-                  dimension: 16,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              : const Text('Save'),
+          child: _busy ? const LogoLoading() : const Text('Save'),
         ),
       ],
     );

@@ -6,6 +6,7 @@ import '../../design/app_theme.dart';
 import '../../services/ai_summary_service.dart';
 import '../../widgets/app_dialog.dart';
 import '../../widgets/motion.dart';
+import '../../widgets/parts/logo_loading.dart';
 
 /// AI summary › Ask (admins and managers): a question about the figures
 /// (today, this and last week, month and year, per person), answered by
@@ -161,10 +162,7 @@ class _AiAskDialogState extends ConsumerState<AiAskDialog> {
                   key: const ValueKey('ai-ask-send'),
                   onPressed: canSend ? _send : null,
                   icon: _sending || pending
-                      ? const SizedBox.square(
-                          dimension: 16,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
+                      ? const LogoLoading()
                       : const Icon(Icons.send_outlined, size: 18),
                   label: Text(pending ? 'Answering…' : 'Ask'),
                 ),

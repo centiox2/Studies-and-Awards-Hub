@@ -1,4 +1,5 @@
 import '../../widgets/app_dialog.dart';
+import '../../widgets/parts/logo_loading.dart';
 import '../../widgets/phone_bits.dart' show PhoneMoreMenu;
 import '../../widgets/motion.dart';
 import '../../widgets/mentions.dart';
@@ -1579,10 +1580,7 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
               ),
       onPressed: _busy ? null : _save,
       child: _busy
-          ? const SizedBox.square(
-              dimension: 16,
-              child: CircularProgressIndicator(strokeWidth: 2),
-            )
+          ? const LogoLoading()
           : Row(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -2746,10 +2744,7 @@ class _SubmitDialogState extends ConsumerState<_SubmitDialog> {
           key: const ValueKey('submit-confirm'),
           onPressed: _busy ? null : _submit,
           icon: _busy
-              ? const SizedBox.square(
-                  dimension: 14,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
+              ? const LogoLoading(size: 14)
               : const Icon(Icons.send, size: 16),
           label: Text(_returned ? 'Send again' : 'Send for review'),
         ),

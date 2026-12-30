@@ -16,6 +16,7 @@ import '../../state/app_state.dart';
 import '../../widgets/app_dialog.dart';
 import '../../widgets/kept_pages.dart';
 import '../../widgets/motion.dart';
+import '../../widgets/parts/logo_loading.dart';
 import '../daily_reports/file_preview.dart';
 
 /// An icon for a file by its name (or a folder).
@@ -153,13 +154,7 @@ class DriveRow extends StatelessWidget {
               ),
             ),
             if (busy)
-              const Padding(
-                padding: EdgeInsets.all(8),
-                child: SizedBox.square(
-                  dimension: 16,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                ),
-              )
+              const Padding(padding: EdgeInsets.all(8), child: LogoLoading())
             else
               Icon(
                 item.folder ? Icons.chevron_right : Icons.open_in_new,
@@ -575,10 +570,7 @@ class _StudentDriveFilesState extends ConsumerState<StudentDriveFiles> {
               key: const ValueKey('drive-upload'),
               onPressed: uploading ? null : _upload,
               icon: uploading
-                  ? const SizedBox.square(
-                      dimension: 14,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
+                  ? const LogoLoading(size: 14)
                   : const Icon(Icons.upload_outlined, size: 16),
               label: const Text('Upload'),
             ),
@@ -781,13 +773,11 @@ class _StudentDriveFilesState extends ConsumerState<StudentDriveFiles> {
                 padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
                 child: Row(
                   children: [
-                    SizedBox.square(
-                      dimension: 18,
+                    SizedBox(
+                      width: 24,
+                      height: 18,
                       child: switch (x.state) {
-                        SendState.sending => const Padding(
-                          padding: EdgeInsets.all(1),
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        ),
+                        SendState.sending => const LogoLoading(),
                         SendState.waiting => Icon(
                           Icons.schedule,
                           size: 18,
@@ -941,10 +931,7 @@ class _StudentDriveFilesState extends ConsumerState<StudentDriveFiles> {
                     key: const ValueKey('drive-create-guess'),
                     onPressed: creating ? null : () => _create(guess),
                     icon: creating
-                        ? const SizedBox.square(
-                            dimension: 14,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
+                        ? const LogoLoading(size: 14)
                         : const Icon(
                             Icons.create_new_folder_outlined,
                             size: 18,
@@ -1119,10 +1106,7 @@ class _DriveSearchState extends ConsumerState<_DriveSearch> {
                 suffixIcon: _searching
                     ? const Padding(
                         padding: EdgeInsets.all(14),
-                        child: SizedBox.square(
-                          dimension: 14,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        ),
+                        child: LogoLoading(size: 14),
                       )
                     : null,
               ),

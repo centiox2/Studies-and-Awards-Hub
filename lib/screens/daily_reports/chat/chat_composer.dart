@@ -19,6 +19,7 @@ import '../../../services/spell_check.dart';
 import '../../../services/voice.dart';
 import '../../../widgets/draft_line.dart';
 import '../../../widgets/mentions.dart';
+import '../../../widgets/parts/logo_loading.dart';
 import '../../revenue/scan_payments.dart' show ClipboardPhotos;
 import 'chat_controller.dart';
 import 'chat_shared_card.dart' show sharedTitle;
@@ -707,13 +708,7 @@ class ChatComposerState extends ConsumerState<ChatComposer> {
             onDeleted: () => setState(() => _files.removeAt(i)),
           ),
         if (_reading > 0)
-          const Padding(
-            padding: EdgeInsets.all(8),
-            child: SizedBox.square(
-              dimension: 16,
-              child: CircularProgressIndicator(strokeWidth: 2),
-            ),
-          ),
+          const Padding(padding: EdgeInsets.all(8), child: LogoLoading()),
       ],
     ),
   );

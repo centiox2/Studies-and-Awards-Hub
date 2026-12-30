@@ -5,12 +5,6 @@
   "lib/main.dart": {
     "window": 1
   },
-  "lib/screens/ai_summary/ai_summary_screen.dart": {
-    "loading": 2
-  },
-  "lib/screens/ai_summary/ask_dialog.dart": {
-    "loading": 1
-  },
   "lib/screens/ai_summary/template_report_document.dart": {
     "corner": 2
   },
@@ -21,15 +15,6 @@
   "lib/screens/applications/applications_screen.dart": {
     "letters": 2,
     "corner": 3,
-    "loading": 2
-  },
-  "lib/screens/auth/login_screen.dart": {
-    "loading": 1
-  },
-  "lib/screens/auth/profile_picker.dart": {
-    "loading": 1
-  },
-  "lib/screens/auth/sign_in_screen.dart": {
     "loading": 1
   },
   "lib/screens/converter/converter_options.dart": {
@@ -37,7 +22,7 @@
   },
   "lib/screens/converter/converter_screen.dart": {
     "corner": 1,
-    "loading": 3
+    "loading": 1
   },
   "lib/screens/converter/corner_editor.dart": {
     "colour": 5
@@ -51,8 +36,7 @@
   "lib/screens/converter/more_options.dart": {
     "colour": 4,
     "letters": 2,
-    "corner": 1,
-    "loading": 1
+    "corner": 1
   },
   "lib/screens/converter/page_grid.dart": {
     "letters": 1,
@@ -66,17 +50,14 @@
     "letters": 1
   },
   "lib/screens/daily_reports/bulk_bar.dart": {
-    "colour": 1,
-    "loading": 1
+    "colour": 1
   },
   "lib/screens/daily_reports/chat/chat_bubble.dart": {
-    "letters": 13,
-    "loading": 1
+    "letters": 13
   },
   "lib/screens/daily_reports/chat/chat_composer.dart": {
     "letters": 3,
-    "corner": 2,
-    "loading": 1
+    "corner": 2
   },
   "lib/screens/daily_reports/chat/chat_style.dart": {
     "colour": 43,
@@ -98,12 +79,10 @@
     "letters": 1
   },
   "lib/screens/daily_reports/daily_reports_screen.dart": {
-    "letters": 2,
-    "loading": 2
+    "letters": 2
   },
   "lib/screens/daily_reports/drive_link_picker.dart": {
-    "letters": 1,
-    "loading": 1
+    "letters": 1
   },
   "lib/screens/daily_reports/file_preview.dart": {
     "letters": 1
@@ -112,7 +91,7 @@
     "colour": 7,
     "letters": 3,
     "corner": 2,
-    "loading": 2
+    "loading": 1
   },
   "lib/screens/daily_reports/month_view.dart": {
     "letters": 4,
@@ -129,8 +108,7 @@
   "lib/screens/daily_reports/report_editor.dart": {
     "colour": 1,
     "letters": 7,
-    "corner": 2,
-    "loading": 2
+    "corner": 2
   },
   "lib/screens/daily_reports/report_ui.dart": {
     "letters": 3
@@ -149,30 +127,25 @@
     "window": 6
   },
   "lib/screens/daily_reports/task_files.dart": {
-    "letters": 3,
-    "loading": 2
+    "letters": 3
   },
   "lib/screens/daily_reports/task_records.dart": {
-    "letters": 6,
-    "loading": 1
+    "letters": 6
   },
   "lib/screens/daily_reports/task_templates.dart": {
-    "corner": 2,
-    "loading": 1
+    "corner": 2
   },
   "lib/screens/daily_reports/team_people.dart": {
     "letters": 2,
     "corner": 1,
-    "loading": 2
+    "loading": 1
   },
   "lib/screens/daily_reports/visa_assign.dart": {
     "colour": 1,
-    "loading": 2,
     "window": 1
   },
   "lib/screens/daily_reports/visa_panel.dart": {
     "letters": 1,
-    "loading": 2,
     "window": 1
   },
   "lib/screens/daily_reports/week_view.dart": {
@@ -180,37 +153,25 @@
     "letters": 4,
     "corner": 2
   },
-  "lib/screens/daily_reports/wrap_up.dart": {
-    "loading": 1
-  },
   "lib/screens/dashboard/dashboard_screen.dart": {
     "corner": 2
   },
-  "lib/screens/dashboard/team_activity.dart": {
-    "loading": 1
-  },
   "lib/screens/drive/drive_files.dart": {
     "letters": 3,
-    "corner": 1,
-    "loading": 5
+    "corner": 1
   },
   "lib/screens/history/history_screen.dart": {
     "letters": 3,
     "corner": 1
   },
-  "lib/screens/home/home_needs_card.dart": {
-    "loading": 1
-  },
   "lib/screens/leave/leave_allowances_dialog.dart": {
-    "corner": 1,
-    "loading": 1
+    "corner": 1
   },
   "lib/screens/leave/leave_calendar.dart": {
     "letters": 2
   },
   "lib/screens/leave/leave_request_dialog.dart": {
-    "corner": 1,
-    "loading": 1
+    "corner": 1
   },
   "lib/screens/leave/leave_widgets.dart": {
     "loading": 1
@@ -224,26 +185,19 @@
     "corner": 2
   },
   "lib/screens/news/news_screen.dart": {
-    "letters": 1,
-    "loading": 1
+    "letters": 1
   },
   "lib/screens/news/news_today.dart": {
-    "loading": 2
+    "loading": 1
   },
   "lib/screens/people/profile_photo.dart": {
     "colour": 1
   },
-  "lib/screens/people/profile_sheet.dart": {
-    "loading": 1
-  },
   "lib/screens/people/welcome_checklist.dart": {
-    "loading": 2
+    "loading": 1
   },
   "lib/screens/quick_search/quick_search_dialog.dart": {
     "letters": 3
-  },
-  "lib/screens/recent_changes/recent_changes_dialog.dart": {
-    "loading": 1
   },
   "lib/screens/reports/compare_periods.dart": {
     "corner": 2,
@@ -268,15 +222,11 @@
   "lib/screens/reports/students_report.dart": {
     "corner": 1
   },
-  "lib/screens/revenue/payment_links.dart": {
-    "loading": 1
-  },
   "lib/screens/revenue/pipeline_forecast.dart": {
     "corner": 1
   },
   "lib/screens/revenue/receipt_preview.dart": {
-    "colour": 4,
-    "loading": 2
+    "colour": 4
   },
   "lib/screens/revenue/revenue_insights.dart": {
     "letters": 2,
@@ -292,7 +242,7 @@
   "lib/screens/settings/airtable_section.dart": {
     "colour": 1,
     "corner": 1,
-    "loading": 3
+    "loading": 1
   },
   "lib/screens/settings/departments_section.dart": {
     "letters": 1
@@ -300,49 +250,30 @@
   "lib/screens/settings/diagnostics_section.dart": {
     "loading": 1
   },
-  "lib/screens/settings/drive_section.dart": {
-    "loading": 2
-  },
-  "lib/screens/settings/import_dialog.dart": {
-    "loading": 1
-  },
-  "lib/screens/settings/roles_dialog.dart": {
-    "loading": 1
-  },
-  "lib/screens/settings/settings_screen.dart": {
-    "loading": 2
-  },
   "lib/screens/settings/tour_dialog.dart": {
     "corner": 1
   },
   "lib/screens/settings/users_section.dart": {
-    "corner": 1,
-    "loading": 1
+    "corner": 1
   },
   "lib/screens/staff_management/staff_management_screen.dart": {
     "letters": 1
   },
   "lib/screens/students/client_timeline.dart": {
-    "letters": 1,
-    "loading": 1
+    "letters": 1
   },
   "lib/screens/students/steps_chart.dart": {
     "corner": 2
   },
   "lib/screens/students/student_documents_section.dart": {
-    "letters": 1,
-    "loading": 1
-  },
-  "lib/screens/students/student_edit.dart": {
-    "loading": 3
+    "letters": 1
   },
   "lib/screens/students/students_quick_view.dart": {
     "letters": 1,
     "corner": 1
   },
   "lib/screens/students/students_screen.dart": {
-    "corner": 1,
-    "loading": 1
+    "corner": 1
   },
   "lib/screens/tables/grid_board.dart": {
     "letters": 1
@@ -359,21 +290,15 @@
   "lib/screens/tables/grid_dialogs.dart": {
     "letters": 1
   },
-  "lib/screens/tables/grid_files.dart": {
-    "loading": 2
-  },
   "lib/screens/tables/grid_find.dart": {
     "colour": 1,
-    "loading": 2
+    "loading": 1
   },
   "lib/screens/tables/grid_here.dart": {
     "letters": 1,
     "corner": 1
   },
   "lib/screens/tables/grid_import_dialog.dart": {
-    "loading": 2
-  },
-  "lib/screens/tables/grid_links.dart": {
     "loading": 1
   },
   "lib/screens/tables/grid_make_dialog.dart": {
@@ -383,12 +308,8 @@
     "colour": 1,
     "letters": 1
   },
-  "lib/screens/tables/grid_photo.dart": {
-    "loading": 1
-  },
   "lib/screens/tables/grid_print_dialog.dart": {
-    "colour": 3,
-    "loading": 1
+    "colour": 3
   },
   "lib/screens/tables/grid_sheet.dart": {
     "colour": 3,
@@ -413,16 +334,9 @@
   "lib/screens/tables/tables_screen.dart": {
     "colour": 3,
     "letters": 3,
-    "corner": 1,
-    "loading": 1
+    "corner": 1
   },
   "lib/screens/todo/todo_screen.dart": {
-    "loading": 1
-  },
-  "lib/screens/todo/todo_send.dart": {
-    "loading": 1
-  },
-  "lib/screens/visa_board/visa_board.dart": {
     "loading": 1
   },
   "lib/screens/weekly_tracker/weekly_tracker_screen.dart": {
@@ -458,17 +372,11 @@
   "lib/widgets/panels.dart": {
     "corner": 2
   },
-  "lib/widgets/parts/buttons.dart": {
-    "loading": 1
-  },
-  "lib/widgets/parts/messages.dart": {
-    "loading": 1
-  },
   "lib/widgets/parts/tags.dart": {
     "corner": 1
   },
   "lib/widgets/parts/windows.dart": {
-    "loading": 2,
+    "loading": 1,
     "window": 1
   },
   "lib/widgets/pdf_pages.dart": {
@@ -476,11 +384,5 @@
   },
   "lib/widgets/phone_bits.dart": {
     "letters": 1
-  },
-  "lib/widgets/queued_edits.dart": {
-    "loading": 1
-  },
-  "lib/widgets/today_reports_panel.dart": {
-    "loading": 1
   }
 }

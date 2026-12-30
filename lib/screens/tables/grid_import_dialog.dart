@@ -11,6 +11,7 @@ import '../../widgets/app_dialog.dart';
 import '../../widgets/clarity.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/motion.dart';
+import '../../widgets/parts/logo_loading.dart';
 
 /// Days without a difference before a table can move over to the app.
 const gridCleanDaysNeeded = 7;
@@ -287,10 +288,7 @@ class _ImportDialogState extends ConsumerState<_ImportDialog> {
           key: const ValueKey('grid-import-now'),
           onPressed: s == null || waiting || _asking ? null : _copy,
           icon: waiting || _asking
-              ? const SizedBox.square(
-                  dimension: 14,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
+              ? const LogoLoading(size: 14)
               : const Icon(Icons.sync, size: 16),
           label: Text(waiting ? 'Copying soon…' : 'Copy again now'),
         ),

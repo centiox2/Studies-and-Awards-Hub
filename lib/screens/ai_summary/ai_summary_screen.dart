@@ -18,6 +18,7 @@ import 'ask_dialog.dart';
 import 'report_document.dart';
 import 'template_report_document.dart';
 import '../../widgets/app_select.dart';
+import '../../widgets/parts/logo_loading.dart';
 
 String _reportDate(Object? raw) {
   final value = raw?.toString() ?? '';
@@ -376,10 +377,7 @@ class _ReportHeader extends StatelessWidget {
             visualDensity: VisualDensity.compact,
             onPressed: refreshing ? null : onRefresh,
             icon: refreshing
-                ? const SizedBox.square(
-                    dimension: 16,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
+                ? const LogoLoading()
                 : const Icon(Icons.refresh, size: 18),
           ),
         ],
@@ -520,11 +518,7 @@ class _AiGenerateReportButtonState
           key: const ValueKey('generate-ai-report'),
           onPressed: active || !configured ? null : _generate,
           icon: active
-              ? const SizedBox(
-                  width: 16,
-                  height: 16,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
+              ? const LogoLoading()
               : const Icon(Icons.auto_awesome_outlined, size: 18),
           label: Text(active ? 'Generating report…' : 'Generate report now'),
         ),

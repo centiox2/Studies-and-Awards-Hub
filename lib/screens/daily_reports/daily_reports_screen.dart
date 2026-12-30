@@ -1,4 +1,5 @@
 import '../../widgets/app_dialog.dart';
+import '../../widgets/parts/logo_loading.dart';
 import '../../widgets/section_tabs.dart';
 import '../../widgets/phone_bits.dart';
 import '../../widgets/mentions.dart';
@@ -2965,11 +2966,7 @@ class _TeamBoardState extends ConsumerState<_TeamBoard> {
           onPressed: _clearFilters,
           child: const Text('Clear filters'),
         ),
-      if (_loading)
-        const SizedBox.square(
-          dimension: 16,
-          child: CircularProgressIndicator(strokeWidth: 2),
-        ),
+      if (_loading) const LogoLoading(),
     ];
     // The same button as on My week's board.
     final select =
@@ -3166,10 +3163,7 @@ class _TeamBoardState extends ConsumerState<_TeamBoard> {
             ? null
             : () => controller.isOpen ? controller.close() : controller.open(),
         icon: _exporting
-            ? const SizedBox.square(
-                dimension: 14,
-                child: CircularProgressIndicator(strokeWidth: 2),
-              )
+            ? const LogoLoading(size: 14)
             : const Icon(Icons.download, size: 16),
         label: const Text('Export'),
       ),

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../design/app_theme.dart';
+import 'logo_loading.dart';
 import 'tags.dart';
 
 /// A button of the design system. How strong it looks says how much it
@@ -85,13 +86,10 @@ class AppButton extends StatelessWidget {
           // Still read out, and still as wide.
           Opacity(opacity: 0, alwaysIncludeSemantics: true, child: child),
           Builder(
-            builder: (context) => SizedBox.square(
-              dimension: 14,
-              child: CircularProgressIndicator(
-                strokeWidth: 2,
-                color: IconTheme.of(context).color,
-                semanticsLabel: 'Working',
-              ),
+            builder: (context) => LogoLoading(
+              size: 14,
+              color: IconTheme.of(context).color,
+              label: 'Working',
             ),
           ),
         ],

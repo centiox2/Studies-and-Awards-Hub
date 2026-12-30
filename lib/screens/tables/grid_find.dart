@@ -12,6 +12,7 @@ import '../../services/grid_tables.dart' show gridServiceProvider;
 import '../../services/grid_view_config.dart' show gridSearchTerms;
 import '../../widgets/empty_state.dart';
 import '../../widgets/motion.dart';
+import '../../widgets/parts/logo_loading.dart';
 import 'grid_editing.dart' show gridTouch;
 
 /// Finds a record in any table: by a name, a phone number, an email or
@@ -415,10 +416,7 @@ class _GridFindDialogState extends ConsumerState<_GridFindDialog> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 if (_moreOf == t.id) ...[
-                  const SizedBox.square(
-                    dimension: 14,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  ),
+                  const LogoLoading(size: 14),
                   const SizedBox(width: 8),
                 ],
                 Flexible(

@@ -54,7 +54,7 @@ const styleRules = [
   StyleRule(
     'loading',
     r'\b(Circular|Linear)ProgressIndicator\b',
-    'AppLoading, Skeleton or whileWorking',
+    'AppLoading, LogoLoading, Skeleton or whileWorking',
   ),
   StyleRule(
     'window',

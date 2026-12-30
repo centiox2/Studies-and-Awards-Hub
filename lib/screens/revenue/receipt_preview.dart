@@ -18,6 +18,7 @@ import '../../widgets/app_dialog.dart';
 import '../../widgets/app_layout.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/motion.dart';
+import '../../widgets/parts/logo_loading.dart';
 import '../daily_reports/report_style.dart';
 import 'revenue_screen.dart' show payerOf;
 
@@ -486,10 +487,7 @@ class _Sheet extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               if (!failed)
-                const SizedBox.square(
-                  dimension: 20,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
+                const LogoLoading(size: 20)
               else
                 Icon(
                   Icons.picture_as_pdf_outlined,
@@ -766,10 +764,7 @@ class _Controls extends StatelessWidget {
                 style: quietOutline(theme),
                 onPressed: ready ? onSave : null,
                 icon: busy
-                    ? const SizedBox.square(
-                        dimension: 14,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
+                    ? const LogoLoading(size: 14)
                     : const Icon(Icons.download_outlined, size: 18),
                 label: const Text('Save PDF'),
               ),

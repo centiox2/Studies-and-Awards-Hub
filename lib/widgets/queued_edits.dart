@@ -6,6 +6,7 @@ import '../design/app_theme.dart';
 import '../services/edit_queue.dart';
 import 'app_dialog.dart';
 import 'motion.dart';
+import 'parts/logo_loading.dart';
 
 /// Edits made offline to one task, student or record of a table, waiting to be sent: what
 /// each is, when it was made, and Try again / Discard. Nothing when none
@@ -245,10 +246,7 @@ class _QueuedEditsDialogState extends ConsumerState<_QueuedEditsDialog> {
             key: const ValueKey('queued-send-now'),
             onPressed: _sending ? null : _send,
             icon: _sending
-                ? const SizedBox.square(
-                    dimension: 14,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
+                ? const LogoLoading(size: 14)
                 : const Icon(Icons.cloud_upload_outlined, size: 18),
             label: const Text('Send now'),
           ),

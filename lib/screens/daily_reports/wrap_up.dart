@@ -11,6 +11,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../design/app_theme.dart';
 import '../../services/daily_reports_service.dart';
 import '../../state/app_state.dart';
+import '../../widgets/parts/logo_loading.dart';
 import 'report_editor.dart';
 
 /// "Wrap up my day": your open tasks with tick boxes (what you were doing
@@ -227,10 +228,7 @@ class _WrapUpState extends ConsumerState<_WrapUp> {
             key: const ValueKey('wrap-submit'),
             onPressed: _busy || _ticked.isEmpty ? null : _submit,
             child: _busy
-                ? const SizedBox.square(
-                    dimension: 14,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
+                ? const LogoLoading(size: 14)
                 : Text(
                     _ticked.isEmpty
                         ? 'Send for review'

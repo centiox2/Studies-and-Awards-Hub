@@ -29,6 +29,7 @@ import '../../widgets/empty_state.dart';
 import '../../widgets/kept_pages.dart';
 import '../../widgets/menu_row.dart';
 import '../../widgets/motion.dart';
+import '../../widgets/parts/logo_loading.dart';
 import '../../widgets/phone_bits.dart';
 import '../../widgets/star_button.dart' show toggleStar;
 import '../../widgets/table_columns.dart';
@@ -2296,10 +2297,7 @@ class _TableViewState extends ConsumerState<_TableView> {
     tooltip: 'Refresh',
     onPressed: _refreshing || data == null ? null : _refresh,
     icon: _refreshing
-        ? const SizedBox.square(
-            dimension: 16,
-            child: CircularProgressIndicator(strokeWidth: 2),
-          )
+        ? const LogoLoading()
         : const Icon(Icons.refresh, size: 20),
   );
 

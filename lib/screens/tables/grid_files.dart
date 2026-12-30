@@ -18,6 +18,7 @@ import '../../state/mobile_navigation.dart';
 import '../../widgets/app_dialog.dart';
 import '../../widgets/kept_pages.dart';
 import '../../widgets/motion.dart';
+import '../../widgets/parts/logo_loading.dart';
 import '../daily_reports/drive_link_picker.dart';
 import '../drive/drive_files.dart';
 import 'grid_editing.dart';
@@ -379,10 +380,7 @@ class _GridFilesBoxState extends ConsumerState<GridFilesBox> {
             padding: const EdgeInsets.symmetric(vertical: 8),
             child: Row(
               children: [
-                const SizedBox.square(
-                  dimension: 16,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                ),
+                const LogoLoading(),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
@@ -481,13 +479,7 @@ class _GridFilesBoxState extends ConsumerState<GridFilesBox> {
           child: Row(
             children: [
               opening
-                  ? const SizedBox.square(
-                      dimension: 18,
-                      child: Padding(
-                        padding: EdgeInsets.all(1),
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      ),
-                    )
+                  ? const LogoLoading(size: 14)
                   : Icon(driveIcon(item), size: 18, color: c.textSecondary),
               const SizedBox(width: 10),
               Expanded(

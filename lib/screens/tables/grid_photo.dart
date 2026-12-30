@@ -9,6 +9,7 @@ import '../../services/camera_photo.dart';
 import '../../state/app_state.dart';
 import '../../widgets/app_dialog.dart';
 import '../../widgets/motion.dart';
+import '../../widgets/parts/logo_loading.dart';
 import 'grid_files.dart' show describeGridFileError;
 
 /// A photo straight from the camera to a file field: taken, looked at, then
@@ -258,10 +259,7 @@ class _PhotoDialogState extends State<_PhotoDialog> {
             key: const ValueKey('grid-photo-add'),
             onPressed: _busy ? null : _add,
             child: _busy
-                ? const SizedBox.square(
-                    dimension: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
+                ? const LogoLoading(size: 18)
                 : Text(_failed ? 'Try again' : 'Add photo'),
           ),
         ],

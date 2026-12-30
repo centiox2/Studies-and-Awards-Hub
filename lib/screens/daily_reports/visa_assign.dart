@@ -10,6 +10,7 @@ import '../../services/students_service.dart';
 import '../../state/app_state.dart';
 import '../../state/mobile_navigation.dart';
 import '../../widgets/app_dialog.dart';
+import '../../widgets/parts/logo_loading.dart';
 import 'checklist.dart';
 import 'task_countries.dart';
 
@@ -497,10 +498,7 @@ class _VisaFieldsState extends ConsumerState<VisaFields> {
     } else if (state == VisaFolderState.finding) {
       body = Row(
         children: [
-          const SizedBox.square(
-            dimension: 14,
-            child: CircularProgressIndicator(strokeWidth: 2),
-          ),
+          const LogoLoading(size: 14),
           const SizedBox(width: 10),
           Text('Looking in Google Drive…', style: muted),
         ],
@@ -671,10 +669,7 @@ class _VisaFieldsState extends ConsumerState<VisaFields> {
                   ? () => _saveList(saved)
                   : null,
               icon: _savingList
-                  ? const SizedBox.square(
-                      dimension: 14,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
+                  ? const LogoLoading(size: 14)
                   : const Icon(Icons.bookmark_add_outlined, size: 18),
               label: Text(
                 saved == null

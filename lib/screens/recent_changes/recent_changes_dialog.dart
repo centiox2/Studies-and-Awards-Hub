@@ -7,6 +7,7 @@ import '../../services/change_history.dart';
 import '../../widgets/app_dialog.dart';
 import '../../widgets/clarity.dart';
 import '../../widgets/motion.dart';
+import '../../widgets/parts/logo_loading.dart';
 
 /// Recent changes: what the person signed in changed on this device, newest
 /// first, each with Undo.
@@ -315,11 +316,7 @@ class _ChangeRow extends StatelessWidget {
                 visualDensity: VisualDensity.compact,
               ),
               icon: busy
-                  ? const SizedBox(
-                      width: 14,
-                      height: 14,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
+                  ? const LogoLoading(size: 14)
                   : const Icon(Icons.undo, size: 16),
               label: const Text('Undo'),
             ),

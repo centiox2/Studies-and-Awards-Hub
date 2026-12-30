@@ -130,12 +130,7 @@ class _HomeNeedsCardState extends ConsumerState<HomeNeedsCard> {
     if (_busy.contains(n.key)) {
       return const SizedBox.square(
         dimension: 48,
-        child: Center(
-          child: SizedBox.square(
-            dimension: 16,
-            child: CircularProgressIndicator(strokeWidth: 2),
-          ),
-        ),
+        child: Center(child: LogoLoading()),
       );
     }
     final t = n.task;

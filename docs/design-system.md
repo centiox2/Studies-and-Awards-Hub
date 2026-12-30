@@ -7,7 +7,7 @@ Everything a page shows comes from two places:
   corners and gaps (`Dt`).
 - `lib/widgets` and `lib/widgets/parts`: buttons, fields, lists, tags,
   people, windows (`showAppDialog`, `AppDialog`), loading (`AppLoading`,
-  `Skeleton`, `whileWorking`), messages.
+  `LogoLoading`, `Skeleton`, `whileWorking`), messages.
 
 All of them are shown in the app under Settings › Help (admins).
 
@@ -22,7 +22,7 @@ makes its own:
 | letters | a style of the theme, or `AppText` |
 | weight | 400, 500 or 600 |
 | corner | `Dt.rTag` 4, `rInner` 6, `rSm` 8, `rMd` 12, `rLg` 16, `rPill` |
-| loading | `AppLoading`, `Skeleton`, `whileWorking` |
+| loading | `AppLoading`, `LogoLoading`, `Skeleton`, `whileWorking` |
 | window | `showAppDialog` with an `AppDialog` |
 
 What was there before the check is counted in `tool/style_baseline.json`. A

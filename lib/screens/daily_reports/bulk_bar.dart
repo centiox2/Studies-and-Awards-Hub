@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../widgets/app_dialog.dart';
+import '../../widgets/parts/logo_loading.dart';
 import '../../widgets/parts/people.dart';
 import 'report_style.dart';
 
@@ -146,10 +147,7 @@ class BulkBar extends StatelessWidget {
               final spinner = [
                 if (busy) ...[
                   const SizedBox(width: 10),
-                  const SizedBox.square(
-                    dimension: 14,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  ),
+                  const LogoLoading(size: 14),
                 ],
               ];
               final tools = Wrap(

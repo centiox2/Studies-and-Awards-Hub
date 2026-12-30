@@ -9,6 +9,7 @@ import 'package:intl/intl.dart';
 import '../../widgets/app_dialog.dart';
 import '../../widgets/app_layout.dart';
 import '../../widgets/parts/choices.dart' show AppChip;
+import '../../widgets/parts/logo_loading.dart';
 import '../../widgets/phone_bits.dart';
 import '../../design/airtable_tags.dart';
 import '../../design/app_theme.dart';
@@ -883,10 +884,7 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
       tooltip: 'Refresh',
       onPressed: _loading ? null : _load,
       icon: _loading
-          ? const SizedBox.square(
-              dimension: 16,
-              child: CircularProgressIndicator(strokeWidth: 2),
-            )
+          ? const LogoLoading()
           : const Icon(Icons.refresh, size: 20),
     );
     final driveSearch = (ref.watch(driveStatusProvider).value?.ready ?? false)

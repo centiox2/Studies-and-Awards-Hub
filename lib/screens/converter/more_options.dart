@@ -9,6 +9,7 @@ import '../../services/converter/pdf_tools.dart';
 import '../../services/converter/scan/clean_page.dart';
 import '../../services/converter/sheet/sheet_job.dart';
 import '../../services/converter/text_reader.dart' show readsPictures;
+import '../../widgets/parts/logo_loading.dart';
 import 'corner_editor.dart';
 import 'cover_editor.dart';
 import 'fill_editor.dart';
@@ -225,12 +226,7 @@ class _ScanCell extends ConsumerWidget {
                             ),
                           )
                         else
-                          const Center(
-                            child: SizedBox.square(
-                              dimension: 22,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            ),
-                          ),
+                          const Center(child: LogoLoading(size: 22)),
                       ],
                     ),
                   ),

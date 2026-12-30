@@ -21,6 +21,7 @@ import '../../services/risky_files.dart';
 import '../../state/app_state.dart';
 import '../../widgets/kept_pages.dart';
 import '../../widgets/motion.dart';
+import '../../widgets/parts/logo_loading.dart';
 import 'chat/chat_style.dart' show ChatColors;
 import 'drive_link_picker.dart';
 import 'file_actions.dart';
@@ -486,10 +487,7 @@ class _TaskFilesState extends ConsumerState<TaskFiles> {
         fontWeight: FontWeight.w600,
       ),
     );
-    const spinner = SizedBox.square(
-      dimension: 14,
-      child: CircularProgressIndicator(strokeWidth: 2),
-    );
+    const spinner = LogoLoading(size: 14);
     return Column(
       key: const ValueKey('task-files'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -667,13 +665,7 @@ class _TaskFilesState extends ConsumerState<TaskFiles> {
                 icon: const Icon(Icons.visibility_outlined, size: 18),
               ),
             if (opening)
-              const Padding(
-                padding: EdgeInsets.all(12),
-                child: SizedBox.square(
-                  dimension: 16,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                ),
-              )
+              const Padding(padding: EdgeInsets.all(12), child: LogoLoading())
             else
               IconButton(
                 visualDensity: VisualDensity.compact,

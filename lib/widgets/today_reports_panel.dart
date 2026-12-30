@@ -7,6 +7,7 @@ import '../state/app_state.dart';
 import '../state/cloud_sync.dart';
 import 'clarity.dart';
 import 'panels.dart';
+import 'parts/logo_loading.dart';
 
 /// Today's daily reports for everyone this account sees: who has reported,
 /// what is open or overdue. On Overview and in Reports.
@@ -57,12 +58,7 @@ class TodayReportsPanel extends ConsumerWidget {
         child: summary.isLoading && !summary.hasError && s == null
             ? const SizedBox(
                 height: 48,
-                child: Center(
-                  child: SizedBox.square(
-                    dimension: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  ),
-                ),
+                child: Center(child: LogoLoading(size: 18)),
               )
             : s == null
             ? Text(

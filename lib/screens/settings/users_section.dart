@@ -17,6 +17,7 @@ import '../../state/app_state.dart';
 import '../../state/cloud_sync.dart';
 import '../../widgets/panels.dart';
 import 'departments_section.dart' show orgChangedProvider;
+import '../../widgets/parts/logo_loading.dart';
 import '../people/person_avatar.dart';
 import '../people/profile_sheet.dart' show showPersonProfile;
 import '../people/welcome_checklist.dart' show OnboardingProgressChip;
@@ -1485,10 +1486,7 @@ class _UserDialogState extends ConsumerState<_UserDialog> {
             key: const ValueKey('user-save'),
             onPressed: _busy ? null : _save,
             child: _busy
-                ? const SizedBox.square(
-                    dimension: 16,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
+                ? const LogoLoading()
                 : Text(_isNew ? 'Create account' : 'Save'),
           ),
         ],

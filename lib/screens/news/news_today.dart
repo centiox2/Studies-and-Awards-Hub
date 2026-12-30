@@ -8,6 +8,7 @@ import '../../design/app_theme.dart';
 import '../../services/news_service.dart';
 import '../../state/app_state.dart';
 import '../../widgets/empty_state.dart';
+import '../../widgets/parts/logo_loading.dart';
 import 'country_flag.dart';
 import 'news_screen.dart' show newsLinkOpenerProvider;
 
@@ -91,11 +92,7 @@ class _BriefState extends ConsumerState<_Brief> {
             key: const ValueKey('news-research-now'),
             onPressed: running || !today.configured ? null : _researchNow,
             icon: running
-                ? const SizedBox(
-                    width: 14,
-                    height: 14,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
+                ? const LogoLoading(size: 14)
                 : const Icon(Icons.travel_explore, size: 18),
             label: Text(running ? 'Researching…' : 'Research now'),
           )

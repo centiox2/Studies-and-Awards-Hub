@@ -10,6 +10,7 @@ import '../../services/daily_reports_service.dart';
 import '../../state/app_state.dart';
 import '../../widgets/app_dialog.dart';
 import '../../widgets/motion.dart';
+import '../../widgets/parts/logo_loading.dart';
 import '../daily_reports/task_detail.dart' show showReportDetails;
 import 'revenue_screen.dart' show payerOf;
 import '../../widgets/parts/messages.dart';
@@ -304,12 +305,7 @@ class _LinkTaskDialogState extends ConsumerState<_LinkTaskDialog> {
                               ].join(' · '),
                             ),
                             trailing: busy
-                                ? const SizedBox.square(
-                                    dimension: 18,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                    ),
-                                  )
+                                ? const LogoLoading(size: 18)
                                 : on
                                 ? TextButton.icon(
                                     onPressed: () => _toggle(t, false),

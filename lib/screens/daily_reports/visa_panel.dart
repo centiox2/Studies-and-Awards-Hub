@@ -9,6 +9,7 @@ import '../../services/cloud/cloud_api.dart';
 import '../../services/drive_service.dart';
 import '../../state/app_state.dart';
 import '../../widgets/app_dialog.dart';
+import '../../widgets/parts/logo_loading.dart';
 import 'task_countries.dart';
 import 'visa_assign.dart' show visaCountryName;
 
@@ -272,10 +273,7 @@ class _VisaPanelState extends ConsumerState<VisaPanel> {
                   key: const ValueKey('visa-panel-check'),
                   onPressed: _checking ? null : _check,
                   icon: _checking
-                      ? const SizedBox.square(
-                          dimension: 14,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
+                      ? const LogoLoading(size: 14)
                       : const Icon(Icons.refresh, size: 16),
                   label: const Text('Check now'),
                 ),
@@ -396,12 +394,7 @@ class _FolderLinkDialogState extends ConsumerState<_FolderLinkDialog> {
         FilledButton(
           key: const ValueKey('visa-panel-link-use'),
           onPressed: _busy ? null : _use,
-          child: _busy
-              ? const SizedBox.square(
-                  dimension: 16,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              : const Text('Use this folder'),
+          child: _busy ? const LogoLoading() : const Text('Use this folder'),
         ),
       ],
     );

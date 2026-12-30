@@ -10,6 +10,7 @@ import '../../services/excel_import.dart';
 import '../../services/file_delivery.dart';
 import '../../state/app_state.dart';
 import '../../widgets/app_select.dart';
+import '../../widgets/parts/logo_loading.dart';
 
 /// Picks an .xlsx file in the old spreadsheet layout, shows what was found,
 /// lets the admin match names to staff, and imports it.
@@ -280,10 +281,7 @@ class _ImportPreviewDialogState extends ConsumerState<ImportPreviewDialog> {
         FilledButton.icon(
           onPressed: _busy ? null : _import,
           icon: _busy
-              ? const SizedBox.square(
-                  dimension: 16,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
+              ? const LogoLoading()
               : const Icon(Icons.file_download_done_outlined, size: 16),
           label: Text('Import ${data.days.length} days'),
         ),

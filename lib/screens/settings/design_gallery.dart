@@ -1091,6 +1091,14 @@ class _Empty extends StatelessWidget {
             ),
             const Padding(
               padding: EdgeInsets.all(20),
+              child: _Row([
+                LogoLoading(),
+                LogoLoading(size: 30),
+                LogoLoading(size: 60),
+              ]),
+            ),
+            const Padding(
+              padding: EdgeInsets.all(20),
               child: InlineEmpty('Nothing due this week.'),
             ),
           ])

@@ -13,6 +13,7 @@ import '../../widgets/clarity.dart';
 import '../../widgets/motion.dart';
 import '../../widgets/launch_or_copy.dart';
 import '../../widgets/panels.dart';
+import '../../widgets/parts/logo_loading.dart';
 import '../revenue/payment_links.dart' show openLinkedTask;
 import '../../services/leave_service.dart' show upcomingLeaveProvider;
 import 'person_avatar.dart';
@@ -735,11 +736,7 @@ class _ProfileEditorState extends ConsumerState<ProfileEditor> {
                         size: 72,
                         photo: photo,
                       ),
-                      if (_photoBusy)
-                        const SizedBox.square(
-                          dimension: 28,
-                          child: CircularProgressIndicator(strokeWidth: 2.5),
-                        ),
+                      if (_photoBusy) const LogoLoading(size: 28),
                     ],
                   ),
                   const SizedBox(width: 18),

@@ -989,11 +989,11 @@ class ChatVoice extends StatelessWidget {
                   child: SizedBox.square(
                     dimension: 40,
                     child: on?.loading ?? false
-                        ? const Padding(
-                            padding: EdgeInsets.all(11),
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2.4,
+                        ? const Center(
+                            child: LogoLoading(
+                              size: 18,
                               color: Clarity.onGold,
+                              plain: true,
                             ),
                           )
                         : Icon(

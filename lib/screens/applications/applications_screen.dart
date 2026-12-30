@@ -1,6 +1,7 @@
 import '../../widgets/app_dialog.dart';
 import '../../widgets/app_layout.dart';
 import '../../widgets/parts/choices.dart' show AppChip;
+import '../../widgets/parts/logo_loading.dart';
 import '../../widgets/phone_bits.dart';
 import '../../widgets/motion.dart';
 import '../todo/quick_todo.dart';
@@ -468,10 +469,7 @@ class _ApplicationsScreenState extends ConsumerState<ApplicationsScreen> {
   }
 
   Widget _uploadButton() {
-    final spinner = const SizedBox.square(
-      dimension: 14,
-      child: CircularProgressIndicator(strokeWidth: 2),
-    );
+    final spinner = const LogoLoading(size: 14);
     if (_airtable) {
       return Row(
         mainAxisSize: MainAxisSize.min,

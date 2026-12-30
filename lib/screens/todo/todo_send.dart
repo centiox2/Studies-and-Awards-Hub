@@ -9,6 +9,7 @@ import '../../design/app_theme.dart';
 import '../../services/daily_reports_service.dart';
 import '../../services/todo_service.dart';
 import '../../state/app_state.dart';
+import '../../widgets/parts/logo_loading.dart';
 import '../daily_reports/task_detail.dart' show showReportDetails;
 
 /// Whether this person can send to-dos to Daily reports (signed in, with
@@ -192,10 +193,7 @@ class _SendDialogState extends ConsumerState<_SendDialog> {
             key: const ValueKey('todo-send-confirm'),
             onPressed: _busy || n == 0 ? null : _go,
             icon: _busy
-                ? const SizedBox.square(
-                    dimension: 14,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
+                ? const LogoLoading(size: 14)
                 : const Icon(Icons.send, size: 16),
             label: Text(n == 0 ? 'Send' : 'Send $n'),
           ),

@@ -9,6 +9,7 @@ import '../../design/app_theme.dart';
 import '../../repositories/auth_repository.dart';
 import '../../state/app_state.dart';
 import '../../state/cloud_sync.dart';
+import '../../widgets/parts/logo_loading.dart';
 
 /// Opens the admin sign-in over the Reports view. Returns when the admin
 /// signs in (the workspace then shows) or goes back.
@@ -114,13 +115,8 @@ class _Card extends StatelessWidget {
   }
 }
 
-Widget _spinnerOr(bool busy, String label) => busy
-    ? const SizedBox(
-        width: 16,
-        height: 16,
-        child: CircularProgressIndicator(strokeWidth: 2),
-      )
-    : Text(label);
+Widget _spinnerOr(bool busy, String label) =>
+    busy ? const LogoLoading() : Text(label);
 
 class _SignInForm extends ConsumerStatefulWidget {
   const _SignInForm();

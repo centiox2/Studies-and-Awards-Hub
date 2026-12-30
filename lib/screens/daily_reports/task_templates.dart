@@ -11,6 +11,7 @@ import '../../widgets/motion.dart';
 import 'report_style.dart';
 import 'report_ui.dart';
 import 'week_view.dart' show clockText;
+import '../../widgets/parts/logo_loading.dart';
 import '../../widgets/parts/messages.dart';
 
 /// Task templates: pick one to fill in the task form ("Use a template"),
@@ -892,10 +893,7 @@ class _TemplateEditorState extends ConsumerState<TemplateEditor> {
           style: inkButton(theme),
           onPressed: _busy ? null : _save,
           child: _busy
-              ? const SizedBox.square(
-                  dimension: 16,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
+              ? const LogoLoading()
               : Text(widget.existing == null ? 'Save template' : 'Save'),
         ),
       ],
