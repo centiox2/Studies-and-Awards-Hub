@@ -24,6 +24,8 @@ import 'edge_fade.dart';
 /// Opens or closes the sidebar, the page keeping its width while it moves.
 void moveSidebar(WidgetRef ref, {required bool collapsed}) {
   if (ref.read(sidebarCollapsedProvider) == collapsed) return;
+  // Closed from the keyboard in the middle of dragging its edge.
+  ref.read(sidebarDraggedProvider.notifier).set(false);
   final moving = ref.read(sidebarMovingProvider.notifier)..set(true);
   ref.read(sidebarCollapsedProvider.notifier).set(collapsed);
   // In case the move's end is never heard (no animation at all).
@@ -187,19 +189,21 @@ class _AppSidebarState extends ConsumerState<AppSidebar> {
       child: Listener(
         // Pressing an icon isn't asking for the names.
         onPointerDown: (_) => _soon?.cancel(),
-        child: collapsed || widget.overPage || isTouchDevice
-            ? box
-            : Stack(
-                children: [
-                  box,
-                  const Positioned(
-                    right: 0,
-                    top: 0,
-                    bottom: 0,
-                    child: _WidthHandle(),
-                  ),
-                ],
+        // The box stays at the same place in the tree with and without the
+        // edge to drag, or closing it would jump instead of move.
+        child: Stack(
+          fit: StackFit.passthrough,
+          children: [
+            box,
+            if (!collapsed && !widget.overPage && !isTouchDevice)
+              const Positioned(
+                right: 0,
+                top: 0,
+                bottom: 0,
+                child: _WidthHandle(),
               ),
+          ],
+        ),
       ),
     );
   }
@@ -643,6 +647,8 @@ class _WidthHandleState extends ConsumerState<_WidthHandle> {
   double _moved = 0;
 
   void _end() {
+    // Only pressed, or the sidebar was closed meanwhile.
+    if (!ref.read(sidebarDraggedProvider)) return;
     ref.read(sidebarDraggedProvider.notifier).set(false);
     ref.read(sidebarWidthProvider.notifier).keep();
   }
@@ -806,7 +812,12 @@ class _RowState extends State<_Row> {
             selected: w.active,
             button: true,
             label: w.strip ? w.label : null,
-            child: SizedBox(height: w.height, child: inside),
+            // As wide as the menu: on the strip the icon is in its middle.
+            child: SizedBox(
+              height: w.height,
+              width: double.infinity,
+              child: inside,
+            ),
           ),
         ),
       ),
@@ -962,20 +973,24 @@ class _HeadingState extends State<_Heading> {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
-                Flexible(
-                  child: Text(
-                    w.text,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: microLabel(Theme.of(context)),
+                Expanded(
+                  child: Row(
+                    children: [
+                      Flexible(
+                        child: Text(
+                          w.text,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: microLabel(Theme.of(context)),
+                        ),
+                      ),
+                      if (w.waits.isNotEmpty) ...[
+                        const SizedBox(width: 6),
+                        dot,
+                      ],
+                    ],
                   ),
                 ),
-                if (w.waits.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(left: 6, bottom: 5),
-                    child: dot,
-                  ),
-                const Spacer(),
                 // Folded it always shows, or it would look like nothing's
                 // there.
                 if (w.onTap != null)

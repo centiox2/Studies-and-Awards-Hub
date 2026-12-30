@@ -465,6 +465,38 @@ void main() {
       expect(key('menu-revenue'), findsOneWidget);
     });
 
+    testWidgets('closed, each icon is in the middle of its row', (
+      tester,
+    ) async {
+      final container = await pump(tester);
+      container.read(sidebarCollapsedProvider.notifier).set(true);
+      await tester.pumpAndSettle();
+      for (final k in ['strip-start', 'strip-dailyReports', 'strip-settings']) {
+        final row = tester.getRect(key(k));
+        expect(row.width, 40);
+        final icon = find.descendant(of: key(k), matching: find.byType(Icon));
+        expect(tester.getCenter(icon.first).dx, closeTo(32, 0.5));
+      }
+    });
+
+    testWidgets('without animations it opens and closes at once', (
+      tester,
+    ) async {
+      final container = await pump(tester);
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(disableAnimations: true);
+      addTearDown(
+        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      );
+      await tester.pumpAndSettle();
+      await tap(tester, 'sidebar-collapse');
+      expect(width(tester), 64);
+      expect(container.read(sidebarMovingProvider), isFalse);
+      await tap(tester, 'sidebar-expand');
+      expect(width(tester), 248);
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('its edge makes it wider, and pressed twice, usual again', (
       tester,
     ) async {
@@ -544,8 +576,11 @@ void main() {
       container.read(menuRecentProvider.notifier).set(true);
       await tester.pumpAndSettle();
       expect(key('menu-recent'), findsOneWidget);
-      expect(find.text('Task number 4'), findsOneWidget);
-      expect(find.text('Task number 1'), findsNothing);
+      // (Home shows them too, on the page.)
+      Finder there(String title) =>
+          find.descendant(of: key('menu-recent'), matching: find.text(title));
+      expect(there('Task number 4'), findsOneWidget);
+      expect(there('Task number 1'), findsNothing);
     });
   });
 

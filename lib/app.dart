@@ -1266,8 +1266,12 @@ class _HomeShellState extends ConsumerState<HomeShell> {
                     ? Duration.zero
                     : Motion.of(context, AppSidebar.duration),
                 curve: AppSidebar.curve,
-                onEnd: () =>
-                    ref.read(sidebarMovingProvider.notifier).set(false),
+                onEnd: () {
+                  if (!ref.read(sidebarMovingProvider)) return;
+                  // Without an animation it ends while this is being built.
+                  final moving = ref.read(sidebarMovingProvider.notifier);
+                  scheduleMicrotask(() => moving.set(false));
+                },
                 builder: (_, edge, page) =>
                     Positioned.fill(left: edge, child: page!),
                 child: page,
