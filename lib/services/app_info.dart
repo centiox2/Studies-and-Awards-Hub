@@ -7,7 +7,7 @@ import 'package:flutter/foundation.dart'
 /// pubspec.yaml (a test checks), so Settings, the "What's new" window and
 /// the installers all say the same.
 abstract final class AppInfo {
-  static const version = '3.42.0';
+  static const version = '3.43.0';
 
   /// Who designed and built the app (Settings › Updates).
   static const developer = 'Mikiyas Welela';
@@ -42,6 +42,19 @@ abstract final class AppInfo {
 
   /// Newest first.
   static const releases = <Release>[
+    Release('3.43.0', 'December 2026', [
+      'Inbox: a new page to write to a colleague or a group you make yourself. Only the people in a chat can open it, admins included, and what is written is stored encrypted. The conversations of your tasks are there too.',
+      'Inbox: share a task, a record, a student, news or revenue in a chat. Each person sees only what they may open.',
+      'Home: what to do first is in a panel at the top, and what waits for you is in groups with clear buttons.',
+      'File converter: numbered steps, the most used tools first, and names you know, such as Compress a file and Merge or split PDFs.',
+      'Updates: this page is new in Settings, with every version and who makes the app.',
+      'Security: turn on “Ask who it is when the app opens” in Settings to use your fingerprint, face, PIN or Windows Hello.',
+      'Passwords: a new one shows how strong it is, and one from a known leak is refused. You are told when your account is used on a new device.',
+      'Lists and reports saved as Excel or PDF say who made them and when.',
+      'Windows: a small opening window while the app starts, and a compact layout in Settings › Appearance.',
+      'Phones: typing in a conversation is quick again, and Android has a new opening screen.',
+      'A page that can’t be read has a Try again button, and the company’s logo shows while something loads.',
+    ]),
     Release('3.42.0', 'December 2026', [
       'Tables: see who else is in a table and which cell they are changing, with their name and colour on it.',
       'Tables: type a tag that isn’t there yet in a cell’s list and choose Create.',
