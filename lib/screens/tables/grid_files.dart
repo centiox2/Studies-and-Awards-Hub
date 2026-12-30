@@ -15,6 +15,7 @@ import '../../services/photo_text.dart' show photoDropSupported;
 import '../../services/risky_files.dart';
 import '../../state/app_state.dart';
 import '../../state/mobile_navigation.dart';
+import '../../widgets/app_dialog.dart';
 import '../../widgets/kept_pages.dart';
 import '../../widgets/motion.dart';
 import '../daily_reports/drive_link_picker.dart';
@@ -52,7 +53,7 @@ Future<void> showGridFiles(
   required GridEditing editing,
 }) => showAppDialog<void>(
   context: context,
-  builder: (context) => AlertDialog(
+  builder: (context) => AppDialog(
     key: const ValueKey('grid-files-dialog'),
     title: Text(field.name),
     content: SizedBox(
@@ -66,12 +67,7 @@ Future<void> showGridFiles(
         ),
       ),
     ),
-    actions: [
-      TextButton(
-        onPressed: () => Navigator.pop(context),
-        child: const Text('Close'),
-      ),
-    ],
+    actions: [DismissButton('Close', onPressed: () => Navigator.pop(context))],
   ),
 );
 
@@ -308,7 +304,7 @@ class _GridFilesBoxState extends ConsumerState<GridFilesBox> {
   Future<void> _remove(GridRow row, GridFile f) async {
     final sure = await showAppDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (context) => AppDialog(
         title: const Text('Take this file off?'),
         content: SizedBox(
           width: 380,
@@ -318,10 +314,7 @@ class _GridFilesBoxState extends ConsumerState<GridFilesBox> {
           ),
         ),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel'),
-          ),
+          DismissButton('Cancel', onPressed: () => Navigator.pop(context)),
           FilledButton(
             key: const ValueKey('grid-file-remove-yes'),
             onPressed: () => Navigator.pop(context, true),

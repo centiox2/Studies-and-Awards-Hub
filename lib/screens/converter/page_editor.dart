@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../widgets/app_dialog.dart';
 import '../../design/app_theme.dart';
 import '../../services/converter/converter_state.dart';
 import '../../services/converter/pictures.dart';
@@ -283,7 +284,9 @@ class _PageEditorState extends ConsumerState<PageEditor> {
       child: FocusScope(
         autofocus: true,
         child: size.width < 700
-            ? Scaffold(body: SafeArea(child: body))
+            ? Scaffold(
+                body: OwnPhoneBar(child: SafeArea(child: body)),
+              )
             : Dialog(
                 insetPadding: const EdgeInsets.all(24),
                 clipBehavior: Clip.antiAlias,

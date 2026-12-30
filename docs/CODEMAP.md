@@ -737,6 +737,7 @@ Shared widgets used across pages.
 
 | File | What it is | Declares |
 | --- | --- | --- |
+| [app_dialog.dart](../lib/widgets/app_dialog.dart) | A window with a title, what it holds and its buttons: Flutter's [AlertDialog], except on a phone where it was opened as a page of its own (`showAppDialog(page: true)`). There it's a [PhonePageFrame]. | PhonePageScope, PhonePageBar, OwnPhoneBar, PhonePageFrame, PhoneBackButton, AppDialog, DismissButton |
 | [app_layout.dart](../lib/widgets/app_layout.dart) | Where the app's frame changes: a sidebar (desktops and tablets) or a phone's bars along the top and bottom. | AppLayout |
 | [app_page_header.dart](../lib/widgets/app_page_header.dart) | The page title, today's date and time (updated each minute), and its toolbar — the sync status first, then [actions] (at most one primary button, last). | AppPageHeader, WeekRangeButton |
 | [app_select.dart](../lib/widgets/app_select.dart) | A choice from a list, opening the app's own menu (raised, bordered, compact rows, a tick by the chosen one) just under the field, the same as every other menu, instead of Flutter's older dropdown list. | AppSelect |

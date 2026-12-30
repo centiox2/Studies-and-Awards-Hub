@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../design/app_theme.dart';
+import '../../widgets/app_dialog.dart';
 import 'chat/chat_style.dart' show ChatColors;
 import '../../state/app_state.dart';
 import '../../widgets/mentions.dart';
@@ -818,7 +819,7 @@ class _MatchWordsDialogState extends State<_MatchWordsDialog> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final c = Clarity.of(theme);
-    return AlertDialog(
+    return AppDialog(
       title: Text(widget.document),
       content: SizedBox(
         width: 420,
@@ -850,10 +851,7 @@ class _MatchWordsDialogState extends State<_MatchWordsDialog> {
         ),
       ),
       actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Cancel'),
-        ),
+        DismissButton('Cancel', onPressed: () => Navigator.of(context).pop()),
         FilledButton(
           key: const ValueKey('match-words-save'),
           onPressed: _done,

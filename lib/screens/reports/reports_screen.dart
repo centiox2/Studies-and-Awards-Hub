@@ -20,6 +20,7 @@ import '../../services/table_export.dart';
 import '../../state/app_state.dart';
 import '../../state/menu_pages.dart';
 import '../../state/mobile_navigation.dart';
+import '../../widgets/app_dialog.dart';
 import '../../widgets/card_board.dart';
 import '../../widgets/chart_tip.dart';
 import '../../widgets/clarity.dart';
@@ -908,7 +909,7 @@ class _Kpis extends StatelessWidget {
       ),
     ];
     return KpiGrid(
-      groupOnPhone: true,
+      grouped: true,
       orderKey: 'reports.details',
       columns: compact ? 2 : tiles.length,
       ids: [for (final t in tiles) t.$1],

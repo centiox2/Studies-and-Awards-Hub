@@ -8,6 +8,7 @@ import '../../design/app_theme.dart';
 import '../../repositories/revenue_repository.dart';
 import '../../services/daily_reports_service.dart';
 import '../../state/app_state.dart';
+import '../../widgets/app_dialog.dart';
 import '../../widgets/motion.dart';
 import '../daily_reports/task_detail.dart' show showReportDetails;
 import 'revenue_screen.dart' show payerOf;
@@ -216,7 +217,7 @@ class _LinkTaskDialogState extends ConsumerState<_LinkTaskDialog> {
     final tasks = _tasks;
     bool linked(ActivityReport t) =>
         _changed[t.id] ?? t.paymentIds.contains(widget.entry.id);
-    return AlertDialog(
+    return AppDialog(
       title: const Text('Link to a task'),
       content: SizedBox(
         width: 520,
@@ -505,7 +506,7 @@ class _PickPaymentDialogState extends ConsumerState<_PickPaymentDialog> {
       for (final e in found)
         if (!widget.chosen.contains(e.id)) e,
     ];
-    return AlertDialog(
+    return AppDialog(
       title: const Text('Link a payment'),
       content: SizedBox(
         width: 520,
@@ -583,10 +584,7 @@ class _PickPaymentDialogState extends ConsumerState<_PickPaymentDialog> {
         ),
       ),
       actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel'),
-        ),
+        DismissButton('Cancel', onPressed: () => Navigator.pop(context)),
       ],
     );
   }

@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 
 import '../../design/app_theme.dart';
 import '../../services/change_history.dart';
+import '../../widgets/app_dialog.dart';
 import '../../widgets/clarity.dart';
 import '../../widgets/motion.dart';
 
@@ -159,7 +160,7 @@ class _RecentChangesDialogState extends ConsumerState<RecentChangesDialog> {
             },
           );
 
-    return AlertDialog(
+    return AppDialog(
       key: const ValueKey('recent-changes'),
       title: const Text('Recent changes'),
       content: SizedBox(
@@ -196,10 +197,7 @@ class _RecentChangesDialogState extends ConsumerState<RecentChangesDialog> {
             onPressed: () => notifier.clear(),
             child: const Text('Clear list'),
           ),
-        FilledButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Close'),
-        ),
+        DismissButton('Close', onPressed: () => Navigator.of(context).pop()),
       ],
     );
   }

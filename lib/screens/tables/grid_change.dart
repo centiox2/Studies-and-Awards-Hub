@@ -4,6 +4,7 @@ import '../../design/app_theme.dart';
 import '../../services/grid_edits.dart';
 import '../../services/grid_tables.dart';
 import '../../services/grid_view_config.dart';
+import '../../widgets/app_dialog.dart';
 import '../../widgets/app_select.dart';
 import '../../widgets/motion.dart';
 import '../daily_reports/report_style.dart' show SoftSegments;
@@ -252,7 +253,7 @@ class _ChangeDialogState extends State<_ChangeDialog> {
       );
     }
 
-    return AlertDialog(
+    return AppDialog(
       key: const ValueKey('grid-change-dialog'),
       title: Text('Change a field of $records'),
       content: SizedBox(
@@ -331,10 +332,7 @@ class _ChangeDialogState extends State<_ChangeDialog> {
         ),
       ),
       actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel'),
-        ),
+        DismissButton('Cancel', onPressed: () => Navigator.pop(context)),
         FilledButton(
           key: const ValueKey('grid-change-yes'),
           onPressed: _ready ? _save : null,

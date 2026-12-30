@@ -5,6 +5,7 @@ import '../../design/app_theme.dart';
 import '../../models/account_role.dart';
 import '../../state/app_state.dart';
 import '../../state/cloud_sync.dart';
+import '../../widgets/app_dialog.dart';
 import '../../widgets/app_select.dart';
 import '../../widgets/motion.dart';
 import 'action_rights_field.dart';
@@ -80,7 +81,7 @@ class _RolesDialogState extends ConsumerState<RolesDialog> {
     final n = role.members;
     final ok = await showAppDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (context) => AppDialog(
         title: Text('Delete the ${role.name} role?'),
         content: Text(
           n == 0
@@ -90,9 +91,9 @@ class _RolesDialogState extends ConsumerState<RolesDialog> {
                     'goes.',
         ),
         actions: [
-          TextButton(
+          DismissButton(
+            'Cancel',
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
           ),
           FilledButton(
             key: const ValueKey('confirm-delete-role'),
@@ -128,7 +129,7 @@ class _RolesDialogState extends ConsumerState<RolesDialog> {
     final narrow = MediaQuery.sizeOf(context).width < 520;
     String people(AccountRole r) =>
         r.members == 1 ? '1 person' : '${r.members} people';
-    return AlertDialog(
+    return AppDialog(
       title: const Text('Roles'),
       content: SizedBox(
         width: 460,
@@ -309,7 +310,7 @@ class _RoleEditorState extends ConsumerState<RoleEditor> {
       final levelChanges = widget.role!.base != _base;
       final ok = await showAppDialog<bool>(
         context: context,
-        builder: (context) => AlertDialog(
+        builder: (context) => AppDialog(
           title: Text(
             'Change ${members == 1 ? '1 person' : '$members people'} too?',
           ),
@@ -319,9 +320,9 @@ class _RoleEditorState extends ConsumerState<RoleEditor> {
                       'signed out and sign in again to the new one.' : ''}',
           ),
           actions: [
-            TextButton(
+            DismissButton(
+              'Cancel',
               onPressed: () => Navigator.pop(context, false),
-              child: const Text('Cancel'),
             ),
             FilledButton(
               key: const ValueKey('confirm-role-change'),
@@ -366,7 +367,7 @@ class _RoleEditorState extends ConsumerState<RoleEditor> {
     final options = pagesForRole(_base);
     final on = _pages ?? {for (final p in options) p.$1};
     final seesAll = _base == UserRole.admin || _base == UserRole.director;
-    return AlertDialog(
+    return AppDialog(
       title: Text(
         widget.role == null ? 'New role' : 'Edit ${widget.role!.name}',
       ),
@@ -502,9 +503,9 @@ class _RoleEditorState extends ConsumerState<RoleEditor> {
         ),
       ),
       actions: [
-        TextButton(
+        DismissButton(
+          'Cancel',
           onPressed: _busy ? null : () => Navigator.pop(context),
-          child: const Text('Cancel'),
         ),
         FilledButton(
           key: const ValueKey('role-save'),

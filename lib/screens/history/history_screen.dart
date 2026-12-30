@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 
 import '../../design/app_theme.dart';
 import '../../state/app_state.dart';
+import '../../widgets/app_dialog.dart';
 import '../../widgets/motion.dart';
 import '../../widgets/clarity.dart';
 import '../../widgets/empty_state.dart';
@@ -189,16 +190,16 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
   Future<void> _confirmDelete(int weekId) async {
     final confirmed = await showAppDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (context) => AppDialog(
         title: const Text('Delete week?'),
         content: const Text(
           'This removes the week, its five days and all recorded client '
           'numbers. You can undo it straight after.',
         ),
         actions: [
-          TextButton(
+          DismissButton(
+            'Cancel',
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
           ),
           FilledButton(
             style: FilledButton.styleFrom(

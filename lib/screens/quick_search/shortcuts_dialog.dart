@@ -1,3 +1,4 @@
+import '../../widgets/app_dialog.dart';
 import '../../widgets/motion.dart';
 
 import 'package:flutter/material.dart';
@@ -68,7 +69,7 @@ class _ShortcutsDialog extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    return AlertDialog(
+    return AppDialog(
       title: const Text('Keyboard shortcuts'),
       // A short window: the list scrolls rather than being cut off.
       scrollable: true,
@@ -128,10 +129,7 @@ class _ShortcutsDialog extends StatelessWidget {
         ),
       ),
       actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Close'),
-        ),
+        DismissButton('Close', onPressed: () => Navigator.of(context).pop()),
       ],
     );
   }

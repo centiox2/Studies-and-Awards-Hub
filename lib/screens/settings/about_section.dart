@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../widgets/app_dialog.dart';
 import '../home/home_moved_note.dart' show menuMovedProvider;
 import '../../design/app_theme.dart';
 import '../../services/account_services.dart';
@@ -56,7 +57,7 @@ Future<void> showWhatsNew(BuildContext context) => showAppDialog<void>(
   builder: (context) {
     final theme = Theme.of(context);
     final c = context.clarity;
-    return AlertDialog(
+    return AppDialog(
       key: const ValueKey('whats-new'),
       title: Text('What’s new in ${Dt.appName} ${AppInfo.version}'),
       content: SizedBox(
@@ -151,7 +152,7 @@ class TextSizePicker extends ConsumerWidget {
 
 Future<void> showTextSize(BuildContext context) => showAppDialog<void>(
   context: context,
-  builder: (context) => AlertDialog(
+  builder: (context) => AppDialog(
     title: const Text('Text size'),
     content: const Column(
       mainAxisSize: MainAxisSize.min,
@@ -239,7 +240,7 @@ class _SessionsDialogState extends ConsumerState<_SessionsDialog> {
     final c = context.clarity;
     final sessions = _sessions;
     final others = sessions?.where((s) => !s.current).length ?? 0;
-    return AlertDialog(
+    return AppDialog(
       key: const ValueKey('sessions-dialog'),
       title: const Text('Where you’re signed in'),
       content: SizedBox(

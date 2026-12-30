@@ -1,3 +1,4 @@
+import '../../widgets/app_dialog.dart';
 import '../../widgets/motion.dart';
 import '../todo/quick_todo.dart';
 
@@ -228,7 +229,7 @@ class _ApplicationsScreenState extends ConsumerState<ApplicationsScreen> {
       if (removing > 0 && (removing >= 10 || removing * 4 >= stored)) {
         final go = await showAppDialog<bool>(
           context: context,
-          builder: (context) => AlertDialog(
+          builder: (context) => AppDialog(
             title: const Text('Remove applications?'),
             content: Text(
               'This file is missing $removing of the $stored applications '
@@ -236,9 +237,9 @@ class _ApplicationsScreenState extends ConsumerState<ApplicationsScreen> {
               'filtered view, download the full Grid view instead.',
             ),
             actions: [
-              TextButton(
+              DismissButton(
+                'Cancel',
                 onPressed: () => Navigator.of(context).pop(false),
-                child: const Text('Cancel'),
               ),
               FilledButton(
                 key: const Key('confirm-remove-applications'),
@@ -273,7 +274,7 @@ class _ApplicationsScreenState extends ConsumerState<ApplicationsScreen> {
       if (!mounted) return;
       await showAppDialog<void>(
         context: context,
-        builder: (context) => AlertDialog(
+        builder: (context) => AppDialog(
           title: const Text('Couldn’t read that file'),
           content: Text(
             '${e.message}\n\nIn Airtable: open the Applications Tracker, '
@@ -691,7 +692,7 @@ class _ApplicationsScreenState extends ConsumerState<ApplicationsScreen> {
       const SizedBox(height: 14),
       KpiGrid(
         orderKey: 'applications.all',
-        groupOnPhone: true,
+        grouped: true,
         columns: phone ? 2 : 4,
         children: tiles,
       ),
@@ -2055,7 +2056,7 @@ Future<void> showApplicationDetails(
             'application_${a.student.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '_')}',
         build: (r, b) => applicationToPdf(a, history, regular: r, bold: b),
       );
-      return AlertDialog(
+      return AppDialog(
         title: Row(
           children: [
             Expanded(child: Text(a.student)),
@@ -2207,10 +2208,7 @@ Future<void> showApplicationDetails(
               label: const Text('Print'),
             ),
           ],
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Close'),
-          ),
+          DismissButton('Close', onPressed: () => Navigator.of(context).pop()),
         ],
       );
     },
@@ -2382,7 +2380,7 @@ class _SaveFilterDialogState extends State<_SaveFilterDialog> {
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
+  Widget build(BuildContext context) => AppDialog(
     title: const Text('Save these filters'),
     content: SizedBox(
       width: 360,
@@ -2398,10 +2396,7 @@ class _SaveFilterDialogState extends State<_SaveFilterDialog> {
       ),
     ),
     actions: [
-      TextButton(
-        onPressed: () => Navigator.of(context).pop(),
-        child: const Text('Cancel'),
-      ),
+      DismissButton('Cancel', onPressed: () => Navigator.of(context).pop()),
       FilledButton(
         key: const ValueKey('saved-filter-save'),
         onPressed: () => Navigator.of(context).pop(_name.text),

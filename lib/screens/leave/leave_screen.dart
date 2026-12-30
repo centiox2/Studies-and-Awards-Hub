@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 
 import '../../design/app_theme.dart';
 import '../../services/leave_service.dart';
+import '../../widgets/app_dialog.dart';
 import '../../widgets/app_layout.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/motion.dart';
@@ -132,7 +133,7 @@ class _LeaveDialogState extends ConsumerState<LeaveDialog> {
   Future<void> _cancel(LeaveRequest r) async {
     final ok = await showAppDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (context) => AppDialog(
         key: const ValueKey('leave-cancel-confirm'),
         title: const Text('Cancel this leave?'),
         content: Text(
@@ -186,9 +187,10 @@ class _LeaveDialogState extends ConsumerState<LeaveDialog> {
     final narrow = size.width < 560;
 
     final header = Padding(
-      padding: EdgeInsets.fromLTRB(framed ? 24 : 16, framed ? 18 : 4, 12, 4),
+      padding: EdgeInsets.fromLTRB(framed ? 24 : 4, framed ? 18 : 4, 12, 4),
       child: Row(
         children: [
+          if (!framed) ...[const PhoneBackButton(), const SizedBox(width: 4)],
           Expanded(
             child: Text(
               'Leave',
@@ -336,16 +338,19 @@ class _LeaveDialogState extends ConsumerState<LeaveDialog> {
         ),
       ],
     );
+    if (!framed)
+      return OwnPhoneBar(
+        child: Material(color: c.bg, child: content),
+      );
     return Dialog(
-      insetPadding: framed ? const EdgeInsets.all(24) : EdgeInsets.zero,
+      insetPadding: const EdgeInsets.all(24),
       clipBehavior: Clip.antiAlias,
       child: ConstrainedBox(
         constraints: BoxConstraints(
-          maxWidth: framed ? 920 : size.width,
-          maxHeight: framed ? size.height * 0.9 : size.height,
-          minHeight: framed ? 0 : size.height,
+          maxWidth: 920,
+          maxHeight: size.height * 0.9,
         ),
-        child: SizedBox(width: framed ? 920 : size.width, child: content),
+        child: SizedBox(width: 920, child: content),
       ),
     );
   }
@@ -577,7 +582,7 @@ class _DeclineDialogState extends State<_DeclineDialog> {
   Widget build(BuildContext context) {
     final r = widget.request;
     final c = context.clarity;
-    return AlertDialog(
+    return AppDialog(
       key: const ValueKey('leave-decline-dialog'),
       title: Text('Decline ${r.name.split(' ').first}’s leave?'),
       content: SizedBox(

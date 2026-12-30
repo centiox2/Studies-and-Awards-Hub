@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../design/app_theme.dart';
 import '../../services/daily_reports_service.dart';
 import '../../state/app_state.dart';
+import '../../widgets/app_dialog.dart';
 import '../../widgets/app_select.dart';
 import '../../widgets/motion.dart';
 import 'report_style.dart';
@@ -118,7 +119,7 @@ class _TemplatePickerState extends ConsumerState<_TemplatePicker> {
     final ok = await showAppDialog<bool>(
       context: context,
       builder: (context) => ReportTheme(
-        child: AlertDialog(
+        child: AppDialog(
           title: const Text('Delete template?'),
           content: Text(
             t.scope == TemplateScope.mine
@@ -127,9 +128,9 @@ class _TemplatePickerState extends ConsumerState<_TemplatePicker> {
                       'with. Tasks made from it stay.',
           ),
           actions: [
-            TextButton(
+            DismissButton(
+              'Cancel',
               onPressed: () => Navigator.pop(context, false),
-              child: const Text('Cancel'),
             ),
             FilledButton(
               key: const ValueKey('template-delete-confirm'),
@@ -252,7 +253,7 @@ class _TemplatePickerState extends ConsumerState<_TemplatePicker> {
       );
     }
 
-    return AlertDialog(
+    return AppDialog(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       titlePadding: EdgeInsets.fromLTRB(phone ? 20 : 28, 20, 14, 0),
       contentPadding: EdgeInsets.fromLTRB(
@@ -642,7 +643,7 @@ class _TemplateEditorState extends ConsumerState<TemplateEditor> {
           ],
         );
 
-    return AlertDialog(
+    return AppDialog(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       titlePadding: EdgeInsets.fromLTRB(phone ? 20 : 28, 20, 14, 0),
       contentPadding: EdgeInsets.fromLTRB(
@@ -878,9 +879,9 @@ class _TemplateEditorState extends ConsumerState<TemplateEditor> {
         18,
       ),
       actions: [
-        TextButton(
+        DismissButton(
+          'Cancel',
           onPressed: _busy ? null : () => Navigator.pop(context),
-          child: const Text('Cancel'),
         ),
         FilledButton(
           key: const ValueKey('template-save-confirm'),

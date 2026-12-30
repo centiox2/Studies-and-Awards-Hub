@@ -14,6 +14,7 @@ import '../../services/receipts/receipt_details.dart';
 import '../../services/receipts/receipt_numbers.dart';
 import '../../services/receipts/receipt_pdf.dart';
 import '../../state/app_state.dart';
+import '../../widgets/app_dialog.dart';
 import '../../widgets/app_layout.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/motion.dart';
@@ -300,6 +301,7 @@ class _ReceiptPreviewState extends ConsumerState<ReceiptPreview> {
 
     final title = Row(
       children: [
+        if (page) ...[const PhoneBackButton(), const SizedBox(width: 4)],
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -417,28 +419,30 @@ class _ReceiptPreviewState extends ConsumerState<ReceiptPreview> {
     }
 
     return ReportTheme(
-      child: Dialog(
-        key: const ValueKey('receipt-preview'),
-        clipBehavior: Clip.antiAlias,
-        insetPadding: page ? EdgeInsets.zero : const EdgeInsets.all(24),
-        child: SizedBox(
-          width: page ? double.infinity : math.min(1000, size.width - 48),
-          height: page ? double.infinity : math.min(820, size.height * .92),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Padding(
-                padding: EdgeInsets.fromLTRB(
-                  page ? 16 : 24,
-                  page ? 4 : 18,
-                  12,
-                  14,
+      child: OwnPhoneBar(
+        child: Dialog(
+          key: const ValueKey('receipt-preview'),
+          clipBehavior: Clip.antiAlias,
+          insetPadding: page ? EdgeInsets.zero : const EdgeInsets.all(24),
+          child: SizedBox(
+            width: page ? double.infinity : math.min(1000, size.width - 48),
+            height: page ? double.infinity : math.min(820, size.height * .92),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    page ? 4 : 24,
+                    page ? 4 : 18,
+                    12,
+                    page ? 8 : 14,
+                  ),
+                  child: title,
                 ),
-                child: title,
-              ),
-              Divider(height: 1, color: c.border),
-              Expanded(child: body),
-            ],
+                Divider(height: 1, color: c.border),
+                Expanded(child: body),
+              ],
+            ),
           ),
         ),
       ),

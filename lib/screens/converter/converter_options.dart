@@ -10,6 +10,7 @@ import '../../services/converter/converter_problem.dart';
 import '../../services/converter/converter_state.dart';
 import '../../services/converter/pictures.dart';
 import '../../services/converter/text_reader.dart' show readsPictures;
+import '../../widgets/app_dialog.dart';
 import '../../widgets/app_select.dart';
 import '../../widgets/clarity.dart';
 import '../../widgets/motion.dart';
@@ -400,7 +401,7 @@ class _PresetNameState extends State<_PresetName> {
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
+  Widget build(BuildContext context) => AppDialog(
     title: const Text('Save these choices'),
     content: SizedBox(
       width: 340,
@@ -419,10 +420,7 @@ class _PresetNameState extends State<_PresetName> {
       ),
     ),
     actions: [
-      TextButton(
-        onPressed: () => Navigator.of(context).pop(),
-        child: const Text('Cancel'),
-      ),
+      DismissButton('Cancel', onPressed: () => Navigator.of(context).pop()),
       FilledButton(
         key: const ValueKey('converter-preset-save'),
         onPressed: _text.text.trim().isEmpty ? null : _save,

@@ -1,3 +1,4 @@
+import '../../widgets/app_dialog.dart';
 import '../../widgets/motion.dart';
 
 import 'package:flutter/material.dart';
@@ -60,6 +61,121 @@ class _ChangeHistoryDialogState extends ConsumerState<_ChangeHistoryDialog> {
     final theme = Theme.of(context);
     final size = MediaQuery.sizeOf(context);
 
+    final title = _week == null
+        ? 'Change history · all weeks'
+        : _week == widget.weekId && widget.title != null
+        ? widget.title!
+        : 'Change history';
+    final rest = <Widget>[
+      Padding(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
+        child: Wrap(
+          spacing: 12,
+          runSpacing: 8,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Text(
+              'Every change to a client number, newest first. Quick '
+              're-edits of the same cell count as one change.',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: Dt.textMuted(theme),
+              ),
+            ),
+            SizedBox(
+              width: 240,
+              child: AppSelect<int?>(
+                key: const ValueKey('change-history-week'),
+                value: _week,
+                isExpanded: true,
+                decoration: const InputDecoration(
+                  labelText: 'Week',
+                  isDense: true,
+                ),
+                items: [
+                  const DropdownMenuItem(value: null, child: Text('All weeks')),
+                  for (final w in weeks)
+                    DropdownMenuItem(
+                      value: w.week.id,
+                      child: Text(
+                        '${DateFormat('d MMM').format(w.week.startDate)}'
+                        ' – '
+                        '${DateFormat('d MMM y').format(w.week.endDate)}',
+                      ),
+                    ),
+                ],
+                onChanged: (v) => setState(() {
+                  _week = v;
+                  _staff = null;
+                }),
+              ),
+            ),
+            if (names.length > 1)
+              SizedBox(
+                key: ValueKey('staff-filter-$_week'),
+                width: 220,
+                child: AppSelect<String?>(
+                  value: _staff,
+                  isExpanded: true,
+                  decoration: const InputDecoration(
+                    labelText: 'Staff',
+                    isDense: true,
+                  ),
+                  items: [
+                    const DropdownMenuItem(
+                      value: null,
+                      child: Text('Everyone'),
+                    ),
+                    for (final n in names)
+                      DropdownMenuItem(value: n, child: Text(n)),
+                  ],
+                  onChanged: (v) => setState(() => _staff = v),
+                ),
+              ),
+          ],
+        ),
+      ),
+      const Divider(height: 1),
+      Flexible(
+        child: shown.isEmpty
+            ? Padding(
+                padding: const EdgeInsets.symmetric(vertical: 40),
+                child: Text(
+                  _week == null
+                      ? 'No changes recorded yet.'
+                      : 'No changes in this week. Pick “All weeks” '
+                            'to see every change.',
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: Dt.textMuted(theme),
+                  ),
+                ),
+              )
+            : Scrollbar(
+                controller: _scroll,
+                child: ListView.builder(
+                  controller: _scroll,
+                  shrinkWrap: true,
+                  itemCount: shown.length,
+                  itemBuilder: (context, i) => _ChangeRow(
+                    change: shown[i],
+                    showDate:
+                        i == 0 ||
+                        !_sameDay(shown[i - 1].changedAt, shown[i].changedAt),
+                  ),
+                ),
+              ),
+      ),
+    ];
+    if (PhonePageScope.here(context)) {
+      return PhonePageFrame(
+        title: Text(title),
+        padding: EdgeInsets.zero,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: rest,
+        ),
+      );
+    }
     return Dialog(
       insetPadding: const EdgeInsets.all(16),
       child: ConstrainedBox(
@@ -82,14 +198,7 @@ class _ChangeHistoryDialogState extends ConsumerState<_ChangeHistoryDialog> {
                   ),
                   const SizedBox(width: 10),
                   Expanded(
-                    child: Text(
-                      _week == null
-                          ? 'Change history · all weeks'
-                          : _week == widget.weekId && widget.title != null
-                          ? widget.title!
-                          : 'Change history',
-                      style: theme.textTheme.titleMedium,
-                    ),
+                    child: Text(title, style: theme.textTheme.titleMedium),
                   ),
                   IconButton(
                     tooltip: 'Close',
@@ -99,110 +208,7 @@ class _ChangeHistoryDialogState extends ConsumerState<_ChangeHistoryDialog> {
                 ],
               ),
             ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
-              child: Wrap(
-                spacing: 12,
-                runSpacing: 8,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  Text(
-                    'Every change to a client number, newest first. Quick '
-                    're-edits of the same cell count as one change.',
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: Dt.textMuted(theme),
-                    ),
-                  ),
-                  SizedBox(
-                    width: 240,
-                    child: AppSelect<int?>(
-                      key: const ValueKey('change-history-week'),
-                      value: _week,
-                      isExpanded: true,
-                      decoration: const InputDecoration(
-                        labelText: 'Week',
-                        isDense: true,
-                      ),
-                      items: [
-                        const DropdownMenuItem(
-                          value: null,
-                          child: Text('All weeks'),
-                        ),
-                        for (final w in weeks)
-                          DropdownMenuItem(
-                            value: w.week.id,
-                            child: Text(
-                              '${DateFormat('d MMM').format(w.week.startDate)}'
-                              ' – '
-                              '${DateFormat('d MMM y').format(w.week.endDate)}',
-                            ),
-                          ),
-                      ],
-                      onChanged: (v) => setState(() {
-                        _week = v;
-                        _staff = null;
-                      }),
-                    ),
-                  ),
-                  if (names.length > 1)
-                    SizedBox(
-                      key: ValueKey('staff-filter-$_week'),
-                      width: 220,
-                      child: AppSelect<String?>(
-                        value: _staff,
-                        isExpanded: true,
-                        decoration: const InputDecoration(
-                          labelText: 'Staff',
-                          isDense: true,
-                        ),
-                        items: [
-                          const DropdownMenuItem(
-                            value: null,
-                            child: Text('Everyone'),
-                          ),
-                          for (final n in names)
-                            DropdownMenuItem(value: n, child: Text(n)),
-                        ],
-                        onChanged: (v) => setState(() => _staff = v),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-            const Divider(height: 1),
-            Flexible(
-              child: shown.isEmpty
-                  ? Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 40),
-                      child: Text(
-                        _week == null
-                            ? 'No changes recorded yet.'
-                            : 'No changes in this week. Pick “All weeks” '
-                                  'to see every change.',
-                        textAlign: TextAlign.center,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: Dt.textMuted(theme),
-                        ),
-                      ),
-                    )
-                  : Scrollbar(
-                      controller: _scroll,
-                      child: ListView.builder(
-                        controller: _scroll,
-                        shrinkWrap: true,
-                        itemCount: shown.length,
-                        itemBuilder: (context, i) => _ChangeRow(
-                          change: shown[i],
-                          showDate:
-                              i == 0 ||
-                              !_sameDay(
-                                shown[i - 1].changedAt,
-                                shown[i].changedAt,
-                              ),
-                        ),
-                      ),
-                    ),
-            ),
+            ...rest,
           ],
         ),
       ),

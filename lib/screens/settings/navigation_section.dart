@@ -1,3 +1,4 @@
+import '../../widgets/app_dialog.dart';
 import '../../widgets/motion.dart';
 
 import 'package:flutter/material.dart';
@@ -119,7 +120,7 @@ class _NavigationEditorState extends ConsumerState<NavigationEditor> {
     );
     final muted = theme.textTheme.bodySmall?.copyWith(color: c.textMuted);
 
-    return AlertDialog(
+    return AppDialog(
       key: ValueKey(widget.firstTime ? 'nav-first-time' : 'nav-editor'),
       titlePadding: const EdgeInsets.fromLTRB(24, 22, 24, 0),
       contentPadding: const EdgeInsets.fromLTRB(24, 12, 24, 8),

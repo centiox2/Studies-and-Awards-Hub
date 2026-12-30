@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../design/app_theme.dart';
+import 'app_dialog.dart';
 import 'app_layout.dart';
 
 /// The app's motion: short, quiet and purposeful. Everything here turns off
@@ -363,6 +364,13 @@ class PhonePageRoute<T> extends PageRoute<T> {
 
   final WidgetBuilder builder;
   final bool animate;
+  final _bar = PhonePageBar();
+
+  @override
+  void dispose() {
+    _bar.dispose();
+    super.dispose();
+  }
 
   @override
   Color? get barrierColor => null;
@@ -408,24 +416,29 @@ class PhonePageRoute<T> extends PageRoute<T> {
       key: const ValueKey('phone-page'),
       color: c.bg,
       child: SafeArea(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            // Back, as on every phone page.
-            Padding(
-              padding: const EdgeInsets.fromLTRB(4, 4, 4, 0),
-              child: Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: IconButton(
-                  key: const ValueKey('phone-page-back'),
-                  tooltip: 'Back',
-                  onPressed: () => Navigator.of(context).maybePop(),
-                  icon: const Icon(Icons.arrow_back),
-                ),
+        child: PhonePageScope(
+          bar: _bar,
+          // From the bottom up, so the bar is built after the page and
+          // knows whether the page draws its own.
+          child: Column(
+            verticalDirection: VerticalDirection.up,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(child: page),
+              ListenableBuilder(
+                listenable: _bar,
+                builder: (context, _) => _bar.taken
+                    ? const SizedBox.shrink()
+                    : const Padding(
+                        padding: EdgeInsets.fromLTRB(4, 4, 4, 0),
+                        child: Align(
+                          alignment: AlignmentDirectional.centerStart,
+                          child: PhoneBackButton(),
+                        ),
+                      ),
               ),
-            ),
-            Expanded(child: page),
-          ],
+            ],
+          ),
         ),
       ),
     );

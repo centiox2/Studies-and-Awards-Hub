@@ -565,7 +565,7 @@ class _RevenueInsightsState extends ConsumerState<RevenueInsights> {
         const SizedBox(height: 12),
         KpiGrid(
           orderKey: 'insights',
-          groupOnPhone: true,
+          grouped: true,
           columns: phone ? 2 : 3,
           ids: [
             for (final t in tiles)

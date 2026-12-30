@@ -5,6 +5,7 @@ import 'package:desktop_drop/desktop_drop.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
+import '../../widgets/app_dialog.dart';
 import 'report_style.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -377,7 +378,7 @@ class _TaskFilesState extends ConsumerState<TaskFiles> {
     final sure = await showAppDialog<bool>(
       context: context,
       builder: (context) => ReportTheme(
-        child: AlertDialog(
+        child: AppDialog(
           title: const Text('Remove this file?'),
           content: Text(
             f.inDrive
@@ -386,9 +387,9 @@ class _TaskFilesState extends ConsumerState<TaskFiles> {
                 : '“${f.name}” is removed from the task for everyone.',
           ),
           actions: [
-            TextButton(
+            DismissButton(
+              'Cancel',
               onPressed: () => Navigator.of(context).pop(false),
-              child: const Text('Cancel'),
             ),
             FilledButton(
               key: const ValueKey('file-remove-confirm'),

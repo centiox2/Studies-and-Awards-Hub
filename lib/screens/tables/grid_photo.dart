@@ -7,6 +7,7 @@ import 'package:intl/intl.dart';
 import '../../design/app_theme.dart';
 import '../../services/camera_photo.dart';
 import '../../state/app_state.dart';
+import '../../widgets/app_dialog.dart';
 import '../../widgets/motion.dart';
 import 'grid_files.dart' show describeGridFileError;
 
@@ -155,7 +156,7 @@ class _PhotoDialogState extends State<_PhotoDialog> {
     if (_failed) {
       final sure = await showAppDialog<bool>(
         context: context,
-        builder: (context) => AlertDialog(
+        builder: (context) => AppDialog(
           title: const Text('Throw this photo away?'),
           content: const Text('It hasn’t been added to the record.'),
           actions: [
@@ -186,7 +187,7 @@ class _PhotoDialogState extends State<_PhotoDialog> {
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) _close();
       },
-      child: AlertDialog(
+      child: AppDialog(
         key: const ValueKey('grid-photo-dialog'),
         title: const Text('Add this photo?'),
         insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),

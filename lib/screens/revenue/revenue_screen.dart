@@ -1,3 +1,4 @@
+import '../../widgets/app_dialog.dart';
 import '../../widgets/motion.dart';
 
 import 'package:desktop_drop/desktop_drop.dart';
@@ -1479,7 +1480,7 @@ Future<void> showEditRevenueDialog(
           Navigator.of(context).pop();
         }
 
-        return AlertDialog(
+        return AppDialog(
           title: const Text('Edit transaction'),
           content: SizedBox(
             width: 360,
@@ -1592,9 +1593,9 @@ Future<void> showEditRevenueDialog(
                 icon: const Icon(Icons.receipt_long_outlined, size: 18),
                 label: const Text('Receipt'),
               ),
-            TextButton(
+            DismissButton(
+              'Cancel',
               onPressed: () => Navigator.of(context).pop(),
-              child: const Text('Cancel'),
             ),
             FilledButton(onPressed: save, child: const Text('Save')),
           ],
@@ -1619,7 +1620,7 @@ Future<void> showRevenueHistory(BuildContext context, WidgetRef ref) {
       String day(DateTime d) =>
           DateFormat(d.year == DateTime.now().year ? 'd MMM' : 'd MMM y')
               .format(d);
-      return AlertDialog(
+      return AppDialog(
         title: const Text('Revenue history'),
         contentPadding: const EdgeInsets.fromLTRB(12, 16, 12, 0),
         content: SizedBox(
@@ -1693,10 +1694,7 @@ Future<void> showRevenueHistory(BuildContext context, WidgetRef ref) {
                 ),
         ),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Close'),
-          ),
+          DismissButton('Close', onPressed: () => Navigator.of(context).pop()),
         ],
       );
     },
@@ -1769,7 +1767,7 @@ class _SearchDialogState extends ConsumerState<_SearchDialog> {
         DateFormat(d.year == DateTime.now().year ? 'd MMM' : 'd MMM y')
             .format(d);
 
-    return AlertDialog(
+    return AppDialog(
       title: Text(widget.initial.isEmpty ? 'Search payments' : widget.initial),
       contentPadding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
       content: SizedBox(
@@ -1868,10 +1866,7 @@ class _SearchDialogState extends ConsumerState<_SearchDialog> {
         ),
       ),
       actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Close'),
-        ),
+        DismissButton('Close', onPressed: () => Navigator.of(context).pop()),
       ],
     );
   }

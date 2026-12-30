@@ -14,6 +14,7 @@ import '../../services/grid_social.dart';
 import '../../services/grid_tables.dart';
 import '../../services/spell_check.dart';
 import '../../state/app_state.dart' show currentUserProvider;
+import '../../widgets/app_dialog.dart';
 import '../../widgets/draft_line.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/launch_or_copy.dart';
@@ -501,7 +502,7 @@ class _GridTalkPanelState extends ConsumerState<GridTalkPanel> {
   Future<void> _delete(GridComment m) async {
     final sure = await showAppDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (context) => AppDialog(
         title: const Text('Delete this comment?'),
         content: Text(
           m.mine
@@ -510,9 +511,9 @@ class _GridTalkPanelState extends ConsumerState<GridTalkPanel> {
                     'undone.',
         ),
         actions: [
-          TextButton(
+          DismissButton(
+            'Cancel',
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
           ),
           FilledButton(
             key: const ValueKey('grid-comment-delete-go'),

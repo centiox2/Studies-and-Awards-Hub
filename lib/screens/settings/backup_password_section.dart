@@ -1,3 +1,4 @@
+import '../../widgets/app_dialog.dart';
 import '../../widgets/motion.dart';
 
 import 'package:flutter/material.dart';
@@ -50,7 +51,7 @@ Future<String?> askBackupPassword(
     context: context,
     builder: (dialogContext) => DisposeWith(
       notifier: controller,
-      child: AlertDialog(
+      child: AppDialog(
         title: Text(title),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -74,9 +75,9 @@ Future<String?> askBackupPassword(
           ],
         ),
         actions: [
-          TextButton(
+          DismissButton(
+            'Cancel',
             onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Cancel'),
           ),
           FilledButton(
             key: const ValueKey('backup-password-ok'),
@@ -279,7 +280,7 @@ class _PasswordDialogState extends State<_PasswordDialog> {
   Widget build(BuildContext context) {
     InputDecoration field(String label, {String? error}) =>
         InputDecoration(labelText: label, errorText: error);
-    return AlertDialog(
+    return AppDialog(
       title: Text(
         widget.change ? 'Change backup password' : 'Set backup password',
       ),
@@ -327,10 +328,7 @@ class _PasswordDialogState extends State<_PasswordDialog> {
         ),
       ),
       actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel'),
-        ),
+        DismissButton('Cancel', onPressed: () => Navigator.pop(context)),
         FilledButton(
           key: const ValueKey('backup-password-save'),
           onPressed: _submit,

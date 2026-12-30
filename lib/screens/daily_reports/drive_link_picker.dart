@@ -7,6 +7,7 @@ import 'package:intl/intl.dart';
 import '../../design/app_theme.dart';
 import '../../services/drive_service.dart';
 import '../../services/risky_files.dart';
+import '../../widgets/app_dialog.dart';
 import '../../widgets/motion.dart';
 import '../drive/drive_files.dart' show driveIcon;
 import 'report_style.dart';
@@ -165,7 +166,7 @@ class _DriveLinkPickerState extends ConsumerState<DriveLinkPicker> {
     final searching = found != null;
     final items = searching ? found : [...?here?.files, ...?here?.drives];
     final n = _chosen.length;
-    return AlertDialog(
+    return AppDialog(
       key: const ValueKey('drive-link-picker'),
       title: const Text('Link files from Google Drive'),
       content: SizedBox(
@@ -331,10 +332,7 @@ class _DriveLinkPickerState extends ConsumerState<DriveLinkPicker> {
         ),
       ),
       actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel'),
-        ),
+        DismissButton('Cancel', onPressed: () => Navigator.pop(context)),
         FilledButton.icon(
           key: const ValueKey('drive-link-done'),
           onPressed: n == 0

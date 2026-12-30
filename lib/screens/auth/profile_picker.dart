@@ -1,3 +1,4 @@
+import '../../widgets/app_dialog.dart';
 import '../../widgets/motion.dart';
 
 import 'dart:async';
@@ -316,7 +317,7 @@ class _PasswordDialogState extends ConsumerState<_PasswordDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
+    return AppDialog(
       title: Text(widget.role.label),
       content: SizedBox(
         width: 340,
@@ -367,9 +368,9 @@ class _PasswordDialogState extends ConsumerState<_PasswordDialog> {
         ),
       ),
       actions: [
-        TextButton(
+        DismissButton(
+          'Cancel',
           onPressed: () => Navigator.of(context).pop(false),
-          child: const Text('Cancel'),
         ),
         FilledButton(
           key: const ValueKey('profile-open'),

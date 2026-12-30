@@ -9,6 +9,7 @@ import '../../models/daily_report.dart' show dateKey;
 import '../../services/grid_edits.dart';
 import '../../services/grid_tables.dart';
 import '../../services/grid_view_config.dart';
+import '../../widgets/app_dialog.dart';
 import '../../widgets/app_select.dart';
 import '../../widgets/motion.dart';
 import '../daily_reports/report_style.dart' show quietOutline;
@@ -184,7 +185,7 @@ class _GridCalendarState extends State<GridCalendar> {
     final add = widget.onAdd;
     final picked = await showAppDialog<Object>(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (context) => AppDialog(
         key: const ValueKey('grid-day-dialog'),
         title: Text(day == null ? 'Without a date' : _dayTitle.format(day)),
         content: SizedBox(
@@ -217,10 +218,7 @@ class _GridCalendarState extends State<GridCalendar> {
               icon: const Icon(Icons.add, size: 16),
               label: const Text('Add record'),
             ),
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Close'),
-          ),
+          DismissButton('Close', onPressed: () => Navigator.pop(context)),
         ],
       ),
     );

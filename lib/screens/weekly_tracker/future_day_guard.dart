@@ -1,4 +1,5 @@
 import '../../database/fast_dates.dart';
+import '../../widgets/app_dialog.dart';
 import '../../widgets/motion.dart';
 
 import 'package:flutter/material.dart';
@@ -51,7 +52,7 @@ Future<bool> confirmFutureDayEdit(
   final dayName = DateFormat('EEEE').format(date);
   final ok = await showAppDialog<bool>(
     context: context,
-    builder: (context) => AlertDialog(
+    builder: (context) => AppDialog(
       title: Text('$dayName hasn’t happened yet'),
       content: Text(
         '${DateFormat('EEEE d MMMM').format(date)} is in the future. Numbers '
@@ -59,10 +60,7 @@ Future<bool> confirmFutureDayEdit(
         'Enter numbers for $dayName anyway?',
       ),
       actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context, false),
-          child: const Text('Cancel'),
-        ),
+        DismissButton('Cancel', onPressed: () => Navigator.pop(context, false)),
         FilledButton(
           onPressed: () => Navigator.pop(context, true),
           child: Text('Enter for $dayName'),
@@ -86,7 +84,7 @@ Future<bool> _confirmPastWeekEdit(
       '${DateFormat('d MMM y').format(friday)}';
   final ok = await showAppDialog<bool>(
     context: context,
-    builder: (context) => AlertDialog(
+    builder: (context) => AppDialog(
       key: const ValueKey('past-week-warning'),
       icon: const Icon(Icons.history_toggle_off),
       title: const Text('Change a past week?'),
@@ -96,10 +94,7 @@ Future<bool> _confirmPastWeekEdit(
         'Every change is kept in Change history.',
       ),
       actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context, false),
-          child: const Text('Cancel'),
-        ),
+        DismissButton('Cancel', onPressed: () => Navigator.pop(context, false)),
         FilledButton(
           key: const ValueKey('past-week-confirm'),
           onPressed: () => Navigator.pop(context, true),

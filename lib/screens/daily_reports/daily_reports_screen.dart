@@ -1,3 +1,4 @@
+import '../../widgets/app_dialog.dart';
 import '../../widgets/section_tabs.dart';
 import '../../widgets/phone_bits.dart';
 import '../../widgets/mentions.dart';
@@ -38,7 +39,7 @@ import 'wrap_up.dart';
 import '../../widgets/app_select.dart';
 import '../../services/spell_check.dart';
 import '../open_link.dart';
-import '../visa_board/visa_board.dart' show VisaBoardButton;
+import '../visa_board/visa_board.dart' show VisaBoardButton, showVisaBoard;
 
 /// Daily reports, as tasks on boards.
 ///
@@ -854,7 +855,7 @@ Future<void> _openTask(
   final discard = await showAppDialog<bool>(
     context: context,
     builder: (context) => ReportTheme(
-      child: AlertDialog(
+      child: AppDialog(
         title: const Text('Not sent'),
         content: Text(
           '“${t.description}” couldn’t be saved online: $why\n\n'
@@ -1620,15 +1621,15 @@ Future<bool> _confirmBulkDelete(BuildContext context, int n) async =>
     await showAppDialog<bool>(
       context: context,
       builder: (context) => ReportTheme(
-        child: AlertDialog(
+        child: AppDialog(
           title: Text('Delete $n task${n == 1 ? '' : 's'}?'),
           content: const Text(
             'They’re deleted for everyone. This can’t be undone.',
           ),
           actions: [
-            TextButton(
+            DismissButton(
+              'Cancel',
               onPressed: () => Navigator.of(context).pop(false),
-              child: const Text('Cancel'),
             ),
             FilledButton(
               key: const ValueKey('bulk-delete-confirm'),
@@ -1674,13 +1675,13 @@ Future<void> _deleteTask(
   final sure = await showAppDialog<bool>(
     context: context,
     builder: (context) => ReportTheme(
-      child: AlertDialog(
+      child: AppDialog(
         title: const Text('Delete this task?'),
         content: Text('“${t.description}” is deleted for everyone.'),
         actions: [
-          TextButton(
+          DismissButton(
+            'Cancel',
             onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Cancel'),
           ),
           FilledButton(
             key: const ValueKey('board-delete-confirm'),
@@ -1766,7 +1767,7 @@ class _BlockedDialogState extends State<_BlockedDialog> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return AlertDialog(
+    return AppDialog(
       title: Text(_waiting ? 'Waiting on who?' : 'Why is it blocked?'),
       content: SizedBox(
         width: 420,
@@ -1813,10 +1814,7 @@ class _BlockedDialogState extends State<_BlockedDialog> {
         ),
       ),
       actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel'),
-        ),
+        DismissButton('Cancel', onPressed: () => Navigator.pop(context)),
         FilledButton(
           key: const ValueKey('block-save'),
           onPressed: _save,
@@ -2376,7 +2374,7 @@ class _TeamBoardState extends ConsumerState<_TeamBoard> {
     final yes = await showAppDialog<bool>(
       context: context,
       builder: (context) => ReportTheme(
-        child: AlertDialog(
+        child: AppDialog(
           title: Text(
             'Approve ${tasks.length} task${tasks.length == 1 ? '' : 's'}?',
           ),
@@ -2388,9 +2386,9 @@ class _TeamBoardState extends ConsumerState<_TeamBoard> {
                       'board are approved, and each person is told.',
           ),
           actions: [
-            TextButton(
+            DismissButton(
+              'Cancel',
               onPressed: () => Navigator.pop(context, false),
-              child: const Text('Cancel'),
             ),
             FilledButton(
               key: const ValueKey('approve-all-confirm'),
@@ -3461,7 +3459,7 @@ class _ReturnDialogState extends State<_ReturnDialog> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final t = widget.task;
-    return AlertDialog(
+    return AppDialog(
       title: const Text('Return with comment'),
       content: SizedBox(
         width: 420,
@@ -3505,10 +3503,7 @@ class _ReturnDialogState extends State<_ReturnDialog> {
         ),
       ),
       actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel'),
-        ),
+        DismissButton('Cancel', onPressed: () => Navigator.pop(context)),
         FilledButton(
           key: const ValueKey('review-confirm'),
           onPressed: _send,

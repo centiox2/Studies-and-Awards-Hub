@@ -1,3 +1,4 @@
+import '../../widgets/app_dialog.dart';
 import '../../widgets/motion.dart';
 
 import 'package:flutter/material.dart';
@@ -25,7 +26,7 @@ Future<void> importFromExcel(BuildContext context, WidgetRef ref) async {
     if (!context.mounted) return;
     await showAppDialog<void>(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (context) => AppDialog(
         title: const Text('Couldn’t read that file'),
         content: Text('$e'),
         actions: [
@@ -132,7 +133,7 @@ class _ImportPreviewDialogState extends ConsumerState<ImportPreviewDialog> {
       color: Dt.textMuted(theme),
     );
     if (data.days.isEmpty) {
-      return AlertDialog(
+      return AppDialog(
         title: const Text('Nothing to import'),
         content: SizedBox(
           width: 420,
@@ -156,7 +157,7 @@ class _ImportPreviewDialogState extends ConsumerState<ImportPreviewDialog> {
     final last = data.days.last.date;
     final unknown = _targets.values.whereType<AddFormerStaff>().length;
 
-    return AlertDialog(
+    return AppDialog(
       title: const Text('Import from Excel'),
       content: SizedBox(
         width: 520,
@@ -272,9 +273,9 @@ class _ImportPreviewDialogState extends ConsumerState<ImportPreviewDialog> {
         ),
       ),
       actions: [
-        TextButton(
+        DismissButton(
+          'Cancel',
           onPressed: _busy ? null : () => Navigator.pop(context),
-          child: const Text('Cancel'),
         ),
         FilledButton.icon(
           onPressed: _busy ? null : _import,

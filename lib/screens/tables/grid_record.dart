@@ -11,6 +11,7 @@ import '../../services/grid_tables.dart';
 import '../../services/grid_view_config.dart';
 import '../../services/grid_words.dart';
 import '../../state/app_state.dart';
+import '../../widgets/app_dialog.dart';
 import '../../widgets/detail_pane.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/motion.dart';
@@ -298,7 +299,7 @@ class _RecordDialogState extends ConsumerState<_RecordDialog> {
             );
     }
 
-    return AlertDialog(
+    return AppDialog(
       key: const ValueKey('grid-record-dialog'),
       title: titled([
         if (_among.length > 1)
@@ -416,10 +417,7 @@ class _RecordDialogState extends ConsumerState<_RecordDialog> {
             icon: const Icon(Icons.add, size: 18),
             label: const Text('Add another'),
           ),
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Close'),
-        ),
+        DismissButton('Close', onPressed: () => Navigator.pop(context)),
       ],
     );
   }

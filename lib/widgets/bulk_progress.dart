@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../design/app_theme.dart';
 import '../services/edit_queue.dart' show EditWaiting;
+import 'app_dialog.dart';
 import 'motion.dart';
 
 /// How a change made to many rows at once went.
@@ -65,7 +66,7 @@ Future<bool> confirmBulk(
       context: context,
       builder: (context) {
         final theme = Theme.of(context);
-        return AlertDialog(
+        return AppDialog(
           key: const ValueKey('bulk-confirm'),
           title: Text(title),
           content: ConstrainedBox(
@@ -102,9 +103,9 @@ Future<bool> confirmBulk(
             ),
           ),
           actions: [
-            TextButton(
+            DismissButton(
+              'Cancel',
               onPressed: () => Navigator.pop(context, false),
-              child: const Text('Cancel'),
             ),
             FilledButton(
               key: const ValueKey('bulk-confirm-go'),
@@ -136,7 +137,7 @@ Future<BulkOutcome<T>> runBulkWithProgress<T>(
     useRootNavigator: true,
     builder: (context) => PopScope(
       canPop: false,
-      child: AlertDialog(
+      child: AppDialog(
         key: const ValueKey('bulk-progress'),
         title: Text(title),
         content: SizedBox(
@@ -193,7 +194,7 @@ Future<void> showBulkProblems<T>(
   builder: (context) {
     final theme = Theme.of(context);
     final c = context.clarity;
-    return AlertDialog(
+    return AppDialog(
       key: const ValueKey('bulk-problems'),
       title: Text(
         o.failed.isEmpty

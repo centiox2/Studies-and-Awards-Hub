@@ -1,3 +1,4 @@
+import '../../widgets/app_dialog.dart';
 import '../../widgets/motion.dart';
 
 import 'dart:math';
@@ -160,16 +161,16 @@ class _UsersSectionState extends ConsumerState<UsersSection> {
   Future<void> _resetPassword(AppUser user) async {
     final ok = await showAppDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (context) => AppDialog(
         title: Text('Reset ${user.fullName}’s password?'),
         content: const Text(
           'They get a temporary password to sign in with, then choose their '
           'own. Until then they’re signed out on every device.',
         ),
         actions: [
-          TextButton(
+          DismissButton(
+            'Cancel',
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
           ),
           FilledButton(
             key: const ValueKey('confirm-reset'),
@@ -246,7 +247,7 @@ class _UsersSectionState extends ConsumerState<UsersSection> {
   Future<void> _delete(AppUser user) async {
     final ok = await showAppDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (context) => AppDialog(
         title: Text('Delete ${user.fullName}’s account?'),
         content: Text(
           '@${user.username} will be removed for good and signed out '
@@ -255,9 +256,9 @@ class _UsersSectionState extends ConsumerState<UsersSection> {
           'better: it keeps everything they recorded.',
         ),
         actions: [
-          TextButton(
+          DismissButton(
+            'Cancel',
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
           ),
           FilledButton(
             key: const ValueKey('confirm-delete-user'),
@@ -286,7 +287,7 @@ class _UsersSectionState extends ConsumerState<UsersSection> {
       if (!mounted) return;
       final choice = await showAppDialog<String>(
         context: context,
-        builder: (context) => AlertDialog(
+        builder: (context) => AppDialog(
           title: Text('${user.fullName} has daily reports'),
           content: Text(
             '${count ?? 'Some'} daily report${count == '1' ? ' was' : 's were'} '
@@ -296,10 +297,7 @@ class _UsersSectionState extends ConsumerState<UsersSection> {
             'Switch the account off instead to keep them.',
           ),
           actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Cancel'),
-            ),
+            DismissButton('Cancel', onPressed: () => Navigator.pop(context)),
             if (user.active)
               OutlinedButton(
                 key: const ValueKey('delete-switch-off-instead'),
@@ -342,16 +340,16 @@ class _UsersSectionState extends ConsumerState<UsersSection> {
     if (!active && ask) {
       final ok = await showAppDialog<bool>(
         context: context,
-        builder: (context) => AlertDialog(
+        builder: (context) => AppDialog(
           title: Text('Switch off ${user.fullName}’s account?'),
           content: const Text(
             'They’re signed out everywhere and can’t sign in. Everything '
             'they entered stays. You can switch it back on any time.',
           ),
           actions: [
-            TextButton(
+            DismissButton(
+              'Cancel',
               onPressed: () => Navigator.pop(context, false),
-              child: const Text('Cancel'),
             ),
             FilledButton(
               key: const ValueKey('confirm-deactivate'),
@@ -1269,7 +1267,7 @@ class _UserDialogState extends ConsumerState<_UserDialog> {
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop && !_busy) _close();
       },
-      child: AlertDialog(
+      child: AppDialog(
         title: Text(_isNew ? 'Add user' : 'Edit ${widget.user!.fullName}'),
         content: SizedBox(
           width: 420,
@@ -1483,10 +1481,7 @@ class _UserDialogState extends ConsumerState<_UserDialog> {
           ),
         ),
         actions: [
-          TextButton(
-            onPressed: _busy ? null : _close,
-            child: const Text('Cancel'),
-          ),
+          DismissButton('Cancel', onPressed: _busy ? null : _close),
           FilledButton(
             key: const ValueKey('user-save'),
             onPressed: _busy ? null : _save,
@@ -1536,7 +1531,7 @@ Future<void> _showCredentials(
     context: context,
     builder: (context) {
       final theme = Theme.of(context);
-      return AlertDialog(
+      return AppDialog(
         title: Text(title),
         content: SizedBox(
           width: 380,
@@ -1657,7 +1652,7 @@ class _SetUpDialogState extends State<_SetUpDialog> {
       color: Dt.textMuted(theme),
     );
     final all = _chosen.length == widget.people.length;
-    return AlertDialog(
+    return AppDialog(
       title: const Text('Give first passwords'),
       content: SizedBox(
         width: 420,
@@ -1710,10 +1705,7 @@ class _SetUpDialogState extends State<_SetUpDialog> {
         ),
       ),
       actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel'),
-        ),
+        DismissButton('Cancel', onPressed: () => Navigator.pop(context)),
         FilledButton(
           key: const ValueKey('setup-confirm'),
           onPressed: _chosen.isEmpty
@@ -1743,7 +1735,7 @@ class _CredentialsList extends StatelessWidget {
     final text = [
       for (final (u, p) in made) '${u.fullName}: ${u.username} / $p',
     ].join('\n');
-    return AlertDialog(
+    return AppDialog(
       title: Text(
         made.isEmpty
             ? 'No passwords were made'
@@ -1860,7 +1852,7 @@ class _StaffLinksDialogState extends State<_StaffLinksDialog> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return AlertDialog(
+    return AppDialog(
       title: const Text('Link accounts to tracker names'),
       content: SizedBox(
         width: 480,
@@ -1892,10 +1884,7 @@ class _StaffLinksDialogState extends State<_StaffLinksDialog> {
         ),
       ),
       actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel'),
-        ),
+        DismissButton('Cancel', onPressed: () => Navigator.pop(context)),
         FilledButton(
           key: const ValueKey('staff-links-save'),
           onPressed: _on.isEmpty

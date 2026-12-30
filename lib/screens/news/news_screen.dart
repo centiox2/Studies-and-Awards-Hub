@@ -1,3 +1,4 @@
+import '../../widgets/app_dialog.dart';
 import '../../widgets/motion.dart';
 
 import 'dart:async';
@@ -709,199 +710,205 @@ class _ArticleDialog extends ConsumerWidget {
       }
     }
 
+    final story = Column(
+      key: const ValueKey('news-details'),
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (a.imageUrl != null) ...[
+          LayoutBuilder(
+            builder: (context, box) => NewsPicture(
+              article: a,
+              width: box.maxWidth,
+              // The usual shape of an official preview picture.
+              height: (box.maxWidth / 1.91).clamp(120.0, 260.0),
+            ),
+          ),
+          const SizedBox(height: 16),
+        ],
+        _Byline(
+          a,
+          logoSize: 18,
+          parts: [a.source, a.country?.label ?? '', _date(a.publishedAt)],
+        ),
+        const SizedBox(height: 8),
+        SelectableText(a.title, style: theme.textTheme.titleLarge),
+        if (a.isNews) ...[
+          const SizedBox(height: 14),
+          Container(
+            key: const ValueKey('news-outlet-note'),
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: c.surfaceRaised,
+              borderRadius: BorderRadius.circular(Dt.rSm),
+              border: Border.all(color: c.border),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const StatusPill('News'),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    'A news report, not an official announcement. '
+                    'Check the official source before advising '
+                    'clients.',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: c.textMuted,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+        if (a.status != null || a.featured) ...[
+          const SizedBox(height: 14),
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: c.surfaceRaised,
+              borderRadius: BorderRadius.circular(Dt.rSm),
+              border: Border.all(color: c.border),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    if (a.featured) const _FeaturedTag(),
+                    if (a.status != null) _StatusPill(a),
+                    if (a.effectiveDate != null)
+                      Text(
+                        'Effective ${_date(a.effectiveDate!)}',
+                        key: const ValueKey('news-effective'),
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                  ],
+                ),
+                if (a.status != null) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    a.corrected
+                        ? 'Checked and set by an admin. Confirm the '
+                              'details on the official page before '
+                              'advising clients.'
+                        : 'Worked out from the official source’s '
+                              'wording. Confirm the details on the '
+                              'official page before advising clients.',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: c.textMuted,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
+        if (a.summary.isNotEmpty) ...[
+          const SizedBox(height: 16),
+          Text('Summary from the source', style: microLabel(theme)),
+          const SizedBox(height: 6),
+          SelectableText(a.summary, style: theme.textTheme.bodyMedium),
+        ],
+        if (a.language == 'de') ...[
+          const SizedBox(height: 8),
+          Text(
+            'This source publishes in German.',
+            style: theme.textTheme.bodySmall?.copyWith(color: c.textMuted),
+          ),
+        ],
+        if (a.categories.isNotEmpty) ...[
+          const SizedBox(height: 14),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [for (final cat in a.categories) StatusPill(cat.label)],
+          ),
+        ],
+        const SizedBox(height: 16),
+        Text(
+          'Source: ${a.source}\n${a.url}',
+          style: theme.textTheme.bodySmall?.copyWith(color: c.textMuted),
+        ),
+        const SizedBox(height: 20),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          alignment: WrapAlignment.end,
+          children: [
+            if (admin)
+              TextButton.icon(
+                key: const ValueKey('news-edit'),
+                onPressed: () => showNewsArticleEditor(context, a),
+                icon: const Icon(Icons.edit_outlined, size: 18),
+                label: const Text('Edit'),
+              ),
+            OutlinedButton.icon(
+              key: const ValueKey('news-details-save'),
+              onPressed: () => ref
+                  .read(newsFeedProvider.notifier)
+                  .setSaved(a, !a.saved)
+                  .catchError((Object e) {
+                    if (!context.mounted) return;
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text(newsErrorMessage(e))),
+                    );
+                  }),
+              icon: Icon(
+                a.saved ? Icons.bookmark : Icons.bookmark_border,
+                size: 18,
+              ),
+              label: Text(a.saved ? 'Saved' : 'Save'),
+            ),
+            NewsShareButton(article: a),
+            OutlinedButton.icon(
+              key: const ValueKey('news-open'),
+              onPressed: a.safeLink ? open : null,
+              icon: const Icon(Icons.open_in_new, size: 18),
+              label: const Text('Official site'),
+            ),
+            FilledButton.icon(
+              key: const ValueKey('news-read'),
+              onPressed: a.safeLink
+                  ? () {
+                      final navigator = Navigator.of(context);
+                      navigator.pop();
+                      navigator.push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => NewsReaderScreen(article: a),
+                        ),
+                      );
+                    }
+                  : null,
+              icon: const Icon(Icons.article_outlined, size: 18),
+              label: const Text('Read full article'),
+            ),
+          ],
+        ),
+      ],
+    );
+    if (PhonePageScope.here(context)) {
+      return PhonePageFrame(
+        title: Text(a.isNews ? 'News' : 'Announcement'),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.only(top: 8, bottom: 24),
+          child: story,
+        ),
+      );
+    }
     return Dialog(
       insetPadding: const EdgeInsets.all(16),
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 640),
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),
-          child: Column(
-            key: const ValueKey('news-details'),
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (a.imageUrl != null) ...[
-                LayoutBuilder(
-                  builder: (context, box) => NewsPicture(
-                    article: a,
-                    width: box.maxWidth,
-                    // The usual shape of an official preview picture.
-                    height: (box.maxWidth / 1.91).clamp(120.0, 260.0),
-                  ),
-                ),
-                const SizedBox(height: 16),
-              ],
-              _Byline(
-                a,
-                logoSize: 18,
-                parts: [a.source, a.country?.label ?? '', _date(a.publishedAt)],
-              ),
-              const SizedBox(height: 8),
-              SelectableText(a.title, style: theme.textTheme.titleLarge),
-              if (a.isNews) ...[
-                const SizedBox(height: 14),
-                Container(
-                  key: const ValueKey('news-outlet-note'),
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: c.surfaceRaised,
-                    borderRadius: BorderRadius.circular(Dt.rSm),
-                    border: Border.all(color: c.border),
-                  ),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const StatusPill('News'),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Text(
-                          'A news report, not an official announcement. '
-                          'Check the official source before advising '
-                          'clients.',
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: c.textMuted,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-              if (a.status != null || a.featured) ...[
-                const SizedBox(height: 14),
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: c.surfaceRaised,
-                    borderRadius: BorderRadius.circular(Dt.rSm),
-                    border: Border.all(color: c.border),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 6,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          if (a.featured) const _FeaturedTag(),
-                          if (a.status != null) _StatusPill(a),
-                          if (a.effectiveDate != null)
-                            Text(
-                              'Effective ${_date(a.effectiveDate!)}',
-                              key: const ValueKey('news-effective'),
-                              style: theme.textTheme.bodyMedium?.copyWith(
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                        ],
-                      ),
-                      if (a.status != null) ...[
-                        const SizedBox(height: 6),
-                        Text(
-                          a.corrected
-                              ? 'Checked and set by an admin. Confirm the '
-                                    'details on the official page before '
-                                    'advising clients.'
-                              : 'Worked out from the official source’s '
-                                    'wording. Confirm the details on the '
-                                    'official page before advising clients.',
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: c.textMuted,
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-              ],
-              if (a.summary.isNotEmpty) ...[
-                const SizedBox(height: 16),
-                Text('Summary from the source', style: microLabel(theme)),
-                const SizedBox(height: 6),
-                SelectableText(a.summary, style: theme.textTheme.bodyMedium),
-              ],
-              if (a.language == 'de') ...[
-                const SizedBox(height: 8),
-                Text(
-                  'This source publishes in German.',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: c.textMuted,
-                  ),
-                ),
-              ],
-              if (a.categories.isNotEmpty) ...[
-                const SizedBox(height: 14),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: [
-                    for (final cat in a.categories) StatusPill(cat.label),
-                  ],
-                ),
-              ],
-              const SizedBox(height: 16),
-              Text(
-                'Source: ${a.source}\n${a.url}',
-                style: theme.textTheme.bodySmall?.copyWith(color: c.textMuted),
-              ),
-              const SizedBox(height: 20),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                alignment: WrapAlignment.end,
-                children: [
-                  if (admin)
-                    TextButton.icon(
-                      key: const ValueKey('news-edit'),
-                      onPressed: () => showNewsArticleEditor(context, a),
-                      icon: const Icon(Icons.edit_outlined, size: 18),
-                      label: const Text('Edit'),
-                    ),
-                  OutlinedButton.icon(
-                    key: const ValueKey('news-details-save'),
-                    onPressed: () => ref
-                        .read(newsFeedProvider.notifier)
-                        .setSaved(a, !a.saved)
-                        .catchError((Object e) {
-                          if (!context.mounted) return;
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(content: Text(newsErrorMessage(e))),
-                          );
-                        }),
-                    icon: Icon(
-                      a.saved ? Icons.bookmark : Icons.bookmark_border,
-                      size: 18,
-                    ),
-                    label: Text(a.saved ? 'Saved' : 'Save'),
-                  ),
-                  NewsShareButton(article: a),
-                  OutlinedButton.icon(
-                    key: const ValueKey('news-open'),
-                    onPressed: a.safeLink ? open : null,
-                    icon: const Icon(Icons.open_in_new, size: 18),
-                    label: const Text('Official site'),
-                  ),
-                  FilledButton.icon(
-                    key: const ValueKey('news-read'),
-                    onPressed: a.safeLink
-                        ? () {
-                            final navigator = Navigator.of(context);
-                            navigator.pop();
-                            navigator.push(
-                              MaterialPageRoute<void>(
-                                builder: (_) => NewsReaderScreen(article: a),
-                              ),
-                            );
-                          }
-                        : null,
-                    icon: const Icon(Icons.article_outlined, size: 18),
-                    label: const Text('Read full article'),
-                  ),
-                ],
-              ),
-            ],
-          ),
+          child: story,
         ),
       ),
     );
@@ -972,7 +979,7 @@ class _ArticleEditorState extends ConsumerState<_ArticleEditor> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return AlertDialog(
+    return AppDialog(
       title: const Text('Edit article'),
       content: SizedBox(
         width: 460,
@@ -1087,9 +1094,9 @@ class _ArticleEditorState extends ConsumerState<_ArticleEditor> {
         ),
       ),
       actions: [
-        TextButton(
+        DismissButton(
+          'Cancel',
           onPressed: _saving ? null : () => Navigator.of(context).pop(),
-          child: const Text('Cancel'),
         ),
         FilledButton(
           key: const ValueKey('news-edit-save'),

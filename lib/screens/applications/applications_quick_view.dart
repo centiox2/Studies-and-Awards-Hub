@@ -1,3 +1,4 @@
+import '../../widgets/app_dialog.dart';
 import 'conversion_panel.dart';
 import '../../widgets/motion.dart';
 
@@ -1090,7 +1091,7 @@ Future<void> showHandling(
           ],
         );
 
-    return AlertDialog(
+    return AppDialog(
       title: person == null
           ? const Text('Unassigned applications')
           : Row(
@@ -1124,10 +1125,7 @@ Future<void> showHandling(
         ),
       ),
       actions: [
-        FilledButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Close'),
-        ),
+        DismissButton('Close', onPressed: () => Navigator.pop(context)),
       ],
     );
   },
@@ -1189,7 +1187,7 @@ class MonthlyByAssignee extends StatelessWidget {
 
     void showMonth(int i) => showAppDialog<void>(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (context) => AppDialog(
         title: Text(
           '${DateFormat('MMMM y').format(months[i])} · '
           '${perMonth[i].length} $what',
@@ -1234,10 +1232,7 @@ class MonthlyByAssignee extends StatelessWidget {
           ),
         ),
         actions: [
-          FilledButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Close'),
-          ),
+          DismissButton('Close', onPressed: () => Navigator.pop(context)),
         ],
       ),
     );

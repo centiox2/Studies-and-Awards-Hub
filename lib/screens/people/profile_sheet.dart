@@ -8,6 +8,7 @@ import 'package:intl/intl.dart';
 import '../../design/app_theme.dart';
 import '../../services/profile_service.dart';
 import '../../state/app_state.dart';
+import '../../widgets/app_dialog.dart';
 import '../../widgets/clarity.dart';
 import '../../widgets/motion.dart';
 import '../../widgets/launch_or_copy.dart';
@@ -128,7 +129,7 @@ class PersonProfileDialog extends ConsumerWidget {
         child: Center(child: CircularProgressIndicator()),
       );
     }
-    return AlertDialog(
+    return AppDialog(
       key: const ValueKey('person-profile'),
       contentPadding: const EdgeInsets.fromLTRB(24, 24, 24, 8),
       content: SizedBox(width: 480, child: SingleChildScrollView(child: body)),
@@ -713,7 +714,7 @@ class _ProfileEditorState extends ConsumerState<ProfileEditor> {
             ? null
             : ref.watch(staffPhotoProvider((_id, version))).value);
     final busy = _saving || _photoBusy;
-    return AlertDialog(
+    return AppDialog(
       key: const ValueKey('profile-editor'),
       title: Text(you ? 'Your profile' : 'Edit ${p.fullName}'),
       content: SizedBox(
@@ -882,9 +883,9 @@ class _ProfileEditorState extends ConsumerState<ProfileEditor> {
         ),
       ),
       actions: [
-        TextButton(
+        DismissButton(
+          'Cancel',
           onPressed: _saving ? null : () => Navigator.of(context).pop(),
-          child: const Text('Cancel'),
         ),
         FilledButton(
           key: const ValueKey('profile-save'),

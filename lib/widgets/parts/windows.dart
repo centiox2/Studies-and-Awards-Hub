@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../design/app_theme.dart';
-import '../app_layout.dart';
+import '../app_dialog.dart';
 import '../motion.dart';
 import 'buttons.dart';
 
@@ -57,18 +57,28 @@ class AppWindow extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final c = context.clarity;
-    final page =
-        width > WindowWidth.small &&
-        !AppLayout.sidebar(context) &&
-        ModalRoute.of(context) is PhonePageRoute;
+    final page = width > WindowWidth.small && PhonePageScope.here(context);
     void close() {
       final done = onClose;
       done == null ? Navigator.of(context).maybePop() : done();
     }
 
-    final side = page ? 16.0 : 24.0;
+    if (page) {
+      return PhonePageFrame(
+        title: Text(title),
+        actions: [?extra, ?main],
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.only(top: 8, bottom: 20),
+          child: DefaultTextStyle.merge(
+            style: theme.textTheme.bodyMedium?.copyWith(color: c.textSecondary),
+            child: child,
+          ),
+        ),
+      );
+    }
+    const side = 24.0;
     final heading = Padding(
-      padding: EdgeInsetsDirectional.fromSTEB(side, page ? 0 : 16, 12, 0),
+      padding: EdgeInsetsDirectional.fromSTEB(side, 16, 12, 0),
       child: Row(
         children: [
           Expanded(
@@ -82,11 +92,8 @@ class AppWindow extends StatelessWidget {
               ),
             ),
           ),
-          // A phone page has its own way back above it.
-          if (!page) ...[
-            const SizedBox(width: Dt.s8),
-            AppIconButton(AppIcons.close, name: 'Close', onPressed: close),
-          ],
+          const SizedBox(width: Dt.s8),
+          AppIconButton(AppIcons.close, name: 'Close', onPressed: close),
         ],
       ),
     );
@@ -94,57 +101,43 @@ class AppWindow extends StatelessWidget {
     final buttons = button == null
         ? null
         : Padding(
-            padding: EdgeInsets.fromLTRB(side, 12, side, page ? 16 : 20),
-            child: page
-                ? Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    mainAxisSize: MainAxisSize.min,
+            padding: EdgeInsets.fromLTRB(side, 12, side, 20),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: extra ?? const SizedBox.shrink(),
+                  ),
+                ),
+                const SizedBox(width: Dt.s8),
+                // Large text on a narrow window: one above the other.
+                Flexible(
+                  flex: 3,
+                  child: Wrap(
+                    alignment: WrapAlignment.end,
+                    spacing: Dt.s8,
+                    runSpacing: Dt.s8,
                     children: [
-                      if (extra != null)
-                        Align(
-                          alignment: AlignmentDirectional.centerStart,
-                          child: extra,
-                        ),
+                      AppButton(
+                        cancel,
+                        kind: ButtonKind.quiet,
+                        autofocus: cancelFocused,
+                        onPressed: close,
+                      ),
                       button,
                     ],
-                  )
-                : Row(
-                    children: [
-                      Expanded(
-                        child: Align(
-                          alignment: AlignmentDirectional.centerStart,
-                          child: extra ?? const SizedBox.shrink(),
-                        ),
-                      ),
-                      const SizedBox(width: Dt.s8),
-                      // Large text on a narrow window: one above the other.
-                      Flexible(
-                        flex: 3,
-                        child: Wrap(
-                          alignment: WrapAlignment.end,
-                          spacing: Dt.s8,
-                          runSpacing: Dt.s8,
-                          children: [
-                            AppButton(
-                              cancel,
-                              kind: ButtonKind.quiet,
-                              autofocus: cancelFocused,
-                              onPressed: close,
-                            ),
-                            button,
-                          ],
-                        ),
-                      ),
-                    ],
                   ),
+                ),
+              ],
+            ),
           );
     final content = Column(
-      mainAxisSize: page ? MainAxisSize.max : MainAxisSize.min,
+      mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         heading,
         Flexible(
-          fit: page ? FlexFit.tight : FlexFit.loose,
           child: SingleChildScrollView(
             padding: EdgeInsets.fromLTRB(side, 12, side, 20),
             child: DefaultTextStyle.merge(
@@ -159,14 +152,12 @@ class AppWindow extends StatelessWidget {
       ],
     );
     return Dialog(
-      insetPadding: page ? EdgeInsets.zero : const EdgeInsets.all(16),
+      insetPadding: const EdgeInsets.all(16),
       clipBehavior: Clip.antiAlias,
-      child: page
-          ? content
-          : ConstrainedBox(
-              constraints: BoxConstraints(maxWidth: width),
-              child: content,
-            ),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: width),
+        child: content,
+      ),
     );
   }
 }

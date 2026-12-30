@@ -7,6 +7,7 @@ import '../../repositories/application_repository.dart';
 import '../../services/students_service.dart';
 import '../../state/app_state.dart';
 import '../../state/mobile_navigation.dart';
+import '../../widgets/app_dialog.dart';
 import '../../widgets/chart_tip.dart';
 import '../../widgets/clarity.dart';
 import '../../widgets/motion.dart' show showAppDialog;
@@ -641,7 +642,7 @@ class _StudentPickDialogState extends State<_StudentPickDialog> {
       for (final s in widget.students)
         if (words.every(s.name.toLowerCase().contains)) s,
     ].take(60).toList();
-    return AlertDialog(
+    return AppDialog(
       key: const ValueKey('student-pick-dialog'),
       title: const Text('Link to a student'),
       contentPadding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
@@ -702,10 +703,7 @@ class _StudentPickDialogState extends State<_StudentPickDialog> {
         ),
       ),
       actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel'),
-        ),
+        DismissButton('Cancel', onPressed: () => Navigator.pop(context)),
       ],
     );
   }

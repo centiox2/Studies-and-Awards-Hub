@@ -13,6 +13,7 @@ import '../../design/app_theme.dart';
 import '../../services/cloud/cloud_api.dart' show CloudException;
 import '../../services/grid_make.dart';
 import '../../services/grid_tables.dart';
+import '../../widgets/app_dialog.dart';
 import '../../widgets/app_select.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/motion.dart';
@@ -423,7 +424,7 @@ class _MakeDialogState extends ConsumerState<_MakeDialog> {
     if (_stage == _Stage.fill && _filled) {
       final sure = await showAppDialog<bool>(
         context: context,
-        builder: (context) => AlertDialog(
+        builder: (context) => AppDialog(
           title: const Text('Leave without making the table?'),
           content: const Text('What you filled in here is lost.'),
           actions: [
@@ -897,7 +898,7 @@ class _MakeDialogState extends ConsumerState<_MakeDialog> {
       onPopInvokedWithResult: (popped, _) {
         if (!popped) unawaited(_close());
       },
-      child: AlertDialog(
+      child: AppDialog(
         key: const ValueKey('grid-make-dialog'),
         title: const Text('New table'),
         content: SizedBox(
@@ -1026,7 +1027,7 @@ Future<String?> deleteGridTable(
 ) async {
   final yes = await showAppDialog<bool>(
     context: context,
-    builder: (context) => AlertDialog(
+    builder: (context) => AppDialog(
       key: const ValueKey('grid-table-delete'),
       title: Text('Delete “${table.name}”?'),
       content: SizedBox(
@@ -1037,10 +1038,7 @@ Future<String?> deleteGridTable(
         ),
       ),
       actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel'),
-        ),
+        DismissButton('Cancel', onPressed: () => Navigator.pop(context)),
         FilledButton(
           key: const ValueKey('grid-table-delete-yes'),
           onPressed: () => Navigator.pop(context, true),
@@ -1130,7 +1128,7 @@ class _NameDialogState extends ConsumerState<_NameDialog> {
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
+  Widget build(BuildContext context) => AppDialog(
     key: const ValueKey('grid-table-rename'),
     title: Text(
       widget.back
@@ -1179,10 +1177,7 @@ class _NameDialogState extends ConsumerState<_NameDialog> {
       ),
     ),
     actions: [
-      TextButton(
-        onPressed: () => Navigator.pop(context),
-        child: const Text('Cancel'),
-      ),
+      DismissButton('Cancel', onPressed: () => Navigator.pop(context)),
       FilledButton(
         key: const ValueKey('grid-table-save'),
         onPressed: _busy ? null : _save,
@@ -1248,7 +1243,7 @@ class _DeletedTablesState extends ConsumerState<_DeletedTables> {
       ref.watch(gridTablesProvider).value ?? const [],
       ref.watch(gridMakerProvider).value ?? const GridMaker(),
     );
-    return AlertDialog(
+    return AppDialog(
       key: const ValueKey('grid-deleted-tables'),
       title: const Text('Deleted tables'),
       content: SizedBox(
@@ -1308,10 +1303,7 @@ class _DeletedTablesState extends ConsumerState<_DeletedTables> {
               ),
       ),
       actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Close'),
-        ),
+        DismissButton('Close', onPressed: () => Navigator.pop(context)),
       ],
     );
   }

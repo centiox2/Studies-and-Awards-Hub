@@ -1,3 +1,4 @@
+import '../../widgets/app_dialog.dart';
 import '../../widgets/motion.dart';
 
 import 'dart:async';
@@ -890,7 +891,7 @@ class _ChangeOwnPasswordDialogState
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
+  Widget build(BuildContext context) => AppDialog(
     title: const Text('Change your password'),
     content: SizedBox(
       width: 360,
@@ -923,9 +924,9 @@ class _ChangeOwnPasswordDialogState
       ),
     ),
     actions: [
-      TextButton(
+      DismissButton(
+        'Cancel',
         onPressed: _busy ? null : () => Navigator.pop(context),
-        child: const Text('Cancel'),
       ),
       FilledButton(
         key: const ValueKey('own-save'),

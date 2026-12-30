@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import '../../design/app_theme.dart';
 import '../../services/student_documents.dart';
 import '../../state/app_state.dart';
+import '../../widgets/app_dialog.dart';
 import '../../widgets/clarity.dart';
 import '../../widgets/motion.dart';
 
@@ -305,7 +306,7 @@ class _DocumentEditorState extends ConsumerState<_DocumentEditor> {
     if (d == null) return;
     final ok = await showAppDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (context) => AppDialog(
         key: const ValueKey('student-document-delete-confirm'),
         title: Text('Remove ${d.name}?'),
         content: Text(
@@ -313,9 +314,9 @@ class _DocumentEditorState extends ConsumerState<_DocumentEditor> {
           'Nothing changes in Airtable or Drive.',
         ),
         actions: [
-          TextButton(
+          DismissButton(
+            'Cancel',
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
           ),
           FilledButton(
             key: const ValueKey('student-document-delete-go'),
@@ -355,7 +356,7 @@ class _DocumentEditorState extends ConsumerState<_DocumentEditor> {
     final c = context.clarity;
     final phone = MediaQuery.sizeOf(context).width < 600;
     final editing = widget.doc != null;
-    return AlertDialog(
+    return AppDialog(
       key: const ValueKey('student-document-editor'),
       insetPadding: phone
           ? const EdgeInsets.symmetric(horizontal: 16, vertical: 24)
@@ -472,9 +473,9 @@ class _DocumentEditorState extends ConsumerState<_DocumentEditor> {
             onPressed: _busy ? null : _delete,
             child: const Text('Remove'),
           ),
-        TextButton(
+        DismissButton(
+          'Cancel',
           onPressed: _busy ? null : () => Navigator.pop(context),
-          child: const Text('Cancel'),
         ),
         FilledButton(
           key: const ValueKey('student-document-save'),

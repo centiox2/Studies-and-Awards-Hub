@@ -1,3 +1,4 @@
+import '../../widgets/app_dialog.dart';
 import '../../widgets/motion.dart';
 
 import 'dart:async';
@@ -123,7 +124,7 @@ class _QuickTodoState extends ConsumerState<_QuickTodo> {
     final d = _text.text.trim().isEmpty
         ? null
         : parseTodoLine(_text.text, allowTeam: list.teamName != null);
-    return AlertDialog(
+    return AppDialog(
       title: const Text('Add a to-do'),
       content: SizedBox(
         width: 460,
@@ -187,10 +188,7 @@ class _QuickTodoState extends ConsumerState<_QuickTodo> {
         ),
       ),
       actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel'),
-        ),
+        DismissButton('Cancel', onPressed: () => Navigator.pop(context)),
         FilledButton(
           key: const ValueKey('quick-todo-add'),
           onPressed: _text.text.trim().isEmpty ? null : _add,

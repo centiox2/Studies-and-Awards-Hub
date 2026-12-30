@@ -9,6 +9,7 @@ import '../../services/drive_service.dart';
 import '../../services/student_documents.dart';
 import '../../services/students_service.dart';
 import '../../state/app_state.dart';
+import '../../widgets/app_dialog.dart';
 import '../../widgets/clarity.dart';
 import '../../widgets/motion.dart';
 import '../drive/drive_files.dart' show driveIcon, openDriveFile;
@@ -388,7 +389,7 @@ class _ClientTimelineState extends ConsumerState<ClientTimeline> {
             ],
           ),
         );
-        return AlertDialog(
+        return AppDialog(
           key: const ValueKey('timeline-payment'),
           title: Text(p.isRefund ? 'Refund' : 'Payment'),
           content: SizedBox(
@@ -405,10 +406,7 @@ class _ClientTimelineState extends ConsumerState<ClientTimeline> {
             ),
           ),
           actions: [
-            FilledButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Close'),
-            ),
+            DismissButton('Close', onPressed: () => Navigator.pop(context)),
           ],
         );
       },

@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 
 import '../design/app_theme.dart';
 import '../services/edit_queue.dart';
+import 'app_dialog.dart';
 import 'motion.dart';
 
 /// Edits made offline to one task, student or record of a table, waiting to be sent: what
@@ -156,7 +157,7 @@ class QueuedEditRow extends ConsumerWidget {
     if (q.text != null) {
       final ok = await showAppDialog<bool>(
         context: context,
-        builder: (context) => AlertDialog(
+        builder: (context) => AppDialog(
           key: const ValueKey('queued-discard-dialog'),
           title: const Text('Discard it?'),
           content: const Text(
@@ -208,7 +209,7 @@ class _QueuedEditsDialogState extends ConsumerState<_QueuedEditsDialog> {
   Widget build(BuildContext context) {
     final edits = ref.watch(editQueueProvider);
     final c = context.clarity;
-    return AlertDialog(
+    return AppDialog(
       key: const ValueKey('queued-edits-dialog'),
       title: const Text('Waiting to send'),
       content: SizedBox(
@@ -238,10 +239,7 @@ class _QueuedEditsDialogState extends ConsumerState<_QueuedEditsDialog> {
               ),
       ),
       actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Close'),
-        ),
+        DismissButton('Close', onPressed: () => Navigator.pop(context)),
         if (edits.any((q) => q.error == null))
           FilledButton.icon(
             key: const ValueKey('queued-send-now'),

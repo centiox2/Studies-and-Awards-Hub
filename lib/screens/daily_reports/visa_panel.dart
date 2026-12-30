@@ -8,6 +8,7 @@ import '../../design/app_theme.dart';
 import '../../services/cloud/cloud_api.dart';
 import '../../services/drive_service.dart';
 import '../../state/app_state.dart';
+import '../../widgets/app_dialog.dart';
 import 'task_countries.dart';
 import 'visa_assign.dart' show visaCountryName;
 
@@ -353,7 +354,7 @@ class _FolderLinkDialogState extends ConsumerState<_FolderLinkDialog> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return AlertDialog(
+    return AppDialog(
       title: const Text('The client’s Drive folder'),
       content: SizedBox(
         width: 440,
@@ -388,9 +389,9 @@ class _FolderLinkDialogState extends ConsumerState<_FolderLinkDialog> {
         ),
       ),
       actions: [
-        TextButton(
+        DismissButton(
+          'Cancel',
           onPressed: _busy ? null : () => Navigator.of(context).pop(),
-          child: const Text('Cancel'),
         ),
         FilledButton(
           key: const ValueKey('visa-panel-link-use'),

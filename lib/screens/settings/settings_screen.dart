@@ -16,6 +16,7 @@ import '../../services/export_actions.dart';
 import '../../services/file_delivery.dart';
 import '../../services/search_text.dart';
 import '../../state/app_state.dart';
+import '../../widgets/app_dialog.dart';
 import '../../widgets/parts/people.dart';
 import 'help_section.dart';
 import '../../state/cloud_sync.dart';
@@ -1147,7 +1148,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     // Double-confirm: restore replaces everything.
     final confirmed = await showAppDialog<bool>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
+      builder: (dialogContext) => AppDialog(
         title: const Text('Replace all data?'),
         content: Text(
           '${from == null ? '' : 'Restore the backup from $from?\n\n'}'
@@ -1156,9 +1157,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           'is saved first.',
         ),
         actions: [
-          TextButton(
+          DismissButton(
+            'Cancel',
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Cancel'),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(dialogContext, true),
@@ -1301,7 +1302,7 @@ class _OnlineSyncSection extends ConsumerWidget {
                   onPressed: () async {
                     final ok = await showAppDialog<bool>(
                       context: context,
-                      builder: (context) => AlertDialog(
+                      builder: (context) => AppDialog(
                         title: const Text('Download a fresh copy?'),
                         content: Text(
                           s.pending == 0
@@ -1314,9 +1315,9 @@ class _OnlineSyncSection extends ConsumerWidget {
                                     'restore.',
                         ),
                         actions: [
-                          TextButton(
+                          DismissButton(
+                            'Cancel',
                             onPressed: () => Navigator.pop(context, false),
-                            child: const Text('Cancel'),
                           ),
                           FilledButton(
                             onPressed: () => Navigator.pop(context, true),
@@ -1356,7 +1357,7 @@ Future<void> _createRecoveryCode(BuildContext context, WidgetRef ref) async {
   if (!context.mounted) return;
   final go = await showAppDialog<bool>(
     context: context,
-    builder: (context) => AlertDialog(
+    builder: (context) => AppDialog(
       title: const Text('Recovery code'),
       content: SizedBox(
         width: 420,
@@ -1371,10 +1372,7 @@ Future<void> _createRecoveryCode(BuildContext context, WidgetRef ref) async {
         ),
       ),
       actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context, false),
-          child: const Text('Cancel'),
-        ),
+        DismissButton('Cancel', onPressed: () => Navigator.pop(context, false)),
         FilledButton(
           onPressed: () => Navigator.pop(context, true),
           child: Text(had == true ? 'Make a new code' : 'Make a code'),
@@ -1398,7 +1396,7 @@ Future<void> _createRecoveryCode(BuildContext context, WidgetRef ref) async {
   await showAppDialog<void>(
     context: context,
     barrierDismissible: false,
-    builder: (context) => AlertDialog(
+    builder: (context) => AppDialog(
       title: const Text('Your recovery code'),
       content: SizedBox(
         width: 420,
@@ -1920,7 +1918,7 @@ class _PasswordDialogState extends ConsumerState<_PasswordDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
+    return AppDialog(
       title: const Text('Change admin password'),
       content: SizedBox(
         width: 340,
@@ -1956,10 +1954,7 @@ class _PasswordDialogState extends ConsumerState<_PasswordDialog> {
         ),
       ),
       actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context, false),
-          child: const Text('Cancel'),
-        ),
+        DismissButton('Cancel', onPressed: () => Navigator.pop(context, false)),
         FilledButton(
           onPressed: _busy ? null : _save,
           child: const Text('Save'),
@@ -2149,7 +2144,7 @@ class _ProfilePasswordDialogState extends State<_ProfilePasswordDialog> {
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
+  Widget build(BuildContext context) => AppDialog(
     title: Text('${widget.role.label} password'),
     content: SizedBox(
       width: 340,
@@ -2178,10 +2173,7 @@ class _ProfilePasswordDialogState extends State<_ProfilePasswordDialog> {
       ),
     ),
     actions: [
-      TextButton(
-        onPressed: () => Navigator.of(context).pop(),
-        child: const Text('Cancel'),
-      ),
+      DismissButton('Cancel', onPressed: () => Navigator.of(context).pop()),
       FilledButton(
         key: const ValueKey('profile-save-password'),
         onPressed: _submit,

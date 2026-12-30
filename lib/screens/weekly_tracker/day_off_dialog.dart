@@ -1,3 +1,4 @@
+import '../../widgets/app_dialog.dart';
 import '../../widgets/motion.dart';
 
 import 'package:flutter/material.dart';
@@ -56,7 +57,7 @@ class _DayOffDialogState extends ConsumerState<_DayOffDialog> {
   Widget build(BuildContext context) {
     final day = _day();
     if (day == null) {
-      return const AlertDialog(
+      return const AppDialog(
         title: Text('Time off'),
         content: Text('This day is no longer in the selected week.'),
       );
@@ -82,7 +83,7 @@ class _DayOffDialogState extends ConsumerState<_DayOffDialog> {
         .where((id) => day.countFor(id).total > 0)
         .length;
 
-    return AlertDialog(
+    return AppDialog(
       title: Text(title),
       content: SizedBox(
         width: 380,
@@ -156,10 +157,7 @@ class _DayOffDialogState extends ConsumerState<_DayOffDialog> {
         ),
       ),
       actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel'),
-        ),
+        DismissButton('Cancel', onPressed: () => Navigator.pop(context)),
         FilledButton(
           onPressed: () {
             final actions = ref.read(appActionsProvider);

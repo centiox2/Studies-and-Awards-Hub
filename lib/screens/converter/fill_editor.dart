@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../design/app_theme.dart';
 import '../../services/converter/converter_state.dart';
 import '../../services/converter/pdf_form.dart';
+import '../../widgets/app_dialog.dart';
 import '../../widgets/motion.dart';
 import 'page_editor.dart';
 
@@ -311,7 +312,7 @@ class _AnswerState extends State<_Answer> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return AlertDialog(
+    return AppDialog(
       title: Text(_f.label.isEmpty ? 'Fill in' : _f.label),
       content: SizedBox(
         width: 400,
@@ -366,10 +367,7 @@ class _AnswerState extends State<_Answer> {
         ),
       ),
       actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Cancel'),
-        ),
+        DismissButton('Cancel', onPressed: () => Navigator.of(context).pop()),
         if (!widget.last)
           OutlinedButton(
             key: const ValueKey('fill-save'),

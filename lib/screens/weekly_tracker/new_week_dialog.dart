@@ -1,3 +1,4 @@
+import '../../widgets/app_dialog.dart';
 import '../../widgets/motion.dart';
 
 import 'package:flutter/material.dart';
@@ -92,7 +93,7 @@ class _NewWeekDialogState extends ConsumerState<_NewWeekDialog> {
         .length;
     final existing = ref.watch(weekExistsProvider(_monday));
 
-    return AlertDialog(
+    return AppDialog(
       title: Text(existing ? 'Open existing week' : 'New week'),
       scrollable: true,
       content: SizedBox(
@@ -163,10 +164,7 @@ class _NewWeekDialogState extends ConsumerState<_NewWeekDialog> {
         ),
       ),
       actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Cancel'),
-        ),
+        DismissButton('Cancel', onPressed: () => Navigator.of(context).pop()),
         FilledButton.icon(
           autofocus: true,
           onPressed: _creating ? null : _create,

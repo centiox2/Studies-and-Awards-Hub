@@ -10,6 +10,7 @@ import '../../repositories/application_repository.dart';
 import '../../repositories/revenue_repository.dart';
 import '../../services/table_export.dart';
 import '../../state/app_state.dart';
+import '../../widgets/app_dialog.dart';
 import '../../widgets/chart_tip.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/motion.dart';
@@ -244,7 +245,7 @@ class _PipelineForecastPanelState extends ConsumerState<PipelineForecastPanel> {
     );
     final result = await showAppDialog<String>(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (context) => AppDialog(
         key: const ValueKey('forecast-fee-dialog'),
         title: const Text('Money per COE'),
         content: SizedBox(
@@ -279,10 +280,7 @@ class _PipelineForecastPanelState extends ConsumerState<PipelineForecastPanel> {
           ),
         ),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Cancel'),
-          ),
+          DismissButton('Cancel', onPressed: () => Navigator.of(context).pop()),
           FilledButton(
             key: const ValueKey('forecast-fee-save'),
             onPressed: () => Navigator.of(context).pop(controller.text),

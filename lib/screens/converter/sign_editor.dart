@@ -14,6 +14,7 @@ import '../../services/converter/converter_problem.dart';
 import '../../services/converter/converter_state.dart';
 import '../../services/converter/marks.dart';
 import '../../services/converter/pictures.dart';
+import '../../widgets/app_dialog.dart';
 import '../../widgets/motion.dart';
 import 'page_editor.dart';
 import 'take_drag.dart';
@@ -576,7 +577,7 @@ class _MarkTextState extends State<_MarkText> {
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
+  Widget build(BuildContext context) => AppDialog(
     title: Text(widget.text.isEmpty ? 'Text on the page' : 'Change the text'),
     content: SizedBox(
       width: 360,
@@ -591,10 +592,7 @@ class _MarkTextState extends State<_MarkText> {
       ),
     ),
     actions: [
-      TextButton(
-        onPressed: () => Navigator.of(context).pop(),
-        child: const Text('Cancel'),
-      ),
+      DismissButton('Cancel', onPressed: () => Navigator.of(context).pop()),
       FilledButton(
         key: const ValueKey('sign-text-save'),
         onPressed: () => Navigator.of(context).pop(_text.text),
@@ -695,7 +693,7 @@ class _SignatureDialogState extends ConsumerState<SignatureDialog> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final c = context.clarity;
-    return AlertDialog(
+    return AppDialog(
       title: const Text('Your signature'),
       content: SizedBox(
         width: 460,
@@ -782,10 +780,7 @@ class _SignatureDialogState extends ConsumerState<SignatureDialog> {
         ),
       ),
       actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Cancel'),
-        ),
+        DismissButton('Cancel', onPressed: () => Navigator.of(context).pop()),
         FilledButton(
           key: const ValueKey('signature-use'),
           onPressed: _busy || _strokes.every((s) => s.length < 2)

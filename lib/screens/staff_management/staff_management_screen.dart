@@ -1,3 +1,4 @@
+import '../../widgets/app_dialog.dart';
 import '../../widgets/motion.dart';
 
 import 'package:flutter/material.dart';
@@ -189,7 +190,7 @@ Future<String?> _promptName(
     context: context,
     builder: (context) => DisposeWith(
       notifier: controller,
-      child: AlertDialog(
+      child: AppDialog(
         title: Text(title),
         content: TextField(
           controller: controller,
@@ -199,10 +200,7 @@ Future<String?> _promptName(
           onSubmitted: (v) => Navigator.pop(context, v),
         ),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel'),
-          ),
+          DismissButton('Cancel', onPressed: () => Navigator.pop(context)),
           FilledButton(
             onPressed: () => Navigator.pop(context, controller.text),
             child: const Text('Save'),
@@ -348,7 +346,7 @@ class _StaffTable extends ConsumerWidget {
     final container = ProviderScope.containerOf(context, listen: false);
     final confirmed = await showAppDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (context) => AppDialog(
         title: Text('Delete ${member.name}?'),
         content: Text(
           'This removes ${member.name} and all their recorded '
@@ -356,9 +354,9 @@ class _StaffTable extends ConsumerWidget {
           '"Mark inactive" — past weeks keep their name and history intact.',
         ),
         actions: [
-          TextButton(
+          DismissButton(
+            'Cancel',
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
           ),
           FilledButton(
             style: FilledButton.styleFrom(

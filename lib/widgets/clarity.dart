@@ -346,16 +346,16 @@ class KpiGrid extends ConsumerStatefulWidget {
     this.orderKey,
     this.columns,
     this.ids,
-    this.groupOnPhone,
+    this.grouped,
   });
 
   final List<Widget> children;
   final double minWidth;
 
   /// Figures ([KpiCard]s) are cells of one card, with soft lines between
-  /// them, not a box for each. Cards of another kind can be so on phones:
-  /// they say it here and draw themselves flat ([KpiGroupCell.of]).
-  final bool? groupOnPhone;
+  /// them, not a box for each. Cards of another kind can be so too: they
+  /// say it here and draw themselves flat ([KpiGroupCell.of]).
+  final bool? grouped;
   final String? orderKey;
 
   /// A fixed number per row, even when there are fewer cards (else as
@@ -482,11 +482,7 @@ class _KpiGridState extends ConsumerState<KpiGrid> {
         final figures = widget.children.every((w) => w is KpiCard);
         final grouped =
             n > 1 &&
-            (figures
-                ? widget.groupOnPhone != false
-                : widget.groupOnPhone == true &&
-                      cols == 2 &&
-                      MediaQuery.sizeOf(context).width < 600);
+            (figures ? widget.grouped != false : widget.grouped == true);
         if (grouped) {
           final line = BorderSide(color: c.borderSubtle);
           final cells = <Widget>[];

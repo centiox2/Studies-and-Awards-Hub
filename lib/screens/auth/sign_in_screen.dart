@@ -1,3 +1,4 @@
+import '../../widgets/app_dialog.dart';
 import '../../widgets/dispose_with.dart';
 import '../../widgets/motion.dart';
 
@@ -277,7 +278,7 @@ class _SignInFormState extends ConsumerState<_SignInForm> {
                   });
                 }
 
-                return AlertDialog(
+                return AppDialog(
                   title: const Text('Set a new admin password'),
                   content: SizedBox(
                     width: 400,
@@ -324,11 +325,11 @@ class _SignInFormState extends ConsumerState<_SignInForm> {
                     ),
                   ),
                   actions: [
-                    TextButton(
+                    DismissButton(
+                      'Cancel',
                       onPressed: busy
                           ? null
                           : () => Navigator.pop(dialogContext),
-                      child: const Text('Cancel'),
                     ),
                     FilledButton(
                       onPressed: busy ? null : submit,

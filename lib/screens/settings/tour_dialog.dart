@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../design/app_theme.dart';
 import '../../services/app_info.dart';
+import '../../widgets/app_dialog.dart';
 import '../../widgets/motion.dart';
 
 /// One page of the 3.0 tour.
@@ -88,7 +89,7 @@ class _TourDialogState extends State<_TourDialog> {
     final c = context.clarity;
     final last = _page == widget.pages.length - 1;
     final textScale = MediaQuery.textScalerOf(context).scale(1);
-    return AlertDialog(
+    return AppDialog(
       key: const ValueKey('tour'),
       contentPadding: const EdgeInsets.fromLTRB(24, 24, 24, 8),
       content: SizedBox(

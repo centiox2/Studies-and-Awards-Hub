@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../design/app_theme.dart';
+import 'app_dialog.dart';
 import 'motion.dart';
 import 'unmeasured.dart';
 import '../state/app_state.dart';
@@ -216,7 +217,7 @@ Future<void> showBoardCardPicker(
           ],
         );
         final screen = MediaQuery.sizeOf(context);
-        return AlertDialog(
+        return AppDialog(
           key: const ValueKey('board-picker'),
           title: const Text('Customise'),
           contentPadding: const EdgeInsets.fromLTRB(24, 12, 16, 0),

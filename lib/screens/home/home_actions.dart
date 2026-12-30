@@ -9,6 +9,7 @@ import '../../services/leave_service.dart' show leaveAvailableProvider;
 import '../../services/photo_text.dart' show photoTextSupported;
 import '../../state/app_state.dart';
 import '../../state/mobile_navigation.dart';
+import '../../widgets/app_dialog.dart';
 import '../../widgets/app_layout.dart';
 import '../../widgets/motion.dart';
 import '../bar_actions.dart' show BarAction;
@@ -185,7 +186,7 @@ class _TablePickerState extends State<_TablePicker> {
     final theme = Theme.of(context);
     final c = context.clarity;
     final groups = gridTableGroups(widget.tables, _find);
-    return AlertDialog(
+    return AppDialog(
       key: const ValueKey('home-table-picker'),
       title: const Text('Add a record to'),
       contentPadding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
@@ -244,10 +245,7 @@ class _TablePickerState extends State<_TablePicker> {
         ),
       ),
       actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel'),
-        ),
+        DismissButton('Cancel', onPressed: () => Navigator.pop(context)),
       ],
     );
   }

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'app_dialog.dart';
 import '../design/app_theme.dart';
 import 'motion.dart';
 
@@ -80,6 +81,84 @@ class _UpdatesDialogState<T> extends State<_UpdatesDialog<T>> {
           i,
     ];
     final size = MediaQuery.sizeOf(context);
+    final title = '${widget.title} · ${widget.items.length}';
+    final rest = <Widget>[
+      Padding(
+        padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
+        child: Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            if (widget.searchText != null)
+              SizedBox(
+                width: 260,
+                child: TextField(
+                  key: const ValueKey('updates-search'),
+                  controller: _search,
+                  onChanged: (_) => setState(() {}),
+                  decoration: const InputDecoration(
+                    isDense: true,
+                    prefixIcon: Icon(Icons.search, size: 18),
+                    hintText: 'Search',
+                  ),
+                ),
+              ),
+            if (widget.filters.isNotEmpty) ...[
+              ChoiceChip(
+                key: const ValueKey('updates-filter-all'),
+                label: const Text('All'),
+                selected: _filter == null,
+                onSelected: (_) => setState(() => _filter = null),
+              ),
+              for (final (i, f) in widget.filters.indexed)
+                ChoiceChip(
+                  key: ValueKey('updates-filter-${f.$1}'),
+                  label: Text(f.$1),
+                  selected: _filter == i,
+                  onSelected: (_) => setState(() => _filter = i),
+                ),
+            ],
+          ],
+        ),
+      ),
+      Divider(height: 1, color: c.borderSubtle),
+      Flexible(
+        child: shown.isEmpty
+            ? Padding(
+                padding: const EdgeInsets.all(20),
+                child: Text(
+                  widget.empty,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: c.textMuted,
+                  ),
+                ),
+              )
+            : ListView.separated(
+                key: const ValueKey('updates-list'),
+                shrinkWrap: true,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 8,
+                ),
+                itemCount: shown.length,
+                separatorBuilder: (_, _) =>
+                    Divider(height: 1, color: c.borderSubtle),
+                itemBuilder: (context, i) => widget.row(context, shown[i]),
+              ),
+      ),
+    ];
+    if (PhonePageScope.here(context)) {
+      return PhonePageFrame(
+        key: const ValueKey('updates-dialog'),
+        title: Text(title),
+        padding: EdgeInsets.zero,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: rest,
+        ),
+      );
+    }
     return Dialog(
       key: const ValueKey('updates-dialog'),
       insetPadding: const EdgeInsets.all(16),
@@ -98,7 +177,7 @@ class _UpdatesDialogState<T> extends State<_UpdatesDialog<T>> {
                 children: [
                   Expanded(
                     child: Text(
-                      '${widget.title} · ${widget.items.length}',
+                      title,
                       style: theme.textTheme.titleMedium?.copyWith(
                         fontWeight: FontWeight.w600,
                       ),
@@ -113,71 +192,7 @@ class _UpdatesDialogState<T> extends State<_UpdatesDialog<T>> {
                 ],
               ),
             ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
-              child: Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  if (widget.searchText != null)
-                    SizedBox(
-                      width: 260,
-                      child: TextField(
-                        key: const ValueKey('updates-search'),
-                        controller: _search,
-                        onChanged: (_) => setState(() {}),
-                        decoration: const InputDecoration(
-                          isDense: true,
-                          prefixIcon: Icon(Icons.search, size: 18),
-                          hintText: 'Search',
-                        ),
-                      ),
-                    ),
-                  if (widget.filters.isNotEmpty) ...[
-                    ChoiceChip(
-                      key: const ValueKey('updates-filter-all'),
-                      label: const Text('All'),
-                      selected: _filter == null,
-                      onSelected: (_) => setState(() => _filter = null),
-                    ),
-                    for (final (i, f) in widget.filters.indexed)
-                      ChoiceChip(
-                        key: ValueKey('updates-filter-${f.$1}'),
-                        label: Text(f.$1),
-                        selected: _filter == i,
-                        onSelected: (_) => setState(() => _filter = i),
-                      ),
-                  ],
-                ],
-              ),
-            ),
-            Divider(height: 1, color: c.borderSubtle),
-            Flexible(
-              child: shown.isEmpty
-                  ? Padding(
-                      padding: const EdgeInsets.all(20),
-                      child: Text(
-                        widget.empty,
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          color: c.textMuted,
-                        ),
-                      ),
-                    )
-                  : ListView.separated(
-                      key: const ValueKey('updates-list'),
-                      shrinkWrap: true,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 8,
-                      ),
-                      itemCount: shown.length,
-                      separatorBuilder: (_, _) =>
-                          Divider(height: 1, color: c.borderSubtle),
-                      itemBuilder: (context, i) =>
-                          widget.row(context, shown[i]),
-                    ),
-            ),
+            ...rest,
           ],
         ),
       ),

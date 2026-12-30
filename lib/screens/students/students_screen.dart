@@ -6,6 +6,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../widgets/app_dialog.dart';
+import '../../widgets/parts/choices.dart' show AppChip;
+import '../../widgets/parts/people.dart' show PersonFace;
 import '../../widgets/phone_bits.dart';
 import '../../design/airtable_tags.dart';
 import '../../design/app_theme.dart';
@@ -232,7 +235,19 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
   }
 
   /// Phones: the dropdowns fold away under a Filters button.
-  bool _moreFilters = false;
+  /// Phones: the rows of the filter sheet as they are now, and how many
+  /// students are listed; [_changes] says when they changed.
+  List<Widget> Function() _sheetRows = () => const [];
+  int _shownCount = 0;
+  final _changes = ValueNotifier(0);
+
+  @override
+  void setState(VoidCallback fn) {
+    super.setState(fn);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _changes.value++;
+    });
+  }
 
   /// Saved filters, on this device.
   late List<_SavedView> _views = _readViews();
@@ -384,6 +399,7 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
   @override
   void dispose() {
     _search.dispose();
+    _changes.dispose();
     super.dispose();
   }
 
@@ -644,6 +660,51 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
           s,
     ];
 
+    final chips = !phone
+        ? const <Widget>[]
+        : [
+            AppChip(
+              'All',
+              key: const ValueKey('students-stage-all'),
+              count: pool.length,
+              selected: _stage == null && !_quiet && !_expiring,
+              onTap: () => setState(() {
+                _stage = null;
+                _status = null;
+                _quiet = false;
+                _expiring = false;
+              }),
+            ),
+            for (final g in StudentStage.values)
+              AppChip(
+                g.label,
+                key: ValueKey('students-stage-${g.name}'),
+                count: byStage[g],
+                selected: _stage == g,
+                onTap: () => setState(() {
+                  _stage = _stage == g ? null : g;
+                  _status = null;
+                }),
+              ),
+            if (tab == _Tab.mine && !_finished && (quiet > 0 || _quiet))
+              AppChip(
+                'No update in $studentFollowUpDays days',
+                key: const ValueKey('students-quiet'),
+                count: quiet,
+                selected: _quiet,
+                onTap: () => setState(() => _quiet = !_quiet),
+              ),
+            if (expiringDocs != null &&
+                !_finished &&
+                (expiring > 0 || _expiring))
+              AppChip(
+                'Expiring soon',
+                key: const ValueKey('students-expiring'),
+                count: expiring,
+                selected: _expiring,
+                onTap: () => setState(() => _expiring = !_expiring),
+              ),
+          ];
     final tiles = [
       for (final g in StudentStage.values)
         _StageTile(
@@ -652,7 +713,6 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
           caption: g.caption,
           count: byStage[g]!,
           selected: _stage == g,
-          compact: phone,
           onTap: () => setState(() {
             _stage = _stage == g ? null : g;
             _status = null;
@@ -667,7 +727,6 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
           count: quiet,
           warn: quiet > 0,
           selected: _quiet,
-          compact: phone,
           onTap: () => setState(() => _quiet = !_quiet),
         ),
       // Documents (passport, visa…) expiring within 30 days, or lately
@@ -680,7 +739,6 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
           count: expiring,
           warn: expiring > 0,
           selected: _expiring,
-          compact: phone,
           onTap: () => setState(() => _expiring = !_expiring),
         ),
     ];
@@ -703,7 +761,7 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
     }
     return [
       header,
-      const SizedBox(height: 14),
+      SizedBox(height: phone ? 4 : 14),
       if (choosing != null) ...[
         AnimatedSwitcher(
           duration: Motion.fast,
@@ -711,22 +769,22 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
         ),
         const SizedBox(height: 12),
       ],
-      LayoutBuilder(
-        builder: (context, box) => KpiGrid(
-          orderKey: 'students',
-          groupOnPhone: true,
-          // Very large text on a phone: one count to a row, readable. Not
-          // room for all in a row (a tablet held upright): two even rows.
-          columns: phone
-              ? (MediaQuery.textScalerOf(context).scale(14) > 21 ? 1 : 2)
-              : box.maxWidth >= tiles.length * 160
-              ? tiles.length
-              : (tiles.length / 2).ceil(),
-          children: tiles,
+      if (!phone) ...[
+        LayoutBuilder(
+          builder: (context, box) => KpiGrid(
+            orderKey: 'students',
+            grouped: true,
+            // Not room for all in a row (a tablet held upright): two even
+            // rows.
+            columns: box.maxWidth >= tiles.length * 160
+                ? tiles.length
+                : (tiles.length / 2).ceil(),
+            children: tiles,
+          ),
         ),
-      ),
-      const SizedBox(height: 12),
-      _filtersPanel(context, data, tab, scope, byStatus, shown, phone),
+        const SizedBox(height: 12),
+      ],
+      _filtersPanel(context, data, tab, scope, byStatus, shown, chips, phone),
       ..._rows(context, data, tab, shown, phone, today),
     ];
   }
@@ -817,13 +875,6 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
         : null;
     final manage = !data.manages
         ? null
-        : phone
-        ? IconButton(
-            key: const ValueKey('students-manage'),
-            tooltip: 'Who sees what',
-            onPressed: () => _manage(data),
-            icon: const Icon(Icons.visibility_outlined, size: 20),
-          )
         : OutlinedButton.icon(
             key: const ValueKey('students-manage'),
             onPressed: () => _manage(data),
@@ -849,15 +900,11 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
             selected: tab,
             onChanged: pick,
           ),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              Expanded(child: updated ?? const SizedBox()),
-              ?driveSearch,
-              refresh,
-              ?manage,
-            ],
-          ),
+          // Pulling the list down reads it again; only trouble is said.
+          if (updated != null && (warn || failed)) ...[
+            const SizedBox(height: 12),
+            updated,
+          ],
         ],
       );
     }
@@ -889,12 +936,11 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
     List<Student> scope,
     Map<String, int> byStatus,
     List<Student> shown,
+    List<Widget> chips,
     bool phone,
   ) {
     final theme = Theme.of(context);
     final c = context.clarity;
-    final half =
-        (MediaQuery.sizeOf(context).width - 2 * clarityHPad(context) - 42) / 2;
 
     Widget filter(
       String key,
@@ -909,7 +955,7 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
         if (value != null && !options.any((o) => o.$1 == value)) (value, value),
       ];
       return SizedBox(
-        width: phone ? half : 200,
+        width: 200,
         child: AppSelect<String?>(
           key: ValueKey(key),
           value: value,
@@ -998,10 +1044,24 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
           label: 'Download Excel',
           onTap: () => _download(data, tab, shown),
         ),
+      if (phone && (ref.watch(driveStatusProvider).value?.ready ?? false))
+        (
+          key: const ValueKey('students-drive-search'),
+          icon: Icons.manage_search,
+          label: 'Search Google Drive',
+          onTap: () => showDriveSearch(context),
+        ),
+      if (phone && data.manages)
+        (
+          key: const ValueKey('students-manage'),
+          icon: Icons.visibility_outlined,
+          label: 'Who sees what',
+          onTap: () => _manage(data),
+        ),
     ];
     final columnsLayout = ref.watch(columnLayoutProvider(_columnsKey));
     final tools = <Widget>[
-      if (!phone && _view == _View.table && shown.isNotEmpty)
+      if (_view == _View.table && shown.isNotEmpty)
         ColumnsButton(
           key: const ValueKey('students-columns'),
           changed: !columnsLayout.isStandard,
@@ -1021,6 +1081,169 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
     final starredCount = scope
         .where((s) => s.finished == _finished && starredIds.contains(s.id))
         .length;
+    final search = TextField(
+      key: const ValueKey('students-search'),
+      controller: _search,
+      onChanged: (_) {
+        // A link pasted in (a student's, a task's…): it opens.
+        if (openTypedLink(context, ref, _search)) return;
+        setState(() {});
+      },
+      decoration: InputDecoration(
+        prefixIcon: const Icon(Icons.search, size: 18),
+        hintText: 'Name, status, department, note…',
+        isDense: !phone,
+        suffixIcon: _search.text.isEmpty
+            ? null
+            : IconButton(
+                tooltip: 'Clear',
+                icon: const Icon(Icons.close, size: 16),
+                onPressed: () => setState(_search.clear),
+              ),
+      ),
+    );
+    final loadingFinished = _finished && _loading && !data.withFinished;
+    final none = Text(
+      _finished ? 'No finished students match.' : 'No students match.',
+      key: const ValueKey('students-empty'),
+      style: theme.textTheme.bodySmall?.copyWith(color: c.textMuted),
+    );
+
+    if (phone) {
+      PhoneFilterRow<String?> row(
+        String key,
+        String label,
+        String? value,
+        List<(String, String)> options,
+        ValueChanged<String?> onChanged,
+      ) => PhoneFilterRow<String?>(
+        key: ValueKey(key),
+        label: label,
+        value: value,
+        items: {
+          null: 'All',
+          for (final (v, l) in options) v: l,
+          // The chosen one stays listed even when nothing has it any more.
+          if (value != null && !options.any((o) => o.$1 == value)) value: value,
+        },
+        onChanged: (v) => setState(() => onChanged(v)),
+      );
+      _shownCount = shown.length;
+      _sheetRows = () => [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+          child: search,
+        ),
+        if (_views.isNotEmpty || _filtered)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: _viewsRow(context, data, tab),
+          ),
+        row('students-status', 'Status', _status, [
+          for (final e in statuses) (e.key, '${e.key} (${e.value})'),
+        ], (v) => _status = v),
+        row('students-department', 'Department', _department, [
+          for (final d in departments) (d, d),
+        ], (v) => _department = v),
+        if (tab == _Tab.all)
+          row('students-contact', 'Contact person', _contact, [
+            for (final k in contactKeys) (k, contacts[k]!),
+          ], (v) => _contact = v),
+        PhoneFilterRow<_Sort>(
+          key: const ValueKey('students-sort'),
+          label: 'Sort by',
+          value: _sort,
+          items: {for (final s in _Sort.values) s: s.label},
+          onChanged: (v) => setState(() => _sort = v),
+        ),
+        if (stars)
+          PhoneFilterSwitch(
+            key: const ValueKey('students-starred'),
+            label: 'Starred only ($starredCount)',
+            value: _starredOnly,
+            onChanged: (v) => setState(() => _starredOnly = v),
+          ),
+        if (stars && starredCount > 0 && !_starredOnly)
+          PhoneFilterSwitch(
+            key: const ValueKey('students-starred-first'),
+            label: 'Starred first',
+            value: _starredFirst,
+            onChanged: (v) => setState(() => _starredFirst = v),
+          ),
+        PhoneFilterSwitch(
+          key: const ValueKey('students-finished'),
+          label: 'Finished ($finishedCount)',
+          value: _finished,
+          onChanged: (v) => _showFinished(v, data),
+        ),
+      ];
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: SingleChildScrollView(
+                  key: const ValueKey('students-chips'),
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+                      for (final (i, chip) in chips.indexed) ...[
+                        if (i > 0) const SizedBox(width: 8),
+                        chip,
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(width: 4),
+              PhoneFilterButton(
+                key: const ValueKey('students-filters'),
+                active: [
+                  _status,
+                  _department,
+                  _contact,
+                  if (_starredOnly) true,
+                  if (_finished) true,
+                  if (_search.text.trim().isNotEmpty) true,
+                ].nonNulls.length,
+                onPressed: () => showPhoneFilters(
+                  context,
+                  title: 'Show students',
+                  changes: _changes,
+                  build: (_) => _sheetRows(),
+                  done: () => 'Show ${_many(_shownCount)}',
+                  onClear: () => _filtered ? _clearFilters : null,
+                ),
+              ),
+              PhoneMoreMenu(
+                key: const ValueKey('students-more'),
+                tooltip: 'More student actions',
+                items: actions,
+              ),
+            ],
+          ),
+          if (loadingFinished)
+            const Padding(
+              padding: EdgeInsets.only(top: 12),
+              child: LinearProgressIndicator(),
+            )
+          else if (shown.isEmpty) ...[
+            const SizedBox(height: 24),
+            Center(child: none),
+            if (_filtered)
+              Center(
+                child: TextButton(
+                  key: const ValueKey('students-clear'),
+                  onPressed: _clearFilters,
+                  child: const Text('Clear filters'),
+                ),
+              ),
+          ],
+        ],
+      );
+    }
+
     final starChips = <Widget>[
       if (stars)
         FilterChip(
@@ -1046,122 +1269,52 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
     ];
     final filters = Wrap(
       spacing: 10,
-      runSpacing: phone ? 8 : 10,
+      runSpacing: 10,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
+        SizedBox(width: 260, child: search),
+        filter('students-status', 'Status', _status, [
+          for (final e in statuses) (e.key, '${e.key} (${e.value})'),
+        ], (v) => _status = v),
+        filter('students-department', 'Department', _department, [
+          for (final d in departments) (d, d),
+        ], (v) => _department = v),
+        if (tab == _Tab.all)
+          filter('students-contact', 'Contact person', _contact, [
+            for (final k in contactKeys) (k, contacts[k]!),
+          ], (v) => _contact = v),
         SizedBox(
-          width: phone ? double.infinity : 260,
-          child: Row(
-            children: [
-              Expanded(
-                child: TextField(
-                  key: const ValueKey('students-search'),
-                  controller: _search,
-                  onChanged: (_) {
-                    // A link pasted in (a student's, a task's…): it opens.
-                    if (openTypedLink(context, ref, _search)) return;
-                    setState(() {});
-                  },
-                  decoration: InputDecoration(
-                    prefixIcon: const Icon(Icons.search, size: 18),
-                    hintText: 'Name, status, department, note…',
-                    isDense: true,
-                    suffixIcon: _search.text.isEmpty
-                        ? null
-                        : IconButton(
-                            tooltip: 'Clear',
-                            icon: const Icon(Icons.close, size: 16),
-                            onPressed: () => setState(_search.clear),
-                          ),
-                  ),
-                ),
-              ),
-              // Phones: filters and the page's other actions beside it.
-              if (phone) ...[
-                const SizedBox(width: 8),
-                Badge(
-                  isLabelVisible: [
-                    _status,
-                    _department,
-                    _contact,
-                  ].nonNulls.isNotEmpty,
-                  label: Text(
-                    '${[_status, _department, _contact].nonNulls.length}',
-                  ),
-                  child: IconButton.outlined(
-                    key: const ValueKey('students-filters'),
-                    tooltip: _moreFilters ? 'Hide filters' : 'Filters and sort',
-                    isSelected: _moreFilters,
-                    onPressed: () =>
-                        setState(() => _moreFilters = !_moreFilters),
-                    icon: const Icon(Icons.tune, size: 18),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                PhoneMoreMenu(
-                  key: const ValueKey('students-more'),
-                  tooltip: 'More student actions',
-                  items: actions,
-                ),
-              ],
+          width: 230,
+          child: AppSelect<_Sort>(
+            key: const ValueKey('students-sort'),
+            value: _sort,
+            isExpanded: true,
+            isDense: true,
+            style: theme.textTheme.bodyMedium,
+            decoration: const InputDecoration(
+              labelText: 'Sort by',
+              isDense: true,
+              prefixIcon: Icon(Icons.sort, size: 18),
+            ),
+            items: [
+              for (final s in _Sort.values)
+                DropdownMenuItem(value: s, child: Text(s.label)),
             ],
+            onChanged: (v) => setState(() => _sort = v ?? _Sort.status),
           ),
         ),
-        if (phone)
-          FilterChip(
-            key: const ValueKey('students-finished'),
-            label: Text('Finished ($finishedCount)'),
-            tooltip: 'Students marked “No further tracking needed” in Airtable',
-            selected: _finished,
-            onSelected: (v) => _showFinished(v, data),
-          ),
-        if (!phone || _moreFilters) ...[
-          filter('students-status', 'Status', _status, [
-            for (final e in statuses) (e.key, '${e.key} (${e.value})'),
-          ], (v) => _status = v),
-          filter('students-department', 'Department', _department, [
-            for (final d in departments) (d, d),
-          ], (v) => _department = v),
-          if (tab == _Tab.all)
-            filter('students-contact', 'Contact person', _contact, [
-              for (final k in contactKeys) (k, contacts[k]!),
-            ], (v) => _contact = v),
-          SizedBox(
-            width: phone ? half : 230,
-            child: AppSelect<_Sort>(
-              key: const ValueKey('students-sort'),
-              value: _sort,
-              isExpanded: true,
-              isDense: true,
-              style: theme.textTheme.bodyMedium,
-              decoration: const InputDecoration(
-                labelText: 'Sort by',
-                isDense: true,
-                prefixIcon: Icon(Icons.sort, size: 18),
-              ),
-              items: [
-                for (final s in _Sort.values)
-                  DropdownMenuItem(value: s, child: Text(s.label)),
-              ],
-              onChanged: (v) => setState(() => _sort = v ?? _Sort.status),
-            ),
-          ),
-        ],
-        if (!phone)
-          FilterChip(
-            key: const ValueKey('students-finished'),
-            avatar: const Icon(Icons.task_alt, size: 16),
-            label: Text('Finished ($finishedCount)'),
-            tooltip: 'Students marked “No further tracking needed” in Airtable',
-            selected: _finished,
-            onSelected: (v) => _showFinished(v, data),
-          ),
+        FilterChip(
+          key: const ValueKey('students-finished'),
+          avatar: const Icon(Icons.task_alt, size: 16),
+          label: Text('Finished ($finishedCount)'),
+          tooltip: 'Students marked “No further tracking needed” in Airtable',
+          selected: _finished,
+          onSelected: (v) => _showFinished(v, data),
+        ),
         ...starChips,
       ],
     );
 
-    // Phones: the quick view or the list (the table needs the width).
-    final viewShown = phone && _view == _View.table ? _View.list : _view;
     final viewSwitch = SegmentedButton<_View>(
       key: const ValueKey('students-view'),
       showSelectedIcon: false,
@@ -1172,14 +1325,13 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
           icon: Icon(Icons.view_agenda_outlined, size: 16),
           label: Text('List'),
         ),
-        if (!phone)
-          const ButtonSegment(
-            value: _View.table,
-            icon: Icon(Icons.table_chart_outlined, size: 16),
-            label: Text('Table'),
-          ),
+        const ButtonSegment(
+          value: _View.table,
+          icon: Icon(Icons.table_chart_outlined, size: 16),
+          label: Text('Table'),
+        ),
       ],
-      selected: {viewShown},
+      selected: {_view},
       onSelectionChanged: (v) => setState(() => _view = v.first),
     );
 
@@ -1194,26 +1346,22 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
           ? '${shown.length} of $total'
           : '${shown.length}',
       child: Padding(
-        padding: phone
-            ? const EdgeInsets.fromLTRB(16, 12, 16, 12)
-            : const EdgeInsets.fromLTRB(20, 12, 20, 12),
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             filters,
-            if (!phone) ...[
-              const SizedBox(height: 10),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                alignment: WrapAlignment.spaceBetween,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  viewSwitch,
-                  Wrap(spacing: 8, runSpacing: 8, children: tools),
-                ],
-              ),
-            ],
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                viewSwitch,
+                Wrap(spacing: 8, runSpacing: 8, children: tools),
+              ],
+            ),
             if (_views.isNotEmpty || _filtered) ...[
               const SizedBox(height: 10),
               _viewsRow(context, data, tab),
@@ -1251,24 +1399,13 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
                 ],
               ),
             ],
-            if (_finished && _loading && !data.withFinished)
+            if (loadingFinished)
               const Padding(
                 padding: EdgeInsets.only(top: 12),
                 child: LinearProgressIndicator(),
               )
             else if (shown.isEmpty)
-              Padding(
-                padding: const EdgeInsets.only(top: 12),
-                child: Text(
-                  _finished
-                      ? 'No finished students match.'
-                      : 'No students match.',
-                  key: const ValueKey('students-empty'),
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: c.textMuted,
-                  ),
-                ),
-              ),
+              Padding(padding: const EdgeInsets.only(top: 12), child: none),
           ],
         ),
       ),
@@ -1776,7 +1913,7 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
     if (who == null || !mounted) return;
     final ok = await showAppDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (context) => AppDialog(
         key: const ValueKey('students-reassign-confirm'),
         title: const Text('Change contact person?'),
         content: Text(
@@ -1784,9 +1921,9 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
           'have $who as their contact person in Airtable.',
         ),
         actions: [
-          TextButton(
+          DismissButton(
+            'Cancel',
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
           ),
           FilledButton(
             key: const ValueKey('students-reassign-go'),
@@ -1838,6 +1975,7 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
     final theme = Theme.of(context);
     final muted = context.clarity.textMuted;
     final stars = ref.watch(favouritesAvailableProvider);
+    final starredIds = ref.watch(favouriteRefsProvider(FavouriteKind.client));
     final steps = {
       for (final s in shown)
         if (s.full || data.shared.isNotEmpty)
@@ -1862,7 +2000,8 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
       first: first,
       last: last,
       selected: _chosen?.contains(s.id),
-      star: stars && _chosen == null
+      starred: stars && starredIds.contains(s.id),
+      star: stars && _chosen == null && !phone
           ? StarButton(kind: FavouriteKind.client, id: s.id, what: s.name)
           : null,
       onTap: _chosen == null
@@ -1873,7 +2012,7 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
             }),
     );
 
-    final starred = ref.watch(favouriteRefsProvider(FavouriteKind.client));
+    final starred = starredIds;
     final table = !phone && _view == _View.table;
     if (table) return _table(data, tab, _ordered(data, shown, starred));
     if (_sort == _Sort.status) {
@@ -2005,12 +2144,9 @@ class _StageTile extends StatelessWidget {
     required this.count,
     required this.selected,
     required this.onTap,
-    this.compact = false,
     this.warn = false,
   });
 
-  /// Phones: no caption, so the list starts higher.
-  final bool compact;
   final String label;
   final String caption;
 
@@ -2053,9 +2189,7 @@ class _StageTile extends StatelessWidget {
           child: InkWell(
             onTap: onTap,
             child: Padding(
-              padding: compact
-                  ? const EdgeInsets.fromLTRB(16, 12, 16, 12)
-                  : const EdgeInsets.fromLTRB(20, 16, 20, 18),
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 18),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -2075,17 +2209,15 @@ class _StageTile extends StatelessWidget {
                       color: warn ? c.warningFg : null,
                     ),
                   ),
-                  if (!compact) ...[
-                    const SizedBox(height: 2),
-                    Text(
-                      caption,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: Dt.textMuted(theme),
-                      ),
+                  const SizedBox(height: 2),
+                  Text(
+                    caption,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: Dt.textMuted(theme),
                     ),
-                  ],
+                  ),
                 ],
               ),
             ),
@@ -2154,7 +2286,11 @@ class _StudentRow extends StatelessWidget {
     required this.onTap,
     this.selected,
     this.star,
+    this.starred = false,
   });
+
+  /// Phones say it beside the name; the star itself is on their page.
+  final bool starred;
 
   /// The star that keeps them first (null: none, as while choosing).
   final Widget? star;
@@ -2181,14 +2317,136 @@ class _StudentRow extends StatelessWidget {
   final bool last;
   final VoidCallback onTap;
 
+  /// Phones: who it is, one line about them (first what needs doing), and
+  /// their status at the end unless they're listed under it.
+  Widget _onPhone(BuildContext context) {
+    final theme = Theme.of(context);
+    final c = context.clarity;
+    final s = student;
+    final on = selected;
+    final small = theme.textTheme.bodySmall;
+    final Widget line;
+    if (expiry case final d?) {
+      line = Text(
+        '${d.name}: ${d.when(today).replaceFirst('E', 'e')}',
+        key: ValueKey('student-expiry-${s.id}'),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: small?.copyWith(
+          color: expiryTone(d.level(today)) == PillTone.negative
+              ? c.negativeFg
+              : c.warningFg,
+        ),
+      );
+    } else if (quiet) {
+      line = Text(
+        'No update in $studentFollowUpDays days',
+        key: ValueKey('student-quiet-${s.id}'),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: small?.copyWith(color: c.warningFg),
+      );
+    } else {
+      line = Text(
+        [
+          if (step case final p?) '${p.$1} ${_shortDate(p.$2)}',
+          if (s.department.isNotEmpty) s.department,
+          if (showContact) s.unassigned ? 'No contact person' : s.contactName,
+        ].join(' · '),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: small?.copyWith(color: c.textMuted),
+      );
+    }
+    return Material(
+      color: (on ?? false) ? c.accentSoft : Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 60),
+          decoration: BoxDecoration(
+            border: last
+                ? null
+                : Border(bottom: BorderSide(color: c.borderSubtle)),
+          ),
+          padding: const EdgeInsets.symmetric(vertical: 10),
+          child: Row(
+            children: [
+              if (on == null)
+                PersonFace(s.name, size: 36)
+              else
+                SizedBox.square(
+                  dimension: 36,
+                  child: Checkbox(
+                    key: ValueKey('student-select-${s.id}'),
+                    value: on,
+                    onChanged: (_) => onTap(),
+                  ),
+                ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            s.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.titleSmall,
+                          ),
+                        ),
+                        if (starred) ...[
+                          const SizedBox(width: 4),
+                          Icon(
+                            Icons.star,
+                            size: 14,
+                            color: c.warningFg,
+                            semanticLabel: 'Starred',
+                          ),
+                        ],
+                      ],
+                    ),
+                    const SizedBox(height: 2),
+                    line,
+                  ],
+                ),
+              ),
+              if (showStatus && s.status.isNotEmpty) ...[
+                const SizedBox(width: 12),
+                ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxWidth: MediaQuery.sizeOf(context).width * .36,
+                  ),
+                  child: TagChip(
+                    s.status,
+                    AirtableTags.named(
+                      data.columnByName[Student.statusColumn]?.choices[s
+                          .status],
+                      s.status,
+                    ),
+                    dense: true,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (phone) return _onPhone(context);
     final theme = Theme.of(context);
     final muted = Dt.textMuted(theme);
     final scheme = theme.colorScheme;
     final s = student;
     // Tablets too: the one-line layout only fits a wide window.
-    final narrow = phone || MediaQuery.sizeOf(context).width < 1100;
+    final narrow = MediaQuery.sizeOf(context).width < 1100;
     final tags = Wrap(
       spacing: 6,
       runSpacing: 4,
@@ -2374,7 +2632,7 @@ class _ViewNameDialogState extends State<_ViewNameDialog> {
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
+  Widget build(BuildContext context) => AppDialog(
     key: const ValueKey('students-view-dialog'),
     title: const Text('Save this view'),
     content: SizedBox(
@@ -2409,10 +2667,7 @@ class _ViewNameDialogState extends State<_ViewNameDialog> {
       ),
     ),
     actions: [
-      TextButton(
-        onPressed: () => Navigator.pop(context),
-        child: const Text('Cancel'),
-      ),
+      DismissButton('Cancel', onPressed: () => Navigator.pop(context)),
       FilledButton(
         key: const ValueKey('students-view-name-save'),
         onPressed: _name.text.trim().isEmpty ? null : _save,
@@ -2547,7 +2802,7 @@ class _StudentDialogState extends ConsumerState<_StudentDialog> {
       unawaited(
         showAppDialog<void>(
           context: context,
-          builder: (context) => AlertDialog(
+          builder: (context) => AppDialog(
             key: const ValueKey('student-save-error'),
             title: const Text('Not saved to Airtable'),
             content: Text(describeStudentsError(e)),
@@ -2692,12 +2947,46 @@ class _StudentDialogState extends ConsumerState<_StudentDialog> {
     }
   }
 
+  Future<bool> _addNote(String note) => _save(
+    'note',
+    'Note added in Airtable',
+    (q) => q.student(_s.id, name: _s.name, what: 'Note', note: note),
+  );
+
+  /// Phones: the note is written over the page, above the keyboard.
+  Future<void> _writeNote(String writer) => showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    showDragHandle: true,
+    builder: (sheet) => Padding(
+      padding: EdgeInsets.fromLTRB(
+        16,
+        0,
+        16,
+        16 + MediaQuery.viewInsetsOf(sheet).bottom,
+      ),
+      child: SafeArea(
+        top: false,
+        child: StudentNoteComposer(
+          writer: writer,
+          autofocus: true,
+          onAdd: (note) async {
+            final ok = await _addNote(note);
+            if (ok && sheet.mounted) Navigator.of(sheet).pop();
+            return ok;
+          },
+        ),
+      ),
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final c = context.clarity;
     final s = _s;
     final data = _data;
+    final page = PhonePageScope.here(context);
     final muted = theme.textTheme.bodySmall?.copyWith(color: c.textMuted);
     final phone = MediaQuery.sizeOf(context).width < 600;
     // Their contact person and whoever sees every student change them;
@@ -2852,7 +3141,7 @@ class _StudentDialogState extends ConsumerState<_StudentDialog> {
           ]..sort((a, b) => a.done == b.done ? 0 : (a.done ? 1 : -1)))
         : const <TodoItem>[];
 
-    return AlertDialog(
+    return AppDialog(
       title: Row(
         children: [
           Expanded(child: Text(s.name)),
@@ -2864,11 +3153,20 @@ class _StudentDialogState extends ConsumerState<_StudentDialog> {
             compact: false,
           ),
           CopyLinkButton(AppLink(LinkKind.student, s.id), what: 'this student'),
+          if (page && s.full && data.airtableUrl(s) != null)
+            PhoneMoreMenu(
+              key: const ValueKey('student-more'),
+              items: [
+                (
+                  key: const ValueKey('student-airtable'),
+                  icon: Icons.open_in_new,
+                  label: 'Open in Airtable',
+                  onTap: () => openStudentInAirtable(context, ref, s, data),
+                ),
+              ],
+            ),
         ],
       ),
-      insetPadding: phone
-          ? const EdgeInsets.symmetric(horizontal: 16, vertical: 24)
-          : null,
       content: SizedBox(
         width: 560,
         child: SingleChildScrollView(
@@ -2881,30 +3179,11 @@ class _StudentDialogState extends ConsumerState<_StudentDialog> {
               if (s.full)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 10),
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: SegmentedButton<bool>(
-                      key: const ValueKey('student-view'),
-                      showSelectedIcon: false,
-                      style: const ButtonStyle(
-                        visualDensity: VisualDensity.compact,
-                      ),
-                      segments: const [
-                        ButtonSegment(
-                          value: false,
-                          icon: Icon(Icons.person_outline, size: 16),
-                          label: Text('Details'),
-                        ),
-                        ButtonSegment(
-                          value: true,
-                          icon: Icon(Icons.timeline, size: 16),
-                          label: Text('Timeline'),
-                        ),
-                      ],
-                      selected: {_timeline},
-                      onSelectionChanged: (v) =>
-                          setState(() => _timeline = v.first),
-                    ),
+                  child: UnderlineTabs<bool>(
+                    key: const ValueKey('student-view'),
+                    tabs: const [(false, 'Details'), (true, 'Timeline')],
+                    selected: _timeline,
+                    onChanged: (v) => setState(() => _timeline = v),
                   ),
                 ),
               if (_timeline && s.full)
@@ -3191,39 +3470,16 @@ class _StudentDialogState extends ConsumerState<_StudentDialog> {
                 ],
                 // Notes: a dated line added here goes to the top of them.
                 if (canEdit &&
+                    !page &&
                     hasNotesColumn &&
                     !notes.any((col) => col.name == Student.notesColumn)) ...[
                   heading(Student.notesColumn),
-                  StudentNoteComposer(
-                    writer: writer,
-                    onAdd: (note) => _save(
-                      'note',
-                      'Note added in Airtable',
-                      (q) => q.student(
-                        s.id,
-                        name: s.name,
-                        what: 'Note',
-                        note: note,
-                      ),
-                    ),
-                  ),
+                  StudentNoteComposer(writer: writer, onAdd: _addNote),
                 ],
                 for (final col in notes) ...[
                   heading(col.name),
-                  if (canEdit && col.name == Student.notesColumn) ...[
-                    StudentNoteComposer(
-                      writer: writer,
-                      onAdd: (note) => _save(
-                        'note',
-                        'Note added in Airtable',
-                        (q) => q.student(
-                          s.id,
-                          name: s.name,
-                          what: 'Note',
-                          note: note,
-                        ),
-                      ),
-                    ),
+                  if (canEdit && !page && col.name == Student.notesColumn) ...[
+                    StudentNoteComposer(writer: writer, onAdd: _addNote),
                     const SizedBox(height: 8),
                   ],
                   Container(
@@ -3270,38 +3526,36 @@ class _StudentDialogState extends ConsumerState<_StudentDialog> {
         ),
       ),
       actions: [
-        if (s.full && data.airtableUrl(s) != null)
-          phone
-              ? IconButton(
-                  key: const ValueKey('student-airtable'),
-                  tooltip: 'Open in Airtable',
-                  onPressed: () => openStudentInAirtable(context, ref, s, data),
-                  icon: const Icon(Icons.open_in_new),
-                )
-              : TextButton.icon(
-                  key: const ValueKey('student-airtable'),
-                  onPressed: () => openStudentInAirtable(context, ref, s, data),
-                  icon: const Icon(Icons.open_in_new, size: 16),
-                  label: const Text('Open in Airtable'),
-                ),
-        if (todo)
-          phone
-              ? IconButton(
-                  key: const ValueKey('student-todo'),
-                  tooltip: 'Add to my to-do',
-                  onPressed: addTodo,
-                  icon: const Icon(Icons.add_task),
-                )
-              : TextButton.icon(
-                  key: const ValueKey('student-todo'),
-                  onPressed: addTodo,
-                  icon: const Icon(Icons.add_task, size: 16),
-                  label: const Text('Add to my to-do'),
-                ),
-        FilledButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Close'),
-        ),
+        if (page) ...[
+          if (todo)
+            OutlinedButton(
+              key: const ValueKey('student-todo'),
+              onPressed: addTodo,
+              child: const Text('Add to-do'),
+            ),
+          if (canEdit && hasNotesColumn)
+            FilledButton(
+              key: const ValueKey('student-add-note'),
+              onPressed: _busy == null ? () => _writeNote(writer) : null,
+              child: const Text('Add note'),
+            ),
+        ] else ...[
+          if (s.full && data.airtableUrl(s) != null)
+            TextButton.icon(
+              key: const ValueKey('student-airtable'),
+              onPressed: () => openStudentInAirtable(context, ref, s, data),
+              icon: const Icon(Icons.open_in_new, size: 16),
+              label: const Text('Open in Airtable'),
+            ),
+          if (todo)
+            TextButton.icon(
+              key: const ValueKey('student-todo'),
+              onPressed: addTodo,
+              icon: const Icon(Icons.add_task, size: 16),
+              label: const Text('Add to my to-do'),
+            ),
+        ],
+        DismissButton('Close', onPressed: () => Navigator.pop(context)),
       ],
     );
   }
@@ -3429,7 +3683,7 @@ class _ManageDialogState extends ConsumerState<_ManageDialog> {
     ];
     final people = access?.people ?? const <StudentViewer>[];
     final calls = access?.callsThisMonth ?? data.callsThisMonth;
-    return AlertDialog(
+    return AppDialog(
       title: const Text('Who sees what'),
       content: SizedBox(
         width: 560,
@@ -3613,9 +3867,9 @@ class _ManageDialogState extends ConsumerState<_ManageDialog> {
         ),
       ),
       actions: [
-        TextButton(
+        DismissButton(
+          'Cancel',
           onPressed: _busy ? null : () => Navigator.pop(context),
-          child: const Text('Cancel'),
         ),
         FilledButton(
           key: const ValueKey('students-manage-save'),

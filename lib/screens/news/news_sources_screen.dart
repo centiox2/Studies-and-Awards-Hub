@@ -1,3 +1,4 @@
+import '../../widgets/app_dialog.dart';
 import '../../widgets/motion.dart';
 
 import 'package:flutter/material.dart';
@@ -383,7 +384,7 @@ class _SourceEditorState extends ConsumerState<_SourceEditor> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return AlertDialog(
+    return AppDialog(
       title: Text(widget.source == null ? 'Add source' : 'Edit source'),
       content: SizedBox(
         width: 480,
@@ -482,9 +483,9 @@ class _SourceEditorState extends ConsumerState<_SourceEditor> {
         ),
       ),
       actions: [
-        TextButton(
+        DismissButton(
+          'Cancel',
           onPressed: _saving ? null : () => Navigator.of(context).pop(false),
-          child: const Text('Cancel'),
         ),
         FilledButton(
           key: const ValueKey('news-source-save'),

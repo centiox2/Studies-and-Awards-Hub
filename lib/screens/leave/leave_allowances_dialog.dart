@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../services/leave_service.dart';
+import '../../widgets/app_dialog.dart';
 import '../../widgets/app_layout.dart';
 import '../../design/app_theme.dart';
 import '../../widgets/motion.dart';
@@ -301,7 +302,7 @@ class _LeaveAllowancesDialogState extends ConsumerState<LeaveAllowancesDialog> {
             ],
           );
 
-    return AlertDialog(
+    return AppDialog(
       key: const ValueKey('leave-allowances-dialog'),
       insetPadding: framed
           ? const EdgeInsets.all(24)
@@ -312,9 +313,9 @@ class _LeaveAllowancesDialogState extends ConsumerState<LeaveAllowancesDialog> {
         child: SingleChildScrollView(child: body),
       ),
       actions: [
-        TextButton(
+        DismissButton(
+          'Cancel',
           onPressed: _busy ? null : () => Navigator.pop(context),
-          child: const Text('Cancel'),
         ),
         FilledButton(
           key: const ValueKey('leave-allowances-save'),

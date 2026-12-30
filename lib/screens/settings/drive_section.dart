@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../design/app_theme.dart';
 import '../../services/drive_service.dart';
+import '../../widgets/app_dialog.dart';
 import '../../widgets/motion.dart';
 import '../../widgets/panels.dart';
 import '../drive/drive_files.dart' show DriveList, DriveRow;
@@ -64,7 +65,7 @@ class _DriveSectionState extends ConsumerState<DriveSection> {
   Future<void> _disconnect() async {
     final sure = await showAppDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (context) => AppDialog(
         title: const Text('Disconnect Google Drive?'),
         content: const Text(
           'Nobody sees Drive files in the app until it’s connected again, '
@@ -72,9 +73,9 @@ class _DriveSectionState extends ConsumerState<DriveSection> {
           'deleted.',
         ),
         actions: [
-          TextButton(
+          DismissButton(
+            'Cancel',
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
           ),
           FilledButton(
             key: const ValueKey('drive-disconnect-confirm'),
@@ -348,7 +349,7 @@ class _FolderPickerState extends ConsumerState<_FolderPicker> {
     final folder = _folder;
     final folders = _folders;
     final atTop = _up == null;
-    return AlertDialog(
+    return AppDialog(
       key: const ValueKey('drive-folder-picker'),
       title: const Text('Choose the clients folder'),
       content: SizedBox(
@@ -412,10 +413,7 @@ class _FolderPickerState extends ConsumerState<_FolderPicker> {
         ),
       ),
       actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel'),
-        ),
+        DismissButton('Cancel', onPressed: () => Navigator.pop(context)),
         FilledButton(
           key: const ValueKey('drive-picker-choose'),
           onPressed: folder == null || atTop || _loading

@@ -7,6 +7,7 @@ import 'package:intl/intl.dart';
 import '../../design/app_theme.dart';
 import '../../services/grid_tables.dart';
 import '../../services/grid_view_config.dart';
+import '../../widgets/app_dialog.dart';
 import '../../widgets/clarity.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/motion.dart';
@@ -275,15 +276,12 @@ class _ImportDialogState extends ConsumerState<_ImportDialog> {
       );
     }
     final waiting = s?.waiting ?? false;
-    return AlertDialog(
+    return AppDialog(
       key: const ValueKey('grid-import-dialog'),
       title: Text('${widget.table.name} in Airtable'),
       content: SizedBox(width: 440, child: SingleChildScrollView(child: body)),
       actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Close'),
-        ),
+        DismissButton('Close', onPressed: () => Navigator.pop(context)),
         FilledButton.icon(
           key: const ValueKey('grid-import-now'),
           onPressed: s == null || waiting || _asking ? null : _copy,

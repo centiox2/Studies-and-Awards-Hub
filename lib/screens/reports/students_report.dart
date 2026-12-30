@@ -57,7 +57,7 @@ class _StudentsReport extends ConsumerWidget {
     };
 
     final tiles = KpiGrid(
-      groupOnPhone: true,
+      grouped: true,
       orderKey: 'reports.students',
       columns: compact ? 2 : 4,
       ids: [for (final st in StudentStage.values) st.label],

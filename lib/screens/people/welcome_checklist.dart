@@ -8,6 +8,7 @@ import '../../services/desktop_alerts.dart';
 import '../../services/phone_alerts.dart';
 import '../../services/profile_service.dart';
 import '../../state/app_state.dart';
+import '../../widgets/app_dialog.dart';
 import '../../widgets/clarity.dart';
 import '../../widgets/motion.dart';
 import '../settings/about_section.dart' show showWhatsNew;
@@ -261,7 +262,7 @@ class _WelcomeChecklistState extends ConsumerState<WelcomeChecklist> {
     final done = status?.done ?? 0;
     final total = OnboardingStep.values.length;
     final complete = status?.complete ?? false;
-    return AlertDialog(
+    return AppDialog(
       key: const ValueKey('welcome-checklist'),
       contentPadding: const EdgeInsets.fromLTRB(24, 24, 24, 8),
       content: SizedBox(
@@ -595,15 +596,12 @@ class WhosWhoDialog extends ConsumerWidget {
         ],
       );
     }
-    return AlertDialog(
+    return AppDialog(
       key: const ValueKey('whos-who'),
       title: Text(deptName.isEmpty ? 'Who’s who' : 'Who’s who in $deptName'),
       content: SizedBox(width: 440, child: SingleChildScrollView(child: body)),
       actions: [
-        FilledButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Close'),
-        ),
+        DismissButton('Close', onPressed: () => Navigator.of(context).pop()),
       ],
     );
   }

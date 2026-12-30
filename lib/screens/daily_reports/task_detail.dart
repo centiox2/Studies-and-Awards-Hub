@@ -18,6 +18,7 @@ import '../../services/grid_tables.dart' show gridTablesProvider;
 import '../../services/task_records.dart';
 import '../../repositories/revenue_repository.dart' show formatMoney;
 import '../../state/app_state.dart';
+import '../../widgets/app_dialog.dart';
 import 'chat/chat_controller.dart';
 import 'chat/chat_style.dart' show ChatColors, ChatWords;
 import 'chat/task_conversation.dart';
@@ -325,7 +326,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
     final leave = await showDialog<bool>(
       context: context,
       builder: (context) => ReportTheme(
-        child: AlertDialog(
+        child: AppDialog(
           key: const ValueKey('unsaved-task-dialog'),
           title: const Text('Close without saving?'),
           content: SizedBox(
@@ -803,7 +804,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
     final yes = await showDialog<bool>(
       context: context,
       builder: (context) => ReportTheme(
-        child: AlertDialog(
+        child: AppDialog(
           key: const ValueKey('delete-task-dialog'),
           title: Text(
             _rights.cancel ? 'Cancel this task?' : 'Delete this task?',
@@ -3458,7 +3459,7 @@ class _AskTimeDialogState extends State<_AskTimeDialog> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return AlertDialog(
+    return AppDialog(
       key: const ValueKey('ask-time-dialog'),
       title: Text('Ask ${widget.assigner} for more time'),
       content: SizedBox(
@@ -3509,10 +3510,7 @@ class _AskTimeDialogState extends State<_AskTimeDialog> {
         ),
       ),
       actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Cancel'),
-        ),
+        DismissButton('Cancel', onPressed: () => Navigator.of(context).pop()),
         FilledButton(
           key: const ValueKey('ask-time-send'),
           onPressed: () =>
@@ -3563,7 +3561,7 @@ class _GiveDialogState extends State<_GiveDialog> {
         if (q.isEmpty || p.fullName.toLowerCase().contains(q)) p,
     ];
     final to = _to;
-    return AlertDialog(
+    return AppDialog(
       key: const ValueKey('give-dialog'),
       title: const Text('Give it to someone else'),
       content: SizedBox(
@@ -3649,10 +3647,7 @@ class _GiveDialogState extends State<_GiveDialog> {
         ),
       ),
       actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Cancel'),
-        ),
+        DismissButton('Cancel', onPressed: () => Navigator.of(context).pop()),
         FilledButton(
           key: const ValueKey('give-confirm'),
           style: inkButton(theme),
@@ -3776,7 +3771,7 @@ class _AskTakeBackDialogState extends State<_AskTakeBackDialog> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final who = widget.to == 'Management' ? 'management' : widget.to;
-    return AlertDialog(
+    return AppDialog(
       key: const ValueKey('ask-take-back-dialog'),
       title: const Text('Ask to take it back'),
       content: SizedBox(
@@ -3811,10 +3806,7 @@ class _AskTakeBackDialogState extends State<_AskTakeBackDialog> {
         ),
       ),
       actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Cancel'),
-        ),
+        DismissButton('Cancel', onPressed: () => Navigator.of(context).pop()),
         FilledButton(
           key: const ValueKey('ask-take-back-send'),
           onPressed: () => Navigator.of(context).pop(_note.text.trim()),

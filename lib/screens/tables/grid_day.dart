@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../services/grid_tables.dart';
+import '../../widgets/app_dialog.dart';
 import '../../widgets/motion.dart';
 import 'grid_editing.dart' show showGridNear;
 
@@ -16,7 +17,7 @@ Future<({DateTime? day, bool now})?> showGridDay(
 }) => near == null
     ? showAppDialog(
         context: context,
-        builder: (_) => AlertDialog(
+        builder: (_) => AppDialog(
           title: Text(f.name),
           contentPadding: const EdgeInsets.fromLTRB(8, 12, 8, 12),
           content: SizedBox(

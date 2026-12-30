@@ -1,3 +1,4 @@
+import '../../widgets/app_dialog.dart';
 import '../../widgets/detail_pane.dart';
 import '../../widgets/draft_line.dart';
 import '../../widgets/motion.dart';
@@ -879,7 +880,7 @@ class TodoEditorState extends ConsumerState<TodoEditor> {
         const SingleActivator(LogicalKeyboardKey.enter, control: true): () =>
             _save(),
       },
-      child: AlertDialog(
+      child: AppDialog(
         scrollable: true,
         titlePadding: const EdgeInsets.fromLTRB(20, 18, 12, 0),
         title: header,
@@ -897,10 +898,7 @@ class TodoEditorState extends ConsumerState<TodoEditor> {
           Wrap(
             spacing: 8,
             children: [
-              TextButton(
-                onPressed: () => Navigator.pop(context),
-                child: const Text('Cancel'),
-              ),
+              DismissButton('Cancel', onPressed: () => Navigator.pop(context)),
               FilledButton(
                 key: const ValueKey('todo-edit-save'),
                 onPressed: _save,
@@ -976,7 +974,7 @@ class _PeoplePickerState extends ConsumerState<_PeoplePicker> {
             (p.department ?? '').toLowerCase().contains(q))
           p,
     ];
-    return AlertDialog(
+    return AppDialog(
       title: const Text('Give to a colleague'),
       content: SizedBox(
         width: 420,
@@ -1024,10 +1022,7 @@ class _PeoplePickerState extends ConsumerState<_PeoplePicker> {
         ),
       ),
       actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel'),
-        ),
+        DismissButton('Cancel', onPressed: () => Navigator.pop(context)),
       ],
     );
   }
@@ -1063,7 +1058,7 @@ class _TodoSettings extends ConsumerWidget {
           showCheckmark: false,
           onSelected: (_) => onTap(),
         );
-    return AlertDialog(
+    return AppDialog(
       title: const Text('To-do settings'),
       content: SizedBox(
         width: 460,

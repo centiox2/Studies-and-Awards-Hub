@@ -9,6 +9,7 @@ import '../../services/drive_service.dart';
 import '../../services/students_service.dart';
 import '../../state/app_state.dart';
 import '../../state/mobile_navigation.dart';
+import '../../widgets/app_dialog.dart';
 import 'checklist.dart';
 import 'task_countries.dart';
 
@@ -338,7 +339,7 @@ class _VisaFieldsState extends ConsumerState<VisaFields> {
   Future<void> _deleteList(VisaList list) async {
     final yes = await showDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (context) => AppDialog(
         title: Text('Delete the ${visaCountryName(list.country)} list?'),
         content: const Text(
           'Tasks already given keep their documents. The list just won’t be '

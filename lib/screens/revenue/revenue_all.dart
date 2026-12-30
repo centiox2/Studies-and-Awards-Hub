@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import '../../design/app_theme.dart';
 import '../../repositories/revenue_repository.dart';
 import '../../state/app_state.dart';
+import '../../widgets/app_dialog.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/motion.dart';
 import '../../widgets/panels.dart';
@@ -511,7 +512,7 @@ class _DuplicatesDialog extends ConsumerWidget {
     final currency = ref.watch(currencyProvider);
     final groups = ref.read(revenueRepositoryProvider).duplicateGroups();
     final receipts = receiptsAvailable(ref);
-    return AlertDialog(
+    return AppDialog(
       title: const Text('Codes entered twice'),
       content: SizedBox(
         width: 560,
@@ -557,10 +558,7 @@ class _DuplicatesDialog extends ConsumerWidget {
               ),
       ),
       actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Close'),
-        ),
+        DismissButton('Close', onPressed: () => Navigator.pop(context)),
       ],
     );
   }

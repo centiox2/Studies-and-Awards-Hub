@@ -13,6 +13,7 @@ import '../../services/file_delivery.dart';
 import '../../services/photo_text.dart' show photoDropSupported;
 import '../../services/risky_files.dart';
 import '../../state/app_state.dart';
+import '../../widgets/app_dialog.dart';
 import '../../widgets/kept_pages.dart';
 import '../../widgets/motion.dart';
 import '../daily_reports/file_preview.dart';
@@ -1094,7 +1095,7 @@ class _DriveSearchState extends ConsumerState<_DriveSearch> {
     final found = _found;
     final folder = _folder;
     final phone = MediaQuery.sizeOf(context).width < 600;
-    return AlertDialog(
+    return AppDialog(
       key: const ValueKey('drive-search'),
       insetPadding: phone
           ? const EdgeInsets.symmetric(horizontal: 16, vertical: 24)
@@ -1202,10 +1203,7 @@ class _DriveSearchState extends ConsumerState<_DriveSearch> {
         ),
       ),
       actions: [
-        FilledButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Close'),
-        ),
+        DismissButton('Close', onPressed: () => Navigator.pop(context)),
       ],
     );
   }

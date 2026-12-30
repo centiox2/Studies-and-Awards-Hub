@@ -8,6 +8,7 @@ import 'package:intl/intl.dart';
 import '../../design/app_theme.dart';
 import '../../services/grid_tables.dart';
 import '../../services/grid_view_config.dart';
+import '../../widgets/app_dialog.dart';
 import '../../widgets/app_select.dart';
 import '../../widgets/clarity.dart' show clarityHPad;
 import '../../widgets/motion.dart';
@@ -309,7 +310,7 @@ class _GridBoardState extends State<GridBoard> {
     if (widget.phone) {
       await showAppDialog<void>(
         context: context,
-        builder: (context) => AlertDialog(
+        builder: (context) => AppDialog(
           title: const Text('Fields on cards'),
           contentPadding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
           content: SizedBox(width: 380, child: StatefulBuilder(builder: list)),

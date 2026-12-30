@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../widgets/app_dialog.dart';
 import '../../widgets/parts/people.dart';
 import 'report_style.dart';
 
@@ -262,7 +263,7 @@ class _PersonDialogState extends State<_PersonDialog> {
                 .contains(q))
           p,
     ];
-    return AlertDialog(
+    return AppDialog(
       key: const ValueKey('person-dialog'),
       title: Text(widget.title),
       contentPadding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
@@ -321,10 +322,7 @@ class _PersonDialogState extends State<_PersonDialog> {
         ),
       ),
       actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel'),
-        ),
+        DismissButton('Cancel', onPressed: () => Navigator.pop(context)),
       ],
     );
   }

@@ -1,3 +1,4 @@
+import '../../widgets/app_dialog.dart';
 import '../../widgets/motion.dart';
 import '../../widgets/parts/people.dart';
 
@@ -207,7 +208,7 @@ class _DepartmentsSectionState extends ConsumerState<DepartmentsSection> {
     final people = _in(d).length;
     final yes = await showAppDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (context) => AppDialog(
         title: Text('Delete ${d.name}?'),
         content: Text(
           people == 0
@@ -219,9 +220,9 @@ class _DepartmentsSectionState extends ConsumerState<DepartmentsSection> {
                     'been recorded under can be deleted.',
         ),
         actions: [
-          TextButton(
+          DismissButton(
+            'Cancel',
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
           ),
           FilledButton(
             key: const ValueKey('department-delete-confirm'),
@@ -249,13 +250,13 @@ class _DepartmentsSectionState extends ConsumerState<DepartmentsSection> {
       if ('$e'.contains('department_in_use') && d.active) {
         final off = await showAppDialog<bool>(
           context: context,
-          builder: (context) => AlertDialog(
+          builder: (context) => AppDialog(
             title: const Text('Switch it off instead?'),
             content: Text(describeReportError(e)),
             actions: [
-              TextButton(
+              DismissButton(
+                'Cancel',
                 onPressed: () => Navigator.pop(context, false),
-                child: const Text('Cancel'),
               ),
               FilledButton(
                 key: const ValueKey('department-switch-off'),
@@ -741,7 +742,7 @@ class _MembersDialogState extends State<_MembersDialog> {
       for (final u in widget.people)
         if (_in.contains(u.id) && _elsewhere(u) != null) u,
     ];
-    return AlertDialog(
+    return AppDialog(
       title: Text('People in ${widget.department.name}'),
       content: SizedBox(
         width: 460,
@@ -792,10 +793,7 @@ class _MembersDialogState extends State<_MembersDialog> {
         ),
       ),
       actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel'),
-        ),
+        DismissButton('Cancel', onPressed: () => Navigator.pop(context)),
         FilledButton(
           key: const ValueKey('members-save'),
           onPressed: () => Navigator.pop(context, [
@@ -962,7 +960,7 @@ class _DepartmentDialogState extends ConsumerState<_DepartmentDialog> {
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
+  Widget build(BuildContext context) => AppDialog(
     title: Text(
       widget.department == null ? 'Add department' : 'Rename and counts',
     ),
@@ -1015,9 +1013,9 @@ class _DepartmentDialogState extends ConsumerState<_DepartmentDialog> {
       ),
     ),
     actions: [
-      TextButton(
+      DismissButton(
+        'Cancel',
         onPressed: _busy ? null : () => Navigator.pop(context),
-        child: const Text('Cancel'),
       ),
       FilledButton(
         key: const ValueKey('department-save'),

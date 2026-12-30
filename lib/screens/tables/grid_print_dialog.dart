@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:printing/printing.dart';
 
+import '../../widgets/app_dialog.dart';
 import '../../design/app_theme.dart';
 import '../../services/export_actions.dart' show deliverFile;
 import '../../services/grid_print.dart';
@@ -192,102 +193,113 @@ class _GridPrintDialogState extends ConsumerState<GridPrintDialog> {
     final size = MediaQuery.sizeOf(context);
     final page = !AppLayout.sidebar(context);
     return ReportTheme(
-      child: Dialog(
-        key: const ValueKey('grid-print'),
-        clipBehavior: Clip.antiAlias,
-        insetPadding: page ? EdgeInsets.zero : const EdgeInsets.all(24),
-        child: SizedBox(
-          width: page ? double.infinity : math.min(1180, size.width - 48),
-          height: page ? double.infinity : math.min(860, size.height * .92),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Padding(
-                padding: EdgeInsets.fromLTRB(
-                  page ? 16 : 24,
-                  page ? 4 : 16,
-                  12,
-                  12,
+      child: OwnPhoneBar(
+        child: Dialog(
+          key: const ValueKey('grid-print'),
+          clipBehavior: Clip.antiAlias,
+          insetPadding: page ? EdgeInsets.zero : const EdgeInsets.all(24),
+          child: SizedBox(
+            width: page ? double.infinity : math.min(1180, size.width - 48),
+            height: page ? double.infinity : math.min(860, size.height * .92),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    page ? 4 : 24,
+                    page ? 4 : 16,
+                    12,
+                    12,
+                  ),
+                  child: Row(
+                    children: [
+                      if (page) ...[
+                        const PhoneBackButton(),
+                        const SizedBox(width: 4),
+                      ],
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Print or save as PDF',
+                              style: theme.textTheme.titleLarge?.copyWith(
+                                fontWeight: FontWeight.w600,
+                                letterSpacing: -0.2,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              '${_job.table} · ${_job.view}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: c.textMuted,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      if (!page)
+                        IconButton(
+                          key: const ValueKey('grid-print-close'),
+                          tooltip: 'Close',
+                          onPressed: () => Navigator.of(context).pop(),
+                          icon: const Icon(Icons.close, size: 20),
+                        ),
+                    ],
+                  ),
                 ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                Divider(height: 1, color: c.border),
+                Expanded(
+                  child: LayoutBuilder(
+                    builder: (context, box) {
+                      if (box.maxWidth < 700) {
+                        return ListView(
+                          padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
+                          children: [
+                            _controls(theme, c),
+                            const SizedBox(height: 18),
+                            ..._sheets(theme, c),
+                          ],
+                        );
+                      }
+                      return Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          Text(
-                            'Print or save as PDF',
-                            style: theme.textTheme.titleLarge?.copyWith(
-                              fontWeight: FontWeight.w600,
-                              letterSpacing: -0.2,
+                          Expanded(
+                            child: ColoredBox(
+                              color: c.chrome,
+                              child: ListView(
+                                key: const ValueKey('grid-print-pages'),
+                                padding: const EdgeInsets.all(24),
+                                children: _sheets(theme, c),
+                              ),
                             ),
                           ),
-                          const SizedBox(height: 2),
-                          Text(
-                            '${_job.table} · ${_job.view}',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: c.textMuted,
+                          VerticalDivider(width: 1, color: c.border),
+                          SizedBox(
+                            width: math.min(
+                              MediaQuery.textScalerOf(context).scale(310),
+                              box.maxWidth * .45,
+                            ),
+                            child: SingleChildScrollView(
+                              padding: const EdgeInsets.fromLTRB(
+                                20,
+                                18,
+                                20,
+                                24,
+                              ),
+                              child: _controls(theme, c),
                             ),
                           ),
-                        ],
-                      ),
-                    ),
-                    if (!page)
-                      IconButton(
-                        key: const ValueKey('grid-print-close'),
-                        tooltip: 'Close',
-                        onPressed: () => Navigator.of(context).pop(),
-                        icon: const Icon(Icons.close, size: 20),
-                      ),
-                  ],
-                ),
-              ),
-              Divider(height: 1, color: c.border),
-              Expanded(
-                child: LayoutBuilder(
-                  builder: (context, box) {
-                    if (box.maxWidth < 700) {
-                      return ListView(
-                        padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
-                        children: [
-                          _controls(theme, c),
-                          const SizedBox(height: 18),
-                          ..._sheets(theme, c),
                         ],
                       );
-                    }
-                    return Row(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Expanded(
-                          child: ColoredBox(
-                            color: c.chrome,
-                            child: ListView(
-                              key: const ValueKey('grid-print-pages'),
-                              padding: const EdgeInsets.all(24),
-                              children: _sheets(theme, c),
-                            ),
-                          ),
-                        ),
-                        VerticalDivider(width: 1, color: c.border),
-                        SizedBox(
-                          width: math.min(
-                            MediaQuery.textScalerOf(context).scale(310),
-                            box.maxWidth * .45,
-                          ),
-                          child: SingleChildScrollView(
-                            padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
-                            child: _controls(theme, c),
-                          ),
-                        ),
-                      ],
-                    );
-                  },
+                    },
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

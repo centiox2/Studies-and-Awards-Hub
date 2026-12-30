@@ -7,6 +7,7 @@ import '../../design/app_theme.dart';
 import '../../services/grid_tables.dart';
 import '../../services/grid_view_config.dart';
 import '../../services/grid_words.dart';
+import '../../widgets/app_dialog.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/motion.dart';
 import 'grid_cells.dart';
@@ -344,7 +345,7 @@ class _LinksDialogState extends ConsumerState<_LinksDialog> {
     final n = data == null
         ? _chosen.length
         : _chosen.where(data.rowByRec.containsKey).length;
-    final dialog = AlertDialog(
+    final dialog = AppDialog(
       key: const ValueKey('grid-links-dialog'),
       title: Text(widget.field.name),
       content: SizedBox(
@@ -401,10 +402,7 @@ class _LinksDialogState extends ConsumerState<_LinksDialog> {
         ),
       ),
       actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel'),
-        ),
+        DismissButton('Cancel', onPressed: () => Navigator.pop(context)),
         if (!widget.field.single)
           FilledButton(
             key: const ValueKey('grid-links-done'),

@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../design/app_theme.dart';
 import '../../services/students_checks.dart';
 import '../../services/students_service.dart';
+import '../../widgets/app_dialog.dart';
 import '../../widgets/motion.dart';
 
 /// Opens a student's record in Airtable. A provider so tests can see what
@@ -93,7 +94,7 @@ class _WorkloadDialog extends StatelessWidget {
       ),
     );
 
-    return AlertDialog(
+    return AppDialog(
       title: const Text('Workload'),
       content: SizedBox(
         width: width,
@@ -208,10 +209,7 @@ class _WorkloadDialog extends StatelessWidget {
         ),
       ),
       actions: [
-        FilledButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Close'),
-        ),
+        DismissButton('Close', onPressed: () => Navigator.pop(context)),
       ],
     );
   }
@@ -296,7 +294,7 @@ class _DataCheckDialog extends ConsumerWidget {
       style: muted,
     );
 
-    return AlertDialog(
+    return AppDialog(
       title: const Text('Check Airtable data'),
       insetPadding: phone
           ? const EdgeInsets.symmetric(horizontal: 16, vertical: 24)
@@ -361,10 +359,7 @@ class _DataCheckDialog extends ConsumerWidget {
         ),
       ),
       actions: [
-        FilledButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Close'),
-        ),
+        DismissButton('Close', onPressed: () => Navigator.pop(context)),
       ],
     );
   }

@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../widgets/app_dialog.dart';
 import '../../design/app_theme.dart';
 import '../../services/grid_search.dart';
 import '../../services/grid_tables.dart' show gridServiceProvider;
@@ -511,9 +512,15 @@ class _GridFindDialogState extends ConsumerState<_GridFindDialog> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
-            padding: EdgeInsets.fromLTRB(12, phone ? 4 : 10, 12, 10),
+            padding: EdgeInsets.fromLTRB(
+              phone ? 4 : 12,
+              phone ? 8 : 10,
+              12,
+              10,
+            ),
             child: Row(
               children: [
+                if (phone) const PhoneBackButton(),
                 Expanded(
                   child: TextField(
                     key: const ValueKey('grid-find-text'),
@@ -574,7 +581,7 @@ class _GridFindDialogState extends ConsumerState<_GridFindDialog> {
       // A page of its own, with its way back over it.
       return Dialog.fullscreen(
         key: const ValueKey('grid-find'),
-        child: SafeArea(child: body),
+        child: OwnPhoneBar(child: SafeArea(child: body)),
       );
     }
     return Dialog(

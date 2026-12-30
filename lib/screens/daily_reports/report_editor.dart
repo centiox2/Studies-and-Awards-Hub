@@ -1,3 +1,4 @@
+import '../../widgets/app_dialog.dart';
 import '../../widgets/motion.dart';
 import '../../widgets/mentions.dart';
 import 'checklist.dart';
@@ -1584,7 +1585,7 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
         !_asVisa && (_moreOpen || _checklist.isNotEmpty || _repeat != null);
     final outputs = hasOutputs && (showMore || _submitting);
 
-    return AlertDialog(
+    return AppDialog(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       titlePadding: EdgeInsets.fromLTRB(phone ? 20 : 32, 22, 18, 0),
       contentPadding: EdgeInsets.fromLTRB(
@@ -2547,7 +2548,7 @@ class _SubmitDialogState extends ConsumerState<_SubmitDialog> {
         : t.isAssigned && t.assignedByName.isNotEmpty
         ? t.assignedByName
         : 'your department head or manager';
-    return AlertDialog(
+    return AppDialog(
       title: Text(_returned ? 'Send again' : 'Send for review'),
       scrollable: true,
       content: SizedBox(
@@ -2665,9 +2666,9 @@ class _SubmitDialogState extends ConsumerState<_SubmitDialog> {
         ),
       ),
       actions: [
-        TextButton(
+        DismissButton(
+          'Cancel',
           onPressed: _busy ? null : () => Navigator.pop(context),
-          child: const Text('Cancel'),
         ),
         FilledButton.icon(
           key: const ValueKey('submit-confirm'),

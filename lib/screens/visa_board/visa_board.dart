@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../widgets/app_dialog.dart';
 import '../../design/app_theme.dart';
 import '../../models/daily_report.dart';
 import '../../widgets/app_layout.dart';
@@ -151,9 +152,29 @@ class _VisaBoardState extends ConsumerState<VisaBoard> {
       today: widget.meta.today,
       onOpen: _open,
     );
-    final content = page
-        ? body
-        : Column(
+    if (page) {
+      return ReportTheme(
+        child: PhonePageFrame(
+          key: const ValueKey('visa-board'),
+          title: const Text('Visa checklists'),
+          padding: EdgeInsets.zero,
+          fill: true,
+          child: RefreshIndicator(
+            onRefresh: () => ref.refresh(visaBoardProvider.future),
+            child: body,
+          ),
+        ),
+      );
+    }
+    return ReportTheme(
+      child: Dialog(
+        key: const ValueKey('visa-board'),
+        clipBehavior: Clip.antiAlias,
+        insetPadding: const EdgeInsets.all(24),
+        child: SizedBox(
+          width: math.min(1120, size.width - 48),
+          height: size.height * .9,
+          child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               header,
@@ -161,18 +182,7 @@ class _VisaBoardState extends ConsumerState<VisaBoard> {
               divider,
               Expanded(child: body),
             ],
-          );
-
-    return ReportTheme(
-      child: Dialog(
-        key: const ValueKey('visa-board'),
-        clipBehavior: Clip.antiAlias,
-        insetPadding: page ? EdgeInsets.zero : const EdgeInsets.all(24),
-        child: SizedBox(
-          // A phone page fills what's under its back arrow.
-          width: page ? double.infinity : math.min(1120, size.width - 48),
-          height: page ? double.infinity : size.height * .9,
-          child: content,
+          ),
         ),
       ),
     );
@@ -232,14 +242,11 @@ class _Header extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    'Visa checklists',
-                    style: theme.textTheme.titleLarge?.copyWith(
-                      fontWeight: FontWeight.w600,
-                      letterSpacing: -0.2,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
+                  // A phone page says it in its bar.
+                  if (!page) ...[
+                    Text('Visa checklists', style: theme.textTheme.titleLarge),
+                    const SizedBox(height: 2),
+                  ],
                   Text(
                     capped
                         ? 'Showing the first ${NumberFormat.decimalPattern().format(visaBoardLimit)} '
@@ -254,17 +261,19 @@ class _Header extends StatelessWidget {
                 ],
               ),
             ),
-            IconButton(
-              key: const ValueKey('visa-board-refresh'),
-              tooltip: 'Refresh',
-              onPressed: loading ? null : onRefresh,
-              icon: loading
-                  ? const SizedBox.square(
-                      dimension: 16,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.refresh, size: 20),
-            ),
+            // Phones pull down.
+            if (!page)
+              IconButton(
+                key: const ValueKey('visa-board-refresh'),
+                tooltip: 'Refresh',
+                onPressed: loading ? null : onRefresh,
+                icon: loading
+                    ? const SizedBox.square(
+                        dimension: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.refresh, size: 20),
+              ),
             if (!page)
               IconButton(
                 key: const ValueKey('visa-board-close'),
@@ -577,6 +586,7 @@ class _List extends StatelessWidget {
       final cards = state == null ? items.length : 0;
       return ListView.builder(
         key: const ValueKey('visa-board-list'),
+        physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.only(bottom: 24),
         itemCount: leading.length + (state == null ? cards : 1),
         itemBuilder: (context, i) {

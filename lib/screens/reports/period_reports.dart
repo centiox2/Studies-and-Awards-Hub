@@ -572,7 +572,7 @@ class _ApplicationsReport extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         KpiGrid(
-          groupOnPhone: true,
+          grouped: true,
           orderKey: 'reports.applications',
           columns: compact ? 2 : tiles.length,
           children: tiles,
@@ -803,7 +803,7 @@ class _RevenueReport extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         KpiGrid(
-          groupOnPhone: true,
+          grouped: true,
           orderKey: 'reports.revenue',
           columns: compact ? 2 : tiles.length,
           children: tiles,

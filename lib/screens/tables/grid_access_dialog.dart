@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../design/app_theme.dart';
 import '../../services/grid_tables.dart';
 import '../../state/app_state.dart';
+import '../../widgets/app_dialog.dart';
 import '../../widgets/app_select.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/motion.dart';
@@ -361,7 +362,7 @@ class _AccessDialogState extends ConsumerState<_AccessDialog> {
       );
     }
 
-    return AlertDialog(
+    return AppDialog(
       key: const ValueKey('grid-access-dialog'),
       title: Text('Who has “${widget.table.name}”'),
       content: SizedBox(
@@ -395,10 +396,7 @@ class _AccessDialogState extends ConsumerState<_AccessDialog> {
               ),
       ),
       actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel'),
-        ),
+        DismissButton('Cancel', onPressed: () => Navigator.pop(context)),
         FilledButton(
           key: const ValueKey('grid-access-save'),
           onPressed: access == null || _busy || !_changed ? null : _save,
@@ -471,7 +469,7 @@ class _WhoDialogState extends State<_WhoDialog> {
                     sub.toLowerCase().contains(find))
           who,
     ];
-    return AlertDialog(
+    return AppDialog(
       key: const ValueKey('grid-who-dialog'),
       title: Text(widget.title),
       content: SizedBox(
@@ -572,10 +570,7 @@ class _WhoDialogState extends State<_WhoDialog> {
         ),
       ),
       actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel'),
-        ),
+        DismissButton('Cancel', onPressed: () => Navigator.pop(context)),
         FilledButton(
           key: const ValueKey('grid-who-done'),
           onPressed: _chosen.isEmpty

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../design/app_theme.dart';
 import '../../state/app_state.dart';
+import '../../widgets/app_dialog.dart';
 import '../../widgets/motion.dart';
 import '../revenue/payment_links.dart' show paymentLabel, pickPayment;
 import 'student_refs_field.dart';
@@ -88,7 +89,7 @@ class _PickStudentDialogState extends ConsumerState<_PickStudentDialog> {
     final c = Clarity.of(theme);
     final choices = ref.watch(studentChoicesProvider);
     final found = matchStudents(choices, _text.text, limit: 8);
-    return AlertDialog(
+    return AppDialog(
       title: const Text('Add a student to this step'),
       content: SizedBox(
         width: 440,
@@ -159,10 +160,7 @@ class _PickStudentDialogState extends ConsumerState<_PickStudentDialog> {
         ),
       ),
       actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel'),
-        ),
+        DismissButton('Cancel', onPressed: () => Navigator.pop(context)),
         FilledButton(
           key: const ValueKey('step-student-add'),
           onPressed: _text.text.trim().isEmpty ? null : () => _done(_text.text),

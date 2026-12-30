@@ -1,3 +1,4 @@
+import '../../widgets/app_dialog.dart';
 import '../../widgets/motion.dart';
 
 import 'package:flutter/material.dart';
@@ -106,7 +107,7 @@ class _WrapUpState extends ConsumerState<_WrapUp> {
         const SingleActivator(LogicalKeyboardKey.enter, control: true): _submit,
         const SingleActivator(LogicalKeyboardKey.enter, meta: true): _submit,
       },
-      child: AlertDialog(
+      child: AppDialog(
         title: const Text('Wrap up my day'),
         scrollable: true,
         content: SizedBox(
@@ -216,11 +217,11 @@ class _WrapUpState extends ConsumerState<_WrapUp> {
           ),
         ),
         actions: [
-          TextButton(
+          DismissButton(
+            'Cancel',
             onPressed: _busy
                 ? null
                 : () => Navigator.pop(context, _done.isEmpty ? null : _done),
-            child: const Text('Cancel'),
           ),
           FilledButton(
             key: const ValueKey('wrap-submit'),

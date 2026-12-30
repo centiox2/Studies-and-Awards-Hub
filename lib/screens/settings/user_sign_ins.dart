@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import '../../design/app_theme.dart';
 import '../../models/app_user.dart';
 import '../../services/account_services.dart';
+import '../../widgets/app_dialog.dart';
 import '../../widgets/motion.dart';
 
 /// Settings › Users › ⋯ › Sign-ins and devices: where an account is signed
@@ -51,16 +52,16 @@ class _UserSignInsDialogState extends ConsumerState<_UserSignInsDialog> {
     final messenger = ScaffoldMessenger.of(context);
     final go = await showAppDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (context) => AppDialog(
         title: Text('Sign ${widget.user.fullName} out everywhere?'),
         content: const Text(
           'Every device signed in to this account has to sign in again. '
           'Their saved work on those devices is kept.',
         ),
         actions: [
-          TextButton(
+          DismissButton(
+            'Cancel',
             onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Cancel'),
           ),
           FilledButton(
             key: const ValueKey('sign-out-everywhere-confirm'),
@@ -182,7 +183,7 @@ class _UserSignInsDialogState extends ConsumerState<_UserSignInsDialog> {
         ],
       );
     }
-    return AlertDialog(
+    return AppDialog(
       title: Text('${widget.user.fullName}: sign-ins'),
       content: SizedBox(
         width: 520,
@@ -200,10 +201,7 @@ class _UserSignInsDialogState extends ConsumerState<_UserSignInsDialog> {
           icon: const Icon(Icons.logout, size: 16),
           label: const Text('Sign out everywhere'),
         ),
-        FilledButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Close'),
-        ),
+        DismissButton('Close', onPressed: () => Navigator.of(context).pop()),
       ],
     );
   }

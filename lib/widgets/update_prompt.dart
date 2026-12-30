@@ -8,6 +8,7 @@ import '../design/app_theme.dart';
 import '../services/app_info.dart';
 import '../services/update_check.dart';
 import '../services/uploads.dart';
+import 'app_dialog.dart';
 import 'motion.dart';
 import 'typed_text.dart';
 
@@ -50,7 +51,7 @@ Future<void> restartToUpdate(BuildContext context, WidgetRef ref) async {
   if (TypedText.waiting) {
     final go = await showAppDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (context) => AppDialog(
         key: const ValueKey('update-typed'),
         title: Text('$what now?'),
         content: SizedBox(
@@ -101,7 +102,7 @@ class _Restarting extends StatelessWidget {
     final theme = Theme.of(context);
     return PopScope(
       canPop: false,
-      child: AlertDialog(
+      child: AppDialog(
         key: const ValueKey('update-restarting'),
         title: const Text('Updating ${Dt.appName}'),
         content: SizedBox(

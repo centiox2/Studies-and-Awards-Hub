@@ -22,6 +22,7 @@ import '../../services/table_copy.dart';
 import '../../services/table_export.dart';
 import '../../state/app_state.dart';
 import '../../state/menu_pages.dart' show starredTableRef;
+import '../../widgets/app_dialog.dart';
 import '../../widgets/clarity.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/kept_pages.dart';
@@ -918,15 +919,12 @@ class _TableViewState extends ConsumerState<_TableView> {
   Future<bool> _sure(String title, String text, String yes) async =>
       await showAppDialog<bool>(
         context: context,
-        builder: (context) => AlertDialog(
+        builder: (context) => AppDialog(
           key: const ValueKey('grid-practice-dialog'),
           title: Text(title),
           content: SizedBox(width: 420, child: Text(text)),
           actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Cancel'),
-            ),
+            DismissButton('Cancel', onPressed: () => Navigator.pop(context)),
             FilledButton(
               key: const ValueKey('grid-practice-yes'),
               onPressed: () => Navigator.pop(context, true),
@@ -1189,7 +1187,7 @@ class _TableViewState extends ConsumerState<_TableView> {
   Future<void> _removeView(GridSavedView v) async {
     final yes = await showAppDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (context) => AppDialog(
         title: Text('Remove “${v.name}”?'),
         content: Text(
           v.shared
@@ -1198,10 +1196,7 @@ class _TableViewState extends ConsumerState<_TableView> {
               : 'The records stay as they are.',
         ),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel'),
-          ),
+          DismissButton('Cancel', onPressed: () => Navigator.pop(context)),
           FilledButton(
             key: const ValueKey('grid-view-remove-yes'),
             onPressed: () => Navigator.pop(context, true),

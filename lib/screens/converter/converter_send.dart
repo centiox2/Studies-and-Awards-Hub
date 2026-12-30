@@ -8,6 +8,7 @@ import '../../services/drive_service.dart';
 import '../../services/students_service.dart';
 import '../../state/app_state.dart';
 import '../../state/mobile_navigation.dart';
+import '../../widgets/app_dialog.dart';
 import '../../widgets/motion.dart';
 
 /// Where this person may put what was made: only what works for them is
@@ -240,7 +241,7 @@ class _SendState extends ConsumerState<_Send> {
     final list = _choices();
     final sending = _sent != null;
     final n = widget.files.length;
-    return AlertDialog(
+    return AppDialog(
       key: const ValueKey('converter-send'),
       title: Text(
         widget.toTask ? 'Attach to a task' : 'Client’s Google Drive folder',

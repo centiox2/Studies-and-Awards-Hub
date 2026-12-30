@@ -167,6 +167,37 @@ class _StaffProfileDialog extends ConsumerWidget {
               'first client ${DateFormat('d MMM y').format(profile.firstClient!)}',
           ].join(' · ');
 
+    if (PhonePageScope.here(context)) {
+      return PhonePageFrame(
+        title: Row(
+          children: [
+            PersonFace(title, size: 36),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
+                  if (subtitle != null)
+                    Text(
+                      subtitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: Dt.textMuted(theme),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.only(top: 8, bottom: 24),
+          child: body,
+        ),
+      );
+    }
     return Dialog(
       insetPadding: const EdgeInsets.all(16),
       child: ConstrainedBox(

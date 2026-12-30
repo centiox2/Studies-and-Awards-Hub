@@ -8,6 +8,7 @@ import '../../design/app_theme.dart';
 import '../../services/account_services.dart';
 import '../../state/app_state.dart';
 import '../../state/cloud_sync.dart';
+import '../../widgets/app_dialog.dart';
 import '../../widgets/app_select.dart';
 import '../../widgets/clarity.dart';
 import '../../widgets/motion.dart';
@@ -392,7 +393,7 @@ class _ActivityLogDialogState extends ConsumerState<ActivityLogDialog> {
       );
     }
 
-    return AlertDialog(
+    return AppDialog(
       key: const ValueKey('activity-log'),
       title: const Text('Activity log'),
       content: SizedBox(
@@ -433,10 +434,7 @@ class _ActivityLogDialogState extends ConsumerState<ActivityLogDialog> {
         ),
       ),
       actions: [
-        FilledButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Close'),
-        ),
+        DismissButton('Close', onPressed: () => Navigator.of(context).pop()),
       ],
     );
   }
@@ -609,7 +607,7 @@ class _EntryDialog extends ConsumerWidget {
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
           child: SelectableText(text, style: style),
         );
-    return AlertDialog(
+    return AppDialog(
       key: const ValueKey('activity-entry'),
       title: Text('${e.thing} ${e.action}'),
       content: SizedBox(

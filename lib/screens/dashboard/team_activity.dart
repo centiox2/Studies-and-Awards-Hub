@@ -9,6 +9,7 @@ import '../../services/students_service.dart'
     show StudentsFocus, studentsFocusProvider;
 import '../../services/team_activity_service.dart';
 import '../../state/app_state.dart';
+import '../../widgets/app_dialog.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/motion.dart';
 import '../../widgets/panels.dart';
@@ -480,7 +481,7 @@ Future<void> showTeamActivity(
       final title = DateUtils.isSameDay(day, today)
           ? 'Team activity today'
           : 'Team activity, ${DateFormat('EEEE d MMMM').format(day)}';
-      return AlertDialog(
+      return AppDialog(
         key: const ValueKey('team-activity-dialog'),
         title: Text(title),
         contentPadding: const EdgeInsets.fromLTRB(20, 12, 20, 0),

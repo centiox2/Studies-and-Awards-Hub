@@ -10,6 +10,7 @@ import '../../../design/app_theme.dart';
 import '../../../models/daily_report.dart';
 import '../../../services/daily_reports_service.dart';
 import '../../../services/edit_queue.dart';
+import '../../../widgets/app_dialog.dart';
 import '../../../widgets/kept_pages.dart';
 import '../../../widgets/motion.dart';
 import '../../../widgets/parts/people.dart';
@@ -417,16 +418,16 @@ class _TaskConversationState extends ConsumerState<TaskConversation> {
     final sure = await showAppDialog<bool>(
       context: context,
       builder: (context) => ReportTheme(
-        child: AlertDialog(
+        child: AppDialog(
           title: const Text('Delete this message?'),
           content: Text(
             '${mine ? 'It’s' : 'What ${_first(m.userName)} sent is'} deleted '
             'for everyone, with its files. This can’t be undone.',
           ),
           actions: [
-            TextButton(
+            DismissButton(
+              'Cancel',
               onPressed: () => Navigator.of(context).pop(false),
-              child: const Text('Cancel'),
             ),
             FilledButton(
               key: const ValueKey('chat-delete-go'),

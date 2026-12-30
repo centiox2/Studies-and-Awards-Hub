@@ -9,6 +9,7 @@ import '../../design/airtable_tags.dart';
 import '../../design/app_theme.dart';
 import '../../services/grid_edits.dart';
 import '../../services/grid_tables.dart';
+import '../../widgets/app_dialog.dart';
 import '../../widgets/app_select.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/motion.dart';
@@ -138,7 +139,7 @@ class _DeleteDialogState extends State<_DeleteDialog> {
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
+  Widget build(BuildContext context) => AppDialog(
     key: const ValueKey('grid-field-delete-dialog'),
     title: Text('Delete “${widget.field.name}”?'),
     content: SizedBox(
@@ -160,10 +161,7 @@ class _DeleteDialogState extends State<_DeleteDialog> {
       ),
     ),
     actions: [
-      TextButton(
-        onPressed: () => Navigator.pop(context),
-        child: const Text('Cancel'),
-      ),
+      DismissButton('Cancel', onPressed: () => Navigator.pop(context)),
       FilledButton(
         key: const ValueKey('grid-field-delete-yes'),
         onPressed: _busy ? null : _delete,
@@ -318,7 +316,7 @@ class _FieldsDialogState extends ConsumerState<_FieldsDialog> {
       ),
     );
 
-    return AlertDialog(
+    return AppDialog(
       key: const ValueKey('grid-fields-dialog'),
       title: const Text('Fields'),
       contentPadding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
@@ -961,7 +959,7 @@ class _FieldDialogState extends ConsumerState<_FieldDialog> {
 
     final Size(:width, :height) = MediaQuery.sizeOf(context);
     final phone = width < 600;
-    return AlertDialog(
+    return AppDialog(
       key: const ValueKey('grid-field-dialog'),
       title: Text(
         f == null
@@ -1018,10 +1016,7 @@ class _FieldDialogState extends ConsumerState<_FieldDialog> {
             style: TextButton.styleFrom(foregroundColor: c.negativeFg),
             child: const Text('Delete field'),
           ),
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel'),
-        ),
+        DismissButton('Cancel', onPressed: () => Navigator.pop(context)),
         FilledButton(
           key: const ValueKey('grid-field-save'),
           onPressed: _busy ? null : _save,
@@ -1198,7 +1193,7 @@ class _DeletedFieldsDialogState extends ConsumerState<_DeletedFieldsDialog> {
     final theme = Theme.of(context);
     final c = context.clarity;
     final fields = _fields;
-    return AlertDialog(
+    return AppDialog(
       key: const ValueKey('grid-fields-deleted-dialog'),
       title: const Text('Deleted fields'),
       content: SizedBox(
@@ -1273,10 +1268,7 @@ class _DeletedFieldsDialogState extends ConsumerState<_DeletedFieldsDialog> {
               ),
       ),
       actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Close'),
-        ),
+        DismissButton('Close', onPressed: () => Navigator.pop(context)),
       ],
     );
   }

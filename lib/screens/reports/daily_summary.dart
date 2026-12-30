@@ -150,7 +150,7 @@ class _DailySummaryDialog extends ConsumerWidget {
             }(),
       currency: ref.watch(currencyProvider),
     );
-    return AlertDialog(
+    return AppDialog(
       title: const Text('Daily summary'),
       content: SizedBox(
         width: 460,
@@ -183,10 +183,7 @@ class _DailySummaryDialog extends ConsumerWidget {
         ),
       ),
       actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Close'),
-        ),
+        DismissButton('Close', onPressed: () => Navigator.pop(context)),
         FilledButton.icon(
           onPressed: () async {
             await Clipboard.setData(ClipboardData(text: text));

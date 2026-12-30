@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../widgets/app_dialog.dart';
 import '../../design/app_theme.dart';
 import '../../services/converter/converter_jobs.dart';
 import '../../services/converter/converter_problem.dart';
@@ -165,7 +166,7 @@ class _PreviewState extends ConsumerState<_Preview> {
         child: size.width < 700
             ? Scaffold(
                 key: const ValueKey('converter-preview'),
-                body: SafeArea(child: body),
+                body: OwnPhoneBar(child: SafeArea(child: body)),
               )
             : Dialog(
                 key: const ValueKey('converter-preview'),

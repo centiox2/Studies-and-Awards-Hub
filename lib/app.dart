@@ -66,6 +66,7 @@ import 'state/cloud_sync.dart';
 import 'state/unfinished.dart';
 import 'widgets/motion.dart';
 import 'widgets/kept_pages.dart';
+import 'widgets/parts/lists.dart' show AppListRow;
 import 'widgets/sync_status.dart';
 import 'widgets/numeric_field.dart';
 import 'widgets/app_page_header.dart';

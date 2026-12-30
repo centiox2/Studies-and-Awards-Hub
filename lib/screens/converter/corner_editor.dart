@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../widgets/app_dialog.dart';
 import '../../design/app_theme.dart';
 import '../../services/converter/converter_state.dart';
 import '../../services/converter/scan/page_finder.dart';
@@ -202,7 +203,7 @@ class _CornerEditorState extends ConsumerState<_CornerEditor> {
         child: size.width < 700
             ? Scaffold(
                 key: const ValueKey('corner-editor'),
-                body: SafeArea(child: body),
+                body: OwnPhoneBar(child: SafeArea(child: body)),
               )
             : Dialog(
                 key: const ValueKey('corner-editor'),

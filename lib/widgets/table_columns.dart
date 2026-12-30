@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../design/app_theme.dart';
 import '../state/app_state.dart';
+import 'app_dialog.dart';
 import 'motion.dart';
 
 /// Which columns of a table show and in what order, as someone arranged
@@ -281,7 +282,7 @@ class _ColumnChooserState extends State<_ColumnChooser> {
       ),
     );
 
-    return AlertDialog(
+    return AppDialog(
       key: const ValueKey('columns-dialog'),
       title: Text(widget.title),
       contentPadding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
@@ -360,10 +361,7 @@ class _ColumnChooserState extends State<_ColumnChooser> {
         Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Cancel'),
-            ),
+            DismissButton('Cancel', onPressed: () => Navigator.pop(context)),
             const SizedBox(width: 8),
             FilledButton(
               key: const ValueKey('columns-apply'),

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../design/app_theme.dart';
 import '../../services/grid_tables.dart';
+import '../../widgets/app_dialog.dart';
 import '../../widgets/motion.dart';
 import '../../widgets/panels.dart';
 import '../tables/grid_access_dialog.dart';
@@ -88,7 +89,7 @@ class _TableAccessState extends ConsumerState<TableAccessSection> {
     final n = _ticked.length;
     final yes = await showAppDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (context) => AppDialog(
         title: Text('Only admins for ${_count(n)}?'),
         content: Text(
           'Everyone else stops seeing ${n == 1 ? 'it' : 'them'}. Nothing in '
@@ -96,9 +97,9 @@ class _TableAccessState extends ConsumerState<TableAccessSection> {
           'give access again.',
         ),
         actions: [
-          TextButton(
+          DismissButton(
+            'Cancel',
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
           ),
           FilledButton(
             key: const ValueKey('table-access-close-yes'),

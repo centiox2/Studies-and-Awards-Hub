@@ -5,6 +5,8 @@ import 'package:intl/intl.dart';
 import '../../design/airtable_tags.dart';
 import '../../design/app_theme.dart';
 import '../../services/students_service.dart';
+import '../../widgets/app_dialog.dart';
+import '../../widgets/detail_pane.dart' show isTouchDevice;
 import '../../widgets/motion.dart';
 import '../../services/spell_check.dart';
 
@@ -60,7 +62,7 @@ class _ChoiceDialogState extends State<_ChoiceDialog> {
       for (final o in widget.column.choices.keys)
         if (q.isEmpty || o.toLowerCase().contains(q)) o,
     ];
-    return AlertDialog(
+    return AppDialog(
       key: const ValueKey('choice-dialog'),
       title: Text(widget.title),
       contentPadding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
@@ -129,10 +131,7 @@ class _ChoiceDialogState extends State<_ChoiceDialog> {
         ),
       ),
       actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel'),
-        ),
+        DismissButton('Cancel', onPressed: () => Navigator.pop(context)),
       ],
     );
   }
@@ -210,7 +209,7 @@ Future<StepPick?> pickStepDay(
     // Has a date: change it or clear it.
     final choice = await showAppDialog<String>(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (context) => AppDialog(
         key: const ValueKey('step-dialog'),
         title: Text(step),
         content: Text('Set on ${DateFormat('EEEE d MMMM y').format(current)}.'),
@@ -220,10 +219,7 @@ Future<StepPick?> pickStepDay(
             onPressed: () => Navigator.pop(context, 'clear'),
             child: const Text('Clear the date'),
           ),
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel'),
-          ),
+          DismissButton('Cancel', onPressed: () => Navigator.pop(context)),
           FilledButton(
             key: const ValueKey('step-change'),
             onPressed: () => Navigator.pop(context, 'change'),
@@ -350,6 +346,7 @@ class _TimelineRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final c = context.clarity;
+    final touch = isTouchDevice;
     final dotColor = reached
         ? c.positiveFg
         : next
@@ -451,7 +448,7 @@ class _TimelineRow extends StatelessWidget {
                       if (gap != null) Text(gap!, style: muted),
                     ],
                   ),
-                  if (onEdit != null) ...[
+                  if (onEdit != null && (busy || !touch)) ...[
                     const SizedBox(width: 4),
                     SizedBox.square(
                       dimension: 28,
@@ -484,7 +481,18 @@ class _TimelineRow extends StatelessWidget {
         ],
       ),
     );
-    return row;
+    if (onEdit == null || busy) return row;
+    // Anywhere on the row; the small button is for the mouse.
+    return InkWell(
+      onTap: onEdit,
+      borderRadius: BorderRadius.circular(Dt.rSm),
+      child: touch
+          ? ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 44),
+              child: row,
+            )
+          : row,
+    );
   }
 }
 
@@ -495,7 +503,10 @@ class StudentNoteComposer extends StatefulWidget {
     super.key,
     required this.writer,
     required this.onAdd,
+    this.autofocus = false,
   });
+
+  final bool autofocus;
 
   /// The first name written after the date.
   final String writer;
@@ -578,6 +589,7 @@ class _StudentNoteComposerState extends State<StudentNoteComposer> {
               key: const ValueKey('student-note-field'),
               controller: _text,
               focusNode: _focus,
+              autofocus: widget.autofocus,
               enabled: !_busy,
               minLines: 1,
               maxLines: 4,

@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import '../../design/app_theme.dart';
 import '../../services/grid_tables.dart';
 import '../../services/grid_view_config.dart';
+import '../../widgets/app_dialog.dart';
 import '../../widgets/app_select.dart';
 import '../../widgets/motion.dart';
 import '../daily_reports/report_style.dart' show SoftSegments;
@@ -117,7 +118,7 @@ Widget _toolFrame(
       ),
     );
   }
-  return AlertDialog(
+  return AppDialog(
     key: ValueKey('grid-$name-dialog'),
     title: Text(title),
     content: SizedBox(
@@ -125,10 +126,7 @@ Widget _toolFrame(
       child: SingleChildScrollView(child: body),
     ),
     actions: [
-      TextButton(
-        onPressed: () => Navigator.pop(context),
-        child: const Text('Cancel'),
-      ),
+      DismissButton('Cancel', onPressed: () => Navigator.pop(context)),
       FilledButton(
         key: ValueKey('grid-$name-apply'),
         onPressed: onApply,
@@ -547,7 +545,7 @@ class _ChoicesDialogState extends State<_ChoicesDialog> {
         if (o.name.toLowerCase().contains(find)) o,
     ];
     final height = MediaQuery.sizeOf(context).height;
-    return AlertDialog(
+    return AppDialog(
       key: const ValueKey('grid-choices-dialog'),
       title: Text(widget.field.name),
       content: SizedBox(
@@ -605,10 +603,7 @@ class _ChoicesDialogState extends State<_ChoicesDialog> {
         ),
       ),
       actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel'),
-        ),
+        DismissButton('Cancel', onPressed: () => Navigator.pop(context)),
         FilledButton(
           key: const ValueKey('grid-choices-done'),
           onPressed: () => Navigator.pop(context, _chosen),
@@ -1080,7 +1075,7 @@ class _ViewNameDialogState extends State<_ViewNameDialog> {
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
+  Widget build(BuildContext context) => AppDialog(
     key: const ValueKey('grid-view-dialog'),
     title: Text(widget.name.isEmpty ? 'Save this view' : 'Change the view'),
     content: SizedBox(
@@ -1117,10 +1112,7 @@ class _ViewNameDialogState extends State<_ViewNameDialog> {
       ),
     ),
     actions: [
-      TextButton(
-        onPressed: () => Navigator.pop(context),
-        child: const Text('Cancel'),
-      ),
+      DismissButton('Cancel', onPressed: () => Navigator.pop(context)),
       FilledButton(
         key: const ValueKey('grid-view-save'),
         onPressed: _name.text.trim().isEmpty ? null : _save,

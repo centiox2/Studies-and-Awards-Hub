@@ -1,3 +1,4 @@
+import '../../widgets/app_dialog.dart';
 import '../../widgets/motion.dart';
 
 import 'package:flutter/material.dart';
@@ -131,7 +132,7 @@ class _SendDialogState extends ConsumerState<_SendDialog> {
       bindings: {
         const SingleActivator(LogicalKeyboardKey.enter, control: true): _go,
       },
-      child: AlertDialog(
+      child: AppDialog(
         title: const Text('Send to My week'),
         scrollable: true,
         content: SizedBox(
@@ -183,9 +184,9 @@ class _SendDialogState extends ConsumerState<_SendDialog> {
           ),
         ),
         actions: [
-          TextButton(
+          DismissButton(
+            'Cancel',
             onPressed: _busy ? null : () => Navigator.pop(context),
-            child: const Text('Cancel'),
           ),
           FilledButton.icon(
             key: const ValueKey('todo-send-confirm'),

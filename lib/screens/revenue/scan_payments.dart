@@ -1,3 +1,4 @@
+import '../../widgets/app_dialog.dart';
 import '../../widgets/motion.dart';
 
 import 'dart:math' as math;
@@ -130,7 +131,7 @@ Future<void> importPaymentPhotos(
     // page under it would be closed instead.
     builder: (_) => PopScope(
       canPop: false,
-      child: AlertDialog(
+      child: AppDialog(
         content: ValueListenableBuilder<int>(
           valueListenable: done,
           builder: (_, n, _) => Row(
@@ -272,7 +273,7 @@ Future<String?> _textDialog(
         style: Theme.of(context).textTheme.bodySmall
             ?.copyWith(color: Dt.textMuted(Theme.of(context))),
       );
-      return AlertDialog(
+      return AppDialog(
         title: Text(title),
         content: wide
             ? SizedBox(
@@ -319,10 +320,7 @@ Future<String?> _textDialog(
                 ),
               ),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Cancel'),
-          ),
+          DismissButton('Cancel', onPressed: () => Navigator.of(context).pop()),
           FilledButton(
             onPressed: () => Navigator.of(context).pop(controller.text),
             child: const Text('Read'),
@@ -925,7 +923,7 @@ class _ReviewDialogState extends State<_ReviewDialog> {
     ];
 
     if (!wide) {
-      return AlertDialog(
+      return AppDialog(
         title: title,
         contentPadding: const EdgeInsets.fromLTRB(12, 16, 12, 0),
         content: SizedBox(
@@ -1371,7 +1369,7 @@ class _DetailsDialogState extends State<_DetailsDialog> {
       ],
     );
 
-    return AlertDialog(
+    return AppDialog(
       title: const Text('Payment details'),
       content: wide
           ? SizedBox(
@@ -1406,9 +1404,9 @@ class _DetailsDialogState extends State<_DetailsDialog> {
               ),
             ),
       actions: [
-        TextButton(
+        DismissButton(
+          'Cancel',
           onPressed: () => Navigator.of(context).pop(false),
-          child: const Text('Cancel'),
         ),
         FilledButton(
           key: const ValueKey('detail-save'),

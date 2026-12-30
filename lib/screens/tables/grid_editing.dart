@@ -13,6 +13,7 @@ import '../../services/grid_edits.dart';
 import '../../services/grid_tables.dart';
 import '../../services/grid_view_config.dart';
 import '../../services/grid_words.dart';
+import '../../widgets/app_dialog.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/motion.dart';
 import '../../widgets/undo_snack.dart';
@@ -78,14 +79,14 @@ class GridEditing {
       _state.mounted &&
       (await showAppDialog<bool>(
             context: _state.context,
-            builder: (context) => AlertDialog(
+            builder: (context) => AppDialog(
               key: const ValueKey('grid-sure'),
               title: Text(title),
               content: SizedBox(width: 380, child: Text(text)),
               actions: [
-                TextButton(
+                DismissButton(
+                  'Cancel',
                   onPressed: () => Navigator.pop(context, false),
-                  child: const Text('Cancel'),
                 ),
                 FilledButton(
                   key: const ValueKey('grid-sure-yes'),
@@ -571,7 +572,7 @@ class GridEditing {
   /// Whether [lines] pasted lines go to a record each. Null: don't paste.
   Future<bool?> _pasteApart(int lines) => showAppDialog<bool>(
     context: _state.context,
-    builder: (context) => AlertDialog(
+    builder: (context) => AppDialog(
       key: const ValueKey('grid-paste-apart'),
       title: Text('Paste $lines lines'),
       content: const Text(
@@ -725,17 +726,14 @@ class GridEditing {
     }
     final yes = await showAppDialog<bool>(
       context: _state.context,
-      builder: (context) => AlertDialog(
+      builder: (context) => AppDialog(
         key: const ValueKey('grid-delete-many'),
         title: Text('Delete ${rows.length} records?'),
         content: const Text(
           'They can be put back from ··· › Recently deleted.',
         ),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel'),
-          ),
+          DismissButton('Cancel', onPressed: () => Navigator.pop(context)),
           FilledButton(
             key: const ValueKey('grid-delete-many-yes'),
             onPressed: () => Navigator.pop(context, true),
@@ -801,7 +799,7 @@ class GridEditing {
   void tellDelete(BuildContext context) => unawaited(
     showAppDialog<void>(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (context) => AppDialog(
         key: const ValueKey('grid-delete-there'),
         title: const Text('Delete it in Airtable'),
         content: const SizedBox(
@@ -813,10 +811,7 @@ class GridEditing {
           ),
         ),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Close'),
-          ),
+          DismissButton('Close', onPressed: () => Navigator.pop(context)),
         ],
       ),
     ),
@@ -922,7 +917,7 @@ Future<bool?> askGridClash(
       return t.isEmpty ? 'Empty' : t;
     }
 
-    return AlertDialog(
+    return AppDialog(
       key: const ValueKey('grid-clash'),
       title: const Text('Someone else changed this'),
       content: SizedBox(
@@ -1047,7 +1042,7 @@ Future<({Object? value})?> showGridPick(
   if (near == null) {
     return showAppDialog<_Picked>(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (context) => AppDialog(
         title: Text(f.name),
         contentPadding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
         content: SizedBox(
@@ -1444,7 +1439,7 @@ class _TextDialogState extends State<_TextDialog> {
   @override
   Widget build(BuildContext context) {
     final long = widget.field.type == GridType.longText;
-    return AlertDialog(
+    return AppDialog(
       key: const ValueKey('grid-text-dialog'),
       title: Text(widget.field.name),
       content: SizedBox(
@@ -1469,10 +1464,7 @@ class _TextDialogState extends State<_TextDialog> {
         ),
       ),
       actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel'),
-        ),
+        DismissButton('Cancel', onPressed: () => Navigator.pop(context)),
         FilledButton(
           key: const ValueKey('grid-text-save'),
           onPressed: _save,
@@ -1672,7 +1664,7 @@ class _DeletedDialogState extends ConsumerState<_DeletedDialog> {
     final theme = Theme.of(context);
     final c = context.clarity;
     final rows = _rows;
-    return AlertDialog(
+    return AppDialog(
       key: const ValueKey('grid-deleted-dialog'),
       title: const Text('Recently deleted'),
       content: SizedBox(
@@ -1740,10 +1732,7 @@ class _DeletedDialogState extends ConsumerState<_DeletedDialog> {
               ),
       ),
       actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Close'),
-        ),
+        DismissButton('Close', onPressed: () => Navigator.pop(context)),
       ],
     );
   }

@@ -1,3 +1,4 @@
+import '../../widgets/app_dialog.dart';
 import '../../widgets/motion.dart';
 
 import 'package:flutter/material.dart';
@@ -812,7 +813,7 @@ class _QuickSearchDialogState extends ConsumerState<_QuickSearchDialog> {
                 if (phone)
                   IconButton(
                     key: const ValueKey('quick-search-back'),
-                    tooltip: 'Close',
+                    tooltip: 'Back',
                     onPressed: () => Navigator.of(context).pop(),
                     icon: const Icon(Icons.arrow_back),
                   ),
@@ -882,7 +883,7 @@ class _QuickSearchDialogState extends ConsumerState<_QuickSearchDialog> {
       // Phones: the whole screen, with room for the keyboard.
       return Dialog.fullscreen(
         key: const ValueKey('quick-search'),
-        child: SafeArea(child: body),
+        child: OwnPhoneBar(child: SafeArea(child: body)),
       );
     }
     return Dialog(

@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 
 import '../../services/leave_service.dart';
 import '../../design/app_theme.dart';
+import '../../widgets/app_dialog.dart';
 import '../../widgets/motion.dart';
 
 /// "Ask for leave": the kind, the days, a note. Shows the working days and
@@ -206,7 +207,7 @@ class _LeaveRequestDialogState extends ConsumerState<LeaveRequestDialog> {
       );
     }
 
-    return AlertDialog(
+    return AppDialog(
       key: const ValueKey('leave-request-dialog'),
       insetPadding: phone
           ? const EdgeInsets.symmetric(horizontal: 16, vertical: 24)
@@ -307,9 +308,9 @@ class _LeaveRequestDialogState extends ConsumerState<LeaveRequestDialog> {
         ),
       ),
       actions: [
-        TextButton(
+        DismissButton(
+          'Cancel',
           onPressed: _busy ? null : () => Navigator.pop(context),
-          child: const Text('Cancel'),
         ),
         FilledButton(
           key: const ValueKey('leave-request-send'),

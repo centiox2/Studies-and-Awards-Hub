@@ -1,3 +1,4 @@
+import '../../widgets/app_dialog.dart';
 import '../../widgets/motion.dart';
 
 import 'package:flutter/material.dart';
@@ -62,7 +63,7 @@ class _TimeOffDialogState extends ConsumerState<_TimeOffDialog> {
     final theme = Theme.of(context);
 
     if (data == null || data.days.isEmpty) {
-      return const AlertDialog(
+      return const AppDialog(
         title: Text('Time off'),
         content: Text('Create a week first.'),
       );
@@ -81,7 +82,7 @@ class _TimeOffDialogState extends ConsumerState<_TimeOffDialog> {
 
     final wholeWeek = _offDays.length == days.length;
 
-    return AlertDialog(
+    return AppDialog(
       title: Text('Time off — ${widget.staffName}'),
       content: SizedBox(
         width: 380,
@@ -137,10 +138,7 @@ class _TimeOffDialogState extends ConsumerState<_TimeOffDialog> {
         ),
       ),
       actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel'),
-        ),
+        DismissButton('Cancel', onPressed: () => Navigator.pop(context)),
         FilledButton(
           onPressed: () {
             final actions = ref.read(appActionsProvider);

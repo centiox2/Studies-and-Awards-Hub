@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../design/app_theme.dart';
 import '../../../models/daily_report.dart';
 import '../../../services/daily_reports_service.dart';
+import '../../../widgets/app_dialog.dart';
 import '../../../widgets/motion.dart';
 import '../report_style.dart';
 
@@ -104,7 +105,7 @@ class _ForwardDialogState extends ConsumerState<_ForwardDialog> {
         ),
       ),
     );
-    return AlertDialog(
+    return AppDialog(
       key: const ValueKey('forward-dialog'),
       insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
       title: const Text('Forward to'),
@@ -186,10 +187,7 @@ class _ForwardDialogState extends ConsumerState<_ForwardDialog> {
         ),
       ),
       actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Cancel'),
-        ),
+        DismissButton('Cancel', onPressed: () => Navigator.of(context).pop()),
         FilledButton(
           key: const ValueKey('forward-send'),
           onPressed: n == 0

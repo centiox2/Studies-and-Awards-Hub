@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 
 import '../../design/app_theme.dart';
 import '../../services/ai_summary_service.dart';
+import '../../widgets/app_dialog.dart';
 import '../../widgets/motion.dart';
 
 /// AI summary › Ask (admins and managers): a question about the figures
@@ -97,7 +98,7 @@ class _AiAskDialogState extends ConsumerState<AiAskDialog> {
     final when = DateFormat('d MMM, HH:mm');
     final canSend = !_sending && !pending && left > 0;
 
-    return AlertDialog(
+    return AppDialog(
       title: const Text('Ask about the data'),
       content: SizedBox(
         width: 560,
@@ -203,10 +204,7 @@ class _AiAskDialogState extends ConsumerState<AiAskDialog> {
         ),
       ),
       actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Close'),
-        ),
+        DismissButton('Close', onPressed: () => Navigator.of(context).pop()),
       ],
     );
   }
