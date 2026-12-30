@@ -3080,15 +3080,9 @@ class _TeamBoardState extends ConsumerState<_TeamBoard> {
                     meta: [r.departmentName, if (r.open > 0) '${r.open} open'],
                     actions: [
                       if (todayOnly && r.submittedToday)
-                        StatusTag('Reported (${r.entries})', (
-                          bg: c.positiveBg,
-                          fg: c.positiveFg,
-                        ))
+                        StatusTag('Reported (${r.entries})', c.green)
                       else if (todayOnly && r.offToday)
-                        StatusTag('Off today', (
-                          bg: c.neutralBg,
-                          fg: c.neutralFg,
-                        ))
+                        StatusTag('Off today', c.neutral)
                       else if (todayOnly) ...[
                         if (r.id != meta.myId)
                           r.remindedToday
@@ -3100,16 +3094,13 @@ class _TeamBoardState extends ConsumerState<_TeamBoard> {
                               : _remindButton([
                                   r,
                                 ], key: ValueKey('remind-${r.id}')),
-                        StatusTag('Not yet', (
-                          bg: c.warningBg,
-                          fg: c.warningFg,
-                        )),
+                        StatusTag('Not yet', c.neutral),
                       ] else
                         StatusTag(
                           '${r.daysSubmitted} of ${s.workingDays} days',
                           r.daysSubmitted >= s.workingDays && s.workingDays > 0
-                              ? (bg: c.positiveBg, fg: c.positiveFg)
-                              : (bg: c.neutralBg, fg: c.neutralFg),
+                              ? c.green
+                              : c.neutral,
                         ),
                       if (meta.person(r.id) != null)
                         IconButton(

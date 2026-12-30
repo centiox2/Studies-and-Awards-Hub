@@ -20,7 +20,7 @@ class HomeRow extends StatelessWidget {
   final IconData icon;
 
   /// The icon's tile (its background and colour); null: plain.
-  final ({Color bg, Color fg})? iconColors;
+  final ToneSet? iconColors;
   final String title;
   final String? detail;
 

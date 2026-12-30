@@ -24,6 +24,7 @@ import '../../services/task_records.dart' show maxTaskRecords;
 import '../../services/drive_service.dart' show VisaFolder;
 import '../../services/grid_tables.dart' show gridTablesProvider;
 import '../../widgets/draft_line.dart';
+import '../../widgets/parts/tags.dart';
 import '../../state/app_state.dart';
 import 'report_style.dart';
 import 'report_ui.dart';

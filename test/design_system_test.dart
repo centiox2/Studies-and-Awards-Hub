@@ -4,6 +4,7 @@ import 'package:client_tracker/widgets/app_toast.dart';
 import 'package:client_tracker/widgets/clarity.dart';
 import 'package:client_tracker/widgets/parts/parts.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
