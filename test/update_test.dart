@@ -358,6 +358,55 @@ void main() {
       },
     );
 
+    test('finding the new version doesn\'t hang on GitHub\'s API', () async {
+      final asked = <String>[];
+      MockClient client(Map<String, http.Response? Function()> answers) =>
+          MockClient((r) async {
+            asked.add(r.url.host);
+            return answers[r.url.host]?.call() ??
+                (throw http.ClientException('no connection'));
+          });
+      final facts = jsonEncode(_release('99.0.0'));
+      http.Response busy() => http.Response('{"message":"rate limit"}', 403);
+
+      // The build's own file is enough.
+      final got = await readRelease(
+        client({
+          'github.com': () => http.Response(facts, 200),
+          'api.github.com': busy,
+        }),
+        'installer-latest',
+      );
+      expect(got!['name'], contains('99.0.0'));
+      expect(asked, ['github.com']);
+      // A release from before it had one: GitHub's API.
+      expect(
+        (await readRelease(
+          client({
+            'github.com': () => http.Response('Not Found', 404),
+            'api.github.com': () => http.Response(facts, 200),
+          }),
+          'installer-latest',
+        ))!['name'],
+        contains('99.0.0'),
+      );
+      // Answered, but not with that: not the connection's fault.
+      expect(
+        await readRelease(
+          client({
+            'github.com': () => http.Response('<html>', 200),
+            'api.github.com': busy,
+          }),
+          'installer-latest',
+        ),
+        isNull,
+      );
+      await expectLater(
+        readRelease(client(const {}), 'installer-latest'),
+        throwsA(isA<http.ClientException>()),
+      );
+    });
+
     test('offline, or a download that fails: quiet, and tried again', () async {
       answer = null;
       final c = open();
@@ -763,8 +812,13 @@ void main() {
     );
     expect(say(const UpdateState(checking: true)), startsWith('Checking'));
     expect(
+      say(const UpdateState(problem: UpdateProblem.offline)),
+      contains('Check the internet'),
+    );
+    // Online, only GitHub didn't say: never "offline".
+    expect(
       say(const UpdateState(problem: UpdateProblem.check)),
-      contains('may be offline'),
+      allOf(contains('busy'), isNot(contains('internet'))),
     );
     expect(
       say(

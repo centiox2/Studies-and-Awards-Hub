@@ -28,6 +28,10 @@ bool isNewer(String a, String b) {
 Uri releaseDownload(String tag, String file) =>
     Uri.https('github.com', '/$updateRepo/releases/download/$tag/$file');
 
+/// What the build says about the release, beside the file itself, as GitHub's
+/// own answer has it: name, and each file's name, size and SHA-256.
+const releaseFacts = 'release.json';
+
 /// A file of a release that can be checked once it's downloaded.
 class UpdatePackage {
   const UpdatePackage({

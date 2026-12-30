@@ -35,29 +35,55 @@ export 'update_package.dart' show isNewer, versionIn;
 /// latest).
 bool get updatesHere => _channel != null;
 
-/// Reads what GitHub says about the release with [tag] (null when it can't
-/// be read). Tests replace it.
+/// Reads what a release offers. Null: GitHub answered, but not with that.
+/// Throws when there's no connection. Tests replace it.
 final releaseReaderProvider =
     Provider<Future<Map<String, Object?>?> Function(String)>(
       (ref) => (tag) async {
+        final client = http.Client();
         try {
-          final r = await http
-              .get(
-                Uri.https(
-                  'api.github.com',
-                  '/repos/$updateRepo/releases/tags/$tag',
-                ),
-                headers: {'Accept': 'application/vnd.github+json'},
-              )
-              .timeout(const Duration(seconds: 15));
-          if (r.statusCode != 200) return null;
-          final body = jsonDecode(r.body);
-          return body is Map ? body.cast<String, Object?>() : null;
-        } catch (_) {
-          return null; // offline, or GitHub busy: asked again later
+          return await readRelease(client, tag);
+        } finally {
+          client.close();
         }
       },
     );
+
+/// The release with [tag]: from the little file the build puts beside the
+/// installer, else from GitHub's API. (The API takes 60 questions an hour
+/// from one internet address, which an office or a phone network shares:
+/// asked alone, it refused people who were online.)
+Future<Map<String, Object?>?> readRelease(
+  http.Client client,
+  String tag,
+) async {
+  var reached = false;
+  Object? problem;
+  for (final (uri, headers) in [
+    (releaseDownload(tag, releaseFacts), const <String, String>{}),
+    (
+      Uri.https('api.github.com', '/repos/$updateRepo/releases/tags/$tag'),
+      const {'Accept': 'application/vnd.github+json'},
+    ),
+  ]) {
+    try {
+      final r = await client
+          .get(uri, headers: headers)
+          .timeout(const Duration(seconds: 15));
+      reached = true;
+      if (r.statusCode != 200) continue;
+      final body = jsonDecode(utf8.decode(r.bodyBytes));
+      if (body is Map && versionIn(body['name'] as String?) != null) {
+        return body.cast<String, Object?>();
+      }
+    } on FormatException {
+      // A page in place of the file: the other address may do better.
+    } catch (e) {
+      problem = e;
+    }
+  }
+  return reached ? null : throw problem!;
+}
 
 /// Downloads and installs new versions (Windows and Android); null where
 /// the person does it.
@@ -89,7 +115,16 @@ enum UpdatePhase {
 }
 
 /// What went wrong last, if anything.
-enum UpdateProblem { check, download, install }
+enum UpdateProblem {
+  /// GitHub was reached, but didn't say (busy, or a version is just being
+  /// put out).
+  check,
+
+  /// It wasn't reached.
+  offline,
+  download,
+  install,
+}
 
 class UpdateState {
   const UpdateState({
@@ -301,7 +336,13 @@ class UpdateCheckNotifier extends Notifier<UpdateState> {
     _retry?.cancel();
     _triedAt = DateTime.now();
     state = state.copyWith(checking: true);
-    final release = await ref.read(releaseReaderProvider)(channel.tag);
+    Map<String, Object?>? release;
+    var reached = true;
+    try {
+      release = await ref.read(releaseReaderProvider)(channel.tag);
+    } catch (_) {
+      reached = false;
+    }
     if (!ref.mounted || state.phase == UpdatePhase.restarting) return;
     final latest = versionIn(release?['name'] as String?);
     if (release == null || latest == null) {
@@ -309,7 +350,7 @@ class UpdateCheckNotifier extends Notifier<UpdateState> {
         checking: false,
         // One that's ready stays offered, whatever this check met.
         problem: state.phase == UpdatePhase.none
-            ? () => UpdateProblem.check
+            ? () => reached ? UpdateProblem.check : UpdateProblem.offline
             : null,
       );
       _tryLater();

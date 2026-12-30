@@ -147,8 +147,15 @@ jobs:
           version=$(grep -E '^version:' pubspec.yaml | sed -E 's/version:[[:space:]]*([0-9.]+).*/\1/')
           short=${GITHUB_SHA::7}
           cp build/app/outputs/flutter-apk/app-release.apk SAHub.apk
+          # What the app reads to find a new version (update_check.dart): a
+          # download, so not held to the API's 60 questions an hour.
+          jq -n --arg name "S&A Hub for Android $version ($short)" \
+            --argjson size "$(stat -c %s SAHub.apk)" \
+            --arg sha "sha256:$(sha256sum SAHub.apk | cut -d' ' -f1)" \
+            '{name: $name, assets: [{name: "SAHub.apk", state: "uploaded", size: $size, digest: $sha}]}' \
+            > release.json
           gh release delete android-latest --cleanup-tag --yes || true
-          gh release create android-latest SAHub.apk \
+          gh release create android-latest SAHub.apk release.json \
             --target "$GITHUB_SHA" \
             --title "S&A Hub for Android $version ($short)" \
             --notes "Android app built from $GITHUB_REF_NAME at $short. Download SAHub.apk on the phone and open it to install or update (allow installing from this source if asked)." \

@@ -129,7 +129,12 @@ String updateStatusText(UpdateState s, DateTime now) {
   if (s.phase == UpdatePhase.none) {
     if (s.checking) return 'Checking for a new version…';
     if (s.problem == UpdateProblem.check) {
-      return 'Couldn’t check for a new version. You may be offline.';
+      return 'GitHub, where new versions come from, is busy. Try again in a '
+          'few minutes.';
+    }
+    if (s.problem == UpdateProblem.offline) {
+      return 'Couldn’t check for a new version. Check the internet and try '
+          'again.';
     }
     if (s.problem == UpdateProblem.download) {
       return 'A new version couldn’t be downloaded. It’s tried again later.';
