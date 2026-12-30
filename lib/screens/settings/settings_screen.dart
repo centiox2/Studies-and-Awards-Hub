@@ -17,6 +17,7 @@ import '../../services/file_delivery.dart';
 import '../../services/search_text.dart';
 import '../../state/app_state.dart';
 import '../../widgets/app_dialog.dart';
+import '../../widgets/app_layout.dart';
 import '../../widgets/parts/people.dart';
 import 'help_section.dart';
 import '../../state/cloud_sync.dart';
@@ -96,6 +97,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     }
 
     openRequested(ref.read(settingsCategoryRequestProvider));
+    // The arrow by the page's name (phones) closes the part.
+    ref.listenManual(phoneSettingsPartProvider, (was, now) {
+      if (was != null && now == null && _phoneOpen) _closePart();
+    });
     ref.listenManual(settingsCategoryRequestProvider, (_, id) {
       if (id != null) setState(() => openRequested(id));
     });
@@ -118,6 +123,20 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     _query.dispose();
     _scroll.dispose();
     super.dispose();
+  }
+
+  /// Phones: back to the list of parts.
+  void _closePart() {
+    setState(() => _phoneOpen = false);
+    if (_scroll.hasClients) _scroll.jumpTo(0);
+  }
+
+  /// Tells the page's header which part is open (after this build).
+  void _tellHeader(String? part) {
+    if (ref.read(phoneSettingsPartProvider) == part) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) ref.read(phoneSettingsPartProvider.notifier).show(part);
+    });
   }
 
   /// Opens [category] (and scrolls to [entry] in it).
@@ -709,6 +728,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       ],
     );
 
+    // Under the header's name on phones: what's in the part.
+    Widget about(_Category cat) => Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: Text(cat.blurb, style: muted),
+    );
+
     Widget heading(_Category cat) => Padding(
       padding: const EdgeInsets.only(bottom: 14),
       child: Column(
@@ -763,6 +788,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               ],
             ),
         ].where((g) => g.$2.isNotEmpty).toList();
+
+        // Phones: the part's name and the way back are the page's header.
+        final inHeader = !AppLayout.sidebar(context);
+        _tellHeader(
+          inHeader && !side && _phoneOpen && query.isEmpty
+              ? current.label
+              : null,
+        );
 
         if (side) {
           final nav = ListView(
@@ -866,10 +899,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           alignment: Alignment.centerLeft,
           child: TextButton.icon(
             key: const ValueKey('settings-back'),
-            onPressed: () {
-              setState(() => _phoneOpen = false);
-              if (_scroll.hasClients) _scroll.jumpTo(0);
-            },
+            onPressed: _closePart,
             icon: const Icon(Icons.arrow_back, size: 18),
             label: const Text('All settings'),
           ),
@@ -879,7 +909,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           canPop: !(_phoneOpen && PageActivity.of(context)),
           onPopInvokedWithResult: (didPop, _) {
             if (!didPop && PageActivity.read(context)) {
-              setState(() => _phoneOpen = false);
+              _closePart();
             }
           },
           child: _phoneOpen && staff != null
@@ -888,9 +918,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      back,
-                      const SizedBox(height: 4),
-                      heading(current),
+                      if (inHeader)
+                        about(current)
+                      else ...[
+                        back,
+                        const SizedBox(height: 4),
+                        heading(current),
+                      ],
                       Expanded(child: staff),
                     ],
                   ),
@@ -911,9 +945,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                           results(),
                         ],
                       ] else ...[
-                        back,
-                        const SizedBox(height: 4),
-                        heading(current),
+                        if (inHeader)
+                          about(current)
+                        else ...[
+                          back,
+                          const SizedBox(height: 4),
+                          heading(current),
+                        ],
                         sections(current),
                       ],
                     ],

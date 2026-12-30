@@ -207,7 +207,7 @@ class _HomeDayCardState extends ConsumerState<HomeDayCard> {
               Text(
                 due,
                 style: theme.textTheme.bodySmall?.copyWith(
-                  color: t.overdue ? c.warningFg : c.textMuted,
+                  color: t.overdue ? c.negativeFg : c.textMuted,
                 ),
               ),
             ],

@@ -338,10 +338,11 @@ class _LeaveDialogState extends ConsumerState<LeaveDialog> {
         ),
       ],
     );
-    if (!framed)
+    if (!framed) {
       return OwnPhoneBar(
         child: Material(color: c.bg, child: content),
       );
+    }
     return Dialog(
       insetPadding: const EdgeInsets.all(24),
       clipBehavior: Clip.antiAlias,

@@ -1,4 +1,6 @@
 import '../../widgets/app_dialog.dart';
+import '../../widgets/parts/choices.dart' show AppChip;
+import '../../widgets/phone_bits.dart';
 import '../../widgets/motion.dart';
 import '../todo/quick_todo.dart';
 
@@ -124,6 +126,7 @@ class _ApplicationsScreenState extends ConsumerState<ApplicationsScreen> {
   @override
   void dispose() {
     _search.dispose();
+    _changes.dispose();
     super.dispose();
   }
 
@@ -579,7 +582,7 @@ class _ApplicationsScreenState extends ConsumerState<ApplicationsScreen> {
             _bulkBar(shown, chosen),
             const SizedBox(height: 10),
           ],
-          _filterBar(context, apps, phone, table: true),
+          _filterBar(context, apps, table: true),
         ],
       );
       // Let the controls scroll when the keyboard, a short window, a
@@ -687,13 +690,22 @@ class _ApplicationsScreenState extends ConsumerState<ApplicationsScreen> {
       ),
     ];
 
+    // Phones: the counts are chips over the list, and the stages its
+    // headings.
+    if (phone) {
+      return [
+        header,
+        const SizedBox(height: 4),
+        ..._listPanel(context, apps, phone),
+      ];
+    }
     return [
       header,
       const SizedBox(height: 14),
       KpiGrid(
         orderKey: 'applications.all',
         grouped: true,
-        columns: phone ? 2 : 4,
+        columns: 4,
         children: tiles,
       ),
       const SizedBox(height: 12),
@@ -701,6 +713,20 @@ class _ApplicationsScreenState extends ConsumerState<ApplicationsScreen> {
       const SizedBox(height: 12),
       ..._listPanel(context, apps, phone),
     ];
+  }
+
+  /// Phones: the filter sheet's rows as they are now ([_changes] says when
+  /// they changed), and how many applications are listed.
+  List<Widget> Function() _sheetRows = () => const [];
+  int _shownCount = 0;
+  final _changes = ValueNotifier(0);
+
+  @override
+  void setState(VoidCallback fn) {
+    super.setState(fn);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _changes.value++;
+    });
   }
 
   Widget _header(
@@ -789,19 +815,23 @@ class _ApplicationsScreenState extends ConsumerState<ApplicationsScreen> {
       ],
     );
     if (phone) {
-      // Phones: the tabs, then when + upload.
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           viewSwitch,
-          const SizedBox(height: 12),
-          OverflowBar(
-            alignment: MainAxisAlignment.spaceBetween,
-            overflowAlignment: OverflowBarAlignment.start,
-            spacing: 12,
-            overflowSpacing: 8,
-            children: [?updated, if (widget.canUpload) _uploadButton()],
-          ),
+          // The list has its own line for these.
+          if (_view == _View.quick || apps.isEmpty)
+            Row(
+              children: [
+                Expanded(child: updated ?? const SizedBox()),
+                _phoneMenu(apps),
+              ],
+            )
+          else if (updated != null && warn) ...[
+            const SizedBox(height: 12),
+            updated,
+          ],
+          if (_busy || _syncing) const LinearProgressIndicator(minHeight: 2),
         ],
       );
     }
@@ -1381,12 +1411,109 @@ class _ApplicationsScreenState extends ConsumerState<ApplicationsScreen> {
     setState(() {});
   }
 
+  Widget _searchField({bool dense = true}) => TextField(
+    key: const ValueKey('applications-search'),
+    controller: _search,
+    onChanged: (_) {
+      // A link pasted in (a client's, a task's…): it opens.
+      if (openTypedLink(context, ref, _search)) return;
+      setState(() {});
+    },
+    decoration: InputDecoration(
+      prefixIcon: const Icon(Icons.search, size: 18),
+      hintText: 'Student, school, note…',
+      isDense: dense,
+      suffixIcon: _search.text.isEmpty
+          ? null
+          : IconButton(
+              tooltip: 'Clear',
+              icon: const Icon(Icons.close, size: 16),
+              onPressed: () => setState(_search.clear),
+            ),
+    ),
+  );
+
+  /// The filters saved by name, saving those on now, and Clear.
+  Wrap _savedRow(List<Application> apps) {
+    // "My overdue offers": the signed-in person's own applications, when an
+    // assignee in the file has their first name.
+    final me = ref
+        .watch(currentUserProvider)
+        ?.fullName
+        .trim()
+        .split(RegExp(r'\s+'))
+        .first
+        .toLowerCase();
+    final myName = me == null || me.isEmpty
+        ? null
+        : apps
+              .map((a) => a.assignee)
+              .where(
+                (n) => n.trim().split(RegExp(r'\s+')).first.toLowerCase() == me,
+              )
+              .firstOrNull;
+    final saved = _saved;
+    final current = _current;
+    final mine = myName == null
+        ? null
+        : _SavedFilter(
+            name: 'My overdue offers',
+            assignee: myName,
+            offerOverdue: true,
+          );
+    Widget chip(_SavedFilter f, {Key? key, VoidCallback? onDeleted}) =>
+        InputChip(
+          key: key,
+          label: Text(f.name),
+          selected: f.sameAs(current),
+          showCheckmark: false,
+          avatar: const Icon(Icons.bookmark_outline, size: 16),
+          onPressed: () => f.sameAs(current) ? _clearFilters() : _apply(f),
+          onDeleted: onDeleted,
+          deleteButtonTooltipMessage: 'Forget',
+        );
+    return Wrap(
+      spacing: 8,
+      runSpacing: 6,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        if (mine != null && !saved.any((f) => f.sameAs(mine)))
+          chip(mine, key: const ValueKey('saved-filter-mine')),
+        for (final f in saved)
+          chip(
+            f,
+            key: ValueKey('saved-filter-${f.name}'),
+            onDeleted: () {
+              _storeSaved([
+                for (final x in saved)
+                  if (x.name != f.name) x,
+              ]);
+              setState(() {});
+            },
+          ),
+        if (_savable && !saved.any((f) => f.sameAs(current)))
+          TextButton.icon(
+            key: const ValueKey('applications-save-filter'),
+            onPressed: _saveCurrent,
+            icon: const Icon(Icons.bookmark_add_outlined, size: 16),
+            label: const Text('Save these filters'),
+          ),
+        if (_isFiltered)
+          TextButton.icon(
+            key: const ValueKey('applications-clear-filters'),
+            onPressed: _clearFilters,
+            icon: const Icon(Icons.filter_alt_off_outlined, size: 16),
+            label: const Text('Clear filters'),
+          ),
+      ],
+    );
+  }
+
   /// The filters, the saved ones, and Clear. [table]: without the sort
   /// (the table sorts by its headings).
   Widget _filterBar(
     BuildContext context,
-    List<Application> apps,
-    bool phone, {
+    List<Application> apps, {
     bool table = false,
   }) {
     final theme = Theme.of(context);
@@ -1395,16 +1522,13 @@ class _ApplicationsScreenState extends ConsumerState<ApplicationsScreen> {
         (apps.map(f).where((v) => v.isNotEmpty).toSet().toList()
           ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase())));
 
-    // Phones: two filters to a row (not five full-width boxes).
-    final half =
-        (MediaQuery.sizeOf(context).width - 2 * clarityHPad(context) - 46) / 2;
     Widget filter(
       String label,
       String? value,
       List<String> values,
       ValueChanged<String?> onChanged,
     ) => SizedBox(
-      width: phone ? half : 200,
+      width: 200,
       child: AppSelect<String?>(
         value: value,
         isExpanded: true,
@@ -1425,33 +1549,10 @@ class _ApplicationsScreenState extends ConsumerState<ApplicationsScreen> {
 
     final controls = Wrap(
       spacing: 10,
-      runSpacing: phone ? 8 : 10,
+      runSpacing: 10,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
-        SizedBox(
-          width: phone ? double.infinity : 260,
-          child: TextField(
-            key: const ValueKey('applications-search'),
-            controller: _search,
-            onChanged: (_) {
-              // A link pasted in (a client's, a task's…): it opens.
-              if (openTypedLink(context, ref, _search)) return;
-              setState(() {});
-            },
-            decoration: InputDecoration(
-              prefixIcon: const Icon(Icons.search, size: 18),
-              hintText: 'Student, school, note…',
-              isDense: true,
-              suffixIcon: _search.text.isEmpty
-                  ? null
-                  : IconButton(
-                      tooltip: 'Clear',
-                      icon: const Icon(Icons.close, size: 16),
-                      onPressed: () => setState(_search.clear),
-                    ),
-            ),
-          ),
-        ),
+        SizedBox(width: 260, child: _searchField()),
         filter(
           'Status',
           _status,
@@ -1480,7 +1581,7 @@ class _ApplicationsScreenState extends ConsumerState<ApplicationsScreen> {
         ),
         if (!table)
           SizedBox(
-            width: phone ? double.infinity : 230,
+            width: 230,
             child: AppSelect<_AppSort>(
               key: const ValueKey('applications-sort'),
               value: _sort,
@@ -1519,78 +1620,7 @@ class _ApplicationsScreenState extends ConsumerState<ApplicationsScreen> {
       ],
     );
 
-    // "My overdue offers": the signed-in person's own applications, when an
-    // assignee in the file has their first name.
-    final me = ref
-        .watch(currentUserProvider)
-        ?.fullName
-        .trim()
-        .split(RegExp(r'\s+'))
-        .first
-        .toLowerCase();
-    final myName = me == null || me.isEmpty
-        ? null
-        : apps
-              .map((a) => a.assignee)
-              .where(
-                (n) => n.trim().split(RegExp(r'\s+')).first.toLowerCase() == me,
-              )
-              .firstOrNull;
-    final saved = _saved;
-    final current = _current;
-    final mine = myName == null
-        ? null
-        : _SavedFilter(
-            name: 'My overdue offers',
-            assignee: myName,
-            offerOverdue: true,
-          );
-    Widget chip(_SavedFilter f, {Key? key, VoidCallback? onDeleted}) =>
-        InputChip(
-          key: key,
-          label: Text(f.name),
-          selected: f.sameAs(current),
-          showCheckmark: false,
-          avatar: const Icon(Icons.bookmark_outline, size: 16),
-          onPressed: () => f.sameAs(current) ? _clearFilters() : _apply(f),
-          onDeleted: onDeleted,
-          deleteButtonTooltipMessage: 'Forget',
-        );
-    final savedRow = Wrap(
-      spacing: 8,
-      runSpacing: 6,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      children: [
-        if (mine != null && !saved.any((f) => f.sameAs(mine)))
-          chip(mine, key: const ValueKey('saved-filter-mine')),
-        for (final f in saved)
-          chip(
-            f,
-            key: ValueKey('saved-filter-${f.name}'),
-            onDeleted: () {
-              _storeSaved([
-                for (final x in saved)
-                  if (x.name != f.name) x,
-              ]);
-              setState(() {});
-            },
-          ),
-        if (_savable && !saved.any((f) => f.sameAs(current)))
-          TextButton.icon(
-            key: const ValueKey('applications-save-filter'),
-            onPressed: _saveCurrent,
-            icon: const Icon(Icons.bookmark_add_outlined, size: 16),
-            label: const Text('Save these filters'),
-          ),
-        if (_isFiltered)
-          TextButton.icon(
-            key: const ValueKey('applications-clear-filters'),
-            onPressed: _clearFilters,
-            icon: const Icon(Icons.filter_alt_off_outlined, size: 16),
-            label: const Text('Clear filters'),
-          ),
-      ],
-    );
+    final savedRow = _savedRow(apps);
     return KeyedSubtree(
       // Keyed by the filters so the dropdowns show the current choice.
       key: ValueKey(
@@ -1611,6 +1641,195 @@ class _ApplicationsScreenState extends ConsumerState<ApplicationsScreen> {
   }
 
   // ---- The list --------------------------------------------------------------
+
+  /// Phones: what else the page does.
+  Widget _phoneMenu(List<Application> apps) => PhoneMoreMenu(
+    key: const ValueKey('applications-more'),
+    items: [
+      if (apps.isNotEmpty && _view != _View.quick)
+        (
+          key: const ValueKey('applications-excel'),
+          icon: Icons.download_outlined,
+          label: 'Download Excel',
+          onTap: () => _download(apps),
+        ),
+      if (widget.canUpload && !_busy && !_syncing) ...[
+        if (_airtable)
+          (
+            key: const ValueKey('sync-airtable'),
+            icon: Icons.sync,
+            label: 'Sync now',
+            onTap: _syncNow,
+          ),
+        (
+          key: const ValueKey('upload-applications'),
+          icon: Icons.upload_file,
+          label: 'Upload a CSV',
+          onTap: _pickCsv,
+        ),
+      ],
+    ],
+  );
+
+  Widget _phoneLine(List<Application> apps, List<Application> shown) {
+    final now = DateTime.now();
+    List<String> options(String Function(Application) f) =>
+        (apps.map(f).where((v) => v.isNotEmpty).toSet().toList()
+          ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase())));
+    Map<String?, String> choices(List<String> values, String? value) => {
+      null: 'All',
+      for (final v in values) v: v,
+      // The chosen one stays listed even when nothing has it any more.
+      if (value != null) value: value,
+    };
+    final stars = ref.watch(favouritesAvailableProvider);
+    final starred = ref.watch(favouriteRefsProvider(FavouriteKind.application));
+    final starredCount = apps.where((a) => starred.contains(a.key)).length;
+    final overdue = apps.where((a) => a.offerOverdue(now)).length;
+    final saved = _savedRow(apps);
+    _shownCount = shown.length;
+    _sheetRows = () => [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+        child: _searchField(dense: false),
+      ),
+      if (saved.children.isNotEmpty)
+        Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 8), child: saved),
+      PhoneFilterRow<String?>(
+        key: const ValueKey('applications-status'),
+        label: 'Status',
+        value: _status,
+        items: choices(
+          options((a) => a.status.isEmpty ? 'No status' : a.status)..sort(
+            (a, b) =>
+                ApplicationRepository.statusRank(a)
+                    .compareTo(ApplicationRepository.statusRank(b)),
+          ),
+          _status,
+        ),
+        onChanged: (v) => setState(() => _status = v),
+      ),
+      PhoneFilterRow<String?>(
+        key: const ValueKey('applications-country'),
+        label: 'Country',
+        value: _country,
+        items: choices(options((a) => a.country), _country),
+        onChanged: (v) => setState(() => _country = v),
+      ),
+      PhoneFilterRow<String?>(
+        key: const ValueKey('applications-assignee'),
+        label: 'Assignee',
+        value: _assignee,
+        items: choices([
+          ...options((a) => a.assignee),
+          if (apps.any((a) => a.assignee.isEmpty)) _noAssignee,
+        ], _assignee),
+        onChanged: (v) => setState(() => _assignee = v),
+      ),
+      PhoneFilterRow<String?>(
+        key: const ValueKey('applications-institution'),
+        label: 'Institution',
+        value: _rto,
+        items: choices(options((a) => a.rto), _rto),
+        onChanged: (v) => setState(() => _rto = v),
+      ),
+      PhoneFilterRow<_AppSort>(
+        key: const ValueKey('applications-sort'),
+        label: 'Sort by',
+        value: _sort,
+        items: {for (final s in _AppSort.values) s: s.label},
+        onChanged: (v) => setState(() => _sort = v),
+      ),
+      if (stars && starredCount > 0 && !_starredOnly)
+        PhoneFilterSwitch(
+          key: const ValueKey('applications-starred-first'),
+          label: 'Starred first',
+          value: _starredFirst,
+          onChanged: (v) => setState(() => _starredFirst = v),
+        ),
+    ];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        PhoneListLine(
+          key: const ValueKey('applications-chips'),
+          chips: [
+            AppChip(
+              'All',
+              key: const ValueKey('applications-all'),
+              count: apps.length,
+              selected: !_inProgressOnly && !_offerOverdueOnly && !_starredOnly,
+              onTap: () => setState(() {
+                _inProgressOnly = _offerOverdueOnly = _starredOnly = false;
+              }),
+            ),
+            AppChip(
+              'In progress',
+              key: const ValueKey('applications-in-progress'),
+              count: apps.where((a) => a.inProgress).length,
+              selected: _inProgressOnly,
+              onTap: () => setState(() => _inProgressOnly = !_inProgressOnly),
+            ),
+            if (overdue > 0 || _offerOverdueOnly)
+              AppChip(
+                'Offer letter overdue',
+                key: const ValueKey('applications-offer-overdue'),
+                count: overdue,
+                selected: _offerOverdueOnly,
+                onTap: () =>
+                    setState(() => _offerOverdueOnly = !_offerOverdueOnly),
+              ),
+            if (stars && (starredCount > 0 || _starredOnly))
+              AppChip(
+                'Starred',
+                key: const ValueKey('applications-starred'),
+                count: starredCount,
+                selected: _starredOnly,
+                onTap: () => setState(() => _starredOnly = !_starredOnly),
+              ),
+          ],
+          trailing: [
+            PhoneFilterButton(
+              key: const ValueKey('applications-filters'),
+              active: [
+                _status,
+                _country,
+                _assignee,
+                _rto,
+                if (_search.text.trim().isNotEmpty) _search.text,
+              ].nonNulls.length,
+              onPressed: () => showPhoneFilters(
+                context,
+                title: 'Show applications',
+                changes: _changes,
+                build: (_) => _sheetRows(),
+                done: () => 'Show ${_many(_shownCount)}',
+                onClear: () => _isFiltered ? _clearFilters : null,
+              ),
+            ),
+            _phoneMenu(apps),
+          ],
+        ),
+        if (shown.isEmpty) ...[
+          const SizedBox(height: 24),
+          Center(
+            child: Text(
+              'No applications match.',
+              style: Theme.of(context).textTheme.bodySmall
+                  ?.copyWith(color: context.clarity.textMuted),
+            ),
+          ),
+          Center(
+            child: TextButton(
+              key: const ValueKey('applications-clear-filters'),
+              onPressed: _clearFilters,
+              child: const Text('Clear filters'),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
 
   List<Widget> _listPanel(
     BuildContext context,
@@ -1650,32 +1869,33 @@ class _ApplicationsScreenState extends ConsumerState<ApplicationsScreen> {
 
     final filtered = _isFiltered;
     return [
-      AppPanel(
-        title: 'Applications',
-        icon: Icons.school_outlined,
-        trailing: filtered
-            ? '${shown.length} of ${apps.length}'
-            : '${apps.length}',
-        child: Padding(
-          padding: phone
-              ? const EdgeInsets.fromLTRB(16, 12, 16, 12)
-              : const EdgeInsets.fromLTRB(20, 12, 20, 12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _filterBar(context, apps, phone),
-              if (shown.isEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(top: 12),
-                  child: Text(
-                    'No applications match.',
-                    style: theme.textTheme.bodySmall?.copyWith(color: muted),
+      if (phone)
+        _phoneLine(apps, shown)
+      else
+        AppPanel(
+          title: 'Applications',
+          icon: Icons.school_outlined,
+          trailing: filtered
+              ? '${shown.length} of ${apps.length}'
+              : '${apps.length}',
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _filterBar(context, apps),
+                if (shown.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 12),
+                    child: Text(
+                      'No applications match.',
+                      style: theme.textTheme.bodySmall?.copyWith(color: muted),
+                    ),
                   ),
-                ),
-            ],
+              ],
+            ),
           ),
         ),
-      ),
       // Rows are separate list items so a long list scrolls smoothly.
       if (_sort != _AppSort.stage) ...[
         const SizedBox(height: 10),
@@ -1686,6 +1906,7 @@ class _ApplicationsScreenState extends ConsumerState<ApplicationsScreen> {
             showStatus: true,
             first: i == 0,
             last: i == flat.length - 1,
+            starred: stars && starred.contains(a.key),
             star: starOf(a),
             onTap: () => showApplicationDetails(context, ref, a),
           ),
@@ -1710,6 +1931,7 @@ class _ApplicationsScreenState extends ConsumerState<ApplicationsScreen> {
               phone: phone,
               first: i == 0,
               last: i == groups[s]!.length - 1,
+              starred: stars && starred.contains(a.key),
               star: starOf(a),
               onTap: () => showApplicationDetails(context, ref, a),
             ),
@@ -1741,7 +1963,10 @@ class ApplicationRow extends StatelessWidget {
     this.first = true,
     this.last = true,
     this.star,
+    this.starred = false,
   });
+
+  final bool starred;
 
   /// The star that keeps it first (null: none).
   final Widget? star;
@@ -1763,8 +1988,28 @@ class ApplicationRow extends StatelessWidget {
     final muted = Dt.textMuted(theme);
     final scheme = theme.colorScheme;
     final milestone = applicationMilestone(app);
+    if (this.phone) {
+      final overdue = app.offerOverdue(DateTime.now());
+      return PhoneRecordRow(
+        name: app.student,
+        starred: starred,
+        last: last,
+        onTap: onTap,
+        lineColor: overdue ? context.clarity.warningFg : null,
+        line: overdue
+            ? 'Waiting ${app.offerWaitDays(DateTime.now())} days for an offer'
+            : [
+                if (milestone.isNotEmpty) milestone,
+                if (app.rto.isNotEmpty) app.rto,
+                if (app.assignee.isNotEmpty) app.assignee,
+              ].join(' · '),
+        end: showStatus && app.status.isNotEmpty
+            ? TagChip(app.status, AirtableTags.status(app.status), dense: true)
+            : null,
+      );
+    }
     // Tablets too: the one-line desktop layout only fits a wide window.
-    final phone = this.phone || MediaQuery.sizeOf(context).width < 1100;
+    final phone = MediaQuery.sizeOf(context).width < 1100;
     final tags = ApplicationTags(app, status: showStatus);
     final note = app.todo.isEmpty
         ? null
@@ -2043,7 +2288,7 @@ Future<void> showApplicationDetails(
       );
       Widget text(String s) =>
           Text(s.isEmpty ? '—' : s, style: theme.textTheme.bodyMedium);
-      final phone = MediaQuery.sizeOf(context).width < 600;
+      final page = PhonePageScope.here(context);
       void addTodo() => showQuickTodo(
         context,
         title: 'Follow up ${a.student} ',
@@ -2071,11 +2316,20 @@ Future<void> showApplicationDetails(
               AppLink(LinkKind.client, a.key),
               what: 'this application',
             ),
+            if (page)
+              PhoneMoreMenu(
+                key: const ValueKey('application-more'),
+                items: [
+                  (
+                    key: const ValueKey('application-print'),
+                    icon: Icons.print_outlined,
+                    label: 'Print application',
+                    onTap: printApplication,
+                  ),
+                ],
+              ),
           ],
         ),
-        insetPadding: phone
-            ? const EdgeInsets.symmetric(horizontal: 16, vertical: 24)
-            : null,
         content: SizedBox(
           width: 520,
           child: SingleChildScrollView(
@@ -2176,23 +2430,11 @@ Future<void> showApplicationDetails(
           ),
         ),
         actions: [
-          if (phone)
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                IconButton(
-                  key: const ValueKey('application-todo'),
-                  tooltip: 'Add to my to-do',
-                  onPressed: addTodo,
-                  icon: const Icon(Icons.add_task),
-                ),
-                IconButton(
-                  key: const ValueKey('application-print'),
-                  tooltip: 'Print application',
-                  onPressed: printApplication,
-                  icon: const Icon(Icons.print_outlined),
-                ),
-              ],
+          if (page)
+            FilledButton(
+              key: const ValueKey('application-todo'),
+              onPressed: addTodo,
+              child: const Text('Add to-do'),
             )
           else ...[
             TextButton.icon(

@@ -380,7 +380,7 @@ void main() {
       expect(container.read(navTabProvider), AppTab.tables);
       expect(key('grid-record-dialog'), findsOneWidget);
       expect(find.text('Who has the letter?'), findsNothing);
-      await tester.tap(find.text('Close'));
+      await tester.tap(find.byTooltip('Close'));
       await tester.pumpAndSettle();
 
       unawaited(
@@ -559,7 +559,7 @@ void main() {
       expect(cloud.named('grid_comment_add').last['p_key'], isNot(keys.single));
 
       await tester.pump(const Duration(seconds: 1));
-      await tester.tap(find.text('Close'));
+      await tester.tap(find.byTooltip('Close'));
       await tester.pumpAndSettle();
       await tap(tester, 'grid-open-${_rec(0)}');
       await tap(tester, 'grid-record-comments');
@@ -627,7 +627,7 @@ void main() {
         'p_rec': _rec(1),
         'p_upto': 5,
       });
-      await tester.tap(find.text('Close'));
+      await tester.tap(find.byTooltip('Close'));
       await tester.pumpAndSettle();
       expect(key('grid-changed-${_rec(1)}'), findsNothing);
       expect(key('grid-changed-${_rec(3)}'), findsOneWidget);

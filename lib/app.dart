@@ -67,7 +67,6 @@ import 'state/unfinished.dart';
 import 'widgets/motion.dart';
 import 'widgets/kept_pages.dart';
 import 'widgets/parts/lists.dart' show AppListRow;
-import 'widgets/sync_status.dart';
 import 'widgets/numeric_field.dart';
 import 'widgets/app_page_header.dart';
 import 'widgets/clarity.dart';
@@ -772,8 +771,10 @@ class _HomeShellState extends ConsumerState<HomeShell> {
     );
     return switch (tab) {
       AppTab.week => [
-        // Narrow screens: the week (wide ones have it on the board).
-        if (narrow) WeekRangeButton(canStart: canEdit),
+        // Narrow screens: the week (wide ones have it on the board; phones
+        // have a calendar in the title's row).
+        if (narrow && AppLayout.sidebar(context))
+          WeekRangeButton(canStart: canEdit),
         if (canEdit && !narrow) newWeek(),
       ],
       AppTab.history => [if (canEdit) newWeek()],
@@ -2141,7 +2142,12 @@ class _PhoneHeader extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.clarity;
-    final title = menuEntryOf(ref.watch(menuEntriesProvider), tab).label;
+    // A part of Settings has its own name, and a way back to the rest.
+    final part = tab == AppTab.settings
+        ? ref.watch(phoneSettingsPartProvider)
+        : null;
+    final title =
+        part ?? menuEntryOf(ref.watch(menuEntriesProvider), tab).label;
     final motion = Motion.of(context, const Duration(milliseconds: 200));
     final signedIn =
         ref.watch(accountsEnabledProvider) &&
@@ -2157,7 +2163,7 @@ class _PhoneHeader extends ConsumerWidget {
         ? ref.watch(homeGreetingProvider)
         : title;
     return Padding(
-      padding: const EdgeInsetsDirectional.only(start: 16, end: 4),
+      padding: EdgeInsetsDirectional.only(start: part == null ? 16 : 4, end: 4),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
@@ -2166,19 +2172,34 @@ class _PhoneHeader extends ConsumerWidget {
             constraints: const BoxConstraints(minHeight: 56),
             child: Row(
               children: [
+                if (part != null) ...[
+                  IconButton(
+                    key: const ValueKey('settings-back'),
+                    tooltip: 'All settings',
+                    onPressed: () =>
+                        ref.read(phoneSettingsPartProvider.notifier).show(null),
+                    icon: const Icon(Icons.arrow_back),
+                  ),
+                  const SizedBox(width: 4),
+                ],
                 Expanded(
                   child: Semantics(
                     header: true,
                     child: AnimatedDefaultTextStyle(
                       duration: motion,
                       curve: Curves.easeOutCubic,
-                      style: (collapsed ? AppText.section : AppText.pagePhone)
-                          .copyWith(color: c.text),
+                      style:
+                          (collapsed || part != null
+                                  ? AppText.section
+                                  : AppText.pagePhone)
+                              .copyWith(color: c.text),
                       maxLines: collapsed ? 1 : 2,
                       overflow: TextOverflow.ellipsis,
                       child: Text(
                         words,
-                        key: const ValueKey('phone-title'),
+                        key: ValueKey(
+                          part == null ? 'phone-title' : 'settings-heading',
+                        ),
                         // Already large: past ×1.3 it splits words.
                         textScaler: MediaQuery.textScalerOf(context)
                             .clamp(maxScaleFactor: 1.3),
@@ -2187,6 +2208,11 @@ class _PhoneHeader extends ConsumerWidget {
                   ),
                 ),
                 if (bell) const ReportBell(),
+                if (tab == AppTab.week)
+                  WeekRangeButton(
+                    canStart: ref.watch(canEditProvider),
+                    iconOnly: true,
+                  ),
                 IconButton(
                   key: const ValueKey('phone-search'),
                   tooltip: 'Search',
@@ -2269,7 +2295,7 @@ class _AccountRow extends ConsumerWidget {
       leading: PersonFace(name, size: 36),
       title: name,
       second: user == null ? 'Profile' : user.role.label,
-      trailing: [Icon(Icons.chevron_right, color: c.textMuted)],
+      actions: [Icon(Icons.chevron_right, color: c.textMuted)],
     );
   }
 }

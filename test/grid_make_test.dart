@@ -385,7 +385,7 @@ void main() {
     await tester.enterText(byKey('grid-table-name'), 'Old visits');
     await tapKey(tester, 'grid-table-save');
     expect(cloud.tables[2]!.archived, isFalse);
-    await tester.tap(find.text('Close').last);
+    await tester.tap(find.byTooltip('Close').last);
     await tester.pumpAndSettle();
     expect(byKey('tables-item-2'), findsOneWidget);
     debugDefaultTargetPlatformOverride = null;

@@ -15,6 +15,7 @@ import '../../widgets/empty_state.dart';
 import '../../widgets/motion.dart';
 import '../../widgets/numeric_field.dart';
 import '../../widgets/panels.dart';
+import '../../widgets/phone_bits.dart';
 import '../history/change_history_dialog.dart';
 import '../leave/leave_screen.dart' show showLeaveDialog;
 import '../reports/reports_screen.dart' show showStaffProfile;
@@ -145,26 +146,17 @@ bool onLeaveOn(WidgetRef ref, DateTime monday, DateTime day, int staffId) =>
 /// "Leave" in the tracker's header: the team's leave calendar, asking for
 /// leave and approving it. Only with a personal account.
 class LeaveButton extends ConsumerWidget {
-  const LeaveButton({super.key, this.compact = false});
-
-  final bool compact;
+  const LeaveButton({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     if (!ref.watch(leaveAvailableProvider)) return const SizedBox.shrink();
-    return compact
-        ? TextButton.icon(
-            key: const ValueKey('tracker-leave'),
-            onPressed: () => showLeaveDialog(context),
-            icon: const Icon(Icons.luggage_outlined, size: 15),
-            label: const Text('Leave'),
-          )
-        : OutlinedButton.icon(
-            key: const ValueKey('tracker-leave'),
-            onPressed: () => showLeaveDialog(context),
-            icon: const Icon(Icons.luggage_outlined, size: 16),
-            label: const Text('Leave'),
-          );
+    return OutlinedButton.icon(
+      key: const ValueKey('tracker-leave'),
+      onPressed: () => showLeaveDialog(context),
+      icon: const Icon(Icons.luggage_outlined, size: 16),
+      label: const Text('Leave'),
+    );
   }
 }
 
@@ -540,90 +532,116 @@ class _WeekMenu extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return PopupMenuButton<String>(
+    return PopupMenuButton<_WeekAction>(
       tooltip: 'More',
       icon: const Icon(Icons.more_horiz, size: 18),
       position: PopupMenuPosition.under,
-      onSelected: (action) async {
-        switch (action) {
-          case 'copy-off':
-            final marked = ref
-                .read(appActionsProvider)
-                .copyPreviousWeekTimeOff(week.id);
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text(
-                  marked == 0
-                      ? 'Nothing to copy — no new time off from last week.'
-                      : 'Copied $marked ${marked == 1 ? 'day' : 'days'} '
-                            'off from last week.',
-                ),
-              ),
-            );
-          case 'export':
-            await exportWeekToFile(context, ref, week);
-          case 'print':
-            final report = ref
-                .read(reportRepositoryProvider)
-                .report(week.startDate, week.endDate);
-            await savePrintable(
-              context,
-              fileName:
-                  'week_${DateFormat('yyyy_MM_dd').format(week.startDate)}',
-              build: (r, b) => weekToPdf(report, regular: r, bold: b),
-            );
-          case 'changes':
-            await showChangeHistory(
-              context,
-              weekId: week.id,
-              title: 'Changes this week',
-            );
-        }
-      },
-      itemBuilder: (_) => const [
-        PopupMenuItem(
-          height: Dt.menuRow,
-          value: 'copy-off',
-          child: ListTile(
-            dense: true,
-            contentPadding: EdgeInsets.zero,
-            leading: Icon(Icons.event_repeat_outlined, size: 18),
-            title: Text('Copy last week’s time off'),
+      onSelected: (a) => _runWeekAction(context, ref, week, a),
+      itemBuilder: (_) => [
+        for (final a in _WeekAction.values)
+          PopupMenuItem(
+            height: Dt.menuRow,
+            value: a,
+            child: ListTile(
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+              leading: Icon(a.icon, size: 18),
+              title: Text(a.label),
+            ),
           ),
-        ),
-        PopupMenuItem(
-          height: Dt.menuRow,
-          value: 'export',
-          child: ListTile(
-            dense: true,
-            contentPadding: EdgeInsets.zero,
-            leading: Icon(Icons.download_outlined, size: 18),
-            title: Text('Export this week to Excel'),
-          ),
-        ),
-        PopupMenuItem(
-          height: Dt.menuRow,
-          value: 'print',
-          child: ListTile(
-            dense: true,
-            contentPadding: EdgeInsets.zero,
-            leading: Icon(Icons.print_outlined, size: 18),
-            title: Text('Printable week (PDF)'),
-          ),
-        ),
-        PopupMenuItem(
-          height: Dt.menuRow,
-          value: 'changes',
-          child: ListTile(
-            dense: true,
-            contentPadding: EdgeInsets.zero,
-            leading: Icon(Icons.manage_history, size: 18),
-            title: Text('Change history (this and past weeks)'),
-          ),
-        ),
       ],
     );
   }
+}
+
+/// What can be done with a whole week.
+enum _WeekAction {
+  copyOff('Copy last week’s time off', Icons.event_repeat_outlined),
+  export('Export this week to Excel', Icons.download_outlined),
+  printable('Printable week (PDF)', Icons.print_outlined),
+  changes('Change history (this and past weeks)', Icons.manage_history);
+
+  const _WeekAction(this.label, this.icon);
+
+  final String label;
+  final IconData icon;
+}
+
+Future<void> _runWeekAction(
+  BuildContext context,
+  WidgetRef ref,
+  Week week,
+  _WeekAction action,
+) async {
+  switch (action) {
+    case _WeekAction.copyOff:
+      final marked = ref
+          .read(appActionsProvider)
+          .copyPreviousWeekTimeOff(week.id);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            marked == 0
+                ? 'Nothing to copy — no new time off from last week.'
+                : 'Copied $marked ${marked == 1 ? 'day' : 'days'} '
+                      'off from last week.',
+          ),
+        ),
+      );
+    case _WeekAction.export:
+      await exportWeekToFile(context, ref, week);
+    case _WeekAction.printable:
+      final report = ref
+          .read(reportRepositoryProvider)
+          .report(week.startDate, week.endDate);
+      await savePrintable(
+        context,
+        fileName: 'week_${DateFormat('yyyy_MM_dd').format(week.startDate)}',
+        build: (r, b) => weekToPdf(report, regular: r, bold: b),
+      );
+    case _WeekAction.changes:
+      await showChangeHistory(
+        context,
+        weekId: week.id,
+        title: 'Changes this week',
+      );
+  }
+}
+
+/// Phones and narrow tablets: who's off, leave, and what the week's own
+/// menu has on a wide screen.
+class _MobileWeekMenu extends ConsumerWidget {
+  const _MobileWeekMenu({required this.week, required this.dayId});
+
+  final Week week;
+  final int dayId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => PhoneMoreMenu(
+    key: const ValueKey('tracker-more'),
+    items: [
+      (
+        key: const ValueKey('tracker-day-off'),
+        icon: Icons.event_busy_outlined,
+        label: 'Who’s off this day',
+        onTap: () => showDayOffDialog(context, dayId: dayId),
+      ),
+      if (ref.watch(leaveAvailableProvider))
+        (
+          key: const ValueKey('tracker-leave'),
+          icon: Icons.luggage_outlined,
+          label: 'Leave',
+          onTap: () => showLeaveDialog(context),
+        ),
+      for (final a in _WeekAction.values)
+        (
+          key: ValueKey('tracker-${a.name}'),
+          icon: a.icon,
+          label: a.label,
+          onTap: () => _runWeekAction(context, ref, week, a),
+        ),
+    ],
+  );
 }
 
 /// Small round hairline icon button (the chevron pair in the header).
@@ -1852,17 +1870,16 @@ class _MobileWeekViewState extends State<_MobileWeekView> {
           : '${DateFormat('EEEE').format(day.day.date)} · ${DateFormat('d MMMM y').format(day.day.date)}',
       style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
     );
-    final timeOff = TextButton.icon(
-      onPressed: () => showDayOffDialog(context, dayId: day.day.id),
-      icon: const Icon(Icons.event_busy_outlined, size: 15),
-      label: Text(
-        day.isHoliday
-            ? 'Holiday'
-            : day.offStaffIds.isNotEmpty
-            ? '${day.rows.where((r) => day.isOff(r.staffId)).length} off'
-            : 'Who’s off?',
-      ),
+    final off = day.rows.where((r) => day.isOff(r.staffId)).length;
+    final about = Text(
+      [
+        '${day.workingRows.length} staff',
+        if (day.isHoliday) 'Holiday' else if (off > 0) '$off off',
+      ].join(' · '),
+      style: theme.textTheme.bodySmall?.copyWith(color: Dt.textMuted(theme)),
     );
+    // Who's off, leave and the week's own actions, behind one button.
+    final more = _MobileWeekMenu(week: widget.data.week, dayId: day.day.id);
 
     return Column(
       children: [
@@ -1885,44 +1902,30 @@ class _MobileWeekViewState extends State<_MobileWeekView> {
                     if (next != null) selectDay(next);
                   },
                 )
-              : SegmentedButton<int>(
-                  expandedInsets: EdgeInsets.zero,
-                  showSelectedIcon: false,
-                  style: MediaQuery.sizeOf(context).width < 600
-                      ? Dt.phoneSegments
-                      : null,
-                  segments: [
-                    for (var i = 0; i < days.length; i++)
-                      ButtonSegment(
-                        value: i,
-                        label: Text(
-                          DateFormat('EEE').format(days[i].day.date),
-                          maxLines: 1,
-                        ),
-                      ),
+              : UnderlineTabs<int>(
+                  tabs: [
+                    for (final (i, d) in days.indexed)
+                      (i, DateFormat('EEE').format(d.day.date)),
                   ],
-                  selected: {index},
-                  onSelectionChanged: (selection) => selectDay(selection.first),
+                  selected: index,
+                  onChanged: selectDay,
                 ),
         ),
         Expanded(
           child: ListView(
             padding: EdgeInsets.fromLTRB(pad, Dt.s12, pad, Dt.s32),
             children: [
-              if (narrowTextLayout)
-                Wrap(
-                  spacing: 12,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [date, timeOff, const LeaveButton(compact: true)],
-                )
-              else
-                Row(
-                  children: [
-                    Expanded(child: date),
-                    const LeaveButton(compact: true),
-                    timeOff,
-                  ],
-                ),
+              Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [date, const SizedBox(height: 2), about],
+                    ),
+                  ),
+                  more,
+                ],
+              ),
               if (widget.data.notes[day.day.id] case final note?) ...[
                 const SizedBox(height: Dt.s4),
                 Row(
@@ -2092,7 +2095,8 @@ class InlineCountPair extends StatelessWidget {
       plusOne: PlusOne.always,
       // Room for the number plus the always-visible "+"; tall enough to tap.
       width: _mobileFieldWidth,
-      height: 38,
+      height: 44,
+      plusSize: 44,
       fontSize: 15,
       accent: accent,
       valueColor: bright,
@@ -2110,8 +2114,8 @@ class InlineCountPair extends StatelessWidget {
   }
 }
 
-const _mobileFieldWidth = 82.0;
-const _mobileTotalWidth = 40.0;
+// The number, then a "+" of 44 by 44.
+const _mobileFieldWidth = 88.0;
 
 /// "Staff · New · Existing · Total" over the phone list.
 class _MobileHeadings extends StatelessWidget {
@@ -2150,17 +2154,6 @@ class _MobileHeadings extends StatelessWidget {
             'Existing',
             _mobileFieldWidth,
             dot: Dt.existingBlue(theme.brightness),
-          ),
-          const SizedBox(width: Dt.s8),
-          SizedBox(
-            width: _mobileTotalWidth,
-            child: Align(
-              alignment: Alignment.centerRight,
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text('Total', style: microLabel(theme)),
-              ),
-            ),
           ),
         ],
       ),
@@ -2212,33 +2205,48 @@ class _MobileStaffRow extends ConsumerWidget {
         staffId: row.staffId,
         staffName: row.staffName,
       ),
-      child: Row(
-        children: [
-          Flexible(
-            child: Text(
-              row.staffName,
-              maxLines: stacked ? null : 2,
-              overflow: stacked ? null : TextOverflow.ellipsis,
-              style: theme.textTheme.bodyLarge?.copyWith(
-                fontWeight: FontWeight.w500,
-                color: isOff
-                    ? Dt.textMuted(theme)
-                    : theme.colorScheme.onSurface,
-              ),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 44),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisAlignment: MainAxisAlignment.center,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              children: [
+                Flexible(
+                  child: Text(
+                    row.staffName,
+                    maxLines: stacked ? null : 2,
+                    overflow: stacked ? null : TextOverflow.ellipsis,
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      color: isOff
+                          ? Dt.textMuted(theme)
+                          : theme.colorScheme.onSurface,
+                    ),
+                  ),
+                ),
+                if (ref.watch(linkedStaffProvider)?.id == row.staffId) ...[
+                  const SizedBox(width: 6),
+                  const YouTag(),
+                ],
+              ],
             ),
-          ),
-          if (ref.watch(linkedStaffProvider)?.id == row.staffId) ...[
-            const SizedBox(width: 6),
-            const YouTag(),
+            if (!isOff && row.total > 0)
+              Text(
+                '${row.total} ${row.total == 1 ? 'client' : 'clients'}',
+                style: Dt.tab(theme.textTheme.bodySmall!)
+                    .copyWith(color: Dt.textMuted(theme)),
+              ),
           ],
-        ],
+        ),
       ),
     );
     final counts = <Widget>[
       if (isOff)
         SizedBox(
-          width: _mobileFieldWidth * 2 + Dt.s16 + _mobileTotalWidth,
-          height: 38,
+          width: _mobileFieldWidth * 2 + Dt.s8,
+          height: 44,
           child: Center(
             child: onLeave
                 ? OnLeaveMark(key: ValueKey('tracker-on-leave-${row.staffId}'))
@@ -2285,18 +2293,6 @@ class _MobileStaffRow extends ConsumerWidget {
           theme: theme,
           confirmEdit: confirmEdit,
         ),
-        const SizedBox(width: Dt.s8),
-        SizedBox(
-          width: _mobileTotalWidth,
-          child: Text(
-            row.total == 0 ? '–' : '${row.total}',
-            textAlign: TextAlign.right,
-            style: Dt.tab(theme.textTheme.bodyMedium!).copyWith(
-              fontWeight: FontWeight.w600,
-              color: row.total == 0 ? Dt.textFaint(theme) : null,
-            ),
-          ),
-        ),
       ],
     ];
     final now = trackerClock();
@@ -2308,7 +2304,7 @@ class _MobileStaffRow extends ConsumerWidget {
               alpha: theme.brightness == Brightness.dark ? 0.35 : 0.8,
             )
           : null,
-      padding: const EdgeInsets.fromLTRB(Dt.s16, 8, Dt.s12, 8),
+      padding: const EdgeInsets.fromLTRB(Dt.s16, 6, Dt.s12, 6),
       child: stacked
           ? Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,

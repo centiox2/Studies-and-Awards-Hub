@@ -78,7 +78,7 @@ class HomeRow extends StatelessWidget {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: theme.textTheme.bodySmall?.copyWith(
-                            color: warn ? c.warningFg : c.textMuted,
+                            color: warn ? c.negativeFg : c.textMuted,
                           ),
                         ),
                     ],

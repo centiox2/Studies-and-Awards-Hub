@@ -11,6 +11,7 @@ import '../../state/app_state.dart';
 import '../../widgets/clarity.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/kept_pages.dart';
+import '../../widgets/phone_bits.dart';
 import '../daily_reports/report_editor.dart' show reportSnack;
 import '../daily_reports/lines_formatter.dart';
 import 'todo_client.dart';
@@ -589,50 +590,56 @@ class _TodoScreenState extends ConsumerState<TodoScreen> {
           : null,
     );
 
-    Widget card(List<Widget> rows) => Container(
-      clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        color: c.surface,
-        border: Border.all(color: c.border),
-        borderRadius: BorderRadius.circular(Dt.rMd),
-      ),
-      child: Column(
+    // Phones: lists from edge to edge, everything else keeps the margin.
+    final phone = MediaQuery.sizeOf(context).width < 600;
+    Widget inset(Widget child) => phone
+        ? Padding(
+            padding: EdgeInsets.symmetric(horizontal: pad),
+            child: child,
+          )
+        : child;
+    Widget group(Widget child) => phone
+        ? child
+        : Container(
+            clipBehavior: Clip.antiAlias,
+            decoration: BoxDecoration(
+              color: c.surface,
+              border: Border.all(color: c.border),
+              borderRadius: BorderRadius.circular(Dt.rMd),
+            ),
+            child: child,
+          );
+    final line = phone
+        ? Divider(height: 1, indent: pad, color: c.borderSubtle)
+        : Divider(height: 1, color: c.border);
+    Widget card(List<Widget> rows) => group(
+      Column(
         children: [
-          for (final (i, r) in rows.indexed) ...[
-            if (i > 0) Divider(height: 1, color: c.border),
-            r,
-          ],
+          for (final (i, r) in rows.indexed) ...[if (i > 0) line, r],
         ],
       ),
     );
 
-    Widget heading(
-      String text, {
-      Key? key,
-      Color? color,
-      IconData? icon,
-      List<Widget> trailing = const [],
-    }) => Padding(
-      padding: const EdgeInsets.only(top: 18, left: 2, bottom: 6),
-      child: Row(
-        children: [
-          if (icon != null) ...[
-            Icon(icon, size: 16, color: color ?? c.textSecondary),
-            const SizedBox(width: 6),
-          ],
-          Expanded(
-            child: Text(
-              text,
-              key: key,
-              style: theme.textTheme.titleSmall?.copyWith(
-                color: color ?? c.textSecondary,
+    Widget heading(String text, {Key? key, List<Widget> trailing = const []}) =>
+        Padding(
+          padding: phone
+              ? EdgeInsets.fromLTRB(pad, 18, 4, 4)
+              : const EdgeInsets.only(top: 18, left: 2, bottom: 6),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  text,
+                  key: key,
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    color: c.textSecondary,
+                  ),
+                ),
               ),
-            ),
+              ...trailing,
+            ],
           ),
-          ...trailing,
-        ],
-      ),
-    );
+        );
 
     // Today: drag the handle to put things in order.
     final todayList = ReorderableListView.builder(
@@ -656,7 +663,7 @@ class _TodoScreenState extends ConsumerState<TodoScreen> {
       itemBuilder: (context, i) => Column(
         key: ValueKey('drag-${todayItems[i].key}'),
         children: [
-          if (i > 0) Divider(height: 1, color: c.border),
+          if (i > 0) line,
           row(todayItems[i], dragIndex: i),
         ],
       ),
@@ -698,6 +705,30 @@ class _TodoScreenState extends ConsumerState<TodoScreen> {
         ),
       ],
     );
+    final menu = PopupMenuButton<String>(
+      key: const ValueKey('todo-page-menu'),
+      tooltip: 'More',
+      icon: const Icon(Icons.more_horiz),
+      onSelected: (v) {
+        if (v == 'select') {
+          setState(() => _selecting = true);
+        } else if (v == 'settings') {
+          showTodoSettings(context);
+        }
+      },
+      itemBuilder: (_) => const [
+        PopupMenuItem(
+          height: Dt.menuRow,
+          value: 'select',
+          child: Text('Select items'),
+        ),
+        PopupMenuItem(
+          height: Dt.menuRow,
+          value: 'settings',
+          child: Text('To-do settings'),
+        ),
+      ],
+    );
     final viewActions = Wrap(
       alignment: WrapAlignment.end,
       crossAxisAlignment: WrapCrossAlignment.center,
@@ -716,32 +747,28 @@ class _TodoScreenState extends ConsumerState<TodoScreen> {
           selected: {_history},
           onSelectionChanged: (v) => setState(() => _history = v.first),
         ),
-        PopupMenuButton<String>(
-          key: const ValueKey('todo-page-menu'),
-          tooltip: 'More',
-          onSelected: (v) {
-            if (v == 'select') {
-              setState(() => _selecting = true);
-            } else if (v == 'settings') {
-              showTodoSettings(context);
-            }
-          },
-          itemBuilder: (_) => const [
-            PopupMenuItem(
-              height: Dt.menuRow,
-              value: 'select',
-              child: Text('Select items'),
-            ),
-            PopupMenuItem(
-              height: Dt.menuRow,
-              value: 'settings',
-              child: Text('To-do settings'),
-            ),
-          ],
-        ),
+        menu,
       ],
     );
 
+    // Phones: which view and what else it can do; how it's kept only when
+    // that's in doubt.
+    final phoneLine = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        PhoneChoice<bool>(
+          key: const ValueKey('todo-view'),
+          options: const [
+            (false, 'My list', null, null),
+            (true, 'History', ValueKey('todo-history'), null),
+          ],
+          selected: _history,
+          onChanged: (v) => setState(() => _history = v),
+          trailing: [menu],
+        ),
+        if (sync == TodoSync.offline) syncStatus,
+      ],
+    );
     final syncLine = LayoutBuilder(
       builder: (context, constraints) => constraints.maxWidth < 600
           ? Column(
@@ -977,19 +1004,22 @@ class _TodoScreenState extends ConsumerState<TodoScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (teamName != null && narrowInput)
-            Padding(
-              padding: const EdgeInsets.only(left: 2, top: 8, bottom: 4),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: targetPicker,
+          // Only while writing (or when it's going to the team).
+          if (teamName != null && narrowInput && (showOptions || _toTeam))
+            TextFieldTapRegion(
+              child: Padding(
+                padding: const EdgeInsets.only(left: 2, top: 8, bottom: 4),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: targetPicker,
+                ),
               ),
             ),
           Row(
             children: [
               if (teamName != null && !narrowInput)
                 targetPicker
-              else if (teamName == null)
+              else
                 Padding(
                   padding: const EdgeInsets.only(right: 8),
                   child: Icon(Icons.add, size: 18, color: c.textMuted),
@@ -1169,7 +1199,7 @@ class _TodoScreenState extends ConsumerState<TodoScreen> {
     final listView = <Widget>[
       if (progress != null || (canSend && unsent.isNotEmpty))
         Padding(
-          padding: const EdgeInsets.only(top: 10),
+          padding: EdgeInsets.fromLTRB(phone ? pad : 0, 10, phone ? pad : 0, 0),
           child: LayoutBuilder(
             builder: (context, box) {
               final send = canSend && unsent.isNotEmpty
@@ -1204,13 +1234,14 @@ class _TodoScreenState extends ConsumerState<TodoScreen> {
           ),
         ),
       if (_selecting)
-        Padding(padding: const EdgeInsets.only(top: 10), child: selectBar),
+        Padding(
+          padding: EdgeInsets.fromLTRB(phone ? pad : 0, 10, phone ? pad : 0, 0),
+          child: selectBar,
+        ),
       if (earlier.isNotEmpty) ...[
         heading(
           '${earlier.every((t) => t.planned == yesterday) ? 'Yesterday’s unfinished' : 'Unfinished from earlier'} (${earlier.length})',
           key: const ValueKey('todo-earlier'),
-          icon: Icons.history_toggle_off,
-          color: c.warningFg,
           trailing: [
             TextButton(
               key: const ValueKey('todo-carry-today'),
@@ -1232,8 +1263,6 @@ class _TodoScreenState extends ConsumerState<TodoScreen> {
         heading(
           'Overdue (${overdue.length})',
           key: const ValueKey('todo-overdue'),
-          icon: Icons.error_outline,
-          color: theme.colorScheme.error,
         ),
         card([for (final t in overdue) row(t)]),
       ],
@@ -1242,21 +1271,12 @@ class _TodoScreenState extends ConsumerState<TodoScreen> {
           'Today (${todayItems.length})',
           key: const ValueKey('todo-today'),
         ),
-        Container(
-          clipBehavior: Clip.antiAlias,
-          decoration: BoxDecoration(
-            color: c.surface,
-            border: Border.all(color: c.border),
-            borderRadius: BorderRadius.circular(Dt.rMd),
-          ),
-          child: todayList,
-        ),
+        group(todayList),
       ],
       if (teamName != null && team.isNotEmpty) ...[
         heading(
           'Team list · $teamName (${team.where((t) => !t.done).length})',
           key: const ValueKey('todo-team'),
-          icon: Icons.groups_2_outlined,
         ),
         card([for (final t in team) row(t)]),
       ],
@@ -1308,12 +1328,12 @@ class _TodoScreenState extends ConsumerState<TodoScreen> {
     final page = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        syncLine,
-        const SizedBox(height: 10),
+        inset(phone ? phoneLine : syncLine),
+        SizedBox(height: phone ? 4 : 10),
         if (_history)
-          _History(items: all, onOpen: _openItem)
+          inset(_History(items: all, onOpen: _openItem))
         else ...[
-          input,
+          inset(input),
           ...listView,
         ],
       ],
@@ -1340,7 +1360,9 @@ class _TodoScreenState extends ConsumerState<TodoScreen> {
                 }
               }
               return SingleChildScrollView(
-                padding: EdgeInsets.fromLTRB(pad, 14, pad, 28),
+                padding: phone
+                    ? const EdgeInsets.only(top: 4, bottom: 28)
+                    : EdgeInsets.fromLTRB(pad, 14, pad, 28),
                 child: Center(
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 760),

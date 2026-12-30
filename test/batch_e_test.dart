@@ -335,7 +335,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(sheet, findsNothing);
     expect(find.text('AIBT'), findsWidgets);
-    await tester.tap(find.text('Close').last);
+    await tester.tap(find.byTooltip('Close').last);
     await tester.pumpAndSettle();
 
     // A quick tap still just opens the page.
@@ -417,7 +417,9 @@ void main() {
         expect(size.height, greaterThanOrEqualTo(44), reason: '$b');
       }
 
-      await tester.tap(find.descendant(of: pane, matching: find.text('Close')));
+      await tester.tap(
+        find.descendant(of: pane, matching: find.byTooltip('Close')),
+      );
       await tester.pumpAndSettle();
       expect(pane, findsNothing);
       expect(container.read(detailPaneWidthProvider), 0);

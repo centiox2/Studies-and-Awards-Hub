@@ -226,7 +226,7 @@ void main() {
     // The day stays chosen for the next one.
     expect(find.text('Add to $words'), findsOneWidget);
     // Close, once something was added.
-    await tester.tap(find.text('Close').last);
+    await tester.tap(find.byTooltip('Close').last);
     await tester.pumpAndSettle();
     expect(find.byType(AlertDialog), findsNothing);
   });

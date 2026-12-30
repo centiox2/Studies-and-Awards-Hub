@@ -126,7 +126,13 @@ class AppPanel extends StatelessWidget {
                       ],
                     );
                   }
-                  if (constraints.maxWidth < 440 && !compactHeader) {
+                  // A count stays on the title's line; tools go under it.
+                  final scaler = MediaQuery.textScalerOf(context);
+                  final short =
+                      trailingWidget == null &&
+                      (trailing?.length ?? 0) <= 24 &&
+                      constraints.maxWidth >= scaler.scale(240);
+                  if (constraints.maxWidth < 440 && !compactHeader && !short) {
                     return Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       mainAxisSize: MainAxisSize.min,

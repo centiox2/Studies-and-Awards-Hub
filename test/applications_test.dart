@@ -306,7 +306,7 @@ void main() {
       find.descendant(of: dialog, matching: find.text('Cal Three')),
       findsNothing,
     );
-    await tester.tap(find.text('Close'));
+    await tester.tap(find.byTooltip('Close'));
     await tester.pumpAndSettle();
 
     // "No assignee": the unassigned on their own.

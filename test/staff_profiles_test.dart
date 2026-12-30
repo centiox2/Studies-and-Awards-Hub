@@ -729,7 +729,7 @@ void main() {
       expect(find.byKey(const ValueKey('whos-who-3')), findsOneWidget);
       expect(find.byKey(const ValueKey('whos-who-9')), findsOneWidget);
       expect(find.byKey(const ValueKey('whos-who-12')), findsNothing);
-      await tester.tap(find.text('Close').last);
+      await tester.tap(find.byTooltip('Close').last);
       await tester.pumpAndSettle();
       expect(find.text('3 of 4 done'), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('welcome-later')));

@@ -8,7 +8,6 @@ import 'package:intl/intl.dart';
 
 import '../../widgets/app_dialog.dart';
 import '../../widgets/parts/choices.dart' show AppChip;
-import '../../widgets/parts/people.dart' show PersonFace;
 import '../../widgets/phone_bits.dart';
 import '../../design/airtable_tags.dart';
 import '../../design/app_theme.dart';
@@ -1180,23 +1179,10 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: SingleChildScrollView(
-                  key: const ValueKey('students-chips'),
-                  scrollDirection: Axis.horizontal,
-                  child: Row(
-                    children: [
-                      for (final (i, chip) in chips.indexed) ...[
-                        if (i > 0) const SizedBox(width: 8),
-                        chip,
-                      ],
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(width: 4),
+          PhoneListLine(
+            key: const ValueKey('students-chips'),
+            chips: chips,
+            trailing: [
               PhoneFilterButton(
                 key: const ValueKey('students-filters'),
                 active: [
@@ -2320,121 +2306,48 @@ class _StudentRow extends StatelessWidget {
   /// Phones: who it is, one line about them (first what needs doing), and
   /// their status at the end unless they're listed under it.
   Widget _onPhone(BuildContext context) {
-    final theme = Theme.of(context);
     final c = context.clarity;
     final s = student;
-    final on = selected;
-    final small = theme.textTheme.bodySmall;
-    final Widget line;
-    if (expiry case final d?) {
-      line = Text(
-        '${d.name}: ${d.when(today).replaceFirst('E', 'e')}',
-        key: ValueKey('student-expiry-${s.id}'),
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: small?.copyWith(
-          color: expiryTone(d.level(today)) == PillTone.negative
-              ? c.negativeFg
-              : c.warningFg,
-        ),
-      );
-    } else if (quiet) {
-      line = Text(
-        'No update in $studentFollowUpDays days',
-        key: ValueKey('student-quiet-${s.id}'),
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: small?.copyWith(color: c.warningFg),
-      );
-    } else {
-      line = Text(
-        [
-          if (step case final p?) '${p.$1} ${_shortDate(p.$2)}',
-          if (s.department.isNotEmpty) s.department,
-          if (showContact) s.unassigned ? 'No contact person' : s.contactName,
-        ].join(' · '),
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: small?.copyWith(color: c.textMuted),
-      );
-    }
-    return Material(
-      color: (on ?? false) ? c.accentSoft : Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        child: Container(
-          constraints: const BoxConstraints(minHeight: 60),
-          decoration: BoxDecoration(
-            border: last
-                ? null
-                : Border(bottom: BorderSide(color: c.borderSubtle)),
-          ),
-          padding: const EdgeInsets.symmetric(vertical: 10),
-          child: Row(
-            children: [
-              if (on == null)
-                PersonFace(s.name, size: 36)
-              else
-                SizedBox.square(
-                  dimension: 36,
-                  child: Checkbox(
-                    key: ValueKey('student-select-${s.id}'),
-                    value: on,
-                    onChanged: (_) => onTap(),
-                  ),
-                ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Flexible(
-                          child: Text(
-                            s.name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.titleSmall,
-                          ),
-                        ),
-                        if (starred) ...[
-                          const SizedBox(width: 4),
-                          Icon(
-                            Icons.star,
-                            size: 14,
-                            color: c.warningFg,
-                            semanticLabel: 'Starred',
-                          ),
-                        ],
-                      ],
-                    ),
-                    const SizedBox(height: 2),
-                    line,
-                  ],
-                ),
+    final doc = expiry;
+    return PhoneRecordRow(
+      name: s.name,
+      starred: starred,
+      selected: selected,
+      selectKey: ValueKey('student-select-${s.id}'),
+      last: last,
+      onTap: onTap,
+      lineKey: doc != null
+          ? ValueKey('student-expiry-${s.id}')
+          : quiet
+          ? ValueKey('student-quiet-${s.id}')
+          : null,
+      lineColor: doc != null
+          ? (expiryTone(doc.level(today)) == PillTone.negative
+                ? c.negativeFg
+                : c.warningFg)
+          : quiet
+          ? c.warningFg
+          : null,
+      line: doc != null
+          ? '${doc.name}: ${doc.when(today).replaceFirst('E', 'e')}'
+          : quiet
+          ? 'No update in $studentFollowUpDays days'
+          : [
+              if (step case final p?) '${p.$1} ${_shortDate(p.$2)}',
+              if (s.department.isNotEmpty) s.department,
+              if (showContact)
+                s.unassigned ? 'No contact person' : s.contactName,
+            ].join(' · '),
+      end: !showStatus || s.status.isEmpty
+          ? null
+          : TagChip(
+              s.status,
+              AirtableTags.named(
+                data.columnByName[Student.statusColumn]?.choices[s.status],
+                s.status,
               ),
-              if (showStatus && s.status.isNotEmpty) ...[
-                const SizedBox(width: 12),
-                ConstrainedBox(
-                  constraints: BoxConstraints(
-                    maxWidth: MediaQuery.sizeOf(context).width * .36,
-                  ),
-                  child: TagChip(
-                    s.status,
-                    AirtableTags.named(
-                      data.columnByName[Student.statusColumn]?.choices[s
-                          .status],
-                      s.status,
-                    ),
-                    dense: true,
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ),
-      ),
+              dense: true,
+            ),
     );
   }
 

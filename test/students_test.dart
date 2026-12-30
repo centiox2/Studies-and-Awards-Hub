@@ -263,7 +263,7 @@ void main() {
     expect(find.text('2 of 2 steps'), findsOneWidget);
     expect(find.text('COE Deferral'), findsOneWidget);
     expect(find.byKey(const ValueKey('student-limited')), findsNothing);
-    await tester.tap(find.text('Close'));
+    await tester.tap(find.byTooltip('Close'));
     await tester.pumpAndSettle();
 
     // All students: everyone not finished; someone else's is the basics.
@@ -278,7 +278,7 @@ void main() {
     expect(find.text('Jem’s private note.'), findsNothing);
     // Their notes aren't asked for.
     expect(calls.where((c) => c.$1 == 'students_notes').length, 1);
-    await tester.tap(find.text('Close'));
+    await tester.tap(find.byTooltip('Close'));
     await tester.pumpAndSettle();
 
     // A count lists only those; tapping it again shows everyone.

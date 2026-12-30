@@ -1,4 +1,5 @@
 import '../../widgets/app_dialog.dart';
+import '../../widgets/phone_bits.dart' show PhoneMoreMenu;
 import '../../widgets/motion.dart';
 import '../../widgets/mentions.dart';
 import 'checklist.dart';
@@ -1360,193 +1361,183 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
     ),
   );
 
-  Widget _chips(ThemeData theme, Clarity c) {
+  /// Phones: the day is picked under a chip, not over everything else.
+  bool _dueOpen = false;
+
+  List<Widget> _chips(ThemeData theme, Clarity c) {
     final meta = widget.meta;
     final student = _refs.short;
     final doneLabel = _reviewer == null
         ? 'Done, send for review'
         : 'Done, send to ${meta.nameOf(_reviewer)} for review';
-    return Wrap(
-      spacing: 8,
-      runSpacing: 8,
-      children: [
-        if (_isNew && !_assign)
-          _chip<TaskMode>(
-            theme,
-            c,
-            key: 'new-status',
-            tooltip: 'Status',
-            label: _mode == TaskMode.done ? 'Done' : _mode.label,
-            set: _mode != TaskMode.todo,
-            icon: Icon(
-              _mode == TaskMode.done
-                  ? Icons.check_circle_outline
-                  : Icons.radio_button_unchecked,
-              size: 16,
-              color: c.textSecondary,
-            ),
-            items: () => [
-              for (final m in TaskMode.values)
-                _menuItem(
-                  'task-mode-${m.name}',
-                  m,
-                  m == TaskMode.done ? doneLabel : m.label,
-                  selected: _mode == m,
-                ),
-            ],
-            onSelected: (m) => setState(() => _mode = m),
-          )
-        else if (!_isNew)
-          _chip<ReportStatus>(
-            theme,
-            c,
-            key: 'edit-status',
-            tooltip: 'Status',
-            label: _status.label,
-            set: _status != ReportStatus.toDo,
-            items: () => [
-              for (final s in ReportStatus.working)
-                _menuItem(
-                  'status-${s.code}',
-                  s,
-                  s.label,
-                  selected: _status == s,
-                ),
-            ],
-            onSelected: (s) => setState(() => _status = s),
-          ),
-        _chip<TaskUrgency>(
+    return [
+      if (_isNew && !_assign)
+        _chip<TaskMode>(
           theme,
           c,
-          key: 'new-urgency',
-          tooltip: 'Urgency',
-          label: _urgency.label,
-          set: _urgency != TaskUrgency.normal,
-          icon: UrgencyIcon(_urgency, labelled: false),
+          key: 'new-status',
+          tooltip: 'Status',
+          label: _mode == TaskMode.done ? 'Done' : _mode.label,
+          set: _mode != TaskMode.todo,
+          icon: Icon(
+            _mode == TaskMode.done
+                ? Icons.check_circle_outline
+                : Icons.radio_button_unchecked,
+            size: 16,
+            color: c.textSecondary,
+          ),
           items: () => [
-            for (final u in TaskUrgency.values)
+            for (final m in TaskMode.values)
               _menuItem(
-                'urgency-${u.code}',
-                u,
-                u.label,
-                selected: _urgency == u,
-                leading: UrgencyIcon(u, labelled: false),
+                'task-mode-${m.name}',
+                m,
+                m == TaskMode.done ? doneLabel : m.label,
+                selected: _mode == m,
               ),
           ],
-          onSelected: (u) => setState(() => _urgency = u),
+          onSelected: (m) => setState(() => _mode = m),
+        )
+      else if (!_isNew)
+        _chip<ReportStatus>(
+          theme,
+          c,
+          key: 'edit-status',
+          tooltip: 'Status',
+          label: _status.label,
+          set: _status != ReportStatus.toDo,
+          items: () => [
+            for (final s in ReportStatus.working)
+              _menuItem('status-${s.code}', s, s.label, selected: _status == s),
+          ],
+          onSelected: (s) => setState(() => _status = s),
         ),
-        if (!_asVisa)
-          _chip<void>(
-            theme,
-            c,
-            key: 'new-student',
-            tooltip: 'Which student or application it’s about',
-            label: student.isEmpty ? 'A student' : student,
-            set: student.isNotEmpty || _studentOpen,
-            icon: Icon(Icons.school_outlined, size: 17, color: c.textSecondary),
-            onTap: () => setState(() => _studentOpen = !_studentOpen),
+      _chip<TaskUrgency>(
+        theme,
+        c,
+        key: 'new-urgency',
+        tooltip: 'Urgency',
+        label: _urgency.label,
+        set: _urgency != TaskUrgency.normal,
+        icon: UrgencyIcon(_urgency, labelled: false),
+        items: () => [
+          for (final u in TaskUrgency.values)
+            _menuItem(
+              'urgency-${u.code}',
+              u,
+              u.label,
+              selected: _urgency == u,
+              leading: UrgencyIcon(u, labelled: false),
+            ),
+        ],
+        onSelected: (u) => setState(() => _urgency = u),
+      ),
+      if (!_asVisa)
+        _chip<void>(
+          theme,
+          c,
+          key: 'new-student',
+          tooltip: 'Which student or application it’s about',
+          label: student.isEmpty ? 'A student' : student,
+          set: student.isNotEmpty || _studentOpen,
+          icon: Icon(Icons.school_outlined, size: 17, color: c.textSecondary),
+          onTap: () => setState(() => _studentOpen = !_studentOpen),
+        ),
+      if (_isNew && !_asVisa && ref.watch(seesTransactionsProvider))
+        _chip<void>(
+          theme,
+          c,
+          key: 'new-payments',
+          tooltip: 'Payments from the Revenue page it’s about',
+          label: switch (_paymentIds.length) {
+            0 => 'Payments',
+            1 => '1 payment',
+            final n => '$n payments',
+          },
+          set: _paymentIds.isNotEmpty || _paymentsOpen,
+          icon: Icon(Icons.payments_outlined, size: 17, color: c.textSecondary),
+          onTap: () => setState(() => _paymentsOpen = !_paymentsOpen),
+        ),
+      if (_isNew &&
+          (_records.isNotEmpty ||
+              (ref.watch(gridTablesProvider).value?.isNotEmpty ?? false)))
+        _chip<void>(
+          theme,
+          c,
+          key: 'new-records',
+          tooltip: 'Records from your tables it’s about',
+          label: switch (_records.length) {
+            0 => 'A record',
+            1 => '1 record',
+            final n => '$n records',
+          },
+          set: _records.isNotEmpty,
+          icon: Icon(
+            Icons.table_chart_outlined,
+            size: 17,
+            color: c.textSecondary,
           ),
-        if (_isNew && !_asVisa && ref.watch(seesTransactionsProvider))
-          _chip<void>(
+          onTap: _records.length >= maxTaskRecords
+              ? () {}
+              : () async {
+                  final now = await NewTaskRecords.pick(context, _records);
+                  if (now != null && mounted) setState(() => _records = now);
+                },
+        ),
+      // Assigning: everyone goes in "Choose a person" (helpers are added
+      // later, in the task's panel).
+      if (_isNew && !_assign)
+        _chip<void>(
+          theme,
+          c,
+          key: 'new-helpers',
+          tooltip: 'People asked to help on it',
+          label: _helpers.isEmpty
+              ? 'Helpers'
+              : _helpers.length == 1
+              ? 'With ${_helpers.single.fullName.split(' ').first}'
+              : 'With ${_helpers.length} people',
+          set: _helpers.isNotEmpty || _helpersOpen,
+          icon: Icon(
+            Icons.group_add_outlined,
+            size: 17,
+            color: c.textSecondary,
+          ),
+          onTap: () => setState(() => _helpersOpen = !_helpersOpen),
+        ),
+      if (!_asVisa)
+        CountryMenu(
+          chosen: _countries,
+          keyPrefix: 'report-country',
+          onChanged: (v) => setState(() => _countries = v),
+          builder: (context, menu) => _chip<void>(
             theme,
             c,
-            key: 'new-payments',
-            tooltip: 'Payments from the Revenue page it’s about',
-            label: switch (_paymentIds.length) {
-              0 => 'Payments',
-              1 => '1 payment',
-              final n => '$n payments',
+            key: 'new-countries',
+            tooltip: _countries.isEmpty
+                ? 'Countries it’s about'
+                : countryNames(_countries),
+            // Chosen: just their flags (named when pointed at), so it
+            // stays beside Helpers.
+            label: switch (_countries.length) {
+              0 => 'Countries',
+              1 => countryNames(_countries),
+              <= 3 => '',
+              final n => '+${n - 3}',
             },
-            set: _paymentIds.isNotEmpty || _paymentsOpen,
-            icon: Icon(
-              Icons.payments_outlined,
-              size: 17,
-              color: c.textSecondary,
-            ),
-            onTap: () => setState(() => _paymentsOpen = !_paymentsOpen),
+            set: _countries.isNotEmpty,
+            icon: _countries.isEmpty
+                ? Icon(Icons.flag_outlined, size: 17, color: c.textSecondary)
+                : TaskFlags(
+                    _countries.take(3).toList(),
+                    height: 12,
+                    named: false,
+                  ),
+            // A menu (its flag says so), so no "+": it sits beside Helpers.
+            plus: false,
+            onTap: () => menu.isOpen ? menu.close() : menu.open(),
           ),
-        if (_isNew &&
-            (_records.isNotEmpty ||
-                (ref.watch(gridTablesProvider).value?.isNotEmpty ?? false)))
-          _chip<void>(
-            theme,
-            c,
-            key: 'new-records',
-            tooltip: 'Records from your tables it’s about',
-            label: switch (_records.length) {
-              0 => 'A record',
-              1 => '1 record',
-              final n => '$n records',
-            },
-            set: _records.isNotEmpty,
-            icon: Icon(
-              Icons.table_chart_outlined,
-              size: 17,
-              color: c.textSecondary,
-            ),
-            onTap: _records.length >= maxTaskRecords
-                ? () {}
-                : () async {
-                    final now = await NewTaskRecords.pick(context, _records);
-                    if (now != null && mounted) setState(() => _records = now);
-                  },
-          ),
-        // Assigning: everyone goes in "Choose a person" (helpers are added
-        // later, in the task's panel).
-        if (_isNew && !_assign)
-          _chip<void>(
-            theme,
-            c,
-            key: 'new-helpers',
-            tooltip: 'People asked to help on it',
-            label: _helpers.isEmpty
-                ? 'Helpers'
-                : _helpers.length == 1
-                ? 'With ${_helpers.single.fullName.split(' ').first}'
-                : 'With ${_helpers.length} people',
-            set: _helpers.isNotEmpty || _helpersOpen,
-            icon: Icon(
-              Icons.group_add_outlined,
-              size: 17,
-              color: c.textSecondary,
-            ),
-            onTap: () => setState(() => _helpersOpen = !_helpersOpen),
-          ),
-        if (!_asVisa)
-          CountryMenu(
-            chosen: _countries,
-            keyPrefix: 'report-country',
-            onChanged: (v) => setState(() => _countries = v),
-            builder: (context, menu) => _chip<void>(
-              theme,
-              c,
-              key: 'new-countries',
-              tooltip: _countries.isEmpty
-                  ? 'Countries it’s about'
-                  : countryNames(_countries),
-              // Chosen: just their flags (named when pointed at), so it
-              // stays beside Helpers.
-              label: switch (_countries.length) {
-                0 => 'Countries',
-                1 => countryNames(_countries),
-                <= 3 => '',
-                final n => '+${n - 3}',
-              },
-              set: _countries.isNotEmpty,
-              icon: _countries.isEmpty
-                  ? Icon(Icons.flag_outlined, size: 17, color: c.textSecondary)
-                  : TaskFlags(
-                      _countries.take(3).toList(),
-                      height: 12,
-                      named: false,
-                    ),
-              // A menu (its flag says so), so no "+": it sits beside Helpers.
-              plus: false,
-              onTap: () => menu.isOpen ? menu.close() : menu.open(),
-            ),
-          ),
-      ],
-    );
+        ),
+    ];
   }
 
   Widget _dialog(BuildContext context, ThemeData theme) {
@@ -1575,6 +1566,7 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
       _ => false,
     };
     final phone = MediaQuery.sizeOf(context).width < 600;
+    final page = PhonePageScope.here(context);
     // A visa task's documents are its checklist, set in the Visa tab.
     final extras = [
       if (!_submitting && !_asVisa) 'checklist',
@@ -1585,8 +1577,108 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
         !_asVisa && (_moreOpen || _checklist.isNotEmpty || _repeat != null);
     final outputs = hasOutputs && (showMore || _submitting);
 
+    final save = FilledButton(
+      key: const ValueKey('report-save'),
+      style:
+          (_assign || !_isNew || _submitting
+                  ? inkButton(theme, big: true)
+                  : amberButton(theme, big: true))
+              .copyWith(
+                textStyle: WidgetStatePropertyAll(
+                  theme.textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w600,
+                    fontSize: 15,
+                  ),
+                ),
+              ),
+      onPressed: _busy ? null : _save,
+      child: _busy
+          ? const SizedBox.square(
+              dimension: 16,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            )
+          : Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Flexible(
+                  child: Text(
+                    primary,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                if (!phone) ...[
+                  const SizedBox(width: 10),
+                  KeyHint(apple ? '⌘↵' : 'Ctrl ↵'),
+                ],
+              ],
+            ),
+    );
+    // Phones: what may go with it slides by, over the keyboard, and the
+    // button is under the thumb that types.
+    final chips = page
+        ? [
+            if (!_submitting)
+              _chip<void>(
+                theme,
+                c,
+                key: 'new-due',
+                tooltip: 'When it’s due',
+                label: _due == null ? 'Due' : _capitalised(_dayName(_due!)),
+                set: _due != null || _dueOpen,
+                icon: Icon(
+                  Icons.calendar_today_outlined,
+                  size: 16,
+                  color: c.textSecondary,
+                ),
+                onTap: () => setState(() => _dueOpen = !_dueOpen),
+              ),
+            ..._chips(theme, c),
+            if (!showMore && extras.isNotEmpty)
+              _chip<void>(
+                theme,
+                c,
+                key: 'report-more',
+                tooltip: _capitalised(_listed(extras)),
+                label: _capitalised(_listed(extras)),
+                onTap: () => setState(() => _moreOpen = true),
+              ),
+          ]
+        : const <Widget>[];
+
     return AppDialog(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      making: _isNew,
+      tools: [
+        if (_isNew)
+          PhoneMoreMenu(
+            key: const ValueKey('task-form-more'),
+            items: [
+              if (!_asVisa) ...[
+                (
+                  key: const ValueKey('template-use'),
+                  icon: Icons.bookmarks_outlined,
+                  label: 'Use a template',
+                  onTap: () => _busy ? null : _useTemplate(),
+                ),
+                (
+                  key: const ValueKey('template-save'),
+                  icon: Icons.bookmark_add_outlined,
+                  label: 'Save as template',
+                  onTap: () => _busy ? null : _saveTemplate(),
+                ),
+              ],
+              (
+                key: const ValueKey('report-save-another'),
+                icon: _another
+                    ? Icons.check_box_outlined
+                    : Icons.check_box_outline_blank,
+                label: 'Create another after this',
+                onTap: () => setState(() => _another = !_another),
+              ),
+            ],
+          ),
+      ],
       titlePadding: EdgeInsets.fromLTRB(phone ? 20 : 32, 22, 18, 0),
       contentPadding: EdgeInsets.fromLTRB(
         phone ? 20 : 32,
@@ -1595,54 +1687,51 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
         16,
       ),
       actionsPadding: EdgeInsets.zero,
-      title: Row(
-        children: [
-          Text(
-            '${_assign ? 'Team' : 'My week'} › ',
-            style: theme.textTheme.bodyLarge?.copyWith(color: c.textMuted),
-          ),
-          Expanded(
-            child: Text(
-              title,
-              style: theme.textTheme.bodyLarge?.copyWith(
-                fontWeight: FontWeight.w500,
-              ),
+      title: page
+          ? Text(title)
+          : Row(
+              children: [
+                Text(
+                  '${_assign ? 'Team' : 'My week'} › ',
+                  style: theme.textTheme.bodyLarge?.copyWith(
+                    color: c.textMuted,
+                  ),
+                ),
+                Expanded(
+                  child: Text(
+                    title,
+                    style: theme.textTheme.bodyLarge?.copyWith(
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ),
+                if (_isNew && !_asVisa) ...[
+                  TextButton.icon(
+                    key: const ValueKey('template-use'),
+                    style: TextButton.styleFrom(
+                      foregroundColor: c.textSecondary,
+                    ),
+                    onPressed: _busy ? null : _useTemplate,
+                    icon: const Icon(Icons.bookmarks_outlined, size: 17),
+                    label: const Text('Use a template'),
+                  ),
+                  IconButton(
+                    key: const ValueKey('template-save'),
+                    tooltip: 'Save as template',
+                    visualDensity: VisualDensity.compact,
+                    onPressed: _busy ? null : _saveTemplate,
+                    icon: const Icon(Icons.bookmark_add_outlined, size: 19),
+                  ),
+                ],
+                IconButton(
+                  key: const ValueKey('report-close'),
+                  tooltip: 'Close',
+                  visualDensity: VisualDensity.compact,
+                  onPressed: _busy ? null : _close,
+                  icon: const Icon(Icons.close, size: 20),
+                ),
+              ],
             ),
-          ),
-          if (_isNew && !_asVisa) ...[
-            if (phone)
-              IconButton(
-                key: const ValueKey('template-use'),
-                tooltip: 'Use a template',
-                visualDensity: VisualDensity.compact,
-                onPressed: _busy ? null : _useTemplate,
-                icon: const Icon(Icons.bookmarks_outlined, size: 19),
-              )
-            else
-              TextButton.icon(
-                key: const ValueKey('template-use'),
-                style: TextButton.styleFrom(foregroundColor: c.textSecondary),
-                onPressed: _busy ? null : _useTemplate,
-                icon: const Icon(Icons.bookmarks_outlined, size: 17),
-                label: const Text('Use a template'),
-              ),
-            IconButton(
-              key: const ValueKey('template-save'),
-              tooltip: 'Save as template',
-              visualDensity: VisualDensity.compact,
-              onPressed: _busy ? null : _saveTemplate,
-              icon: const Icon(Icons.bookmark_add_outlined, size: 19),
-            ),
-          ],
-          IconButton(
-            key: const ValueKey('report-close'),
-            tooltip: 'Close',
-            visualDensity: VisualDensity.compact,
-            onPressed: _busy ? null : _close,
-            icon: const Icon(Icons.close, size: 20),
-          ),
-        ],
-      ),
       scrollable: true,
       content: SizedBox(
         width: 600,
@@ -1809,7 +1898,7 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
                   style: theme.textTheme.bodySmall,
                 ),
               )
-            else
+            else if (!page || _dueOpen)
               Container(
                 key: const ValueKey('report-due-box'),
                 padding: EdgeInsets.fromLTRB(
@@ -1840,8 +1929,10 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
                   ],
                 ),
               ),
-            const SizedBox(height: 16),
-            _chips(theme, c),
+            if (!page) ...[
+              const SizedBox(height: 16),
+              Wrap(spacing: 8, runSpacing: 8, children: _chips(theme, c)),
+            ],
             if (blocked) ...[
               const SizedBox(height: 12),
               TextField(
@@ -1959,7 +2050,7 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
                 ),
               ),
             ],
-            if (!showMore && extras.isNotEmpty)
+            if (!page && !showMore && extras.isNotEmpty)
               Align(
                 alignment: Alignment.centerLeft,
                 child: Padding(
@@ -2053,7 +2144,7 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
                   style: muted,
                 ),
               ),
-            if (_error != null) ...[
+            if (_error != null && !page) ...[
               const SizedBox(height: 8),
               Text(
                 _error!,
@@ -2066,117 +2157,115 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
           ],
         ),
       ),
-      actions: [
-        // Create another on the left, the buttons on the right; on a narrow
-        // phone the buttons go under it.
-        Container(
-          width: double.infinity,
-          padding: EdgeInsets.fromLTRB(
-            phone ? 12 : 24,
-            14,
-            phone ? 16 : 32,
-            18,
-          ),
-          decoration: BoxDecoration(
-            border: Border(top: BorderSide(color: c.borderSubtle)),
-          ),
-          child: Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            runSpacing: 8,
-            children: [
-              if (_isNew)
-                InkWell(
-                  key: const ValueKey('report-save-another'),
-                  borderRadius: BorderRadius.circular(Dt.rSm),
-                  onTap: _busy
-                      ? null
-                      : () => setState(() => _another = !_another),
-                  child: Padding(
-                    padding: const EdgeInsets.only(right: 8),
+      actions: page
+          ? [
+              Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (_error != null)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: Text(
+                        _error!,
+                        key: const ValueKey('report-error'),
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.error,
+                        ),
+                      ),
+                    ),
+                  SingleChildScrollView(
+                    key: const ValueKey('task-form-chips'),
+                    scrollDirection: Axis.horizontal,
                     child: Row(
-                      mainAxisSize: MainAxisSize.min,
                       children: [
-                        ExcludeFocus(
-                          child: Checkbox(
-                            value: _another,
-                            visualDensity: VisualDensity.compact,
-                            onChanged: _busy
-                                ? null
-                                : (v) => setState(() => _another = v ?? false),
-                          ),
-                        ),
-                        Flexible(
-                          child: Text(
-                            'Create another',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.bodyLarge?.copyWith(
-                              color: c.textSecondary,
-                            ),
-                          ),
-                        ),
+                        for (final (i, chip) in chips.indexed) ...[
+                          if (i > 0) const SizedBox(width: 8),
+                          chip,
+                        ],
                       ],
                     ),
                   ),
+                  const SizedBox(height: 12),
+                  save,
+                ],
+              ),
+            ]
+          : [
+              // Create another on the left, the buttons on the right; on a narrow
+              // window the buttons go under it.
+              Container(
+                width: double.infinity,
+                padding: EdgeInsets.fromLTRB(
+                  phone ? 12 : 24,
+                  14,
+                  phone ? 16 : 32,
+                  18,
                 ),
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  TextButton(
-                    style: TextButton.styleFrom(
-                      foregroundColor: c.textSecondary,
-                      textStyle: theme.textTheme.bodyLarge,
-                    ),
-                    onPressed: _busy ? null : _close,
-                    child: Text(_added.isEmpty ? 'Cancel' : 'Close'),
-                  ),
-                  const SizedBox(width: 12),
-                  Flexible(
-                    child: FilledButton(
-                      key: const ValueKey('report-save'),
-                      style:
-                          (_assign || !_isNew || _submitting
-                                  ? inkButton(theme, big: true)
-                                  : amberButton(theme, big: true))
-                              .copyWith(
-                                textStyle: WidgetStatePropertyAll(
-                                  theme.textTheme.titleSmall?.copyWith(
-                                    fontWeight: FontWeight.w600,
-                                    fontSize: 15,
+                decoration: BoxDecoration(
+                  border: Border(top: BorderSide(color: c.borderSubtle)),
+                ),
+                child: Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  runSpacing: 8,
+                  children: [
+                    if (_isNew)
+                      InkWell(
+                        key: const ValueKey('report-save-another'),
+                        borderRadius: BorderRadius.circular(Dt.rSm),
+                        onTap: _busy
+                            ? null
+                            : () => setState(() => _another = !_another),
+                        child: Padding(
+                          padding: const EdgeInsets.only(right: 8),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              ExcludeFocus(
+                                child: Checkbox(
+                                  value: _another,
+                                  visualDensity: VisualDensity.compact,
+                                  onChanged: _busy
+                                      ? null
+                                      : (v) => setState(
+                                          () => _another = v ?? false,
+                                        ),
+                                ),
+                              ),
+                              Flexible(
+                                child: Text(
+                                  'Create another',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.textTheme.bodyLarge?.copyWith(
+                                    color: c.textSecondary,
                                   ),
                                 ),
                               ),
-                      onPressed: _busy ? null : _save,
-                      child: _busy
-                          ? const SizedBox.square(
-                              dimension: 16,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Flexible(
-                                  child: Text(
-                                    primary,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                ),
-                                if (!phone) ...[
-                                  const SizedBox(width: 10),
-                                  KeyHint(apple ? '⌘↵' : 'Ctrl ↵'),
-                                ],
-                              ],
-                            ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        TextButton(
+                          style: TextButton.styleFrom(
+                            foregroundColor: c.textSecondary,
+                            textStyle: theme.textTheme.bodyLarge,
+                          ),
+                          onPressed: _busy ? null : _close,
+                          child: Text(_added.isEmpty ? 'Cancel' : 'Close'),
+                        ),
+                        const SizedBox(width: 12),
+                        Flexible(child: save),
+                      ],
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ],
-          ),
-        ),
-      ],
     );
   }
 

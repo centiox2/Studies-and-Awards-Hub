@@ -67,6 +67,7 @@ class TodoRow extends StatelessWidget {
     final c = Clarity.of(theme);
     final t = item;
     final small = theme.textTheme.labelSmall;
+    final phone = MediaQuery.sizeOf(context).width < 600;
     final muted = small?.copyWith(color: c.textMuted);
 
     Widget meta(IconData icon, String text, {Color? color, Key? key}) => Row(
@@ -181,24 +182,10 @@ class TodoRow extends StatelessWidget {
         onTap: onOpen,
         onLongPress: selecting ? null : () => onAction(TodoAction.select),
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(2, 4, 2, 4),
+          // Phones: the circle's edge is on the page's own.
+          padding: EdgeInsets.fromLTRB(phone ? 1 : 2, 4, 2, 4),
           child: Row(
             children: [
-              if (dragIndex != null && !selecting)
-                ReorderableDragStartListener(
-                  index: dragIndex!,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 2),
-                    child: Icon(
-                      Icons.drag_indicator,
-                      size: 16,
-                      color: c.textMuted.withValues(alpha: 0.6),
-                    ),
-                  ),
-                )
-              // The handle's room kept, so every row's circle lines up.
-              else if (!selecting)
-                const SizedBox(width: 20),
               tick,
               Expanded(
                 child: Padding(
@@ -211,11 +198,7 @@ class TodoRow extends StatelessWidget {
                         duration: Motion.of(context, Motion.medium),
                         curve: Motion.curve,
                         style: theme.textTheme.bodyMedium!.copyWith(
-                          color: t.done
-                              ? c.textMuted
-                              : t.overdue
-                              ? theme.colorScheme.error
-                              : c.text,
+                          color: t.done ? c.textMuted : c.text,
                           decoration: t.done
                               ? TextDecoration.lineThrough
                               : TextDecoration.none,
@@ -240,7 +223,32 @@ class TodoRow extends StatelessWidget {
                   ),
                 ),
               ),
-              if (!selecting)
+              // At the end, so the circles stand in one line down the page.
+              if (dragIndex != null && !selecting)
+                ReorderableDragStartListener(
+                  index: dragIndex!,
+                  child: Padding(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: phone ? 10 : 6,
+                      vertical: phone ? 14 : 6,
+                    ),
+                    child: Icon(
+                      Icons.drag_indicator,
+                      size: phone ? 20 : 16,
+                      semanticLabel: 'Move',
+                      color: c.textMuted.withValues(alpha: 0.6),
+                    ),
+                  ),
+                ),
+              if (phone && t.starred && !selecting)
+                Icon(
+                  Icons.star,
+                  key: ValueKey('todo-starred-${t.id}'),
+                  size: 16,
+                  semanticLabel: 'Starred',
+                  color: c.warningFg,
+                ),
+              if (!selecting && !phone)
                 IconButton(
                   key: ValueKey('todo-star-${t.id}'),
                   tooltip: t.starred ? 'Unstar' : 'Star (keeps it at the top)',
@@ -261,6 +269,13 @@ class TodoRow extends StatelessWidget {
                   icon: Icon(Icons.more_vert, size: 18, color: c.textMuted),
                   onSelected: onAction,
                   itemBuilder: (_) => [
+                    // Phones: the star is here rather than in every row.
+                    if (phone)
+                      PopupMenuItem(
+                        height: Dt.menuRow,
+                        value: TodoAction.star,
+                        child: Text(t.starred ? 'Unstar' : 'Star'),
+                      ),
                     for (final (a, text) in const [
                       (TodoAction.edit, 'Open'),
                       (TodoAction.today, 'Move to today'),

@@ -292,7 +292,7 @@ void main() {
         ),
         findsNWidgets(2),
       );
-      await tester.tap(find.text('Close'));
+      await tester.tap(find.byTooltip('Close'));
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('revenue-download')), findsOneWidget);
       expect(tester.takeException(), isNull);

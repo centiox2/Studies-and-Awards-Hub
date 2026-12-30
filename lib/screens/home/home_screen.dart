@@ -76,15 +76,20 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final prefs = ref.watch(uiPrefProvider);
     ref.watch(cardOrderVersionProvider);
     final accounts = ref.watch(accountsEnabledProvider);
+    final sidebar = AppLayout.sidebar(context);
+    final startable = ref.watch(homeActionsProvider);
     final cards = <BoardCard>[
       if (accounts)
         const BoardCard('needs', HomeNeedsCard(), label: 'Needs you'),
+      // Phones: what needs them first, then what they can start.
+      if (!sidebar && startable.isNotEmpty)
+        BoardCard('actions', _QuickActions(startable), label: 'Quick actions'),
       if (tabs.contains(AppTab.todo) ||
           tabs.contains(AppTab.dailyReports) ||
           ref.watch(leaveAvailableProvider))
         const BoardCard('day', HomeDayCard(), column: 1, label: 'My day'),
       // Beside the menu itself they'd only be said twice.
-      if (!AppLayout.sidebar(context))
+      if (!sidebar)
         const BoardCard('pages', HomePagesCard(), label: 'All your pages'),
       if (ref.watch(homeRecentProvider.select((r) => r.isNotEmpty)))
         const BoardCard(
@@ -111,7 +116,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           label: 'Immigration news',
         ),
     ];
-    const extras = [BoardExtra('actions', 'Quick actions')];
+    final extras = [if (sidebar) const BoardExtra('actions', 'Quick actions')];
     void customise() => showBoardCardPicker(
       context,
       ref,
@@ -120,10 +125,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       extras: extras,
       maxColumns: 2,
     );
-    final sidebar = AppLayout.sidebar(context);
-    final actions = boardHidden(prefs, HomeScreen.boardKey, 'actions')
+    final actions =
+        !sidebar || boardHidden(prefs, HomeScreen.boardKey, 'actions')
         ? const <BarAction>[]
-        : ref.watch(homeActionsProvider);
+        : startable;
     return SingleChildScrollView(
       key: const ValueKey('home-page'),
       padding: clarityPagePadding(MediaQuery.sizeOf(context).width),
@@ -140,13 +145,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               ],
               const _DayLine(),
               const MenuMovedNote(),
-              const SizedBox(height: Dt.s20),
-              const _SearchBox(),
+              // Phones search from the title row.
+              if (sidebar) ...[
+                const SizedBox(height: Dt.s20),
+                const _SearchBox(),
+              ],
               if (actions.isNotEmpty) ...[
                 const SizedBox(height: Dt.s12),
                 _QuickActions(actions),
               ],
-              const SizedBox(height: Dt.s24),
+              SizedBox(height: sidebar ? Dt.s24 : Dt.s16),
               CardBoard(
                 boardKey: HomeScreen.boardKey,
                 minColumnWidth: 340,

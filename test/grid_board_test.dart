@@ -191,7 +191,7 @@ void main() {
     await pumpGrid(tester, db, cloud, config: board);
     await tapKey(tester, 'grid-board-add-s2');
     expect(cloud.tables[1]!.rows.last['cells'], {'12': 's2'});
-    await tester.tap(find.text('Close').last);
+    await tester.tap(find.byTooltip('Close').last);
     await tester.pumpAndSettle();
 
     await tapKey(tester, 'grid-board-fields');

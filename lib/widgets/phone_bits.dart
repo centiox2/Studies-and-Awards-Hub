@@ -4,6 +4,7 @@ import '../design/app_theme.dart';
 import 'menu_row.dart';
 import 'parts/buttons.dart';
 import 'parts/tags.dart';
+import 'parts/people.dart' show PersonFace;
 
 /// Phones: a page's main action, floating over the bottom right corner.
 class PhoneFab extends StatelessWidget {
@@ -414,4 +415,158 @@ class PhoneFilterSwitch extends StatelessWidget {
     value: value,
     onChanged: onChanged,
   );
+}
+
+/// Phones: the one line over a long list. Chips that narrow it, sliding
+/// sideways, then its filters and whatever else it can do.
+class PhoneListLine extends StatelessWidget {
+  const PhoneListLine({super.key, required this.chips, required this.trailing});
+
+  final List<Widget> chips;
+
+  /// [PhoneFilterButton] and [PhoneMoreMenu].
+  final List<Widget> trailing;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    children: [
+      Expanded(
+        child: SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: [
+              for (final (i, chip) in chips.indexed) ...[
+                if (i > 0) const SizedBox(width: 8),
+                chip,
+              ],
+            ],
+          ),
+        ),
+      ),
+      const SizedBox(width: 4),
+      ...trailing,
+    ],
+  );
+}
+
+/// Phones: someone in a list. Their face and name, one line about them
+/// (what needs doing first, in [lineColor]), and one thing at the end.
+class PhoneRecordRow extends StatelessWidget {
+  const PhoneRecordRow({
+    super.key,
+    required this.name,
+    required this.line,
+    required this.onTap,
+    this.lineKey,
+    this.lineColor,
+    this.end,
+    this.starred = false,
+    this.selected,
+    this.selectKey,
+    this.last = false,
+  });
+
+  final String name;
+  final String line;
+  final Key? lineKey;
+  final Color? lineColor;
+  final Widget? end;
+
+  /// Said by the name; the star itself is on their page.
+  final bool starred;
+
+  /// Ticked (while choosing many); null when not choosing.
+  final bool? selected;
+  final Key? selectKey;
+
+  /// No line under it.
+  final bool last;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final c = context.clarity;
+    final on = selected;
+    return Material(
+      color: (on ?? false) ? c.accentSoft : Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 60),
+          decoration: BoxDecoration(
+            border: last
+                ? null
+                : Border(bottom: BorderSide(color: c.borderSubtle)),
+          ),
+          padding: const EdgeInsets.symmetric(vertical: 10),
+          child: Row(
+            children: [
+              if (on == null)
+                PersonFace(name, size: 36)
+              else
+                SizedBox.square(
+                  dimension: 36,
+                  child: Checkbox(
+                    key: selectKey,
+                    value: on,
+                    onChanged: (_) => onTap(),
+                  ),
+                ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.titleSmall,
+                          ),
+                        ),
+                        if (starred) ...[
+                          const SizedBox(width: 4),
+                          Icon(
+                            Icons.star,
+                            size: 14,
+                            color: c.warningFg,
+                            semanticLabel: 'Starred',
+                          ),
+                        ],
+                      ],
+                    ),
+                    if (line.isNotEmpty) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        line,
+                        key: lineKey,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: lineColor ?? c.textMuted,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              if (end != null) ...[
+                const SizedBox(width: 12),
+                ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxWidth: MediaQuery.sizeOf(context).width * .36,
+                  ),
+                  child: end,
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }

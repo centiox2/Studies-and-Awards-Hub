@@ -723,7 +723,7 @@ App-wide Riverpod providers.
 
 | File | What it is | Declares |
 | --- | --- | --- |
-| [app_state.dart](../lib/state/app_state.dart) | App-wide providers: the open page (AppTab, navTabProvider), the session and role, data version, staff list. | dataVersionProvider, DataVersionNotifier, newPaymentRequestProvider, staffListProvider, accountsEnabledProvider, currentUserProvider, CurrentUserNotifier, rolePreviewProvider, RolePreviewNotifier, blockedActionsProvider, mayDoProvider, linkedStaffProvider, signInNoticeProvider, SignInNoticeNotifier +63 more |
+| [app_state.dart](../lib/state/app_state.dart) | App-wide providers: the open page (AppTab, navTabProvider), the session and role, data version, staff list. | dataVersionProvider, DataVersionNotifier, newPaymentRequestProvider, staffListProvider, accountsEnabledProvider, currentUserProvider, CurrentUserNotifier, rolePreviewProvider, RolePreviewNotifier, blockedActionsProvider, mayDoProvider, linkedStaffProvider, phoneSettingsPartProvider, PhoneSettingsPart +65 more |
 | [app_visibility.dart](../lib/state/app_visibility.dart) | Whether the app's window can be seen: false while it is minimised or hidden (or the phone app is in the background). | appVisibleProvider, AppVisibility, appInFrontProvider, AppInFront |
 | [cloud_sync.dart](../lib/state/cloud_sync.dart) | The connection to the online database: signing in, syncing the device data, and calling online functions as the signed-in person (CloudSyncController.callAsUser). | SyncPhase, CloudLink, CloudSyncState, cloudApiFactoryProvider, cloudSyncProvider, CloudSyncController |
 | [menu_pages.dart](../lib/state/menu_pages.dart) | The menu's headings. Home stands above them and Settings at the foot. | MenuGroup, MenuPage, menuPageOf(), MenuEntry, menuEntriesFor(), menuEntriesProvider, menuEntryOf(), openMenuEntry(), SectionTab, sectionTabsProvider, openSectionTab(), starredTableRef(), starredTablesProvider, openStarredTable() |
@@ -760,7 +760,7 @@ Shared widgets used across pages.
 | [numeric_field.dart](../lib/widgets/numeric_field.dart) | A fast numeric field for cumulative client counts. - Non-negative integers only; empty counts as 0. - Content is fully selected on focus so typing replaces it instantly. | NumericField, PlusOne |
 | [panels.dart](../lib/widgets/panels.dart) | A card's look: the usual surface, or the calm amber tint used for AI output and insights. | PanelTone, AppPanel, NewExistingLegend, ChartDay, StackedDayChart |
 | [pdf_pages.dart](../lib/widgets/pdf_pages.dart) | A PDF, page under page. Only the pages on the screen (and just beside it) are drawn, one at a time, and let go once scrolled away: a long file takes no more memory than a short one. All of them used to be drawn at once: | PdfDraw, PdfPages |
-| [phone_bits.dart](../lib/widgets/phone_bits.dart) | Phones: a page's main action, floating over the bottom right corner. | PhoneFab, WithPhoneFab, PhoneMenuItem, PhoneMoreMenu, PhoneChoice, PhoneFilterButton, showPhoneFilters(), PhoneFilterRow, PhoneFilterSwitch |
+| [phone_bits.dart](../lib/widgets/phone_bits.dart) | Phones: a page's main action, floating over the bottom right corner. | PhoneFab, WithPhoneFab, PhoneMenuItem, PhoneMoreMenu, PhoneChoice, PhoneFilterButton, showPhoneFilters(), PhoneFilterRow, PhoneFilterSwitch, PhoneListLine, PhoneRecordRow |
 | [queued_edits.dart](../lib/widgets/queued_edits.dart) | Edits made offline to one task, student or record of a table, waiting to be sent: what each is, when it was made, and Try again / Discard. Nothing when none wait. | QueuedEditsBox, QueuedEditRow, showQueuedEdits() |
 | [role_preview_banner.dart](../lib/widgets/role_preview_banner.dart) | Above the whole app while an admin previews a role: which one, what it means, and the way back. | RolePreviewBanner |
 | [section_header.dart](../lib/widgets/section_header.dart) | Uppercase micro-label section header (e.g. "TODAY", "THIS WEEK") with an optional trailing widget. Pure typography — no decorative bars. | SectionHeader |
@@ -1645,7 +1645,7 @@ suites: `test/cloud_sync_test.dart` (a fake online database in memory,
 | [report_figures_review_test.dart](../test/report_figures_review_test.dart) | The figures the code review found off: comparisons, short money, the money in a week's file, averages with numbers typed ahead. |
 | [reports_redesign_test.dart](../test/reports_redesign_test.dart) | Tests: TrendSeries; this month is projected from its working days so far; too early in the month, or too little history, says nothing |
 | [repositories_test.dart](../test/repositories_test.dart) | Tests: database; seeds the current spreadsheet staff on first open; export/restore roundtrip preserves all data |
-| [responsive_ui_test.dart](../test/responsive_ui_test.dart) | Tests: $name at $mode has no layout errors |
+| [responsive_ui_test.dart](../test/responsive_ui_test.dart) | A record's window, or on a phone its page. |
 | [revenue_test.dart](../test/revenue_test.dart) | Tests: amounts are read the way people type them; a day total adds up its transactions; other days stay apart; revenue syncs, and travels with backups |
 | [review2_fixes_test.dart](../test/review2_fixes_test.dart) | Fixes from the second code review. |
 | [review_fixes_test.dart](../test/review_fixes_test.dart) | Fixes from the security and bug review. |

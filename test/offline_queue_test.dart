@@ -589,7 +589,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(online.sent.single.$2['p_body'], 'Called, no answer');
       expect(find.text('Everything has been sent.'), findsOneWidget);
-      await tester.tap(find.text('Close'));
+      await tester.tap(find.byTooltip('Close'));
       await tester.pumpAndSettle();
       expect(
         find.byKey(const ValueKey('attention-edits-waiting')),

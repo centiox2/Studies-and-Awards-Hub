@@ -513,7 +513,7 @@ void main() {
     expect(find.textContaining('From 1 Jul 2027'), findsWidgets);
     // The important change is highlighted above the list.
     expect(find.byKey(const ValueKey('news-highlight-1')), findsOneWidget);
-    expect(find.text('Important & breaking'), findsOneWidget);
+    expect(find.text('IMPORTANT & BREAKING'), findsOneWidget);
     expect(
       find.byKey(const ValueKey('news-highlight-reason-important')),
       findsOneWidget,

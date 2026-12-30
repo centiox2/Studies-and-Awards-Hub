@@ -257,7 +257,7 @@ void main() {
     await press(tester, 'task-record-all-$one');
     expect(byKey('grid-record-dialog'), findsOneWidget);
     expect(asked('grid_read'), 1);
-    await tester.tap(find.text('Close').last);
+    await tester.tap(find.byTooltip('Close').last);
     await tester.pumpAndSettle();
     await press(tester, 'task-field-12-$one');
     await tester.tap(find.text('Done').last);
@@ -462,7 +462,7 @@ void main() {
       ];
       await press(tester, 'task-record-all-$one');
       await shot('5-record');
-      await tester.tap(find.text('Close').last);
+      await tester.tap(find.byTooltip('Close').last);
       await tester.pumpAndSettle();
       await tester.pumpWidget(const SizedBox());
       await start(

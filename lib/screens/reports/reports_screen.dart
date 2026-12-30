@@ -28,6 +28,7 @@ import '../../widgets/detail_pane.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/motion.dart';
 import '../../widgets/panels.dart';
+import '../../widgets/phone_bits.dart';
 import '../../widgets/parts/people.dart';
 import '../../widgets/section_tabs.dart';
 import '../applications/applications_screen.dart' show ApplicationUpdateRow;
@@ -333,6 +334,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
     return LayoutBuilder(
       builder: (context, viewport) {
         final compact = viewport.maxWidth < 760;
+        final phone = MediaQuery.sizeOf(context).width < 600;
         final pad = clarityHPad(context);
         final toolbar = _Toolbar(
           period: _period,
@@ -376,10 +378,19 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
             setState(() => _view = SectionTab.compare);
           },
         );
+        final kpis = _Kpis(
+          target: ref.watch(dailyTargetProvider),
+          report: report,
+          previous: prior,
+          against: _previousLabel,
+          period: oneDay ? ReportPeriod.day : _period,
+          compact: compact,
+          withTotal: !phone,
+        );
         final body = ListView(
           // Another report starts at its top.
           key: ValueKey('report-${view.name}'),
-          padding: EdgeInsets.fromLTRB(pad, 16, pad, 28),
+          padding: EdgeInsets.fromLTRB(pad, phone ? 4 : 16, pad, 28),
           children: [
             Center(
               child: ConstrainedBox(
@@ -387,7 +398,10 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    if (periodic) ...[toolbar, const SizedBox(height: 14)],
+                    if (periodic) ...[
+                      toolbar,
+                      SizedBox(height: phone ? 4 : 14),
+                    ],
                     if (view == SectionTab.students)
                       _StudentsReport(
                         key: const ValueKey('students-report'),
@@ -425,14 +439,14 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                         compact: compact,
                       )
                     else ...[
-                      _Kpis(
-                        target: ref.watch(dailyTargetProvider),
-                        report: report,
-                        previous: prior,
-                        against: _previousLabel,
-                        period: oneDay ? ReportPeriod.day : _period,
-                        compact: compact,
-                      ),
+                      if (phone)
+                        _MainFigure(
+                          report: report,
+                          previous: prior,
+                          against: _previousLabel,
+                        )
+                      else
+                        kpis,
                       if (ranged) ...[
                         const SizedBox(height: 12),
                         _Panel(
@@ -449,6 +463,8 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                               : _DayBars(days: report.days),
                         ),
                       ],
+                      // Phones: one answer and its chart first.
+                      if (phone) ...[const SizedBox(height: 12), kpis],
                       const SizedBox(height: 12),
                       _Panel(
                         title: 'Clients by staff',
@@ -512,8 +528,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                         'average counts working days so far, skipping holidays.',
                         textAlign: TextAlign.center,
                         style: theme.textTheme.labelSmall?.copyWith(
-                          fontSize: 10.5,
-                          color: Dt.textFaint(theme),
+                          color: Dt.textMuted(theme),
                         ),
                       ),
                     ],
@@ -687,7 +702,8 @@ class _Toolbar extends ConsumerWidget {
           onPressed: () => onStep(1),
           icon: const Icon(Icons.chevron_right, size: 18),
         ),
-        if (!isCurrent) ...[
+        // (Phones: behind the dots.)
+        if (!isCurrent && !phone) ...[
           const SizedBox(width: 8),
           TextButton(onPressed: onToday, child: const Text('Today')),
         ],
@@ -763,7 +779,116 @@ class _Toolbar extends ConsumerWidget {
             label: const Text('Edit in tracker'),
           );
 
-    // Phones and tablets: fixed lines, each the same height whatever the
+    // Phones: one line. The length of time, the dates between their
+    // arrows, and everything else behind the dots.
+    if (phone) {
+      const names = {
+        ReportPeriod.day: 'Day',
+        ReportPeriod.week: 'Week',
+        ReportPeriod.month: 'Month',
+        ReportPeriod.year: 'Year',
+        ReportPeriod.custom: 'Dates',
+      };
+      return Row(
+        children: [
+          PopupMenuButton<ReportPeriod>(
+            key: const ValueKey('reports-period'),
+            tooltip: 'How long',
+            position: PopupMenuPosition.under,
+            initialValue: period,
+            onSelected: onPeriod,
+            itemBuilder: (_) => [
+              for (final p in ReportPeriod.values)
+                PopupMenuItem(
+                  key: ValueKey('reports-period-${p.name}'),
+                  height: context.sizes.menuRow,
+                  value: p,
+                  child: Text(
+                    p == ReportPeriod.custom ? 'Choose dates…' : names[p]!,
+                  ),
+                ),
+            ],
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 48),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    names[period]!,
+                    style: theme.textTheme.titleMedium?.copyWith(fontSize: 16),
+                  ),
+                  const SizedBox(width: 2),
+                  Icon(Icons.expand_more, size: 20, color: Dt.textMuted(theme)),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(width: 4),
+          Expanded(
+            child: Align(alignment: Alignment.centerRight, child: navigator),
+          ),
+          PhoneMoreMenu(
+            key: const ValueKey('reports-more'),
+            items: [
+              if (!isCurrent)
+                (
+                  key: const ValueKey('reports-today'),
+                  icon: Icons.today_outlined,
+                  label: 'Back to today',
+                  onTap: onToday,
+                ),
+              if (period != ReportPeriod.year) ...[
+                (
+                  key: const ValueKey('reports-against'),
+                  icon: Icons.compare_arrows,
+                  label: vsLastYear
+                      ? 'Compare with the previous $unit'
+                      : 'Compare with the same $unit last year',
+                  onTap: () => onVsLastYear(!vsLastYear),
+                ),
+                if (onSideBySide != null)
+                  (
+                    key: const ValueKey('reports-side-by-side'),
+                    icon: Icons.vertical_split_outlined,
+                    label: 'Side by side with any dates…',
+                    onTap: onSideBySide!,
+                  ),
+              ],
+              if (editWeekId != null)
+                (
+                  key: const ValueKey('reports-edit'),
+                  icon: Icons.edit_outlined,
+                  label: 'Edit in tracker',
+                  onTap: () => ref
+                      .read(appActionsProvider)
+                      .selectTab(AppTab.week, weekId: editWeekId),
+                ),
+              if (forClients)
+                for (final (kind, icon, text) in const [
+                  ('xlsx', Icons.table_view_outlined, 'Save as Excel'),
+                  ('pdf', Icons.picture_as_pdf_outlined, 'Save as PDF'),
+                  ('print', Icons.print_outlined, 'Printable page'),
+                ])
+                  (
+                    key: ValueKey('reports-$kind'),
+                    icon: icon,
+                    label: text,
+                    onTap: () => _downloadReport(
+                      context,
+                      ref,
+                      kind,
+                      report,
+                      label,
+                      previous,
+                    ),
+                  ),
+            ],
+          ),
+        ],
+      );
+    }
+
+    // Tablets: fixed lines, each the same height whatever the
     // period, so switching Day / Week / Month / Year never moves the page.
     if (MediaQuery.sizeOf(context).width < 1050) {
       return Column(
@@ -843,7 +968,11 @@ class _Kpis extends StatelessWidget {
     required this.against,
     required this.period,
     required this.compact,
+    this.withTotal = true,
   });
+
+  /// Not on phones, where the total is the page's first line.
+  final bool withTotal;
 
   final Report report;
 
@@ -864,13 +993,14 @@ class _Kpis extends StatelessWidget {
         ? null
         : _Delta(current: current, previous: of(previous!), against: against);
     final tiles = <(String, String, String, Color?, Widget?)>[
-      (
-        'Total clients',
-        '${report.total}',
-        'New + existing',
-        null,
-        vs(report.total, (r) => r.total),
-      ),
+      if (withTotal)
+        (
+          'Total clients',
+          '${report.total}',
+          'New + existing',
+          null,
+          vs(report.total, (r) => r.total),
+        ),
       (
         'New clients',
         '${report.newClients}',
@@ -930,6 +1060,59 @@ class _Kpis extends StatelessWidget {
       total == 0 ? '–' : '${(part * 100 / total).round()}% of all clients';
 }
 
+/// Phones: the report's answer in one line of large type, and how it
+/// compares.
+class _MainFigure extends StatelessWidget {
+  const _MainFigure({
+    required this.report,
+    required this.previous,
+    required this.against,
+  });
+
+  final Report report;
+  final Report? previous;
+  final String against;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: Wrap(
+        spacing: 10,
+        crossAxisAlignment: WrapCrossAlignment.end,
+        children: [
+          AnimatedValueText(
+            '${report.total}',
+            key: const ValueKey('reports-total'),
+            maxLines: 1,
+            style: Dt.tab(theme.textTheme.displaySmall!)
+                .copyWith(fontSize: 40, height: 1.1),
+          ),
+          Padding(
+            padding: const EdgeInsets.only(bottom: 4),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  report.total == 1 ? 'client' : 'clients',
+                  style: theme.textTheme.bodyMedium,
+                ),
+                if (previous case final p?)
+                  _Delta(
+                    current: report.total,
+                    previous: p.total,
+                    against: against,
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _Tile extends StatelessWidget {
   const _Tile({
     required this.label,
@@ -942,6 +1125,8 @@ class _Tile extends StatelessWidget {
   final String label;
   final String value;
   final String caption;
+
+  /// What it's drawn in elsewhere on the page.
   final Color? color;
 
   /// Optional extra line, e.g. a "vs last week" comparison.
@@ -970,11 +1155,24 @@ class _Tile extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              label,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.labelMedium?.copyWith(color: c.textMuted),
+            // Its colour in the chart, as a dot: the number itself is text.
+            Row(
+              children: [
+                if (color case final color?) ...[
+                  MeaningDot(color, size: 8),
+                  const SizedBox(width: 6),
+                ],
+                Flexible(
+                  child: Text(
+                    label,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      color: c.textMuted,
+                    ),
+                  ),
+                ),
+              ],
             ),
             const SizedBox(height: 10),
             // Shrinks a long value ("Wednesday") rather than cutting it off.
@@ -989,8 +1187,7 @@ class _Tile extends StatelessWidget {
                   AnimatedValueText(
                     value,
                     maxLines: 1,
-                    style: Dt.tab(theme.textTheme.displaySmall!)
-                        .copyWith(color: color),
+                    style: Dt.tab(theme.textTheme.displaySmall!),
                   ),
                 ],
               ),
@@ -1619,6 +1816,68 @@ DateTime moneyEnd(DateTime from, DateTime to) =>
 
 /// "Download ▾": the period on screen as a full Excel workbook, or a
 /// printable page (the browser's print dialog can save it as a PDF).
+/// Saves [report] as [kind] (xlsx, pdf or print), named after [title].
+void _downloadReport(
+  BuildContext context,
+  WidgetRef ref,
+  String kind,
+  Report report,
+  String title,
+  Report? previous,
+) {
+  final slug = title
+      .toLowerCase()
+      .replaceAll(RegExp(r'[^a-z0-9]+'), '_')
+      .replaceAll(RegExp(r'^_|_$'), '');
+  final target = ref.read(dailyTargetProvider);
+  // Revenue goes in only for the profiles allowed to see it. Money
+  // is by calendar day: a Monday–Friday week's file has the whole
+  // week's money, Saturday and Sunday included.
+  final revenue = ref.read(seesRevenueProvider)
+      ? ref
+            .read(revenueRepositoryProvider)
+            .entriesBetween(report.from, moneyEnd(report.from, report.to))
+      : null;
+  final currency = ref.read(currencyProvider);
+  if (kind == 'pdf') {
+    savePrintable(
+      context,
+      fileName: 'client_report_$slug',
+      build: (r, b) => reportToPdf(report, title: title, regular: r, bold: b),
+    );
+  } else if (kind == 'xlsx') {
+    deliverFile(
+      context,
+      dialogTitle: 'Save report as Excel',
+      fileName: 'client_report_$slug.xlsx',
+      extension: 'xlsx',
+      bytes: reportToExcel(
+        report,
+        title: title,
+        target: target,
+        previous: previous?.days.isEmpty ?? true ? null : previous,
+        revenue: revenue,
+        currency: currency,
+      ),
+    );
+  } else {
+    deliverFile(
+      context,
+      dialogTitle: 'Save printable report',
+      fileName: 'client_report_$slug.html',
+      extension: 'html',
+      bytes: reportToPrintableHtml(
+        report,
+        title: title,
+        target: target,
+        previous: previous?.days.isEmpty ?? true ? null : previous,
+        revenue: revenue,
+        currency: currency,
+      ),
+    );
+  }
+}
+
 class _DownloadMenu extends ConsumerWidget {
   const _DownloadMenu({
     required this.report,
@@ -1634,63 +1893,11 @@ class _DownloadMenu extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final slug = title
-        .toLowerCase()
-        .replaceAll(RegExp(r'[^a-z0-9]+'), '_')
-        .replaceAll(RegExp(r'^_|_$'), '');
     return PopupMenuButton<String>(
       tooltip: 'Download this report',
       position: PopupMenuPosition.under,
-      onSelected: (kind) {
-        final target = ref.read(dailyTargetProvider);
-        // Revenue goes in only for the profiles allowed to see it. Money
-        // is by calendar day: a Monday–Friday week's file has the whole
-        // week's money, Saturday and Sunday included.
-        final revenue = ref.read(seesRevenueProvider)
-            ? ref
-                  .read(revenueRepositoryProvider)
-                  .entriesBetween(report.from, moneyEnd(report.from, report.to))
-            : null;
-        final currency = ref.read(currencyProvider);
-        if (kind == 'pdf') {
-          savePrintable(
-            context,
-            fileName: 'client_report_$slug',
-            build: (r, b) =>
-                reportToPdf(report, title: title, regular: r, bold: b),
-          );
-        } else if (kind == 'xlsx') {
-          deliverFile(
-            context,
-            dialogTitle: 'Save report as Excel',
-            fileName: 'client_report_$slug.xlsx',
-            extension: 'xlsx',
-            bytes: reportToExcel(
-              report,
-              title: title,
-              target: target,
-              previous: previous?.days.isEmpty ?? true ? null : previous,
-              revenue: revenue,
-              currency: currency,
-            ),
-          );
-        } else {
-          deliverFile(
-            context,
-            dialogTitle: 'Save printable report',
-            fileName: 'client_report_$slug.html',
-            extension: 'html',
-            bytes: reportToPrintableHtml(
-              report,
-              title: title,
-              target: target,
-              previous: previous?.days.isEmpty ?? true ? null : previous,
-              revenue: revenue,
-              currency: currency,
-            ),
-          );
-        }
-      },
+      onSelected: (kind) =>
+          _downloadReport(context, ref, kind, report, title, previous),
       itemBuilder: (_) => const [
         PopupMenuItem(
           height: Dt.menuRow,

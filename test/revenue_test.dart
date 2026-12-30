@@ -15,6 +15,7 @@ import 'package:client_tracker/screens/revenue/revenue_screen.dart';
 import 'dart:io';
 
 import 'package:client_tracker/state/app_state.dart';
+import 'package:client_tracker/widgets/app_dialog.dart';
 
 import 'flutter_test_config.dart' show EmptyClipboard;
 import 'test_helpers.dart';
@@ -274,7 +275,7 @@ void main() {
     expect(find.text('KSh 12,345'), findsOneWidget);
     expect(find.textContaining('KSh 67,890'), findsNothing);
     Finder dialogAdd() => find.descendant(
-      of: find.byType(AlertDialog),
+      of: find.byType(AppDialog),
       matching: find.widgetWithText(FilledButton, 'Add'),
     );
     await tester.tap(dialogAdd());
@@ -325,7 +326,7 @@ void main() {
     expect(find.text('Same payment as above'), findsOneWidget);
     await tester.tap(
       find.descendant(
-        of: find.byType(AlertDialog),
+        of: find.byType(AppDialog),
         matching: find.widgetWithText(FilledButton, 'Add 2 · KSh 13,545'),
       ),
     );
@@ -361,7 +362,7 @@ void main() {
     expect(find.textContaining('14 Feb 2023, 9:05 AM'), findsOneWidget);
     await tester.tap(
       find.descendant(
-        of: find.byType(AlertDialog),
+        of: find.byType(AppDialog),
         matching: find.widgetWithText(FilledButton, 'Add'),
       ),
     );
@@ -562,7 +563,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(
       find.descendant(
-        of: find.byType(AlertDialog),
+        of: find.byType(AppDialog),
         matching: find.widgetWithText(FilledButton, 'Add 2 · KSh 3,000'),
       ),
     );
@@ -592,7 +593,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(
       find.descendant(
-        of: find.byType(AlertDialog),
+        of: find.byType(AppDialog),
         matching: find.widgetWithText(FilledButton, 'Add 2 · KSh 3,000'),
       ),
     );
@@ -636,7 +637,7 @@ void main() {
 
     await tester.tap(
       find.descendant(
-        of: find.byType(AlertDialog),
+        of: find.byType(AppDialog),
         matching: find.widgetWithText(FilledButton, 'Add'),
       ),
     );
@@ -672,7 +673,7 @@ void main() {
     // Tap it: the edit dialog opens on it.
     await tester.tap(find.textContaining('Old Payer'));
     await tester.pumpAndSettle();
-    expect(find.byType(AlertDialog), findsOneWidget);
+    expect(find.byType(AppDialog), findsOneWidget);
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
 

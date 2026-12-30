@@ -92,7 +92,11 @@ class PhonePageFrame extends StatelessWidget {
     this.actions = const [],
     this.padding = const EdgeInsets.symmetric(horizontal: 16),
     this.fill = false,
+    this.making = false,
   });
+
+  /// Something new is being made: a cross, not an arrow, leaves it.
+  final bool making;
 
   final Widget? title;
 
@@ -118,7 +122,15 @@ class PhonePageFrame extends StatelessWidget {
         ? Row(
             children: [
               for (final a in actions.take(actions.length - 1)) ...[
-                Flexible(child: a),
+                // As wide as its words, so the main one gets the rest.
+                ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxWidth:
+                        (MediaQuery.sizeOf(context).width - 48) *
+                        (actions.length == 3 ? .3 : .45),
+                  ),
+                  child: a,
+                ),
                 const SizedBox(width: 8),
               ],
               Expanded(child: actions.last),
@@ -157,7 +169,7 @@ class PhonePageFrame extends StatelessWidget {
                     child: Row(
                       children: [
                         const SizedBox(width: 4),
-                        const PhoneBackButton(),
+                        PhoneBackButton(cross: making),
                         const SizedBox(width: 4),
                         Expanded(
                           child: Semantics(
@@ -202,14 +214,16 @@ class PhonePageFrame extends StatelessWidget {
 
 /// The way back at the top left of a phone page.
 class PhoneBackButton extends StatelessWidget {
-  const PhoneBackButton({super.key});
+  const PhoneBackButton({super.key, this.cross = false});
+
+  final bool cross;
 
   @override
   Widget build(BuildContext context) => IconButton(
     key: const ValueKey('phone-page-back'),
-    tooltip: 'Back',
+    tooltip: cross ? 'Close' : 'Back',
     onPressed: () => Navigator.of(context).maybePop(),
-    icon: const Icon(Icons.arrow_back),
+    icon: Icon(cross ? Icons.close : Icons.arrow_back),
   );
 }
 
@@ -232,7 +246,14 @@ class AppDialog extends StatelessWidget {
     this.shape,
     this.scrollable = false,
     this.constraints,
+    this.tools = const [],
+    this.making = false,
   });
+
+  /// Phone pages only: buttons at the end of the bar, and whether a cross
+  /// leaves it ([PhonePageFrame.making]).
+  final List<Widget> tools;
+  final bool making;
 
   final Widget? icon;
   final Widget? title;
@@ -261,6 +282,8 @@ class AppDialog extends StatelessWidget {
       final body = content ?? const SizedBox.shrink();
       return PhonePageFrame(
         title: title,
+        tools: tools,
+        making: making,
         actions: others,
         child: DefaultTextStyle.merge(
           style: Theme.of(context).textTheme.bodyMedium,

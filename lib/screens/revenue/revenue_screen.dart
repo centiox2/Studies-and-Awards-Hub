@@ -15,6 +15,7 @@ import '../../widgets/clarity.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/kept_pages.dart';
 import '../../widgets/panels.dart';
+import '../../widgets/phone_bits.dart';
 import '../../widgets/chart_tip.dart';
 import '../../state/mobile_navigation.dart' show availableAppTabsProvider;
 import 'revenue_all.dart';
@@ -194,25 +195,42 @@ class _RevenueScreenState extends ConsumerState<RevenueScreen> {
           ],
           selected: _view,
           onChanged: (v) => setState(() => _view = v),
-          trailing: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              IconButton(
-                key: const ValueKey('revenue-search'),
-                tooltip: 'Search payments',
-                onPressed: () => _openSearch(''),
-                icon: const Icon(Icons.search),
-              ),
-              // Wide screens have "Change log" in the page header.
-              if (MediaQuery.sizeOf(context).width < 920)
-                IconButton(
-                  key: const ValueKey('revenue-history'),
-                  tooltip: 'Revenue history',
-                  onPressed: () => showRevenueHistory(context, ref),
-                  icon: const Icon(Icons.history),
+          trailing: phone
+              ? PhoneMoreMenu(
+                  items: [
+                    (
+                      key: const ValueKey('revenue-search'),
+                      icon: Icons.search,
+                      label: 'Find a payment',
+                      onTap: () => _openSearch(''),
+                    ),
+                    (
+                      key: const ValueKey('revenue-history'),
+                      icon: Icons.history,
+                      label: 'Change log',
+                      onTap: () => showRevenueHistory(context, ref),
+                    ),
+                  ],
+                )
+              : Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    IconButton(
+                      key: const ValueKey('revenue-search'),
+                      tooltip: 'Search payments',
+                      onPressed: () => _openSearch(''),
+                      icon: const Icon(Icons.search),
+                    ),
+                    // Wide screens have "Change log" in the page header.
+                    if (MediaQuery.sizeOf(context).width < 920)
+                      IconButton(
+                        key: const ValueKey('revenue-history'),
+                        tooltip: 'Revenue history',
+                        onPressed: () => showRevenueHistory(context, ref),
+                        icon: const Icon(Icons.history),
+                      ),
+                  ],
                 ),
-            ],
-          ),
         );
         if (_view == RevenueView.all) {
           return AllRevenue(

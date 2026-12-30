@@ -37,6 +37,7 @@ class NumericField extends StatefulWidget {
     this.showZero = false,
     this.onClear,
     this.plusOne = PlusOne.hidden,
+    this.plusSize = 20,
     this.confirmEdit,
     this.dimGuarded = true,
   });
@@ -72,6 +73,10 @@ class NumericField extends StatefulWidget {
   /// A small "+" inside the field that adds one (counting clients as they
   /// arrive instead of retyping the day's running total).
   final PlusOne plusOne;
+
+  /// Its width and height. A large one (touch) has its own end of the box,
+  /// and the number keeps clear of it.
+  final double plusSize;
 
   /// Set for a guarded cell (a day in the future): the field is dimmed and
   /// read-only, and clicking it or typing a digit calls this first. When it
@@ -334,6 +339,11 @@ class _NumericFieldState extends State<NumericField> {
     final dim = _guarded && widget.dimGuarded;
     Color faded(Color c) => dim ? c.withValues(alpha: c.a * 0.45) : c;
 
+    final besidePlus =
+        !_guarded && widget.plusOne == PlusOne.always && widget.plusSize > 20
+        ? widget.plusSize
+        : 0.0;
+
     if (!_live) {
       // Drawn like the editor at rest; pointing at it or clicking it makes
       // it the real editor at once (the click then places the cursor).
@@ -350,7 +360,9 @@ class _NumericFieldState extends State<NumericField> {
                 color: faded(rest),
                 borderRadius: BorderRadius.circular(Dt.rSm),
               ),
-              child: Center(
+              child: Container(
+                alignment: Alignment.center,
+                padding: EdgeInsets.only(right: besidePlus),
                 child: Text(
                   empty ? widget.placeholder : _controller.text,
                   maxLines: 1,
@@ -417,7 +429,7 @@ class _NumericFieldState extends State<NumericField> {
                       FontWeight.w400,
                     ),
                     hintText: widget.placeholder,
-                    contentPadding: EdgeInsets.zero,
+                    contentPadding: EdgeInsets.only(right: besidePlus),
                     enabledBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(Dt.rSm),
                       borderSide: BorderSide.none,
@@ -436,7 +448,7 @@ class _NumericFieldState extends State<NumericField> {
                       (widget.plusOne == PlusOne.onHover &&
                           (_hovering || _focused))))
                 Positioned(
-                  right: 2,
+                  right: widget.plusSize > 20 ? 0 : 2,
                   top: 0,
                   bottom: 0,
                   child: Center(
@@ -450,16 +462,18 @@ class _NumericFieldState extends State<NumericField> {
                           onTap: _increment,
                           borderRadius: BorderRadius.circular(Dt.rSm),
                           child: Container(
-                            width: 20,
-                            height: 20,
+                            width: widget.plusSize,
+                            height: widget.plusSize,
                             alignment: Alignment.center,
                             decoration: BoxDecoration(
-                              color: scheme.surfaceContainerHigh,
+                              color: widget.plusSize > 20
+                                  ? null
+                                  : scheme.surfaceContainerHigh,
                               borderRadius: BorderRadius.circular(Dt.rSm),
                             ),
                             child: Icon(
                               Icons.add,
-                              size: 13,
+                              size: widget.plusSize > 20 ? 20 : 13,
                               color: scheme.onSurfaceVariant,
                             ),
                           ),

@@ -389,7 +389,6 @@ class ApplicationUpdatesPanel extends ConsumerWidget {
   }
 }
 
-/// "● Live · Tuesday 13 October · last update 15:49 by Ellis".
 /// One of the Quick view's summary cards: the period's clients as a big
 /// number with a caption, the new/existing split as a bar, then (for
 /// those who see it) the money that came in.
@@ -662,6 +661,7 @@ class _CardShell extends StatelessWidget {
   }
 }
 
+/// "● Live · Tuesday 13 October · last update 15:49 by Ellis".
 class _LiveHeader extends StatelessWidget {
   const _LiveHeader({
     required this.day,

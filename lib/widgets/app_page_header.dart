@@ -99,7 +99,15 @@ class _AppPageHeaderState extends ConsumerState<AppPageHeader> {
 /// "📅 9 – 13 Nov 2026 ▾": the week shown on the Overview and in the
 /// Tracker; opens the recent weeks, all weeks and "New week".
 class WeekRangeButton extends ConsumerWidget {
-  const WeekRangeButton({super.key, this.canStart = true, this.prefix = ''});
+  const WeekRangeButton({
+    super.key,
+    this.canStart = true,
+    this.prefix = '',
+    this.iconOnly = false,
+  });
+
+  /// Phones: a calendar in the title's row.
+  final bool iconOnly;
 
   /// Offer "New week…" (people who can change data).
   final bool canStart;
@@ -151,20 +159,28 @@ class WeekRangeButton extends ConsumerWidget {
             child: const Text('New week…'),
           ),
       ],
-      builder: (context, controller, _) => OutlinedButton.icon(
-        key: const ValueKey('week-picker'),
-        onPressed: () =>
-            controller.isOpen ? controller.close() : controller.open(),
-        icon: const Icon(Icons.calendar_today_outlined, size: 16),
-        label: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Flexible(child: Text(label)),
-            const SizedBox(width: 4),
-            const Icon(Icons.expand_more, size: 16),
-          ],
-        ),
-      ),
+      builder: (context, controller, _) => iconOnly
+          ? IconButton(
+              key: const ValueKey('week-picker'),
+              tooltip: 'Choose the week: $label',
+              onPressed: () =>
+                  controller.isOpen ? controller.close() : controller.open(),
+              icon: const Icon(Icons.calendar_today_outlined),
+            )
+          : OutlinedButton.icon(
+              key: const ValueKey('week-picker'),
+              onPressed: () =>
+                  controller.isOpen ? controller.close() : controller.open(),
+              icon: const Icon(Icons.calendar_today_outlined, size: 16),
+              label: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Flexible(child: Text(label)),
+                  const SizedBox(width: 4),
+                  const Icon(Icons.expand_more, size: 16),
+                ],
+              ),
+            ),
     );
   }
 }

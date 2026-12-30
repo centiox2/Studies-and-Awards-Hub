@@ -6312,7 +6312,7 @@ void main() {
     expect(find.byKey(const ValueKey('task-mode-todo')), findsOneWidget);
     await tester.tapAt(const Offset(4, 4));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Cancel'));
+    await tester.tap(find.byTooltip('Close'));
     await tester.pumpAndSettle();
     container.dispose();
 
@@ -6321,11 +6321,9 @@ void main() {
     await signIn(tester, 'ruth', 'ruth-pass-1');
     await settle(tester);
     await openReportsTab(tester, 'Team');
-    // Needs review first on a phone, then the rest; the figures on
-    // Reports.
-    final needs = tester.getRect(find.byKey(const ValueKey('board-review')));
-    final open = tester.getRect(find.byKey(const ValueKey('board-toDo')));
-    expect(needs.top, lessThan(open.top));
+    // A phone opens on what waits for a review; the rest is one choice
+    // away, and the figures are on Insights.
+    expect(find.byKey(const ValueKey('team-switch')), findsOneWidget);
     await openReportsTab(tester, 'Insights');
     expect(find.byKey(const ValueKey('stat-total')), findsOneWidget);
     await tester.drag(

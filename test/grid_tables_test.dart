@@ -24,6 +24,7 @@ import 'package:client_tracker/services/profile_service.dart'
 import 'package:client_tracker/state/app_state.dart';
 import 'package:client_tracker/state/cloud_sync.dart';
 import 'package:client_tracker/state/mobile_navigation.dart';
+import 'package:client_tracker/widgets/app_dialog.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart' show kSecondaryButton;
@@ -1503,10 +1504,17 @@ void main() {
           expect(find.byKey(const ValueKey('grid-sort-up-0')), findsOneWidget);
         }
         expect(tester.takeException(), isNull, reason: open);
-        if (find.text(close).evaluate().isEmpty) {
+        // A window by its cross or Cancel, a phone's page by its arrow, a
+        // panel by a click beside it.
+        final way = [
+          find.byKey(const ValueKey('phone-page-back')),
+          find.byTooltip('Close'),
+          find.text(close),
+        ].where((w) => w.evaluate().isNotEmpty).firstOrNull;
+        if (way == null) {
           await closePanel(tester);
         } else {
-          await tester.tap(find.text(close).last);
+          await tester.tap(way.last);
           await tester.pumpAndSettle();
         }
       }
@@ -2666,7 +2674,7 @@ void main() {
       await rightClick(tester, 'grid-cell-${rec(1)}-12');
       await tap(tester, 'grid-do-open');
       expect(find.byKey(const ValueKey('grid-record-dialog')), findsOneWidget);
-      await tester.tap(find.text('Close').last);
+      await tester.tap(find.byTooltip('Close').last);
       await tester.pumpAndSettle();
       await rightClick(tester, 'grid-number-${rec(1)}');
       await tap(tester, 'grid-do-delete');
@@ -2872,7 +2880,7 @@ void main() {
     expect(cells(), {'11': 'Zawadi', '12': 's2'});
     await tester.ensureVisible(find.byKey(const ValueKey('grid-edit-15')));
     await tester.enterText(find.byKey(const ValueKey('grid-edit-15')), '700');
-    await tester.tap(find.text('Close').last);
+    await tester.tap(find.byTooltip('Close').last);
     await tester.pumpAndSettle();
     expect(cells()['15'], 700);
     expect(find.byKey(const ValueKey('grid-record-dialog')), findsNothing);
@@ -2900,7 +2908,7 @@ void main() {
     );
     expect(cloud.rows.last['cells'], isEmpty);
     expect(find.byKey(const ValueKey('grid-record-note')), findsOneWidget);
-    await tester.tap(find.text('Close').last);
+    await tester.tap(find.byTooltip('Close').last);
     await tester.pumpAndSettle();
 
     await tap(tester, 'grid-more');
@@ -2920,7 +2928,7 @@ void main() {
     await tap(tester, 'grid-record-duplicate');
     expect((cloud.rows.last['cells']! as Map)['11'], 'Amina Hassan');
     expect(find.textContaining('This is the copy.'), findsOneWidget);
-    await tester.tap(find.text('Close').last);
+    await tester.tap(find.byTooltip('Close').last);
     await tester.pumpAndSettle();
 
     await tester.drag(
@@ -3031,7 +3039,7 @@ void main() {
       expect(find.byKey(const ValueKey('grid-edit-15')), findsNothing);
       expect(find.byKey(const ValueKey('grid-record-delete')), findsNothing);
       expect(countText(tester), '41 records');
-      await tester.tap(find.text('Close').last);
+      await tester.tap(find.byTooltip('Close').last);
       await tester.pumpAndSettle();
       await tap(tester, 'grid-more');
       expect(find.byKey(const ValueKey('grid-deleted')), findsNothing);
@@ -3394,7 +3402,7 @@ void main() {
       await tap(tester, 'grid-fields-deleted');
       await tap(tester, 'grid-field-back-13');
       expect(find.text('Nothing deleted'), findsOneWidget);
-      await tester.tap(find.text('Close').last);
+      await tester.tap(find.byTooltip('Close').last);
       await tester.pumpAndSettle();
       expect(cloud.columns.last['id'], 13);
       debugDefaultTargetPlatformOverride = null;
@@ -3556,7 +3564,7 @@ void main() {
         for (var i = 0; i < 40; i++) {
           if (find.byKey(ValueKey(key)).evaluate().isNotEmpty) break;
           await tester.dragFrom(
-            tester.getCenter(find.byType(AlertDialog).last),
+            tester.getCenter(find.byType(AppDialog).last),
             const Offset(0, -60),
           );
           await tester.pumpAndSettle();
@@ -3567,21 +3575,32 @@ void main() {
         expect(tester.takeException(), isNull, reason: key);
       }
 
+      /// A phone's page by its arrow, a window by Cancel.
+      Future<void> leave() async {
+        final back = find.byKey(const ValueKey('phone-page-back'));
+        await tester.tap(
+          back.evaluate().isEmpty ? find.text('Cancel').last : back.last,
+        );
+        await tester.pumpAndSettle();
+      }
+
       await see('grid-more');
       await see('grid-fields');
       await see('grid-field-edit-12');
       await see('grid-option-colour-0');
       await see('grid-colour-blueDark1');
-      await tester.tap(find.text('Cancel').last);
-      await tester.pumpAndSettle();
+      await leave();
       await see('grid-fields-add');
       await see('grid-field-type');
       await tester.tap(find.text('Money').last);
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
-      await tester.tap(find.text('Cancel').last);
-      await tester.pumpAndSettle();
-      await see('grid-fields-close');
+      await leave();
+      if (find.byKey(const ValueKey('phone-page-back')).evaluate().isEmpty) {
+        await see('grid-fields-close');
+      } else {
+        await leave();
+      }
       await see('grid-more');
       await see('grid-access');
       await see('grid-access-add');
@@ -3808,7 +3827,7 @@ void main() {
         findsNWidgets(2),
       );
       expect(find.text('Officer'), findsOneWidget);
-      await tester.tap(find.text('Close').last);
+      await tester.tap(find.byTooltip('Close').last);
       await tester.pumpAndSettle();
 
       int reads() => cloud.calls
@@ -4093,7 +4112,7 @@ void main() {
 
       await tap(tester, 'grid-cal-rec-${rec(0)}');
       expect(find.byKey(const ValueKey('grid-record-dialog')), findsOneWidget);
-      await tester.tap(find.text('Close').last);
+      await tester.tap(find.byTooltip('Close').last);
       await tester.pumpAndSettle();
 
       // All of a day that holds more than fit.
@@ -4104,7 +4123,7 @@ void main() {
       expect(cloud.rows.length, 41);
       expect((cloud.rows.last['cells']! as Map)['14'], day(15));
       expect(find.byKey(const ValueKey('grid-record-dialog')), findsOneWidget);
-      await tester.tap(find.text('Close').last);
+      await tester.tap(find.byTooltip('Close').last);
       await tester.pumpAndSettle();
 
       await tap(tester, 'grid-cal-next');
@@ -4324,7 +4343,7 @@ void main() {
       await shot('record');
       await tap(tester, 'grid-record-history');
       await shot('history');
-      await tester.tap(find.text('Close').last);
+      await tester.tap(find.byTooltip('Close').last);
       await tester.pumpAndSettle();
       cloud.set(0, '12', 's2');
       if (size.width >= 600) {
@@ -4484,7 +4503,7 @@ void main() {
       await shot('picker');
       await tester.tap(find.text('Cancel').last);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Close').last);
+      await tester.tap(find.byTooltip('Close').last);
       await tester.pumpAndSettle();
       await tap(tester, 'grid-view-menu');
       await shot('views');
@@ -4643,7 +4662,7 @@ void main() {
       await shot('record');
       await tap(tester, 'grid-record-history');
       await shot('history');
-      await tester.tap(find.text('Close').last);
+      await tester.tap(find.byTooltip('Close').last);
       await tester.pumpAndSettle();
       await tester.ensureVisible(
         find.byKey(const ValueKey('grid-import-status')),

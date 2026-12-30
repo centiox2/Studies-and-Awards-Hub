@@ -182,6 +182,18 @@ final linkedStaffProvider = Provider<Staff?>((ref) {
 });
 
 /// A message for the sign-in screen: why someone was signed out.
+/// Phones: the part of Settings that's open, for the page's header (its
+/// name, with a way back to the list of them).
+final phoneSettingsPartProvider = NotifierProvider<PhoneSettingsPart, String?>(
+  PhoneSettingsPart.new,
+);
+
+class PhoneSettingsPart extends Notifier<String?> {
+  @override
+  String? build() => null;
+  void show(String? name) => state = name;
+}
+
 final signInNoticeProvider = NotifierProvider<SignInNoticeNotifier, String?>(
   SignInNoticeNotifier.new,
 );

@@ -8,6 +8,7 @@ import 'package:client_tracker/database/app_database_io.dart';
 import 'package:client_tracker/services/daily_reports_service.dart';
 import 'package:client_tracker/services/todo_service.dart';
 import 'package:client_tracker/state/app_state.dart';
+import 'package:client_tracker/widgets/app_dialog.dart';
 import 'package:client_tracker/widgets/detail_pane.dart';
 import 'package:client_tracker/widgets/phone_bits.dart';
 import 'package:flutter/material.dart';
@@ -22,6 +23,11 @@ import 'test_helpers.dart';
 import 'ai_summary_test.dart' show templateFixture;
 
 import 'package:client_tracker/services/ai_summary_service.dart';
+
+/// A record's window, or on a phone its page.
+final detailsWindow = find.byWidgetPredicate(
+  (w) => w is Dialog || w is PhonePageFrame,
+);
 
 void main() {
   setUpAll(() async {
@@ -271,9 +277,20 @@ void main() {
           if (label == 'All' && size.width >= 600) label = 'All transactions';
           // Phones choose the view of Tasks from its one line.
           if (size.width < 600 &&
-              tab == AppTab.dailyReports &&
-              const {'Board', 'Week', 'People', 'Tasks'}.contains(label)) {
-            await tester.tap(find.byWidgetPredicate((w) => w is PhoneChoice));
+              (tab == AppTab.todo ||
+                  tab == AppTab.dailyReports &&
+                      const {
+                        'Board',
+                        'Week',
+                        'People',
+                        'Tasks',
+                      }.contains(label))) {
+            await tester.tap(
+              find.descendant(
+                of: find.byWidgetPredicate((w) => w is PhoneChoice),
+                matching: find.byIcon(Icons.expand_more),
+              ),
+            );
             await tester.pumpAndSettle();
             label =
                 const {'Board': 'Everything', 'Tasks': 'To review'}[label] ??
@@ -389,7 +406,7 @@ void main() {
         }
         if (name == 'report-staff-dialog') {
           final caption = find.descendant(
-            of: find.byType(Dialog),
+            of: detailsWindow,
             matching: find.text('Average per day worked'),
           );
           expect(caption, findsOneWidget);
@@ -404,7 +421,7 @@ void main() {
         }
         if (name == 'application-details') {
           final status = find.descendant(
-            of: find.byType(AlertDialog),
+            of: detailsWindow,
             matching: find.text('Awaiting offer letter'),
           );
           expect(

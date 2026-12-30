@@ -916,6 +916,8 @@ void main() {
         size: const Size(390, 844),
       );
       expect(find.byKey(ValueKey('tracker-on-leave-${staff.id}')), findsOne);
+      await tester.tap(find.byKey(const ValueKey('tracker-more')));
+      await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('tracker-leave')), findsOne);
     });
 
