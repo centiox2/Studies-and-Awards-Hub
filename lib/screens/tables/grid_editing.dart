@@ -1610,6 +1610,7 @@ Future<void> showGridDeleted(
   GridData data,
   GridEditing editing,
 ) => showAppDialog<void>(
+  page: true,
   context: context,
   builder: (_) => _DeletedDialog(data: data, editing: editing),
 );

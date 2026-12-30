@@ -110,7 +110,7 @@ Future<({Object? value})?> showGridLinks(
   Object? value, {
   GridEditing? editing,
   String? find,
-}) => showAppDialog<({Object? value})>(
+}) => showAppDialog<(page: true,{Object? value})>(
   context: context,
   builder: (_) => _LinksDialog(
     field: field,

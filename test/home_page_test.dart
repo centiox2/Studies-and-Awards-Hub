@@ -898,7 +898,8 @@ void main() {
     expect(tester.takeException(), isNull);
     // Hello is the page's large title there.
     expect(find.textContaining('Good '), findsWidgets);
-    for (final k in ['home-search', 'home-todo-add', 'home-write-report']) {
+    // (Its search is in the header.)
+    for (final k in ['home-todo-add', 'home-write-report']) {
       expect(
         tester.getSize(key(k)).height,
         greaterThanOrEqualTo(48),

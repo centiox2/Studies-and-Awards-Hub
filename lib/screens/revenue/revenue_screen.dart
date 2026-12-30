@@ -62,6 +62,10 @@ class _RevenueScreenState extends ConsumerState<RevenueScreen> {
   /// What the next typed transaction is for ('' = not set).
   String _purpose = '';
 
+  /// Phones: the form for a payment is open (else a button, so the day's
+  /// payments are in sight).
+  bool _adding = false;
+
   /// The next typed transaction is money paid back.
   bool _refund = false;
 
@@ -145,7 +149,10 @@ class _RevenueScreenState extends ConsumerState<RevenueScreen> {
   void _newPayment() {
     if (widget.readOnly) return;
     ref.read(revenueDateProvider.notifier).set(_today());
-    setState(() => _view = RevenueView.day);
+    setState(() {
+      _view = RevenueView.day;
+      _adding = true;
+    });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _amountFocus.requestFocus();
     });
@@ -180,7 +187,7 @@ class _RevenueScreenState extends ConsumerState<RevenueScreen> {
         if (widget.transactionsOnly) {
           return AllRevenue(
             readOnly: true,
-            padding: EdgeInsets.fromLTRB(pad, 16, pad, 28),
+            padding: EdgeInsets.fromLTRB(pad, clarityTop(context), pad, 28),
             header: const SizedBox.shrink(),
             // No day view here: a day heading looks its day up instead.
             onOpenDay: null,
@@ -235,7 +242,7 @@ class _RevenueScreenState extends ConsumerState<RevenueScreen> {
         if (_view == RevenueView.all) {
           return AllRevenue(
             readOnly: widget.readOnly,
-            padding: EdgeInsets.fromLTRB(pad, 16, pad, 28),
+            padding: EdgeInsets.fromLTRB(pad, clarityTop(context), pad, 28),
             header: viewSwitch,
             onOpenDay: (d) {
               ref.read(revenueDateProvider.notifier).set(d);
@@ -245,7 +252,7 @@ class _RevenueScreenState extends ConsumerState<RevenueScreen> {
         }
         if (_view == RevenueView.insights) {
           return ListView(
-            padding: EdgeInsets.fromLTRB(pad, 16, pad, 28),
+            padding: EdgeInsets.fromLTRB(pad, clarityTop(context), pad, 28),
             children: [
               Center(
                 child: ConstrainedBox(
@@ -280,6 +287,19 @@ class _RevenueScreenState extends ConsumerState<RevenueScreen> {
         );
         final addPanel = widget.readOnly
             ? null
+            : phone && !_adding
+            ? _AddButtons(
+                onAdd: () {
+                  setState(() => _adding = true);
+                  WidgetsBinding.instance.addPostFrameCallback((_) {
+                    if (mounted) _amountFocus.requestFocus();
+                  });
+                },
+                onScan: photoTextSupported
+                    ? () => scanPaymentPhotos(context, ref, day)
+                    : null,
+                onPaste: () => pastePaymentMessage(context, ref, day),
+              )
             : _AddPanel(
                 phone: phone,
                 wide: viewport.maxWidth >= 1100,
@@ -331,7 +351,7 @@ class _RevenueScreenState extends ConsumerState<RevenueScreen> {
                   message: widget.readOnly
                       ? null
                       : phone
-                      ? 'Type each amount above and press Enter.'
+                      ? 'Add a payment, or paste its message.'
                       : 'Type each amount above and press Enter, or drop '
                             'payment photos on this page.',
                   actions: [
@@ -541,7 +561,7 @@ class _RevenueScreenState extends ConsumerState<RevenueScreen> {
                 ],
               );
         return ListView(
-          padding: EdgeInsets.fromLTRB(pad, 16, pad, 28),
+          padding: EdgeInsets.fromLTRB(pad, clarityTop(context), pad, 28),
           children: [
             Center(
               child: ConstrainedBox(
@@ -630,6 +650,51 @@ class _RevenueScreenState extends ConsumerState<RevenueScreen> {
       ),
     );
   }
+}
+
+/// Phones: the ways to put a payment in, in one line.
+class _AddButtons extends StatelessWidget {
+  const _AddButtons({
+    required this.onAdd,
+    required this.onScan,
+    required this.onPaste,
+  });
+
+  final VoidCallback onAdd;
+
+  /// Null where photos can't be read.
+  final VoidCallback? onScan;
+  final VoidCallback onPaste;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    children: [
+      Expanded(
+        child: FilledButton.icon(
+          key: const ValueKey('revenue-add-open'),
+          onPressed: onAdd,
+          icon: const Icon(Icons.add, size: 18),
+          label: const Text('Add a payment'),
+        ),
+      ),
+      const SizedBox(width: 8),
+      IconButton.outlined(
+        key: const ValueKey('paste-payment'),
+        tooltip: 'Paste message',
+        onPressed: onPaste,
+        icon: const Icon(Icons.content_paste, size: 20),
+      ),
+      if (onScan != null) ...[
+        const SizedBox(width: 8),
+        IconButton.outlined(
+          key: const ValueKey('scan-photo'),
+          tooltip: 'Scan photos',
+          onPressed: onScan,
+          icon: const Icon(Icons.document_scanner_outlined, size: 20),
+        ),
+      ],
+    ],
+  );
 }
 
 class _DayNavigator extends StatelessWidget {

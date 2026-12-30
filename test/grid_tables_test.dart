@@ -1503,7 +1503,14 @@ void main() {
           await tester.pumpAndSettle();
           expect(find.byKey(const ValueKey('grid-sort-up-0')), findsOneWidget);
         }
-        expect(tester.takeException(), isNull, reason: open);
+        final wrong = tester.takeException();
+        expect(
+          wrong,
+          isNull,
+          reason: wrong is FlutterError
+              ? '$open ${wrong.toStringDeep()}'
+              : open,
+        );
         // A window by its cross or Cancel, a phone's page by its arrow, a
         // panel by a click beside it.
         final way = [
@@ -2880,7 +2887,7 @@ void main() {
     expect(cells(), {'11': 'Zawadi', '12': 's2'});
     await tester.ensureVisible(find.byKey(const ValueKey('grid-edit-15')));
     await tester.enterText(find.byKey(const ValueKey('grid-edit-15')), '700');
-    await tester.tap(find.byTooltip('Close').last);
+    await tester.tap(find.byTooltip('Back').last);
     await tester.pumpAndSettle();
     expect(cells()['15'], 700);
     expect(find.byKey(const ValueKey('grid-record-dialog')), findsNothing);
@@ -2908,7 +2915,7 @@ void main() {
     );
     expect(cloud.rows.last['cells'], isEmpty);
     expect(find.byKey(const ValueKey('grid-record-note')), findsOneWidget);
-    await tester.tap(find.byTooltip('Close').last);
+    await tester.tap(find.byTooltip('Back').last);
     await tester.pumpAndSettle();
 
     await tap(tester, 'grid-more');
@@ -3582,6 +3589,12 @@ void main() {
           back.evaluate().isEmpty ? find.text('Cancel').last : back.last,
         );
         await tester.pumpAndSettle();
+        // The arrow asks first when something was chosen.
+        final drop = find.text('Discard');
+        if (drop.evaluate().isNotEmpty) {
+          await tester.tap(drop);
+          await tester.pumpAndSettle();
+        }
       }
 
       await see('grid-more');

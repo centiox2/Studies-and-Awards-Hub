@@ -211,6 +211,7 @@ class _UsersSectionState extends ConsumerState<UsersSection> {
         if (_waiting(u)) u,
     ];
     final chosen = await showAppDialog<List<AppUser>>(
+      page: true,
       context: context,
       builder: (_) => _SetUpDialog(people: waiting),
     );

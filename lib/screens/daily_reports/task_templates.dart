@@ -31,6 +31,7 @@ Future<TaskTemplate?> showTemplatePicker(
   BuildContext context, {
   required ReportsMeta meta,
 }) => showAppDialog<TaskTemplate>(
+  page: true,
   context: context,
   builder: (_) => ReportTheme(child: _TemplatePicker(meta: meta)),
 );
@@ -42,6 +43,7 @@ Future<TaskTemplate?> showSaveTemplate(
   required ReportsMeta meta,
   required TemplateBody body,
 }) => showAppDialog<TaskTemplate>(
+  page: true,
   context: context,
   builder: (_) => ReportTheme(
     child: TemplateEditor(meta: meta, body: body),
@@ -101,6 +103,7 @@ class _TemplatePickerState extends ConsumerState<_TemplatePicker> {
 
   Future<void> _edit(TaskTemplate t) async {
     final saved = await showAppDialog<TaskTemplate>(
+      page: true,
       context: context,
       builder: (_) => ReportTheme(
         child: TemplateEditor(

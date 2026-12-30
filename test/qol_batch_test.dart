@@ -431,10 +431,25 @@ void main() {
 
       final tops = <String, double>{};
       for (final p in ['Day', 'Week', 'Month', 'Year', 'Week']) {
-        await tester.tap(find.text(p).first);
+        // A phone picks it from a menu.
+        if (size.width < 600) {
+          await tester.tap(find.byKey(const ValueKey('reports-period')));
+          await tester.pumpAndSettle();
+          await tester.tap(
+            find.byKey(ValueKey('reports-period-${p.toLowerCase()}')),
+          );
+        } else {
+          await tester.tap(find.text(p).first);
+        }
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
-        final y = tester.getTopLeft(find.text('Download')).dy;
+        final y = tester
+            .getTopLeft(
+              size.width < 600
+                  ? find.byKey(const ValueKey('reports-more'))
+                  : find.text('Download'),
+            )
+            .dy;
         tops[p] = y;
         expect(y, tops.values.first, reason: '$p moved the Download button');
       }

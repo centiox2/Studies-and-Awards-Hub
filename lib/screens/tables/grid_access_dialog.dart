@@ -15,6 +15,7 @@ import '../people/person_avatar.dart';
 /// say who manages it. True when it was saved.
 Future<bool> showGridAccess(BuildContext context, GridTable table) async =>
     await showAppDialog<bool>(
+      page: true,
       context: context,
       // A slip outside it doesn't lose what was chosen.
       barrierDismissible: false,
@@ -30,6 +31,7 @@ Future<Map<GridAccessWho, int>?> askGridAccess(
   required String title,
 }) async {
   final picked = await showAppDialog<_Picked>(
+    page: true,
     context: context,
     barrierDismissible: false,
     builder: (_) =>
@@ -166,6 +168,7 @@ class _AccessDialogState extends ConsumerState<_AccessDialog> {
 
   Future<void> _add() async {
     final picked = await showAppDialog<_Picked>(
+      page: true,
       context: context,
       builder: (_) => _WhoDialog(access: _access!, taken: _rules.keys.toSet()),
     );

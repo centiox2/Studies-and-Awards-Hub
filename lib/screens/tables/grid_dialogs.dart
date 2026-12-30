@@ -296,6 +296,7 @@ class _FilterDialogState extends State<_FilterDialog> {
 
   Future<void> _pickChoices(_Draft d) async {
     final picked = await showAppDialog<Set<String>>(
+      page: true,
       context: context,
       builder: (_) => _ChoicesDialog(field: d.field, chosen: d.choices),
     );

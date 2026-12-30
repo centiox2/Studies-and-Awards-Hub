@@ -462,7 +462,9 @@ void main() {
       ];
       await press(tester, 'task-record-all-$one');
       await shot('5-record');
-      await tester.tap(find.byTooltip('Close').last);
+      await tester.tap(
+        find.byTooltip(size.width < 600 ? 'Back' : 'Close').last,
+      );
       await tester.pumpAndSettle();
       await tester.pumpWidget(const SizedBox());
       await start(

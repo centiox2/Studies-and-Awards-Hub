@@ -166,6 +166,8 @@ void main() {
     expect(find.text('Revenue today'), findsOneWidget);
     expect(find.text('KSh 0'), findsWidgets);
 
+    await tester.tap(find.byKey(const ValueKey('revenue-add-open')));
+    await tester.pumpAndSettle();
     final amount = find.byKey(const ValueKey('revenue-amount'));
     await tester.enterText(amount, '1,500');
     await tester.testTextInput.receiveAction(TextInputAction.done);
@@ -376,6 +378,8 @@ void main() {
   ) async {
     await pumpApp(tester, admin: true);
     await tester.tap(find.text('Revenue').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('revenue-add-open')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('revenue-date')), findsOneWidget);
     expect(find.text('Now'), findsOneWidget);

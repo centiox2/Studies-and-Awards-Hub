@@ -7,6 +7,7 @@ import '../../design/app_theme.dart';
 
 /// The "?" help sheet: every keyboard shortcut the app supports.
 Future<void> showShortcutsDialog(BuildContext context) => showAppDialog<void>(
+  page: true,
   context: context,
   builder: (_) => const _ShortcutsDialog(),
 );

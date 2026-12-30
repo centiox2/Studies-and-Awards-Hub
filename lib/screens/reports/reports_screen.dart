@@ -274,6 +274,19 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
           ReportPeriod.custom => 'the $_customDays days before',
         };
 
+  /// Phones: "28 Dec – 1 Jan"; what it is stands beside it.
+  String get _shortLabel {
+    final (from, to) = _range;
+    final year = to.year == DateTime.now().year ? '' : ' y';
+    return switch (_period) {
+      ReportPeriod.day => DateFormat('EEE d MMM$year').format(from),
+      ReportPeriod.week =>
+        '${DateFormat('d MMM').format(from)} – '
+            '${DateFormat('d MMM').format(to)}',
+      _ => _label,
+    };
+  }
+
   String get _label {
     final (from, to) = _range;
     return switch (_period) {
@@ -339,6 +352,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
         final toolbar = _Toolbar(
           period: _period,
           label: _label,
+          shortLabel: _shortLabel,
           isCurrent: _isCurrent,
           lastUpdated: report.lastUpdated,
           onPeriod: (p) => p == ReportPeriod.custom
@@ -566,6 +580,7 @@ class _Toolbar extends ConsumerWidget {
   const _Toolbar({
     required this.period,
     required this.label,
+    required this.shortLabel,
     required this.isCurrent,
     required this.lastUpdated,
     required this.onPeriod,
@@ -600,6 +615,9 @@ class _Toolbar extends ConsumerWidget {
 
   final ReportPeriod period;
   final String label;
+
+  /// For phones; files keep the whole one.
+  final String shortLabel;
   final bool isCurrent;
   final DateTime? lastUpdated;
   final ValueChanged<ReportPeriod> onPeriod;
@@ -675,7 +693,7 @@ class _Toolbar extends ConsumerWidget {
                 children: [
                   Flexible(
                     child: Text(
-                      label,
+                      phone ? shortLabel : label,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.titleSmall?.copyWith(

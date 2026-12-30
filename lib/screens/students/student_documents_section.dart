@@ -233,6 +233,7 @@ Future<List<StudentDocument>?> showStudentDocumentEditor(
   required String name,
   StudentDocument? doc,
 }) => showAppDialog<List<StudentDocument>>(
+  page: true,
   context: context,
   builder: (_) => _DocumentEditor(rec: rec, name: name, doc: doc),
 );

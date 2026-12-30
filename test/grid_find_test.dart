@@ -1002,7 +1002,7 @@ void main() {
       await tap(tester, 'tables-item-1');
       await tap(tester, 'grid-card-${_rec(1)}');
       expect(key('grid-photo-dialog'), findsNothing);
-      await tester.tap(find.byTooltip('Close'));
+      await tester.tap(find.byTooltip('Back'));
       await tester.pumpAndSettle();
       await tap(tester, 'grid-card-${_rec(0)}');
       expect(key('grid-photo-dialog'), findsOneWidget);

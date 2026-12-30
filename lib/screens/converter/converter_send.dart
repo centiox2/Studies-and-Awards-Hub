@@ -31,6 +31,7 @@ Future<void> showConverterSend(
   required List<ConvertedFile> files,
   required bool toTask,
 }) => showAppDialog<void>(
+  page: true,
   context: context,
   builder: (_) =>
       _Send(files: files, toTask: toTask, page: ScaffoldMessenger.of(context)),

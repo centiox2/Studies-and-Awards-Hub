@@ -2,19 +2,19 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 
 import '../screens/weekly_tracker/new_week_dialog.dart';
 import '../state/app_state.dart';
 import '../services/favourites_service.dart';
 import '../state/cloud_sync.dart';
+import '../state/page_subline.dart';
 import 'clarity.dart';
 import 'app_layout.dart';
 import 'star_button.dart';
 import 'sync_status.dart';
 import 'week_label.dart';
 
-/// The page title, today's date and time (updated each minute), and
+/// The page title, a line about the page ([pageSublineProvider]), and
 /// its toolbar — the sync status first, then [actions] (at most one
 /// primary button, last).
 class AppPageHeader extends ConsumerStatefulWidget {
@@ -46,7 +46,9 @@ class _AppPageHeaderState extends ConsumerState<AppPageHeader> {
 
   void _schedule() {
     final now = DateTime.now();
-    _timer = Timer(Duration(seconds: 60 - now.second), () {
+    // At midnight: the line may be the day, or count what's overdue.
+    final next = DateTime(now.year, now.month, now.day + 1);
+    _timer = Timer(next.difference(now) + const Duration(seconds: 1), () {
       if (!mounted) return;
       setState(() {});
       _schedule();
@@ -72,15 +74,13 @@ class _AppPageHeaderState extends ConsumerState<AppPageHeader> {
       );
     }
     final now = DateTime.now();
-    final date =
-        '${DateFormat('EEE, d MMM y').format(now)} · '
-        '${DateFormat('HH:mm').format(now)}';
+    final today = DateTime(now.year, now.month, now.day);
     // The sync chip (phones show it in the top bar instead).
     final sync =
         ref.watch(cloudSyncProvider.select((s) => s.phase)) != SyncPhase.off &&
         AppLayout.sidebar(context);
     return PageHeader(
-      subtitle: date,
+      subtitle: ref.watch(pageSublineProvider((widget.tab, today))),
       title: widget.title ?? widget.tab.label,
       actions: [
         if (widget.tab != AppTab.settings)
@@ -145,7 +145,8 @@ class WeekRangeButton extends ConsumerWidget {
                 ref.read(currentWeekIdProvider.notifier).set(w.week.id),
             child: Text(shortRangeLabel(w.week.startDate, w.week.endDate)),
           ),
-        if (ref.read(historyProvider).length > _maxListed)
+        // (Always on phones: their way to it, there's no tab for it.)
+        if (iconOnly || ref.read(historyProvider).length > _maxListed)
           MenuItemButton(
             onPressed: () =>
                 ref.read(appActionsProvider).selectTab(AppTab.history),
@@ -175,7 +176,13 @@ class WeekRangeButton extends ConsumerWidget {
               label: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Flexible(child: Text(label)),
+                  Flexible(
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
                   const SizedBox(width: 4),
                   const Icon(Icons.expand_more, size: 16),
                 ],

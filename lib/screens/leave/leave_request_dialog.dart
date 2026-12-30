@@ -15,6 +15,7 @@ Future<LeaveRequest?> showLeaveRequestDialog(
   List<LeaveRequest> mine = const [],
   DateTimeRange? days,
 }) => showAppDialog<LeaveRequest>(
+  page: true,
   context: context,
   builder: (_) =>
       LeaveRequestDialog(balances: balances, mine: mine, initialDays: days),

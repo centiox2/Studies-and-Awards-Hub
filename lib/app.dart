@@ -777,7 +777,8 @@ class _HomeShellState extends ConsumerState<HomeShell> {
           WeekRangeButton(canStart: canEdit),
         if (canEdit && !narrow) newWeek(),
       ],
-      AppTab.history => [if (canEdit) newWeek()],
+      // (Phones: in the calendar's menu.)
+      AppTab.history => [if (canEdit && AppLayout.sidebar(context)) newWeek()],
       // Desktop only: narrower windows have the bell in the top bar.
       AppTab.dailyReports when AppLayout.sidebar(context) => [
         const ReportBell(labelled: true),
@@ -2208,7 +2209,7 @@ class _PhoneHeader extends ConsumerWidget {
                   ),
                 ),
                 if (bell) const ReportBell(),
-                if (tab == AppTab.week)
+                if (tab == AppTab.week || tab == AppTab.history)
                   WeekRangeButton(
                     canStart: ref.watch(canEditProvider),
                     iconOnly: true,

@@ -303,6 +303,8 @@ class AppDialog extends StatelessWidget {
                 Expanded(child: heading),
                 const SizedBox(width: 8),
                 IconButton(
+                  // In place of the button: its key too.
+                  key: dismiss.label == 'Close' ? dismiss.key : null,
                   tooltip: 'Close',
                   onPressed: dismiss.onPressed,
                   icon: const Icon(Icons.close),

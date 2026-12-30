@@ -18,6 +18,7 @@ const gridCleanDaysNeeded = 7;
 /// Admins: how [table]'s copy from Airtable is doing, and copying it again.
 Future<void> showGridImport(BuildContext context, GridTable table) =>
     showAppDialog<void>(
+      page: true,
       context: context,
       builder: (_) => _ImportDialog(table: table),
     );

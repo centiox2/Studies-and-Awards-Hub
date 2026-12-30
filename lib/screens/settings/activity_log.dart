@@ -440,6 +440,7 @@ class _ActivityLogDialogState extends ConsumerState<ActivityLogDialog> {
   }
 
   void _showEntry(AuditEntry e) => showAppDialog<void>(
+    page: true,
     context: context,
     builder: (_) => _EntryDialog(entry: e),
   );

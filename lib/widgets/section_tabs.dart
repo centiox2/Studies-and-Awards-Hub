@@ -5,6 +5,7 @@ import '../design/app_theme.dart';
 import '../services/daily_reports_service.dart';
 import '../screens/todo/quick_todo.dart' show todoNewCountProvider;
 import '../state/menu_pages.dart';
+import 'app_layout.dart';
 import 'clarity.dart';
 
 /// The tabs along the top of a page of the menu, the same row in the same
@@ -40,6 +41,10 @@ class SectionTabs extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final tabs = ref.watch(sectionTabsProvider(tab.view));
     if (tabs.length < 2 && trailing == null && beside == null) {
+      return const SizedBox.shrink();
+    }
+    // Phones: past weeks are behind the calendar in the tracker's header.
+    if (tab == SectionTab.thisWeek && !AppLayout.sidebar(context)) {
       return const SizedBox.shrink();
     }
     final pad = clarityHPad(context);

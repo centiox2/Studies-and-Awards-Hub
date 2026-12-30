@@ -18,6 +18,7 @@ Future<List<ActivityReport>?> pickForwardTasks(
   BuildContext context, {
   required int except,
 }) => showAppDialog<List<ActivityReport>>(
+  page: true,
   context: context,
   builder: (_) => ReportTheme(child: _ForwardDialog(except: except)),
 );

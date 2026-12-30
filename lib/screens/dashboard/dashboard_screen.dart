@@ -190,48 +190,58 @@ class DashboardScreen extends ConsumerWidget {
     ];
     final page = SingleChildScrollView(
       key: const ValueKey('overview-page'),
-      padding: clarityPagePadding(width).copyWith(top: 16),
+      padding: clarityPagePadding(width).copyWith(top: width < 600 ? 8 : 16),
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: Dt.contentMaxWidth),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Wrap(
-                alignment: WrapAlignment.spaceBetween,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                spacing: 8,
-                runSpacing: 8,
+              // One line at every width: the week, then the page's tools.
+              Row(
                 children: [
-                  if (tracker)
-                    WeekRangeButton(canStart: ref.watch(canEditProvider)),
-                  Wrap(
-                    spacing: 8,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      if (cards.isNotEmpty)
-                        IconButton(
-                          key: const ValueKey('overview-cards'),
-                          tooltip: 'Customise the Overview',
-                          onPressed: () => showBoardCardPicker(
-                            context,
-                            ref,
-                            boardKey: 'overview',
-                            cards: cards,
-                            extras: extras,
-                            maxColumns: 2,
-                          ),
-                          icon: const Icon(Icons.tune, size: 20),
-                        ),
-                      if (clients)
-                        OutlinedButton.icon(
-                          key: const ValueKey('share-summary'),
-                          onPressed: () => showDailySummary(context),
-                          icon: const Icon(Icons.ios_share, size: 16),
-                          label: Text(width < 600 ? 'Share' : 'Share summary'),
-                        ),
-                    ],
+                  Expanded(
+                    child: Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: tracker
+                          ? WeekRangeButton(
+                              canStart: ref.watch(canEditProvider),
+                            )
+                          : const SizedBox.shrink(),
+                    ),
                   ),
+                  const SizedBox(width: 8),
+                  if (cards.isNotEmpty)
+                    IconButton(
+                      key: const ValueKey('overview-cards'),
+                      tooltip: 'Customise the Overview',
+                      onPressed: () => showBoardCardPicker(
+                        context,
+                        ref,
+                        boardKey: 'overview',
+                        cards: cards,
+                        extras: extras,
+                        maxColumns: 2,
+                      ),
+                      icon: const Icon(Icons.tune, size: 20),
+                    ),
+                  if (clients)
+                    if (width < 600)
+                      IconButton(
+                        key: const ValueKey('share-summary'),
+                        tooltip: 'Share summary',
+                        onPressed: () => showDailySummary(context),
+                        icon: const Icon(Icons.ios_share, size: 20),
+                      )
+                    else ...[
+                      const SizedBox(width: 8),
+                      OutlinedButton.icon(
+                        key: const ValueKey('share-summary'),
+                        onPressed: () => showDailySummary(context),
+                        icon: const Icon(Icons.ios_share, size: 16),
+                        label: const Text('Share summary'),
+                      ),
+                    ],
                 ],
               ),
               const SizedBox(height: Dt.s16),

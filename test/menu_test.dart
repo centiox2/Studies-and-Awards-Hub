@@ -305,6 +305,12 @@ void main() {
         for (final view in parts) {
           container.read(navTabProvider.notifier).set(view);
           await tester.pumpAndSettle();
+          // A phone has the tracker without them: past weeks are behind
+          // its calendar.
+          if (view == AppTab.week && size.width < 600) {
+            expect(key('section-tabs'), findsNothing);
+            continue;
+          }
           final y = tester.getTopLeft(key('section-tabs')).dy;
           expect(y, closeTo(top ?? y, 0.5), reason: '${view.name} moved it');
           top = y;

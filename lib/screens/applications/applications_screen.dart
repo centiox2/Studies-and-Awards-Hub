@@ -332,7 +332,12 @@ class _ApplicationsScreenState extends ConsumerState<ApplicationsScreen> {
               child: _quickShown
                   ? ListView(
                       key: const ValueKey('applications-quick-page'),
-                      padding: EdgeInsets.fromLTRB(pad, 16, pad, 28),
+                      padding: EdgeInsets.fromLTRB(
+                        pad,
+                        clarityTop(context),
+                        pad,
+                        28,
+                      ),
                       children: [
                         for (final item in [
                           _header(context, imports, phone),
@@ -593,7 +598,7 @@ class _ApplicationsScreenState extends ConsumerState<ApplicationsScreen> {
         return CopyRowsShortcut(
           onCopy: () => _copyChosen(shown),
           child: ListView(
-            padding: EdgeInsets.fromLTRB(pad, 16, pad, 28),
+            padding: EdgeInsets.fromLTRB(pad, clarityTop(context), pad, 28),
             children: [
               _header(context, imports, phone),
               const SizedBox(height: 14),
@@ -609,7 +614,7 @@ class _ApplicationsScreenState extends ConsumerState<ApplicationsScreen> {
       return CopyRowsShortcut(
         onCopy: () => _copyChosen(shown),
         child: Padding(
-          padding: EdgeInsets.fromLTRB(pad, 16, pad, 12),
+          padding: EdgeInsets.fromLTRB(pad, clarityTop(context), pad, 12),
           child: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: Dt.contentMaxWidth),
@@ -632,7 +637,7 @@ class _ApplicationsScreenState extends ConsumerState<ApplicationsScreen> {
         ? [_empty(context)]
         : _content(context, apps, imports, phone);
     return ListView.builder(
-      padding: EdgeInsets.fromLTRB(pad, 16, pad, 28),
+      padding: EdgeInsets.fromLTRB(pad, clarityTop(context), pad, 28),
       itemCount: items.length,
       itemBuilder: (context, i) => Center(
         child: ConstrainedBox(
@@ -1680,7 +1685,7 @@ class _ApplicationsScreenState extends ConsumerState<ApplicationsScreen> {
       null: 'All',
       for (final v in values) v: v,
       // The chosen one stays listed even when nothing has it any more.
-      if (value != null) value: value,
+      value: ?value,
     };
     final stars = ref.watch(favouritesAvailableProvider);
     final starred = ref.watch(favouriteRefsProvider(FavouriteKind.application));
@@ -1916,7 +1921,7 @@ class _ApplicationsScreenState extends ConsumerState<ApplicationsScreen> {
             padding: const EdgeInsets.fromLTRB(4, 14, 4, 6),
             child: Row(
               children: [
-                TagChip(s, AirtableTags.status(s)),
+                Flexible(child: TagChip(s, AirtableTags.status(s))),
                 const SizedBox(width: 8),
                 Text(
                   '${groups[s]!.length}',

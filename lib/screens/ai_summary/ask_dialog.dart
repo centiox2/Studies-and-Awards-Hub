@@ -21,6 +21,7 @@ class AiAskButton extends StatelessWidget {
     return OutlinedButton.icon(
       key: const ValueKey('ai-ask-open'),
       onPressed: () => showAppDialog<void>(
+        page: true,
         context: context,
         builder: (_) => const AiAskDialog(),
       ),

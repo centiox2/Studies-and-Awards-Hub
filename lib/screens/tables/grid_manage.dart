@@ -59,6 +59,7 @@ const _newTypes = [
 /// All the fields of [table].
 Future<void> showGridFields(BuildContext context, int table) =>
     showAppDialog<void>(
+      page: true,
       context: context,
       builder: (_) => _FieldsDialog(table: table),
     );
@@ -69,6 +70,7 @@ Future<void> showGridField(
   int table, {
   GridField? field,
 }) => showAppDialog<void>(
+  page: true,
   context: context,
   // A slip outside it doesn't lose what was filled in.
   barrierDismissible: false,
@@ -391,6 +393,7 @@ class _FieldsDialogState extends ConsumerState<_FieldsDialog> {
           TextButton(
             key: const ValueKey('grid-fields-deleted'),
             onPressed: () => showAppDialog<void>(
+              page: true,
               context: context,
               builder: (_) => _DeletedFieldsDialog(table: widget.table),
             ),
@@ -404,10 +407,10 @@ class _FieldsDialogState extends ConsumerState<_FieldsDialog> {
             icon: const Icon(Icons.add, size: 16),
             label: const Text('Add a field'),
           ),
-        FilledButton(
+        DismissButton(
+          'Close',
           key: const ValueKey('grid-fields-close'),
           onPressed: () => Navigator.pop(context),
-          child: const Text('Done'),
         ),
       ],
     );

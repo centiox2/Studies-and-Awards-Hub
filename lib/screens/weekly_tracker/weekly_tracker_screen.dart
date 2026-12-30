@@ -2139,9 +2139,12 @@ class _MobileHeadings extends StatelessWidget {
         ),
       ),
     );
+    // (No fill: it would cover the card's corners.)
     return Container(
-      color: context.clarity.bg,
       padding: const EdgeInsets.fromLTRB(Dt.s16, 10, Dt.s12, 10),
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: context.clarity.border)),
+      ),
       child: Row(
         children: [
           if (stacked)

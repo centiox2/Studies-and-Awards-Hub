@@ -17,6 +17,7 @@ import '../../state/app_state.dart';
 /// excluded from totals until the mark is removed.
 Future<void> showDayOffDialog(BuildContext context, {required int dayId}) {
   return showAppDialog<void>(
+    page: true,
     context: context,
     builder: (_) => _DayOffDialog(dayId: dayId),
   );

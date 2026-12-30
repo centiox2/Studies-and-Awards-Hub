@@ -21,6 +21,11 @@ import 'parts/tags.dart';
 double clarityHPad(BuildContext context) =>
     MediaQuery.sizeOf(context).width < 640 ? 16.0 : 32.0;
 
+/// What's above a page's tabs: as little on phones as over the tabs that
+/// stay put, so they're at one height on every page.
+double clarityTop(BuildContext context) =>
+    MediaQuery.sizeOf(context).width < 600 ? 4.0 : 16.0;
+
 /// Page padding: 24 top, 32 sides (16 on phones).
 EdgeInsets clarityPagePadding(double width) => width < 640
     ? const EdgeInsets.fromLTRB(16, 16, 16, 32)

@@ -4737,7 +4737,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(ValueKey('todo-send-${ids[2]}')), findsOneWidget);
     expect(find.byKey(ValueKey('todo-send-${ids[0]}')), findsNothing);
-    await tester.tap(find.text('Cancel'));
+    await tester.tap(find.byKey(const ValueKey('phone-page-back')));
     await tester.pumpAndSettle();
 
     // Clear done, with Undo.

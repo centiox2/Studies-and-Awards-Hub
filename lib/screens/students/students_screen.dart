@@ -528,7 +528,7 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
             onRefresh: _load,
             child: ListView.builder(
               key: const ValueKey('students-list'),
-              padding: EdgeInsets.fromLTRB(pad, 16, pad, 28),
+              padding: EdgeInsets.fromLTRB(pad, clarityTop(context), pad, 28),
               itemCount: items.length,
               itemBuilder: (context, i) => Center(
                 child: SizedBox(width: width, child: items[i]),

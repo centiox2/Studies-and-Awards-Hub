@@ -407,6 +407,7 @@ class _StudentLinkSectionState extends ConsumerState<StudentLinkSection> {
 
   Future<void> _pick(StudentsData data) async {
     final s = await showAppDialog<Student>(
+      page: true,
       context: context,
       builder: (_) =>
           _StudentPickDialog(students: data.students, hint: widget.app.student),

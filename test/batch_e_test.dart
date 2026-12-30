@@ -335,7 +335,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(sheet, findsNothing);
     expect(find.text('AIBT'), findsWidgets);
-    await tester.tap(find.byTooltip('Close').last);
+    await tester.tap(find.byTooltip('Back').last);
     await tester.pumpAndSettle();
 
     // A quick tap still just opens the page.
@@ -387,7 +387,7 @@ void main() {
         300,
         scrollable: find
             .ancestor(
-              of: find.text('By stage'),
+              of: find.byKey(const ValueKey('applications-filters')),
               matching: find.byType(Scrollable),
             )
             .first,
