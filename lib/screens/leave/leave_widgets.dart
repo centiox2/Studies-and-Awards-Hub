@@ -123,7 +123,7 @@ class _BalanceTile extends StatelessWidget {
                       ? theme.textTheme.titleLarge
                       : theme.textTheme.headlineSmall)!,
                 ).copyWith(
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w600,
                   color: over ? c.negativeFg : c.text,
                 ),
           ),

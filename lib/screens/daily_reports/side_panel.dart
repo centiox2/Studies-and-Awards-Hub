@@ -153,7 +153,7 @@ Widget _group(BuildContext context, String text, {Color? color}) {
       text,
       style: theme.textTheme.labelSmall?.copyWith(
         fontSize: 12,
-        fontWeight: FontWeight.w700,
+        fontWeight: FontWeight.w600,
         color: color ?? Clarity.of(theme).textMuted,
       ),
     ),

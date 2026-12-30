@@ -77,7 +77,7 @@ class LeaveMonthCalendar extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
               ),
@@ -143,7 +143,6 @@ class LeaveMonthCalendar extends StatelessWidget {
                               style: theme.textTheme.labelSmall?.copyWith(
                                 color: c.textMuted,
                                 fontWeight: FontWeight.w600,
-                                letterSpacing: .4,
                               ),
                             ),
                           ),
@@ -297,7 +296,7 @@ class _DayCell extends StatelessWidget {
                       '${day.day}',
                       style: Dt.tab(theme.textTheme.labelMedium!).copyWith(
                         fontWeight: isToday || isSelected
-                            ? FontWeight.w700
+                            ? FontWeight.w600
                             : FontWeight.w500,
                         color: isToday
                             ? c.onAccent
@@ -391,7 +390,7 @@ class _Count extends StatelessWidget {
         style: TextStyle(
           fontFamily: Dt.font,
           fontSize: 11,
-          fontWeight: FontWeight.w700,
+          fontWeight: FontWeight.w600,
           color: c.accent,
           height: 1.4,
         ),

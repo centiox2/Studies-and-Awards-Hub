@@ -11,11 +11,12 @@ abstract final class TouchScreen {
   static bool enabled = false;
 }
 
+/// A phone or tablet: fingers, not a mouse (the parts' touch sizes).
+bool get isTouchDevice => !kIsWeb && TouchScreen.enabled;
+
 /// A tablet: a touch screen whose short side is at least 600 points.
 bool isTouchTablet(BuildContext context) =>
-    !kIsWeb &&
-    TouchScreen.enabled &&
-    MediaQuery.sizeOf(context).shortestSide >= 600;
+    isTouchDevice && MediaQuery.sizeOf(context).shortestSide >= 600;
 
 /// A tablet held sideways (or a big one): wide enough for a list with the
 /// record open beside it.

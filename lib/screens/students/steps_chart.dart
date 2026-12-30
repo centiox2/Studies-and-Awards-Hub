@@ -294,7 +294,7 @@ class _StudentStepsChartState extends State<StudentStepsChart> {
                                     buckets[i].label,
                                     style: label?.copyWith(
                                       fontWeight: picked == i
-                                          ? FontWeight.w700
+                                          ? FontWeight.w600
                                           : null,
                                     ),
                                   ),

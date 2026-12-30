@@ -2071,7 +2071,7 @@ class _StageTile extends StatelessWidget {
                   Text(
                     '$count',
                     style: Dt.tab(theme.textTheme.headlineMedium!).copyWith(
-                      fontWeight: FontWeight.w700,
+                      fontWeight: FontWeight.w600,
                       color: warn ? c.warningFg : null,
                     ),
                   ),

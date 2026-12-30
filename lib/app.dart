@@ -25,6 +25,7 @@ import 'screens/bar_actions.dart';
 import 'screens/menu_stars.dart';
 import 'screens/open_link.dart';
 import 'services/app_links.dart';
+import 'widgets/parts/people.dart';
 import 'widgets/role_preview_banner.dart';
 import 'widgets/section_tabs.dart';
 import 'widgets/detail_pane.dart';
@@ -126,13 +127,13 @@ class ClientTrackerApp extends ConsumerWidget {
       navigatorObservers: [DiagnosticRouteObserver()],
       // Text size (Settings or the account menu), on top of the computer's.
       builder: (context, child) {
-        // Tablets: everything big enough for a finger.
+        // Phones and tablets: everything big enough for a finger.
         // Notices: a card at the top left (widgets/app_toast.dart).
         // An admin previewing a role: the banner with the way back.
         final notices = AppToastMessenger(
           child: RolePreviewBanner(child: child!),
         );
-        final app = isTouchTablet(context)
+        final app = isTouchDevice
             ? Theme(data: _forTouch(Theme.of(context)), child: notices)
             : notices;
         if (scale == 1.0) return app;
@@ -899,10 +900,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
                             12,
                             4,
                           ),
-                          child: Text(
-                            label.toUpperCase(),
-                            style: microLabel(theme),
-                          ),
+                          child: Text(label, style: microLabel(theme)),
                         )
                       else if (i > 0)
                         Divider(height: 17, color: c.borderSubtle),
@@ -1234,7 +1232,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
                       child: GestureDetector(
                         key: const ValueKey('sidebar-scrim'),
                         onTap: () => _moveSidebar(ref, collapsed: true),
-                        child: const ColoredBox(color: Color(0x730A0E14)),
+                        child: ColoredBox(color: c.scrim),
                       ),
                     ),
                   ),
@@ -1614,7 +1612,7 @@ class _AppSidebar extends ConsumerWidget {
     final c = context.clarity;
     Widget heading(String text) => Padding(
       padding: const EdgeInsets.fromLTRB(12, 14, 12, 6),
-      child: Text(text.toUpperCase(), style: microLabel(theme)),
+      child: Text(text, style: microLabel(theme)),
     );
     final top = [
       for (final e in menu)
@@ -1937,19 +1935,8 @@ class _UserRow extends ConsumerWidget {
     final role = ref.watch(sessionProvider);
     final user = ref.watch(currentUserProvider);
     final name = user?.fullName ?? role?.label ?? '';
-    final initials = initialsOf(name);
     final dark = theme.brightness == Brightness.dark;
-    final avatar = CircleAvatar(
-      radius: 15,
-      backgroundColor: c.selectedBg,
-      child: Text(
-        initials,
-        style: theme.textTheme.labelSmall?.copyWith(
-          fontWeight: FontWeight.w600,
-          color: c.text,
-        ),
-      ),
-    );
+    final avatar = PersonFace(name, size: 30);
     final account = MenuAnchor(
       alignmentOffset: const Offset(0, -4),
       menuChildren: [
@@ -2216,7 +2203,7 @@ class _PhoneHeader extends ConsumerWidget {
               style: theme.textTheme.headlineMedium?.copyWith(
                 fontSize: 30,
                 height: 1.12,
-                fontWeight: FontWeight.w700,
+                fontWeight: FontWeight.w600,
                 letterSpacing: -0.6,
                 color: c.text,
               ),
@@ -2257,14 +2244,12 @@ class _PhoneHeader extends ConsumerWidget {
   }
 }
 
-/// The signed-in person's initials in a circle: opens the account sheet.
+/// The signed-in person's face: opens the account sheet.
 class _AccountButton extends ConsumerWidget {
   const _AccountButton();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final theme = Theme.of(context);
-    final c = context.clarity;
     final role = ref.watch(sessionProvider);
     final user = ref.watch(currentUserProvider);
     final name = user?.fullName ?? role?.label ?? '';
@@ -2274,22 +2259,9 @@ class _AccountButton extends ConsumerWidget {
         key: const ValueKey('phone-menu'),
         radius: 22,
         onTap: () => _showAccountSheet(context, ref),
-        child: Container(
-          width: 34,
-          height: 34,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: c.selectedBg,
-            shape: BoxShape.circle,
-            border: Border.all(color: c.border),
-          ),
-          child: Text(
-            initialsOf(name),
-            style: theme.textTheme.labelMedium?.copyWith(
-              fontWeight: FontWeight.w600,
-              color: c.text,
-            ),
-          ),
+        child: SizedBox.square(
+          dimension: 48,
+          child: Center(child: PersonFace(name, size: 34)),
         ),
       ),
     );
@@ -2346,17 +2318,7 @@ void _showAccountSheet(BuildContext context, WidgetRef ref) {
                 padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
                 child: Row(
                   children: [
-                    CircleAvatar(
-                      radius: 22,
-                      backgroundColor: c.selectedBg,
-                      child: Text(
-                        initialsOf(name),
-                        style: theme.textTheme.titleSmall?.copyWith(
-                          fontWeight: FontWeight.w600,
-                          color: c.text,
-                        ),
-                      ),
-                    ),
+                    PersonFace(name, size: 44),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Column(

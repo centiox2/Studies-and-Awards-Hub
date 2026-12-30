@@ -89,7 +89,7 @@ void main() {
     if (today.weekday <= DateTime.friday) {
       final col = find.byKey(ValueKey('week-col-${dateKey(today)}'));
       expect(
-        find.descendant(of: col, matching: find.text('TODAY')),
+        find.descendant(of: col, matching: find.text('Today')),
         findsOneWidget,
       );
       expect(

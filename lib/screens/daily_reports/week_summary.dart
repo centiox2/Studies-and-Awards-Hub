@@ -121,7 +121,7 @@ class _WeekSummaryPanelState extends ConsumerState<WeekSummaryPanel> {
                     Text(
                       'Week summary',
                       style: theme.textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w700,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                     Text(
@@ -354,7 +354,7 @@ class _WeekSummaryPanelState extends ConsumerState<WeekSummaryPanel> {
                       textAlign: TextAlign.right,
                       style: num.copyWith(
                         color: colour(id),
-                        fontWeight: colour(id) == null ? null : FontWeight.w700,
+                        fontWeight: colour(id) == null ? null : FontWeight.w600,
                       ),
                     ),
                   ),

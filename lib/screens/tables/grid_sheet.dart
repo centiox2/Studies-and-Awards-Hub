@@ -1634,7 +1634,7 @@ class _GridSheetState extends State<GridSheet> {
     final addHeight = math.max(scaler.scale(18) + 14, gridTouch ? 42.0 : 0.0);
     const gap = 8.0;
 
-    final groupColour = dark ? c.neutralBg : const Color(0xFFF6F8FC);
+    final groupColour = dark ? c.neutralBg : c.fill;
     final uses = <int, GridUse>{
       for (final f in config.filters)
         if (f.complete) f.field: GridUse.filtered,
@@ -2436,14 +2436,13 @@ class _GridSheetState extends State<GridSheet> {
                                 children: [
                                   if (groupedBy != null)
                                     Text(
-                                      groupedBy.toUpperCase(),
+                                      groupedBy,
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                       style: small.copyWith(
                                         color: c.textMuted,
                                         fontSize: 10,
                                         height: 1.2,
-                                        letterSpacing: .4,
                                       ),
                                     ),
                                   const SizedBox(height: 2),

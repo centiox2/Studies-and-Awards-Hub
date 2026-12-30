@@ -16,6 +16,7 @@ import '../../services/export_actions.dart';
 import '../../services/file_delivery.dart';
 import '../../services/search_text.dart';
 import '../../state/app_state.dart';
+import '../../widgets/parts/people.dart';
 import 'help_section.dart';
 import '../../state/cloud_sync.dart';
 import '../../widgets/card_board.dart';
@@ -1411,7 +1412,7 @@ Future<void> _createRecoveryCode(BuildContext context, WidgetRef ref) async {
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.headlineSmall?.copyWith(
                 fontFamily: 'monospace',
-                fontWeight: FontWeight.w700,
+                fontWeight: FontWeight.w600,
                 letterSpacing: 1.5,
               ),
             ),
@@ -1753,17 +1754,7 @@ class _YouSection extends ConsumerWidget {
           children: [
             Row(
               children: [
-                CircleAvatar(
-                  radius: 20,
-                  backgroundColor: c.accentSoft,
-                  child: Text(
-                    initialsOf(user.fullName),
-                    style: theme.textTheme.labelLarge?.copyWith(
-                      color: c.accent,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
+                PersonFace(user.fullName, size: 40),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(

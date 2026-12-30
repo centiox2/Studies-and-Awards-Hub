@@ -76,7 +76,7 @@ class _WorkloadDialog extends StatelessWidget {
         n == 0 ? '–' : '$n',
         textAlign: TextAlign.right,
         style: Dt.tab(theme.textTheme.bodyMedium!).copyWith(
-          fontWeight: strong ? FontWeight.w700 : null,
+          fontWeight: strong ? FontWeight.w600 : null,
           color: n == 0 ? c.textMuted : color,
         ),
       ),

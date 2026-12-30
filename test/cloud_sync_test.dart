@@ -7700,7 +7700,7 @@ void main() {
 
     // New: under its own heading at the top of To do, marked with a dot.
     expect(find.byKey(const ValueKey('board-new-section')), findsOneWidget);
-    expect(find.text('NEW · 1'), findsOneWidget);
+    expect(find.text('New · 1'), findsOneWidget);
     expect(find.byKey(const ValueKey('board-fresh-82')), findsOneWidget);
     expect(top(82), lessThan(top(80)));
     expect(

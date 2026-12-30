@@ -153,7 +153,7 @@ class HomePagesCard extends ConsumerWidget {
                 if (stars.isNotEmpty) ...[
                   Padding(
                     padding: const EdgeInsets.fromLTRB(8, 12, 8, 2),
-                    child: Text('STARRED', style: microLabel(theme)),
+                    child: Text('Starred', style: microLabel(theme)),
                   ),
                   for (final s in stars)
                     HomeRow(

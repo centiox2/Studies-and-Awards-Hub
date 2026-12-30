@@ -182,6 +182,9 @@ class Clarity extends ThemeExtension<Clarity> {
   Color get brandGold => gold;
   static const gold = Color(0xFFF5B400);
 
+  /// Letters on the logo's gold, in light and dark.
+  static const onGold = Color(0xFF1C1C1A);
+
   ToneSet tone(Tone t) => switch (t) {
     Tone.neutral => neutral,
     Tone.blue => blue,
@@ -196,13 +199,17 @@ class Clarity extends ThemeExtension<Clarity> {
       t == Tone.neutral ? neutral.bg : Color.lerp(bg, tone(t).bg, .55)!;
 
   /// The disc for a person: the same for the same first name on every page.
-  ({Color disc, Color letters}) person(String name) {
+  ({Color disc, Color letters}) person(String name) =>
+      people[personPlace(name)];
+
+  /// Which of [people] is theirs.
+  int personPlace(String name) {
     final first = name.trim().toLowerCase().split(RegExp(r'\s+')).first;
     var h = 0;
     for (final unit in first.codeUnits) {
       h = (h * 31 + unit) & 0x3fffffff;
     }
-    return people[h % people.length];
+    return h % people.length;
   }
 
   // ---- Shadows -------------------------------------------------------------
@@ -345,7 +352,7 @@ class Clarity extends ThemeExtension<Clarity> {
     seriesThird: Color(0xFF0E9F75),
     seriesFourth: Color(0xFFE0517A),
     people: [
-      (disc: gold, letters: Color(0xFF1C1C1A)),
+      (disc: gold, letters: onGold),
       (disc: Color(0xFF0B2E6B), letters: _white),
       (disc: Color(0xFF0E7C66), letters: _white),
       (disc: Color(0xFF7C3AED), letters: _white),
@@ -421,7 +428,7 @@ class Clarity extends ThemeExtension<Clarity> {
     seriesThird: Color(0xFF2FD4A0),
     seriesFourth: Color(0xFFFF9DB6),
     people: [
-      (disc: gold, letters: Color(0xFF1C1C1A)),
+      (disc: gold, letters: onGold),
       (disc: Color(0xFF3B62AE), letters: _white),
       (disc: Color(0xFF0E7C66), letters: _white),
       (disc: Color(0xFF7C3AED), letters: _white),

@@ -471,7 +471,7 @@ void main() {
       await tester.pumpAndSettle();
       final centre = find.byKey(const ValueKey('notifications-list'));
       expect(
-        find.descendant(of: centre, matching: find.text('TODAY')),
+        find.descendant(of: centre, matching: find.text('Today')),
         findsOne,
       );
       expect(
@@ -480,7 +480,7 @@ void main() {
       );
       // Further down the list.
       await tester.scrollUntilVisible(
-        find.text('EARLIER'),
+        find.text('Earlier'),
         120,
         scrollable: find.descendant(
           of: find.byKey(const ValueKey('notifications-scroll')),
@@ -488,7 +488,7 @@ void main() {
         ),
       );
       expect(
-        find.descendant(of: centre, matching: find.text('EARLIER')),
+        find.descendant(of: centre, matching: find.text('Earlier')),
         findsOne,
       );
       expect(find.text('3 new'), findsOne);

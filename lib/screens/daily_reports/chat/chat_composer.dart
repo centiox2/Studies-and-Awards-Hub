@@ -603,7 +603,7 @@ class ChatComposerState extends ConsumerState<ChatComposer> {
                 overflow: TextOverflow.ellipsis,
                 style: theme.textTheme.labelMedium?.copyWith(
                   color: c.theirsText,
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
               if (words.isNotEmpty)
@@ -807,9 +807,9 @@ class ChatComposerState extends ConsumerState<ChatComposer> {
     tooltip: tooltip,
     style: IconButton.styleFrom(
       backgroundColor: c.gold,
-      foregroundColor: const Color(0xFF1B1B1D),
+      foregroundColor: Clarity.onGold,
       disabledBackgroundColor: c.gold.withValues(alpha: .4),
-      disabledForegroundColor: const Color(0x991B1B1D),
+      disabledForegroundColor: Clarity.onGold.withValues(alpha: .6),
       shape: const CircleBorder(),
       fixedSize: const Size.square(44),
       minimumSize: const Size.square(44),

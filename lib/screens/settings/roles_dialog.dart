@@ -431,7 +431,7 @@ class _RoleEditorState extends ConsumerState<RoleEditor> {
                 style: muted,
               ),
               const SizedBox(height: 14),
-              Text('PAGE ACCESS', style: microLabel(theme)),
+              Text('Page access', style: microLabel(theme)),
               const SizedBox(height: 6),
               Wrap(
                 spacing: 6,
@@ -460,7 +460,7 @@ class _RoleEditorState extends ConsumerState<RoleEditor> {
                 style: muted,
               ),
               const SizedBox(height: 14),
-              Text('OVERVIEW CARDS', style: microLabel(theme)),
+              Text('Overview cards', style: microLabel(theme)),
               const SizedBox(height: 6),
               Wrap(
                 spacing: 6,

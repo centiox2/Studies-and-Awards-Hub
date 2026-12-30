@@ -9,6 +9,7 @@ import '../../repositories/client_count_repository.dart';
 import '../../state/app_state.dart';
 import '../../widgets/clarity.dart';
 import '../../widgets/panels.dart';
+import '../../widgets/parts/people.dart';
 import '../../widgets/undo_snack.dart';
 import '../reports/reports_screen.dart' show showStaffProfile;
 import '../../widgets/dispose_with.dart';
@@ -504,26 +505,7 @@ class _StaffRow extends StatelessWidget {
             width: _avatarW,
             child: Align(
               alignment: Alignment.centerLeft,
-              child: Container(
-                width: 28,
-                height: 28,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: scheme.surfaceContainerHigh,
-                ),
-                child: Text(
-                  member.name.isEmpty
-                      ? '?'
-                      : member.name.trim().contains(' ')
-                      ? initialsOf(member.name)
-                      : member.name.characters.first.toUpperCase(),
-                  style: theme.textTheme.labelMedium?.copyWith(
-                    fontWeight: FontWeight.w600,
-                    color: scheme.onSurfaceVariant,
-                  ),
-                ),
-              ),
+              child: PersonFace(member.name),
             ),
           ),
           Expanded(

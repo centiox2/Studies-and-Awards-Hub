@@ -431,7 +431,7 @@ class _TimelineRow extends StatelessWidget {
                               'Next',
                               style: theme.textTheme.labelSmall?.copyWith(
                                 color: c.accent,
-                                fontWeight: FontWeight.w700,
+                                fontWeight: FontWeight.w600,
                               ),
                             ),
                           ),

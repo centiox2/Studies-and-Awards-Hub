@@ -155,7 +155,7 @@ class _ReportInsightsState extends ConsumerState<ReportInsights> {
           title,
           key: const ValueKey('insights-title'),
           style: theme.textTheme.titleMedium?.copyWith(
-            fontWeight: FontWeight.w700,
+            fontWeight: FontWeight.w600,
           ),
         ),
         if (departments.length > 1 && widget.meta.scope == ReportScope.all)
@@ -384,7 +384,7 @@ class _Kpi extends StatelessWidget {
           Text(
             value,
             style: theme.textTheme.headlineMedium?.copyWith(
-              fontWeight: FontWeight.w800,
+              fontWeight: FontWeight.w600,
               fontSize: 32,
               letterSpacing: -0.5,
             ),
@@ -449,15 +449,9 @@ class _Legend extends StatelessWidget {
     );
   }
   if (ratio >= 0.6) {
-    return (
-      dark ? const Color(0xFF173D27) : const Color(0xFFDCFCE7),
-      dark ? const Color(0xFF86EFAC) : const Color(0xFF166534),
-    );
+    return (c.green.bg, c.green.fg);
   }
-  return (
-    dark ? const Color(0xFF3A1B1E) : const Color(0xFFFDE8E8),
-    dark ? const Color(0xFFFFB4B4) : c.text,
-  );
+  return (c.red.bg, c.red.fg);
 }
 
 class _Panel extends StatelessWidget {
@@ -496,7 +490,7 @@ class _Panel extends StatelessWidget {
               Text(
                 title,
                 style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
               ?trailing,
@@ -584,7 +578,7 @@ class _Calendar extends StatelessWidget {
                     Text(
                       '${d.day}',
                       style: theme.textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w700,
+                        fontWeight: FontWeight.w600,
                         color: fg,
                       ),
                     ),
@@ -677,7 +671,7 @@ class _DayDetail extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.only(top: 6, bottom: 4),
                 child: Text(
-                  '${s.label.toUpperCase()} · ${list.length}',
+                  '${s.label} · ${list.length}',
                   style: microLabel(
                     theme,
                     color: switch (s) {
@@ -794,7 +788,7 @@ class _DepartmentBars extends StatelessWidget {
                     color: switch (e.value.onTime / e.value.expected) {
                       >= 0.9 => StateColors.approved(theme),
                       >= 0.8 => c.textMuted,
-                      _ => const Color(0xFFEA580C),
+                      _ => c.amber.solid,
                     },
                   ),
                 ),

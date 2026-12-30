@@ -400,7 +400,7 @@ class StackedDayChart extends StatelessWidget {
                         maxLines: 1,
                         style: small.copyWith(
                           fontWeight: sameDay(d.date, now)
-                              ? FontWeight.w700
+                              ? FontWeight.w600
                               : FontWeight.w400,
                           color: sameDay(d.date, now) ? c.text : c.textMuted,
                         ),

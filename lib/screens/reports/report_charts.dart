@@ -199,7 +199,7 @@ class _StaffDayMatrixState extends State<_StaffDayMatrix> {
           textAlign: TextAlign.center,
           style: head.copyWith(
             height: 1.15,
-            fontWeight: today ? FontWeight.w700 : null,
+            fontWeight: today ? FontWeight.w600 : null,
             color: today ? scheme.onSurface : null,
           ),
         ),

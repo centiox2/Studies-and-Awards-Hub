@@ -5,6 +5,7 @@ import 'package:intl/intl.dart' hide TextDirection;
 
 import '../../../design/app_theme.dart';
 import '../../../models/daily_report.dart';
+import '../../../widgets/parts/people.dart';
 import '../comment_reactions.dart' show reactedBy;
 import 'chat_controller.dart';
 import 'chat_style.dart';
@@ -19,14 +20,14 @@ class ChatQuote {
   const ChatQuote({
     required this.who,
     required this.words,
-    this.place,
+    this.mine = false,
     this.onTap,
   });
 
   final String who;
 
-  /// Whose colour the name has (null: your own message).
-  final int? place;
+  /// Your own message.
+  final bool mine;
   final String words;
 
   /// Goes to it.
@@ -40,7 +41,6 @@ class ChatBubble extends StatefulWidget {
     required this.mine,
     required this.first,
     required this.name,
-    required this.place,
     required this.body,
     required this.at,
     required this.controller,
@@ -67,8 +67,6 @@ class ChatBubble extends StatefulWidget {
   final bool first;
   final String name;
 
-  /// Their place among the people on the task (their colour).
-  final int place;
   final String body;
   final DateTime at;
   final TaskChatController controller;
@@ -148,7 +146,7 @@ class _ChatBubbleState extends State<ChatBubble> {
                   child: w.first
                       ? Align(
                           alignment: Alignment.topLeft,
-                          child: ChatInitial(w.name, place: w.place, size: 30),
+                          child: PersonFace(w.name, size: 30),
                         )
                       : null,
                 ),
@@ -284,8 +282,8 @@ class _ChatBubbleState extends State<ChatBubble> {
               overflow: TextOverflow.ellipsis,
               style: base.copyWith(
                 fontSize: 13.5,
-                fontWeight: FontWeight.w700,
-                color: chatPerson(w.place, theme.brightness).name,
+                fontWeight: FontWeight.w600,
+                color: chatName(Clarity.of(theme), w.name),
               ),
             ),
           ),
@@ -512,15 +510,12 @@ class _ChatBubbleState extends State<ChatBubble> {
                   overflow: TextOverflow.ellipsis,
                   style: base.copyWith(
                     fontSize: 12.5,
-                    fontWeight: FontWeight.w700,
+                    fontWeight: FontWeight.w600,
                     color: mine
                         ? c.gold
-                        : q.place == null
+                        : q.mine
                         ? c.link
-                        : chatPerson(
-                            q.place!,
-                            Theme.of(context).brightness,
-                          ).name,
+                        : chatName(context.clarity, q.who),
                   ),
                 ),
                 Text(
@@ -718,8 +713,8 @@ class FileEnding extends StatelessWidget {
           style: const TextStyle(
             fontFamily: Dt.font,
             fontSize: 11,
-            fontWeight: FontWeight.w700,
-            color: Color(0xFF1B1B1D),
+            fontWeight: FontWeight.w600,
+            color: Clarity.onGold,
           ),
         ),
       ),
@@ -978,7 +973,7 @@ class ChatVoice extends StatelessWidget {
                             padding: EdgeInsets.all(11),
                             child: CircularProgressIndicator(
                               strokeWidth: 2.4,
-                              color: Color(0xFF1B1B1D),
+                              color: Clarity.onGold,
                             ),
                           )
                         : Icon(
@@ -986,7 +981,7 @@ class ChatVoice extends StatelessWidget {
                                 ? Icons.pause_rounded
                                 : Icons.play_arrow_rounded,
                             size: 26,
-                            color: const Color(0xFF1B1B1D),
+                            color: Clarity.onGold,
                             semanticLabel: playing
                                 ? 'Pause'
                                 : 'Play the voice message',

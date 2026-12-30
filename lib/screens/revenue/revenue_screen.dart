@@ -423,7 +423,7 @@ class _RevenueScreenState extends ConsumerState<RevenueScreen> {
                     key: const ValueKey('revenue-summary-total'),
                     maxLines: 1,
                     style: Dt.tab(theme.textTheme.headlineMedium!)
-                        .copyWith(fontWeight: FontWeight.w700),
+                        .copyWith(fontWeight: FontWeight.w600),
                   ),
                 ),
               ),
@@ -723,7 +723,7 @@ class _TotalCard extends StatelessWidget {
               total,
               maxLines: 1,
               style: Dt.tab(theme.textTheme.headlineMedium!)
-                  .copyWith(fontWeight: FontWeight.w700),
+                  .copyWith(fontWeight: FontWeight.w600),
             ),
           ),
           const SizedBox(height: 2),
@@ -1324,7 +1324,7 @@ class _WeekBars extends StatelessWidget {
       final label = Text(
         DateFormat('EEE').format(day.date),
         style: theme.textTheme.bodySmall?.copyWith(
-          fontWeight: active ? FontWeight.w700 : null,
+          fontWeight: active ? FontWeight.w600 : null,
           color: day.date.isAfter(today) ? Dt.textMuted(theme) : null,
         ),
       );
@@ -1332,7 +1332,7 @@ class _WeekBars extends StatelessWidget {
         day.entries == 0 ? '–' : formatMoney(day.totalCents, currency),
         textAlign: TextAlign.end,
         style: Dt.tab(theme.textTheme.bodySmall!)
-            .copyWith(fontWeight: active ? FontWeight.w700 : null),
+            .copyWith(fontWeight: active ? FontWeight.w600 : null),
       );
       final bar = ClipRRect(
         borderRadius: BorderRadius.circular(3),

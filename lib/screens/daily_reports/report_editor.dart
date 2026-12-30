@@ -1067,7 +1067,7 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
             text,
             style: theme.textTheme.titleSmall?.copyWith(
               fontSize: 13.5,
-              fontWeight: FontWeight.w700,
+              fontWeight: FontWeight.w600,
             ),
           ),
         ),
@@ -1089,7 +1089,7 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
       text,
       style: theme.textTheme.titleSmall?.copyWith(
         fontSize: 13.5,
-        fontWeight: FontWeight.w700,
+        fontWeight: FontWeight.w600,
       ),
     ),
   );
@@ -1151,7 +1151,7 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
                         isToday && !_assign ? 'Today' : _shortDay.format(d),
                         maxLines: 1,
                         style: theme.textTheme.titleSmall?.copyWith(
-                          fontWeight: past ? FontWeight.w500 : FontWeight.w700,
+                          fontWeight: past ? FontWeight.w500 : FontWeight.w600,
                           fontSize: 15,
                           color: fg,
                         ),
@@ -1749,7 +1749,7 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
               contextMenuBuilder: spellCheckMenu,
               textInputAction: TextInputAction.next,
               style: theme.textTheme.headlineSmall?.copyWith(
-                fontWeight: FontWeight.w800,
+                fontWeight: FontWeight.w600,
                 fontSize: phone ? 22 : 27,
                 letterSpacing: -0.3,
               ),
@@ -1758,7 +1758,7 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
                     ? 'What you did, e.g. Followed up 12 applications'
                     : 'Task title',
                 theme.textTheme.headlineSmall?.copyWith(
-                  fontWeight: FontWeight.w800,
+                  fontWeight: FontWeight.w600,
                   fontSize: phone ? 22 : 27,
                   letterSpacing: -0.3,
                   color: c.textMuted,
@@ -1831,7 +1831,7 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
                         'When is it due?',
                         style: theme.textTheme.titleSmall?.copyWith(
                           fontSize: 15,
-                          fontWeight: FontWeight.w700,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
                     ),
@@ -2141,7 +2141,7 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
                               .copyWith(
                                 textStyle: WidgetStatePropertyAll(
                                   theme.textTheme.titleSmall?.copyWith(
-                                    fontWeight: FontWeight.w700,
+                                    fontWeight: FontWeight.w600,
                                     fontSize: 15,
                                   ),
                                 ),
@@ -2618,7 +2618,7 @@ class _SubmitDialogState extends ConsumerState<_SubmitDialog> {
               Text(
                 'Department counts',
                 style: theme.textTheme.titleSmall?.copyWith(
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
               const SizedBox(height: 6),

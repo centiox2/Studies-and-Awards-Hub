@@ -385,14 +385,14 @@ class _VisaFieldsState extends ConsumerState<VisaFields> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text('CLIENT', style: microLabel(theme)),
+        Text('Client', style: microLabel(theme)),
         const SizedBox(height: 6),
         if (_v.client == null)
           _ClientField(enabled: widget.enabled, onPicked: _pickClient)
         else
           _clientCard(theme, c),
         const SizedBox(height: 16),
-        Text('COUNTRY', style: microLabel(theme)),
+        Text('Country', style: microLabel(theme)),
         const SizedBox(height: 6),
         CountryPicker(
           keyPrefix: 'visa-country',
@@ -405,7 +405,7 @@ class _VisaFieldsState extends ConsumerState<VisaFields> {
               : null,
         ),
         const SizedBox(height: 16),
-        Text('GOOGLE DRIVE FOLDER', style: microLabel(theme)),
+        Text('Google Drive folder', style: microLabel(theme)),
         const SizedBox(height: 6),
         _folderCard(theme, c, muted),
         const SizedBox(height: 18),

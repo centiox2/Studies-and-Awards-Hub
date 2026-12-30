@@ -325,10 +325,9 @@ class _PickerHeading extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.only(top: 16, bottom: 4),
     child: Text(
-      text.toUpperCase(),
+      text,
       style: Theme.of(context).textTheme.labelSmall?.copyWith(
         color: context.clarity.textMuted,
-        letterSpacing: 0.8,
         fontWeight: FontWeight.w600,
       ),
     ),

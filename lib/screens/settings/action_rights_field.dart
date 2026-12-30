@@ -47,7 +47,7 @@ class ActionRightsField extends StatelessWidget {
     );
     final header = [
       const SizedBox(height: 14),
-      Text('ACTIONS', style: microLabel(theme)),
+      Text('Actions', style: microLabel(theme)),
       const SizedBox(height: 6),
     ];
     if (level == UserRole.admin) {

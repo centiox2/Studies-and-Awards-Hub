@@ -406,7 +406,7 @@ class _ChecklistEditorState extends State<ChecklistEditor> {
     final change = widget.canChange ?? widget.enabled;
     final heading = theme.textTheme.titleSmall?.copyWith(
       fontSize: 15,
-      fontWeight: FontWeight.w700,
+      fontWeight: FontWeight.w600,
     );
     return Column(
       key: const ValueKey('checklist'),
@@ -642,9 +642,7 @@ class _ChecklistEditorState extends State<ChecklistEditor> {
                   if (!s.contains(WidgetState.selected)) {
                     return Colors.transparent;
                   }
-                  final green = theme.brightness == Brightness.dark
-                      ? const Color(0xFF22A355)
-                      : const Color(0xFF15803D);
+                  final green = Clarity.light.green.solid;
                   return s.contains(WidgetState.disabled)
                       ? Color.alphaBlend(green.withValues(alpha: .6), c.surface)
                       : green;

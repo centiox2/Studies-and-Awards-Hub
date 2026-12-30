@@ -83,7 +83,7 @@ void main() {
     expect(
       find.descendant(
         of: find.byKey(const ValueKey('quick-search')),
-        matching: find.text('CLIENTS'),
+        matching: find.text('Clients'),
       ),
       findsOneWidget,
     );

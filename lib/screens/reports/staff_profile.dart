@@ -182,16 +182,7 @@ class _StaffProfileDialog extends ConsumerWidget {
               padding: const EdgeInsets.fromLTRB(20, 14, 8, 8),
               child: Row(
                 children: [
-                  CircleAvatar(
-                    radius: 18,
-                    backgroundColor: theme.colorScheme.surfaceContainerHigh,
-                    child: Text(
-                      title.isEmpty
-                          ? '?'
-                          : title.characters.first.toUpperCase(),
-                      style: theme.textTheme.titleSmall,
-                    ),
-                  ),
+                  PersonFace(title, size: 36),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(

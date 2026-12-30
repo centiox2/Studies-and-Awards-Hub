@@ -15,7 +15,7 @@ class SectionHeader extends StatelessWidget {
     final theme = Theme.of(context);
     return Row(
       children: [
-        Text(title.toUpperCase(), style: microLabel(theme)),
+        Text(title, style: microLabel(theme)),
         const Spacer(),
         ?trailing,
       ],

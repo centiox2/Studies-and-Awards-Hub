@@ -27,6 +27,7 @@ import '../../widgets/detail_pane.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/motion.dart';
 import '../../widgets/panels.dart';
+import '../../widgets/parts/people.dart';
 import '../../widgets/section_tabs.dart';
 import '../applications/applications_screen.dart' show ApplicationUpdateRow;
 import '../../services/student_history.dart';
@@ -1190,7 +1191,7 @@ TextStyle _headStyle(ThemeData theme) =>
 
 TextStyle _num(ThemeData theme, {Color? color, bool bold = false}) => Dt.tab(
   theme.textTheme.bodyMedium!,
-).copyWith(color: color, fontWeight: bold ? FontWeight.w700 : FontWeight.w500);
+).copyWith(color: color, fontWeight: bold ? FontWeight.w600 : FontWeight.w500);
 
 Widget _count(ThemeData theme, int v, {Color? color, bool bold = false}) =>
     Text(

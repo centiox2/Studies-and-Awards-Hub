@@ -235,7 +235,7 @@ class _Header extends StatelessWidget {
                   Text(
                     'Visa checklists',
                     style: theme.textTheme.titleLarge?.copyWith(
-                      fontWeight: FontWeight.w700,
+                      fontWeight: FontWeight.w600,
                       letterSpacing: -0.2,
                     ),
                   ),
@@ -306,7 +306,7 @@ class _Header extends StatelessWidget {
                       Text(
                         s.$2,
                         style: Dt.tab(theme.textTheme.titleMedium!).copyWith(
-                          fontWeight: FontWeight.w700,
+                          fontWeight: FontWeight.w600,
                           color:
                               s.$4 == const ValueKey('visa-stat-problems') &&
                                   s.$2 != '0'

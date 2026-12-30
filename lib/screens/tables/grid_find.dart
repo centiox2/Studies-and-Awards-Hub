@@ -20,7 +20,7 @@ Future<void> showGridFind(BuildContext context, {String query = ''}) =>
     showAppDialog<void>(
       page: true,
       context: context,
-      barrierColor: Colors.black54,
+      barrierColor: context.clarity.scrim,
       builder: (_) => _GridFindDialog(query: query),
     );
 
@@ -33,7 +33,7 @@ Future<GridPicked?> pickGridRecord(
 }) => showAppDialog<GridPicked>(
   page: true,
   context: context,
-  barrierColor: Colors.black54,
+  barrierColor: context.clarity.scrim,
   builder: (_) => _GridFindDialog(query: query, without: without),
 );
 

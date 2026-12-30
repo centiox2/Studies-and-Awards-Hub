@@ -120,7 +120,6 @@ class _NotificationsSectionState extends ConsumerState<NotificationsSection> {
     final head = theme.textTheme.labelMedium?.copyWith(
       color: c.textMuted,
       fontWeight: FontWeight.w600,
-      letterSpacing: .2,
     );
     final quiet = s.hasQuietHours;
     final digestOn = s.digestMinute != null && s.underBell('digest');
@@ -614,7 +613,7 @@ class _Heading extends StatelessWidget {
                 Text(
                   title,
                   style: theme.textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.w700,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
                 const SizedBox(height: 2),

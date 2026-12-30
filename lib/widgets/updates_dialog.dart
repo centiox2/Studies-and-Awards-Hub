@@ -100,7 +100,7 @@ class _UpdatesDialogState<T> extends State<_UpdatesDialog<T>> {
                     child: Text(
                       '${widget.title} · ${widget.items.length}',
                       style: theme.textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                   ),

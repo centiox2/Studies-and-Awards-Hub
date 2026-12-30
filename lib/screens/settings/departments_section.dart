@@ -1,4 +1,5 @@
 import '../../widgets/motion.dart';
+import '../../widgets/parts/people.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -567,7 +568,7 @@ class _PersonChip extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          _Initials(user.fullName),
+          PersonFace(user.fullName, size: 20),
           const SizedBox(width: 6),
           Text(
             head ? '${user.fullName} · Head' : user.fullName,
@@ -577,36 +578,6 @@ class _PersonChip extends StatelessWidget {
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _Initials extends StatelessWidget {
-  const _Initials(this.name);
-  final String name;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final c = Clarity.of(theme);
-    final parts = name.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty);
-    final text = parts.isEmpty
-        ? '?'
-        : parts.length == 1
-        ? parts.first.characters.first.toUpperCase()
-        : (parts.first.characters.first + parts.last.characters.first)
-              .toUpperCase();
-    return CircleAvatar(
-      radius: 10,
-      backgroundColor: c.surface,
-      child: Text(
-        text,
-        style: theme.textTheme.labelSmall?.copyWith(
-          fontSize: 8.5,
-          fontWeight: FontWeight.w700,
-          color: c.textSecondary,
-        ),
       ),
     );
   }

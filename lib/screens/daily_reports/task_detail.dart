@@ -89,7 +89,7 @@ Future<bool> showReportDetails(
         context: context,
         barrierDismissible: true,
         barrierLabel: 'Close',
-        barrierColor: const Color(0x730A0E14),
+        barrierColor: context.clarity.scrim,
         transitionDuration: MediaQuery.disableAnimationsOf(context)
             ? Duration.zero
             : const Duration(milliseconds: 180),
@@ -151,7 +151,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
 
   TextStyle? _titleStyle(ThemeData theme) =>
       theme.textTheme.headlineSmall?.copyWith(
-        fontWeight: FontWeight.w700,
+        fontWeight: FontWeight.w600,
         fontSize: 20,
         height: 1.25,
         letterSpacing: -0.2,
@@ -1258,8 +1258,8 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
                           ? '1 new message'
                           : '$n new messages',
                       style: theme.textTheme.labelSmall?.copyWith(
-                        color: const Color(0xFF1B1B1D),
-                        fontWeight: FontWeight.w700,
+                        color: Clarity.onGold,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                   ),
@@ -1354,8 +1354,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
                     key: const ValueKey('task-id'),
                     style: theme.textTheme.titleSmall?.copyWith(
                       fontSize: 14,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: .5,
+                      fontWeight: FontWeight.w600,
                       fontFeatures: const [FontFeature.tabularFigures()],
                     ),
                   ),
@@ -2003,7 +2002,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
   }
 
   TextStyle? _sectionStyle(ThemeData theme) => theme.textTheme.titleSmall
-      ?.copyWith(fontWeight: FontWeight.w700, fontSize: 15);
+      ?.copyWith(fontWeight: FontWeight.w600, fontSize: 15);
 
   /// A part of the details: its name and what it's for beside it (over it
   /// when there's no room).
@@ -2172,7 +2171,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
                 '${t.reviewedAt == null ? '' : ' ${_when(t.reviewedAt!)}'}',
                 style: theme.textTheme.bodyMedium?.copyWith(
                   color: fg,
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
             ),
@@ -2556,7 +2555,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
                       style: theme.textTheme.labelSmall?.copyWith(
                         fontSize: 11,
                         height: 1.2,
-                        fontWeight: isToday ? FontWeight.w700 : null,
+                        fontWeight: isToday ? FontWeight.w600 : null,
                         color: selected
                             ? c.surface.withValues(alpha: .85)
                             : isToday
@@ -2567,7 +2566,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
                     Text(
                       '${d.day}',
                       style: theme.textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w700,
+                        fontWeight: FontWeight.w600,
                         fontSize: 15,
                         height: 1.25,
                         color: ink,
@@ -3347,7 +3346,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
       Text(
         'Note to ${_doer == 'You' ? 'yourself' : _doer}',
         style: theme.textTheme.labelMedium?.copyWith(
-          fontWeight: FontWeight.w700,
+          fontWeight: FontWeight.w600,
         ),
       ),
       const SizedBox(height: 6),
@@ -3731,7 +3730,7 @@ class _TakeBackCountdownState extends State<_TakeBackCountdown> {
                   TextSpan(
                     text: text,
                     style: TextStyle(
-                      fontWeight: FontWeight.w700,
+                      fontWeight: FontWeight.w600,
                       fontFeatures: const [FontFeature.tabularFigures()],
                       color: soon ? c.warningFg : c.text,
                     ),

@@ -818,7 +818,7 @@ class _ArticleDialog extends ConsumerWidget {
               ],
               if (a.summary.isNotEmpty) ...[
                 const SizedBox(height: 16),
-                Text('SUMMARY FROM THE SOURCE', style: microLabel(theme)),
+                Text('Summary from the source', style: microLabel(theme)),
                 const SizedBox(height: 6),
                 SelectableText(a.summary, style: theme.textTheme.bodyMedium),
               ],

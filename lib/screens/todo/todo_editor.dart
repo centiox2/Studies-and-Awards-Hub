@@ -13,6 +13,7 @@ import '../../services/daily_reports_service.dart';
 import '../../services/drafts.dart';
 import '../../services/phone_alerts.dart';
 import '../../services/todo_service.dart';
+import '../../widgets/parts/people.dart';
 import '../daily_reports/report_editor.dart' show reportSnack, taskDay;
 import '../../state/app_state.dart' show uiPrefProvider;
 import '../settings/notifications_section.dart' show todoRemindersOn;
@@ -1009,14 +1010,7 @@ class _PeoplePickerState extends ConsumerState<_PeoplePicker> {
                           ListTile(
                             key: ValueKey('todo-person-${p.id}'),
                             dense: true,
-                            leading: CircleAvatar(
-                              radius: 14,
-                              child: Text(
-                                p.name.isEmpty
-                                    ? '?'
-                                    : p.name.characters.first.toUpperCase(),
-                              ),
-                            ),
+                            leading: PersonFace(p.name),
                             title: Text(p.name),
                             subtitle: p.department == null
                                 ? null

@@ -179,7 +179,7 @@ class _GridTabsState extends ConsumerState<GridTabs> {
     final c = context.clarity;
     final strip = theme.brightness == Brightness.dark
         ? Color.alphaBlend(c.accentSoft, c.surface)
-        : const Color(0xFFFFF5DD);
+        : c.noticeBg;
     final scaler = MediaQuery.textScalerOf(context);
     final height = scaler.scale(18) + 16;
     final words = theme.textTheme.bodySmall?.copyWith(

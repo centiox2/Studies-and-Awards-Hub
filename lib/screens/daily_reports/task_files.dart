@@ -504,7 +504,7 @@ class _TaskFilesState extends ConsumerState<TaskFiles> {
                   text: 'Files',
                   style: theme.textTheme.titleSmall?.copyWith(
                     fontSize: 15,
-                    fontWeight: FontWeight.w700,
+                    fontWeight: FontWeight.w600,
                   ),
                   children: [
                     if (files != null && !_offline && !_unavailable)

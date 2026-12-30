@@ -116,7 +116,6 @@ class _NavigationEditorState extends ConsumerState<NavigationEditor> {
     final section = theme.textTheme.labelMedium?.copyWith(
       color: c.textMuted,
       fontWeight: FontWeight.w600,
-      letterSpacing: .2,
     );
     final muted = theme.textTheme.bodySmall?.copyWith(color: c.textMuted);
 
@@ -133,7 +132,7 @@ class _NavigationEditorState extends ConsumerState<NavigationEditor> {
                 ? 'Choose your bottom bar'
                 : 'Customize bottom bar',
             style: theme.textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.w700,
+              fontWeight: FontWeight.w600,
             ),
           ),
           const SizedBox(height: 4),
@@ -165,7 +164,7 @@ class _NavigationEditorState extends ConsumerState<NavigationEditor> {
               children: [
                 Text.rich(
                   TextSpan(
-                    text: 'IN YOUR BAR   ',
+                    text: 'In your bar   ',
                     children: [
                       TextSpan(
                         text: '${_pinned.length} of $_max',
@@ -213,7 +212,7 @@ class _NavigationEditorState extends ConsumerState<NavigationEditor> {
             ),
             if (remaining.isNotEmpty) ...[
               const SizedBox(height: 20),
-              Text('UNDER MORE', style: section),
+              Text('Under more', style: section),
               const SizedBox(height: 4),
               Text(
                 full

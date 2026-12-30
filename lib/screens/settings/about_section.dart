@@ -499,7 +499,7 @@ class _AboutSectionState extends ConsumerState<AboutSection> {
                 spacing: 12,
                 runSpacing: 8,
                 children: [
-                  Text('PROBLEMS REPORTED', style: microLabel(theme)),
+                  Text('Problems reported', style: microLabel(theme)),
                   if (errors != null && errors.isNotEmpty)
                     Wrap(
                       crossAxisAlignment: WrapCrossAlignment.center,

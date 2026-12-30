@@ -547,7 +547,7 @@ class _WeekRow extends ConsumerWidget {
       v == 0 ? '–' : '$v',
       textAlign: TextAlign.right,
       style: Dt.tab(theme.textTheme.bodyMedium!).copyWith(
-        fontWeight: bold ? FontWeight.w700 : FontWeight.w500,
+        fontWeight: bold ? FontWeight.w600 : FontWeight.w500,
         color: v == 0 ? Dt.textFaint(theme) : color,
       ),
     );

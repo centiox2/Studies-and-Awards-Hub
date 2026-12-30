@@ -384,7 +384,7 @@ class _Trail extends StatelessWidget {
                     child: Text(
                       f.name,
                       style: theme.textTheme.labelLarge?.copyWith(
-                        fontWeight: FontWeight.w700,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                   )

@@ -193,7 +193,7 @@ class _LeaveDialogState extends ConsumerState<LeaveDialog> {
             child: Text(
               'Leave',
               style: theme.textTheme.titleLarge?.copyWith(
-                fontWeight: FontWeight.w700,
+                fontWeight: FontWeight.w600,
               ),
             ),
           ),

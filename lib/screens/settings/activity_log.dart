@@ -361,7 +361,7 @@ class _ActivityLogDialogState extends ConsumerState<ActivityLogDialog> {
           rows.add(
             Padding(
               padding: EdgeInsets.only(top: rows.isEmpty ? 4 : 16, bottom: 6),
-              child: Text(_dayLabel(d).toUpperCase(), style: microLabel(theme)),
+              child: Text(_dayLabel(d), style: microLabel(theme)),
             ),
           );
         }
@@ -655,9 +655,9 @@ class _EntryDialog extends ConsumerWidget {
                       TableRow(
                         decoration: BoxDecoration(color: c.neutralBg),
                         children: [
-                          cell('FIELD', style: microLabel(theme)),
-                          if (before) cell('BEFORE', style: microLabel(theme)),
-                          if (after) cell('AFTER', style: microLabel(theme)),
+                          cell('Field', style: microLabel(theme)),
+                          if (before) cell('Before', style: microLabel(theme)),
+                          if (after) cell('After', style: microLabel(theme)),
                         ],
                       ),
                       for (final k in keys)

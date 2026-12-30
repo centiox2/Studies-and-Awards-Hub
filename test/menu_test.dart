@@ -385,7 +385,7 @@ void main() {
       if (bar.any((b) => b.page == e.page)) continue;
       expect(key('more-${e.lead.name}'), findsOneWidget, reason: e.label);
     }
-    expect(find.text('CLIENTS'), findsOneWidget);
+    expect(find.text('Clients'), findsOneWidget);
     await tap(tester, 'more-tables');
     expect(container.read(navTabProvider), AppTab.tables);
     expect(tester.takeException(), isNull);

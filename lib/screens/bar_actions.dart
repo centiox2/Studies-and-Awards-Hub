@@ -157,11 +157,10 @@ Future<void> showBarActions(
       Widget heading(String text) => Padding(
         padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
         child: Text(
-          text.toUpperCase(),
+          text,
           style: theme.textTheme.labelSmall?.copyWith(
             color: c.textMuted,
             fontWeight: FontWeight.w600,
-            letterSpacing: .6,
           ),
         ),
       );
@@ -210,7 +209,7 @@ Future<void> showBarActions(
                     Text(
                       entry?.label ?? 'Bottom bar',
                       style: theme.textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                   ],

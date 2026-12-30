@@ -302,7 +302,7 @@ class _Slide extends ConsumerWidget {
                                 : theme.textTheme.titleLarge)
                             ?.copyWith(
                               color: white,
-                              fontWeight: FontWeight.w700,
+                              fontWeight: FontWeight.w600,
                               height: 1.2,
                             ),
                   ),
@@ -384,12 +384,11 @@ class _Badge extends StatelessWidget {
           const SizedBox(width: 3),
         ],
         Text(
-          label.toUpperCase(),
+          label,
           style: const TextStyle(
             color: Colors.white,
             fontSize: 11,
-            fontWeight: FontWeight.w700,
-            letterSpacing: 0.6,
+            fontWeight: FontWeight.w600,
           ),
         ),
       ],

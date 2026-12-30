@@ -58,7 +58,7 @@ class SourceLogo extends ConsumerWidget {
         style: TextStyle(
           fontSize: size * 0.4,
           height: 1,
-          fontWeight: FontWeight.w700,
+          fontWeight: FontWeight.w600,
           color: c.textSecondary,
         ),
       ),

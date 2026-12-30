@@ -207,7 +207,7 @@ class _TemplatePickerState extends ConsumerState<_TemplatePicker> {
             Text(
               'No templates yet',
               style: theme.textTheme.titleSmall?.copyWith(
-                fontWeight: FontWeight.w700,
+                fontWeight: FontWeight.w600,
               ),
             ),
             const SizedBox(height: 6),
@@ -237,10 +237,7 @@ class _TemplatePickerState extends ConsumerState<_TemplatePicker> {
             Padding(
               key: ValueKey('templates-group-$key'),
               padding: const EdgeInsets.only(top: 14, bottom: 6, left: 4),
-              child: Text(
-                '${label.toUpperCase()} · ${items.length}',
-                style: microLabel(theme),
-              ),
+              child: Text('$label · ${items.length}', style: microLabel(theme)),
             ),
             for (final t in items)
               _TemplateRow(
@@ -270,7 +267,7 @@ class _TemplatePickerState extends ConsumerState<_TemplatePicker> {
             child: Text(
               _manage ? 'Manage templates' : 'Use a template',
               style: theme.textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.w700,
+                fontWeight: FontWeight.w600,
               ),
             ),
           ),
@@ -601,7 +598,7 @@ class _TemplateEditorState extends ConsumerState<TemplateEditor> {
     final muted = theme.textTheme.bodySmall?.copyWith(color: c.textMuted);
     Widget label(String text) => Padding(
       padding: const EdgeInsets.only(top: 16, bottom: 6),
-      child: Text(text.toUpperCase(), style: microLabel(theme)),
+      child: Text(text, style: microLabel(theme)),
     );
     final meta = widget.meta;
     final everyone = {for (final p in meta.everyone()) p.id: p.fullName};
@@ -660,7 +657,7 @@ class _TemplateEditorState extends ConsumerState<TemplateEditor> {
             child: Text(
               widget.existing == null ? 'Save as template' : 'Edit template',
               style: theme.textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.w700,
+                fontWeight: FontWeight.w600,
               ),
             ),
           ),

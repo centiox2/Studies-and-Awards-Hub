@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../design/app_theme.dart';
 import '../state/app_state.dart';
+import 'parts/people.dart';
 
 /// "@name" in text: the same rule the online database uses to tell
 /// people (letters, numbers, dots, dashes and underscores; not inside an
@@ -20,10 +21,12 @@ TextStyle mentionStyle(
   bool inverse = false,
 }) {
   final dark = (theme.brightness == Brightness.dark) != inverse;
+  final blue = Clarity.forBrightness(dark ? Brightness.dark : Brightness.light)
+      .blue;
   return (base ?? const TextStyle()).copyWith(
-    color: dark ? const Color(0xFFA9C3FF) : const Color(0xFF1D4ED8),
+    color: blue.fg,
     fontWeight: FontWeight.w600,
-    backgroundColor: dark ? const Color(0x384C7DFF) : const Color(0x1F2563EB),
+    backgroundColor: blue.solid.withValues(alpha: dark ? .22 : .12),
   );
 }
 
@@ -339,19 +342,7 @@ class _MentionAutocompleteState extends State<MentionAutocomplete> {
                         ),
                         child: Row(
                           children: [
-                            CircleAvatar(
-                              radius: 11,
-                              backgroundColor: c.accentSoft,
-                              child: Text(
-                                p.fullName.isEmpty
-                                    ? '@'
-                                    : p.fullName.characters.first.toUpperCase(),
-                                style: theme.textTheme.labelSmall?.copyWith(
-                                  fontWeight: FontWeight.w700,
-                                  color: c.text,
-                                ),
-                              ),
-                            ),
+                            PersonFace(p.fullName, size: 22),
                             const SizedBox(width: 10),
                             Flexible(
                               child: Text(

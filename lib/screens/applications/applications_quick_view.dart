@@ -280,7 +280,7 @@ class ApplicationsQuickView extends ConsumerWidget {
                     child: Text(
                       d == today ? 'Today' : DateFormat('EEE d').format(d),
                       style: theme.textTheme.bodyMedium?.copyWith(
-                        fontWeight: d == today ? FontWeight.w700 : null,
+                        fontWeight: d == today ? FontWeight.w600 : null,
                       ),
                     ),
                   ),
@@ -678,7 +678,7 @@ class ApplicationsQuickView extends ConsumerWidget {
                         Text(
                           '$n',
                           style: Dt.tab(theme.textTheme.titleSmall!)
-                              .copyWith(fontWeight: FontWeight.w700),
+                              .copyWith(fontWeight: FontWeight.w600),
                         ),
                         SizedBox(
                           width: 92,
@@ -1079,10 +1079,7 @@ Future<void> showHandling(
           children: [
             Padding(
               padding: const EdgeInsets.only(top: 8, bottom: 4),
-              child: Text(
-                '${title.toUpperCase()} · ${list.length}',
-                style: microLabel(theme),
-              ),
+              child: Text('$title · ${list.length}', style: microLabel(theme)),
             ),
             if (list.isEmpty)
               Padding(
@@ -1322,7 +1319,7 @@ class MonthlyByAssignee extends StatelessWidget {
                                         ? null
                                         : c.textMuted,
                                     fontWeight: i == months.length - 1
-                                        ? FontWeight.w700
+                                        ? FontWeight.w600
                                         : null,
                                   ),
                                 ),

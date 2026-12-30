@@ -624,10 +624,9 @@ class _SpanCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      caption.toUpperCase(),
+                      caption,
                       style: theme.textTheme.labelSmall?.copyWith(
                         color: c.textMuted,
-                        letterSpacing: 0.6,
                       ),
                     ),
                     const SizedBox(height: 2),

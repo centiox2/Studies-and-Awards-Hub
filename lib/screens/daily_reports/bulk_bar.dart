@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../widgets/parts/people.dart';
 import 'report_style.dart';
 
 import 'package:flutter/services.dart';
@@ -136,7 +137,7 @@ class BulkBar extends StatelessWidget {
                   '$count chosen',
                   key: const ValueKey('bulk-count'),
                   style: theme.textTheme.labelMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
+                    fontWeight: FontWeight.w600,
                     color: c.text,
                   ),
                 ),
@@ -308,18 +309,7 @@ class _PersonDialogState extends State<_PersonDialog> {
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(Dt.rSm),
                           ),
-                          leading: CircleAvatar(
-                            radius: 14,
-                            backgroundColor: c.accentSoft,
-                            child: Text(
-                              p.fullName.isEmpty
-                                  ? '?'
-                                  : p.fullName.characters.first.toUpperCase(),
-                              style: theme.textTheme.labelMedium?.copyWith(
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ),
+                          leading: PersonFace(p.fullName),
                           title: Text(p.fullName),
                           subtitle: dept == null ? null : Text(dept.name),
                           onTap: () => Navigator.pop(context, p),

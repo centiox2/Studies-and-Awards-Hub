@@ -75,7 +75,7 @@ class ReportBell extends ConsumerWidget {
                     style: theme.textTheme.labelSmall?.copyWith(
                       color: red.fg,
                       fontSize: 12,
-                      fontWeight: FontWeight.w700,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                 ),
@@ -134,7 +134,7 @@ Future<ReportNotification?> _pickNotification(BuildContext context) {
     context: context,
     barrierDismissible: true,
     barrierLabel: 'Close',
-    barrierColor: const Color(0x330A0E14),
+    barrierColor: context.clarity.scrim,
     transitionDuration: const Duration(milliseconds: 140),
     pageBuilder: (_, _, _) => SafeArea(
       child: Align(
@@ -400,11 +400,10 @@ class _NotificationsState extends ConsumerState<_Notifications> {
         Padding(
           padding: EdgeInsets.fromLTRB(4, rows.isEmpty ? 2 : 14, 4, 6),
           child: Text(
-            day.toUpperCase(),
+            day,
             style: theme.textTheme.labelSmall?.copyWith(
               color: c.textMuted,
-              fontWeight: FontWeight.w700,
-              letterSpacing: .8,
+              fontWeight: FontWeight.w600,
             ),
           ),
         ),
@@ -474,7 +473,7 @@ class _NotificationsState extends ConsumerState<_Notifications> {
                       : 'Nothing here',
                   textAlign: TextAlign.center,
                   style: theme.textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.w700,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
                 const SizedBox(height: 6),
@@ -519,7 +518,7 @@ class _NotificationsState extends ConsumerState<_Notifications> {
                         'Notifications',
                         overflow: TextOverflow.ellipsis,
                         style: theme.textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w700,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
                     ),
@@ -776,7 +775,7 @@ class _NotificationsState extends ConsumerState<_Notifications> {
                     Text(
                       n.title,
                       style: theme.textTheme.bodyMedium?.copyWith(
-                        fontWeight: n.read ? FontWeight.w500 : FontWeight.w700,
+                        fontWeight: n.read ? FontWeight.w500 : FontWeight.w600,
                       ),
                     ),
                     if (n.detail.isNotEmpty) ...[

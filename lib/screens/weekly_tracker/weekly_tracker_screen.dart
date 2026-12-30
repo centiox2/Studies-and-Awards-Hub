@@ -880,7 +880,7 @@ class _BoardTable extends ConsumerWidget {
                             child: Text(
                               '$emptyToday',
                               style: theme.textTheme.labelSmall?.copyWith(
-                                fontWeight: FontWeight.w700,
+                                fontWeight: FontWeight.w600,
                                 color: context.clarity.warningFg,
                               ),
                             ),
@@ -962,7 +962,7 @@ class _BoardTable extends ConsumerWidget {
               AnimatedValueText(
                 logged ? '${n + e}' : '–',
                 style: Dt.tab(theme.textTheme.titleSmall!).copyWith(
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w600,
                   color: logged ? null : Dt.textFaint(theme),
                 ),
               ),
@@ -1029,7 +1029,7 @@ class _BoardTable extends ConsumerWidget {
                 child: AnimatedValueText(
                   weekLogged ? '${data.totals.total}' : '–',
                   style: Dt.tab(theme.textTheme.titleMedium!).copyWith(
-                    fontWeight: FontWeight.w700,
+                    fontWeight: FontWeight.w600,
                     color: weekLogged ? null : Dt.textFaint(theme),
                   ),
                 ),
@@ -1680,7 +1680,7 @@ class _LeaderRow extends StatelessWidget {
             Text(
               '$total',
               style: Dt.tab(theme.textTheme.bodyMedium!)
-                  .copyWith(fontWeight: FontWeight.w700),
+                  .copyWith(fontWeight: FontWeight.w600),
             ),
           ],
         ),
@@ -1850,7 +1850,7 @@ class _MobileWeekViewState extends State<_MobileWeekView> {
       MediaQuery.sizeOf(context).width < 600
           ? DateFormat('EEEE d MMM').format(day.day.date)
           : '${DateFormat('EEEE').format(day.day.date)} · ${DateFormat('d MMMM y').format(day.day.date)}',
-      style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+      style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
     );
     final timeOff = TextButton.icon(
       onPressed: () => showDayOffDialog(context, dayId: day.day.id),
@@ -2033,7 +2033,7 @@ class _MobileWeekViewState extends State<_MobileWeekView> {
         Text(
           value,
           style: Dt.tab(theme.textTheme.titleLarge!)
-              .copyWith(fontWeight: FontWeight.w700, color: color),
+              .copyWith(fontWeight: FontWeight.w600, color: color),
         ),
       ],
     );
@@ -2143,11 +2143,11 @@ class _MobileHeadings extends StatelessWidget {
           if (stacked)
             const Spacer()
           else
-            Expanded(child: Text('STAFF', style: microLabel(theme))),
-          head('NEW', _mobileFieldWidth, dot: Dt.newGreen(theme.brightness)),
+            Expanded(child: Text('Staff', style: microLabel(theme))),
+          head('New', _mobileFieldWidth, dot: Dt.newGreen(theme.brightness)),
           const SizedBox(width: Dt.s8),
           head(
-            'EXISTING',
+            'Existing',
             _mobileFieldWidth,
             dot: Dt.existingBlue(theme.brightness),
           ),
@@ -2158,7 +2158,7 @@ class _MobileHeadings extends StatelessWidget {
               alignment: Alignment.centerRight,
               child: FittedBox(
                 fit: BoxFit.scaleDown,
-                child: Text('TOTAL', style: microLabel(theme)),
+                child: Text('Total', style: microLabel(theme)),
               ),
             ),
           ),

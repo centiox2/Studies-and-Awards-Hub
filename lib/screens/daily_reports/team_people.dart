@@ -187,7 +187,7 @@ class _TeamPeopleState extends ConsumerState<TeamPeople> {
                 : '${DateFormat('d MMM').format(_monday)} – ${DateFormat('d MMM').format(sunday)}';
           }(),
           style: theme.textTheme.titleSmall?.copyWith(
-            fontWeight: FontWeight.w700,
+            fontWeight: FontWeight.w600,
             fontSize: 15,
           ),
         ),
@@ -458,7 +458,7 @@ class _SummaryCard extends StatelessWidget {
                 TextSpan(
                   text: big,
                   style: theme.textTheme.headlineSmall?.copyWith(
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w600,
                     fontSize: 28,
                   ),
                 ),
@@ -518,7 +518,7 @@ class _Grid extends StatelessWidget {
     final theme = Theme.of(context);
     final c = Clarity.of(theme);
     final dark = theme.brightness == Brightness.dark;
-    final todayBg = dark ? const Color(0xFF2A2414) : const Color(0xFFFFF8E8);
+    final todayBg = c.noticeBg;
     final head = theme.textTheme.labelLarge?.copyWith(
       color: c.textMuted,
       fontWeight: FontWeight.w500,
@@ -637,7 +637,7 @@ class _Grid extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: head?.copyWith(
                     color: d == today ? c.text : c.textMuted,
-                    fontWeight: d == today ? FontWeight.w700 : null,
+                    fontWeight: d == today ? FontWeight.w600 : null,
                   ),
                 ),
               ),

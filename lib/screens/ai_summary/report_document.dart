@@ -49,7 +49,7 @@ class ReportDocument extends StatelessWidget {
           Text(
             title,
             style: theme.textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.w700,
+              fontWeight: FontWeight.w600,
             ),
           ),
           if (caption != null) ...[
@@ -83,11 +83,11 @@ class ReportDocument extends StatelessWidget {
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   Text(
-                    'DAILY BUSINESS REPORT',
+                    'Daily business report',
                     style: theme.textTheme.labelSmall?.copyWith(
                       color: c.accent,
                       letterSpacing: 1.2,
-                      fontWeight: FontWeight.w700,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                   Text(
@@ -104,7 +104,7 @@ class ReportDocument extends StatelessWidget {
                     ? '${row['summary_date']}'
                     : DateFormat('EEEE, d MMMM y').format(reportDate),
                 style: theme.textTheme.headlineSmall?.copyWith(
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
               divider(),
@@ -136,7 +136,7 @@ class ReportDocument extends StatelessWidget {
                                 child: Text(
                                   value,
                                   style: Dt.tab(theme.textTheme.headlineSmall!)
-                                      .copyWith(fontWeight: FontWeight.w700),
+                                      .copyWith(fontWeight: FontWeight.w600),
                                 ),
                               ),
                             ],
@@ -185,7 +185,7 @@ class ReportDocument extends StatelessWidget {
                   Text(
                     '${index + 1}. ${_sectionPage(section) == 'staff' ? 'Staff' : section['title']}',
                     style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
+                      fontWeight: FontWeight.w600,
                       color: c.accent,
                     ),
                   ),

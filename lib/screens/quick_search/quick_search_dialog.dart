@@ -43,7 +43,7 @@ import '../reports/reports_screen.dart' show showStaffProfile;
 Future<void> showQuickSearch(BuildContext context) => showAppDialog<void>(
   page: true,
   context: context,
-  barrierColor: Colors.black54,
+  barrierColor: context.clarity.scrim,
   builder: (_) => const _QuickSearchDialog(),
 );
 
@@ -772,11 +772,10 @@ class _QuickSearchDialogState extends ConsumerState<_QuickSearchDialog> {
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
             child: Text(
-              group.toUpperCase(),
+              group,
               style: theme.textTheme.labelSmall?.copyWith(
                 fontSize: 11,
                 fontWeight: FontWeight.w600,
-                letterSpacing: 0.6,
                 color: scheme.onSurfaceVariant,
               ),
             ),

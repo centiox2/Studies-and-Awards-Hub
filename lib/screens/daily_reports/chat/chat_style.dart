@@ -67,7 +67,7 @@ class ChatColors {
     theirsText: Color(0xFF1F2023),
     theirsSoft: Color(0xFFF3F0E4),
     theirsMuted: Color(0xFF66656E),
-    gold: Color(0xFFFFBE0B),
+    gold: Clarity.gold,
     bar: Color(0xFFF3F3F4),
     wave: Color(0xFFB6BACB),
     link: Color(0xFF1D4ED8),
@@ -87,7 +87,7 @@ class ChatColors {
     theirsText: Color(0xFFF7F8F8),
     theirsSoft: Color(0xFF2B2C30),
     theirsMuted: Color(0xFF9DA2AC),
-    gold: Color(0xFFFFBE0B),
+    gold: Clarity.gold,
     bar: Color(0xFF161718),
     wave: Color(0xFF5B606B),
     link: Color(0xFFA9C3FF),
@@ -97,83 +97,18 @@ class ChatColors {
       Theme.of(context).brightness == Brightness.dark ? _dark : _light;
 }
 
-/// How someone looks in the conversation: their round initial and their
-/// name over what they write. By their place among the people on the task,
-/// so two people never look the same until there are many.
-({Color disc, Color onDisc, Color name}) chatPerson(int place, Brightness b) {
-  const ink = Color(0xFF1B1B1D);
-  const white = Color(0xFFFFFFFF);
-  final dark = b == Brightness.dark;
-  return switch (place % 6) {
-    0 => (
-      disc: const Color(0xFFFFBE0B),
-      onDisc: ink,
-      name: dark ? const Color(0xFFA9C3FF) : Dt.brandNavy,
-    ),
-    1 => (
-      disc: dark ? const Color(0xFF2B4A86) : Dt.brandNavy,
-      onDisc: white,
-      name: dark ? const Color(0xFFFFC97A) : const Color(0xFF8A5A00),
-    ),
-    2 => (
-      disc: const Color(0xFF0E7C66),
-      onDisc: white,
-      name: dark ? const Color(0xFF5EEAD4) : const Color(0xFF0B6B57),
-    ),
-    3 => (
-      disc: const Color(0xFF7C3AED),
-      onDisc: white,
-      name: dark ? const Color(0xFFC9B8FF) : const Color(0xFF6D28D9),
-    ),
-    4 => (
-      disc: const Color(0xFFC2410C),
-      onDisc: white,
-      name: dark ? const Color(0xFFFFB08A) : const Color(0xFFB0380A),
-    ),
-    _ => (
-      disc: const Color(0xFF2563EB),
-      onDisc: white,
-      name: dark ? const Color(0xFF93C5FD) : const Color(0xFF1D4ED8),
-    ),
+/// The colour of someone's name over what they write: their disc's
+/// ([Clarity.person]), dark or light enough to read on a bubble.
+Color chatName(Clarity c, String name) {
+  final dark = c.brightness == Brightness.dark;
+  return switch (c.personPlace(name)) {
+    0 => dark ? const Color(0xFFFFC97A) : const Color(0xFF8A5A00),
+    1 => dark ? const Color(0xFFA9C3FF) : Dt.brandNavy,
+    2 => dark ? const Color(0xFF5EEAD4) : const Color(0xFF0B6B57),
+    3 => dark ? const Color(0xFFC9B8FF) : const Color(0xFF6D28D9),
+    4 => dark ? const Color(0xFFFFB08A) : const Color(0xFFB0380A),
+    _ => dark ? const Color(0xFF93C5FD) : const Color(0xFF1D4ED8),
   };
-}
-
-/// Someone's initial on a coloured disc.
-class ChatInitial extends StatelessWidget {
-  const ChatInitial(
-    this.name, {
-    super.key,
-    required this.place,
-    this.size = 32,
-  });
-
-  final String name;
-  final int place;
-  final double size;
-
-  @override
-  Widget build(BuildContext context) {
-    final look = chatPerson(place, Theme.of(context).brightness);
-    final n = name.trim();
-    return ExcludeSemantics(
-      child: Container(
-        width: size,
-        height: size,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(color: look.disc, shape: BoxShape.circle),
-        child: Text(
-          n.isEmpty ? '?' : n.characters.first.toUpperCase(),
-          textScaler: TextScaler.noScaling,
-          style: TextStyle(
-            fontFamily: Dt.font,
-            fontSize: size * .4,
-            fontWeight: FontWeight.w700,
-            color: look.onDisc,
-          ),
-        ),
-      ),
-    );
-  }
 }
 
 /// A message's shape: rounded, its top corner drawn out to a point towards
@@ -341,7 +276,7 @@ class _ChatWordsState extends State<ChatWords> {
             text: m.group(0),
             style:
                 widget.mentionLook ??
-                TextStyle(color: widget.mention, fontWeight: FontWeight.w700),
+                TextStyle(color: widget.mention, fontWeight: FontWeight.w600),
           ),
         );
         at = m.end;

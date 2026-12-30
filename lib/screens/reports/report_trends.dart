@@ -367,7 +367,7 @@ class _WeekdayChart extends StatelessWidget {
                       DateFormat('EEE').format(DateTime(2024, 1, a.weekday)),
                       style: theme.textTheme.labelMedium?.copyWith(
                         fontWeight: a.weekday == busiest
-                            ? FontWeight.w700
+                            ? FontWeight.w600
                             : FontWeight.w400,
                       ),
                     ),

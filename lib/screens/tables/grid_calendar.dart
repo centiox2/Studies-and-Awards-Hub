@@ -349,7 +349,7 @@ class _GridCalendarState extends State<GridCalendar> {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: theme.textTheme.titleSmall?.copyWith(
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w600,
                   fontSize: 15,
                 ),
               ),
@@ -535,9 +535,9 @@ class _GridCalendarState extends State<GridCalendar> {
         child: Text(
           '${d.day}',
           style: Theme.of(context).textTheme.labelLarge?.copyWith(
-            fontWeight: today ? FontWeight.w800 : FontWeight.w600,
+            fontWeight: today ? FontWeight.w600 : FontWeight.w600,
             color: today
-                ? const Color(0xFF1B1B1D)
+                ? Clarity.onGold
                 : d.month == _month.month
                 ? c.text
                 : c.textMuted.withValues(alpha: .6),
@@ -720,7 +720,7 @@ class _GridCalendarState extends State<GridCalendar> {
               child: Text(
                 _dayTitle.format(_picked),
                 style: theme.textTheme.titleSmall?.copyWith(
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
             ),

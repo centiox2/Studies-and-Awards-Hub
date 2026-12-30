@@ -226,7 +226,7 @@ class _ConversionPanelState extends ConsumerState<ConversionPanel> {
                   '$n',
                   textAlign: TextAlign.right,
                   style: Dt.tab(theme.textTheme.labelLarge!)
-                      .copyWith(fontWeight: FontWeight.w700),
+                      .copyWith(fontWeight: FontWeight.w600),
                 ),
               ),
               SizedBox(

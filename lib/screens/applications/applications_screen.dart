@@ -2264,7 +2264,7 @@ class _Stat extends StatelessWidget {
               Text(
                 value,
                 style: Dt.tab(theme.textTheme.headlineMedium!)
-                    .copyWith(fontWeight: FontWeight.w700),
+                    .copyWith(fontWeight: FontWeight.w600),
               ),
               const SizedBox(height: 2),
               Text(
@@ -2321,7 +2321,7 @@ class OfferReminderBox extends StatelessWidget {
                   style: TextStyle(
                     fontFamily: Dt.font,
                     fontSize: 14,
-                    fontWeight: FontWeight.w700,
+                    fontWeight: FontWeight.w600,
                     color: c.noticeFg,
                   ),
                 ),

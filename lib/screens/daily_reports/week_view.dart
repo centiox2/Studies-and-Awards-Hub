@@ -225,7 +225,7 @@ class _WeekViewState extends State<WeekView> {
           range,
           key: const ValueKey('week-title'),
           style: theme.textTheme.titleSmall?.copyWith(
-            fontWeight: FontWeight.w700,
+            fontWeight: FontWeight.w600,
             fontSize: 15,
           ),
         ),
@@ -470,7 +470,7 @@ class _DayColumn extends StatelessWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w600,
                 ),
               )
             : Row(
@@ -480,7 +480,7 @@ class _DayColumn extends StatelessWidget {
                   Text(
                     '${day!.day}',
                     style: theme.textTheme.headlineSmall?.copyWith(
-                      fontWeight: FontWeight.w700,
+                      fontWeight: FontWeight.w600,
                       fontSize: 22,
                       color: past ? c.textMuted : c.text,
                     ),
@@ -515,8 +515,8 @@ class _DayColumn extends StatelessWidget {
                       borderRadius: BorderRadius.circular(4),
                     ),
                     child: Text(
-                      'TODAY',
-                      style: microLabel(theme, color: const Color(0xFF1B1B1D)),
+                      'Today',
+                      style: microLabel(theme, color: Clarity.onGold),
                     ),
                   )
                 else if (count > 0)
@@ -1021,7 +1021,7 @@ class TodayReportBar extends StatelessWidget {
         Text(
           'Today’s report',
           style: theme.textTheme.titleSmall?.copyWith(
-            fontWeight: FontWeight.w700,
+            fontWeight: FontWeight.w600,
           ),
         ),
         const SizedBox(height: 2),
@@ -1390,7 +1390,7 @@ class _StripDay extends StatelessWidget {
                 Text(
                   '${day.day}',
                   style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
+                    fontWeight: FontWeight.w600,
                     color: fg,
                   ),
                 ),

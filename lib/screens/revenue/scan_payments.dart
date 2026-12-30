@@ -787,7 +787,7 @@ class _ReviewDialogState extends State<_ReviewDialog> {
         title: Text(
           formatMoney(c.payment.amountCents, widget.currency),
           style: Dt.tab(theme.textTheme.titleMedium!)
-              .copyWith(fontWeight: FontWeight.w700),
+              .copyWith(fontWeight: FontWeight.w600),
         ),
         subtitle: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -1225,7 +1225,7 @@ class _DetailsDialogState extends State<_DetailsDialog> {
           autofocus: true,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
           style: Dt.tab(theme.textTheme.titleMedium!)
-              .copyWith(fontWeight: FontWeight.w700),
+              .copyWith(fontWeight: FontWeight.w600),
           decoration: InputDecoration(
             labelText: 'Amount',
             prefixText: '${widget.currency} ',

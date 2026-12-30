@@ -1157,7 +1157,7 @@ class _UserDialogState extends ConsumerState<_UserDialog> {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       const SizedBox(height: 14),
-      Text('REVENUE', style: microLabel(theme)),
+      Text('Revenue', style: microLabel(theme)),
       SwitchListTile(
         key: const ValueKey('user-transactions'),
         contentPadding: EdgeInsets.zero,
@@ -1177,7 +1177,7 @@ class _UserDialogState extends ConsumerState<_UserDialog> {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       const SizedBox(height: 14),
-      Text('OVERVIEW CARDS', style: microLabel(theme)),
+      Text('Overview cards', style: microLabel(theme)),
       const SizedBox(height: 6),
       Wrap(
         spacing: 6,
@@ -1214,7 +1214,7 @@ class _UserDialogState extends ConsumerState<_UserDialog> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const SizedBox(height: 14),
-        Text('PAGE ACCESS', style: microLabel(theme)),
+        Text('Page access', style: microLabel(theme)),
         const SizedBox(height: 6),
         Wrap(
           spacing: 6,
@@ -1401,7 +1401,7 @@ class _UserDialogState extends ConsumerState<_UserDialog> {
                 ),
                 if (widget.departments.isNotEmpty) ...[
                   const SizedBox(height: 14),
-                  Text('DAILY REPORTS', style: microLabel(theme)),
+                  Text('Daily reports', style: microLabel(theme)),
                   const SizedBox(height: 4),
                   AppSelect<int?>(
                     key: const ValueKey('user-department'),

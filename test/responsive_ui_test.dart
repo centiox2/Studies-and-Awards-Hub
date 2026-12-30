@@ -8,6 +8,7 @@ import 'package:client_tracker/database/app_database_io.dart';
 import 'package:client_tracker/services/daily_reports_service.dart';
 import 'package:client_tracker/services/todo_service.dart';
 import 'package:client_tracker/state/app_state.dart';
+import 'package:client_tracker/widgets/detail_pane.dart';
 import 'package:client_tracker/widgets/phone_bits.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -186,6 +187,13 @@ void main() {
             ],
           );
         }
+        // Phones and tablets are used with a finger, as main() says there.
+        TouchScreen.enabled = !const {
+          'desktop',
+          'dark',
+          'hi-res',
+        }.contains(mode);
+        addTearDown(() => TouchScreen.enabled = false);
         tester.view.physicalSize = size;
         tester.view.devicePixelRatio = mode == 'hi-res' ? 2 : 1;
         tester.platformDispatcher.textScaleFactorTestValue = scale;

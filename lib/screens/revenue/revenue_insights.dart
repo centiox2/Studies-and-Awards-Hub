@@ -538,7 +538,7 @@ class _RevenueInsightsState extends ConsumerState<RevenueInsights> {
                         Text(
                           money(e.amountCents),
                           style: Dt.tab(theme.textTheme.bodySmall!)
-                              .copyWith(fontWeight: FontWeight.w700),
+                              .copyWith(fontWeight: FontWeight.w600),
                         ),
                       ],
                     ),
@@ -706,7 +706,7 @@ class _MoneyTable extends StatelessWidget {
                 child: Text(
                   b.name ?? b.label,
                   style: theme.textTheme.bodySmall?.copyWith(
-                    fontWeight: b.highlight ? FontWeight.w700 : null,
+                    fontWeight: b.highlight ? FontWeight.w600 : null,
                   ),
                 ),
               ),
@@ -1046,7 +1046,7 @@ class MoneyBars extends StatelessWidget {
                       style: theme.textTheme.labelSmall?.copyWith(
                         fontSize: dense ? 9.5 : 11,
                         fontWeight: b.highlight
-                            ? FontWeight.w700
+                            ? FontWeight.w600
                             : FontWeight.w400,
                         color: b.highlight
                             ? scheme.onSurface
@@ -1197,7 +1197,7 @@ class _HBars extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: theme.textTheme.bodySmall?.copyWith(
-                          fontWeight: r.bold ? FontWeight.w700 : null,
+                          fontWeight: r.bold ? FontWeight.w600 : null,
                         ),
                       ),
                     ),

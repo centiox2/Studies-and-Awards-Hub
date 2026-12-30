@@ -339,7 +339,7 @@ class _ApplicationsReport extends ConsumerWidget {
               ],
             ),
             const SizedBox(height: 12),
-            Text('IN PROGRESS, BY STAGE', style: microLabel(theme)),
+            Text('In progress, by stage', style: microLabel(theme)),
             for (final e in statuses)
               Padding(
                 padding: const EdgeInsets.only(top: 8),

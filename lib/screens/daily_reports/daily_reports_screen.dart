@@ -503,7 +503,7 @@ class _DailyReportsScreenState extends ConsumerState<DailyReportsScreen> {
                                     style: Theme.of(context)
                                         .textTheme
                                         .titleMedium
-                                        ?.copyWith(fontWeight: FontWeight.w700),
+                                        ?.copyWith(fontWeight: FontWeight.w600),
                                   ),
                                   const SizedBox(height: 12),
                                   _TeamBoard(

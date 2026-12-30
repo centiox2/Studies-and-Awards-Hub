@@ -228,7 +228,7 @@ void main() {
     expect(pageLeft() - width(), closeTo(gap, 1));
     expect(pageWidth(), closeTo(before + 248 - 64, 1));
     // Names are gone; icons still open their pages.
-    expect(find.text('CLIENTS'), findsNothing);
+    expect(find.text('Clients'), findsNothing);
     await tester.tap(find.byKey(const ValueKey('strip-week')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('tab-Past weeks')), findsOneWidget);
@@ -240,7 +240,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('sidebar-expand')));
     await tester.pumpAndSettle();
     expect(width(), 248);
-    expect(find.text('CLIENTS'), findsOneWidget);
+    expect(find.text('Clients'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

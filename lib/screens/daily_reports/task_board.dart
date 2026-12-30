@@ -485,7 +485,7 @@ class _Column extends StatelessWidget {
     final c = Clarity.of(theme);
     final title = theme.textTheme.titleSmall?.copyWith(
       fontSize: 15,
-      fontWeight: FontWeight.w700,
+      fontWeight: FontWeight.w600,
     );
     return DragTarget<ActivityReport>(
       onWillAcceptWithDetails: (d) =>
@@ -732,8 +732,7 @@ class _Column extends StatelessWidget {
           label,
           style: theme.textTheme.labelSmall?.copyWith(
             fontSize: 11,
-            letterSpacing: .4,
-            fontWeight: FontWeight.w700,
+            fontWeight: FontWeight.w600,
             color: color ?? c.textMuted,
           ),
         ),
@@ -756,7 +755,7 @@ class _Column extends StatelessWidget {
           _section(
             theme,
             c,
-            'NEW · ${fresh.length}',
+            'New · ${fresh.length}',
             color: c.accent,
             key: const ValueKey('board-new-section'),
           ),
@@ -764,7 +763,7 @@ class _Column extends StatelessWidget {
           _section(
             theme,
             c,
-            'EARLIER',
+            'Earlier',
             key: const ValueKey('board-earlier-section'),
           ),
         FadeSlideIn(
@@ -826,8 +825,7 @@ class _Column extends StatelessWidget {
                   'SNOOZED · ${snoozed.length}',
                   style: theme.textTheme.labelSmall?.copyWith(
                     fontSize: 11,
-                    letterSpacing: .4,
-                    fontWeight: FontWeight.w700,
+                    fontWeight: FontWeight.w600,
                     color: c.textMuted,
                   ),
                 ),
@@ -1872,7 +1870,7 @@ class _UrgencyWord extends StatelessWidget {
         u.label,
         style: theme.textTheme.labelSmall?.copyWith(
           fontSize: 11,
-          fontWeight: FontWeight.w700,
+          fontWeight: FontWeight.w600,
           color: fg,
         ),
       ),

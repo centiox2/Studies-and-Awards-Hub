@@ -112,7 +112,7 @@ class _ProfilePickerScreenState extends ConsumerState<ProfilePickerScreen> {
                     Dt.appName,
                     textAlign: TextAlign.center,
                     style: theme.textTheme.titleLarge?.copyWith(
-                      fontWeight: FontWeight.w700,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                   Text(
@@ -211,7 +211,7 @@ class _ProfileCard extends StatelessWidget {
                     Text(
                       role.label,
                       style: theme.textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w700,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                   ],

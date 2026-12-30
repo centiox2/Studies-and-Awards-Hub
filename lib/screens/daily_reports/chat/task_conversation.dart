@@ -12,6 +12,7 @@ import '../../../services/daily_reports_service.dart';
 import '../../../services/edit_queue.dart';
 import '../../../widgets/kept_pages.dart';
 import '../../../widgets/motion.dart';
+import '../../../widgets/parts/people.dart';
 import '../file_actions.dart';
 import '../file_preview.dart';
 import '../report_style.dart';
@@ -89,7 +90,7 @@ class ChatHeader extends StatelessWidget {
                               shape: BoxShape.circle,
                               border: Border.all(color: c.surface, width: 1.5),
                             ),
-                            child: ChatInitial(p.name, place: i, size: size),
+                            child: PersonFace(p.name, size: size),
                           ),
                         ),
                     ],
@@ -245,25 +246,6 @@ class _TaskConversationState extends ConsumerState<TaskConversation> {
 
   String _who(int? id, String name) =>
       id != null && id == _meta.myId ? 'You' : _first(name);
-
-  /// Everyone's place (their colour): those on the task, as the header
-  /// shows them, then anyone else who has written.
-  Map<int, int> _places() {
-    final out = <int, int>{};
-    void add(int? id) {
-      if (id != null && id != _meta.myId) {
-        out.putIfAbsent(id, () => out.length);
-      }
-    }
-
-    for (final p in _chat.chat?.people ?? const <ChatPerson>[]) {
-      add(p.id);
-    }
-    for (final m in _chat.messages) {
-      add(m.userId);
-    }
-    return out;
-  }
 
   /// The others on the task who have seen [m].
   List<ChatPerson> _seenBy(ReportComment m) => [
@@ -699,7 +681,6 @@ class _TaskConversationState extends ConsumerState<TaskConversation> {
       );
     }
     final items = _items(waiting);
-    final places = _places();
     final byId = {for (final m in _chat.messages) m.id: m};
     _spots.removeWhere((id, _) => !byId.containsKey(id));
     final list = ListView.builder(
@@ -711,7 +692,7 @@ class _TaskConversationState extends ConsumerState<TaskConversation> {
       itemCount: items.length,
       itemBuilder: (context, i) => switch (items[items.length - 1 - i]) {
         final _Chip chip => _chip(theme, c, chip),
-        final _Said said => _said(said, places, byId),
+        final _Said said => _said(said, byId),
         final _Queued q => _queued(theme, c, q, byId),
         final _Leaving o => _leaving(theme, c, o, byId),
       },
@@ -756,16 +737,12 @@ class _TaskConversationState extends ConsumerState<TaskConversation> {
     );
   }
 
-  ChatQuote? _quoteOf(
-    int? id,
-    Map<int, ReportComment> byId, [
-    Map<int, int> places = const {},
-  ]) {
+  ChatQuote? _quoteOf(int? id, Map<int, ReportComment> byId) {
     if (id == null) return null;
     final m = byId[id];
     return ChatQuote(
       who: m == null ? 'Message' : _who(m.userId, m.userName),
-      place: m == null || m.userId == _meta.myId ? null : places[m.userId] ?? 0,
+      mine: m == null || m.userId == _meta.myId,
       words: m == null
           ? 'No longer there'
           : shortMessage(
@@ -780,7 +757,7 @@ class _TaskConversationState extends ConsumerState<TaskConversation> {
     );
   }
 
-  Widget _said(_Said said, Map<int, int> places, Map<int, ReportComment> byId) {
+  Widget _said(_Said said, Map<int, ReportComment> byId) {
     final m = _chat.shownAs(said.m);
     final mine = m.userId == _meta.myId;
     final seen = mine && _others > 0 && _seenBy(m).length == _others;
@@ -796,14 +773,13 @@ class _TaskConversationState extends ConsumerState<TaskConversation> {
         mine: mine,
         first: said.first,
         name: _first(m.userName),
-        place: places[m.userId] ?? 0,
         body: m.body.trim(),
         at: m.editedAt ?? m.createdAt,
         controller: _chat,
         message: m,
         meta: _meta,
         files: m.files,
-        quote: m.deleted ? null : _quoteOf(m.parentId, byId, places),
+        quote: m.deleted ? null : _quoteOf(m.parentId, byId),
         tick: !mine || m.deleted
             ? ChatTick.none
             : seen
@@ -888,7 +864,6 @@ class _TaskConversationState extends ConsumerState<TaskConversation> {
       mine: true,
       first: item.first,
       name: _meta.myName,
-      place: 0,
       body: q.text ?? '',
       at: q.at,
       controller: _chat,
@@ -922,7 +897,6 @@ class _TaskConversationState extends ConsumerState<TaskConversation> {
       mine: true,
       first: item.first,
       name: _meta.myName,
-      place: 0,
       body: o.body,
       at: o.at,
       controller: _chat,

@@ -161,7 +161,7 @@ class _VisaPanelState extends ConsumerState<VisaPanel> {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w700,
+                        fontWeight: FontWeight.w600,
                         fontSize: 15,
                       ),
                     ),

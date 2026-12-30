@@ -350,10 +350,10 @@ class _BriefCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'IN BRIEF',
+            'In brief',
             style: theme.textTheme.labelSmall?.copyWith(
               color: colors.noticeFg,
-              fontWeight: FontWeight.w700,
+              fontWeight: FontWeight.w600,
               letterSpacing: 1,
             ),
           ),
@@ -437,7 +437,7 @@ class _DesktopIndex extends StatelessWidget {
                     title,
                     style: TextStyle(
                       fontWeight: title == active
-                          ? FontWeight.w700
+                          ? FontWeight.w600
                           : FontWeight.w500,
                     ),
                   ),
@@ -749,7 +749,7 @@ class _MetricTiles extends StatelessWidget {
                       Text(
                         value,
                         style: theme.textTheme.titleLarge?.copyWith(
-                          fontWeight: FontWeight.w700,
+                          fontWeight: FontWeight.w600,
                           color: warning
                               ? colors.negativeFg
                               : label == 'Net revenue'
@@ -967,7 +967,7 @@ class _Pipeline extends StatelessWidget {
                   child: Text(
                     stage.label,
                     style: theme.textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.w700,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                 ),
@@ -975,7 +975,7 @@ class _Pipeline extends StatelessWidget {
                 Text(
                   '${sum(stage)} · ${(sum(stage) * 100 / total).round()}%',
                   style: theme.textTheme.labelMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
               ],
@@ -1040,7 +1040,7 @@ class _ReportBlock extends StatelessWidget {
           const SizedBox(height: 8),
           Text(
             text,
-            style: styles.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+            style: styles.titleMedium?.copyWith(fontWeight: FontWeight.w600),
           ),
         ],
       ),
@@ -1140,7 +1140,7 @@ class _ReportTable extends StatelessWidget {
                           : null,
                       fontWeight:
                           header || bold || headline || (timeline && i == 1)
-                          ? FontWeight.w700
+                          ? FontWeight.w600
                           : null,
                     ),
               ),
@@ -1219,7 +1219,7 @@ class _ReportTable extends StatelessWidget {
                                   TextSpan(
                                     text: '${cells[i]}',
                                     style: TextStyle(
-                                      fontWeight: FontWeight.w700,
+                                      fontWeight: FontWeight.w600,
                                       color: cells[i] == '0'
                                           ? colors.textMuted
                                           : colors.text,

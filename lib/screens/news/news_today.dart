@@ -266,10 +266,9 @@ class _BriefState extends ConsumerState<_Brief> {
                   Icon(Icons.auto_awesome, size: 16, color: c.accent),
                   const SizedBox(width: 8),
                   Text(
-                    'IN BRIEF',
+                    'In brief',
                     style: theme.textTheme.labelSmall?.copyWith(
                       color: c.textMuted,
-                      letterSpacing: 0.8,
                     ),
                   ),
                 ],

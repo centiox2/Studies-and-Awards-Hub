@@ -344,11 +344,10 @@ class _GroupLabel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Text(
-    text.toUpperCase(),
+    text,
     style: Theme.of(context).textTheme.labelSmall?.copyWith(
       color: context.clarity.textMuted,
       fontWeight: FontWeight.w600,
-      letterSpacing: 0.6,
     ),
   );
 }

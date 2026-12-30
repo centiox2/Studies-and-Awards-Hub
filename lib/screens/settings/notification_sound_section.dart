@@ -68,7 +68,7 @@ class _NotificationSoundSectionState
         Text(
           'Sound',
           style: theme.textTheme.titleSmall?.copyWith(
-            fontWeight: FontWeight.w700,
+            fontWeight: FontWeight.w600,
           ),
         ),
         const SizedBox(height: 2),

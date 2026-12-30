@@ -330,7 +330,7 @@ void main() {
 
     testWidgets('a role saves the actions it takes away', (tester) async {
       final sync = await pumpEditor(tester, role: junior);
-      expect(find.text('ACTIONS'), findsOne);
+      expect(find.text('Actions'), findsOne);
       await tester.ensureVisible(
         find.byKey(const ValueKey('role-action-review')),
       );
@@ -488,7 +488,7 @@ void main() {
     testWidgets('changes by day, narrowed and opened', (tester) async {
       await pumpLog(tester);
       expect(filters.single, {'limit': 100});
-      expect(find.text('TODAY'), findsOne);
+      expect(find.text('Today'), findsOne);
       expect(find.text('YESTERDAY'), findsOne);
       expect(find.text('changed payment'), findsOne);
       expect(find.textContaining('3 changes'), findsOne);

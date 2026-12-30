@@ -305,8 +305,8 @@ void main() {
     final trackerLayoutError = tester.takeException();
     expect(trackerLayoutError, isNull, reason: '$trackerLayoutError');
     // Column headings once, over a row of fields per person.
-    expect(find.text('NEW'), findsOneWidget);
-    expect(find.text('EXISTING'), findsOneWidget);
+    expect(find.text('New'), findsOneWidget);
+    expect(find.text('Existing'), findsOneWidget);
     expect(find.byType(TextField), findsWidgets);
 
     // Staff is in Settings, under "More" too.

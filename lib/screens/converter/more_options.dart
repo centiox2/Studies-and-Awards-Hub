@@ -514,7 +514,7 @@ class _StampLook extends StatelessWidget {
       style: TextStyle(
         color: across ? ink.withValues(alpha: .25) : ink,
         fontSize: across ? 20 : 7,
-        fontWeight: FontWeight.w700,
+        fontWeight: FontWeight.w600,
       ),
     );
     return ExcludeSemantics(

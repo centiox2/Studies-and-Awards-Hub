@@ -171,7 +171,7 @@ class _MonthViewState extends ConsumerState<MonthView> {
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: theme.textTheme.titleSmall?.copyWith(
-              fontWeight: FontWeight.w700,
+              fontWeight: FontWeight.w600,
               fontSize: 15,
             ),
           ),
@@ -482,9 +482,9 @@ class _DayCell extends StatelessWidget {
       child: Text(
         '${day.day}',
         style: theme.textTheme.labelLarge?.copyWith(
-          fontWeight: today ? FontWeight.w800 : FontWeight.w600,
+          fontWeight: today ? FontWeight.w600 : FontWeight.w600,
           color: today
-              ? const Color(0xFF1B1B1D)
+              ? Clarity.onGold
               : inMonth
               ? c.text
               : c.textMuted.withValues(alpha: .6),
@@ -765,7 +765,7 @@ class _DayPanel extends StatelessWidget {
                       child: Text(
                         _dayTitle.format(day),
                         style: theme.textTheme.titleSmall?.copyWith(
-                          fontWeight: FontWeight.w700,
+                          fontWeight: FontWeight.w600,
                           fontSize: 15,
                         ),
                       ),
