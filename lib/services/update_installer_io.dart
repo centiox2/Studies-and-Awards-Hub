@@ -327,7 +327,7 @@ class AndroidUpdateInstaller extends _FileInstaller {
         }
         await Future<void>.delayed(look);
       }
-      await cleanUp();
+      await super.cleanUp();
       await part.parent.create(recursive: true);
       await channel.invokeMethod<void>('takeFetched', part.path);
       return true;
@@ -335,6 +335,19 @@ class AndroidUpdateInstaller extends _FileInstaller {
       return false;
     } on MissingPluginException {
       return false;
+    }
+  }
+
+  /// What the phone downloaded goes too.
+  @override
+  Future<void> cleanUp() async {
+    await super.cleanUp();
+    try {
+      await channel.invokeMethod<void>('dropFetched');
+    } on PlatformException {
+      // Nothing of it is there, or the next one takes its place.
+    } on MissingPluginException {
+      // The same.
     }
   }
 

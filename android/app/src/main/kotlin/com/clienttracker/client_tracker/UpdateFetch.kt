@@ -28,10 +28,13 @@ object UpdateFetch {
         val uri = Uri.parse(url)
         require(uri.scheme == "https" && uri.host == "github.com")
         val prefs = prefs(context)
-        if (prefs.getString(SHA, null) == sha &&
-            (!metered || prefs.getBoolean(ANYWHERE, false)) &&
-            state(context).first != "failed"
-        ) return true
+        if (prefs.getString(SHA, null) == sha) {
+            when (state(context).first) {
+                // All of it is here already, whatever the phone is on now.
+                "done" -> return true
+                "going" -> if (!metered || prefs.getBoolean(ANYWHERE, false)) return true
+            }
+        }
         drop(context)
         val id = manager(context).enqueue(
             DownloadManager.Request(uri)

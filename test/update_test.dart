@@ -695,6 +695,13 @@ void main() {
       asked.clear();
       await i.download(package);
       expect(asked, isEmpty);
+      // Nothing newer: neither the app's file nor the phone's stays.
+      await i.cleanUp();
+      expect(asked, ['dropFetched']);
+      expect(
+        File('${folder.path}/updates/SAHub-3.33.0.apk').existsSync(),
+        isFalse,
+      );
     });
 
     test('while the app isn’t used: the checked file too', () async {
