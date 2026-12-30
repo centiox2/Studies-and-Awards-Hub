@@ -60,9 +60,9 @@ TagColors reviewTag(ReviewState r, ThemeData theme) {
   };
 }
 
-/// "Waiting", "Approved", "Returned".
+/// "In review", "Approved", "Returned".
 String reviewWord(ReviewState r) => switch (r) {
-  ReviewState.submitted => 'Waiting',
+  ReviewState.submitted => 'In review',
   ReviewState.approved => 'Approved',
   ReviewState.returned => 'Returned',
   ReviewState.none => '',

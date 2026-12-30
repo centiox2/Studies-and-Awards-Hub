@@ -4752,6 +4752,8 @@ void main() {
       (cloud.todos[aminaId]![ids[0]]!['extra'] as Map)['archived'],
       isTrue,
     );
+    await tester.tap(find.byKey(const ValueKey('app-toast-close')));
+    await settle(tester);
     // Phones choose it from the line over the list.
     await tester.tap(
       find.descendant(

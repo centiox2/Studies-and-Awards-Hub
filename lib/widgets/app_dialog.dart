@@ -279,7 +279,14 @@ class AppDialog extends StatelessWidget {
         if (a is! DismissButton) a,
     ];
     if (PhonePageScope.here(context)) {
-      final body = content ?? const SizedBox.shrink();
+      // A list given a height for its window has the whole page here.
+      final body = switch (content) {
+        SizedBox(height: _?, :final child?) when !scrollable => SizedBox.expand(
+          child: child,
+        ),
+        final content? => content,
+        null => const SizedBox.shrink(),
+      };
       return PhonePageFrame(
         title: title,
         tools: tools,
