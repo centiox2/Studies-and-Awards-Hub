@@ -12,6 +12,7 @@ import '../../state/app_state.dart';
 import '../../widgets/app_dialog.dart';
 import '../../widgets/clarity.dart';
 import '../../widgets/motion.dart';
+import '../../widgets/parts/logo_loading.dart';
 import '../drive/drive_files.dart' show driveIcon, openDriveFile;
 import '../revenue/payment_links.dart' show openLinkedTask;
 import 'student_documents_section.dart' show expiryTone;

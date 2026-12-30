@@ -5,6 +5,7 @@ import 'package:intl/intl.dart' hide TextDirection;
 
 import '../../../design/app_theme.dart';
 import '../../../models/daily_report.dart';
+import '../../../widgets/parts/logo_loading.dart';
 import '../../../widgets/parts/people.dart';
 import '../comment_reactions.dart' show reactedBy;
 import 'chat_controller.dart';
