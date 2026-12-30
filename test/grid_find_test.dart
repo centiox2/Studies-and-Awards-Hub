@@ -28,6 +28,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'grid_fake.dart' show slideTo;
 import 'test_helpers.dart';
 
 /// Finding things in tables: every table at once, going through what a

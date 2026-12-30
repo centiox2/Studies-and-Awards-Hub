@@ -1363,7 +1363,9 @@ class _TodoScreenState extends ConsumerState<TodoScreen> {
                 padding: phone
                     ? const EdgeInsets.only(top: 4, bottom: 28)
                     : EdgeInsets.fromLTRB(pad, 14, pad, 28),
-                child: Center(
+                // Under the page's title, not in the middle.
+                child: Align(
+                  alignment: AlignmentDirectional.topStart,
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 760),
                     child: page,
@@ -1383,7 +1385,7 @@ class _TodoScreenState extends ConsumerState<TodoScreen> {
                       key: const ValueKey('todo-list-pane'),
                       padding: const EdgeInsets.fromLTRB(0, 14, 4, 28),
                       child: Align(
-                        alignment: Alignment.topCenter,
+                        alignment: AlignmentDirectional.topStart,
                         child: ConstrainedBox(
                           constraints: const BoxConstraints(maxWidth: 820),
                           child: page,

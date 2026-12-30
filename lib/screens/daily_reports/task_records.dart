@@ -17,12 +17,11 @@ import '../tables/grid_editing.dart';
 import '../tables/grid_find.dart';
 import '../tables/grid_record.dart';
 import '../tables/grid_undo.dart';
-import 'chat/chat_style.dart' show ChatColors;
 import 'report_editor.dart' show reportSnack;
 
 /// As the task window's other links ("Attach a file").
 ButtonStyle _linkStyle(BuildContext context) => TextButton.styleFrom(
-  foregroundColor: ChatColors.of(context).link,
+  foregroundColor: context.clarity.textSecondary,
   visualDensity: VisualDensity.compact,
   padding: const EdgeInsets.symmetric(horizontal: 8),
   textStyle: Theme.of(context).textTheme.labelLarge

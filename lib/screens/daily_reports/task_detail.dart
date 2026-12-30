@@ -1771,7 +1771,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
 
   /// A blue link ("Edit", "Other date").
   ButtonStyle _linkStyle(ThemeData theme) => TextButton.styleFrom(
-    foregroundColor: ChatColors.of(context).link,
+    foregroundColor: Clarity.of(theme).textSecondary,
     visualDensity: VisualDensity.compact,
     minimumSize: const Size(0, 34),
     padding: const EdgeInsets.symmetric(horizontal: 8),

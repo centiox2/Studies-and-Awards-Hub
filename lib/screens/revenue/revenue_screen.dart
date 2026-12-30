@@ -943,6 +943,12 @@ class _AddPanel extends StatelessWidget {
       onClear: time == null ? null : onClearTime,
     );
     final button = FilledButton.icon(
+      // Its edge in line with the boxes beside it.
+      style: wide
+          ? FilledButton.styleFrom(
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            )
+          : null,
       onPressed: onSubmit,
       icon: const Icon(Icons.add, size: 16),
       label: const Text('Add'),
@@ -1000,7 +1006,7 @@ class _AddPanel extends StatelessWidget {
                 const SizedBox(width: 10),
                 Expanded(flex: 6, child: noteField),
                 const SizedBox(width: 10),
-                Padding(padding: const EdgeInsets.only(top: 2), child: button),
+                button,
               ],
             ),
             const SizedBox(height: 10),
@@ -1461,7 +1467,7 @@ class _WeekBars extends StatelessWidget {
               onTap: d.date.isAfter(today) ? null : () => onSelect(d.date),
               child: Padding(
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
+                  horizontal: 20,
                   vertical: 7,
                 ),
                 child: ChartTip(

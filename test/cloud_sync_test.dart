@@ -4752,6 +4752,14 @@ void main() {
       (cloud.todos[aminaId]![ids[0]]!['extra'] as Map)['archived'],
       isTrue,
     );
+    // Phones choose it from the line over the list.
+    await tester.tap(
+      find.descendant(
+        of: find.byKey(const ValueKey('todo-view')),
+        matching: find.byIcon(Icons.expand_more),
+      ),
+    );
+    await settle(tester);
     await tester.tap(find.byKey(const ValueKey('todo-history')));
     await settle(tester);
     expect(find.text('Call the embassy'), findsOneWidget);

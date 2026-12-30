@@ -3168,6 +3168,8 @@ void main() {
         ..app = true
         ..only = true;
       await pump(tester, cloud, size: size, text: text);
+      await tester.ensureVisible(find.byKey(const ValueKey('grid-add')));
+      await tester.pumpAndSettle();
       await tap(tester, 'grid-add');
       await tester.ensureVisible(find.byKey(const ValueKey('grid-edit-12')));
       await tester.pumpAndSettle();
@@ -4568,7 +4570,7 @@ void main() {
       await tester.pumpAndSettle();
       await shot('add');
       await leavePage(tester, 'Cancel');
-      await tap(tester, 'grid-fields-close');
+      await leavePage(tester);
       await tap(tester, 'grid-more');
       await tap(tester, 'grid-access');
       await shot('access');

@@ -22,6 +22,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'review_fonts.dart';
+import 'grid_fake.dart' show slideTo;
 import 'test_helpers.dart';
 
 /// Comments on a record, following it, what others changed, and links to a

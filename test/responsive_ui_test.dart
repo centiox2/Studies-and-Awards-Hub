@@ -298,9 +298,13 @@ void main() {
           }
           // Phones keep the Students tools behind ⋯: open it first.
           // (At large text it's below the fold: scroll the list to it.)
+          // Tablets held upright too, with the table.
+          final upright = size.width < 900 && size.height > size.width;
           final inMenu =
-              size.width < 600 &&
-              const {'Workload', 'Check data'}.contains(label);
+              tab == AppTab.students &&
+              (size.width < 600 || upright) &&
+              const {'Workload', 'Check data', 'Table'}.contains(label);
+          if (inMenu && label == 'Table') label = 'Show as a table';
           if (inMenu) {
             await tester.scrollUntilVisible(
               find.byType(PhoneMoreMenu),
