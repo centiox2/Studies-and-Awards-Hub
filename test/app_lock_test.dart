@@ -1,7 +1,6 @@
 // Settings › Your account › Ask who it is: what covers the app, and when.
 import 'package:client_tracker/database/app_database_io.dart';
 import 'package:client_tracker/design/app_theme.dart';
-import 'package:client_tracker/models/app_user.dart';
 import 'package:client_tracker/screens/auth/lock_screen.dart';
 import 'package:client_tracker/services/device_unlock.dart';
 import 'package:client_tracker/state/app_lock.dart';

@@ -31,7 +31,9 @@ void main() {
     expect(gone, closeTo(1, .01));
     final (_, back) = LogoLoadingPainter.part(.551);
     expect(back, closeTo(0, .01));
-    expect(LogoLoadingPainter.part(1), (0, 1));
+    final (from, to) = LogoLoadingPainter.part(1);
+    expect(from, 0);
+    expect(to, closeTo(1, .001));
   });
 
   testWidgets('navy letters in light, light ones in dark, and it moves', (

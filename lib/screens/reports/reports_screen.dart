@@ -2,6 +2,9 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart' show listEquals;
+
+import '../../widgets/parts/parts.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -29,7 +32,6 @@ import '../../widgets/empty_state.dart';
 import '../../widgets/motion.dart';
 import '../../widgets/panels.dart';
 import '../../widgets/phone_bits.dart';
-import '../../widgets/parts/people.dart';
 import '../../widgets/section_tabs.dart';
 import '../applications/applications_quick_view.dart' show FirstFew;
 import '../applications/applications_screen.dart' show ApplicationUpdateRow;

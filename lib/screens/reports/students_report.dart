@@ -39,7 +39,13 @@ class _StudentsReport extends ConsumerWidget {
         title: 'Students',
         icon: Icons.school_outlined,
         child: loading.hasError
-            ? const _Note('Couldn’t load the students. Check the internet.')
+            ? Padding(
+                padding: const EdgeInsets.all(20),
+                child: LoadFailed(
+                  'Couldn’t load the students. Check the internet.',
+                  onRetry: () => ref.refresh(_reportStudentsProvider.future),
+                ),
+              )
             : const Padding(
                 padding: EdgeInsets.all(20),
                 child: Skeleton(lines: 4),
@@ -82,8 +88,13 @@ class _StudentsReport extends ConsumerWidget {
           padding: EdgeInsets.all(20),
           child: Skeleton(lines: 4),
         ),
-        error: (_, _) =>
-            const _Note('Couldn’t load the history. Check the internet.'),
+        error: (_, _) => Padding(
+          padding: const EdgeInsets.all(20),
+          child: LoadFailed(
+            'Couldn’t load the history. Check the internet.',
+            onRetry: () => ref.refresh(studentStageHistoryProvider.future),
+          ),
+        ),
         data: (days) {
           if (days.isEmpty) {
             return const _Note(

@@ -3,6 +3,8 @@ import '../../widgets/motion.dart';
 
 import 'dart:math';
 
+import '../../widgets/parts/parts.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -17,7 +19,6 @@ import '../../state/app_state.dart';
 import '../../state/cloud_sync.dart';
 import '../../widgets/panels.dart';
 import 'departments_section.dart' show orgChangedProvider;
-import '../../widgets/parts/logo_loading.dart';
 import '../people/person_avatar.dart';
 import '../people/profile_sheet.dart' show showPersonProfile;
 import '../people/welcome_checklist.dart' show OnboardingProgressChip;
@@ -27,7 +28,6 @@ import 'user_sign_ins.dart';
 import '../../services/search_text.dart';
 import '../../widgets/app_select.dart';
 import '../../services/error_reporter.dart';
-import '../../widgets/parts/messages.dart';
 
 /// Settings › Users (admins only): everyone's account. The admin adds
 /// people with a temporary password, gives out roles, resets forgotten
@@ -477,7 +477,7 @@ class _UsersSectionState extends ConsumerState<UsersSection> {
             if (_loading && users == null)
               const Padding(padding: EdgeInsets.all(12), child: AppLoading())
             else if (_error != null && users == null)
-              Text(_error!, style: muted)
+              LoadFailed(_error!, onRetry: _load)
             else if (users != null) ...[
               // Refresh didn't work: the list is the one from before.
               if (_error != null) ...[

@@ -1,3 +1,5 @@
+import '../../widgets/parts/parts.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -18,7 +20,6 @@ import 'activity_log.dart';
 import 'tour_dialog.dart';
 import 'updates_section.dart' show showWhatsNew;
 import '../../widgets/app_select.dart';
-import '../../widgets/parts/messages.dart';
 
 String _when(DateTime? t) {
   if (t == null) return '—';
@@ -193,7 +194,7 @@ class _SessionsDialogState extends ConsumerState<_SessionsDialog> {
       content: SizedBox(
         width: 520,
         child: _error != null
-            ? Text(_error!, style: TextStyle(color: c.negativeFg))
+            ? LoadFailed(_error!, onRetry: _load)
             : sessions == null
             ? const SizedBox(height: 80, child: AppLoading())
             : Column(

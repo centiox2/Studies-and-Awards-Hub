@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import '../../widgets/parts/parts.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -11,12 +13,10 @@ import '../../state/app_state.dart';
 import '../../widgets/app_dialog.dart';
 import '../../widgets/clarity.dart';
 import '../../widgets/motion.dart';
-import '../../widgets/parts/logo_loading.dart';
 import '../settings/updates_section.dart' show showWhatsNew;
 import '../settings/tour_dialog.dart';
 import 'person_avatar.dart';
 import 'profile_sheet.dart';
-import '../../widgets/parts/messages.dart';
 
 /// The tour for someone new: a look around, not what changed lately.
 const newcomerTour = <TourPage>[
@@ -546,9 +546,9 @@ class WhosWhoDialog extends ConsumerWidget {
 
     Widget body;
     if (people == null && async.hasError) {
-      body = Text(
-        'The team couldn’t be read. Check the internet and try again.',
-        style: muted,
+      body = LoadFailed(
+        'The team couldn’t be read. Check the internet.',
+        onRetry: () => ref.refresh(staffDirectoryProvider.future),
       );
     } else if (people == null) {
       body = const Padding(

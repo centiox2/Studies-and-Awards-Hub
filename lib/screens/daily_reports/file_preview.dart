@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import '../../widgets/parts/parts.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -8,7 +10,6 @@ import '../../services/photo_text_types.dart' show maxPhotoEdge;
 import '../../state/app_state.dart';
 import '../../widgets/motion.dart';
 import '../../widgets/pdf_pages.dart';
-import '../../widgets/parts/messages.dart';
 
 /// What a file can be looked at as, inside the app.
 enum PreviewKind { image, pdf, text, none }
@@ -118,6 +119,7 @@ class _PreviewState extends State<_Preview> {
       if (!mounted) return;
       setState(() {
         _bytes = bytes;
+        _error = null;
         if (_kind == PreviewKind.image) {
           _photo = ResizeImage(
             MemoryImage(bytes),
@@ -284,14 +286,22 @@ class _PreviewState extends State<_Preview> {
       return Center(
         child: Padding(
           padding: const EdgeInsets.all(24),
-          child: Text(
-            bytes == null && widget.describe != null
-                ? widget.describe!(_error!)
-                : 'This file can’t be shown here. Use Open in app instead.',
-            key: const ValueKey('file-preview-error'),
-            textAlign: TextAlign.center,
-            style: theme.textTheme.bodyMedium?.copyWith(color: c.textMuted),
-          ),
+          child: bytes == null
+              ? LoadFailed(
+                  widget.describe?.call(_error!) ??
+                      'The file couldn’t be read. Check the internet.',
+                  key: const ValueKey('file-preview-error'),
+                  centered: true,
+                  onRetry: _fetch,
+                )
+              : Text(
+                  'This file can’t be shown here. Use Open in app instead.',
+                  key: const ValueKey('file-preview-error'),
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: c.textMuted,
+                  ),
+                ),
         ),
       );
     }

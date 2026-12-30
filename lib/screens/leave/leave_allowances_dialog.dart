@@ -1,3 +1,5 @@
+import '../../widgets/parts/parts.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -8,8 +10,6 @@ import '../../widgets/app_layout.dart';
 import '../../design/app_theme.dart';
 import '../../widgets/motion.dart';
 import 'leave_widgets.dart';
-import '../../widgets/parts/logo_loading.dart';
-import '../../widgets/parts/messages.dart';
 
 /// Admins: the days a year each type of leave gives everyone, and anyone's
 /// own number (left empty: the default).
@@ -204,7 +204,7 @@ class _LeaveAllowancesDialogState extends ConsumerState<LeaveAllowancesDialog> {
             child: Center(
               child: _error == null
                   ? const AppLoading()
-                  : Text(_error!, style: TextStyle(color: c.negativeFg)),
+                  : LoadFailed(_error!, centered: true, onRetry: _load),
             ),
           )
         : Column(

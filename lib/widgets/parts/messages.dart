@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../design/app_theme.dart';
 import '../../design/tone.dart';
+import 'buttons.dart';
 import 'logo_loading.dart';
 
 /// Something true for the whole page or window until it changes (offline, a
@@ -202,4 +203,60 @@ class AppLoading extends StatelessWidget {
       child: LogoLoading(size: 30, label: what),
     ),
   );
+}
+
+/// Something that couldn't be read, said where it would have been, with a
+/// button that reads it again.
+class LoadFailed extends StatefulWidget {
+  const LoadFailed(
+    this.text, {
+    super.key,
+    required this.onRetry,
+    this.centered = false,
+  });
+
+  final String text;
+
+  /// Reads it again; the button waits until it's done.
+  final Future<void> Function() onRetry;
+  final bool centered;
+
+  @override
+  State<LoadFailed> createState() => _LoadFailedState();
+}
+
+class _LoadFailedState extends State<LoadFailed> {
+  bool _trying = false;
+
+  Future<void> _again() async {
+    setState(() => _trying = true);
+    try {
+      await widget.onRetry();
+    } catch (_) {
+      // Still can't be read: the words stay.
+    }
+    if (mounted) setState(() => _trying = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: widget.centered
+          ? CrossAxisAlignment.center
+          : CrossAxisAlignment.start,
+      children: [
+        Text(
+          widget.text,
+          textAlign: widget.centered ? TextAlign.center : null,
+          style: theme.textTheme.bodyMedium?.copyWith(
+            color: context.clarity.textSecondary,
+          ),
+        ),
+        const SizedBox(height: 12),
+        AppButton('Try again', working: _trying, onPressed: _again),
+      ],
+    );
+  }
 }

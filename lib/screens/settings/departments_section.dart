@@ -1,6 +1,7 @@
 import '../../widgets/app_dialog.dart';
 import '../../widgets/motion.dart';
-import '../../widgets/parts/people.dart';
+
+import '../../widgets/parts/parts.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -12,7 +13,6 @@ import '../../state/app_state.dart';
 import '../../state/cloud_sync.dart';
 import '../../widgets/panels.dart';
 import '../../services/spell_check.dart';
-import '../../widgets/parts/messages.dart';
 
 /// Bumped when departments or who is in them change here or in Users, so
 /// the other section shows it too.
@@ -315,7 +315,9 @@ class _DepartmentsSectionState extends ConsumerState<DepartmentsSection> {
             ),
             const SizedBox(height: 14),
             if (departments == null)
-              _error == null ? const AppLoading() : Text(_error!, style: muted)
+              _error == null
+                  ? const AppLoading()
+                  : LoadFailed(_error!, onRetry: _load)
             else ...[
               if (departments.isEmpty)
                 Padding(

@@ -1,3 +1,5 @@
+import '../../widgets/parts/parts.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -156,7 +158,7 @@ class _WeekSummaryPanelState extends ConsumerState<WeekSummaryPanel> {
           if (_error != null)
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
-              child: Text(describeReportError(_error!), style: muted),
+              child: LoadFailed(describeReportError(_error!), onRetry: _load),
             )
           else if (rows == null)
             const Padding(

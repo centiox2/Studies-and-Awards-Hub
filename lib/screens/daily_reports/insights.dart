@@ -1,3 +1,5 @@
+import '../../widgets/parts/parts.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -5,7 +7,6 @@ import 'package:intl/intl.dart';
 import '../../design/app_theme.dart';
 import '../../services/daily_reports_service.dart';
 import '../../state/app_state.dart';
-import '../../widgets/parts/logo_loading.dart';
 import 'report_style.dart';
 import 'week_view.dart' show clockText, mondayOf;
 
@@ -111,7 +112,6 @@ class _ReportInsightsState extends ConsumerState<ReportInsights> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final c = Clarity.of(theme);
     final (from, to) = _range;
     final departments = [
       for (final d in widget.meta.departments)
@@ -203,10 +203,10 @@ class _ReportInsightsState extends ConsumerState<ReportInsights> {
           controls,
           const SizedBox(height: 24),
           if (_error != null)
-            Text(
+            LoadFailed(
               describeReportError(_error!),
               key: const ValueKey('insights-error'),
-              style: theme.textTheme.bodyMedium?.copyWith(color: c.negativeFg),
+              onRetry: _load,
             ),
         ],
       );
