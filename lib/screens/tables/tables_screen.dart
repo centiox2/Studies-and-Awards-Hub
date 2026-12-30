@@ -608,7 +608,8 @@ class _TableViewState extends ConsumerState<_TableView> {
   void _tellHere() {
     if (!mounted) return;
     final app = WidgetsBinding.instance.lifecycleState;
-    (_here = ref.read(gridHereProvider(_id).notifier)).look(
+    final here = _here = ref.read(gridHereProvider(_id).notifier);
+    here.look(
       _active &&
           (app == null ||
               app == AppLifecycleState.resumed ||
