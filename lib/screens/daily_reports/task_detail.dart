@@ -19,6 +19,7 @@ import '../../services/task_records.dart';
 import '../../repositories/revenue_repository.dart' show formatMoney;
 import '../../state/app_state.dart';
 import '../../widgets/app_dialog.dart';
+import '../../widgets/keyboard_lift.dart';
 import 'chat/chat_controller.dart';
 import 'chat/chat_source.dart';
 import 'chat/chat_style.dart' show ChatColors, ChatWords;
@@ -1157,7 +1158,12 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
       child: widget.page
           ? Scaffold(
               backgroundColor: c.surface,
-              body: SafeArea(child: body),
+              // The conversation goes over the keyboard by itself.
+              resizeToAvoidBottomInset: !_talkShown,
+              body: SafeArea(
+                maintainBottomViewPadding: _talkShown,
+                child: body,
+              ),
             )
           : SafeArea(
               child: _OverKeyboard(
@@ -1210,8 +1216,12 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
   /// The conversation is beside the details (not under its tab).
   bool _beside = false;
 
-  Widget _talk() => Column(
-    key: _talkKey,
+  Widget _talk() => widget.page
+      ? KeyboardLift(key: _talkKey, child: _conversation())
+      : _conversation(key: _talkKey);
+
+  Widget _conversation({Key? key}) => Column(
+    key: key,
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       ChatHeader(controller: _chat, named: _beside),
@@ -3261,11 +3271,12 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
         label: words('Approve'),
       );
       extra.add(
-        OutlinedButton(
+        OutlinedButton.icon(
           key: const ValueKey('return-report'),
           style: quiet,
           onPressed: _busy ? null : () => setState(() => _returning = true),
-          child: words('Return with note'),
+          icon: const Icon(Icons.reply_rounded, size: 18),
+          label: words('Return with note'),
         ),
       );
     } else if (r.takeBack) {
@@ -3296,22 +3307,24 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
       );
     } else if (r.sendForReview) {
       long = t.review == ReviewState.returned;
-      main = FilledButton(
+      main = FilledButton.icon(
         key: const ValueKey('detail-done'),
         style: ink,
         onPressed: _busy ? null : _finish,
-        child: words(
+        icon: const Icon(Icons.send_rounded, size: 17),
+        label: words(
           long
               ? 'Send again to ${_reviewer == 'Management' ? 'management' : _reviewer}'
               : 'Send for review',
         ),
       );
     } else if (r.reopen) {
-      main = OutlinedButton(
+      main = OutlinedButton.icon(
         key: const ValueKey('reopen-report'),
         style: quiet,
         onPressed: _busy ? null : () => setState(() => _returning = true),
-        child: words('Reopen with note'),
+        icon: const Icon(Icons.lock_open_rounded, size: 18),
+        label: words('Reopen with note'),
       );
     } else if (r.nudge) {
       main = OutlinedButton.icon(
@@ -3324,11 +3337,12 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
     }
     // Finished work of your own: a copy to start the next one from.
     if (_mine && t.status == ReportStatus.done && t.isSaved) {
-      final again = OutlinedButton(
+      final again = OutlinedButton.icon(
         key: const ValueKey('repeat-report'),
         style: quiet,
         onPressed: _busy ? null : _again,
-        child: words('Do it again'),
+        icon: const Icon(Icons.replay_rounded, size: 18),
+        label: words('Do it again'),
       );
       main == null ? main = again : extra.add(again);
     }
@@ -3336,7 +3350,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
     if (r.editsAnything && t.isSaved) {
       extra.insert(
         0,
-        OutlinedButton(
+        OutlinedButton.icon(
           key: const ValueKey('confirm-changes'),
           style: quiet,
           // Nothing changed yet: nothing to confirm.
@@ -3349,7 +3363,8 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
                           : !mapEquals(_outputs, _task.outputs)))
               ? null
               : _confirmChanges,
-          child: words('Confirm changes'),
+          icon: const Icon(Icons.done_all_rounded, size: 18),
+          label: words('Confirm changes'),
         ),
       );
     }

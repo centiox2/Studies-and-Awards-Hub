@@ -58,7 +58,9 @@ class NotificationCard extends StatelessWidget {
       notice.icon,
       key: const ValueKey('app-toast-icon'),
       size: notice.who.isEmpty ? 20 : 11,
-      color: notice.who.isEmpty ? tone.fg : Colors.white,
+      color: notice.who.isEmpty
+          ? tone.fg
+          : Colors.white, // style: on a badge of any tone
     );
     return Semantics(
       liveRegion: true,

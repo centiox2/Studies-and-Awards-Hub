@@ -96,7 +96,7 @@ class ChatController extends ChangeNotifier {
     }
     // Back in front of it: now it's seen.
     _heard.add(
-      container.listen(appInFrontProvider, (_, front) {
+      container.listen<bool>(appInFrontProvider, (_, front) {
         if (front) _seen();
       }),
     );

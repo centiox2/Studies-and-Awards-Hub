@@ -180,8 +180,8 @@ void openMenuEntry(WidgetRef ref, MenuEntry entry) => ref
 /// row, so where something lives never needs explaining.
 enum SectionTab {
   mine(AppTab.dailyReports, 'My week'),
-  todo(AppTab.todo, 'To-do'),
   team(AppTab.dailyReports, 'Team'),
+  todo(AppTab.todo, 'To-do'),
   insights(AppTab.dailyReports, 'Insights'),
   thisWeek(AppTab.week, 'This week'),
   overview(AppTab.home, 'Overview'),
