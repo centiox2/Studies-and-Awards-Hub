@@ -878,7 +878,9 @@ void main() {
       expect(key('board-picker'), findsOneWidget);
       await tap(tester, 'board-show-pages');
       await tap(tester, 'board-show-actions');
-      await tester.tap(find.text('Done'));
+      await tester.tap(
+        find.descendant(of: key('board-picker'), matching: find.text('Done')),
+      );
       await tester.pumpAndSettle();
       expect(key('home-pages'), findsNothing);
       expect(key('home-action-new-task'), findsNothing);

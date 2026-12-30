@@ -88,7 +88,15 @@ class _ChatPaneState extends ConsumerState<ChatPane> {
     _chat.addListener(_named);
   }
 
-  void _named() => _source.name = _title;
+  void _named() {
+    _source.name = _title;
+    if (!_chat.gone || _toldGone) return;
+    // Its last words go from the list too.
+    _toldGone = true;
+    ref.read(inboxChangedProvider.notifier).bump();
+  }
+
+  bool _toldGone = false;
 
   @override
   void didChangeDependencies() {
