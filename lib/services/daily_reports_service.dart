@@ -1,9 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:math' show max;
+import 'dart:math' show Random, max;
 import 'dart:typed_data';
 
-import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -65,7 +64,6 @@ class ReportsStart {
 
 /// The contents of a file as the server sends them. Postgres breaks long
 /// base64 into lines, which [base64Decode] refuses.
-@visibleForTesting
 Uint8List sentBytes(String data) =>
     base64Decode(data.replaceAll(RegExp(r'\s'), ''));
 

@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../../design/app_theme.dart';
-import '../../../models/daily_report.dart';
 import '../../../repositories/revenue_repository.dart' show formatMoney;
 import '../../../services/app_links.dart';
 import '../../../services/grid_tables.dart';

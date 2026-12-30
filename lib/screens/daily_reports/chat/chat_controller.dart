@@ -489,8 +489,9 @@ class ChatController extends ChangeNotifier {
       if (ask.length == 5 || m.createdAt.isBefore(since)) break;
       if (m.link != null || !m.isMessage || m.deleted) continue;
       final url = _link.stringMatch(m.body);
-      if (url != null && _askedLinks.add('${source.draftKey} ${m.id} $url'))
+      if (url != null && _askedLinks.add('${source.draftKey} ${m.id} $url')) {
         ask.add(m.id);
+      }
     }
     for (final id in ask) {
       unawaited(() async {

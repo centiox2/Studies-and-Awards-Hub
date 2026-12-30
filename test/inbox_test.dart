@@ -1,5 +1,4 @@
 import 'package:client_tracker/app.dart';
-import 'package:client_tracker/models/user_role.dart';
 import 'package:client_tracker/services/app_links.dart';
 import 'package:client_tracker/services/cloud/cloud_api.dart';
 import 'package:client_tracker/services/daily_reports_service.dart';

@@ -82,8 +82,9 @@ class FakeInbox {
 
   Map<String, Object?> _chat(Object? id) {
     final c = chats[id];
-    if (c == null || !_ids(c).contains(me))
+    if (c == null || !_ids(c).contains(me)) {
       throw CloudException('unknown_chat');
+    }
     return c;
   }
 

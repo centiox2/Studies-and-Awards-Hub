@@ -4,7 +4,6 @@ import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../models/daily_report.dart';
 import '../state/app_state.dart';
 import '../state/app_visibility.dart';
 import '../state/cloud_sync.dart';

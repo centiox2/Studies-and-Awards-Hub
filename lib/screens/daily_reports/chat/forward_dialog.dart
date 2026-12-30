@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../models/daily_report.dart';
 import '../../../services/daily_reports_service.dart';
 import '../../../services/inbox_service.dart';
 import '../../../state/app_state.dart';

@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../design/app_theme.dart';
-import '../../models/daily_report.dart';
 import '../../services/daily_reports_service.dart';
 import '../../services/inbox_service.dart';
 import '../../state/app_state.dart';
@@ -407,8 +406,9 @@ String lastLine(LastMessage m, int me, {required bool group}) {
       : m.userName.isEmpty
       ? 'Someone'
       : _ChatPaneState._first(m.userName);
-  if (m.kind != CommentKind.comment)
+  if (m.kind != CommentKind.comment) {
     return groupEventText(m.kind, who, m.words);
+  }
   final words = m.words.replaceAll(RegExp(r'\s+'), ' ').trim();
   return group && m.userId != me ? '$who: $words' : words;
 }
