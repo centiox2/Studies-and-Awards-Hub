@@ -1,3 +1,4 @@
+import 'export_mark.dart';
 import 'spreadsheet_text.dart';
 
 import 'dart:typed_data';
@@ -155,7 +156,5 @@ Uint8List revenueToExcel(
   }
   summary.setColumnWidth(0, 24);
   addRevenueSheets(excel, entries, from: from, to: to, currency: currency);
-  final bytes = excel.save(fileName: 'revenue.xlsx');
-  if (bytes == null) throw StateError('Excel export failed.');
-  return Uint8List.fromList(bytes);
+  return exportedWorkbook(excel);
 }

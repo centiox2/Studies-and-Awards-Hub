@@ -1,5 +1,3 @@
-import 'spreadsheet_text.dart';
-
 import 'dart:typed_data';
 
 import 'package:excel/excel.dart';
@@ -8,7 +6,9 @@ import 'package:intl/intl.dart';
 import '../models/staff.dart';
 import '../repositories/client_count_repository.dart';
 import '../repositories/revenue_repository.dart';
+import 'export_mark.dart';
 import 'revenue_export.dart';
+import 'spreadsheet_text.dart';
 
 /// Result of a successful export: the file bytes plus a label used for
 /// default file names and snackbars.
@@ -178,13 +178,8 @@ class ExportService {
         currency: currency,
       );
     }
-    final bytes = excel.save(fileName: 'weekly.xlsx');
-    if (bytes == null) {
-      throw StateError('Excel export failed to produce a file.');
-    }
-
     return ExportResult(
-      bytes: Uint8List.fromList(bytes),
+      bytes: exportedWorkbook(excel),
       weekLabel: dateFmt.format(week.startDate),
     );
   }

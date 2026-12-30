@@ -1,3 +1,4 @@
+import 'export_mark.dart';
 import 'spreadsheet_text.dart';
 
 import 'dart:convert';
@@ -236,9 +237,7 @@ Uint8List reportToExcel(
       currency: currency,
     );
   }
-  final bytes = excel.save(fileName: 'report.xlsx');
-  if (bytes == null) throw StateError('Excel export failed.');
-  return Uint8List.fromList(bytes);
+  return exportedWorkbook(excel);
 }
 
 /// A self-contained, print-ready page. Opening it shows the browser's print

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import 'export_actions.dart' show deliverFile;
+import 'export_mark.dart';
 import 'spreadsheet_text.dart';
 
 /// Any table on screen, ready for Excel: what it is, which filters were
@@ -85,9 +86,7 @@ Uint8List tableToExcel(ExportTable table, {DateTime? now}) {
   for (final e in table.widths.entries) {
     sheet.setColumnWidth(e.key, e.value);
   }
-  final bytes = excel.save(fileName: '${table.sheet}.xlsx');
-  if (bytes == null) throw StateError('Excel export failed.');
-  return Uint8List.fromList(bytes);
+  return exportedWorkbook(excel);
 }
 
 /// Saves [table] as `<base>_<yyyyMMdd>.xlsx`.

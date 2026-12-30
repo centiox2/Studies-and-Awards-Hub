@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:excel/excel.dart';
 import 'package:intl/intl.dart';
 
+import 'export_mark.dart';
 import 'spreadsheet_text.dart';
 import 'students_service.dart';
 
@@ -94,7 +95,5 @@ Uint8List studentsToExcel(
   for (final c in [1, 3, 4]) {
     sheet.setColumnWidth(c, 20);
   }
-  final bytes = excel.save(fileName: 'students.xlsx');
-  if (bytes == null) throw StateError('Excel export failed.');
-  return Uint8List.fromList(bytes);
+  return exportedWorkbook(excel);
 }

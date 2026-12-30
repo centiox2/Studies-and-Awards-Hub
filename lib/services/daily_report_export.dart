@@ -1,3 +1,4 @@
+import 'export_mark.dart';
 import 'spreadsheet_text.dart';
 
 import 'dart:typed_data';
@@ -232,9 +233,7 @@ Uint8List operationsReportToExcel(OperationsReport report) {
   compliance.setColumnWidth(0, 24);
   compliance.setColumnWidth(1, 34);
 
-  final bytes = excel.save(fileName: '${report.fileStem}.xlsx');
-  if (bytes == null) throw StateError('Excel export failed.');
-  return Uint8List.fromList(bytes);
+  return exportedWorkbook(excel);
 }
 
 /// The report as a PDF (A4 landscape): summary, departments, items needing

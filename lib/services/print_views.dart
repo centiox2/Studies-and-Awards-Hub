@@ -10,6 +10,7 @@ import '../repositories/report_repository.dart';
 import '../repositories/revenue_repository.dart';
 import 'app_info.dart';
 import 'export_actions.dart' show deliverFile;
+import 'export_mark.dart';
 import 'print_fonts.dart';
 
 // Printable pages (A4 PDFs, in the brand colours): one week, one month's
@@ -85,7 +86,7 @@ class _Doc {
       footer: (c) => pw.Row(
         children: [
           pw.Text(
-            'Printed ${DateFormat('d MMM y, HH:mm').format(DateTime.now())}',
+            ExportMark.line('Printed'),
             style: const pw.TextStyle(fontSize: 7, color: _grey),
           ),
           pw.Spacer(),
