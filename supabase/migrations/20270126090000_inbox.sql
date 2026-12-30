@@ -700,6 +700,18 @@ begin
   if not exists (select 1 from private.app_users where id = any (p_users) and id <> me and active) then
     raise exception 'group_empty' using errcode = '22023';
   end if;
+  -- Pressed again because the answer got lost on the way: the group they
+  -- made a moment ago, not a second one.
+  perform pg_advisory_xact_lock(hashtextextended('inbox_group', me));
+  select g.id into v_id from private.inbox_chats g
+   where g.created_by = me and g.name = v_name
+     and g.created_at > now() - interval '2 minutes'
+     and (select array_agg(x.user_id order by x.user_id)
+            from private.inbox_members x where x.chat_id = g.id)
+       = (select array_agg(u.id order by u.id) from private.app_users u
+           where u.id = me or (u.id = any (p_users) and u.active))
+   limit 1;
+  if v_id is not null then return v_id; end if;
   insert into private.inbox_chats (name, created_by) values (v_name, me) returning id into v_id;
   insert into private.inbox_members (chat_id, user_id, manager) values (v_id, me, true);
   -- Everyone sees how it began, also those added with it.

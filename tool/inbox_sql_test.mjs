@@ -293,6 +293,8 @@ assert.deepEqual(await call("inbox_search", "t2", "%"), []);
 await fails(call("inbox_group", "t1", "  ", [2]), "group_name");
 await fails(call("inbox_group", "t1", "Visa team", [1, 6]), "group_empty");
 const g = Number(await call("inbox_group", "t1", " Visa  team ", [2, 5, 6]));
+// Pressed twice: the same group, unless others are in it.
+assert.equal(Number(await call("inbox_group", "t1", "Visa team", [6, 5, 2])), g);
 c = await read("t2", g);
 assert.deepEqual([c.chat.name, c.chat.manager, last(c).kind, c.people.length], ["Visa team", false, "group_made", 3]);
 assert.equal((await list("t2")).find((x) => x.id === g).marked, true, "new to them");
