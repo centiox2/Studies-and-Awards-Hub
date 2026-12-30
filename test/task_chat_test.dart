@@ -262,7 +262,11 @@ void main() {
               if (FakeChat.isChat(name)) return chat.call(name, p!);
               if (name == 'report_files') return <Object?>[];
               if (name == 'report_file_get') {
-                return {'data': base64Encode(picture)};
+                // In lines of 76, as Postgres writes it.
+                return {
+                  'data': base64Encode(picture)
+                      .replaceAllMapped(RegExp('.{76}'), (m) => '${m[0]}\n'),
+                };
               }
               return sampleReportCalls(name, p);
             }),

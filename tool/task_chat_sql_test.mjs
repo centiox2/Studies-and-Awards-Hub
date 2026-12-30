@@ -116,6 +116,11 @@ insert into private.sees values (3, 10), (4, 10), (3, 11), (3, 12), (6, 10);
 const sql = (name) => readFileSync(`supabase/migrations/${name}.sql`, "utf8");
 for (const m of ["20270107090000_task_templates_comments", "20270122090000_task_conversation",
   "20270122090000_task_conversation"]) await db.exec(sql(m));
+// The one that reads a file, as it is live, then its line breaks taken out.
+const drive = sql("20261231130000_google_drive");
+const from = drive.indexOf("create or replace function public.report_file_get(");
+await db.exec(drive.slice(from, drive.indexOf("end $$;", from) + 7));
+await db.exec(sql("20270125090000_files_without_line_breaks"));
 
 const scalar = async (q, args = []) => Object.values((await db.query(q, args)).rows[0] ?? { x: null })[0];
 const call = (fn, ...args) => scalar(`select public.${fn}(${args.map((_, i) => `$${i + 1}`).join(", ")})`, args);
@@ -153,6 +158,11 @@ await told();
 const photo = await call("task_chat_file", "t2", 10, "form.jpg", "image/jpeg", b64("photo"), null, null);
 const voice = await call("task_chat_file", "t2", 10, "voice.m4a", "audio/mp4", b64("sound"), 18400, [0, 50, 100, 900]);
 assert.deepEqual([voice.voice_ms, voice.wave], [18400, [0, 50, 100, 100]]);
+// Long enough that base64 is written over several lines.
+const long = "sound ".repeat(400);
+const spoken = await call("task_chat_file", "t2", 10, "voice.m4a", "audio/mp4", b64(long), 3286, [10]);
+assert.equal((await call("report_file_get", "t2", spoken.id)).data, b64(long));
+await db.query("delete from public.report_files where id = $1", [spoken.id]);
 await fails(call("task_chat_file", "t2", 10, "bad.exe", "", b64("x"), null, null), "blocked_file_type");
 await fails(call("task_chat_file", "t2", 10, "a.pdf", "", "%%%", null, null), "bad_file");
 await fails(call("task_chat_file", "t2", 10, "a.m4a", "", b64("x"), 99999999, null), "bad_file");

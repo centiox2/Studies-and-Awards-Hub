@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:math';
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -59,6 +60,12 @@ class ReportsStart {
     'submissions': [for (final s in submissions) s.toJson()],
   };
 }
+
+/// The contents of a file as the server sends them. Postgres breaks long
+/// base64 into lines, which [base64Decode] refuses.
+@visibleForTesting
+Uint8List sentBytes(String data) =>
+    base64Decode(data.replaceAll(RegExp(r'\s'), ''));
 
 /// Daily reports, read and written online as the signed-in person. The
 /// online database decides what each person may see and change.
@@ -388,7 +395,7 @@ class DailyReportsService {
   }
 
   /// A file's contents.
-  Future<Uint8List> fileBytes(int fileId) async => base64Decode(
+  Future<Uint8List> fileBytes(int fileId) async => sentBytes(
     '${_map(await _call('report_file_get', {'p_file': fileId}))['data']}',
   );
 
@@ -537,7 +544,7 @@ class DailyReportsService {
   /// The picture of the page a message links to.
   Future<Uint8List?> linkPicture(int id) async {
     final data = await _call('task_chat_picture', {'p_comment': id});
-    return data is String && data.isNotEmpty ? base64Decode(data) : null;
+    return data is String && data.isNotEmpty ? sentBytes(data) : null;
   }
 
   // ----------------------------------------------------------- Templates ---
