@@ -259,8 +259,11 @@ void main() {
       findsWidgets,
     );
     (inbox.chats[4]!['people']! as List<int>).remove(1);
-    await say(tester, 'Pilau');
+    // Typing is said to the others, which is already refused.
+    await tester.enterText(key('comment-field'), 'Pilau');
+    await tester.pumpAndSettle();
     expect(key('chat-gone'), findsOne);
+    expect(key('comment-field'), findsNothing);
     expect(find.textContaining('chapati'), findsNothing);
     expect(tester.takeException(), isNull);
   });

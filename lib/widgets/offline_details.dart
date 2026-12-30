@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
-import '../design/app_icons.dart';
 import '../design/app_theme.dart';
 import '../services/edit_queue.dart';
 import '../state/cloud_sync.dart';

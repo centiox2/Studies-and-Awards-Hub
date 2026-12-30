@@ -7,7 +7,6 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../design/app_icons.dart';
 import '../../design/app_theme.dart';
 import '../../services/app_diagnostic_log.dart';
 import '../../services/converter/converter_files.dart';
@@ -607,7 +606,7 @@ class _ToolIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tone = toneColors(_toneOf(tool), Theme.of(context));
+    final tone = context.clarity.tone(_toneOf(tool));
     return Container(
       width: size,
       height: size,
@@ -732,10 +731,8 @@ class _Cards extends StatelessWidget {
     builder: (context, box) {
       final scale = MediaQuery.textScalerOf(context).scale(1);
       final few = math.min(least, children.length);
-      final n = (box.maxWidth / (190 * scale)).floor().clamp(
-        few,
-        math.max(few, math.min(most, children.length)),
-      );
+      final top = math.max<int>(few, math.min<int>(most, children.length));
+      final n = (box.maxWidth / (190 * scale)).floor().clamp(few, top);
       // Not one alone on the last line.
       final per = children.length % n == 1 && n > 2 ? n - 1 : n;
       return Column(
