@@ -110,7 +110,7 @@ void main() {
     return style?.backgroundColor?.resolve({});
   }
 
-  testWidgets('Send for review: the ink button, not the app’s navy', (
+  testWidgets('Send for review: the main button, in the app’s accent', (
     tester,
   ) async {
     await pump(tester);
@@ -119,14 +119,13 @@ void main() {
     await tester.pumpAndSettle();
     final send = find.byKey(const ValueKey('submit-confirm'));
     expect(send, findsOneWidget);
-    final ink = Clarity.of(Theme.of(tester.element(send))).text;
-    // Inside the dialog the accent is ink, so the button and focus lines
-    // match the rest of Daily reports.
-    expect(Theme.of(tester.element(send)).colorScheme.primary, ink);
+    // The design system has one accent, in Daily reports too.
+    final accent = Clarity.of(Theme.of(tester.element(send))).accent;
+    expect(Theme.of(tester.element(send)).colorScheme.primary, accent);
     final bg =
         filledBackground(tester, send) ??
         Theme.of(tester.element(send)).colorScheme.primary;
-    expect(bg, ink);
+    expect(bg, accent);
   });
 
   testWidgets('Wrap up: each count shows its whole name', (tester) async {

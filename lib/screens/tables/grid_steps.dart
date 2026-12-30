@@ -110,7 +110,7 @@ class GridSteps extends StatelessWidget {
   }
 }
 
-/// Phones: [steps] over the cards, in the bottom left corner.
+/// Phones: [steps] over the cards, at the bottom left.
 class GridStepsOver extends StatelessWidget {
   const GridStepsOver({super.key, required this.child, this.steps});
 
@@ -127,7 +127,8 @@ class GridStepsOver extends StatelessWidget {
         if (steps case final steps?)
           PositionedDirectional(
             start: 16,
-            bottom: 20,
+            // Clear of the button that adds a record, in the other corner.
+            bottom: 84,
             child: Material(
               color: c.surfaceRaised,
               elevation: 3,

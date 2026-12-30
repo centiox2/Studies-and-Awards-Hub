@@ -58,12 +58,7 @@ class AppField extends StatelessWidget {
           ),
         ),
         const SizedBox(height: Dt.s6),
-        MergeSemantics(
-          child: Semantics(
-            label: optional ? '$label, optional' : label,
-            child: child,
-          ),
-        ),
+        Semantics(label: optional ? '$label, optional' : label, child: child),
         if (under != null) ...[
           const SizedBox(height: Dt.s6),
           Semantics(
@@ -160,7 +155,10 @@ class AppTextField extends StatelessWidget {
         ? Icon(icon, size: sizes.icon)
         : before != null
         ? Padding(
-            padding: const EdgeInsetsDirectional.only(start: 12, end: 8),
+            padding: EdgeInsetsDirectional.only(
+              start: sizes.isTouch ? 16 : 12,
+              end: 8,
+            ),
             child: Center(
               widthFactor: 1,
               child: Text(before!, style: style.copyWith(color: c.textMuted)),

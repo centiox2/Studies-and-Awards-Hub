@@ -51,6 +51,7 @@ class AppButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final sizes = context.sizes;
     final iconSize = size == ButtonSize.small ? 16.0 : sizes.icon;
+    final large = MediaQuery.textScalerOf(context).scale(14) > 20;
     Widget child = Row(
       mainAxisSize: MainAxisSize.min,
       mainAxisAlignment: MainAxisAlignment.center,
@@ -60,7 +61,12 @@ class AppButton extends StatelessWidget {
           const SizedBox(width: Dt.s6),
         ],
         Flexible(
-          child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
+          child: Text(
+            label,
+            maxLines: large ? 2 : 1,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
+          ),
         ),
         if (shortcut != null && !sizes.isTouch) ...[
           const SizedBox(width: Dt.s8),
@@ -176,7 +182,11 @@ class AppIconButton extends StatelessWidget {
               child: Padding(
                 padding: const EdgeInsets.all(2),
                 child: ExcludeSemantics(
-                  child: CountBadge(count, forYou: true, small: true),
+                  // Bigger, it would cover the icon it's on.
+                  child: MediaQuery.withClampedTextScaling(
+                    maxScaleFactor: 1.2,
+                    child: CountBadge(count, forYou: true, small: true),
+                  ),
                 ),
               ),
             ),

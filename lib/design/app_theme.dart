@@ -423,9 +423,10 @@ ThemeData buildAppTheme(Brightness brightness, {bool touch = false}) {
         minWidth: z.control,
         minHeight: z.control,
       ),
+      // An outline adds its own gap of 4 at the sides: 16 and 12 in all.
       contentPadding: touch
-          ? const EdgeInsets.symmetric(horizontal: 16, vertical: 13)
-          : const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          ? const EdgeInsets.symmetric(horizontal: 12, vertical: 13)
+          : const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
       border: fieldBorder(c.control),
       enabledBorder: fieldBorder(c.control),
       focusedBorder: fieldRing(c.accent, c.focus),

@@ -74,7 +74,7 @@ class ScanOptions extends ConsumerWidget {
         ),
         const SizedBox(height: 8),
         SizedBox(
-          height: 190 + 52 + 18 * scale,
+          height: 190 + 54 + 18 * scale,
           child: ListView.separated(
             key: const ValueKey('converter-scans'),
             scrollDirection: Axis.horizontal,

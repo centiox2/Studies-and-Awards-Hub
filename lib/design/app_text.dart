@@ -58,6 +58,7 @@ abstract final class AppText {
   static final body = _s(14, 20, _regular, -.08);
   static final strong = _s(14, 20, _strong, -.08);
   static final bodyTouch = _s(15, 22, _regular, -.1);
+  static final strongTouch = _s(15, 22, _strong, -.1);
 
   /// Buttons, tabs, field labels (labelMedium).
   static final label = _s(13, 18, _medium);
@@ -95,8 +96,9 @@ abstract final class AppText {
       headlineSmall: c(page),
       titleLarge: c(section),
       titleMedium: c(title),
-      titleSmall: c(strong),
-      bodyLarge: c(bodyTouch),
+      titleSmall: c(touch ? strongTouch : strong),
+      // What a TextField is typed in.
+      bodyLarge: c(touch ? fieldTouch : field),
       bodyMedium: c(touch ? bodyTouch : body),
       bodySmall: (touch ? captionTouch : caption).copyWith(color: muted),
       labelLarge: c(touch ? buttonTouch : buttonLarge),

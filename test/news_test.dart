@@ -13,6 +13,7 @@ import 'package:client_tracker/services/cloud/cloud_api.dart';
 import 'package:client_tracker/services/news_reader.dart';
 import 'package:client_tracker/services/news_service.dart';
 import 'package:client_tracker/state/app_state.dart';
+import 'package:client_tracker/widgets/parts/parts.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -863,7 +864,7 @@ void main() {
     // "Try again" shows a refresh arrow, not a plus.
     expect(
       find.descendant(
-        of: find.widgetWithText(FilledButton, 'Try again'),
+        of: find.widgetWithText(AppButton, 'Try again'),
         matching: find.byIcon(Icons.refresh),
       ),
       findsOneWidget,

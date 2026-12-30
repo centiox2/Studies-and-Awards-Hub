@@ -367,6 +367,8 @@ void main() {
       await shot('tablet-applications');
       await tester.tap(find.text('All applications').hitTestable().first);
       await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Ben Otieno').first);
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Ben Otieno').first);
       await tester.pumpAndSettle();
       final pane = find.byKey(const ValueKey('detail-pane'));

@@ -142,9 +142,12 @@ class _AppSelectState<T> extends State<AppSelect<T>> {
           ? widget.selectedItemBuilder!(context)[index]
           : widget.items[index].child;
     }
-    final style = (widget.style ?? theme.textTheme.bodyMedium!).copyWith(
-      color: enabled ? null : c.textMuted,
-    );
+    final style =
+        (widget.style ??
+                (context.sizes.isTouch && !widget.bare
+                    ? AppText.fieldTouch.copyWith(color: c.text)
+                    : theme.textTheme.bodyMedium!))
+            .copyWith(color: enabled ? null : c.textMuted);
     final arrow = Icon(
       _open ? Icons.expand_less : Icons.expand_more,
       size: context.sizes.isTouch ? 20 : 18,
@@ -176,7 +179,10 @@ class _AppSelectState<T> extends State<AppSelect<T>> {
       final decoration = (widget.decoration ?? const InputDecoration())
           .applyDefaults(theme.inputDecorationTheme)
           .copyWith(
-            isDense: widget.decoration?.isDense ?? widget.isDense,
+            // As tall as the text fields beside it.
+            isDense:
+                widget.decoration?.isDense ??
+                (widget.isDense || theme.inputDecorationTheme.isDense),
             enabled: enabled,
             suffixIcon: arrow,
             suffixIconConstraints: const BoxConstraints(

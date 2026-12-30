@@ -81,21 +81,25 @@ class AppSegments<T> extends StatelessWidget {
       );
     }
 
-    return Container(
-      padding: EdgeInsets.all(inset),
-      decoration: BoxDecoration(
-        color: c.neutralBg,
-        borderRadius: BorderRadius.circular(sizes.radius),
-      ),
-      child: Row(
-        mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
-        children: [
-          for (final (value, label, key) in options)
-            if (expand)
-              Expanded(child: option(value, label, key))
-            else
-              Flexible(child: option(value, label, key)),
-        ],
+    // Its parts stay side by side: past this size their words would be cut.
+    return MediaQuery.withClampedTextScaling(
+      maxScaleFactor: 1.5,
+      child: Container(
+        padding: EdgeInsets.all(inset),
+        decoration: BoxDecoration(
+          color: c.neutralBg,
+          borderRadius: BorderRadius.circular(sizes.radius),
+        ),
+        child: Row(
+          mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
+          children: [
+            for (final (value, label, key) in options)
+              if (expand)
+                Expanded(child: option(value, label, key))
+              else
+                Flexible(child: option(value, label, key)),
+          ],
+        ),
       ),
     );
   }

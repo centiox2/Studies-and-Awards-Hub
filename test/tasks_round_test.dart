@@ -541,7 +541,8 @@ void main() {
         matching: find.byType(InkWell),
       ),
     );
-    expect(ink.splashFactory, NoSplash.splashFactory);
+    final theme = Theme.of(tester.element(find.byWidget(ink)));
+    expect(ink.splashFactory ?? theme.splashFactory, NoSplash.splashFactory);
     expect(ink.highlightColor, Colors.transparent);
     if (capture) await shot('round-notifications');
     expect(tester.takeException(), isNull);

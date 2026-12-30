@@ -189,10 +189,13 @@ class _DesignGalleryState extends State<DesignGallery> {
 
 /// Things side by side, wrapping.
 class _Row extends StatelessWidget {
-  const _Row(this.children, {this.gap = 12});
+  const _Row(this.children, {this.gap = 12, this.top = false});
 
   final List<Widget> children;
   final double gap;
+
+  /// Lined up at the top instead of the middle.
+  final bool top;
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -200,7 +203,9 @@ class _Row extends StatelessWidget {
     child: Wrap(
       spacing: gap,
       runSpacing: 12,
-      crossAxisAlignment: WrapCrossAlignment.center,
+      crossAxisAlignment: top
+          ? WrapCrossAlignment.start
+          : WrapCrossAlignment.center,
       children: children,
     ),
   );
@@ -249,7 +254,7 @@ class _Colours extends StatelessWidget {
                 ],
               ),
             ),
-        ]),
+        ], top: true),
       ],
     );
     return Column(
@@ -411,7 +416,7 @@ class _Icons extends StatelessWidget {
     children: [
       for (final (icon, name) in AppIcons.all)
         SizedBox(
-          width: 104,
+          width: MediaQuery.textScalerOf(context).scale(13) > 18 ? 140 : 104,
           child: Column(
             children: [
               Icon(icon, size: 20, color: context.clarity.textSecondary),

@@ -1,5 +1,6 @@
 import 'package:client_tracker/design/app_theme.dart';
 import 'package:client_tracker/screens/settings/design_gallery.dart';
+import 'package:client_tracker/widgets/app_select.dart';
 import 'package:client_tracker/widgets/app_toast.dart';
 import 'package:client_tracker/widgets/clarity.dart';
 import 'package:client_tracker/widgets/parts/parts.dart';
@@ -191,6 +192,14 @@ void main() {
               decoration: InputDecoration(prefixIcon: Icon(AppIcons.search)),
             ),
           ),
+          SizedBox(
+            width: 200,
+            child: AppSelect<int>(
+              value: 1,
+              items: const [DropdownMenuItem(value: 1, child: Text('One'))],
+              onChanged: (_) {},
+            ),
+          ),
           AppChip('Chip', selected: true, onTap: none),
           AppSegments<int>(
             options: const [(0, 'Day', null), (1, 'Week', null)],
@@ -218,6 +227,7 @@ void main() {
         tester.getSize(find.byKey(const ValueKey('with-icon'))).height,
         z.control,
       );
+      expect(tester.getSize(find.byType(AppSelect<int>)).height, z.control);
       expect(inner(find.byType(RawChip)), z.chip);
       expect(tester.getSize(find.byType(AppSegments<int>)).height, z.control);
       expect(tester.getSize(find.byType(AppTag)).height, z.tag);
@@ -335,6 +345,29 @@ void main() {
     expect(answer, true);
   });
 
+  testWidgets('a field is read out with its label', (tester) async {
+    final handle = tester.ensureSemantics();
+    final text = TextEditingController();
+    addTearDown(text.dispose);
+    await pump(
+      tester,
+      page([
+        AppTextField(
+          'Email',
+          controller: text,
+          optional: true,
+          error: 'Add the end of the address',
+        ),
+      ]),
+    );
+    expect(
+      tester.getSemantics(find.byType(EditableText)),
+      isSemantics(label: 'Email, optional', isTextField: true),
+    );
+    expect(find.text('Add the end of the address'), findsOneWidget);
+    handle.dispose();
+  });
+
   testWidgets('a row’s buttons wait for the pointer, and always show for a '
       'finger', (tester) async {
     double shown() => tester
@@ -401,7 +434,12 @@ void main() {
       );
       for (var i = 0; i < 60; i++) {
         await each(i);
-        expect(tester.takeException(), isNull);
+        final wrong = tester.takeException();
+        expect(
+          wrong,
+          isNull,
+          reason: wrong is FlutterError ? wrong.toStringDeep() : '$wrong',
+        );
         final at = list.position;
         if (at.pixels >= at.maxScrollExtent) return;
         at.jumpTo(
