@@ -207,7 +207,7 @@ create function private.student_documents_caller(p_token text, p_rec text) retur
 alter table public.activity_reports add column visa jsonb, add column reference text not null default '',
   add column created_at timestamptz not null default now(), add column updated_at timestamptz;`);
 for (let i = 0; i < 2; i++) await db.exec(sql("20270124090000_timeline_task_records"));
-const S = rec(21), S2 = rec(22), L = rec(23), N = rec(24), H = rec(25);
+const S = rec(61), S2 = rec(62), L = rec(63), N = rec(64), H = rec(65);
 await db.query("insert into private.students values ($1, 'Amina  Reed'), ($2, 'Brian Cole')", [S, S2]);
 const people = await call("grid_table_save", "t1", { name: "Clients" });
 const peopleName = String(await scalar("select id from private.grid_fields where table_id = $1", [people]));
