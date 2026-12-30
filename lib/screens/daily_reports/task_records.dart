@@ -41,7 +41,10 @@ Future<void> linkTaskRecord(
 }) async {
   final messenger = messages ?? ScaffoldMessenger.of(context);
   if (linked.length >= maxTaskRecords) {
-    reportSnack(messenger, 'A task can have up to $maxTaskRecords records.');
+    reportSnack(
+      messenger,
+      'A task can have up to $maxTaskRecords links to Airtable.',
+    );
     return;
   }
   final picked = await pickGridRecord(context, without: linked);
@@ -101,7 +104,7 @@ class TaskRecordsBox extends ConsumerWidget {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    '${more == 1 ? '1 record' : '$more records'} in tables '
+                    '$more more from Airtable, in tables '
                     'that aren’t open to you',
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: c.textMuted,
@@ -120,7 +123,7 @@ class TaskRecordsBox extends ConsumerWidget {
               onPressed: () =>
                   linkTaskRecord(context, ref, task, records.linked),
               icon: const Icon(Icons.add, size: 18),
-              label: const Text('Link a record'),
+              label: const Text('Link from Airtable'),
             ),
           ),
       ],
@@ -675,7 +678,7 @@ class NewTaskRecords extends StatelessWidget {
                   : null,
               icon: const Icon(Icons.add, size: 18),
               label: Text(
-                records.isEmpty ? 'Link a record' : 'Link another record',
+                records.isEmpty ? 'Link from Airtable' : 'Link another',
               ),
             ),
           ),

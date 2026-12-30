@@ -148,7 +148,7 @@ List<_Kind> _kinds(ProviderContainer container) {
         tone: Tone.green,
         tab: PickTab(
           id: 'record',
-          label: 'Record',
+          label: 'Airtable',
           hint: 'Search a name, phone number or email',
           describe: describeGridError,
           load: (words) => _records(container, words),

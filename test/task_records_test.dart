@@ -170,7 +170,7 @@ void main() {
       ..linkedElsewhere = 2;
     await start(tester);
     expect(find.text('Post office for Devon'), findsOneWidget);
-    expect(find.textContaining('2 records in tables'), findsOneWidget);
+    expect(find.textContaining('2 more from Airtable'), findsOneWidget);
     expect(find.text('To do'), findsWidgets);
 
     await press(tester, 'task-field-12-$one');
@@ -305,7 +305,7 @@ void main() {
     grid.tables.clear();
     await start(tester);
     expect(byKey('detail-row-records'), findsNothing);
-    expect(find.text('Records'), findsNothing);
+    expect(find.text('Airtable'), findsNothing);
   });
 
   testWidgets('a new task takes its records along', (tester) async {

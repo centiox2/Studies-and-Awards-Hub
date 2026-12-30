@@ -186,7 +186,7 @@ class _ChecklistEditorState extends State<ChecklistEditor> {
     final links = widget.links;
     if (links == null) return null;
     if (i.records.firstOrNull case final r?) {
-      return links.recordName?.call(r) ?? 'A record';
+      return links.recordName?.call(r) ?? 'From Airtable';
     }
     if (i.payments.firstOrNull case final p?) {
       return links.paymentName?.call(p) ?? 'A payment';
@@ -225,7 +225,7 @@ class _ChecklistEditorState extends State<ChecklistEditor> {
           'record',
           Icons.table_chart_outlined,
           Tone.green,
-          'Link a record',
+          'Link from Airtable',
           _linkRecord,
         ),
       if (links.pickPayment != null)
@@ -336,7 +336,7 @@ class _ChecklistEditorState extends State<ChecklistEditor> {
               'checklist-record-${item.id}-${r.rec}',
               Icons.table_chart_outlined,
               Tone.green,
-              links.recordName?.call(r) ?? 'A record',
+              links.recordName?.call(r) ?? 'From Airtable',
               open: links.openRecord == null
                   ? null
                   : () => links.openRecord!(context, r),
@@ -664,7 +664,7 @@ class _ChecklistEditorState extends State<ChecklistEditor> {
                             if (links?.any ?? false)
                               PopupMenuButton<void>(
                                 key: const ValueKey('checklist-attach'),
-                                tooltip: 'Put a record, payment or file on it',
+                                tooltip: 'Link Airtable, a payment or a file',
                                 padding: EdgeInsets.zero,
                                 style: IconButton.styleFrom(
                                   minimumSize: const Size(34, 34),
@@ -888,7 +888,7 @@ class _ChecklistEditorState extends State<ChecklistEditor> {
                   key: ValueKey('checklist-link-${item.id}'),
                   tooltip: widget.inPanel
                       ? 'More'
-                      : 'Put a record, payment or file on it',
+                      : 'Link Airtable, a payment or a file',
                   padding: widget.inPanel
                       ? EdgeInsets.zero
                       : const EdgeInsets.all(8),

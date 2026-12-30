@@ -364,7 +364,7 @@ String shortMessage({
 /// What kind of thing is shared in a message, in a word.
 String sharedName(SharedCard card) => switch (card.kind) {
   SharedKind.task => 'Task',
-  SharedKind.table => card.link.split('/').length > 4 ? 'Record' : 'Table',
+  SharedKind.table => card.link.split('/').length > 4 ? 'Airtable' : 'Table',
   SharedKind.student => 'Student',
   SharedKind.client => 'Client',
   SharedKind.news => 'News',

@@ -461,7 +461,7 @@ class _GridFindDialogState extends ConsumerState<_GridFindDialog> {
     if (_short) {
       found = message(
         Icons.manage_search,
-        widget.without == null ? 'Search every table' : 'Link a record',
+        widget.without == null ? 'Search every table' : 'Link from Airtable',
         'Type a name, a phone number, an email or anything else a record '
         'holds. Two letters or more.',
       );

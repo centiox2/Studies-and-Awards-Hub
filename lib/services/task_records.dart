@@ -359,7 +359,7 @@ final recordTasksProvider = FutureProvider.autoDispose
 /// What went wrong with a task's records, in words.
 String describeTaskRecordError(Object e) => switch (e) {
   CloudException(code: 'too_many_records') =>
-    'A task can have up to $maxTaskRecords records.',
+    'A task can have up to $maxTaskRecords links to Airtable.',
   CloudException(code: 'unknown_report') =>
     'That task was deleted, or isn’t one you can see.',
   _ => describeGridError(e),

@@ -1962,7 +1962,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
           _section(
             theme,
             c,
-            'Records',
+            'Airtable',
             'From your tables. A change here changes the table.',
             TaskRecordsBox(
               key: ValueKey('detail-records-${t.id}'),
@@ -3134,7 +3134,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
       final names = t.newRecords.map((r) => r.name).join(', ');
       return names.isEmpty
           ? null
-          : _fact(theme, c, 'records', 'Records', names);
+          : _fact(theme, c, 'records', 'Airtable', names);
     }
     final provider = taskRecordsProvider(t.id!);
     final read = ref.watch(provider);
@@ -3145,7 +3145,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
         theme,
         c,
         'records',
-        'Records',
+        'Airtable',
         read.hasError ? 'Couldn’t be read' : 'Looking…',
         empty: true,
         action: read.hasError && !read.isLoading
@@ -3158,7 +3158,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
       theme,
       c,
       'records',
-      'Records',
+      'Airtable',
       'None',
       empty: true,
       action: (
