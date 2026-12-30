@@ -31,7 +31,8 @@ import '../../widgets/panels.dart';
 import '../../widgets/phone_bits.dart';
 import '../../widgets/parts/people.dart';
 import '../../widgets/section_tabs.dart';
-import '../applications/applications_screen.dart' show ApplicationUpdateRow;
+import '../applications/applications_screen.dart'
+    show ApplicationUpdateRow, FirstFew;
 import '../../services/student_history.dart';
 import '../../services/students_checks.dart';
 import '../../services/students_service.dart';
@@ -401,6 +402,18 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
           compact: compact,
           withTotal: !phone,
         );
+        final chart = _Panel(
+          title: yearly ? 'Clients by month' : 'Clients by day',
+          icon: Icons.bar_chart,
+          trailingWidget: const _Legend(),
+          child: yearly
+              ? _BucketBars(
+                  buckets: report.months,
+                  label: (m) => DateFormat('MMM').format(m),
+                  tooltip: (m) => DateFormat('MMMM y').format(m),
+                )
+              : _DayBars(days: report.days),
+        );
         final body = ListView(
           // Another report starts at its top.
           key: ValueKey('report-${view.name}'),
@@ -461,78 +474,87 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                         )
                       else
                         kpis,
-                      if (ranged) ...[
-                        const SizedBox(height: 12),
-                        _Panel(
-                          title: yearly ? 'Clients by month' : 'Clients by day',
-                          icon: Icons.bar_chart,
-                          trailingWidget: const _Legend(),
-                          child: yearly
-                              ? _BucketBars(
-                                  buckets: report.months,
-                                  label: (m) => DateFormat('MMM').format(m),
-                                  tooltip: (m) =>
-                                      DateFormat('MMMM y').format(m),
-                                )
-                              : _DayBars(days: report.days),
-                        ),
-                      ],
                       // Phones: one answer and its chart first.
-                      if (phone) ...[const SizedBox(height: 12), kpis],
+                      if (phone) ...[
+                        if (ranged) ...[const SizedBox(height: 12), chart],
+                        const SizedBox(height: 12),
+                        kpis,
+                      ],
                       const SizedBox(height: 12),
-                      _Panel(
-                        title: 'Clients by staff',
-                        icon: Icons.groups_outlined,
-                        trailing: report.days.isEmpty
-                            ? null
-                            : '${report.staffWithClients} of '
-                                  '${report.staff.length} saw clients',
-                        child: report.days.isEmpty
-                            ? _Empty(period: _period)
-                            : _StaffTable(
-                                report: report,
-                                previous: prior,
-                                against: _previousLabel,
-                                compact: compact,
+                      CardBoard(
+                        boardKey: 'reports.clients',
+                        // Wide tables: moved up and down.
+                        maxColumns: 1,
+                        cards: [
+                          if (ranged && !phone) BoardCard('chart', chart),
+                          BoardCard(
+                            'staff',
+                            _Panel(
+                              title: 'Clients by staff',
+                              icon: Icons.groups_outlined,
+                              trailing: report.days.isEmpty
+                                  ? null
+                                  : '${report.staffWithClients} of '
+                                        '${report.staff.length} saw clients',
+                              child: report.days.isEmpty
+                                  ? _Empty(period: _period)
+                                  : _StaffTable(
+                                      report: report,
+                                      previous: prior,
+                                      against: _previousLabel,
+                                      compact: compact,
+                                    ),
+                            ),
+                          ),
+                          if (ranged && !yearly)
+                            BoardCard(
+                              'active',
+                              _ActiveStaffPanel(report: report),
+                            ),
+                          if (ranged && yearly)
+                            BoardCard(
+                              'months',
+                              _Panel(
+                                title: 'Month by month',
+                                icon: Icons.calendar_month_outlined,
+                                child: _BucketTable(
+                                  buckets: report.months,
+                                  label: (m) => DateFormat('MMMM').format(m),
+                                  compact: compact,
+                                ),
                               ),
+                            ),
+                          if (ranged && !yearly) ...[
+                            BoardCard(
+                              'matrix',
+                              _Panel(
+                                title: 'Staff by day',
+                                icon: Icons.grid_on_outlined,
+                                child: _StaffDayMatrix(report: report),
+                              ),
+                            ),
+                            BoardCard(
+                              'days',
+                              _Panel(
+                                title: 'Day by day',
+                                icon: Icons.calendar_view_day_outlined,
+                                child: _DayTable(
+                                  report: report,
+                                  compact: compact,
+                                  onOpenWeek: isAdmin
+                                      ? (weekId) => ref
+                                            .read(appActionsProvider)
+                                            .selectTab(
+                                              AppTab.week,
+                                              weekId: weekId,
+                                            )
+                                      : null,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ],
                       ),
-                      if (ranged && !yearly) ...[
-                        const SizedBox(height: 12),
-                        _ActiveStaffPanel(report: report),
-                      ],
-                      if (ranged && yearly) ...[
-                        const SizedBox(height: 12),
-                        _Panel(
-                          title: 'Month by month',
-                          icon: Icons.calendar_month_outlined,
-                          child: _BucketTable(
-                            buckets: report.months,
-                            label: (m) => DateFormat('MMMM').format(m),
-                            compact: compact,
-                          ),
-                        ),
-                      ] else if (ranged) ...[
-                        const SizedBox(height: 12),
-                        _Panel(
-                          title: 'Staff by day',
-                          icon: Icons.grid_on_outlined,
-                          child: _StaffDayMatrix(report: report),
-                        ),
-                        const SizedBox(height: 12),
-                        _Panel(
-                          title: 'Day by day',
-                          icon: Icons.calendar_view_day_outlined,
-                          child: _DayTable(
-                            report: report,
-                            compact: compact,
-                            onOpenWeek: isAdmin
-                                ? (weekId) => ref
-                                      .read(appActionsProvider)
-                                      .selectTab(AppTab.week, weekId: weekId)
-                                : null,
-                          ),
-                        ),
-                      ],
                     ],
                     // About the tracker's numbers: not the students'.
                     if (view != SectionTab.students) ...[

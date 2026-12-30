@@ -217,9 +217,15 @@ class _StudentsReport extends ConsumerWidget {
       children: [
         tiles,
         const SizedBox(height: 12),
-        overTime,
-        const SizedBox(height: 12),
-        byPerson,
+        // Both are as wide as the page: moved up and down.
+        CardBoard(
+          boardKey: 'reports.students',
+          maxColumns: 1,
+          cards: [
+            BoardCard('over-time', overTime),
+            BoardCard('by-person', byPerson),
+          ],
+        ),
         const SizedBox(height: 8),
         Align(
           child: TextButton.icon(

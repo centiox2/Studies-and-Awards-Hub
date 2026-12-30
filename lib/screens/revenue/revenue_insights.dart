@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import '../../design/app_theme.dart';
 import '../../repositories/revenue_repository.dart';
 import '../../state/app_state.dart';
+import '../../widgets/card_board.dart';
 import '../../widgets/clarity.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/motion.dart';
@@ -547,17 +548,19 @@ class _RevenueInsightsState extends ConsumerState<RevenueInsights> {
             ),
     );
 
-    Widget pair(Widget a, Widget b) => phone
-        ? Column(children: [a, const SizedBox(height: 12), b])
-        : Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(child: a),
-              const SizedBox(width: 12),
-              Expanded(child: b),
-            ],
-          );
-
+    final cards = [
+      BoardCard('main', mainChart, label: 'Revenue'),
+      BoardCard('methods', methodPanel, label: 'How people pay'),
+      BoardCard('weekdays', weekdayPanel, label: 'Busiest weekdays'),
+      if (byDay) BoardCard('year', yearChart, column: 1, label: '12 months'),
+      BoardCard(
+        'purposes',
+        purposePanel,
+        column: 1,
+        label: 'What payments are for',
+      ),
+      BoardCard('largest', largestPanel, column: 1, label: 'Largest payments'),
+    ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -574,12 +577,8 @@ class _RevenueInsightsState extends ConsumerState<RevenueInsights> {
           children: tiles,
         ),
         const SizedBox(height: 12),
-        mainChart,
-        if (byDay) ...[const SizedBox(height: 12), yearChart],
-        const SizedBox(height: 12),
-        pair(methodPanel, purposePanel),
-        const SizedBox(height: 12),
-        pair(weekdayPanel, largestPanel),
+        CardBoard(boardKey: 'insights', maxColumns: 2, cards: cards),
+        BoardFoot(boardKey: 'insights', cards: cards),
       ],
     );
   }

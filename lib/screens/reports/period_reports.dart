@@ -451,10 +451,15 @@ class _ApplicationsReport extends ConsumerWidget {
         padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
         child: moves.isEmpty
             ? const _Note('No status changes in this period.')
-            : Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
+            : FirstFew(
+                showAllKey: const ValueKey('reports-moves-all'),
+                title: 'Status changes',
+                searchTexts: [
+                  for (final ch in moves)
+                    '${ch.student} ${ch.oldValue} ${ch.newValue}',
+                ],
                 children: [
-                  for (final ch in moves.take(25))
+                  for (final ch in moves)
                     Padding(
                       padding: const EdgeInsets.symmetric(vertical: 6),
                       child: Row(
@@ -488,13 +493,6 @@ class _ApplicationsReport extends ConsumerWidget {
                             ),
                           ),
                         ],
-                      ),
-                    ),
-                  if (moves.length > 25)
-                    Text(
-                      '${moves.length - 25} more on the Applications page.',
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: c.textMuted,
                       ),
                     ),
                 ],
@@ -554,20 +552,24 @@ class _ApplicationsReport extends ConsumerWidget {
       ),
     );
 
-    Widget pair(Widget a, Widget b) => compact
-        ? Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [a, const SizedBox(height: 12), b],
-          )
-        : Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(child: a),
-              const SizedBox(width: 12),
-              Expanded(child: b),
-            ],
-          );
-
+    final cards = [
+      BoardCard('offers', offersChart, label: 'Offer letters and COEs'),
+      BoardCard('pipeline', pipeline, label: 'Where applications stand now'),
+      BoardCard('people', peoplePanel, label: 'Who handles them'),
+      BoardCard('moves', movesPanel, column: 1, label: 'Status changes'),
+      BoardCard(
+        'waiting',
+        waitingPanel,
+        column: 1,
+        label: 'Waiting for an offer letter',
+      ),
+      BoardCard(
+        'places',
+        placesPanel,
+        column: 1,
+        label: 'Destinations in progress',
+      ),
+    ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -578,13 +580,12 @@ class _ApplicationsReport extends ConsumerWidget {
           children: tiles,
         ),
         const SizedBox(height: 12),
-        offersChart,
-        const SizedBox(height: 12),
-        pair(pipeline, movesPanel),
-        const SizedBox(height: 12),
-        pair(peoplePanel, placesPanel),
-        const SizedBox(height: 12),
-        waitingPanel,
+        CardBoard(
+          boardKey: 'reports.applications',
+          maxColumns: 2,
+          cards: cards,
+        ),
+        BoardFoot(boardKey: 'reports.applications', cards: cards),
       ],
     );
   }
@@ -799,6 +800,23 @@ class _RevenueReport extends ConsumerWidget {
       groupBy((e) => paymentMethodOf(e.note)),
     );
 
+    final day = period == ReportPeriod.day;
+    final cards = [
+      if (!day) BoardCard('money', chart, label: 'Money over time'),
+      BoardCard(
+        'purposes',
+        purposes,
+        column: day ? 0 : 1,
+        label: 'What it was for',
+      ),
+      BoardCard(
+        'methods',
+        methods,
+        column: day ? 1 : 0,
+        label: 'How it was paid',
+      ),
+    ];
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -809,20 +827,8 @@ class _RevenueReport extends ConsumerWidget {
           children: tiles,
         ),
         const SizedBox(height: 12),
-        if (period != ReportPeriod.day) ...[chart, const SizedBox(height: 12)],
-        if (compact) ...[
-          purposes,
-          const SizedBox(height: 12),
-          methods,
-        ] else
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(child: purposes),
-              const SizedBox(width: 12),
-              Expanded(child: methods),
-            ],
-          ),
+        CardBoard(boardKey: 'reports.revenue', maxColumns: 2, cards: cards),
+        BoardFoot(boardKey: 'reports.revenue', cards: cards),
       ],
     );
   }

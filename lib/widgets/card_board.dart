@@ -440,7 +440,9 @@ class _CardBoardState extends ConsumerState<CardBoard> {
         }
 
         Widget slot(int col, String id) => DragTarget<String>(
-          onWillAcceptWithDetails: (d) => d.data != id,
+          // Not a figure from the row above, which moves on its own.
+          onWillAcceptWithDetails: (d) =>
+              d.data != id && byId.containsKey(d.data),
           onAcceptWithDetails: (d) => _move(cols, d.data, col, id),
           builder: (context, candidates, _) => DecoratedBox(
             key: ValueKey('board-card-$id'),
@@ -457,6 +459,7 @@ class _CardBoardState extends ConsumerState<CardBoard> {
 
         // The space under a column: drop here to put a card at its bottom.
         Widget tail(int col) => DragTarget<String>(
+          onWillAcceptWithDetails: (d) => byId.containsKey(d.data),
           onAcceptWithDetails: (d) => _move(cols, d.data, col, null),
           builder: (context, candidates, _) => AnimatedContainer(
             key: ValueKey('board-tail-$col'),
@@ -508,6 +511,50 @@ class _CardBoardState extends ConsumerState<CardBoard> {
       },
     );
   }
+}
+
+/// Under a [CardBoard]: that its cards can be moved, and a button to choose
+/// which ones show (those with a [BoardCard.label]).
+class BoardFoot extends ConsumerWidget {
+  const BoardFoot({
+    super.key,
+    required this.boardKey,
+    required this.cards,
+    this.maxColumns = 2,
+  });
+
+  final String boardKey;
+  final List<BoardCard> cards;
+  final int maxColumns;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => Padding(
+    padding: const EdgeInsets.only(top: Dt.s8),
+    child: Wrap(
+      alignment: WrapAlignment.center,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: Dt.s8,
+      children: [
+        Text(
+          'Press and hold a card to move it.',
+          style: Theme.of(context).textTheme.bodySmall
+              ?.copyWith(color: context.clarity.textMuted),
+        ),
+        TextButton.icon(
+          key: ValueKey('board-customise-$boardKey'),
+          onPressed: () => showBoardCardPicker(
+            context,
+            ref,
+            boardKey: boardKey,
+            cards: cards,
+            maxColumns: maxColumns,
+          ),
+          icon: const Icon(Icons.tune, size: 16),
+          label: const Text('Choose cards'),
+        ),
+      ],
+    ),
+  );
 }
 
 /// Whether cards are moved with a finger (phones, tablets, narrow windows)
