@@ -122,6 +122,29 @@ final _longDay = DateFormat('EEE d MMM y');
 final _day = DateFormat('EEE d MMM');
 final _weekday = DateFormat('EEE');
 
+/// Room around the window: less above and below it while there's a keyboard,
+/// which it stays over. On its own, so that a keyboard sliding in only moves
+/// the window and doesn't build all that's in it at every step.
+class _OverKeyboard extends StatelessWidget {
+  const _OverKeyboard({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final keyboard = MediaQuery.viewInsetsOf(context).bottom;
+    final over = keyboard > 0
+        ? 8.0
+        : MediaQuery.sizeOf(context).height < 700
+        ? 16.0
+        : 28.0;
+    return Padding(
+      padding: EdgeInsets.only(top: over, bottom: over + keyboard),
+      child: child,
+    );
+  }
+}
+
 enum _Saving { idle, saving, saved, failed }
 
 class _TaskDetail extends ConsumerStatefulWidget {
@@ -1039,15 +1062,8 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
     final theme = Theme.of(context);
     final c = Clarity.of(theme);
     final screen = MediaQuery.sizeOf(context);
-    // The page shows around the window; less of it on a small screen, and
-    // above and below while there's a keyboard on it.
-    final keyboard = MediaQuery.viewInsetsOf(context).bottom;
+    // The page shows around the window; less of it on a small screen.
     final side = screen.width < 1000 ? 24.0 : 32.0;
-    final over = keyboard > 0
-        ? 8.0
-        : screen.height < 700
-        ? 16.0
-        : 28.0;
     final width = widget.page
         ? screen.width
         : min(screen.width - side * 2, _windowMost.width);
@@ -1096,7 +1112,14 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
               index: _onTalk ? 1 : 0,
               sizing: StackFit.expand,
               children: [
-                _left(theme, c, width, about: true),
+                // Behind the conversation it keeps one height: a keyboard
+                // sliding in would lay all of it out again at every step.
+                OverflowBox(
+                  alignment: Alignment.topCenter,
+                  minHeight: _onTalk ? screen.height : null,
+                  maxHeight: _onTalk ? screen.height : null,
+                  child: _left(theme, c, width, about: true),
+                ),
                 _talkBuilt ? _talk() : const SizedBox.shrink(),
               ],
             ),
@@ -1130,8 +1153,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
               body: SafeArea(child: body),
             )
           : SafeArea(
-              child: Padding(
-                padding: EdgeInsets.only(top: over, bottom: over + keyboard),
+              child: _OverKeyboard(
                 child: Container(
                   key: const ValueKey('task-window'),
                   width: width,

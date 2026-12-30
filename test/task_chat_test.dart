@@ -421,6 +421,37 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('phone: a keyboard sliding in only moves the conversation', (
+    tester,
+  ) async {
+    await pump(tester, size: const Size(390, 844));
+    await openTalkTab(tester);
+    await tester.showKeyboard(key('comment-field'));
+    await tester.pumpAndSettle();
+    final before = tester.getBottomLeft(key('comment-field')).dy;
+    final built = <String>{};
+    debugOnRebuildDirtyWidget = (e, _) => built.add('${e.widget.runtimeType}');
+    try {
+      for (var i = 1; i <= 10; i++) {
+        tester.view.viewInsets = FakeViewPadding(bottom: 30.0 * i);
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+    } finally {
+      debugOnRebuildDirtyWidget = null;
+    }
+    // Neither the task's page nor the messages were built again.
+    expect(built.intersection({'_TaskDetail', 'TaskConversation'}), isEmpty);
+    expect(
+      built.intersection({'ChatBubble', 'ChatComposer', 'ChecklistEditor'}),
+      isEmpty,
+    );
+    expect(
+      tester.getBottomLeft(key('comment-field')).dy,
+      closeTo(before - 300, 1),
+    );
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('changed, deleted and forwarded from its menu', (tester) async {
     await pump(tester);
     await openMessageMenu(tester, 48);
