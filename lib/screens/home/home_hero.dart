@@ -128,28 +128,13 @@ class _Actions extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final theme = Theme.of(context);
-    final look = ChatColors.of(context);
     final sizes = context.sizes;
     // One left over shows itself, rather than a menu of one.
     final n = few ? 2 : 3;
     final shown = actions.length <= n + 1 ? actions : actions.take(n);
     final more = actions.skip(shown.length).toList();
-    final words = sizes.isTouch
-        ? theme.textTheme.titleSmall
-        : theme.textTheme.labelLarge;
-    ButtonStyle style({required bool main}) => TextButton.styleFrom(
-      backgroundColor: main ? look.gold : look.mineSoft,
-      foregroundColor: main ? Dt.brandNavy : look.mineText,
-      overlayColor: main ? Dt.brandNavy : look.mineText,
-      minimumSize: Size(0, sizes.isTouch || few ? 48 : 40),
-      padding: const EdgeInsets.symmetric(horizontal: Dt.s16),
-      textStyle: words?.copyWith(fontWeight: FontWeight.w600),
-      visualDensity: VisualDensity.standard,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(sizes.radius),
-      ),
-    );
+    ButtonStyle style({required bool main}) =>
+        navyButton(context, main: main, tall: few);
     return Wrap(
       spacing: Dt.s8,
       runSpacing: Dt.s8,

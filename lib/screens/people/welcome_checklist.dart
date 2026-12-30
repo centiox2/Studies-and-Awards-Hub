@@ -11,7 +11,8 @@ import '../../state/app_state.dart';
 import '../../widgets/app_dialog.dart';
 import '../../widgets/clarity.dart';
 import '../../widgets/motion.dart';
-import '../settings/about_section.dart' show showWhatsNew;
+import '../../widgets/parts/logo_loading.dart';
+import '../settings/updates_section.dart' show showWhatsNew;
 import '../settings/tour_dialog.dart';
 import 'person_avatar.dart';
 import 'profile_sheet.dart';
@@ -473,10 +474,7 @@ class _StepRow extends StatelessWidget {
               ),
               const SizedBox(width: 10),
               if (busy)
-                const SizedBox.square(
-                  dimension: 18,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
+                const LogoLoading(size: 18)
               else if (done)
                 Text(
                   'Done',

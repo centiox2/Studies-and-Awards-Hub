@@ -18,6 +18,7 @@ import '../../services/search_text.dart';
 import '../../state/app_state.dart';
 import '../../widgets/app_dialog.dart';
 import '../../widgets/app_layout.dart';
+import '../../widgets/parts/logo_loading.dart';
 import '../../widgets/parts/people.dart';
 import 'help_section.dart';
 import '../../state/cloud_sync.dart';
@@ -50,6 +51,7 @@ import 'design_gallery.dart';
 import 'diagnostics_section.dart';
 import '../people/profile_sheet.dart' show MyProfileCard;
 import 'table_access_section.dart';
+import 'updates_section.dart';
 import 'users_section.dart';
 import 'navigation_section.dart';
 import 'notifications_section.dart';
@@ -185,13 +187,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       color: Dt.textMuted(theme),
       height: 1.45,
     );
-    Widget spinnerOr(IconData icon) => _busy
-        ? const SizedBox(
-            width: 14,
-            height: 14,
-            child: CircularProgressIndicator(strokeWidth: 2),
-          )
-        : Icon(icon, size: 16);
+    Widget spinnerOr(IconData icon) =>
+        _busy ? const LogoLoading(size: 14) : Icon(icon, size: 16);
 
     final accounts = ref.watch(accountsEnabledProvider);
     final admin = ref.watch(isAdminProvider);
@@ -617,19 +614,34 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           data,
         ),
       ],
+      const _Category(
+        'updates',
+        'Updates',
+        Icons.auto_awesome_outlined,
+        'Your version, what’s new, and who makes the app.',
+        _Group.help,
+        [
+          _Entry(
+            'updates',
+            'Updates and what’s new',
+            'version update updates check for updates what’s new whats new '
+                'release history developer made by credit',
+            UpdatesSection(),
+          ),
+        ],
+      ),
       _Category(
         'help',
         'Help',
         Icons.help_outline,
-        'How-tos, version, what’s new, shortcuts, problems and the diagnostic log.',
+        'How-tos, shortcuts, problems and the diagnostic log.',
         _Group.help,
         [
           _Entry('how-tos', 'How-tos', howToKeywords, const HowTosSection()),
           _Entry(
             'about',
             'About',
-            'version update updates check for updates what’s new whats new '
-                'shortcuts keyboard activity log '
+            'version shortcuts keyboard activity log '
                 'problems errors',
             AboutSection(online: accounts, admin: admin),
           ),
@@ -2103,10 +2115,7 @@ class _ProfilesSectionState extends ConsumerState<_ProfilesSection> {
                     ),
                   ),
                   if (_saving == role)
-                    const SizedBox.square(
-                      dimension: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
+                    const LogoLoading(size: 18)
                   else
                     // Large text: one button under the other.
                     Flexible(

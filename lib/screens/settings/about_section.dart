@@ -9,15 +9,14 @@ import '../../design/app_theme.dart';
 import '../../services/account_services.dart';
 import '../../services/app_info.dart';
 import '../../services/cloud/cloud_api.dart' show CloudException;
-import '../../services/update_check.dart' show updatesHere;
 import '../../state/app_state.dart';
 import '../../widgets/clarity.dart';
 import '../../widgets/motion.dart';
 import '../../widgets/panels.dart';
-import '../../widgets/update_prompt.dart';
 import '../quick_search/shortcuts_dialog.dart';
 import 'activity_log.dart';
 import 'tour_dialog.dart';
+import 'updates_section.dart' show showWhatsNew;
 import '../../widgets/app_select.dart';
 import '../../widgets/parts/messages.dart';
 
@@ -52,59 +51,6 @@ Future<void> maybeShowWhatsNew(BuildContext context, WidgetRef ref) async {
   }
   await showWhatsNew(context);
 }
-
-Future<void> showWhatsNew(BuildContext context) => showAppDialog<void>(
-  context: context,
-  builder: (context) {
-    final theme = Theme.of(context);
-    final c = context.clarity;
-    return AppDialog(
-      key: const ValueKey('whats-new'),
-      title: Text('What’s new in ${Dt.appName} ${AppInfo.version}'),
-      content: SizedBox(
-        width: 520,
-        child: SingleChildScrollView(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              for (final (i, r) in AppInfo.releases.indexed) ...[
-                if (i > 0) const SizedBox(height: 18),
-                Text(
-                  '${r.version} · ${r.date}',
-                  style: theme.textTheme.titleSmall,
-                ),
-                const SizedBox(height: 6),
-                for (final item in r.items)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 4),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Padding(
-                          padding: const EdgeInsets.only(top: 7, right: 10),
-                          child: MeaningDot(c.accent),
-                        ),
-                        Expanded(
-                          child: Text(item, style: theme.textTheme.bodyMedium),
-                        ),
-                      ],
-                    ),
-                  ),
-              ],
-            ],
-          ),
-        ),
-      ),
-      actions: [
-        FilledButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Got it'),
-        ),
-      ],
-    );
-  },
-);
 
 // ------------------------------------------------------------- text size --
 
@@ -354,8 +300,8 @@ class _SessionsDialogState extends ConsumerState<_SessionsDialog> {
 
 // ---------------------------------------------- About (version, problems) --
 
-/// Settings › About: the version, what's new, and (admins) recent problems
-/// the app reported.
+/// Settings › Help › About: the version, shortcuts, and (admins) recent
+/// problems the app reported. What's new is in Settings › Updates.
 class AboutSection extends ConsumerStatefulWidget {
   const AboutSection({super.key, required this.online, this.admin = true});
 
@@ -470,12 +416,6 @@ class _AboutSectionState extends ConsumerState<AboutSection> {
               runSpacing: 10,
               children: [
                 OutlinedButton.icon(
-                  key: const ValueKey('show-whats-new'),
-                  onPressed: () => showWhatsNew(context),
-                  icon: const Icon(Icons.auto_awesome_outlined),
-                  label: const Text('What’s new'),
-                ),
-                OutlinedButton.icon(
                   onPressed: () => showShortcutsDialog(context),
                   icon: const Icon(Icons.keyboard_outlined),
                   label: const Text('Keyboard shortcuts'),
@@ -489,7 +429,6 @@ class _AboutSectionState extends ConsumerState<AboutSection> {
                   ),
               ],
             ),
-            if (updatesHere) ...[const SizedBox(height: 14), const UpdateRow()],
             if (widget.online && widget.admin) ...[
               const SizedBox(height: 18),
               Wrap(

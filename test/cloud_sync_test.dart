@@ -3552,6 +3552,7 @@ void main() {
       'business',
       'connections',
       'data',
+      'updates',
       'help',
     ]) {
       expect(find.byKey(ValueKey('settings-cat-$id')), findsOneWidget);

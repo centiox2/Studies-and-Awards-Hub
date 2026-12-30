@@ -87,6 +87,7 @@ void main() {
     (AppTab.settings, 'settings-ai', ['Connections']),
     (AppTab.aiSummary, 'ai-detailed-report', []),
     (AppTab.settings, 'settings-help', ['Help']),
+    (AppTab.settings, 'settings-updates', ['Updates']),
     (AppTab.dailyReports, 'daily-board', []),
     (AppTab.dailyReports, 'daily-board-view', ['Board']),
     (AppTab.dailyReports, 'daily-week-view', ['Board', 'Week']),

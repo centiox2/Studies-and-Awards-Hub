@@ -363,3 +363,35 @@ String sharedName(SharedCard card) => switch (card.kind) {
   SharedKind.page => 'Page',
   null => 'Something from S&A Hub',
 };
+
+/// A button on the navy of [ChatColors.mine] (Home's panel, Settings ›
+/// Updates): gold for the main one, a lighter navy for the others.
+ButtonStyle navyButton(
+  BuildContext context, {
+  required bool main,
+  bool tall = false,
+}) {
+  final look = ChatColors.of(context);
+  final sizes = context.sizes;
+  final letters = Theme.of(context).textTheme;
+  final words = sizes.isTouch ? letters.titleSmall : letters.labelLarge;
+  final ink = main ? Dt.brandNavy : look.mineText;
+  return TextButton.styleFrom(
+    backgroundColor: main ? look.gold : look.mineSoft,
+    foregroundColor: ink,
+    // The theme's own buttons have quieter icons; not on navy.
+    iconColor: ink,
+    disabledBackgroundColor: look.mineSoft,
+    disabledForegroundColor: look.mineMuted,
+    disabledIconColor: look.mineMuted,
+    overlayColor: ink,
+    side: BorderSide.none,
+    minimumSize: Size(0, sizes.isTouch || tall ? 48 : 40),
+    padding: const EdgeInsets.symmetric(horizontal: Dt.s16),
+    textStyle: words?.copyWith(fontWeight: FontWeight.w600),
+    visualDensity: VisualDensity.standard,
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(sizes.radius),
+    ),
+  );
+}

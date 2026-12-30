@@ -9,6 +9,9 @@ import 'package:flutter/foundation.dart'
 abstract final class AppInfo {
   static const version = '3.42.0';
 
+  /// Who designed and built the app (Settings › Updates).
+  static const developer = 'Mikiyas Welela';
+
   /// Show "What's new" after an update (the real app only; tests leave it
   /// off so it never covers the screen under test).
   static bool showWhatsNew = false;

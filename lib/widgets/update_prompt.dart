@@ -102,7 +102,6 @@ class _Restarting extends StatelessWidget {
   Widget build(BuildContext context) => WorkingWindow(
     key: const ValueKey('update-restarting'),
     title: 'Updating ${Dt.appName}',
-    icon: Icons.system_update_alt,
     text: defaultTargetPlatform == TargetPlatform.android
         ? 'It closes for a moment. If it doesn’t open again by itself, open '
               'it as usual.'
@@ -124,7 +123,7 @@ void downloadUpdate(WidgetRef ref) {
   }
 }
 
-/// How updating stands, in words (Settings › Help › About).
+/// How updating stands, in words (Settings › Updates).
 String updateStatusText(UpdateState s, DateTime now) {
   final version = s.version;
   if (s.phase == UpdatePhase.none) {
@@ -170,10 +169,16 @@ String updateStatusText(UpdateState s, DateTime now) {
   };
 }
 
-/// Settings › Help › About: how updating stands, and the one thing to do
+/// Settings › Updates: how updating stands, and the one thing to do
 /// about it. Nothing in a browser, which always has the latest version.
 class UpdateRow extends ConsumerWidget {
-  const UpdateRow({super.key});
+  const UpdateRow({super.key, this.main, this.quiet, this.textColor});
+
+  /// How its buttons look on a coloured panel: what's to be done now, and
+  /// only looking for a new version.
+  final ButtonStyle? main;
+  final ButtonStyle? quiet;
+  final Color? textColor;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -185,6 +190,7 @@ class UpdateRow extends ConsumerWidget {
     final Widget action = switch (s.phase) {
       UpdatePhase.ready || UpdatePhase.restarting => FilledButton.icon(
         key: const ValueKey('update-restart'),
+        style: main,
         onPressed: s.phase == UpdatePhase.ready
             ? () => restartToUpdate(context, ref)
             : null,
@@ -199,12 +205,14 @@ class UpdateRow extends ConsumerWidget {
       ),
       UpdatePhase.available => FilledButton.icon(
         key: const ValueKey('update-download'),
+        style: main,
         onPressed: () => downloadUpdate(ref),
         icon: const Icon(Icons.download_outlined),
         label: const Text('Download'),
       ),
       UpdatePhase.none || UpdatePhase.downloading => OutlinedButton.icon(
         key: const ValueKey('update-check'),
+        style: quiet,
         onPressed: s.checking || s.phase == UpdatePhase.downloading
             ? null
             : ref.read(updateCheckProvider.notifier).check,
@@ -228,7 +236,7 @@ class UpdateRow extends ConsumerWidget {
               updateStatusText(s, DateTime.now()),
               key: const ValueKey('update-status'),
               style: theme.textTheme.bodySmall?.copyWith(
-                color: trouble ? c.warningFg : c.textMuted,
+                color: textColor ?? (trouble ? c.warningFg : c.textMuted),
               ),
             ),
           ),

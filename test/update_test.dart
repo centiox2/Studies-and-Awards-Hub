@@ -999,7 +999,7 @@ void main() {
         matchesGoldenFile('../tool/shots/review/$mode-update-$name.png'),
       );
       await shot('line');
-      container.read(settingsCategoryRequestProvider.notifier).open('help');
+      container.read(settingsCategoryRequestProvider.notifier).open('updates');
       container.read(navTabProvider.notifier).set(AppTab.settings);
       await tester.pumpAndSettle();
       final row = find.byKey(const ValueKey('update-row'));
