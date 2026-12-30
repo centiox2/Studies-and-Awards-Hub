@@ -93,8 +93,11 @@ Future<List<_Talk>?> _pickTalks(
   (InboxList, List<ChatPerson>)? known;
   Future<(InboxList, List<ChatPerson>)> people() async =>
       known ??= await () async {
-        final (list, staff) = await (inbox.list(), inbox.staff()).wait;
-        return (list, staff);
+        final list = inbox.list();
+        final staff = inbox.staff();
+        // (Not `.wait` on the pair: its error hides what went wrong.)
+        final got = await Future.wait<Object>([list, staff]);
+        return (got[0] as InboxList, got[1] as List<ChatPerson>);
       }();
   return pickThings<_Talk>(
     context,
@@ -128,17 +131,23 @@ Future<List<_Talk>?> _pickTalks(
       }
       var found = const <ActivityReport>[];
       if (mayTask) {
-        found = await container
-            .read(dailyReportsProvider)
-            .list(
-              ReportFilter(
-                search: words,
-                // Finished ones only when they're looked for.
-                openOnly: words.isEmpty,
-                limit: 40,
-              ),
-            );
-      } else if (problem != null) {
+        try {
+          found = await container
+              .read(dailyReportsProvider)
+              .list(
+                ReportFilter(
+                  search: words,
+                  // Finished ones only when they're looked for.
+                  openOnly: words.isEmpty,
+                  limit: 40,
+                ),
+              );
+        } catch (e) {
+          problem ??= e;
+        }
+      }
+      // What could be read is offered; with nothing to offer it's said why.
+      if (problem != null && chats.isEmpty && staff.isEmpty && found.isEmpty) {
         throw problem;
       }
       return [

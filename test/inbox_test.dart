@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:client_tracker/app.dart';
 import 'package:client_tracker/services/app_links.dart';
 import 'package:client_tracker/services/cloud/cloud_api.dart';
@@ -11,6 +13,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app_fixtures.dart';
+import 'chat_fake.dart' show openMessageMenu;
 import 'grid_fake.dart' show captureShots, loadShotFonts, shotModes;
 import 'inbox_fake.dart';
 import 'test_helpers.dart';
@@ -37,6 +40,7 @@ void main() {
     double ratio = 1,
     Brightness brightness = Brightness.light,
     FakeInbox? with_,
+    bool tasksDown = false,
   }) async {
     inbox = with_ ?? sampleInbox();
     SharedPreferences.setMockInitialValues({
@@ -60,7 +64,12 @@ void main() {
           accountsEnabledProvider.overrideWithValue(true),
           reportViewProvider.overrideWithValue(sampleReportsStart()),
           dailyReportsProvider.overrideWithValue(
-            DailyReportsService(sampleReportCalls),
+            DailyReportsService((name, [p]) async {
+              if (tasksDown && name == 'report_list') {
+                throw TimeoutException('no answer');
+              }
+              return sampleReportCalls(name, p);
+            }),
           ),
           inboxServiceProvider.overrideWith(
             (ref) => InboxService(
@@ -134,6 +143,31 @@ void main() {
     await say(tester, 'Of course');
     expect(inbox.last('inbox_send')['p_body'], 'Of course');
     expect(find.text('Of course'), findsWidgets);
+    expect(tester.takeException(), isNull);
+  });
+
+  test('why the Inbox can’t be read is said in its own words', () {
+    expect(
+      describeInboxError(TimeoutException('no answer')),
+      allOf(contains('internet'), isNot(contains('Tasks'))),
+    );
+    expect(
+      describeInboxError(CloudException('inbox_closed')),
+      contains('Tell an admin'),
+    );
+  });
+
+  testWidgets('sent on to a chat, also when the tasks can’t be read', (
+    tester,
+  ) async {
+    await pump(tester, tasksDown: true);
+    await tap(tester, 'inbox-chat-3');
+    await openMessageMenu(tester, 301);
+    await tap(tester, 'chat-forward-301');
+    expect(key('forward-dialog'), findsOne);
+    // Not to the chat it's in.
+    expect(key('forward-chat-3'), findsNothing);
+    expect(key('forward-chat-2'), findsOne);
     expect(tester.takeException(), isNull);
   });
 

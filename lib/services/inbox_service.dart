@@ -10,6 +10,7 @@ import '../state/cloud_sync.dart';
 import 'chat_book.dart';
 import 'cloud/cloud_api.dart';
 import 'daily_reports_service.dart';
+import 'error_reporter.dart';
 import 'uploads.dart';
 
 /// The Inbox, read and written online as the signed-in person. Only the
@@ -441,5 +442,12 @@ String describeInboxError(Object e) => switch (e is CloudException
   'unknown_file' => 'That file isn’t there any more.',
   'not_allowed' => 'You can’t do that here.',
   'inbox_closed' => 'The Inbox can’t be opened right now. Tell an admin.',
+  _ when e is! CloudException => _unreached(e),
   _ => describeReportError(e),
 };
+
+String _unreached(Object e) {
+  ErrorReporter.shown('inbox', e);
+  return 'Couldn’t reach the online database. Check the internet and try '
+      'again.';
+}

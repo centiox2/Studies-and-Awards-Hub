@@ -1718,7 +1718,7 @@ suites: `test/cloud_sync_test.dart` (a fake online database in memory,
 | [home_page_test.dart](../test/home_page_test.dart) | Home, the page the app opens on: what it says needs the person and in |
 | [home_widget_test.dart](../test/home_widget_test.dart) | Android's My day widget: what the app hands it, and when. |
 | [improvements_test.dart](../test/improvements_test.dart) | The batch of fixes and features: staff joining open weeks, browsing that doesn't create weeks, shortcuts while typing, +1, saved indicator, open on today, copying time off, notes, targets, report files and backups. |
-| [inbox_test.dart](../test/inbox_test.dart) | Tests: the list: kept at the top, put away, and by kind; a chat opens beside the list, is read, and answered; what’s shared shows as a card |
+| [inbox_test.dart](../test/inbox_test.dart) | Tests: the list: kept at the top, put away, and by kind; a chat opens beside the list, is read, and answered; why the Inbox can’t be read is said in its own words |
 | [leave_calendar_test.dart](../test/leave_calendar_test.dart) | The leave calendar: asking for leave, approving it, days left, the team's calendar, "Who's away" on the Overview, the Weekly tracker's "On leave" and the leave notifications. |
 | [less_work_test.dart](../test/less_work_test.dart) | Work the app no longer does: drawing again what didn't change, and making what isn't in sight. |
 | [logo_loading_test.dart](../test/logo_loading_test.dart) | Tests: a round starts with the whole logo and ends with it; navy letters in light, light ones in dark, and it moves; less motion: it only fades |
