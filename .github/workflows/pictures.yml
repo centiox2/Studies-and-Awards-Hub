@@ -49,8 +49,8 @@ jobs:
             name=$(printf '%s' "$MESSAGE" | grep -oE '\[pictures [a-z0-9_]+\]' | head -1 | sed -E 's/\[pictures (.*)\]/\1/')
           fi
           [[ "$name" =~ ^[a-z0-9_]+$ ]] || { echo "Not a test's name"; exit 1; }
-          if [ "$name" = responsive_ui_test ]; then
-            # Every page: each of its tests takes one.
+          if [ "$name" = responsive_ui_test ] || ! grep -q "pictures" "test/$name.dart"; then
+            # Each of its tests takes them, or none is named for it.
             flutter test "test/$name.dart" --update-goldens
           else
             flutter test "test/$name.dart" --update-goldens --name pictures
