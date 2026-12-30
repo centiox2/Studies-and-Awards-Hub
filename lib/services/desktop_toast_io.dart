@@ -1,5 +1,5 @@
 import 'dart:convert';
-import 'dart:io' show Platform;
+import 'dart:io' show File, Platform;
 
 import 'package:flutter_local_notifications_windows/flutter_local_notifications_windows.dart';
 
@@ -47,8 +47,12 @@ Future<DesktopToaster?> openDesktopToaster({
   // The installed copy opens sahub:// links: clicking one works later too,
   // when the app was closed or restarted since.
   final linked = await DesktopShell.isInstalledCopy();
+  final logo = _logo();
   return (id, title, body, {link, sound = true}) => linked && link != null
-      ? plugin.showRawXml(id: id, xml: toastXml(title, body, link))
+      ? plugin.showRawXml(
+          id: id,
+          xml: toastXml(title, body, link, logo: logo),
+        )
       : plugin.show(
           id: id,
           title: title,
@@ -60,8 +64,22 @@ Future<DesktopToaster?> openDesktopToaster({
         );
 }
 
-/// A notification which opens [link] when clicked, without Windows' sound.
-String toastXml(String title, String body, String link) {
+/// The company's logo as installed beside the app (null: not there).
+Uri? _logo() {
+  try {
+    final file = File(
+      '${File(Platform.resolvedExecutable).parent.path}\\data\\'
+      'flutter_assets\\assets\\branding\\logo-square.png',
+    );
+    return file.existsSync() ? file.uri : null;
+  } catch (_) {
+    return null;
+  }
+}
+
+/// A notification with the company's [logo], which opens [link] when it or
+/// its button is clicked, without Windows' sound.
+String toastXml(String title, String body, String link, {Uri? logo}) {
   String attribute(String s) =>
       const HtmlEscape(HtmlEscapeMode.attribute).convert(s);
   // Characters XML can't hold would make Windows refuse the lot.
@@ -70,9 +88,13 @@ String toastXml(String title, String body, String link) {
   );
   return '<toast launch="${attribute(link)}" activationType="protocol">'
       '<visual><binding template="ToastGeneric">'
+      '${logo == null ? '' : '<image placement="appLogoOverride" src="${attribute('$logo')}"/>'}'
       '<text>${text(title)}</text>'
       '${body.isEmpty ? '' : '<text>${text(body)}</text>'}'
-      '</binding></visual><audio silent="true"/></toast>';
+      '</binding></visual>'
+      '<actions><action content="Open" activationType="protocol" '
+      'arguments="${attribute(link)}"/></actions>'
+      '<audio silent="true"/></toast>';
 }
 
 /// Takes them all out of the Action Centre (read, or signed out).

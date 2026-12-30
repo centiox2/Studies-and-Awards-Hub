@@ -295,7 +295,22 @@ void main() {
       toastXml('A & B <c>', 'x\u0007y', AppLink.notification(5).url),
       '<toast launch="sahub://notification/5" activationType="protocol">'
       '<visual><binding template="ToastGeneric"><text>A &amp; B &lt;c&gt;</text>'
-      '<text>xy</text></binding></visual><audio silent="true"/></toast>',
+      '<text>xy</text></binding></visual>'
+      '<actions><action content="Open" activationType="protocol" '
+      'arguments="sahub://notification/5"/></actions>'
+      '<audio silent="true"/></toast>',
+    );
+    expect(
+      toastXml(
+        'A',
+        '',
+        AppLink.notification(5).url,
+        logo: Uri.file(r'C:\S&A Hub\logo.png', windows: true),
+      ),
+      contains(
+        '<image placement="appLogoOverride" '
+        'src="file:///C:/S&amp;A%20Hub/logo.png"/><text>A</text>',
+      ),
     );
   });
 }

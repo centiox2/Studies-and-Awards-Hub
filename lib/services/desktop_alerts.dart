@@ -89,7 +89,10 @@ class DesktopAlerts extends Notifier<int> {
   @override
   int build() {
     ref.listen(appVisibleProvider, (before, visible) {
-      if (visible && before != true) _visibleSince = DateTime.now();
+      if (visible && before != true) {
+        _visibleSince = DateTime.now();
+        _clearRead();
+      }
     });
     // (Kept up to date from now on, not only when first asked.)
     ref.listen(appInFrontProvider, (_, _) {});
@@ -97,6 +100,11 @@ class DesktopAlerts extends Notifier<int> {
     ref.listen(reportBadgeProvider, (before, now) {
       if (now != null && (before == null || now.newSince(before))) {
         unawaited(checkReports());
+      }
+      if (now != null &&
+          (before == null ||
+              now.unread + now.messages < before.unread + before.messages)) {
+        _clearRead();
       }
     });
     ref.listen(currentUserProvider.select((u) => u?.id), (before, _) {
@@ -109,6 +117,14 @@ class DesktopAlerts extends Notifier<int> {
     });
     unawaited(checkOffers());
     return 0;
+  }
+
+  /// Read here or on another device: gone from the phone's list as well.
+  void _clearRead() {
+    if (ref.read(currentUserProvider) == null) return;
+    unawaited(
+      PhoneAlerts.clearRead(() => ref.read(reportNotificationsProvider).load()),
+    );
   }
 
   /// Also those shown before the app was last restarted: it has to be ready

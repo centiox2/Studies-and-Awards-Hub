@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The company's navy, behind the small logo on notifications (the same as
+     _brand in lib/services/phone_alerts_io.dart). -->
+<resources>
+    <color name="notification">#FF001A45</color>
+</resources>

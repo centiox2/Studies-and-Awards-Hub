@@ -42,12 +42,17 @@ const _quietName = '$_name, without a sound';
 const _quietAbout = 'More of the same moment, and in quiet hours.';
 const _about = 'Tasks given to you or returned, @mentions and to-do reminders.';
 
+/// The company's navy, behind the small logo (values/brand_colors.xml has
+/// it for those Android shows itself).
+const _brand = Color(0xFF001A45);
+
 /// How a notification is shown: in the channel of [sound], or without a
 /// sound in the quiet one.
 NotificationDetails phoneDetails(
   AlertSound sound, {
   bool quiet = false,
   String? tag,
+  String body = '',
 }) => NotificationDetails(
   android: quiet
       ? AndroidNotificationDetails(
@@ -56,6 +61,8 @@ NotificationDetails phoneDetails(
           channelDescription: _quietAbout,
           importance: Importance.low,
           priority: Priority.low,
+          color: _brand,
+          styleInformation: body.isEmpty ? null : BigTextStyleInformation(body),
           tag: tag,
         )
       : AndroidNotificationDetails(
@@ -67,6 +74,9 @@ NotificationDetails phoneDetails(
           onlyAlertOnce: true,
           playSound: sound != AlertSound.off,
           sound: _soundOf(sound),
+          color: _brand,
+          // Pulled down, all of its words show.
+          styleInformation: body.isEmpty ? null : BigTextStyleInformation(body),
           tag: tag,
         ),
 );
@@ -173,6 +183,7 @@ Future<void> showOnPhone(
     notificationDetails: phoneDetails(
       await _chosenSound(),
       quiet: !sound,
+      body: body,
       tag: report
           ? alertTag(id)
           : several
@@ -244,7 +255,7 @@ Future<void> _scheduleTodos(List<({TodoItem todo, bool quiet})> todos) async {
       id: id,
       // The moment itself (in UTC): no time zone data needed.
       scheduledDate: tz.TZDateTime.from(t.due!.toUtc(), tz.UTC),
-      notificationDetails: phoneDetails(sound, quiet: quiet),
+      notificationDetails: phoneDetails(sound, quiet: quiet, body: t.title),
       // Within a few minutes; exact alarms need a permission of their own.
       androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
       title: 'To-do: it’s time',
@@ -335,6 +346,17 @@ Future<void> clearEverythingShown() async {
   for (final n in await android.getActiveNotifications()) {
     if (n.id case final id?) await android.cancel(id: id, tag: n.tag);
   }
+}
+
+/// The notifications of ours in the phone's list, one by one ("3 new
+/// notifications" isn't one).
+Future<List<int>> shownIds() async {
+  final android = await _android();
+  return [
+    for (final n in await android?.getActiveNotifications() ?? const [])
+      if (int.tryParse('${n.tag}'.replaceFirst('report-', '')) case final id?)
+        id,
+  ];
 }
 
 /// Takes notifications [ids] (null: all of them) out of the phone's list.

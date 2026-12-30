@@ -27,6 +27,9 @@ class FakeInbox {
   /// person's own settings.
   final chats = <int, Map<String, Object?>>{};
   final tasks = <Map<String, Object?>>[];
+
+  /// Who is writing, by chat.
+  final writing = <int, List<int>>{};
   int _next = 900;
 
   static String ago(int minutes) => DateTime.now()
@@ -153,7 +156,10 @@ class FakeInbox {
     ],
     'upto': c['upto'],
     'people': _people(c),
-    'typing': const <Object?>[],
+    'typing': [
+      for (final id in writing[c['id']] ?? const <int>[])
+        {'id': id, 'name': staff[id]},
+    ],
     'more': false,
     'chat': _own(c),
   };
@@ -179,7 +185,20 @@ class FakeInbox {
       case 'inbox_staff':
         return [
           for (final MapEntry(:key, :value) in staff.entries)
-            if (key != me) {'id': key, 'name': value},
+            if (key != me)
+              {
+                'id': key,
+                'name': value,
+                'username': value.split(' ').first.toLowerCase(),
+              },
+        ];
+      case 'inbox_typing':
+        return [
+          for (final MapEntry(:key, :value) in writing.entries)
+            {
+              'chat': key,
+              'names': [for (final id in value) staff[id]],
+            },
         ];
       case 'inbox_direct':
         final other = p['p_user']! as int;

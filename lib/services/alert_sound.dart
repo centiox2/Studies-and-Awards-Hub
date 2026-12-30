@@ -79,7 +79,7 @@ class AlertSounds {
 
   /// What arrives within this of the last sound is part of the same burst.
   static const gap = Duration(seconds: 4);
-  static const frontVolume = .35;
+  static const frontVolume = .6;
 
   DateTime? _last;
 

@@ -188,6 +188,20 @@ class InboxChat extends InboxRow {
       ? null
       : people.where((p) => p.id != me).firstOrNull ?? people.firstOrNull;
 
+  /// The same, with nothing new in it.
+  InboxChat asRead() => InboxChat(
+    id: id,
+    at: at,
+    last: last,
+    name: name,
+    people: people,
+    manager: manager,
+    pinned: pinned,
+    muted: muted,
+    archived: archived,
+    closed: closed,
+  );
+
   String title(int me) => name ?? other(me)?.name ?? 'Someone who left';
 
   factory InboxChat.fromJson(Map<String, Object?> j) => InboxChat(
@@ -239,6 +253,13 @@ class InboxList {
   final List<InboxTask> tasks;
 
   InboxChat? chat(int id) => chats.where((c) => c.id == id).firstOrNull;
+
+  /// The same, with nothing new in [chat].
+  InboxList withRead(int chat) => InboxList(
+    stamp: stamp,
+    chats: [for (final c in chats) c.id == chat ? c.asRead() : c],
+    tasks: tasks,
+  );
 
   /// Chats with something new that aren't muted.
   int get waiting => chats.where((c) => c.isNew && !c.muted).length;

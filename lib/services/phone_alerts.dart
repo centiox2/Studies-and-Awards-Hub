@@ -56,6 +56,24 @@ List<({int id, String title, String body, String link})> alertsToShow(
   ];
 }
 
+/// Those of [shown] that aren't unread any more in [items], the newest
+/// notifications, asked for after: read, or gone. (Of one older than all of
+/// them that isn't known.)
+List<int> readIds(List<int> shown, List<ReportNotification> items) {
+  final unread = {
+    for (final n in items)
+      if (!n.read) n.id,
+  };
+  final oldest = items.fold<int?>(
+    null,
+    (m, n) => m == null || n.id < m ? n.id : m,
+  );
+  return [
+    for (final id in shown)
+      if (!unread.contains(id) && (oldest == null || id >= oldest)) id,
+  ];
+}
+
 int newestId(List<ReportNotification> items) =>
     items.fold<int>(0, (m, n) => n.id > m ? n.id : m);
 
@@ -213,6 +231,24 @@ class PhoneAlerts {
     if (!enabled) return;
     try {
       await impl.clearShown(ids);
+    } catch (_) {
+      // They stay until swiped away.
+    }
+  }
+
+  /// What was read or taken back elsewhere goes from the phone's list too
+  /// (each message has a notification of its own, and the dot on the app's
+  /// icon stays as long as one is there). [latest]: the newest ones as they
+  /// are online; asked for only when the phone shows any of ours.
+  static Future<void> clearRead(
+    Future<List<ReportNotification>> Function() latest,
+  ) async {
+    if (!enabled) return;
+    try {
+      final shown = await impl.shownIds();
+      if (shown.isEmpty) return;
+      final gone = readIds(shown, await latest());
+      if (gone.isNotEmpty) await impl.clearShown(gone);
     } catch (_) {
       // They stay until swiped away.
     }

@@ -31,6 +31,7 @@ class ChatPane extends ConsumerStatefulWidget {
     required this.chat,
     required this.name,
     this.message,
+    this.turn = 0,
     this.onBack,
     this.page = false,
     required this.onLeft,
@@ -43,6 +44,9 @@ class ChatPane extends ConsumerStatefulWidget {
 
   /// A message to open at.
   final int? message;
+
+  /// Goes up with each time one is asked for, also the same.
+  final int turn;
 
   /// Back to the list, where there's only room for one of them.
   final VoidCallback? onBack;
@@ -86,7 +90,22 @@ class _ChatPaneState extends ConsumerState<ChatPane> {
       },
     );
     _chat.addListener(_named);
+    final service = ref.read(inboxServiceProvider);
+    _staff = service.staffKept;
+    unawaited(() async {
+      try {
+        final staff = await service.staffNow();
+        if (mounted && !identical(staff, _staff)) {
+          setState(() => _staff = staff);
+        }
+      } catch (_) {
+        // Those in the chat can still be named.
+      }
+    }());
   }
+
+  /// Everyone else in the office, to name with an @.
+  late List<ChatPerson> _staff;
 
   void _named() {
     _source.name = _title;
@@ -153,9 +172,12 @@ class _ChatPaneState extends ConsumerState<ChatPane> {
     departments: const [],
     people: const [],
     mentionable: [
-      if (_isGroup)
-        for (final p in _people)
-          if (p.id != _me && p.active) MentionPerson(p.id, p.name, p.username),
+      for (final p in _people)
+        if (p.id != _me && p.active) MentionPerson(p.id, p.name, p.username),
+      // Named too, though this chat isn't theirs to open.
+      for (final p in _staff)
+        if (p.username.isNotEmpty && !_people.any((x) => x.id == p.id))
+          MentionPerson(p.id, p.name, p.username, note: 'Not in this chat'),
     ],
   );
 
@@ -365,6 +387,7 @@ class _ChatPaneState extends ConsumerState<ChatPane> {
               actions: _actions,
               share: _share,
               goTo: widget.message,
+              goToTurn: widget.turn,
             );
       if (widget.page) {
         return PhonePageFrame(

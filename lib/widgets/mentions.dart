@@ -1,3 +1,5 @@
+import 'dart:math' show min;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -201,6 +203,11 @@ class _MentionAutocompleteState extends State<MentionAutocomplete> {
   final _portal = OverlayPortalController();
   List<MentionPerson> _matches = const [];
   int _at = 0;
+  final _scroll = ScrollController();
+
+  /// The most listed, and how high the list grows before it scrolls.
+  static const _most = 30;
+  static const _high = 252.0;
 
   /// Closed with Esc: stays closed until the text changes.
   String? _dismissedFor;
@@ -218,21 +225,42 @@ class _MentionAutocompleteState extends State<MentionAutocomplete> {
       old.controller.removeListener(_update);
       widget.controller.addListener(_update);
     }
+    // More people are known by now: an "@" already typed lists them.
+    if (old.people.length != widget.people.length) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _update());
+    }
+  }
+
+  double get _row =>
+      MediaQuery.textScalerOf(context).scale(40).clamp(40.0, 60.0);
+
+  void _move(int by) {
+    setState(() => _at = (_at + by) % _matches.length);
+    if (!_scroll.hasClients) return;
+    final p = _scroll.position;
+    final top = _at * _row;
+    if (top < p.pixels) {
+      _scroll.jumpTo(top);
+    } else if (top + _row > p.pixels + p.viewportDimension) {
+      _scroll.jumpTo(top + _row - p.viewportDimension);
+    }
   }
 
   @override
   void dispose() {
     widget.controller.removeListener(_update);
+    _scroll.dispose();
     super.dispose();
   }
 
   void _update() {
+    if (!mounted) return;
     final text = widget.controller.text;
     final next = _dismissedFor == text
         ? const <MentionPerson>[]
-        : mentionMatches(widget.controller, widget.people);
+        : mentionMatches(widget.controller, widget.people, limit: _most);
     if (_dismissedFor != text) _dismissedFor = null;
-    if (!mounted) return;
+    if (next.isEmpty && _matches.isEmpty) return;
     setState(() {
       _matches = next;
       if (_at >= next.length) _at = 0;
@@ -253,10 +281,9 @@ class _MentionAutocompleteState extends State<MentionAutocomplete> {
       bindings: open
           ? {
               const SingleActivator(LogicalKeyboardKey.arrowDown): () =>
-                  setState(() => _at = (_at + 1) % _matches.length),
-              const SingleActivator(LogicalKeyboardKey.arrowUp): () => setState(
-                () => _at = (_at - 1 + _matches.length) % _matches.length,
-              ),
+                  _move(1),
+              const SingleActivator(LogicalKeyboardKey.arrowUp): () =>
+                  _move(-1),
               const SingleActivator(LogicalKeyboardKey.enter): () =>
                   _pick(_matches[_at]),
               const SingleActivator(LogicalKeyboardKey.tab): () =>
@@ -288,13 +315,17 @@ class _MentionAutocompleteState extends State<MentionAutocomplete> {
     // Opens upwards when there isn't room for it below (a comment box at
     // the bottom of the screen).
     var up = false;
+    final rows = min(_matches.length * _row, _high);
     if (sized) {
+      // (The keyboard's height from the screen itself: the page may have
+      // made room for it already, and then says there's none.)
+      final view = View.of(context);
       final screen =
-          MediaQuery.sizeOf(context).height -
-          MediaQuery.viewInsetsOf(context).bottom;
+          (view.physicalSize.height - view.viewInsets.bottom) /
+          view.devicePixelRatio;
       final top = box!.localToGlobal(Offset.zero).dy;
       final below = screen - (top + box.size.height);
-      final needed = _matches.length * 40.0 + 16;
+      final needed = rows + 16;
       up = below < needed && top > below;
     }
     return Positioned(
@@ -319,12 +350,16 @@ class _MentionAutocompleteState extends State<MentionAutocomplete> {
             clipBehavior: Clip.antiAlias,
             child: Padding(
               padding: const EdgeInsets.all(4),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  for (final (i, p) in _matches.indexed)
-                    InkWell(
+              child: SizedBox(
+                height: rows,
+                child: ListView.builder(
+                  controller: _scroll,
+                  padding: EdgeInsets.zero,
+                  itemExtent: _row,
+                  itemCount: _matches.length,
+                  itemBuilder: (context, i) {
+                    final p = _matches[i];
+                    return InkWell(
                       key: ValueKey('${widget.keyPrefix}-${p.username}'),
                       borderRadius: BorderRadius.circular(Dt.rSm),
                       onTap: () => _pick(p),
@@ -355,17 +390,22 @@ class _MentionAutocompleteState extends State<MentionAutocomplete> {
                               ),
                             ),
                             const SizedBox(width: 8),
-                            Text(
-                              '@${p.username}',
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                color: c.textMuted,
+                            Flexible(
+                              child: Text(
+                                p.note.isEmpty ? '@${p.username}' : p.note,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: c.textMuted,
+                                ),
                               ),
                             ),
                           ],
                         ),
                       ),
-                    ),
-                ],
+                    );
+                  },
+                ),
               ),
             ),
           ),

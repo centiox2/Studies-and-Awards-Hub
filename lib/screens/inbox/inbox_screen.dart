@@ -8,6 +8,7 @@ import '../../design/app_theme.dart';
 import '../../services/daily_reports_service.dart';
 import '../../services/inbox_service.dart';
 import '../../state/app_state.dart';
+import '../../state/app_visibility.dart';
 import '../../state/mobile_navigation.dart';
 import '../../widgets/app_layout.dart';
 import '../../widgets/clarity.dart';
@@ -20,6 +21,7 @@ import '../daily_reports/task_detail.dart' show showReportDetails;
 import 'chat_face.dart';
 import 'chat_pane.dart';
 import 'group_window.dart';
+import '../daily_reports/chat/task_conversation.dart' show namesText;
 import 'pick_things.dart';
 
 /// "New chat": a colleague, or a new group. The Inbox opens it.
@@ -110,6 +112,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
   int? _open;
   String _name = '';
   int? _message;
+  int _turn = 0;
 
   /// A phone's page with a chat.
   Route<void>? _page;
@@ -136,11 +139,14 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
         name ??
         ref.read(inboxListProvider).value?.chat(chat)?.title(_me) ??
         'Chat';
+    // (Not while the page is being built.)
+    ref.read(inboxListProvider.notifier).opened(chat);
     if (AppLayout.sidebar(context)) {
       setState(() {
         _open = chat;
         _name = known;
         _message = message;
+        _turn++;
       });
       return;
     }
@@ -343,6 +349,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                   chat: open,
                   name: _name,
                   message: _message,
+                  turn: _turn,
                   onBack: both ? null : _close,
                   onLeft: _close,
                 );
@@ -620,11 +627,23 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
     switch (r) {
       case InboxChat():
         final group = r.isGroup;
+        final writing = ref.watch(inboxTypingProvider.select((t) => t[r.id]));
+        // What comes in the chat being read isn't new.
+        final here =
+            ref.watch(openChatProvider.select((open) => open == r.id)) &&
+            ref.watch(appInFrontProvider);
         return _InboxTile(
           key: ValueKey('inbox-chat-${r.id}'),
           face: ChatFace.of(r, me),
           title: r.title(me),
           line: last == null ? '' : lastLine(last, me, group: group),
+          typing: writing == null || writing.isEmpty
+              ? null
+              : !group
+              ? 'typing…'
+              : writing.length == 1
+              ? '${writing.single} is typing…'
+              : '${namesText(writing)} are typing…',
           at: r.at,
           tick:
               last != null &&
@@ -632,8 +651,8 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                   last.kind == CommentKind.comment
               ? last.seen
               : null,
-          unread: r.unread,
-          isNew: r.isNew,
+          unread: here ? 0 : r.unread,
+          isNew: !here && r.isNew,
           muted: r.muted,
           pinned: r.pinned,
           selected: AppLayout.sidebar(context) && _open == r.id,
@@ -732,6 +751,7 @@ class _InboxTile extends StatelessWidget {
     required this.at,
     required this.onTap,
     this.tick,
+    this.typing,
     this.unread = 0,
     this.isNew = false,
     this.muted = false,
@@ -748,6 +768,9 @@ class _InboxTile extends StatelessWidget {
   /// Their own message: whether everyone has seen it (null: someone
   /// else's).
   final bool? tick;
+
+  /// Who is writing: in place of the last line.
+  final String? typing;
   final int unread;
   final bool isNew;
   final bool muted;
@@ -831,7 +854,7 @@ class _InboxTile extends StatelessWidget {
                       const SizedBox(height: 2),
                       Row(
                         children: [
-                          if (tick case final seen?) ...[
+                          if (tick case final seen? when typing == null) ...[
                             Icon(
                               Icons.done_all_rounded,
                               size: 16,
@@ -841,11 +864,24 @@ class _InboxTile extends StatelessWidget {
                             const SizedBox(width: 4),
                           ],
                           Expanded(
-                            child: Text(
-                              line,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: small,
+                            child: AnimatedSwitcher(
+                              duration: Motion.of(context, Motion.fast),
+                              layoutBuilder: (now, before) => Stack(
+                                alignment: Alignment.centerLeft,
+                                children: [...before, ?now],
+                              ),
+                              child: Text(
+                                typing ?? line,
+                                key: ValueKey(typing != null),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: typing == null
+                                    ? small
+                                    : small?.copyWith(
+                                        color: c.tone(Tone.green).fg,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                              ),
                             ),
                           ),
                           if (muted) ...[

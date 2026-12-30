@@ -8,8 +8,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../models/daily_report.dart';
 import '../../../services/cloud/connection_error.dart';
+import '../../../models/notify_settings.dart';
+import '../../../services/alert_sound.dart';
 import '../../../services/inbox_service.dart' show leftChat;
+import '../../../services/kept_notify_settings.dart';
 import '../../../services/voice.dart';
+import '../../../state/app_state.dart' show uiPrefProvider;
 import '../../../state/app_visibility.dart';
 import '../../../state/cloud_sync.dart';
 import '../comment_reactions.dart' show toggledReaction;
@@ -78,18 +82,30 @@ class VoiceState {
 class ChatController extends ChangeNotifier {
   ChatController({required this.source, required this.me, required this.say}) {
     _chat = source.cached;
-    // The Inbox's bell: something new, perhaps here.
+    // The Inbox's bells: something new, or someone writing, perhaps here.
     if (source is InboxChatSource) {
-      _ring = container.listen(inboxRingProvider, (_, _) {
-        if (_shown && container.read(appVisibleProvider)) unawaited(refresh());
-      });
+      for (final bell in [inboxRingProvider, inboxTypingRingProvider]) {
+        _heard.add(
+          container.listen(bell, (_, _) {
+            if (_shown && container.read(appVisibleProvider)) {
+              unawaited(refresh());
+            }
+          }),
+        );
+      }
     }
+    // Back in front of it: now it's seen.
+    _heard.add(
+      container.listen(appInFrontProvider, (_, front) {
+        if (front) _seen();
+      }),
+    );
     _begin();
   }
 
   final ChatSource source;
   ProviderContainer get container => source.container;
-  ProviderSubscription<int>? _ring;
+  final _heard = <ProviderSubscription<Object?>>[];
   final int me;
   final void Function(String text) say;
 
@@ -160,6 +176,7 @@ class ChatController extends ChangeNotifier {
   set shown(bool on) {
     if (_shown == on) return;
     _shown = on;
+    _caughtUp = false;
     if (!on) return;
     _seen();
     // (Not read while it's hidden, and it was asked for as it was made.)
@@ -173,6 +190,9 @@ class ChatController extends ChangeNotifier {
     if (!_shown && DateTime.now().difference(_read) < everyHidden) return;
     unawaited(refresh());
   }
+
+  /// The last look at it didn't get through.
+  bool missed = false;
 
   Future<void>? _refreshing;
 
@@ -191,8 +211,10 @@ class ChatController extends ChangeNotifier {
           typing: typing ? true : null,
         ),
       );
+      missed = false;
     } catch (e) {
       if (_left(e)) return;
+      missed = true;
       // The one shown stays; asked again in a moment.
       if (_chat == null && _failed == null) {
         _failed = e;
@@ -215,6 +237,10 @@ class ChatController extends ChangeNotifier {
     final before = _chat;
     _chat = next;
     _failed = null;
+    if (_shown) {
+      if (_caughtUp && before != null) _sound(before, next);
+      _caughtUp = true;
+    }
     if (!_opened && _shown) _open();
     if (!identical(before?.messages, next.messages) ||
         before?.upto != next.upto ||
@@ -233,6 +259,34 @@ class ChatController extends ChangeNotifier {
       a.length == b.length &&
       [for (final (i, p) in a.indexed) p.id == b[i].id && p.upto == b[i].upto]
           .every((x) => x);
+
+  /// Read since it came on screen: what comes from now on is new.
+  bool _caughtUp = false;
+
+  /// Someone else's message came while it's on screen and in front. There's
+  /// no notification for that one, but its sound plays.
+  void _sound(TaskChat before, TaskChat next) {
+    if (identical(before.messages, next.messages) ||
+        !container.read(appInFrontProvider) ||
+        (next.info?.muted ?? false)) {
+      return;
+    }
+    final last = before.messages.lastOrNull?.id ?? 0;
+    if (!next.messages.reversed
+        .takeWhile((m) => m.id > last)
+        .any((m) => m.isMessage && !m.deleted && m.userId != me)) {
+      return;
+    }
+    final NotifySettings? settings = keptNotifySettings(
+      container.read(uiPrefProvider),
+      me,
+    );
+    final kind = source is InboxChatSource
+        ? NotificationKind.message
+        : NotificationKind.comment;
+    if (!(settings?.wants(kind.code) ?? true)) return;
+    unawaited(container.read(alertSoundsProvider).alert(front: true));
+  }
 
   bool _opened = false;
 
@@ -255,7 +309,8 @@ class ChatController extends ChangeNotifier {
   void _seen() {
     final chat = _chat;
     if (!_shown || _closed || _id == null || chat == null) return;
-    if (!container.read(appVisibleProvider)) return;
+    // Behind another window it isn't read yet: the notification still comes.
+    if (!container.read(appInFrontProvider)) return;
     if (!_opened) {
       _open();
       if (_newFrom != null) _changed();
@@ -646,7 +701,9 @@ class ChatController extends ChangeNotifier {
   void dispose() {
     if (_saidTyping) _tellTyping(false);
     _closed = true;
-    _ring?.close();
+    for (final h in _heard) {
+      h.close();
+    }
     _timer?.cancel();
     source.closed();
     _pause?.cancel();

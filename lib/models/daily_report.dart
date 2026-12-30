@@ -65,7 +65,10 @@ enum TaskRepeat {
 
 /// Someone who can be @mentioned in a task's comments.
 class MentionPerson {
-  const MentionPerson(this.id, this.fullName, this.username);
+  const MentionPerson(this.id, this.fullName, this.username, {this.note = ''});
+
+  /// Said beside them ("Not in this chat").
+  final String note;
   final int id;
   final String fullName;
   final String username;
@@ -1550,6 +1553,17 @@ class ReportBadge {
   bool newSince(ReportBadge before) => latest != null && before.latest != null
       ? latest! > before.latest!
       : unread > before.unread;
+
+  /// The same, with one chat fewer that has something new.
+  ReportBadge withChatRead() => ReportBadge(
+    unread: unread,
+    latest: latest,
+    toReview: toReview,
+    submittedToday: submittedToday,
+    needsReport: needsReport,
+    messages: messages,
+    inbox: inbox > 0 ? inbox - 1 : 0,
+  );
 
   /// The same, with [count] unread.
   ReportBadge withUnread(int count) => ReportBadge(

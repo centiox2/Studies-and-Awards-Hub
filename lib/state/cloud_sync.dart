@@ -407,7 +407,12 @@ class CloudSyncController extends Notifier<CloudSyncState> {
   /// changes, e.g. while someone types numbers in).
   void _onRemote(CloudChange change) {
     if (change.table == CloudChange.inbox) {
-      if (ref.mounted) ref.read(inboxRingProvider.notifier).ring();
+      if (!ref.mounted) return;
+      // Its second row: someone began or stopped writing.
+      final typing = '${change.row['id']}' == '2';
+      ref
+          .read((typing ? inboxTypingRingProvider : inboxRingProvider).notifier)
+          .ring();
       return;
     }
     _pingTimer?.cancel();
@@ -1232,6 +1237,9 @@ class CloudSyncController extends Notifier<CloudSyncState> {
 
 /// Goes up when the online database says something is new in the Inbox.
 final inboxRingProvider = NotifierProvider<InboxRing, int>(InboxRing.new);
+
+/// Goes up when someone, in some chat, began or stopped writing.
+final inboxTypingRingProvider = NotifierProvider<InboxRing, int>(InboxRing.new);
 
 class InboxRing extends Notifier<int> {
   @override

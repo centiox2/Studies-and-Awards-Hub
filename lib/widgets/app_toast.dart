@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../design/app_theme.dart';
 import '../design/tone.dart';
 import 'app_layout.dart';
+import 'notification_card.dart';
 
 /// Every notice in the app (what pages show with `showSnackBar`) as a card
 /// in the app's style that slides in at the top left, with a ✕ to close
@@ -163,6 +164,9 @@ class _ToastState extends State<SnackBar> {
           );
     // Phones: under the page's bar, so its way back is never covered.
     final bar = AppLayout.sidebar(context) ? 0.0 : kToolbarHeight - 4;
+    if (widget.content case final NotificationNotice something) {
+      return _notification(something, curve, mq, bar);
+    }
     return Positioned(
       top: mq.padding.top + bar + 12,
       left: 12,
@@ -243,6 +247,47 @@ class _ToastState extends State<SnackBar> {
                     ],
                   ),
                 ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Something new: at the top right, from the side; on a phone across the
+  /// top, from above. Swiped away, up or to the side.
+  Widget _notification(
+    NotificationNotice something,
+    Animation<double> curve,
+    MediaQueryData mq,
+    double bar,
+  ) {
+    final phone = mq.size.width < 600;
+    void close() => _close(SnackBarClosedReason.dismiss);
+    return Positioned(
+      top: mq.padding.top + bar + (phone ? 8 : 16),
+      right: phone ? 10 : 16,
+      width: phone ? mq.size.width - 20 : 400,
+      child: SlideTransition(
+        position: Tween(
+          begin: phone ? const Offset(0, -.6) : const Offset(.25, 0),
+          end: Offset.zero,
+        ).animate(curve),
+        child: FadeTransition(
+          opacity: curve,
+          child: ScaleTransition(
+            scale: Tween(begin: .96, end: 1.0).animate(curve),
+            child: GestureDetector(
+              onVerticalDragEnd: (d) {
+                if ((d.primaryVelocity ?? 0) < -120) close();
+              },
+              child: Dismissible(
+                key: ObjectKey(something),
+                onDismissed: (_) =>
+                    ScaffoldMessenger.maybeOf(context)?.removeCurrentSnackBar(),
+                resizeDuration: null,
+                child: NotificationCard(something, onClose: close),
               ),
             ),
           ),

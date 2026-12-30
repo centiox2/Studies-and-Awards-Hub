@@ -851,7 +851,7 @@ class ReportBadgeNotifier extends Notifier<ReportBadge?> {
     ref.listen(inboxChangedProvider, (_, _) {
       if (!ref.read(appVisibleProvider) && !checkWhileHidden) return;
       _soon?.cancel();
-      _soon = Timer(const Duration(milliseconds: 700), refresh);
+      _soon = Timer(const Duration(milliseconds: 300), refresh);
     });
     ref.onDispose(() => _soon?.cancel());
     unawaited(refresh());
@@ -872,6 +872,16 @@ class ReportBadgeNotifier extends Notifier<ReportBadge?> {
   /// [badge], asked for when [reads] was [asked].
   void set(ReportBadge badge, {required int asked}) {
     if (asked == _reads && _reading == 0) state = badge;
+  }
+
+  /// A chat with something new was opened: one fewer at once. (Counts asked
+  /// for before are out of date; they're asked for again when the online
+  /// database has it as read.)
+  void chatRead() {
+    final now = state;
+    if (now == null || now.inbox == 0) return;
+    _reads++;
+    state = now.withChatRead();
   }
 
   /// Marks [ids] read (null: all of them). The count goes down at once, and

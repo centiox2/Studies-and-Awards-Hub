@@ -200,6 +200,7 @@ class ChatConversation extends ConsumerStatefulWidget {
     this.actions = const [],
     this.share,
     this.goTo,
+    this.goToTurn = 0,
   });
 
   final ChatController controller;
@@ -219,6 +220,9 @@ class ChatConversation extends ConsumerStatefulWidget {
 
   /// A message to open at.
   final int? goTo;
+
+  /// Another number: gone to again, also when it's the same message.
+  final int goToTurn;
 
   @override
   ConsumerState<ChatConversation> createState() => _ChatConversationState();
@@ -290,7 +294,8 @@ class _ChatConversationState extends ConsumerState<ChatConversation> {
   @override
   void didUpdateWidget(ChatConversation old) {
     super.didUpdateWidget(old);
-    if (widget.goTo case final id? when id != old.goTo) {
+    if (widget.goTo case final id?
+        when id != old.goTo || widget.goToTurn != old.goToTurn) {
       _whenRead(() => _goTo(id));
     }
   }
@@ -646,22 +651,40 @@ class _ChatConversationState extends ConsumerState<ChatConversation> {
       await _chat.older();
       if (!mounted || _chat.messages.firstOrNull?.id == had) break;
     }
-    if (!mounted) return;
+    // Newer than what's kept from the last time: read until it's in. (The
+    // first look may have been asked before it was sent.)
+    for (var i = 0; !there() && i < 3; i++) {
+      if (!mounted || id <= (_chat.messages.lastOrNull?.id ?? 0)) break;
+      if (i > 0) await Future<void>.delayed(const Duration(milliseconds: 500));
+      if (mounted) await _chat.refresh();
+    }
+    if (!mounted || _chat.gone) return;
     if (!there()) {
-      _chat.say('That message isn’t there any more.');
+      _chat.say(
+        _chat.missed
+            ? 'Couldn’t reach that message. Check the internet and try again.'
+            : 'That message isn’t there any more.',
+      );
       return;
     }
     await WidgetsBinding.instance.endOfFrame;
+    // Perhaps below what's on screen: looked for from the newest up.
+    if (mounted && _spots[id]?.currentContext == null && _scroll.hasClients) {
+      _scroll.jumpTo(0);
+      await WidgetsBinding.instance.endOfFrame;
+    }
     for (var i = 0; i < 400 && mounted; i++) {
       final spot = _spots[id]?.currentContext;
       if (spot != null && spot.mounted) {
         await Scrollable.ensureVisible(
           spot,
           alignment: .5,
-          duration: const Duration(milliseconds: 200),
+          duration: Motion.of(context, Motion.medium),
+          curve: Motion.curve,
         );
         break;
       }
+      if (!_scroll.hasClients) return;
       final p = _scroll.position;
       if (p.pixels >= p.maxScrollExtent) return;
       _scroll.jumpTo(

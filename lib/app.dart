@@ -16,7 +16,8 @@ import 'screens/daily_reports/notifications_sheet.dart';
 import 'screens/daily_reports/open_notification.dart';
 import 'services/diagnostic_trail.dart';
 import 'services/home_widget.dart';
-import 'services/inbox_service.dart' show inboxCountProvider;
+import 'services/inbox_service.dart'
+    show inboxCountProvider, inboxServiceProvider;
 import 'services/daily_reports_service.dart';
 import 'screens/dashboard/dashboard_screen.dart';
 import 'screens/history/history_screen.dart';
@@ -70,6 +71,7 @@ import 'screens/people/welcome_checklist.dart' show maybeShowWelcome;
 import 'state/cloud_sync.dart';
 import 'state/unfinished.dart';
 import 'widgets/motion.dart';
+import 'widgets/notification_card.dart';
 import 'widgets/kept_pages.dart';
 import 'widgets/parts/lists.dart' show AppListRow;
 import 'widgets/numeric_field.dart';
@@ -986,23 +988,47 @@ class _HomeShellState extends ConsumerState<HomeShell> {
     );
   }
 
+  /// The notice of something new that's on screen now.
+  ScaffoldFeatureController<SnackBar, SnackBarClosedReason>? _announced;
+
   /// Says what's new for a few seconds (desktop_alerts.dart decides when).
+  /// The newest takes the place of the one before it.
   void _announce(AppAlert alert) {
     if (!mounted) return;
     final n = alert.items.first;
     final one = alert.single != null;
-    ScaffoldMessenger.of(context).showSnackBar(
+    final chat = AppLink.parse(n.link);
+    final message = one && chat?.kind == LinkKind.chat;
+    _announced?.close();
+    late final ScaffoldFeatureController<SnackBar, SnackBarClosedReason> said;
+    said = ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         key: const ValueKey('notification-snack'),
-        content: AppNotice(
+        duration: const Duration(seconds: 8),
+        onVisible: () => _announced = said,
+        content: NotificationNotice(
           text: one ? n.title : '${alert.items.length} new notifications',
           detail: one ? (n.detail.isEmpty ? null : n.detail) : n.title,
           icon: one ? n.kind.icon : Icons.notifications_none,
           tone: one ? n.kind.tone : Tone.blue,
-        ),
-        action: SnackBarAction(
-          label: one ? 'Open' : 'View',
-          onPressed: () {
+          who: one ? n.actorName : '',
+          place: !one
+              ? 'Notifications'
+              : message
+              ? 'Inbox'
+              : switch (n.kind.topic) {
+                  NotificationTopic.tasks => 'Tasks',
+                  NotificationTopic.students => 'Students',
+                  NotificationTopic.leave => 'Leave',
+                  NotificationTopic.tables => 'Tables',
+                  NotificationTopic.other => 'S&A Hub',
+                },
+          openLabel: !one
+              ? 'View'
+              : message
+              ? 'Reply'
+              : 'Open',
+          onOpen: () {
             if (!mounted) return;
             if (!one) {
               showReportNotifications(context, ref);
@@ -1011,9 +1037,30 @@ class _HomeShellState extends ConsumerState<HomeShell> {
             ref.read(reportBadgeProvider.notifier).markRead([n.id]).ignore();
             openNotification(context, ref, n);
           },
+          onRead: !one
+              ? null
+              : () {
+                  if (!mounted) return;
+                  ref.read(reportBadgeProvider.notifier).markRead([
+                    n.id,
+                  ]).ignore();
+                  // The chat too: that's where its messages count as new.
+                  if (message) {
+                    ref
+                        .read(inboxServiceProvider)
+                        .mine(
+                          int.parse(chat!.id.split('/').first),
+                          marked: false,
+                        )
+                        .ignore();
+                  }
+                },
         ),
       ),
     );
+    said.closed.whenComplete(() {
+      if (identical(_announced, said)) _announced = null;
+    }).ignore();
   }
 
   /// A link that came in: opened once the shell is up (over whatever is

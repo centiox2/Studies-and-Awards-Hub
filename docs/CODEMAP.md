@@ -583,7 +583,7 @@ Work that isn't UI: online calls, sync, notifications, logs, exports.
 | [grid_view_config.dart](../lib/services/grid_view_config.dart) | What a filter asks of a cell. | GridOp, GridFilter, GridSort, GridRowHeight, GridViewConfig, GridWords, gridMatches(), GridGroup, gridSearchTerms(), gridCellHas(), gridFoundHidden(), gridFoundCells() |
 | [grid_words.dart](../lib/services/grid_words.dart) | What the records of a table are called, by their id. Null while they aren't read, or can't be. | gridNamesProvider, gridNames(), gridLinkedTables(), gridWordsProvider |
 | [home_widget.dart](../lib/services/home_widget.dart) | Android's "My day" home-screen widget (TodayWidget.kt): the app hands over your open tasks whenever they change, and nothing (signed out) once you sign out. The widget works out "today" and "overdue" itself. | HomeWidget, homeWidgetProvider |
-| [inbox_service.dart](../lib/services/inbox_service.dart) | The Inbox, read and written online as the signed-in person. Only the people in a chat get anything of it; the online database sees to that. | InboxService, inboxServiceProvider, inboxChangedProvider, InboxChanged, inboxListProvider, InboxListNotifier, openChatProvider, OpenChat, ChatRequest, chatRequestProvider, ChatRequests, leftChat(), inboxCountProvider, describeInboxError() |
+| [inbox_service.dart](../lib/services/inbox_service.dart) | The Inbox, read and written online as the signed-in person. Only the people in a chat get anything of it; the online database sees to that. | InboxService, inboxServiceProvider, inboxChangedProvider, InboxChanged, inboxListProvider, InboxListNotifier, inboxTypingProvider, InboxTyping, openChatProvider, OpenChat, ChatRequest, chatRequestProvider, ChatRequests, leftChat() +2 more |
 | [kept_notify_settings.dart](../lib/services/kept_notify_settings.dart) | A person's notification settings as last seen on this device: for quiet hours and what may pop up while there's no internet (null: never seen). | keptNotifySettings(), keepNotifySettings() |
 | [leave_service.dart](../lib/services/leave_service.dart) | Leave, read and changed online as the signed-in person. The online database checks who may see and decide what. | LeaveService, leaveServiceProvider, leaveAvailableProvider, leaveVersionProvider, LeaveVersion, weekLeaveProvider, upcomingLeaveProvider, leaveStaffByDay(), describeLeaveError() |
 | [memory_saver.dart](../lib/services/memory_saver.dart) | The drawing engine keeps textures it may draw again. By default it may keep twelve screens' worth; on a 3000×2000 screen that's about 290 MB, which on a laptop's shared graphics memory comes out of the RAM. | dormantProvider, Dormancy, GraphicsCache |
@@ -595,9 +595,9 @@ Work that isn't UI: online calls, sync, notifications, logs, exports.
 | [os_version_stub.dart](../lib/services/os_version_stub.dart) | The system's name and version (none in a browser). | osVersion() |
 | [password_check.dart](../lib/services/password_check.dart) | How hard a password is to guess, as shown while one is chosen. | PasswordStrength, passwordStrength(), LeakLookup, leakLookupProvider, passwordLeaked() |
 | [payment_text_parser.dart](../lib/services/payment_text_parser.dart) | One payment found in a message. | ParsedPayment, parsePayments() |
-| [phone_alerts.dart](../lib/services/phone_alerts.dart) | Android: notifications with the app closed. Every 15 minutes or so (Android decides exactly when), a background check asks for new Daily reports notifications with the account kept signed in on the phone, and to-dos with… | alertsToShow(), newestId(), PhoneAlerts, upcomingTodos(), todoAlertId(), backgroundCheck() |
-| [phone_alerts_io.dart](../lib/services/phone_alerts_io.dart) | How a notification is shown: in the channel of [sound], or without a sound in the quiet one. | phoneNotifications(), phoneDetails(), useChannel(), dropOtherChannels(), channelOff(), openSettings(), askPhonePermission(), showOnPhone(), endSignInLater(), scheduleCheck(), scheduleTodos(), cancelTodo(), phoneBackgroundCheck(), alertTag() +4 more |
-| [phone_alerts_stub.dart](../lib/services/phone_alerts_stub.dart) | Browsers: no background check or scheduled notifications. | scheduleCheck(), scheduleTodos(), cancelTodo(), clearShown(), clearEverythingShown(), askPermission(), notificationsAllowed(), useChannel(), dropOtherChannels(), channelOff(), openSettings(), endSignInLater() |
+| [phone_alerts.dart](../lib/services/phone_alerts.dart) | Android: notifications with the app closed. Every 15 minutes or so (Android decides exactly when), a background check asks for new Daily reports notifications with the account kept signed in on the phone, and to-dos with… | alertsToShow(), readIds(), newestId(), PhoneAlerts, upcomingTodos(), todoAlertId(), backgroundCheck() |
+| [phone_alerts_io.dart](../lib/services/phone_alerts_io.dart) | How a notification is shown: in the channel of [sound], or without a sound in the quiet one. | phoneNotifications(), phoneDetails(), useChannel(), dropOtherChannels(), channelOff(), openSettings(), askPhonePermission(), showOnPhone(), endSignInLater(), scheduleCheck(), scheduleTodos(), cancelTodo(), phoneBackgroundCheck(), alertTag() +5 more |
+| [phone_alerts_stub.dart](../lib/services/phone_alerts_stub.dart) | Browsers: no background check or scheduled notifications. | scheduleCheck(), scheduleTodos(), cancelTodo(), clearShown(), shownIds(), clearEverythingShown(), askPermission(), notificationsAllowed(), useChannel(), dropOtherChannels(), channelOff(), openSettings(), endSignInLater() |
 | [photo_text.dart](../lib/services/photo_text.dart) | Reads the text in a photo (e.g. a payment message screenshot), on the device itself: nothing is uploaded. Phones only (Android / iPhone); on Windows and the web [photoTextSupported] is false. |  |
 | [photo_text_io.dart](../lib/services/photo_text_io.dart) | Saves pasted image [bytes] to a temporary file to be read; its path. | savePastedPhoto(), deletePastedPhoto(), pickPhotos(), readPhotoTexts(), photoView(), discardPickedPhotos() |
 | [photo_text_stub.dart](../lib/services/photo_text_stub.dart) | Lets the user choose one or more photos; their paths (empty if cancelled). | pickPhotos(), readPhotoTexts(), photoView(), discardPickedPhotos(), savePastedPhoto(), deletePastedPhoto() |
@@ -633,7 +633,7 @@ Work that isn't UI: online calls, sync, notifications, logs, exports.
 | [todo_model.dart](../lib/services/todo_model.dart) | How an item comes back once it's done. | dateOnly(), todoToday(), cutText(), TodoRepeat, TodoStep, TodoItem, TodoDraft, parseTodoLine() |
 | [todo_service.dart](../lib/services/todo_service.dart) | The To-do list: kept on the device and synced online (todo_sync), sent items following their tasks, and its preferences. | TodoSync, TodoPerson, todoListProvider, TodoListNotifier, TodoPrefs, todoPrefsProvider, TodoPrefsNotifier, todoNoticeProvider, TodoNotice, todoSendRequestProvider, TodoSendRequest, todoOpenRequestProvider, TodoOpenRequest, dueReminders() +2 more |
 | [undo_handlers.dart](../lib/services/undo_handlers.dart) | Teaches Recent changes how to take back each kind of change. Called once at start-up (and by tests). | registerUndoHandlers() |
-| [update_check.dart](../lib/services/update_check.dart) | Whether a newer version is out, downloading it quietly (Windows), and installing it when asked. | releaseReaderProvider, updateInstallerProvider, UpdatePhase, UpdateProblem, UpdateState, updateCheckProvider, UpdateCheckNotifier |
+| [update_check.dart](../lib/services/update_check.dart) | Whether a newer version is out, downloading it quietly (Windows), and installing it when asked. | releaseReaderProvider, readRelease(), updateInstallerProvider, UpdatePhase, UpdateProblem, UpdateState, updateCheckProvider, UpdateCheckNotifier |
 | [update_installer.dart](../lib/services/update_installer.dart) | Downloads a new version and installs it. Tests replace it. | UpdateInstaller, UpdateNotGenuine, UpdateNotStarted |
 | [update_installer_io.dart](../lib/services/update_installer_io.dart) | Windows: the installer, run without its windows. The app closes for it and is opened again. | platformUpdateInstaller(), WindowsUpdateInstaller, AndroidUpdateInstaller |
 | [update_installer_stub.dart](../lib/services/update_installer_stub.dart) | Browsers always have the latest version: nothing to install. | platformUpdateInstaller() |
@@ -763,7 +763,7 @@ App-wide Riverpod providers.
 | [app_lock.dart](../lib/state/app_lock.dart) | Whether this device asks who it is, and whether the app is covered now. | AppLockState, appLockProvider, AppLock |
 | [app_state.dart](../lib/state/app_state.dart) | App-wide providers: the open page (AppTab, navTabProvider), the session and role, data version, staff list. | dataVersionProvider, DataVersionNotifier, newPaymentRequestProvider, staffListProvider, accountsEnabledProvider, currentUserProvider, CurrentUserNotifier, rolePreviewProvider, RolePreviewNotifier, blockedActionsProvider, mayDoProvider, linkedStaffProvider, phoneSettingsPartProvider, PhoneSettingsPart +67 more |
 | [app_visibility.dart](../lib/state/app_visibility.dart) | Whether the app's window can be seen: false while it is minimised or hidden (or the phone app is in the background). | appVisibleProvider, AppVisibility, appInFrontProvider, AppInFront |
-| [cloud_sync.dart](../lib/state/cloud_sync.dart) | The connection to the online database: signing in, syncing the device data, and calling online functions as the signed-in person (CloudSyncController.callAsUser). | SyncPhase, CloudLink, CloudSyncState, cloudApiFactoryProvider, cloudSyncProvider, CloudSyncController, inboxRingProvider, InboxRing |
+| [cloud_sync.dart](../lib/state/cloud_sync.dart) | The connection to the online database: signing in, syncing the device data, and calling online functions as the signed-in person (CloudSyncController.callAsUser). | SyncPhase, CloudLink, CloudSyncState, cloudApiFactoryProvider, cloudSyncProvider, CloudSyncController, inboxRingProvider, inboxTypingRingProvider, InboxRing |
 | [menu_pages.dart](../lib/state/menu_pages.dart) | The menu's headings. Home and the Inbox stand above them and Settings at the foot. | MenuGroup, MenuPage, menuPageOf(), MenuEntry, menuEntriesFor(), menuEntriesProvider, menuEntryOf(), openMenuEntry(), SectionTab, sectionTabsProvider, openSectionTab(), starredTableRef(), starredTablesProvider, openStarredTable() |
 | [mobile_navigation.dart](../lib/state/mobile_navigation.dart) | The same access rules drive the sidebar, bottom bar and its editor. | availableAppTabsProvider, mobileNavigationProvider, MobileNavigationNotifier, mobileBarProvider, suggestedMobileBar(), mobileNavigationAskedProvider, markMobileNavigationAsked() |
 | [page_subline.dart](../lib/state/page_subline.dart) | What stands under a page's title: one short fact about the page itself, from what's already on this device (nothing is asked for it). Without one, the day; so the line is always there and the tabs never move. | pageSublineProvider, tasksSubline() |
@@ -797,6 +797,7 @@ Shared widgets used across pages.
 | [mentions.dart](../lib/widgets/mentions.dart) | Text with its @mentions highlighted, anywhere in the app. | mentionStyle(), mentionSpans(), MentionText, MentionController, mentionMatches(), insertMention(), MentionAutocomplete, selectableMentions() |
 | [menu_row.dart](../lib/widgets/menu_row.dart) | A menu row in the desktop-app style: a muted 16px icon, the label, and the keyboard shortcut (if any) in a quiet key cap at the end. | MenuRow, KeyCap |
 | [motion.dart](../lib/widgets/motion.dart) | The app's motion: short, quiet and purposeful. Everything here turns off when the device asks for reduced motion. | Motion, SmoothSize, FadeThroughSwitcher, FadeSlideIn, AnimatedValueText, GrowIn, AnimatedFraction, LiveDot, PhonePageRoute, LiftedDrag, Skeleton, AnimatedHighlight |
+| [notification_card.dart](../lib/widgets/notification_card.dart) | The card of a [NotificationNotice]. All of it opens what it's about; it's swiped away up or to the side, or closed with its ✕. | NotificationNotice, NotificationCard |
 | [numeric_field.dart](../lib/widgets/numeric_field.dart) | A fast numeric field for cumulative client counts. - Non-negative integers only; empty counts as 0. - Content is fully selected on focus so typing replaces it instantly. | NumericField, PlusOne |
 | [offline_details.dart](../lib/widgets/offline_details.dart) | "You're offline": since when, what waits on this device, what still works, and Try again. | showOfflineDetails() |
 | [panels.dart](../lib/widgets/panels.dart) | A card's look: the usual surface, or the calm amber tint used for AI output and insights. | PanelTone, AppPanel, NewExistingLegend, ChartDay, StackedDayChart |
@@ -957,7 +958,7 @@ first (`p_token`) and checks access with `private.` helpers.
 | `grid_tables_order` | [20270121090000_grid_table_tabs.sql](../supabase/migrations/20270121090000_grid_table_tabs.sql) |  | [grid_tables.dart](../lib/services/grid_tables.dart) |
 | `grid_view_delete` | [20270108090000_grid_tables.sql](../supabase/migrations/20270108090000_grid_tables.sql) |  | [grid_tables.dart](../lib/services/grid_tables.dart) |
 | `grid_view_save` | [20270108090000_grid_tables.sql](../supabase/migrations/20270108090000_grid_tables.sql) |  | [grid_tables.dart](../lib/services/grid_tables.dart) |
-| `inbox_chat` | [20270126090000_inbox.sql](../supabase/migrations/20270126090000_inbox.sql) |  | [inbox_service.dart](../lib/services/inbox_service.dart) |
+| `inbox_chat` | [20270128090000_inbox_polish.sql](../supabase/migrations/20270128090000_inbox_polish.sql) |  | [inbox_service.dart](../lib/services/inbox_service.dart) |
 | `inbox_delete` | [20270126090000_inbox.sql](../supabase/migrations/20270126090000_inbox.sql) |  | [inbox_service.dart](../lib/services/inbox_service.dart) |
 | `inbox_direct` | [20270126090000_inbox.sql](../supabase/migrations/20270126090000_inbox.sql) |  | [inbox_service.dart](../lib/services/inbox_service.dart) |
 | `inbox_edit` | [20270126090000_inbox.sql](../supabase/migrations/20270126090000_inbox.sql) |  | [inbox_service.dart](../lib/services/inbox_service.dart) |
@@ -975,6 +976,7 @@ first (`p_token`) and checks access with `private.` helpers.
 | `inbox_search` | [20270126090000_inbox.sql](../supabase/migrations/20270126090000_inbox.sql) |  | [inbox_service.dart](../lib/services/inbox_service.dart) |
 | `inbox_send` | [20270126090000_inbox.sql](../supabase/migrations/20270126090000_inbox.sql) |  | [edit_queue.dart](../lib/services/edit_queue.dart), [inbox_service.dart](../lib/services/inbox_service.dart) |
 | `inbox_staff` | [20270126090000_inbox.sql](../supabase/migrations/20270126090000_inbox.sql) |  | [inbox_service.dart](../lib/services/inbox_service.dart) |
+| `inbox_typing` | [20270128090000_inbox_polish.sql](../supabase/migrations/20270128090000_inbox_polish.sql) |  | [inbox_service.dart](../lib/services/inbox_service.dart) |
 | `leave_allowances` | [20270106100000_leave_calendar.sql](../supabase/migrations/20270106100000_leave_calendar.sql) |  | [activity_log.dart](../lib/screens/settings/activity_log.dart), [account_services.dart](../lib/services/account_services.dart), [leave_service.dart](../lib/services/leave_service.dart) |
 | `leave_allowances_save` | [20270106100000_leave_calendar.sql](../supabase/migrations/20270106100000_leave_calendar.sql) |  | [leave_service.dart](../lib/services/leave_service.dart) |
 | `leave_balances` | [20270106100000_leave_calendar.sql](../supabase/migrations/20270106100000_leave_calendar.sql) |  | [leave_service.dart](../lib/services/leave_service.dart) |
@@ -1258,14 +1260,14 @@ first (`p_token`) and checks access with `private.` helpers.
 | `housekeeping` | [20261213100000_housekeeping_more.sql](../supabase/migrations/20261213100000_housekeeping_more.sql) |  |
 | `in_quiet_hours` | [20261225090000_notification_settings.sql](../supabase/migrations/20261225090000_notification_settings.sql) |  |
 | `inbox_add` | [20270126090000_inbox.sql](../supabase/migrations/20270126090000_inbox.sql) |  |
-| `inbox_card` | [20270126090000_inbox.sql](../supabase/migrations/20270126090000_inbox.sql) |  |
-| `inbox_card_word` | [20270126090000_inbox.sql](../supabase/migrations/20270126090000_inbox.sql) |  |
+| `inbox_card` | [20270128090000_inbox_polish.sql](../supabase/migrations/20270128090000_inbox_polish.sql) |  |
+| `inbox_card_word` | [20270128090000_inbox_polish.sql](../supabase/migrations/20270128090000_inbox_polish.sql) |  |
 | `inbox_closed` | [20270126090000_inbox.sql](../supabase/migrations/20270126090000_inbox.sql) |  |
 | `inbox_event` | [20270126090000_inbox.sql](../supabase/migrations/20270126090000_inbox.sql) |  |
 | `inbox_file_json` | [20270126090000_inbox.sql](../supabase/migrations/20270126090000_inbox.sql) |  |
 | `inbox_group_name` | [20270126090000_inbox.sql](../supabase/migrations/20270126090000_inbox.sql) |  |
 | `inbox_key` | [20270126090000_inbox.sql](../supabase/migrations/20270126090000_inbox.sql) |  |
-| `inbox_link_ok` | [20270126090000_inbox.sql](../supabase/migrations/20270126090000_inbox.sql) |  |
+| `inbox_link_ok` | [20270128090000_inbox_polish.sql](../supabase/migrations/20270128090000_inbox_polish.sql) |  |
 | `inbox_me` | [20270126090000_inbox.sql](../supabase/migrations/20270126090000_inbox.sql) |  |
 | `inbox_message` | [20270126090000_inbox.sql](../supabase/migrations/20270126090000_inbox.sql) |  |
 | `inbox_messages_json` | [20270126090000_inbox.sql](../supabase/migrations/20270126090000_inbox.sql) |  |
@@ -1273,6 +1275,7 @@ first (`p_token`) and checks access with `private.` helpers.
 | `inbox_open_bytes` | [20270126090000_inbox.sql](../supabase/migrations/20270126090000_inbox.sql) |  |
 | `inbox_people` | [20270126090000_inbox.sql](../supabase/migrations/20270126090000_inbox.sql) |  |
 | `inbox_ring` | [20270126090000_inbox.sql](../supabase/migrations/20270126090000_inbox.sql) |  |
+| `inbox_ring_typing` | [20270128090000_inbox_polish.sql](../supabase/migrations/20270128090000_inbox_polish.sql) |  |
 | `inbox_seal` | [20270126090000_inbox.sql](../supabase/migrations/20270126090000_inbox.sql) |  |
 | `inbox_seal_bytes` | [20270126090000_inbox.sql](../supabase/migrations/20270126090000_inbox.sql) |  |
 | `inbox_tell` | [20270126090000_inbox.sql](../supabase/migrations/20270126090000_inbox.sql) |  |
@@ -1629,6 +1632,7 @@ first (`p_token`) and checks access with `private.` helpers.
 - [20270125110000_grid_here.sql](../supabase/migrations/20270125110000_grid_here.sql): Who has a table open, and which cell they are in (docs/tables.md). Asked 2026-12-30: the whole team uses the tables, so each sees where the others are changing something.
 - [20270126090000_inbox.sql](../supabase/migrations/20270126090000_inbox.sql): The Inbox: chats between two people and groups (docs/inbox.md). * Only the people in a chat read it. There is no way round that for an admin: every function here starts from private.inbox_me.
 - [20270127090000_security_overview.sql](../supabase/migrations/20270127090000_security_overview.sql): Security (5.0 plan, batch L): * Someone signing in on a device they haven't used before is told so on the devices they are signed in on already ("new_device"). * Admins get one look at the accounts:
+- [20270128090000_inbox_polish.sql](../supabase/migrations/20270128090000_inbox_polish.sql): The Inbox, after its first days in use. * One payment can be shared in a chat (sahub://payment/<number>), shown only to those who see money, as a period of revenue is. * Who is writing shows in the list of chats too:
 
 ## Edge functions (`supabase/functions/`)
 
@@ -1830,7 +1834,7 @@ suites: `test/cloud_sync_test.dart` (a fake online database in memory,
 | [grid_tables_sql_test.mjs](../tool/grid_tables_sql_test.mjs) | Tables in the app, on their own (the accounts, token check and activity |
 | [grid_write_back_sql_test.mjs](../tool/grid_write_back_sql_test.mjs) | Changing a table Airtable is in charge of: it goes to Airtable first, a |
 | [hardening_live_order_sql_test.mjs](../tool/hardening_live_order_sql_test.mjs) | The live project's order: everything before the security audit |
-| [inbox_sql_test.mjs](../tool/inbox_sql_test.mjs) | The Inbox (20270126090000_inbox.sql): that only the people in a chat get |
+| [inbox_sql_test.mjs](../tool/inbox_sql_test.mjs) | The Inbox (20270126090000_inbox.sql, 20270128090000_inbox_polish.sql): that only the people in a chat get |
 | [leave_calendar_sql_test.mjs](../tool/leave_calendar_sql_test.mjs) | The leave calendar on its own: the accounts, notifications and the |
 | [manual_ai_summary_sql_test.mjs](../tool/manual_ai_summary_sql_test.mjs) | Run from the repository root: npx deno run --node-modules-dir=none --no-lock -A tool/manual_ai_summary_sql_test.mjs |
 | [news_sql_test.mjs](../tool/news_sql_test.mjs) | Run from the repository root: npx deno run --node-modules-dir=none --no-lock -A tool/news_sql_test.mjs |

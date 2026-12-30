@@ -39,10 +39,40 @@ class InboxService {
   );
 
   /// Everyone there is to write to.
-  Future<List<ChatPerson>> staff() async => [
-    for (final p in (await _call('inbox_staff')) as List)
-      ChatPerson.fromJson(_map(p)),
-  ];
+  Future<List<ChatPerson>> staff() async {
+    final cleared = _cleared;
+    final all = [
+      for (final p in (await _call('inbox_staff')) as List)
+        ChatPerson.fromJson(_map(p)),
+    ];
+    if (cleared == _cleared) {
+      _staff = all;
+      _staffAt = DateTime.now();
+    }
+    return all;
+  }
+
+  List<ChatPerson> _staff = const [];
+  DateTime _staffAt = DateTime(0);
+  int _cleared = 0;
+
+  /// Everyone, as read before (perhaps nobody yet).
+  List<ChatPerson> get staffKept => _staff;
+
+  /// Everyone, read again only when it's been a while.
+  Future<List<ChatPerson>> staffNow() async =>
+      DateTime.now().difference(_staffAt) < const Duration(minutes: 10)
+      ? _staff
+      : staff();
+
+  /// Who is writing in this person's chats now, by first name.
+  Future<Map<int, List<String>>> typing() async => {
+    for (final t in (await _call('inbox_typing')) as List)
+      (_map(t)['chat']! as num).toInt(): [
+        for (final n in _map(t)['names']! as List)
+          '$n'.trim().split(RegExp(r'\s+')).first,
+      ],
+  };
 
   /// The chat with [user], made the first time.
   Future<int> direct(int user) async =>
@@ -120,6 +150,9 @@ class InboxService {
 
   /// Forgets everything kept (signing out).
   void clearKept() {
+    _cleared++;
+    _staff = const [];
+    _staffAt = DateTime(0);
     _book.clear();
     _count.clear();
     _recent.clear();
@@ -363,6 +396,16 @@ class InboxListNotifier extends AsyncNotifier<InboxList> {
     });
   }
 
+  /// [chat] was opened: nothing new in it, also before the online database
+  /// says so.
+  void opened(int chat) {
+    final now = state.value;
+    final row = now?.chat(chat);
+    if (row == null || !row.isNew) return;
+    state = AsyncData(now!.withRead(chat));
+    if (!row.muted) ref.read(reportBadgeProvider.notifier).chatRead();
+  }
+
   Future<void> _refresh() async {
     if (!ref.read(appVisibleProvider)) return;
     final me = ref.read(currentUserProvider)?.id;
@@ -373,6 +416,60 @@ class InboxListNotifier extends AsyncNotifier<InboxList> {
       if (!identical(next, had)) state = AsyncData(next);
     } catch (e, s) {
       if (ref.mounted && had == null) state = AsyncError(e, s);
+    }
+  }
+}
+
+/// Who is writing, by chat: read while the Inbox's list is on screen, when
+/// someone begins or stops, and every few seconds as long as anyone does.
+final inboxTypingProvider =
+    NotifierProvider.autoDispose<InboxTyping, Map<int, List<String>>>(
+      InboxTyping.new,
+    );
+
+class InboxTyping extends Notifier<Map<int, List<String>>> {
+  static const every = Duration(seconds: 5);
+  Timer? _timer;
+  bool _reading = false;
+  bool _again = false;
+
+  @override
+  Map<int, List<String>> build() {
+    ref.watch(currentUserProvider.select((u) => u?.id));
+    ref.listen(inboxTypingRingProvider, (_, _) => unawaited(_read()));
+    ref.listen(appVisibleProvider, (_, on) {
+      if (on && state.isNotEmpty) unawaited(_read());
+    });
+    ref.onDispose(() => _timer?.cancel());
+    return const {};
+  }
+
+  Future<void> _read() async {
+    if (!ref.read(appVisibleProvider)) return;
+    if (_reading) {
+      _again = true;
+      return;
+    }
+    _reading = true;
+    _timer?.cancel();
+    final me = ref.read(currentUserProvider)?.id;
+    try {
+      final now = await ref.read(inboxServiceProvider).typing();
+      if (!ref.mounted || ref.read(currentUserProvider)?.id != me) return;
+      if (now.isNotEmpty || state.isNotEmpty) state = now;
+    } catch (_) {
+      // Offline, or an online database from before this: nobody shows.
+      if (ref.mounted && state.isNotEmpty) state = const {};
+    } finally {
+      _reading = false;
+      if (ref.mounted) {
+        if (_again) {
+          _again = false;
+          unawaited(_read());
+        } else if (state.isNotEmpty) {
+          _timer = Timer(every, () => unawaited(_read()));
+        }
+      }
     }
   }
 }
