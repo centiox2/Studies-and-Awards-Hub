@@ -351,6 +351,29 @@ void main() {
     expect(container.read(navTabProvider), AppTab.tables);
   });
 
+  testWidgets('a starred page is in the menu once, with its badge and tabs', (
+    tester,
+  ) async {
+    final container = await pump(tester);
+    expect(key('menu-tables'), findsOneWidget);
+    final stars = container.read(favouritesProvider.notifier);
+    await stars.toggle(FavouriteKind.page, AppTab.tables.name);
+    await tester.pumpAndSettle();
+    expect(key('favourite-page-tables'), findsOneWidget);
+    expect(key('menu-tables'), findsNothing);
+    await tap(tester, 'favourite-page-tables');
+    expect(container.read(navTabProvider), AppTab.tables);
+    // A tab of a page isn't the page: both.
+    await stars.toggle(FavouriteKind.page, AppTab.todo.name);
+    await tester.pumpAndSettle();
+    expect(key('favourite-page-todo'), findsOneWidget);
+    expect(key('menu-dailyReports'), findsOneWidget);
+    await stars.toggle(FavouriteKind.page, AppTab.tables.name);
+    await tester.pumpAndSettle();
+    expect(key('menu-tables'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   group('the sidebar', () {
     double width(WidgetTester tester) => tester.getSize(key('sidebar')).width;
     // The full menu's row and the strip's are both built; only one shows.

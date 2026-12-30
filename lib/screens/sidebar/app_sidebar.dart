@@ -272,6 +272,7 @@ class _AppSidebarState extends ConsumerState<AppSidebar> {
   /// last.
   Widget _menu(BuildContext context, {required bool strip}) {
     final folded = ref.watch(foldedGroupsProvider);
+    final starred = ref.watch(starredEntriesProvider);
     return ScrollConfiguration(
       behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
       child: SingleChildScrollView(
@@ -280,7 +281,7 @@ class _AppSidebarState extends ConsumerState<AppSidebar> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             for (final e in widget.menu)
-              if (e.page.group == MenuGroup.top)
+              if (e.page.group == MenuGroup.top && !starred.contains(e.page))
                 _page(context, e, strip: strip),
             _stars(context, strip: strip),
             for (final g in MenuGroup.values)
@@ -299,9 +300,11 @@ class _AppSidebarState extends ConsumerState<AppSidebar> {
     bool folded, {
     required bool strip,
   }) {
+    // (A starred page is with the starred ones.)
+    final starred = ref.watch(starredEntriesProvider);
     final pages = [
       for (final e in widget.menu)
-        if (e.page.group == g) e,
+        if (e.page.group == g && !starred.contains(e.page)) e,
     ];
     if (pages.isEmpty) return const [];
     // Folded, the page that's open still shows: one is never lost.
@@ -370,44 +373,55 @@ class _AppSidebarState extends ConsumerState<AppSidebar> {
     return null;
   }
 
-  /// One page of the menu.
-  Widget _page(BuildContext context, MenuEntry e, {required bool strip}) =>
-      _Row(
-        key: ValueKey('${strip ? 'strip' : 'full'}-row-${e.lead.name}'),
-        tapKey: ValueKey('${strip ? 'strip' : 'menu'}-${e.lead.name}'),
-        height: _rowHeight(context),
-        strip: strip,
-        icon: Icon(e.icon),
-        label: e.label,
-        active: e.has(widget.selected),
-        waiting: _waiting(e),
-        onHover: !strip && e.has(AppTab.todo)
-            ? const QuickTodoButton(compact: true)
-            : null,
-        onTap: () {
-          openMenuEntry(ref, e);
-          _opened();
-        },
-      );
+  /// One page of the menu. [star]: its key among the starred ones.
+  Widget _page(
+    BuildContext context,
+    MenuEntry e, {
+    required bool strip,
+    String? star,
+  }) => _Row(
+    key: ValueKey('${strip ? 'strip' : 'full'}-row-${e.lead.name}'),
+    tapKey: ValueKey(star ?? '${strip ? 'strip' : 'menu'}-${e.lead.name}'),
+    height: _rowHeight(context),
+    strip: strip,
+    icon: Icon(e.icon),
+    label: e.label,
+    active: e.has(widget.selected),
+    waiting: _waiting(e),
+    onHover: !strip && e.has(AppTab.todo)
+        ? const QuickTodoButton(compact: true)
+        : null,
+    onTap: () {
+      openMenuEntry(ref, e);
+      _opened();
+    },
+  );
 
   /// Starred pages, tables and reports (nothing when none are starred), in
   /// the order they were dragged into.
   Widget _stars(BuildContext context, {required bool strip}) {
     final stars = ref.watch(menuStarsProvider);
     if (stars.isEmpty) return const SizedBox.shrink();
-    Widget row(MenuStar s) => _Row(
-      tapKey: ValueKey('${strip ? 'strip-' : ''}favourite-${s.id}'),
-      height: _rowHeight(context),
-      strip: strip,
-      // Every table has the same icon: closed, its letter tells it apart.
-      icon: strip && s.view == null ? _Letter(s.label) : Icon(s.icon),
-      label: s.label,
-      active: s.view == widget.selected,
-      onTap: () {
-        s.open(ref);
-        _opened();
-      },
-    );
+    Widget row(MenuStar s) => s.entry != null
+        ? _page(
+            context,
+            s.entry!,
+            strip: strip,
+            star: '${strip ? 'strip-' : ''}favourite-${s.id}',
+          )
+        : _Row(
+            tapKey: ValueKey('${strip ? 'strip-' : ''}favourite-${s.id}'),
+            height: _rowHeight(context),
+            strip: strip,
+            // Every table has the same icon: closed, its letter tells it apart.
+            icon: strip && s.view == null ? _Letter(s.label) : Icon(s.icon),
+            label: s.label,
+            active: s.view == widget.selected,
+            onTap: () {
+              s.open(ref);
+              _opened();
+            },
+          );
     return Column(
       key: ValueKey(strip ? 'strip-favourites' : 'menu-favourites'),
       crossAxisAlignment: CrossAxisAlignment.stretch,

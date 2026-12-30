@@ -852,7 +852,13 @@ class _HomeShellState extends ConsumerState<HomeShell> {
     int reportCount = 0,
     bool reportDue = false,
   }) {
-    final stars = ref.read(menuStarsProvider);
+    // Each page once: one that's starred isn't under its heading too, and
+    // one on the bar isn't here.
+    final stars = [
+      for (final s in ref.read(menuStarsProvider))
+        if (s.entry == null || entries.any((e) => e.page == s.entry!.page)) s,
+    ];
+    final starred = {for (final s in stars) ?s.entry?.page};
     showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
@@ -905,7 +911,15 @@ class _HomeShellState extends ConsumerState<HomeShell> {
                   tile(
                     id: 'more-star-${s.id}',
                     label: s.label,
-                    icon: Icon(s.icon, size: 22),
+                    icon: s.entry == null
+                        ? Icon(s.icon, size: 22)
+                        : _EntryBadge(
+                            s.entry!,
+                            reportCount,
+                            reportDue,
+                            Icon(s.icon, size: 22),
+                          ),
+                    selected: s.entry?.has(current) ?? s.view == current,
                     onTap: () => s.open(ref),
                   ),
               ],
@@ -915,7 +929,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
               g.label,
               [
                 for (final e in entries)
-                  if (e.page.group == g)
+                  if (e.page.group == g && !starred.contains(e.page))
                     tile(
                       id: 'more-${e.lead.name}',
                       label: e.label,
