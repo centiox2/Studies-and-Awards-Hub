@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 
 import '../../design/app_theme.dart';
 import '../../services/leave_service.dart' show leaveAvailableProvider;
@@ -13,24 +12,24 @@ import '../../widgets/app_layout.dart';
 import '../../widgets/card_board.dart';
 import '../../widgets/clarity.dart';
 import '../../widgets/kept_pages.dart';
-import '../../widgets/menu_row.dart' show KeyCap;
 import '../../widgets/sync_status.dart';
 import '../bar_actions.dart' show BarAction;
+import '../daily_reports/chat/chat_style.dart' show ChatColors;
 import '../daily_reports/notifications_sheet.dart'
     show ReportBell, bellEverywhereProvider;
 import '../dashboard/overview_cards.dart' show NewsHeadlinesPanel;
 import '../dashboard/starred_card.dart';
-import '../quick_search/quick_search_dialog.dart' show showQuickSearch;
 import 'home_actions.dart';
 import 'home_data.dart';
 import 'home_day_card.dart';
+import 'home_hero.dart';
 import 'home_moved_note.dart';
 import 'home_needs_card.dart';
 import 'home_pages_card.dart';
 import 'home_side_cards.dart';
 
-/// Home, the page the app opens on: hello and the day in a line, search,
-/// what to start, then what needs the person, their day and where they left
+/// Home, the page the app opens on: hello, the day in a line and what to
+/// start, then what needs the person, their day and where they left
 /// off (on a phone, every page they have too). Each part can be moved or hidden
 /// (Customise). Shown at once from what's on the device; anything asked
 /// online fills in after.
@@ -81,9 +80,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final cards = <BoardCard>[
       if (accounts)
         const BoardCard('needs', HomeNeedsCard(), label: 'Needs you'),
-      // Phones: what needs them first, then what they can start.
-      if (!sidebar && startable.isNotEmpty)
-        BoardCard('actions', _QuickActions(startable), label: 'Quick actions'),
       if (tabs.contains(AppTab.todo) ||
           tabs.contains(AppTab.dailyReports) ||
           ref.watch(leaveAvailableProvider))
@@ -112,11 +108,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         const BoardCard(
           'news',
           NewsHeadlinesPanel(),
-          column: 1,
           label: 'Immigration news',
         ),
     ];
-    final extras = [if (sidebar) const BoardExtra('actions', 'Quick actions')];
+    final extras = [
+      if (startable.isNotEmpty) const BoardExtra('actions', 'Quick actions'),
+    ];
     void customise() => showBoardCardPicker(
       context,
       ref,
@@ -125,8 +122,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       extras: extras,
       maxColumns: 2,
     );
-    final actions =
-        !sidebar || boardHidden(prefs, HomeScreen.boardKey, 'actions')
+    final actions = boardHidden(prefs, HomeScreen.boardKey, 'actions')
         ? const <BarAction>[]
         : startable;
     return SingleChildScrollView(
@@ -138,23 +134,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // Phones say hello in the page's large title.
-              if (sidebar) ...[
-                _Header(onCustomise: customise),
-                const SizedBox(height: Dt.s8),
-              ],
-              const _DayLine(),
+              HomeHero(
+                actions: actions,
+                trailing: sidebar ? _PageButtons(onCustomise: customise) : null,
+              ),
               const MenuMovedNote(),
-              // Phones search from the title row.
-              if (sidebar) ...[
-                const SizedBox(height: Dt.s20),
-                const _SearchBox(),
-              ],
-              if (actions.isNotEmpty) ...[
-                const SizedBox(height: Dt.s12),
-                _QuickActions(actions),
-              ],
-              SizedBox(height: sidebar ? Dt.s24 : Dt.s16),
+              SizedBox(height: sidebar ? Dt.s20 : Dt.s16),
               CardBoard(
                 boardKey: HomeScreen.boardKey,
                 minColumnWidth: 340,
@@ -181,145 +166,39 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   }
 }
 
-/// "Good morning, Ellis" with the page's buttons (computers and tablets).
-class _Header extends ConsumerWidget {
-  const _Header({required this.onCustomise});
+/// The page's buttons (computers and tablets), on the panel at its top.
+class _PageButtons extends ConsumerWidget {
+  const _PageButtons({required this.onCustomise});
   final VoidCallback onCustomise;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) => PageHeader(
-    title: ref.watch(homeGreetingProvider),
-    actions: [
-      if (ref.watch(cloudSyncProvider.select((s) => s.phase)) != SyncPhase.off)
-        const SyncStatusBadge(),
-      if (ref.watch(bellEverywhereProvider)) const ReportBell(),
-      IconButton(
-        key: const ValueKey('home-customise'),
-        tooltip: 'Customise Home',
-        onPressed: onCustomise,
-        icon: const Icon(Icons.tune, size: 20),
-      ),
-    ],
-  );
-}
-
-/// The date, then the day in a line.
-class _DayLine extends ConsumerWidget {
-  const _DayLine();
-
-  @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final theme = Theme.of(context);
-    final c = context.clarity;
-    final date = DateFormat('EEEE, d MMMM')
-        .format(ref.watch(homeClockProvider));
-    final day = ref.watch(homeDayProvider);
-    return Text.rich(
-      key: const ValueKey('home-summary'),
-      TextSpan(
-        text: date,
-        children: [
-          // Until the tasks are here there's nothing true to say.
-          if (day.loaded)
-            TextSpan(
-              text: ' · ${day.summary}',
-              style: TextStyle(color: c.textSecondary),
-            ),
-        ],
-      ),
-      style: theme.textTheme.bodyLarge?.copyWith(color: c.textMuted),
+    final look = ChatColors.of(context);
+    Widget onPanel(Widget child) => Material(
+      color: Theme.of(context).colorScheme.surface,
+      borderRadius: BorderRadius.circular(Dt.rSm),
+      child: child,
     );
-  }
-}
-
-/// Looks like a box to type in; opens the app's own search (Ctrl+K).
-class _SearchBox extends StatelessWidget {
-  const _SearchBox();
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final c = context.clarity;
-    final radius = BorderRadius.circular(Dt.rMd);
-    return Semantics(
-      button: true,
-      label: 'Search',
-      child: Material(
-        color: c.surface,
-        shape: RoundedRectangleBorder(
-          borderRadius: radius,
-          side: BorderSide(color: c.border),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          key: const ValueKey('home-search'),
-          onTap: () => showQuickSearch(context),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 52),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Row(
-                children: [
-                  Icon(Icons.search, size: 20, color: c.textMuted),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      'Search people, tasks, tables and pages',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.bodyLarge?.copyWith(
-                        color: c.textMuted,
-                      ),
-                    ),
-                  ),
-                  if (!touchLayout(context)) ...[
-                    const SizedBox(width: 12),
-                    const KeyCap('Ctrl K'),
-                  ],
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// What can be started from here: buttons in rows, or one row to swipe on
-/// a phone.
-class _QuickActions extends ConsumerWidget {
-  const _QuickActions(this.actions);
-  final List<BarAction> actions;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final phone = !AppLayout.sidebar(context);
-    final touch = phone || touchLayout(context);
-    final buttons = [
-      for (final a in actions)
-        OutlinedButton.icon(
-          key: ValueKey('home-action-${a.key}'),
-          style: touch
-              ? OutlinedButton.styleFrom(minimumSize: const Size(0, 48))
-              : null,
-          onPressed: () => a.run(context, ref),
-          icon: Icon(a.icon, size: 18),
-          label: Text(a.label),
-        ),
-    ];
-    if (!phone) return Wrap(spacing: 8, runSpacing: 8, children: buttons);
-    return SingleChildScrollView(
-      key: const ValueKey('home-actions'),
-      scrollDirection: Axis.horizontal,
-      child: Row(
-        children: [
-          for (final (i, b) in buttons.indexed) ...[
-            if (i > 0) const SizedBox(width: 8),
-            b,
-          ],
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (ref.watch(cloudSyncProvider.select((s) => s.phase)) !=
+            SyncPhase.off) ...[
+          onPanel(const SyncStatusBadge()),
+          const SizedBox(width: Dt.s8),
         ],
-      ),
+        if (ref.watch(bellEverywhereProvider)) ...[
+          onPanel(const ReportBell()),
+          const SizedBox(width: Dt.s8),
+        ],
+        IconButton(
+          key: const ValueKey('home-customise'),
+          tooltip: 'Customise Home',
+          onPressed: onCustomise,
+          color: look.mineText,
+          icon: const Icon(Icons.tune, size: 20),
+        ),
+      ],
     );
   }
 }

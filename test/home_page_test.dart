@@ -5,6 +5,7 @@ import 'package:client_tracker/database/database.dart';
 import 'package:client_tracker/screens/bar_actions.dart';
 import 'package:client_tracker/screens/home/home_actions.dart';
 import 'package:client_tracker/screens/home/home_data.dart';
+import 'package:client_tracker/screens/home/home_hero.dart';
 import 'package:client_tracker/services/ai_summary_service.dart';
 import 'package:client_tracker/services/app_links.dart';
 import 'package:client_tracker/services/cloud/cloud_api.dart';
@@ -433,6 +434,10 @@ void main() {
   Finder key(String k) => find.byKey(ValueKey(k));
 
   Future<void> tap(WidgetTester tester, String k) async {
+    if (k.startsWith('home-action-') && key(k).evaluate().isEmpty) {
+      await tester.tap(key('home-actions-more'));
+      await tester.pumpAndSettle();
+    }
     await tester.ensureVisible(key(k));
     await tester.pumpAndSettle();
     await tester.tap(key(k));
@@ -798,11 +803,29 @@ void main() {
       expect(container.read(navTabProvider), AppTab.tables);
     });
 
-    testWidgets('the search box opens the app’s search', (tester) async {
+    testWidgets('one button stands out, two follow, the rest wait in More', (
+      tester,
+    ) async {
       await pumpHome(tester);
-      await tester.tap(key('home-search'));
-      await tester.pumpAndSettle();
-      expect(find.byType(Dialog), findsOneWidget);
+      final shown = find.byWidgetPredicate(
+        (w) =>
+            w.key is ValueKey<String> &&
+            (w.key! as ValueKey<String>).value.startsWith('home-action-'),
+      );
+      expect(shown, findsNWidgets(3));
+      expect(key('home-actions-more'), findsOneWidget);
+      // One search on a computer: the menu's.
+      expect(key('home-search'), findsNothing);
+    });
+
+    test('a report that is due comes first', () {
+      BarAction a(String k) => BarAction(k, Icons.add, k, (_, _) {});
+      final all = [a('new-task'), a('write-report'), a('new-todo')];
+      List<String> order({required bool due}) => [
+        for (final x in HomeHero.inOrder(all, reportDue: due)) x.key,
+      ];
+      expect(order(due: true), ['write-report', 'new-task', 'new-todo']);
+      expect(order(due: false), ['new-task', 'write-report', 'new-todo']);
     });
   });
 

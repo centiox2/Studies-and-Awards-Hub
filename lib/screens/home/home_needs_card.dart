@@ -8,6 +8,7 @@ import '../../state/app_state.dart';
 import '../../state/cloud_sync.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/panels.dart';
+import '../../widgets/parts/parts.dart';
 import '../daily_reports/open_notification.dart' show openNotification;
 import '../daily_reports/report_editor.dart' show finishTask, reportSnack;
 import '../daily_reports/report_style.dart';
@@ -126,7 +127,6 @@ class _HomeNeedsCardState extends ConsumerState<HomeNeedsCard> {
 
   /// What can be done with [n] from here, if anything.
   Widget _action(HomeNeed n, {required bool mayReview}) {
-    final c = context.clarity;
     if (_busy.contains(n.key)) {
       return const SizedBox.square(
         dimension: 48,
@@ -139,51 +139,48 @@ class _HomeNeedsCardState extends ConsumerState<HomeNeedsCard> {
       );
     }
     final t = n.task;
-    Widget button(
-      String key,
-      IconData icon,
-      String tooltip,
-      VoidCallback onPressed,
-    ) => IconButton(
-      key: ValueKey('home-$key-${n.key}'),
-      tooltip: tooltip,
-      constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-      onPressed: onPressed,
-      icon: Icon(icon, size: 20, color: c.textSecondary),
-    );
+    Widget button(String key, String label, VoidCallback onPressed) =>
+        AppButton(
+          label,
+          key: ValueKey('home-$key-${n.key}'),
+          size: ButtonSize.small,
+          onPressed: onPressed,
+        );
     switch (n.kind) {
       case HomeNeedKind.overdue || HomeNeedKind.dueToday
           // Blocked or waiting work is opened first: it can't be sent.
           when t != null && !t.pending && !t.status.needsReason:
-        return button(
-          'done',
-          Icons.check_circle_outline,
-          'Done: send for review',
-          () => _finish(n),
+        return Tooltip(
+          message: 'Send it for review',
+          child: button('done', 'Done', () => _finish(n)),
         );
       case HomeNeedKind.returned when t != null && !t.pending:
-        return button(
-          'done',
-          Icons.redo,
-          'Send for review again',
-          () => _finish(n),
+        return Tooltip(
+          message: 'Send it for review again',
+          child: button('done', 'Send again', () => _finish(n)),
         );
       case HomeNeedKind.review when t != null && mayReview:
-        return TextButton(
-          key: ValueKey('home-approve-${n.key}'),
-          style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-          onPressed: () => _approve(n),
-          child: const Text('Approve'),
-        );
+        return button('approve', 'Approve', () => _approve(n));
       case HomeNeedKind.mention:
-        return button('read', Icons.done, 'Mark as read', () => _read(n));
-      default:
-        return SizedBox(
-          width: 48,
-          child: Icon(Icons.chevron_right, size: 20, color: c.textMuted),
+        return Tooltip(
+          message: 'Mark as read',
+          child: button('read', 'Read', () => _read(n)),
         );
+      default:
+        return button('open', 'Open', () => _open(n));
     }
   }
+
+  /// The heading [k] is under: what to do about it, in words.
+  static String _group(HomeNeedKind k) => switch (k) {
+    HomeNeedKind.overdue ||
+    HomeNeedKind.returned ||
+    HomeNeedKind.dueToday => 'To finish',
+    HomeNeedKind.review || HomeNeedKind.leave => 'To approve',
+    HomeNeedKind.mention ||
+    HomeNeedKind.document ||
+    HomeNeedKind.followUp => 'To look at',
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -196,12 +193,11 @@ class _HomeNeedsCardState extends ConsumerState<HomeNeedsCard> {
     final needs = day.needs;
     // One too many: it shows, rather than a button to show it.
     final cut = !_all && needs.length > HomeNeedsCard.shown + 1;
-    final shown = cut ? needs.take(HomeNeedsCard.shown) : needs;
+    final shown = cut ? needs.take(HomeNeedsCard.shown).toList() : needs;
     return AppPanel(
       key: const ValueKey('home-needs'),
       title: 'Needs you',
       compactHeader: true,
-      trailing: needs.isEmpty ? null : '${needs.length}',
       child: Padding(
         padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
         child: Column(
@@ -223,7 +219,17 @@ class _HomeNeedsCardState extends ConsumerState<HomeNeedsCard> {
                         icon: Icons.cloud_off_outlined,
                       ),
               ),
-            for (final n in shown)
+            for (final (i, n) in shown.indexed) ...[
+              if (i == 0 || _group(shown[i - 1].kind) != _group(n.kind))
+                Padding(
+                  padding: EdgeInsets.fromLTRB(8, i == 0 ? 0 : 12, 8, 4),
+                  child: GroupHeading(
+                    _group(n.kind),
+                    count: needs
+                        .where((x) => _group(x.kind) == _group(n.kind))
+                        .length,
+                  ),
+                ),
               HomeRow(
                 key: ValueKey('home-need-${n.key}'),
                 icon: _look(n.kind).$1,
@@ -235,6 +241,7 @@ class _HomeNeedsCardState extends ConsumerState<HomeNeedsCard> {
                 trailing: _action(n, mayReview: mayReview),
                 onTap: () => _open(n),
               ),
+            ],
             if (cut || (_all && needs.length > HomeNeedsCard.shown + 1))
               Align(
                 alignment: AlignmentDirectional.centerStart,
