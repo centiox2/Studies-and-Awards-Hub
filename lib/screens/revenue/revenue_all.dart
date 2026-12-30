@@ -9,6 +9,7 @@ import '../../widgets/app_dialog.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/motion.dart';
 import '../../widgets/panels.dart';
+import '../inbox/share_things.dart';
 import 'payment_links.dart';
 import 'receipt_preview.dart';
 import 'revenue_download.dart';
@@ -253,6 +254,9 @@ class _AllRevenueState extends ConsumerState<AllRevenue> {
           _ => null,
         },
         onLink: linking ? () => showLinkTaskDialog(context, ref, e) : null,
+        onShare: mayShareToChat(ref)
+            ? () => shareToChat(context, paymentCard(e))
+            : null,
         onReceipt: receipts && !e.isRefund
             ? () => showPaymentReceipt(context, e)
             : null,

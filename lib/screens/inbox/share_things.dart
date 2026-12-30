@@ -3,8 +3,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../design/app_theme.dart';
+import '../../design/tone.dart';
+import '../../repositories/revenue_repository.dart';
 import '../../services/app_links.dart';
 import '../../services/daily_reports_service.dart';
+import '../../services/grid_search.dart';
 import '../../services/grid_tables.dart';
 import '../../services/inbox_service.dart';
 import '../../services/news_service.dart';
@@ -13,12 +16,12 @@ import '../../state/app_state.dart';
 import '../../state/menu_pages.dart';
 import '../../state/mobile_navigation.dart';
 import '../../widgets/parts/parts.dart';
-import '../daily_reports/chat/chat_composer.dart' show ChatShare;
+import '../daily_reports/chat/chat_composer.dart' show ChatShare, ShareChoice;
 import '../daily_reports/chat/chat_shared_card.dart';
 import '../daily_reports/chat/chat_style.dart';
 import '../daily_reports/chat/forward_dialog.dart' show pickChat;
 import '../daily_reports/report_editor.dart' show reportSnack;
-import '../tables/grid_find.dart' show pickGridRecord;
+import '../revenue/revenue_screen.dart' show payerOf;
 import 'pick_things.dart';
 
 // ---- What's shared, as its card ---------------------------------------------
@@ -83,219 +86,302 @@ SharedCard revenueCard(DateTime from, DateTime to) => _card(
 SharedCard pageCard(AppTab tab) =>
     _card(SharedKind.page, AppLink.page(tab).url, const {});
 
+SharedCard paymentCard(RevenueEntry e) =>
+    _card(SharedKind.payment, AppLink.payment(e.id).url, {
+      'title': e.note,
+      'about': e.purpose,
+      'cents': e.amountCents,
+      'date': _date(e.date),
+      'at': e.createdAt.toIso8601String(),
+    });
+
 // ---- Choosing something to share --------------------------------------------
 
-/// What this person can put with a message: only from pages they have.
+/// What this person can put with a message: only from pages they have. Each
+/// opens the same window, where the others are a press away.
 ChatShare chatShare(ProviderContainer container) {
-  final tabs = container.read(availableAppTabsProvider);
-  Future<SharedCard?> one(
-    BuildContext context, {
-    required String title,
-    required String hint,
-    required Future<List<PickRow<SharedCard>>> Function(String words) rows,
-    String Function(Object e) describe = describeReportError,
-  }) async => (await pickThings<SharedCard>(
-    context,
-    title: title,
-    hint: hint,
-    keys: 'share',
-    describe: describe,
-    load: (words) async => [('', await rows(words))],
-  ))?.firstOrNull;
-
-  bool fits(String text, String words) =>
-      text.toLowerCase().contains(words.toLowerCase());
-
+  final kinds = _kinds(container);
+  Future<SharedCard?> ask(BuildContext context, String id) async =>
+      (await pickThings<SharedCard>(
+        context,
+        title: 'Share',
+        hint: 'Search',
+        keys: 'share',
+        describe: describeReportError,
+        load: (_) async => const [],
+        tabs: [for (final k in kinds) k.tab],
+        tab: id,
+      ))?.firstOrNull;
   return ChatShare([
+    for (final k in kinds)
+      ShareChoice(
+        id: k.tab.id,
+        icon: k.icon,
+        tone: k.tone,
+        label: k.tab.label,
+        ask: (context) => ask(context, k.tab.id),
+      ),
+  ]);
+}
+
+typedef _Kind = ({IconData icon, Tone tone, PickTab<SharedCard> tab});
+
+bool _fits(String text, String words) =>
+    text.toLowerCase().contains(words.toLowerCase());
+
+List<_Kind> _kinds(ProviderContainer container) {
+  final tabs = container.read(availableAppTabsProvider);
+  return [
     if (tabs.contains(AppTab.dailyReports))
       (
-        AppIcons.task,
-        'Task',
-        (context) => one(
-          context,
-          title: 'Share a task',
-          hint: 'Search tasks',
-          rows: (words) async => [
-            for (final t
-                in await container
-                    .read(dailyReportsProvider)
-                    .list(
-                      ReportFilter(
-                        search: words,
-                        openOnly: words.isEmpty,
-                        limit: 40,
-                      ),
-                    ))
-              if (t.isSaved)
-                PickRow(
-                  taskCard(t),
-                  id: '${t.id}',
-                  title: t.description,
-                  second: [
-                    t.ref,
-                    if (t.userName.isNotEmpty) t.userName,
-                  ].join(' · '),
-                ),
-          ],
+        icon: AppIcons.task,
+        tone: Tone.blue,
+        tab: PickTab(
+          id: 'task',
+          label: 'Task',
+          hint: 'Search tasks by title, person or number',
+          load: (words) => _tasks(container, words),
         ),
       ),
-    if (tabs.contains(AppTab.tables)) ...[
+    if (tabs.contains(AppTab.tables))
       (
-        AppIcons.table,
-        'Record from Tables',
-        (context) async {
-          final r = await pickGridRecord(context);
-          return r == null
-              ? null
-              : recordCard(r.table, r.tableName, r.rec, r.name);
-        },
-      ),
-      (
-        Icons.grid_on_outlined,
-        'Table',
-        (context) => one(
-          context,
-          title: 'Share a table',
-          hint: 'Search tables',
-          rows: (words) async => [
-            for (final t in await container.read(gridTablesProvider.future))
-              if (!t.archived && fits(t.name, words))
-                PickRow(
-                  tableCard(t.id, t.name, t.description),
-                  id: '${t.id}',
-                  title: t.name,
-                  second: t.description,
-                ),
-          ],
+        icon: AppIcons.table,
+        tone: Tone.green,
+        tab: PickTab(
+          id: 'record',
+          label: 'Record',
+          hint: 'Search a name, phone number or email',
+          describe: describeGridError,
+          load: (words) => _records(container, words),
         ),
       ),
-    ],
-    if (tabs.contains(AppTab.students))
+    if (container.read(seesTransactionsProvider))
       (
-        AppIcons.student,
-        'Student',
-        (context) => one(
-          context,
-          title: 'Share a student',
-          hint: 'Search students',
-          describe: describeStudentsError,
-          rows: (words) async {
-            final data =
-                container.read(studentsCacheProvider) ??
-                await container.read(studentsProvider).read();
-            return [
-              for (final s
-                  in data.students.where((s) => fits(s.name, words)).take(100))
-                PickRow(
-                  studentCard(s),
-                  id: s.id,
-                  title: s.name,
-                  second: s.status,
-                ),
-            ];
-          },
-        ),
-      ),
-    if (tabs.contains(AppTab.applications))
-      (
-        AppIcons.application,
-        'Client’s applications',
-        (context) => one(
-          context,
-          title: 'Share a client',
-          hint: 'Search clients',
-          rows: (words) async {
-            final byName = <String, (String, int)>{};
-            for (final a
-                in container.read(applicationRepositoryProvider).all()) {
-              final name = a.student.trim();
-              if (name.isEmpty || !fits(name, words)) continue;
-              final had = byName[name.toLowerCase()];
-              byName[name.toLowerCase()] = (
-                had?.$1 ?? name,
-                (had?.$2 ?? 0) + 1,
-              );
-            }
-            return [
-              for (final MapEntry(:key, value: (name, n))
-                  in byName.entries.take(100))
-                PickRow(
-                  clientCard(name),
-                  id: key,
-                  title: name,
-                  second: n == 1 ? '1 application' : '$n applications',
-                ),
-            ];
-          },
+        icon: AppIcons.payment,
+        tone: Tone.amber,
+        tab: PickTab(
+          id: 'revenue',
+          label: 'Revenue',
+          hint: 'Search a payer, M-Pesa code or amount',
+          load: (words) async => _revenue(container, words),
         ),
       ),
     if (tabs.contains(AppTab.news))
       (
-        Icons.newspaper_outlined,
-        'News',
-        (context) => one(
-          context,
-          title: 'Share news',
+        icon: Icons.newspaper_outlined,
+        tone: Tone.purple,
+        tab: PickTab(
+          id: 'news',
+          label: 'News',
           hint: 'Search news',
           describe: newsErrorMessage,
-          rows: (words) async => [
-            for (final a
-                in (await container
-                        .read(newsServiceProvider)
-                        .list(NewsQuery(text: words)))
-                    .items)
-              PickRow(
-                newsCard(a),
-                id: '${a.id}',
-                title: a.title,
-                second: a.source,
-              ),
-          ],
-        ),
-      ),
-    if (container.read(seesRevenueProvider))
-      (
-        AppIcons.payment,
-        'Revenue',
-        (context) => one(
-          context,
-          title: 'Share revenue',
-          hint: 'Search periods',
-          rows: (words) async => [
-            for (final (name, from, to) in _periods(DateTime.now()))
-              if (fits(name, words))
-                PickRow(
-                  revenueCard(from, to),
-                  id: name.toLowerCase().replaceAll(' ', '-'),
-                  title: name,
-                  second: from == to
-                      ? DateFormat('EEEE d MMMM').format(from)
-                      : '${DateFormat('d MMM').format(from)} to '
-                            '${DateFormat('d MMM').format(to)}',
-                ),
+          load: (words) async => [
+            (
+              '',
+              [
+                for (final a
+                    in (await container
+                            .read(newsServiceProvider)
+                            .list(NewsQuery(text: words)))
+                        .items)
+                  PickRow(
+                    newsCard(a),
+                    id: '${a.id}',
+                    title: a.title,
+                    second: [
+                      a.source,
+                      DateFormat('d MMM').format(a.publishedAt),
+                    ].where((x) => x.isNotEmpty).join(' · '),
+                    leading: const PickIcon(
+                      Icons.newspaper_outlined,
+                      Tone.purple,
+                    ),
+                  ),
+              ],
+            ),
           ],
         ),
       ),
     (
-      AppIcons.allPages,
-      'Page',
-      (context) => one(
-        context,
-        title: 'Share a page',
+      icon: AppIcons.allPages,
+      tone: Tone.neutral,
+      tab: PickTab(
+        id: 'page',
+        label: 'Page',
         hint: 'Search pages',
-        rows: (words) async => [
-          for (final e in container.read(menuEntriesProvider))
-            if (e.page != MenuPage.inbox && fits(e.label, words))
-              PickRow(
-                pageCard(e.lead),
-                id: e.lead.name,
-                title: e.label,
-                leading: Icon(e.icon, size: 20),
-              ),
+        load: (words) async => [
+          (
+            '',
+            [
+              for (final e in container.read(menuEntriesProvider))
+                if (e.page != MenuPage.inbox && _fits(e.label, words))
+                  PickRow(
+                    pageCard(e.lead),
+                    id: e.lead.name,
+                    title: e.label,
+                    leading: PickIcon(e.icon, Tone.neutral),
+                  ),
+            ],
+          ),
         ],
       ),
     ),
-  ]);
+  ];
+}
+
+Future<List<PickGroup<SharedCard>>> _tasks(
+  ProviderContainer container,
+  String words,
+) async {
+  final found = await container
+      .read(dailyReportsProvider)
+      .list(ReportFilter(search: words, openOnly: words.isEmpty, limit: 40));
+  return [
+    (
+      words.isEmpty ? 'Open tasks' : '',
+      [
+        for (final t in found)
+          if (t.isSaved)
+            PickRow(
+              taskCard(t),
+              id: '${t.id}',
+              title: t.description,
+              second: [
+                t.ref,
+                if (t.userName.isNotEmpty) t.userName,
+                t.status.label,
+                if (t.dueDate case final due?)
+                  'Due ${DateFormat('d MMM').format(due)}',
+              ].join(' · '),
+              leading: const PickIcon(AppIcons.task, Tone.blue),
+            ),
+      ],
+    ),
+  ];
+}
+
+/// Records of every table, found by anything they hold; the tables
+/// themselves after them. Nothing looked for: those opened last.
+Future<List<PickGroup<SharedCard>>> _records(
+  ProviderContainer container,
+  String words,
+) async {
+  const icon = PickIcon(AppIcons.table, Tone.green);
+  final tables = [
+    for (final t in await container.read(gridTablesProvider.future))
+      if (!t.archived && _fits(t.name, words))
+        PickRow(
+          tableCard(t.id, t.name, t.description),
+          id: '${t.id}',
+          title: t.name,
+          second: t.description,
+          leading: const PickIcon(Icons.grid_on_outlined, Tone.neutral),
+        ),
+  ];
+  if (words.length < gridSearchLetters) {
+    return [
+      (
+        'Opened lately',
+        [
+          for (final r in container.read(recentlyViewedProvider))
+            if (r.link.kind == LinkKind.table)
+              if (r.link.id.split('/') case [final table, final rec, ...])
+                PickRow(
+                  recordCard(int.parse(table), r.subtitle, rec, r.title),
+                  id: '$table-$rec',
+                  title: r.title,
+                  second: r.subtitle,
+                  leading: icon,
+                ),
+        ],
+      ),
+      ('Whole tables', tables),
+    ];
+  }
+  final found = await container
+      .read(gridServiceProvider)
+      .search(words, limit: 12);
+  return [
+    for (final t in found)
+      (
+        t.total > t.records.length ? '${t.name} · ${t.total} found' : t.name,
+        [
+          for (final r in t.records)
+            PickRow(
+              recordCard(t.id, t.name, r.rec, r.name),
+              id: '${t.id}-${r.rec}',
+              title: r.name,
+              second: r.hits
+                  .where((h) => h.text.trim() != r.name)
+                  .take(2)
+                  .map((h) => '${h.name}: ${h.text}')
+                  .join(' · '),
+              leading: icon,
+            ),
+        ],
+      ),
+    ('Whole tables', tables),
+  ];
+}
+
+/// Totals of a period (for those who see revenue), and single payments: the
+/// latest, or found by who paid, their code or the amount.
+List<PickGroup<SharedCard>> _revenue(
+  ProviderContainer container,
+  String words,
+) {
+  final repo = container.read(revenueRepositoryProvider);
+  final currency = container.read(currencyProvider);
+  final now = DateTime.now();
+  final latest = words.isEmpty
+      ? repo
+            .entriesBetween(DateTime(now.year, now.month, now.day - 60), now)
+            .reversed
+            .take(30)
+            .toList()
+      : repo.search(words, limit: 60);
+  return [
+    if (container.read(seesRevenueProvider))
+      (
+        'Totals',
+        [
+          for (final (name, from, to) in _periods(now))
+            if (_fits(name, words))
+              PickRow(
+                revenueCard(from, to),
+                id: name.toLowerCase().replaceAll(' ', '-'),
+                title: name,
+                second: from == to
+                    ? DateFormat('EEEE d MMMM').format(from)
+                    : '${DateFormat('d MMM').format(from)} to '
+                          '${DateFormat('d MMM').format(to)}',
+                leading: const PickIcon(
+                  Icons.calendar_today_outlined,
+                  Tone.neutral,
+                ),
+              ),
+        ],
+      ),
+    (
+      words.isEmpty ? 'Latest payments' : 'Payments',
+      [
+        for (final e in latest)
+          PickRow(
+            paymentCard(e),
+            id: 'payment-${e.id}',
+            title: paymentName(e.note),
+            second: [
+              DateFormat('EEE d MMM y').format(e.date),
+              if (e.isRefund) 'Refund',
+              if (e.purpose.isNotEmpty) e.purpose,
+              if (payerOf(e.note) != null) e.note.split(' · ').first,
+            ].join(' · '),
+            end: formatMoney(e.amountCents, currency),
+            leading: const PickIcon(AppIcons.payment, Tone.amber),
+          ),
+      ],
+    ),
+  ];
 }
 
 /// The periods revenue is shared for, up to [now].

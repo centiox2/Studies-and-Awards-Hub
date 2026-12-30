@@ -405,6 +405,9 @@ class _RevenueScreenState extends ConsumerState<RevenueScreen> {
                         onPayer: payerOf(e.note) == null
                             ? null
                             : () => _openSearch(payerOf(e.note)!),
+                        onShare: mayShareToChat(ref)
+                            ? () => shareToChat(context, paymentCard(e))
+                            : null,
                         onReceipt: receipts && !e.isRefund
                             ? () => showPaymentReceipt(context, e)
                             : null,
@@ -1241,7 +1244,11 @@ class RevenueEntryRow extends StatelessWidget {
     this.linked,
     this.onLink,
     this.onReceipt,
+    this.onShare,
   });
+
+  /// Puts it in a chat of the Inbox.
+  final VoidCallback? onShare;
 
   /// The day as well as the time (lists across days).
   final bool showDate;
@@ -1283,6 +1290,7 @@ class RevenueEntryRow extends StatelessWidget {
           onDelete == null &&
                   onPayer == null &&
                   onLink == null &&
+                  onShare == null &&
                   onReceipt == null
               ? 14
               : 4,
@@ -1352,6 +1360,7 @@ class RevenueEntryRow extends StatelessWidget {
                 if (onPayer != null ||
                     onDelete != null ||
                     onLink != null ||
+                    onShare != null ||
                     onReceipt != null)
                   PopupMenuButton<void>(
                     key: ValueKey('revenue-more-${entry.id}'),
@@ -1371,6 +1380,13 @@ class RevenueEntryRow extends StatelessWidget {
                           height: Dt.menuRow,
                           onTap: onLink,
                           child: const Text('Link to a task'),
+                        ),
+                      if (onShare != null)
+                        PopupMenuItem(
+                          key: ValueKey('revenue-share-${entry.id}'),
+                          height: Dt.menuRow,
+                          onTap: onShare,
+                          child: const Text('Share to a chat'),
                         ),
                       if (onPayer != null)
                         PopupMenuItem(

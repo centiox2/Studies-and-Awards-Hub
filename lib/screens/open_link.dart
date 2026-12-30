@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'daily_reports/chat/chat_shared_card.dart' show showPaymentCard;
+import 'inbox/share_things.dart' show paymentCard;
 import '../services/app_links.dart';
 import '../services/daily_reports_service.dart';
 import '../services/inbox_service.dart';
@@ -50,6 +52,18 @@ Future<bool> openAppLink(
     if (messenger != null) reportSnack(messenger, text);
   }
 
+  // (Also for staff with only the list of payments, not the page.)
+  if (link.kind == LinkKind.payment) {
+    final payment = ref.read(seesTransactionsProvider)
+        ? ref.read(revenueRepositoryProvider).entry(int.parse(link.id))
+        : null;
+    if (payment == null) {
+      say('That payment was removed, or isn’t one you can see.');
+      return false;
+    }
+    await showPaymentCard(context, paymentCard(payment));
+    return true;
+  }
   final allowed = ref.read(availableAppTabsProvider);
   final tab = linkTab(link);
   // Your own staff record opens from your name even without Staff.
@@ -81,7 +95,7 @@ Future<bool> openAppLink(
           );
       actions.selectTab(AppTab.inbox);
       return true;
-    case LinkKind.notification:
+    case LinkKind.notification || LinkKind.payment:
       return false; // (above)
     case LinkKind.newTask:
       actions.selectTab(AppTab.dailyReports);

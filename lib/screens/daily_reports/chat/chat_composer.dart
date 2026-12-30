@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../design/app_theme.dart';
+import '../../../design/tone.dart';
 import '../../../models/daily_report.dart';
 import '../../../services/camera_photo.dart';
 import '../../../services/drafts.dart';
@@ -20,6 +21,7 @@ import '../../../services/voice.dart';
 import '../../../widgets/draft_line.dart';
 import '../../../widgets/mentions.dart';
 import '../../../widgets/parts/logo_loading.dart';
+import '../../inbox/pick_things.dart' show PickIcon;
 import '../../revenue/scan_payments.dart' show ClipboardPhotos;
 import 'chat_controller.dart';
 import 'chat_shared_card.dart' show sharedTitle;
@@ -38,10 +40,25 @@ bool get _keyboard => switch (defaultTargetPlatform) {
 class ChatShare {
   const ChatShare(this.choices);
 
-  /// What there is to choose from: its icon, its name, and what asks which
-  /// one (null: cancelled).
-  final List<(IconData, String, Future<SharedCard?> Function(BuildContext))>
-  choices;
+  final List<ShareChoice> choices;
+}
+
+/// One kind of thing in the + menu, and what asks which one (null:
+/// cancelled).
+class ShareChoice {
+  const ShareChoice({
+    required this.id,
+    required this.icon,
+    required this.tone,
+    required this.label,
+    required this.ask,
+  });
+
+  final String id;
+  final IconData icon;
+  final Tone tone;
+  final String label;
+  final Future<SharedCard?> Function(BuildContext context) ask;
 }
 
 /// The message box: words, photos and files to go with them, and voice
@@ -865,31 +882,111 @@ class ChatComposerState extends ConsumerState<ChatComposer> {
       onPressed: onPressed,
       icon: Icon(Icons.add_rounded, size: 25, color: c.textSecondary),
     );
-    if (!cameraPhotoSupported && share.isEmpty) return button(_pick);
+    final all = [
+      if (cameraPhotoSupported)
+        (
+          key: 'chat-attach-camera',
+          icon: Icons.photo_camera_outlined,
+          tone: Tone.red,
+          label: 'Take a photo',
+          short: 'Camera',
+          run: _takePhoto,
+        ),
+      (
+        key: 'chat-attach-file',
+        icon: Icons.attach_file_rounded,
+        tone: Tone.purple,
+        label: 'Photos and files',
+        short: 'Files',
+        run: _pick,
+      ),
+      for (final s in share)
+        (
+          key: 'chat-share-${s.id}',
+          icon: s.icon,
+          tone: s.tone,
+          label: s.label,
+          short: s.label,
+          run: () => _share(s.ask),
+        ),
+    ];
+    if (all.length == 1) return button(_pick);
+    // A phone: big tiles from the bottom, where the thumb is.
+    if (context.sizes.isTouch) {
+      return button(() async {
+        final run = await showModalBottomSheet<VoidCallback>(
+          context: context,
+          useRootNavigator: true,
+          showDragHandle: true,
+          isScrollControlled: true,
+          builder: (sheet) => SafeArea(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+              child: Center(
+                heightFactor: 1,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 480),
+                  child: LayoutBuilder(
+                    builder: (context, box) {
+                      final large =
+                          MediaQuery.textScalerOf(context).scale(14) > 20;
+                      final across = large ? 3 : 4;
+                      return Wrap(
+                        runSpacing: Dt.s8,
+                        children: [
+                          for (final a in all)
+                            SizedBox(
+                              width: box.maxWidth / across,
+                              child: InkWell(
+                                key: ValueKey(a.key),
+                                borderRadius: BorderRadius.circular(Dt.rMd),
+                                onTap: () => Navigator.of(sheet).pop(a.run),
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: Dt.s12,
+                                    horizontal: 4,
+                                  ),
+                                  child: Column(
+                                    children: [
+                                      PickIcon(a.icon, a.tone, size: 52),
+                                      const SizedBox(height: Dt.s8),
+                                      Text(
+                                        a.short,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .labelMedium,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
+                      );
+                    },
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        if (mounted) run?.call();
+      });
+    }
     return MenuAnchor(
       alignmentOffset: const Offset(0, 6),
       menuChildren: [
-        if (cameraPhotoSupported)
+        for (final (i, a) in all.indexed) ...[
+          if (i == all.length - share.length) const Divider(height: 9),
           MenuItemButton(
-            key: const ValueKey('chat-attach-camera'),
-            leadingIcon: const Icon(Icons.photo_camera_outlined, size: 19),
-            onPressed: _takePhoto,
-            child: const Text('Take a photo'),
+            key: ValueKey(a.key),
+            leadingIcon: PickIcon(a.icon, a.tone, size: 28),
+            onPressed: a.run,
+            child: Text(a.label),
           ),
-        MenuItemButton(
-          key: const ValueKey('chat-attach-file'),
-          leadingIcon: const Icon(Icons.attach_file_rounded, size: 19),
-          onPressed: _pick,
-          child: const Text('Photos and files'),
-        ),
-        if (share.isNotEmpty) const Divider(height: 9),
-        for (final (icon, label, ask) in share)
-          MenuItemButton(
-            key: ValueKey('chat-share-${label.toLowerCase()}'),
-            leadingIcon: Icon(icon, size: 19),
-            onPressed: () => _share(ask),
-            child: Text(label),
-          ),
+        ],
       ],
       builder: (_, menu, _) =>
           button(() => menu.isOpen ? menu.close() : menu.open()),

@@ -468,7 +468,7 @@ class _ChatBubbleState extends State<ChatBubble> {
       textScaler: MediaQuery.textScalerOf(context),
     )..layout();
     final size = Size(
-      text.width + (widget.tick == ChatTick.none ? 0 : _tickWidth) + 12,
+      text.width + (widget.tick == ChatTick.none ? 0 : _tickWidth) + 14,
       text.height,
     );
     text.dispose();

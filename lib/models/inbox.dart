@@ -17,6 +17,7 @@ enum SharedKind {
   client,
   news,
   revenue,
+  payment,
   page;
 
   static SharedKind? of(Object? code) =>

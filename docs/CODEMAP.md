@@ -264,9 +264,9 @@ Reading and writing the device database.
 | File | What it is | Declares |
 | --- | --- | --- |
 | [chat_bubble.dart](../lib/screens/daily_reports/chat/chat_bubble.dart) | What a [ChatBubble] shows and what can be done with it. | ChatTick, ChatQuote, ChatBubble, FileEnding, fileKind(), ChatVoice, WavePainter |
-| [chat_composer.dart](../lib/screens/daily_reports/chat/chat_composer.dart) | The message box: words, photos and files to go with them, and voice messages. What's being answered or changed shows over it. | ChatShare, ChatComposer, ChatComposerState |
+| [chat_composer.dart](../lib/screens/daily_reports/chat/chat_composer.dart) | The message box: words, photos and files to go with them, and voice messages. What's being answered or changed shows over it. | ChatShare, ShareChoice, ChatComposer, ChatComposerState |
 | [chat_controller.dart](../lib/screens/daily_reports/chat/chat_controller.dart) | A conversation while it's open (a task's, or a chat of the Inbox): reads it every few seconds, says what this person has seen and that they're typing, and sends. | ChatFile, Outgoing, VoiceState, ChatController |
-| [chat_shared_card.dart](../lib/screens/daily_reports/chat/chat_shared_card.dart) | Something of the app in a message: what it is, its name and the few facts that matter, as they are now. Pressed, it opens. | sharedIcon(), sharedTab(), sharedTitle(), openSharedCard(), ChatSharedCard |
+| [chat_shared_card.dart](../lib/screens/daily_reports/chat/chat_shared_card.dart) | Something of the app in a message: what it is, its name and the few facts that matter, as they are now. Pressed, it opens. | sharedIcon(), sharedTab(), sharedTitle(), paymentName(), openSharedCard(), showPaymentCard(), ChatSharedCard |
 | [chat_source.dart](../lib/screens/daily_reports/chat/chat_source.dart) | Where a conversation lives online: a task's, or a chat of the Inbox. Everything that shows one (chat_controller.dart and the rest of this folder) is the same for both. | ChatSource, TaskChatSource, InboxChatSource |
 | [chat_style.dart](../lib/screens/daily_reports/chat/chat_style.dart) | The conversation's own colours: a warm paper, your messages in the office's navy with its gold, others' on white. | ChatColors, chatName(), BubblePainter, openWebPage(), emojiSpans(), ChatWords, clockText(), shortMessage(), sharedName(), navyButton() |
 | [chat_wallpaper.dart](../lib/screens/daily_reports/chat/chat_wallpaper.dart) | The conversation's wallpaper: small line drawings of the office's work (caps, passports, planes, certificates) and its mark, repeated. They are drawn once into one small picture, which is then repeated: | ChatWallpaper, paintWallpaperTile(), wallpaperPath() |
@@ -320,8 +320,8 @@ Reading and writing the device database.
 | [chat_pane.dart](../lib/screens/inbox/chat_pane.dart) | One chat of the Inbox: who it's with, what can be done with it, and the conversation, as on a task. Beside the list, or a phone's whole page. | ChatPane, lastLine(), seenColor() |
 | [group_window.dart](../lib/screens/inbox/group_window.dart) | Asks which colleagues, by name. Null: cancelled. | pickPeople(), personRow(), askGroupName(), leaveGroup(), showGroupWindow() |
 | [inbox_screen.dart](../lib/screens/inbox/inbox_screen.dart) | The office's chats: between two people, in groups, and those of tasks. The list, and the open chat beside it where there's room. | startChat(), InboxFilter, InboxScreen |
-| [pick_things.dart](../lib/screens/inbox/pick_things.dart) | One thing to pick, as a row. | PickRow, PickGroup |
-| [share_things.dart](../lib/screens/inbox/share_things.dart) | What this person can put with a message: only from pages they have. | taskCard(), recordCard(), tableCard(), studentCard(), clientCard(), newsCard(), revenueCard(), pageCard(), chatShare(), mayShareToChat(), shareToChat() |
+| [pick_things.dart](../lib/screens/inbox/pick_things.dart) | One thing to pick, as a row. | PickRow, PickTab, PickIcon, PickGroup |
+| [share_things.dart](../lib/screens/inbox/share_things.dart) | What this person can put with a message: only from pages they have. Each opens the same window, where the others are a press away. | taskCard(), recordCard(), tableCard(), studentCard(), clientCard(), newsCard(), revenueCard(), pageCard(), paymentCard(), chatShare(), mayShareToChat(), shareToChat() |
 
 ### `lib/screens/leave/`
 
@@ -425,7 +425,7 @@ Reading and writing the device database.
 | [settings_screen.dart](../lib/screens/settings/settings_screen.dart) | The online database: status, waiting changes, sync now, and the way out when something can't be sent. | SettingsScreen |
 | [table_access_section.dart](../lib/screens/settings/table_access_section.dart) | Settings › People › Tables staff can use (admins only): every table with who has it. Tick some to give them all to the same people at once, or open one to change just that one. | TableAccessSection |
 | [tour_dialog.dart](../lib/screens/settings/tour_dialog.dart) | One page of the 3.0 tour. | TourPage, showTour() |
-| [updates_section.dart](../lib/screens/settings/updates_section.dart) | Settings › Updates: the version on the logo's own colours, what's new in it, who makes the app, and every version before. | UpdatesSection, showWhatsNew(), UpdatesPanel, ReleaseNews |
+| [updates_section.dart](../lib/screens/settings/updates_section.dart) | Settings › Updates: the version on the logo's own colours, what's new in it, who makes the app, and every version before. | UpdatesSection, showWhatsNew(), UpdatesPanel, releaseGroups(), ReleaseNews |
 | [user_sign_ins.dart](../lib/screens/settings/user_sign_ins.dart) | Settings › Users › ⋯ › Sign-ins and devices: where an account is signed in now, its recent sign-ins (wrong passwords too), and signing it out everywhere. For the admin. | showUserSignIns() |
 | [users_section.dart](../lib/screens/settings/users_section.dart) | Settings › Users (admins only): everyone's account. The admin adds people with a temporary password, gives out roles, resets forgotten passwords and switches accounts off when someone leaves. | UsersSection, pagesForRole(), generateTemporaryPassword(), describeAccountError(), staffLinkSuggestions() |
 
@@ -793,6 +793,7 @@ Shared widgets used across pages.
 | [draft_line.dart](../lib/widgets/draft_line.dart) | "Draft restored · Discard": a quiet line over a form that was filled from text kept on this device. Discard empties it. | DraftRestoredLine |
 | [empty_state.dart](../lib/widgets/empty_state.dart) | A whole page with nothing in it: what would be here, and the button that starts it. | EmptyState, InlineEmpty, PanelEmpty |
 | [kept_pages.dart](../lib/widgets/kept_pages.dart) | Shows one page at a time, and keeps the last few visited pages alive (hidden, not painted, not focusable, animations stopped), so going back to one is instant and keeps its scroll position, filters and loaded data. | PageActivity, KeptPages |
+| [keyboard_lift.dart](../lib/widgets/keyboard_lift.dart) | Keeps [child] over the phone's keyboard, without laying it out at every step of the keyboard's way (long conversations were behind it, and it showed). | KeyboardLift |
 | [launch_or_copy.dart](../lib/widgets/launch_or_copy.dart) | Opens [uri] in the app for it. No such app here (a computer without a phone app): [text] is copied instead, and it says so. | openOrCopy() |
 | [mentions.dart](../lib/widgets/mentions.dart) | Text with its @mentions highlighted, anywhere in the app. | mentionStyle(), mentionSpans(), MentionText, MentionController, mentionMatches(), insertMention(), MentionAutocomplete, selectableMentions() |
 | [menu_row.dart](../lib/widgets/menu_row.dart) | A menu row in the desktop-app style: a muted 16px icon, the label, and the keyboard shortcut (if any) in a quiet key cap at the end. | MenuRow, KeyCap |

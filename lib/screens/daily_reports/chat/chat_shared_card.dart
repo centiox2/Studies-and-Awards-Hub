@@ -10,9 +10,11 @@ import '../../../services/grid_view_config.dart';
 import '../../../services/news_service.dart';
 import '../../../services/profile_service.dart' show staffDirectoryProvider;
 import '../../../state/app_state.dart';
+import '../../../widgets/parts/parts.dart';
 import '../../../widgets/week_label.dart' show shortRangeLabel;
 import '../../news/news_screen.dart' show showNewsArticle;
 import '../../open_link.dart' show openAppLink;
+import '../../revenue/revenue_screen.dart' show payerOf;
 import '../report_editor.dart' show reportSnack;
 import 'chat_style.dart';
 
@@ -23,6 +25,7 @@ IconData sharedIcon(SharedCard card) => switch (card.kind) {
   SharedKind.client => Icons.school_outlined,
   SharedKind.news => Icons.newspaper_outlined,
   SharedKind.revenue => Icons.payments_outlined,
+  SharedKind.payment => Icons.receipt_long_outlined,
   SharedKind.page => sharedTab(card)?.icon ?? Icons.web_asset_outlined,
   null => Icons.link_rounded,
 };
@@ -34,8 +37,13 @@ AppTab? sharedTab(SharedCard card) => AppLink.parse(card.link)?.tab;
 String sharedTitle(SharedCard card) => switch (card.kind) {
   SharedKind.page => sharedTab(card)?.label ?? 'A page',
   SharedKind.revenue => 'Revenue',
+  SharedKind.payment => paymentName(card.title),
   _ => card.title.isEmpty ? 'No name' : card.title,
 };
+
+/// A payment in a few words: who paid, else its note.
+String paymentName(String note) =>
+    payerOf(note) ?? (note.trim().isEmpty ? 'Payment' : note.trim());
 
 /// The article a news card is about, as much of it as the card holds.
 NewsArticle? _article(SharedCard card) {
@@ -80,6 +88,8 @@ Future<void> openSharedCard(
             .set(to.isAfter(today) ? today : to);
       }
       ref.read(appActionsProvider).selectTab(AppTab.revenue);
+    case SharedKind.payment:
+      await showPaymentCard(context, card);
     default:
       final link = AppLink.parse(card.link);
       if (link != null) {
@@ -90,6 +100,97 @@ Future<void> openSharedCard(
       if (messenger != null) {
         reportSnack(messenger, 'Update S&A Hub to open this.');
       }
+  }
+}
+
+/// A shared payment: all of it, and the way to its day in Revenue for those
+/// who have that page.
+Future<void> showPaymentCard(BuildContext context, SharedCard card) =>
+    showAppWindow<void>(
+      context: context,
+      width: WindowWidth.small,
+      builder: (_) => _PaymentWindow(card),
+    );
+
+class _PaymentWindow extends ConsumerWidget {
+  const _PaymentWindow(this.card);
+
+  final SharedCard card;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final c = context.clarity;
+    final day = card.date('date');
+    final cents = card.number('cents');
+    return AppWindow(
+      title: cents < 0 ? 'Refund' : 'Payment',
+      width: WindowWidth.small,
+      cancel: 'Close',
+      main: day == null || !ref.watch(seesRevenueProvider)
+          ? null
+          : AppButton(
+              'Show in Revenue',
+              key: const ValueKey('payment-in-revenue'),
+              kind: ButtonKind.main,
+              onPressed: () {
+                final actions = ref.read(appActionsProvider);
+                ref.read(revenueDateProvider.notifier).set(day);
+                Navigator.of(context).pop();
+                actions.selectTab(AppTab.revenue);
+              },
+            ),
+      child: Column(
+        key: const ValueKey('payment-window'),
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            formatMoney(cents, ref.watch(currencyProvider)),
+            style: theme.textTheme.headlineSmall?.copyWith(
+              fontWeight: FontWeight.w600,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
+          const SizedBox(height: Dt.s2),
+          Text(
+            paymentName(card.title),
+            style: theme.textTheme.bodyMedium?.copyWith(color: c.textSecondary),
+          ),
+          const SizedBox(height: Dt.s12),
+          Divider(height: 1, color: c.border),
+          const SizedBox(height: Dt.s8),
+          for (final (what, value) in [
+            if (day != null) ('Day', DateFormat('EEEE d MMMM y').format(day)),
+            if (card.text('about').isNotEmpty) ('For', card.text('about')),
+            if (card.title.isNotEmpty) ('Details', card.title),
+          ])
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 5),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SizedBox(
+                    width: MediaQuery.textScalerOf(context).scale(76),
+                    child: Text(
+                      what,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: c.textMuted,
+                      ),
+                    ),
+                  ),
+                  Expanded(
+                    child: SelectableText(
+                      value,
+                      style: theme.textTheme.bodyMedium,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
   }
 }
 
@@ -278,6 +379,21 @@ class ChatSharedCard extends ConsumerWidget {
         );
       case SharedKind.revenue:
         return _revenue(ref);
+      case SharedKind.payment:
+        final day = card.date('date');
+        return (
+          join([
+            card.number('cents') < 0 ? 'Refund' : 'Payment',
+            if (day != null) _day.format(day),
+          ]),
+          [
+            (
+              'Amount',
+              formatMoney(card.number('cents'), ref.watch(currencyProvider)),
+            ),
+            if (card.text('about').isNotEmpty) ('For', card.text('about')),
+          ],
+        );
       case SharedKind.page:
         return ('Page in S&A Hub', const []);
       case null:

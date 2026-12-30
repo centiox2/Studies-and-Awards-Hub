@@ -3,9 +3,11 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../design/app_theme.dart';
+import '../../design/tone.dart';
 import '../../widgets/app_dialog.dart';
 import '../../widgets/motion.dart';
 import '../../widgets/parts/parts.dart';
+import '../tables/grid_find.dart' show GridTinted, gridTintPattern;
 
 /// One thing to pick, as a row.
 class PickRow<T> {
@@ -15,6 +17,7 @@ class PickRow<T> {
     required this.title,
     this.second,
     this.leading,
+    this.end,
   });
 
   final T value;
@@ -24,6 +27,52 @@ class PickRow<T> {
   final String title;
   final String? second;
   final Widget? leading;
+
+  /// At the end of the row: an amount.
+  final String? end;
+}
+
+/// One kind of thing in a list that has several, each found its own way.
+class PickTab<T> {
+  const PickTab({
+    required this.id,
+    required this.label,
+    required this.hint,
+    required this.load,
+    this.describe,
+    this.none = 'Nothing found. Try fewer letters.',
+  });
+
+  final String id;
+  final String label;
+  final String hint;
+  final Future<List<PickGroup<T>>> Function(String words) load;
+  final String Function(Object e)? describe;
+  final String none;
+}
+
+/// A thing's icon on a tile in its colour, at the start of a row.
+class PickIcon extends StatelessWidget {
+  const PickIcon(this.icon, this.tone, {super.key, this.size = 36});
+
+  final IconData icon;
+  final Tone tone;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final look = context.clarity.tone(tone);
+    return Container(
+      width: size,
+      height: size,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: look.bg,
+        borderRadius: BorderRadius.circular(size * .28),
+      ),
+      child: Icon(icon, size: size * .54, color: look.fg),
+    );
+  }
 }
 
 /// Some rows under a heading ('' for none).
@@ -38,6 +87,8 @@ Future<List<T>?> pickThings<T>(
   required String hint,
   required Future<List<PickGroup<T>>> Function(String words) load,
   required String Function(Object e) describe,
+  List<PickTab<T>> tabs = const [],
+  String? tab,
   int most = 1,
   String main = 'Choose',
   String Function(int n)? mainFor,
@@ -52,6 +103,8 @@ Future<List<T>?> pickThings<T>(
     hint: hint,
     load: load,
     describe: describe,
+    tabs: tabs,
+    tab: tab,
     most: most,
     main: mainFor ?? (_) => main,
     none: none,
@@ -66,6 +119,8 @@ class _PickDialog<T> extends StatefulWidget {
     required this.hint,
     required this.load,
     required this.describe,
+    required this.tabs,
+    this.tab,
     required this.most,
     required this.main,
     required this.none,
@@ -77,6 +132,10 @@ class _PickDialog<T> extends StatefulWidget {
   final String hint;
   final Future<List<PickGroup<T>>> Function(String words) load;
   final String Function(Object e) describe;
+
+  /// Several kinds to switch between, in place of [load], and the first.
+  final List<PickTab<T>> tabs;
+  final String? tab;
   final int most;
   final String Function(int n) main;
   final String none;
@@ -96,6 +155,16 @@ class _PickDialogState<T> extends State<_PickDialog<T>> {
   String? _error;
   Timer? _typing;
 
+  /// Being looked for: what was found before stays until it's here.
+  bool _busy = false;
+
+  /// The words the rows on screen were found by.
+  String _by = '';
+  late PickTab<T>? _tab =
+      widget.tabs.where((t) => t.id == widget.tab).firstOrNull ??
+      widget.tabs.firstOrNull;
+  final _scroll = ScrollController();
+
   /// Answers to older searches are dropped.
   int _asked = 0;
 
@@ -111,15 +180,33 @@ class _PickDialogState<T> extends State<_PickDialog<T>> {
   void dispose() {
     _typing?.cancel();
     _query.dispose();
+    _scroll.dispose();
     super.dispose();
+  }
+
+  void _switch(PickTab<T> tab) {
+    if (tab == _tab) return;
+    _typing?.cancel();
+    setState(() {
+      _tab = tab;
+      _found = null;
+      _error = null;
+    });
+    unawaited(_search());
   }
 
   Future<void> _search() async {
     final asked = ++_asked;
+    final words = _query.text.trim();
+    final tab = _tab;
+    setState(() => _busy = true);
     try {
-      final found = await widget.load(_query.text.trim());
+      final found = await (tab?.load ?? widget.load)(words);
       if (!mounted || asked != _asked) return;
+      if (_by != words && _scroll.hasClients) _scroll.jumpTo(0);
       setState(() {
+        _busy = false;
+        _by = words;
         _error = null;
         _found = [
           for (final g in found)
@@ -128,7 +215,10 @@ class _PickDialogState<T> extends State<_PickDialog<T>> {
       });
     } catch (e) {
       if (mounted && asked == _asked) {
-        setState(() => _error = widget.describe(e));
+        setState(() {
+          _busy = false;
+          _error = (tab?.describe ?? widget.describe)(e);
+        });
       }
     }
   }
@@ -149,26 +239,68 @@ class _PickDialogState<T> extends State<_PickDialog<T>> {
     );
   }
 
+  /// What was looked for, marked in the rows it found.
+  RegExp? get _tint =>
+      _by.length < 2 ? null : gridTintPattern(_by.split(RegExp(r'\s+')));
+
   Widget _row(PickRow<T> row, {bool ticks = true}) {
     final on = _chosen.containsKey(row.id);
-    final list = AppListRow(
+    final theme = Theme.of(context);
+    final c = context.clarity;
+    final small = theme.textTheme.bodySmall?.copyWith(color: c.textMuted);
+    final tint = ticks ? _tint : null;
+    final list = Material(
       key: ValueKey('${widget.keys}-${row.id}'),
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: Dt.s8),
-      leading: _many && ticks
-          ? Row(
-              mainAxisSize: MainAxisSize.min,
+      type: MaterialType.transparency,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(Dt.rSm),
+        onTap: () => _press(row),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minHeight: context.sizes.listRow),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
+            child: Row(
               children: [
-                TickMark(on: on, enabled: on || _chosen.length < widget.most),
-                if (row.leading case final leading?) ...[
+                if (_many && ticks) ...[
+                  TickMark(on: on, enabled: on || _chosen.length < widget.most),
                   const SizedBox(width: Dt.s12),
+                ],
+                if (row.leading case final leading?) ...[
                   leading,
+                  const SizedBox(width: Dt.s12),
+                ],
+                Expanded(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      GridTinted(
+                        row.title,
+                        pattern: tint,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                      if (row.second case final second? when second.isNotEmpty)
+                        GridTinted(second, pattern: tint, style: small),
+                    ],
+                  ),
+                ),
+                if (row.end case final end?) ...[
+                  const SizedBox(width: Dt.s12),
+                  Text(
+                    end,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      fontWeight: FontWeight.w600,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
                 ],
               ],
-            )
-          : row.leading,
-      title: row.title,
-      second: row.second,
-      onTap: () => _press(row),
+            ),
+          ),
+        ),
+      ),
     );
     return _many && ticks ? Semantics(checked: on, child: list) : list;
   }
@@ -210,9 +342,41 @@ class _PickDialogState<T> extends State<_PickDialog<T>> {
               onChanged: _typed,
               decoration: InputDecoration(
                 prefixIcon: Icon(AppIcons.search, size: context.sizes.icon),
-                hintText: widget.hint,
+                hintText: _tab?.hint ?? widget.hint,
+                suffixIcon: _query.text.isEmpty
+                    ? null
+                    : IconButton(
+                        key: ValueKey('${widget.keys}-clear'),
+                        tooltip: 'Clear',
+                        icon: Icon(AppIcons.close, size: context.sizes.icon),
+                        onPressed: () {
+                          _query.clear();
+                          _typed('');
+                        },
+                      ),
               ),
             ),
+            if (widget.tabs.length > 1)
+              Padding(
+                padding: const EdgeInsets.only(top: Dt.s8),
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+                      for (final t in widget.tabs)
+                        Padding(
+                          padding: const EdgeInsets.only(right: Dt.s6),
+                          child: AppChip(
+                            t.label,
+                            key: ValueKey('${widget.keys}-tab-${t.id}'),
+                            selected: t == _tab,
+                            onTap: () => _switch(t),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
             if (n > 0)
               Padding(
                 padding: const EdgeInsets.only(top: 8),
@@ -230,7 +394,15 @@ class _PickDialogState<T> extends State<_PickDialog<T>> {
                   ],
                 ),
               ),
-            const SizedBox(height: 8),
+            // Looking: a line that's there without moving the list.
+            SizedBox(
+              height: 8,
+              child: _busy && found != null
+                  ? const Align(
+                      child: LinearProgressIndicator(minHeight: 2),
+                    ) // style: over the rows, which stay
+                  : null,
+            ),
             Expanded(
               child: _error != null
                   ? EmptyMessage(
@@ -244,7 +416,7 @@ class _PickDialogState<T> extends State<_PickDialog<T>> {
                   : lines.isEmpty
                   ? Center(
                       child: Text(
-                        widget.none,
+                        _tab?.none ?? widget.none,
                         textAlign: TextAlign.center,
                         style: muted,
                       ),
@@ -252,6 +424,7 @@ class _PickDialogState<T> extends State<_PickDialog<T>> {
                   : Material(
                       type: MaterialType.transparency,
                       child: ListView.builder(
+                        controller: _scroll,
                         itemCount: lines.length,
                         itemBuilder: (_, i) => lines[i],
                       ),

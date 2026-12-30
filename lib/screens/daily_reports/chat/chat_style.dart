@@ -312,22 +312,31 @@ class _ChatWordsState extends State<ChatWords> {
   }
 
   @override
-  Widget build(BuildContext context) => widget.selectable
-      ? SelectableText.rich(TextSpan(children: _spans), style: widget.style)
-      : Text.rich(
-          TextSpan(
-            children: [
-              ..._spans,
-              if (widget.after case final room?)
-                WidgetSpan(
-                  child: SizedBox(width: room.width, height: room.height),
-                ),
-            ],
-          ),
-          maxLines: widget.maxLines,
-          overflow: widget.maxLines == null ? null : TextOverflow.ellipsis,
-          style: widget.style,
-        );
+  Widget build(BuildContext context) {
+    // Flutter makes what's between the words as much larger as the words
+    // are; the room was measured that large already.
+    final letter = widget.style?.fontSize ?? 14;
+    final scaled = MediaQuery.textScalerOf(context).scale(letter) / letter;
+    return widget.selectable
+        ? SelectableText.rich(TextSpan(children: _spans), style: widget.style)
+        : Text.rich(
+            TextSpan(
+              children: [
+                ..._spans,
+                if (widget.after case final room?)
+                  WidgetSpan(
+                    child: SizedBox(
+                      width: room.width / scaled,
+                      height: room.height / scaled,
+                    ),
+                  ),
+              ],
+            ),
+            maxLines: widget.maxLines,
+            overflow: widget.maxLines == null ? null : TextOverflow.ellipsis,
+            style: widget.style,
+          );
+  }
 }
 
 /// "0:18".
@@ -360,6 +369,7 @@ String sharedName(SharedCard card) => switch (card.kind) {
   SharedKind.client => 'Client',
   SharedKind.news => 'News',
   SharedKind.revenue => 'Revenue',
+  SharedKind.payment => 'Payment',
   SharedKind.page => 'Page',
   null => 'Something from S&A Hub',
 };

@@ -31,6 +31,9 @@ enum LinkKind {
   /// A chat of the Inbox, or a message in it: sahub://chat/5/123
   chat,
 
+  /// A payment: sahub://payment/123
+  payment,
+
   /// A notification, as tapped in the list: sahub://notification/123; the
   /// list itself: sahub://notifications
   notification,
@@ -55,6 +58,7 @@ class AppLink {
   final String id;
 
   AppLink.page(AppTab tab) : this(LinkKind.page, tab.name);
+  AppLink.payment(int id) : this(LinkKind.payment, '$id');
   AppLink.task(int id) : this(LinkKind.task, '$id');
   AppLink.record(int table, String rec, {bool comments = false})
     : this(LinkKind.table, '$table/$rec${comments ? '/comments' : ''}');
@@ -104,14 +108,10 @@ class AppLink {
       case 'page':
         final link = AppLink(LinkKind.page, id);
         return link.tab == null ? null : link;
-      case 'task':
-      case 'staff':
+      case 'task' || 'staff' || 'payment':
         final n = int.tryParse(id);
         if (n == null || n <= 0) return null;
-        return AppLink(
-          uri.host == 'task' ? LinkKind.task : LinkKind.staff,
-          '$n',
-        );
+        return AppLink(LinkKind.values.byName(uri.host), '$n');
       case 'notifications':
         return const AppLink(LinkKind.notification);
       case 'notification':
@@ -342,6 +342,7 @@ AppTab linkTab(AppLink link) => switch (link.kind) {
   LinkKind.staff => AppTab.staff,
   LinkKind.table => AppTab.tables,
   LinkKind.chat => AppTab.inbox,
+  LinkKind.payment => AppTab.revenue,
   // (Everyone has the bell: openAppLink doesn't ask for a page.)
   LinkKind.notification => AppTab.home,
   LinkKind.newTodo => AppTab.todo,
