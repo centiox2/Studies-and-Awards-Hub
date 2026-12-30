@@ -254,7 +254,16 @@ class ReportHeading extends StatelessWidget {
 
 /// A bordered card with its rows separated by hairlines.
 class ReportList extends StatelessWidget {
-  const ReportList({super.key, required this.children, this.empty});
+  const ReportList({
+    super.key,
+    required this.children,
+    this.empty,
+    this.apart = false,
+  });
+
+  /// Tasks: on a phone each has a card of its own, so it's plain where one
+  /// ends and the next begins.
+  final bool apart;
 
   final List<Widget> children;
 
@@ -264,7 +273,7 @@ class ReportList extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.clarity;
-    return Container(
+    Widget card(List<Widget> rows) => Container(
       decoration: BoxDecoration(
         color: c.surface,
         border: Border.all(color: c.border),
@@ -275,17 +284,30 @@ class ReportList extends StatelessWidget {
         type: MaterialType.transparency,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (children.isEmpty && empty != null) empty!,
-            for (final (i, row) in children.indexed) ...[
-              if (i > 0)
-                Divider(height: 1, thickness: 1, color: c.borderSubtle),
-              row,
-            ],
-          ],
+          children: rows,
         ),
       ),
     );
+    if (apart &&
+        children.isNotEmpty &&
+        MediaQuery.sizeOf(context).width < 600) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final (i, row) in children.indexed) ...[
+            if (i > 0) const SizedBox(height: Dt.s12),
+            card([row]),
+          ],
+        ],
+      );
+    }
+    return card([
+      if (children.isEmpty) ?empty,
+      for (final (i, row) in children.indexed) ...[
+        if (i > 0) Divider(height: 1, thickness: 1, color: c.borderSubtle),
+        row,
+      ],
+    ]);
   }
 }
 

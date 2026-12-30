@@ -10,6 +10,7 @@ import '../../state/app_state.dart';
 import 'report_style.dart';
 import 'report_ui.dart';
 import 'task_countries.dart';
+import 'task_slip.dart';
 import '../../widgets/mentions.dart';
 
 /// The columns of both boards, left to right: To do, In review (Needs
@@ -348,7 +349,7 @@ class _TaskBoardState extends State<TaskBoard> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               for (final col in stacked) ...[
-                if (col != stacked.first) Divider(height: 25, color: between),
+                if (col != stacked.first) const SizedBox(height: Dt.s20),
                 _column(col, box.maxWidth - 16, stacked: true),
               ],
             ],
@@ -484,7 +485,7 @@ class _Column extends StatelessWidget {
   final int? limit;
   final VoidCallback onShowAll;
 
-  /// Rows of a list across the page (a phone) instead of cards.
+  /// Slips across the page (a phone) instead of cards.
   bool get _list => onFold != null;
 
   String get _empty => switch (column) {
@@ -778,7 +779,7 @@ class _Column extends StatelessWidget {
           child: _dropAbove(
             t,
             Padding(
-              padding: EdgeInsets.only(bottom: _list ? 0 : 8),
+              padding: EdgeInsets.only(bottom: _list ? 12 : 8),
               child: _draggable(t, _card(t)),
             ),
           ),
@@ -896,7 +897,7 @@ class _Column extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 18),
               decoration: BoxDecoration(
                 color: color.withValues(alpha: 0.14),
-                borderRadius: BorderRadius.circular(Dt.rSm),
+                borderRadius: BorderRadius.circular(Dt.rMd),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
@@ -959,6 +960,7 @@ class _Column extends StatelessWidget {
       pinned: t.isPinnedBy(meta.myId),
       menu: _CardMenu(
         task: t,
+        big: _list,
         onOpen: () => onOpen(t),
         onStatus: onStatus != null && !team && column.isOpen && !t.pending
             ? (s) => onStatus!(t, s)
@@ -1083,7 +1085,7 @@ class _Card extends StatelessWidget {
   /// labels so the title keeps its width, and Approve / Return stack.
   final bool narrow;
 
-  /// A row of a list (a phone): a line under it instead of a box round it.
+  /// Across the page (a phone): a [TaskSlip] instead of a card.
   final bool row;
   final ActivityReport task;
   final BoardColumn column;
@@ -1154,14 +1156,14 @@ class _Card extends StatelessWidget {
             ),
           ),
         ),
-      if (blocked)
+      if (blocked && !row)
         _Label(
           'Blocked',
           icon: Icons.block,
           strong: red.fg,
           key: ValueKey('board-blocked-${t.id}'),
         ),
-      if (waiting)
+      if (waiting && !row)
         _Label(
           'Waiting',
           icon: Icons.pause_circle_outline,
@@ -1182,15 +1184,19 @@ class _Card extends StatelessWidget {
           t.isSubmitted ? 'Not sent yet' : 'Not saved yet',
           dot: c.warningFg,
         ),
-      if (returned) _Label('Returned', dot: c.amber.solid, strong: c.amber.fg),
+      if (returned && !row)
+        _Label('Returned', dot: c.amber.solid, strong: c.amber.fg),
       // Started: with no Doing column, the card says so.
-      if (column.isOpen && t.status == ReportStatus.inProgress && !returned)
+      if (column.isOpen &&
+          t.status == ReportStatus.inProgress &&
+          !returned &&
+          !row)
         _Label(
           'Started',
           icon: Icons.timelapse,
           key: ValueKey('board-started-${t.id}'),
         ),
-      if (due.isNotEmpty && !finished && column != BoardColumn.review)
+      if (due.isNotEmpty && !finished && column != BoardColumn.review && !row)
         _Label(
           due,
           icon: Icons.event_outlined,
@@ -1217,7 +1223,7 @@ class _Card extends StatelessWidget {
           icon: Icons.group_outlined,
           key: ValueKey('board-helpers-${t.id}'),
         ),
-      if (column == BoardColumn.review && !t.pending)
+      if (column == BoardColumn.review && !t.pending && !row)
         _Label(sentText(t, today), icon: Icons.send_outlined),
       if ((finished || (team && column == BoardColumn.review)) &&
           counts.isNotEmpty)
@@ -1313,42 +1319,118 @@ class _Card extends StatelessWidget {
             ],
           )
         : titleText;
+    void prefetch(bool on) {
+      if (on) {
+        ProviderScope.containerOf(
+          context,
+          listen: false,
+        ).read(dailyReportsProvider).prefetch(t.id!);
+      }
+    }
+
+    // Pointing at it: its conversation and files are fetched now, so
+    // they're there when it opens.
+    final onHover = t.isSaved && !t.pending ? prefetch : null;
+    final under = <Widget>[
+      if (details.isNotEmpty) ...[
+        const SizedBox(height: 4),
+        MentionText(
+          details,
+          key: ValueKey('board-details-${t.id}'),
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: c.textSecondary,
+            height: 1.4,
+          ),
+        ),
+      ],
+      if (note.isNotEmpty) ...[
+        const SizedBox(height: 4),
+        Text(
+          returned
+              ? '${t.reviewedByName.isEmpty ? 'Reviewer' : t.reviewedByName}: “$note”'
+              : note,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: theme.textTheme.bodySmall?.copyWith(color: c.textSecondary),
+        ),
+      ],
+      if (labels.isNotEmpty) ...[
+        const SizedBox(height: 10),
+        Wrap(spacing: 6, runSpacing: 6, children: labels),
+      ],
+      if (decide) ...[
+        const SizedBox(height: 12),
+        Flex(
+          // Narrow: Approve on top, Return under it, full width.
+          direction: narrow ? Axis.vertical : Axis.horizontal,
+          crossAxisAlignment: narrow
+              ? CrossAxisAlignment.stretch
+              : CrossAxisAlignment.center,
+          verticalDirection: narrow
+              ? VerticalDirection.up
+              : VerticalDirection.down,
+          children: [
+            if (onReturn != null)
+              _fill(
+                narrow,
+                OutlinedButton(
+                  key: ValueKey('return-${t.id}'),
+                  style: row
+                      ? quietOutline(theme)
+                      : quietOutline(theme).merge(_small),
+                  onPressed: busy ? null : onReturn,
+                  child: const Text('Return'),
+                ),
+              ),
+            if (onReturn != null && onApprove != null)
+              const SizedBox(width: 8, height: 8),
+            if (onApprove != null)
+              _fill(
+                narrow,
+                FilledButton.icon(
+                  key: ValueKey('approve-${t.id}'),
+                  style: row
+                      ? quietOutline(theme)
+                      : quietOutline(theme).merge(_small),
+                  onPressed: busy ? null : onApprove,
+                  icon: const Icon(Icons.check_rounded, size: 17),
+                  label: const Text('Approve', maxLines: 1, softWrap: false),
+                ),
+              ),
+          ],
+        ),
+      ],
+    ];
+    if (row) {
+      return _slip(
+        context,
+        title: title,
+        whose: showWhose ? whose : '',
+        due: due,
+        trailing: trailing,
+        under: under,
+        onHover: onHover,
+      );
+    }
     final card = Material(
       // What's wrong is said by its word, in red; the card stays calm.
-      color: chosen == true
-          ? c.selectedBg
-          : row
-          ? c.bg
-          : c.surface,
-      shape: row
-          ? Border(bottom: BorderSide(color: c.borderSubtle))
-          : RoundedRectangleBorder(
-              side: BorderSide(
-                color: chosen == true ? c.accent : c.border,
-                width: chosen == true ? 1.5 : 1,
-              ),
-              borderRadius: BorderRadius.circular(Dt.rMd),
-            ),
+      color: chosen == true ? c.selectedBg : c.surface,
+      shape: RoundedRectangleBorder(
+        side: BorderSide(
+          color: chosen == true ? c.accent : c.border,
+          width: chosen == true ? 1.5 : 1,
+        ),
+        borderRadius: BorderRadius.circular(Dt.rMd),
+      ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         key: ValueKey('board-card-${t.id}'),
         onTap: onTap,
-        // Pointing at it: its conversation and files are fetched now, so
-        // they're there when it opens.
-        onHover: t.isSaved && !t.pending
-            ? (on) {
-                if (on) {
-                  ProviderScope.containerOf(
-                    context,
-                    listen: false,
-                  ).read(dailyReportsProvider).prefetch(t.id!);
-                }
-              }
-            : null,
+        onHover: onHover,
         child: Padding(
-          padding: row
-              ? const EdgeInsets.symmetric(vertical: 14)
-              : const EdgeInsets.fromLTRB(16, 14, 14, 14),
+          padding: const EdgeInsets.fromLTRB(16, 14, 14, 14),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -1426,88 +1508,129 @@ class _Card extends StatelessWidget {
                     ...trailing,
                   ],
                 ),
-              if (details.isNotEmpty) ...[
-                const SizedBox(height: 4),
-                MentionText(
-                  details,
-                  key: ValueKey('board-details-${t.id}'),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: c.textSecondary,
-                    height: 1.4,
-                  ),
-                ),
-              ],
-              if (note.isNotEmpty) ...[
-                const SizedBox(height: 4),
-                Text(
-                  returned
-                      ? '${t.reviewedByName.isEmpty ? 'Reviewer' : t.reviewedByName}: “$note”'
-                      : note,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: c.textSecondary,
-                  ),
-                ),
-              ],
-              if (labels.isNotEmpty) ...[
-                const SizedBox(height: 10),
-                Wrap(spacing: 6, runSpacing: 6, children: labels),
-              ],
-              if (decide) ...[
-                const SizedBox(height: 12),
-                Flex(
-                  // Narrow: Approve on top, Return under it, full width.
-                  direction: narrow ? Axis.vertical : Axis.horizontal,
-                  crossAxisAlignment: narrow
-                      ? CrossAxisAlignment.stretch
-                      : CrossAxisAlignment.center,
-                  verticalDirection: narrow
-                      ? VerticalDirection.up
-                      : VerticalDirection.down,
-                  children: [
-                    if (onReturn != null)
-                      _fill(
-                        narrow,
-                        OutlinedButton(
-                          key: ValueKey('return-${t.id}'),
-                          style: row
-                              ? quietOutline(theme)
-                              : quietOutline(theme).merge(_small),
-                          onPressed: busy ? null : onReturn,
-                          child: const Text('Return'),
-                        ),
-                      ),
-                    if (onReturn != null && onApprove != null)
-                      const SizedBox(width: 8, height: 8),
-                    if (onApprove != null)
-                      _fill(
-                        narrow,
-                        FilledButton.icon(
-                          key: ValueKey('approve-${t.id}'),
-                          style: row
-                              ? quietOutline(theme)
-                              : quietOutline(theme).merge(_small),
-                          onPressed: busy ? null : onApprove,
-                          icon: const Icon(Icons.check_rounded, size: 17),
-                          label: const Text(
-                            'Approve',
-                            maxLines: 1,
-                            softWrap: false,
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-              ],
+              ...under,
             ],
           ),
         ),
       ),
     );
     return card;
+  }
+
+  /// The same task on a phone: how it stands and when it's due are in the
+  /// band on top, so nothing of one task can be taken for the next one's.
+  Widget _slip(
+    BuildContext context, {
+    required Widget title,
+    required String whose,
+    required String due,
+    required List<Widget> trailing,
+    required List<Widget> under,
+    required ValueChanged<bool>? onHover,
+  }) {
+    final theme = Theme.of(context);
+    final t = task;
+    final today = meta.today;
+    final open = column.isOpen;
+    final returned = open && t.review == ReviewState.returned;
+    final blocked = open && t.status == ReportStatus.blocked;
+    final waiting = open && t.isWaiting;
+    final started = open && t.status == ReportStatus.inProgress;
+    final (tone, mark, state, key) = switch (column) {
+      BoardColumn.approved => (
+        Tone.green,
+        StateMark.approved,
+        'Approved',
+        null,
+      ),
+      BoardColumn.review => (Tone.purple, StateMark.review, '', null),
+      _ when returned => (Tone.amber, StateMark.toDo, 'Returned', null),
+      _ when blocked => (Tone.red, StateMark.blocked, 'Blocked', 'blocked'),
+      _ when waiting => (Tone.purple, StateMark.waiting, 'Waiting', 'waiting'),
+      _ when started => (Tone.blue, StateMark.doing, 'Started', 'started'),
+      _ => (Tone.neutral, StateMark.toDo, '', null),
+    };
+    final when = switch (column) {
+      BoardColumn.approved => '',
+      BoardColumn.review => t.pending ? 'In review' : sentText(t, today),
+      _ => due.isEmpty && state.isEmpty ? 'No due date' : due,
+    };
+    final Widget? before = chosen != null
+        ? Checkbox(
+            key: ValueKey('board-select-${t.id}'),
+            value: chosen,
+            onChanged: (_) => onTap(),
+            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          )
+        : onDone != null
+        ? _DoneButton(task: t, onDone: onDone!, big: true)
+        : null;
+    return TaskSlip(
+      // Late or due today says more than being started.
+      tone: !open
+          ? tone
+          : t.isOverdue(today)
+          ? Tone.red
+          : t.isDueToday(today) && !blocked
+          ? Tone.amber
+          : tone,
+      mark: mark,
+      state: state,
+      stateKey: key == null ? null : ValueKey('board-$key-${t.id}'),
+      when: when,
+      trailing: trailing,
+      chosen: chosen ?? false,
+      tapKey: ValueKey('board-card-${t.id}'),
+      onTap: onTap,
+      onHover: onHover,
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(before == null ? 16 : 6, 4, 16, 14),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (before != null)
+              SizedBox(width: 40, height: 40, child: Center(child: before)),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.only(top: 9),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (whose.isNotEmpty) ...[
+                      Row(
+                        children: [
+                          Initial(
+                            t.userId == meta.myId ? meta.myName : t.userName,
+                            size: 24,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: KeyedSubtree(
+                              key: ValueKey('board-whose-${t.id}'),
+                              child: Text(
+                                whose,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.bodyMedium?.copyWith(
+                                  color: context.clarity.textMuted,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                    ],
+                    title,
+                    ...under,
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   /// A button sharing a row (wide), or on its own line (narrow).
@@ -1526,7 +1649,14 @@ class _Card extends StatelessWidget {
 /// for review, the same as Mark done. An outlined tick, filled green when
 /// pointed at.
 class _DoneButton extends StatefulWidget {
-  const _DoneButton({required this.task, required this.onDone});
+  const _DoneButton({
+    required this.task,
+    required this.onDone,
+    this.big = false,
+  });
+
+  /// For a finger.
+  final bool big;
   final ActivityReport task;
   final VoidCallback onDone;
 
@@ -1552,13 +1682,13 @@ class _DoneButtonState extends State<_DoneButton> {
         onExit: (_) => setState(() => _hover = false),
         child: InkResponse(
           key: ValueKey('submit-${t.id}'),
-          radius: 16,
+          radius: widget.big ? 20 : 16,
           onTap: widget.onDone,
           child: SizedBox.square(
-            dimension: 22,
+            dimension: widget.big ? 40 : 22,
             child: Icon(
               _hover ? Icons.check_circle : Icons.check_circle_outline,
-              size: 20,
+              size: widget.big ? 24 : 20,
               semanticLabel: again
                   ? 'Send again for review'
                   : 'Mark done and send for review',
@@ -1650,7 +1780,11 @@ class _CardMenu extends StatefulWidget {
     this.onDelete,
     this.onSnooze,
     this.today,
+    this.big = false,
   });
+
+  /// For a finger.
+  final bool big;
 
   /// Snoozes it until a day (its owner, on their board).
   final ValueChanged<DateTime>? onSnooze;
@@ -1834,7 +1968,7 @@ class _CardMenuState extends State<_CardMenu> {
         ],
       ],
       builder: (context, controller, _) => SizedBox.square(
-        dimension: 24,
+        dimension: widget.big ? 40 : 24,
         child: Listener(
           onPointerDown: (_) => _byPointer = true,
           child: IconButton(
@@ -1842,7 +1976,7 @@ class _CardMenuState extends State<_CardMenu> {
             focusNode: _button,
             tooltip: 'More',
             padding: EdgeInsets.zero,
-            iconSize: 16,
+            iconSize: widget.big ? 20 : 16,
             style: IconButton.styleFrom(
               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
             ),

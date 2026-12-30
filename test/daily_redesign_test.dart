@@ -1,5 +1,6 @@
 import 'package:client_tracker/app.dart';
 import 'package:client_tracker/database/app_database_io.dart';
+import 'package:client_tracker/screens/daily_reports/task_slip.dart';
 import 'package:client_tracker/screens/daily_reports/week_view.dart';
 import 'package:client_tracker/services/daily_reports_service.dart';
 import 'package:client_tracker/state/app_state.dart';
@@ -310,6 +311,40 @@ void main() {
       expect(find.byKey(const ValueKey('week-card-1')), findsNothing);
     }
     expect(find.byKey(const ValueKey('today-report')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a phone: each task is a slip of its own, apart from the next', (
+    tester,
+  ) async {
+    await pump(tester, week: false, size: const Size(390, 844));
+    final slips = find.byType(TaskSlip);
+    expect(slips, findsAtLeastNWidgets(2));
+    final rects = [
+      for (final e in slips.evaluate())
+        tester.getRect(find.byElementPredicate((x) => x == e)),
+    ]..sort((a, b) => a.top.compareTo(b.top));
+    for (var i = 1; i < rects.length; i++) {
+      expect(rects[i].top - rects[i - 1].bottom, greaterThanOrEqualTo(12));
+    }
+    // Room for a finger on its tick and its menu.
+    expect(
+      tester
+          .getSize(
+            find
+                .byWidgetPredicate(
+                  (w) => switch (w.key) {
+                    ValueKey<String>(:final value) => value.startsWith(
+                      'submit-',
+                    ),
+                    _ => false,
+                  },
+                )
+                .first,
+          )
+          .width,
+      greaterThanOrEqualTo(40),
+    );
     expect(tester.takeException(), isNull);
   });
 

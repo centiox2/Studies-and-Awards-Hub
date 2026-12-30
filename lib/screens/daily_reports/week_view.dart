@@ -5,6 +5,7 @@ import '../../design/app_theme.dart';
 import '../../state/app_state.dart';
 import 'report_style.dart';
 import 'report_ui.dart';
+import 'task_slip.dart';
 
 final _dayNum = DateFormat('EEE d');
 final _weekday = DateFormat('EEE');
@@ -1172,7 +1173,7 @@ class _PhoneWeekState extends State<PhoneWeek> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          padding: const EdgeInsets.only(top: 18, bottom: 6),
+          padding: const EdgeInsets.only(top: 18, bottom: 10),
           child: Text(
             label,
             style: theme.textTheme.titleSmall?.copyWith(
@@ -1181,13 +1182,15 @@ class _PhoneWeekState extends State<PhoneWeek> {
             ),
           ),
         ),
-        Divider(height: 1, color: c.borderSubtle),
         for (final t in list)
-          _PhoneRow(
-            task: t,
-            meta: widget.meta,
-            overdue: late,
-            onOpen: widget.onOpen,
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: _PhoneRow(
+              task: t,
+              meta: widget.meta,
+              overdue: late,
+              onOpen: widget.onOpen,
+            ),
           ),
       ],
     );
@@ -1237,7 +1240,7 @@ class _PhoneWeekState extends State<PhoneWeek> {
   }
 }
 
-/// A task as a row in the phone's list.
+/// A task in the phone's list.
 class _PhoneRow extends StatelessWidget {
   const _PhoneRow({
     required this.task,
@@ -1262,75 +1265,67 @@ class _PhoneRow extends StatelessWidget {
     final who = t.reviewerName.trim().isNotEmpty
         ? t.reviewerName.trim().split(' ').first
         : '';
-    final (String? line, Color? color) = overdue && t.dueDate != null
-        ? (
-            'Was due ${DateFormat('EEE d MMM').format(t.dueDate!)}',
-            StateColors.blocked(theme),
-          )
-        : state == WeekState.review
-        ? (
-            who.isEmpty ? 'In review' : 'With $who for review',
-            StateColors.review(theme),
-          )
-        : state == WeekState.blocked
-        ? (
-            reason.isEmpty ? 'Blocked' : 'Blocked: $reason',
-            StateColors.blocked(theme),
-          )
-        : state == WeekState.waiting
-        ? (
-            reason.isEmpty ? 'Waiting' : 'Waiting on $reason',
-            StateColors.doing(theme),
-          )
-        : t.checklist.isNotEmpty
-        ? ('${t.checkedCount} of ${t.checklist.length} steps', null)
-        : student.isNotEmpty
-        ? (student, null)
-        : (null, null);
-    return InkWell(
-      key: ValueKey('week-card-${t.id ?? t.description}'),
+    final late = overdue && t.dueDate != null;
+    final (tone, word, said) = switch (state) {
+      WeekState.review => (
+        Tone.purple,
+        '',
+        who.isEmpty ? 'In review' : 'With $who for review',
+      ),
+      WeekState.approved => (Tone.green, state.label, ''),
+      WeekState.blocked => (Tone.red, state.label, ''),
+      WeekState.waiting => (Tone.purple, state.label, ''),
+      WeekState.doing => (Tone.blue, state.label, ''),
+      WeekState.toDo => (Tone.neutral, late ? '' : state.label, ''),
+    };
+    final line = [
+      if (reason.isNotEmpty && state == WeekState.blocked)
+        reason
+      else if (reason.isNotEmpty && state == WeekState.waiting)
+        'On $reason'
+      else if (t.checklist.isNotEmpty)
+        '${t.checkedCount} of ${t.checklist.length} steps'
+      else if (student.isNotEmpty)
+        student,
+    ].firstOrNull;
+    return TaskSlip(
+      tapKey: ValueKey('week-card-${t.id ?? t.description}'),
       onTap: () => onOpen(t),
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 12),
-        decoration: BoxDecoration(
-          border: Border(bottom: BorderSide(color: c.borderSubtle)),
-        ),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
+      tone: late ? Tone.red : tone,
+      mark: state.mark,
+      state: word,
+      when: late
+          ? 'Was due ${DateFormat('EEE d MMM').format(t.dueDate!)}'
+          : said.isEmpty && state != WeekState.approved && t.dueMinute != null
+          ? 'by ${dueTimeText(t.dueMinute!)}'
+          : said,
+      trailing: [
+        if (t.urgency == TaskUrgency.urgent || t.urgency == TaskUrgency.high)
+          Padding(
+            padding: const EdgeInsets.only(right: Dt.s12),
+            child: UrgencyIcon(t.urgency, size: 16),
+          ),
+      ],
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Padding(
-              padding: const EdgeInsets.only(top: 3),
-              child: StateIcon(state.mark, size: 15),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    t.description,
-                    style: theme.textTheme.bodyLarge?.copyWith(
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                  if (line != null)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 2),
-                      child: Text(
-                        line,
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          color: color ?? c.textMuted,
-                        ),
-                      ),
-                    ),
-                ],
+            Text(
+              t.description,
+              style: theme.textTheme.bodyLarge?.copyWith(
+                fontWeight: FontWeight.w500,
               ),
             ),
-            if (t.urgency == TaskUrgency.urgent ||
-                t.urgency == TaskUrgency.high)
+            if (line != null)
               Padding(
-                padding: const EdgeInsets.only(left: 8, top: 2),
-                child: UrgencyIcon(t.urgency, size: 16),
+                padding: const EdgeInsets.only(top: 2),
+                child: Text(
+                  line,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: c.textMuted,
+                  ),
+                ),
               ),
           ],
         ),

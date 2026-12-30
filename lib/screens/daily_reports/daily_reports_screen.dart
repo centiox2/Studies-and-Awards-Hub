@@ -973,6 +973,7 @@ class _SearchResultsState extends ConsumerState<_SearchResults> {
         ),
         const SizedBox(height: 8),
         ReportList(
+          apart: true,
           empty: const ListEmpty(
             'Nothing matches. Try fewer words, a person’s name, or a task '
             'number like #12.',
