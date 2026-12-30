@@ -226,6 +226,7 @@ class _StudentsReport extends ConsumerWidget {
             BoardCard('by-person', byPerson),
           ],
         ),
+        const BoardFoot(boardKey: 'reports.students', cards: []),
         const SizedBox(height: 8),
         Align(
           child: TextButton.icon(

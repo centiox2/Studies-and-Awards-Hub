@@ -333,6 +333,7 @@ class _TrendsViewState extends ConsumerState<_TrendsView> {
             ),
           ],
         ),
+        const BoardFoot(boardKey: 'reports.trends', cards: []),
       ],
     );
   }

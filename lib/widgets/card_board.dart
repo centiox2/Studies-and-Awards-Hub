@@ -524,6 +524,8 @@ class BoardFoot extends ConsumerWidget {
   });
 
   final String boardKey;
+
+  /// Without any that has a label, only that they can be moved is said.
   final List<BoardCard> cards;
   final int maxColumns;
 
@@ -540,18 +542,19 @@ class BoardFoot extends ConsumerWidget {
           style: Theme.of(context).textTheme.bodySmall
               ?.copyWith(color: context.clarity.textMuted),
         ),
-        TextButton.icon(
-          key: ValueKey('board-customise-$boardKey'),
-          onPressed: () => showBoardCardPicker(
-            context,
-            ref,
-            boardKey: boardKey,
-            cards: cards,
-            maxColumns: maxColumns,
+        if (cards.any((c) => c.label != null))
+          TextButton.icon(
+            key: ValueKey('board-customise-$boardKey'),
+            onPressed: () => showBoardCardPicker(
+              context,
+              ref,
+              boardKey: boardKey,
+              cards: cards,
+              maxColumns: maxColumns,
+            ),
+            icon: const Icon(Icons.tune, size: 16),
+            label: const Text('Choose cards'),
           ),
-          icon: const Icon(Icons.tune, size: 16),
-          label: const Text('Choose cards'),
-        ),
       ],
     ),
   );

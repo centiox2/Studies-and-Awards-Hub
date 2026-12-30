@@ -555,6 +555,9 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                           ],
                         ],
                       ),
+                      // (One day has a single card.)
+                      if (ranged)
+                        const BoardFoot(boardKey: 'reports.clients', cards: []),
                     ],
                     // About the tracker's numbers: not the students'.
                     if (view != SectionTab.students) ...[
