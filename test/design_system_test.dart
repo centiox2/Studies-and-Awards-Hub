@@ -432,7 +432,7 @@ void main() {
             )
             .first,
       );
-      for (var i = 0; i < 60; i++) {
+      for (var i = 0; i < 120; i++) {
         await each(i);
         final wrong = tester.takeException();
         expect(

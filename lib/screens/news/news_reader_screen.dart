@@ -340,10 +340,7 @@ class _Block extends ConsumerWidget {
               if (marker.isNotEmpty)
                 SizedBox(
                   width: 24,
-                  child: Text(
-                    marker,
-                    style: body.copyWith(color: c.textMuted),
-                  ),
+                  child: Text(marker, style: body.copyWith(color: c.textMuted)),
                 ),
               Expanded(child: Text(b.text, style: body)),
             ],
