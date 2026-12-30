@@ -78,6 +78,9 @@ jobs:
       - name: Code map is up to date
         run: dart run tool/codemap.dart --check
 
+      - name: Pages keep to the design system
+        run: dart run tool/style_check.dart
+
   # The tests, split over four machines at once.
   tests:
     name: Flutter tests ${{ matrix.shard }}/4

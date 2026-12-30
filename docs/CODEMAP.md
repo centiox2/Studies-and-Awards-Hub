@@ -1677,6 +1677,7 @@ suites: `test/cloud_sync_test.dart` (a fake online database in memory,
 | [staff_transactions_test.dart](../test/staff_transactions_test.dart) | Staff the admin allows see Revenue › All transactions (read only) and link transactions to tasks, from either side. |
 | [stale_applications_test.dart](../test/stale_applications_test.dart) | "No change in 14+ days" on Applications: anything the team did counts as work, so an application someone is working on is never flagged. |
 | [students_test.dart](../test/students_test.dart) | The whole notes, as students_notes sends them. |
+| [style_check_test.dart](../test/style_check_test.dart) | The check that keeps pages in the design system (tool/style_check.dart). |
 | [sweep/daily_sweep_test.dart](../test/sweep/daily_sweep_test.dart) | A bug sweep of Daily reports: every button on each view is pressed (in |
 | [sweep/roles_sweep_test.dart](../test/sweep/roles_sweep_test.dart) | A bug sweep of roles (Settings › Users): every button in the Roles |
 | [sweep_fixes_test.dart](../test/sweep_fixes_test.dart) | What the bug sweep (item 85) found, kept fixed. |
@@ -1767,5 +1768,6 @@ suites: `test/cloud_sync_test.dart` (a fake online database in memory,
 - [daily-reports-design-feedback-1.md](../docs/daily-reports-design-feedback-1.md): Daily reports design: changes, round 1
 - [daily-reports-review-2026-12.md](../docs/daily-reports-review-2026-12.md): Daily reports: review for staff and managers (December 2026)
 - [daily-reports.md](../docs/daily-reports.md): Daily reports
+- [design-system.md](../docs/design-system.md): The design system in short
 - [push-notifications.md](../docs/push-notifications.md): Notifications on Windows and Android
 - [tables.md](../docs/tables.md): Tables in the app (replacing Airtable)
