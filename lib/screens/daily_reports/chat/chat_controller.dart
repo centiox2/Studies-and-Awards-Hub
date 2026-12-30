@@ -192,17 +192,23 @@ class ChatController extends ChangeNotifier {
         ),
       );
     } catch (e) {
-      if (leftChat(e)) {
-        gone = true;
-        _chat = null;
-        return _changed();
-      }
+      if (_left(e)) return;
       // The one shown stays; asked again in a moment.
       if (_chat == null && _failed == null) {
         _failed = e;
         _changed();
       }
     }
+  }
+
+  /// When [e] says this person is no longer in the chat: nothing of it
+  /// stays on screen, whatever was being asked.
+  bool _left(Object e) {
+    if (!leftChat(e)) return false;
+    gone = true;
+    _chat = null;
+    _changed();
+    return true;
   }
 
   void _set(TaskChat next) {
@@ -260,7 +266,9 @@ class ChatController extends ChangeNotifier {
     if (last <= chat.upto && source is! InboxChatSource) return;
     _saidOpen = true;
     _told = last;
-    source.read(seen: last).then(_set).catchError((_) => _told = 0);
+    source.read(seen: last).then(_set).catchError((Object e) {
+      if (!_left(e)) _told = 0;
+    });
   }
 
   int _told = 0;
@@ -303,7 +311,9 @@ class ChatController extends ChangeNotifier {
 
   void _tellTyping(bool on) {
     if (_id == null) return;
-    source.read(typing: on).then(_set).catchError((_) {});
+    source.read(typing: on).then(_set).catchError((Object e) {
+      _left(e);
+    });
   }
 
   // ------------------------------------------------------------ Sending ---
@@ -386,6 +396,7 @@ class ChatController extends ChangeNotifier {
       _changed();
       return true;
     } catch (e) {
+      _left(e);
       final why = isConnectionError(e) ? 'No connection' : source.describe(e);
       if (onlyWords) {
         outgoing.remove(out);
