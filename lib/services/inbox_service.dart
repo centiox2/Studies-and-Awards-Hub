@@ -328,7 +328,7 @@ class InboxListNotifier extends AsyncNotifier<InboxList> {
       timer.cancel();
       timer = Timer.periodic(every, (_) => refresh());
       // (Not while the providers are being resumed.)
-      Timer.run(() {
+      scheduleMicrotask(() {
         if (ref.mounted) refresh();
       });
     });
