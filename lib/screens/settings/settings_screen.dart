@@ -43,6 +43,7 @@ import 'airtable_section.dart';
 import 'drive_section.dart';
 import 'import_dialog.dart';
 import 'departments_section.dart';
+import 'design_gallery.dart';
 import 'diagnostics_section.dart';
 import '../people/profile_sheet.dart' show MyProfileCard;
 import 'table_access_section.dart';
@@ -617,6 +618,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             'diagnostics log events errors copy server jobs support',
             DiagnosticsSection(serverAvailable: accounts && admin),
           ),
+          if (admin)
+            const _Entry(
+              'design',
+              'Design system',
+              'gallery colours fonts buttons parts look',
+              DesignSystemSection(),
+            ),
         ],
       ),
     ];
