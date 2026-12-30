@@ -328,6 +328,7 @@ class _DailyReportsScreenState extends ConsumerState<DailyReportsScreen> {
 
         // Assign a task, for everyone: beside New task on My week, and the
         // main button on Team (where work is given out).
+        final narrow = frame < MediaQuery.textScalerOf(context).scale(600);
         final assignButton = tab == SectionTab.team
             ? FilledButton.icon(
                 key: const ValueKey('assign-task-top'),
@@ -341,11 +342,7 @@ class _DailyReportsScreenState extends ConsumerState<DailyReportsScreen> {
                 onPressed: assignTask,
                 icon: const Icon(Icons.person_add_alt_1_outlined, size: 18),
                 // A narrow tablet: short, so the tools stay on one line.
-                label: Text(
-                  frame < MediaQuery.textScalerOf(context).scale(600)
-                      ? 'Assign'
-                      : 'Assign a task',
-                ),
+                label: Text(narrow ? 'Assign' : 'Assign a task'),
               );
 
         // Without the room for both, the tools get a line of their own under
@@ -379,7 +376,9 @@ class _DailyReportsScreenState extends ConsumerState<DailyReportsScreen> {
               onPressed: _openSearch,
               icon: const Icon(Icons.search, size: 20),
             ),
-          if (!phone)
+          // (An upright tablet: by pulling the page down, so the tools stay
+          // on one line.)
+          if (!phone && !(context.sizes.isTouch && narrow))
             IconButton(
               key: const ValueKey('reports-refresh'),
               tooltip: 'Refresh',

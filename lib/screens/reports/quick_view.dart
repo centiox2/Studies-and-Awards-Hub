@@ -507,6 +507,7 @@ class _SummaryCard extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           Wrap(
+            spacing: 12,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [splitLine, if (inline && footer != null) footer!],
           ),
@@ -532,7 +533,7 @@ class _MoneyLine extends StatelessWidget {
     this.inline = false,
   });
 
-  /// On the new/existing line: " · KSh 12,500", muted.
+  /// After the new/existing line (or under it, without the room), muted.
   final bool inline;
   final String amount;
   final String caption;
@@ -546,7 +547,7 @@ class _MoneyLine extends StatelessWidget {
       return InkWell(
         onTap: onTap,
         child: Text(
-          ' · $amount',
+          amount,
           style: Dt.tab(theme.textTheme.bodySmall!)
               .copyWith(color: c.textMuted),
         ),

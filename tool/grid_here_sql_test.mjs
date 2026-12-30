@@ -22,7 +22,7 @@ begin
   if private.grid_level(p_user, p_table) < p_min then raise exception 'unknown_table'; end if;
   return private.grid_level(p_user, p_table);
 end $$;
-insert into private.app_users values (1, 'Ellis'), (2, 'Devon'), (3, 'Tori'), (4, 'Jem', false);
+insert into private.app_users values (1, 'Ellis', true), (2, 'Devon', true), (3, 'Tori', true), (4, 'Jem', false);
 insert into private.grid_tables values (1), (2);
 insert into private.grid_fields values (11, 1, false), (12, 1, true), (21, 2, false);
 insert into private.grid_versions values (1, 7);
