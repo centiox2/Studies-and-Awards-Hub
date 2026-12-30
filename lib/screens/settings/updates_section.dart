@@ -196,7 +196,7 @@ class _UpdatesPanelState extends ConsumerState<UpdatesPanel>
                       SizedBox(height: wide ? Dt.s12 : Dt.s20),
                       ConstrainedBox(
                         constraints: BoxConstraints(
-                          maxWidth: wide ? box.maxWidth * .52 : double.infinity,
+                          maxWidth: wide ? box.maxWidth * .44 : double.infinity,
                         ),
                         child: updatesHere
                             ? UpdateRow(
@@ -310,6 +310,11 @@ class _PanelPainter extends CustomPainter {
 
 final _looks = <(RegExp, IconData, Tone)>[
   (RegExp(r'\bfixe[ds]\b|\bbug'), Icons.build_outlined, Tone.neutral),
+  (
+    RegExp('typeface|new look|design|redesign|colours of'),
+    Icons.palette_outlined,
+    Tone.purple,
+  ),
   (RegExp('inbox|chat|conversation|voice'), Icons.forum_outlined, Tone.blue),
   (
     RegExp('secur|password|sign(ing|ed)? in'),
@@ -329,7 +334,6 @@ final _looks = <(RegExp, IconData, Tone)>[
   (RegExp('task|to-do|daily report'), AppIcons.task, Tone.blue),
   (RegExp('report|insight|overview'), AppIcons.report, Tone.purple),
   (RegExp('news'), Icons.newspaper_outlined, Tone.red),
-  (RegExp('look|typeface|colour|design'), Icons.palette_outlined, Tone.purple),
   (RegExp('sync|offline|online'), Icons.cloud_outlined, Tone.blue),
 ];
 

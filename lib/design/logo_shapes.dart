@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui';
 
 // The company's logo as shapes, for what moves or is drawn very large
@@ -10,12 +11,30 @@ const logoHeight = 189.0;
 /// Where the gold line stops, from the left.
 const logoLineEnd = 215.0;
 
+/// The shapes with their curves smooth: through the middle of each side,
+/// but straight to a real corner.
 Path _outline(List<List<double>> shapes) {
   final path = Path();
   for (final s in shapes) {
-    path.moveTo(s[0], s[1]);
-    for (var i = 2; i < s.length; i += 2) {
-      path.lineTo(s[i], s[i + 1]);
+    final points = [
+      for (var i = 0; i < s.length; i += 2) Offset(s[i], s[i + 1]),
+    ];
+    final n = points.length;
+    Offset middle(int i) => (points[i % n] + points[(i + 1) % n]) / 2;
+    path.moveTo(middle(n - 1).dx, middle(n - 1).dy);
+    for (var i = 0; i < n; i++) {
+      final at = points[i];
+      final to = middle(i);
+      final before = (at - points[(i + n - 1) % n]).direction;
+      var turn = ((points[(i + 1) % n] - at).direction - before).abs();
+      if (turn > math.pi) turn = 2 * math.pi - turn;
+      if (turn > .7) {
+        path
+          ..lineTo(at.dx, at.dy)
+          ..lineTo(to.dx, to.dy);
+      } else {
+        path.quadraticBezierTo(at.dx, at.dy, to.dx, to.dy);
+      }
     }
     path.close();
   }
