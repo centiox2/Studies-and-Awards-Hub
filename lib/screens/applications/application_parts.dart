@@ -10,7 +10,7 @@ import '../../state/mobile_navigation.dart';
 import '../../widgets/app_dialog.dart';
 import '../../widgets/chart_tip.dart';
 import '../../widgets/clarity.dart';
-import '../../widgets/motion.dart' show showAppDialog;
+import '../../widgets/motion.dart' show Skeleton, showAppDialog;
 import '../../widgets/panels.dart';
 import '../students/students_screen.dart' show showStudentDetails;
 
