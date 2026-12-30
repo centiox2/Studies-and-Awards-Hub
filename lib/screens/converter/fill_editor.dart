@@ -119,12 +119,12 @@ class _FillEditorState extends ConsumerState<_FillEditor> {
       title: 'Fill in the form',
       scroll: _scroll,
       hint: _failed
-          ? 'Its fields can’t be read. Use “Sign or write on it” to put text '
+          ? 'Its fields can’t be read. Use “Sign a PDF” to put text '
                 'on the pages.'
           : fields == null
           ? 'Looking for its fields'
           : open.isEmpty
-          ? 'Nothing in it can be filled in. Use “Sign or write on it” to put '
+          ? 'Nothing in it can be filled in. Use “Sign a PDF” to put '
                 'text on the pages.'
           : 'Tap a box to answer it. $done of ${open.length} filled in.',
       tools: [

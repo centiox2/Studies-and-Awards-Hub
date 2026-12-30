@@ -27,53 +27,39 @@ import 'text/text_job.dart';
 import 'text_reader.dart' show readsPictures;
 import 'word/word_job.dart';
 
-/// Which part of the page a tool is in.
-enum ToolGroup {
-  make('Make a PDF'),
-  change('Change a PDF'),
-  turn('Turn it into something else');
-
-  const ToolGroup(this.label);
-  final String label;
-}
-
 /// What the converter can do with files.
 enum ConverterTool {
-  scan('Scan', 'Papers cut out, straight and clear', ToolGroup.make),
-  word('Word to PDF', 'Ready to send, no Word needed', ToolGroup.make),
-  sheet('Excel to PDF', 'A table that prints neatly', ToolGroup.make),
+  scan('Scan papers', 'Cut out, straight and clear'),
+  word('Word to PDF', 'Ready to send, no Word needed'),
+  sheet('Excel to PDF', 'A table that prints neatly'),
   pages(
-    'Make or arrange a PDF',
-    'Merge, split, reorder and turn pages',
-    ToolGroup.make,
+    'Join or split PDFs',
+    'Put files together, move, turn or take out pages',
   ),
-  sign('Sign or write on it', 'Signature, text, date, ticks', ToolGroup.change),
-  fill('Fill in a form', 'Answer a PDF’s own fields', ToolGroup.change),
-  stamp(
-    'Numbers and stamps',
-    '“Certified copy”, page 1 of 9',
-    ToolGroup.change,
-  ),
-  cover(
-    'Black out details',
-    'Hidden for good, on every page',
-    ToolGroup.change,
-  ),
-  password('Password', 'Put one on, or take it off', ToolGroup.change),
-  shrink('Make smaller', 'Under a portal’s size limit', ToolGroup.change),
-  text('Copy the text', 'Also from scans and photos', ToolGroup.turn),
-  toWord('PDF to Word', 'Text and tables you can change', ToolGroup.turn),
-  toPictures('PDF to pictures', 'A JPG or PNG of each page', ToolGroup.turn),
-  picture(
-    'Change pictures',
-    'JPG or PNG, exact size, passport photo',
-    ToolGroup.turn,
-  );
+  sign('Sign a PDF', 'Your signature, text, date, ticks'),
+  fill('Fill in a form', 'Answer a PDF’s own fields'),
+  stamp('Page numbers and stamps', '“Certified copy”, page 1 of 9'),
+  cover('Black out details', 'Hidden for good, on every page'),
+  password('PDF password', 'Put one on, or take it off'),
+  shrink('Make a file smaller', 'Under a portal’s limit'),
+  text('Copy the text out', 'Also from scans and photos'),
+  toWord('PDF to Word', 'Text and tables you can change'),
+  toPictures('PDF to pictures', 'A JPG or PNG of each page'),
+  picture('Resize a picture', 'Passport photo, exact size, JPG or PNG');
 
-  const ConverterTool(this.label, this.detail, this.group);
+  const ConverterTool(this.label, this.detail);
   final String label;
   final String detail;
-  final ToolGroup group;
+
+  /// What people come for most, first on the page; the rest come after.
+  static const popular = [word, pages, sign, shrink, picture, scan];
+
+  /// Every tool, the most used first.
+  static final byUse = [
+    ...popular,
+    for (final t in values)
+      if (!popular.contains(t)) t,
+  ];
 
   /// Whether it works on this [kind] of file.
   bool takes(FileKind kind) => switch (this) {

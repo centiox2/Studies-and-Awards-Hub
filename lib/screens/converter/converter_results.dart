@@ -32,8 +32,8 @@ class ConverterResults extends StatelessWidget {
           padding: const EdgeInsets.only(bottom: 10),
           child: Text.rich(
             TextSpan(
-              text: results.isEmpty ? 'Results' : 'Ready',
-              style: theme.textTheme.titleSmall,
+              text: 'Finished files',
+              style: theme.textTheme.titleMedium,
               children: [
                 TextSpan(
                   text: '  Save what you need: closing the app clears them',
@@ -58,7 +58,8 @@ class ConverterResults extends StatelessWidget {
           ClarityCard(
             key: const ValueKey('converter-no-results'),
             child: Text(
-              'What you make shows here, to look at, save or send.',
+              'What you make shows here. Then you can look at it, save it or '
+              'send it.',
               style: theme.textTheme.bodySmall?.copyWith(color: c.textMuted),
             ),
           ),

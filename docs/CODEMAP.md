@@ -195,7 +195,7 @@ Reading and writing the device database.
 
 | File | What it is | Declares |
 | --- | --- | --- |
-| [login_screen.dart](../lib/screens/auth/login_screen.dart) | The first screen when nobody is signed in: username, password and "Remember me". A brand-new online database (no accounts yet) asks for the first admin account instead; | LoginScreen, PasswordField, newPasswordProblem(), showChangeOwnPassword() |
+| [login_screen.dart](../lib/screens/auth/login_screen.dart) | The first screen when nobody is signed in: username, password and "Remember me". A brand-new online database (no accounts yet) asks for the first admin account instead; | LoginScreen, PasswordField, newPasswordProblem(), weakPasswordProblem(), showChangeOwnPassword() |
 | [profile_picker.dart](../lib/screens/auth/profile_picker.dart) | The first screen at every launch: who is using the app. Admin opens the admin portal (its password); the other profiles open straight away, or with the password the admin gave them. | ProfilePickerScreen |
 | [sign_in_screen.dart](../lib/screens/auth/sign_in_screen.dart) | Admin sign-in for the workspace. The first time (no admin password yet) it asks you to create one instead. | showAdminSignIn(), SignInScreen |
 
@@ -301,11 +301,12 @@ Reading and writing the device database.
 | [home_actions.dart](../lib/screens/home/home_actions.dart) | What can be started from Home, by what the person may do. The phone's Home button offers the same when held. | homeActionsProvider, writeTodaysReport(), addTableRecord() |
 | [home_data.dart](../lib/screens/home/home_data.dart) | Why something needs the person, in the order it shows. | homeNow(), homeClockProvider, HomeClock, homeGreeting(), homeGreetingProvider, HomeNeedKind, HomeNeed, homeNeeds(), homeSummary(), homeReviewsProvider, homeMentionsProvider, homeTodosProvider, HomeDay, homeDayProvider +2 more |
 | [home_day_card.dart](../lib/screens/home/home_day_card.dart) | "My day": today's report, the to-dos for today (ticked off and added here) and who's away. | HomeDayCard |
+| [home_hero.dart](../lib/screens/home/home_hero.dart) | The top of Home, in the office's navy and gold: hello, the day in a line, and what to start. One gold button for what matters most now, the next two beside it, the rest under More. | HomeHero |
 | [home_moved_note.dart](../lib/screens/home/home_moved_note.dart) | "The menu is shorter. Nothing was removed.": each page that moved and that this person has, with the way to it. | menuMovedProvider, MenuMovedNotifier, MenuMovedNote |
 | [home_needs_card.dart](../lib/screens/home/home_needs_card.dart) | "Needs you": everything waiting for the person in one list, the most pressing first, with what can be done about it on the spot. | HomeNeedsCard |
 | [home_pages_card.dart](../lib/screens/home/home_pages_card.dart) | Every page this person has, in the menu's order (starred ones first), each with a live line; then the other things they starred (a tab of a page, a table, a report). | homePageLineProvider, HomePagesCard |
 | [home_rows.dart](../lib/screens/home/home_rows.dart) | A row on Home: an icon, a title over one quiet line, and what can be done with it at the end. A tap opens it. At least 48 px high. | HomeRow |
-| [home_screen.dart](../lib/screens/home/home_screen.dart) | Home, the page the app opens on: hello and the day in a line, search, what to start, then what needs the person, their day and where they left off (on a phone, every page they have too). | HomeScreen |
+| [home_screen.dart](../lib/screens/home/home_screen.dart) | Home, the page the app opens on: hello, the day in a line and what to start, then what needs the person, their day and where they left off (on a phone, every page they have too). | HomeScreen |
 | [home_side_cards.dart](../lib/screens/home/home_side_cards.dart) | "Continue": what was opened last on this device, to go back to. | HomeRecentCard, HomeFiguresCard |
 
 ### `lib/screens/inbox/`
@@ -577,6 +578,7 @@ Work that isn't UI: online calls, sync, notifications, logs, exports.
 | [os_version.dart](../lib/services/os_version.dart) | Exports os_version_stub.dart. |  |
 | [os_version_io.dart](../lib/services/os_version_io.dart) | The system's name and version, e.g. "Windows 11 Pro 10.0 (Build 26300)", shortened. | osVersion() |
 | [os_version_stub.dart](../lib/services/os_version_stub.dart) | The system's name and version (none in a browser). | osVersion() |
+| [password_check.dart](../lib/services/password_check.dart) | How hard a password is to guess, as shown while one is chosen. | PasswordStrength, passwordStrength(), LeakLookup, leakLookupProvider, passwordLeaked() |
 | [payment_text_parser.dart](../lib/services/payment_text_parser.dart) | One payment found in a message. | ParsedPayment, parsePayments() |
 | [phone_alerts.dart](../lib/services/phone_alerts.dart) | Android: notifications with the app closed. Every 15 minutes or so (Android decides exactly when), a background check asks for new Daily reports notifications with the account kept signed in on the phone, and to-dos with… | alertsToShow(), newestId(), PhoneAlerts, upcomingTodos(), todoAlertId(), backgroundCheck() |
 | [phone_alerts_io.dart](../lib/services/phone_alerts_io.dart) | How a notification is shown: in the channel of [sound], or without a sound in the quiet one. | phoneNotifications(), phoneDetails(), useChannel(), dropOtherChannels(), channelOff(), openSettings(), askPhonePermission(), showOnPhone(), endSignInLater(), scheduleCheck(), scheduleTodos(), cancelTodo(), phoneBackgroundCheck(), alertTag() +4 more |
@@ -652,7 +654,7 @@ The connection to Supabase and the sync engine.
 | [converter_files_web.dart](../lib/services/converter/converter_files_web.dart) | Saves [file] where the person says; where, or null when they changed their mind. (A browser puts it with its downloads.) | readFileAt(), saveConverted(), saveAllToFolder(), openConverted(), shareConverted(), forgetPicked() |
 | [converter_jobs.dart](../lib/services/converter/converter_jobs.dart) | A file to convert. | SourceFile, baseNameOf(), ConvertedFile, ConvertJob, PartHost, PagePaper, PageChoice, BuildPdfJob, ShrinkJob, PdfToPicturesJob, PictureCrop, PictureJob |
 | [converter_problem.dart](../lib/services/converter/converter_problem.dart) | Why a file couldn't be converted, in words for the person. | ConverterProblem, ConverterLimits, sizeInWords() |
-| [converter_state.dart](../lib/services/converter/converter_state.dart) | What the page shows. | ToolGroup, ConverterTool, ConverterItem, PageSlot, SplitWay, SizeWay, ConverterOptions, ConverterPreset, ConverterResult, ConverterState, Signature, ConverterTools, signatureOf(), converterToolsProvider +3 more |
+| [converter_state.dart](../lib/services/converter/converter_state.dart) | What the page shows. | ConverterTool, ConverterItem, PageSlot, SplitWay, SizeWay, ConverterOptions, ConverterPreset, ConverterResult, ConverterState, Signature, ConverterTools, signatureOf(), converterToolsProvider, lookInside() +2 more |
 | [deflate.dart](../lib/services/converter/deflate.dart) | Unpacking and packing zlib data with a ceiling on what comes out, so a small file that unpacks to gigabytes is stopped early. |  |
 | [deflate_io.dart](../lib/services/converter/deflate_io.dart) | Unpacks [data] (with [raw], deflate without the zlib header, as in zip files). Damaged data gives what could be read; more than [max] bytes is refused. | inflate(), deflate() |
 | [deflate_web.dart](../lib/services/converter/deflate_web.dart) | Unpacks [data] (with [raw], deflate without the zlib header, as in zip files). Damaged data gives what could be read; more than [max] bytes is refused. | inflate(), deflate() |
@@ -779,7 +781,9 @@ Shared widgets used across pages.
 | [menu_row.dart](../lib/widgets/menu_row.dart) | A menu row in the desktop-app style: a muted 16px icon, the label, and the keyboard shortcut (if any) in a quiet key cap at the end. | MenuRow, KeyCap |
 | [motion.dart](../lib/widgets/motion.dart) | The app's motion: short, quiet and purposeful. Everything here turns off when the device asks for reduced motion. | Motion, FadeThroughSwitcher, FadeSlideIn, AnimatedValueText, GrowIn, AnimatedFraction, LiveDot, PhonePageRoute, LiftedDrag, Skeleton, AnimatedHighlight |
 | [numeric_field.dart](../lib/widgets/numeric_field.dart) | A fast numeric field for cumulative client counts. - Non-negative integers only; empty counts as 0. - Content is fully selected on focus so typing replaces it instantly. | NumericField, PlusOne |
+| [offline_details.dart](../lib/widgets/offline_details.dart) | "You're offline": since when, what waits on this device, what still works, and Try again. | showOfflineDetails() |
 | [panels.dart](../lib/widgets/panels.dart) | A card's look: the usual surface, or the calm amber tint used for AI output and insights. | PanelTone, AppPanel, NewExistingLegend, ChartDay, StackedDayChart |
+| [password_strength.dart](../lib/widgets/password_strength.dart) | Three bars and a word under a new password: how hard it is to guess. Nothing until something is typed. | PasswordStrengthLine |
 | [pdf_pages.dart](../lib/widgets/pdf_pages.dart) | A PDF, page under page. Only the pages on the screen (and just beside it) are drawn, one at a time, and let go once scrolled away: a long file takes no more memory than a short one. All of them used to be drawn at once: | PdfDraw, PdfPages |
 | [phone_bits.dart](../lib/widgets/phone_bits.dart) | Phones: a page's main action, floating over the bottom right corner. | PhoneFab, WithPhoneFab, PhoneMenuItem, PhoneMoreMenu, PhoneChoice, PhoneFilterButton, showPhoneFilters(), PhoneFilterRow, PhoneFilterSwitch, PhoneListLine, PhoneRecordRow |
 | [queued_edits.dart](../lib/widgets/queued_edits.dart) | Edits made offline to one task, student or record of a table, waiting to be sent: what each is, when it was made, and Try again / Discard. Nothing when none wait. | QueuedEditsBox, QueuedEditRow, showQueuedEdits() |
@@ -844,6 +848,7 @@ first (`p_token`) and checks access with `private.` helpers.
 | `admin_save_department` | [20261109120000_daily_reports.sql](../supabase/migrations/20261109120000_daily_reports.sql) |  | [daily_reports_service.dart](../lib/services/daily_reports_service.dart) |
 | `admin_save_role` | [20270106090000_action_rights.sql](../supabase/migrations/20270106090000_action_rights.sql) |  | [cloud_sync.dart](../lib/state/cloud_sync.dart) |
 | `admin_save_user` | [20261109120000_daily_reports.sql](../supabase/migrations/20261109120000_daily_reports.sql) |  | [supabase_cloud_api.dart](../lib/services/cloud/supabase_cloud_api.dart) |
+| `admin_security` | [20270127090000_security_overview.sql](../supabase/migrations/20270127090000_security_overview.sql) |  |  |
 | `admin_set_department_members` | [20261206090000_departments_manage.sql](../supabase/migrations/20261206090000_departments_manage.sql) |  | [daily_reports_service.dart](../lib/services/daily_reports_service.dart) |
 | `admin_set_password` | [20261121090000_review2_auth.sql](../supabase/migrations/20261121090000_review2_auth.sql) |  | [supabase_cloud_api.dart](../lib/services/cloud/supabase_cloud_api.dart) |
 | `admin_set_profile_password` | [20261121090000_review2_auth.sql](../supabase/migrations/20261121090000_review2_auth.sql) |  | [supabase_cloud_api.dart](../lib/services/cloud/supabase_cloud_api.dart) |
@@ -1066,7 +1071,7 @@ first (`p_token`) and checks access with `private.` helpers.
 | `user_notify_prefs_set` | [20261225090000_notification_settings.sql](../supabase/migrations/20261225090000_notification_settings.sql) |  | [account_services.dart](../lib/services/account_services.dart) |
 | `user_notify_settings_set` | [20261225090000_notification_settings.sql](../supabase/migrations/20261225090000_notification_settings.sql) |  | [account_services.dart](../lib/services/account_services.dart) |
 | `user_session` | [20261121090000_review2_auth.sql](../supabase/migrations/20261121090000_review2_auth.sql) |  | [supabase_cloud_api.dart](../lib/services/cloud/supabase_cloud_api.dart) |
-| `user_session_touch` | [20261211090000_sign_ins_notify_prefs_sync_health.sql](../supabase/migrations/20261211090000_sign_ins_notify_prefs_sync_health.sql) |  | [cloud_sync.dart](../lib/state/cloud_sync.dart) |
+| `user_session_touch` | [20270127090000_security_overview.sql](../supabase/migrations/20270127090000_security_overview.sql) |  | [cloud_sync.dart](../lib/state/cloud_sync.dart) |
 | `user_sessions` | [20261121090000_review2_auth.sql](../supabase/migrations/20261121090000_review2_auth.sql) |  | [account_services.dart](../lib/services/account_services.dart) |
 | `user_setup` | [20261109090000_user_accounts.sql](../supabase/migrations/20261109090000_user_accounts.sql) |  | [supabase_cloud_api.dart](../lib/services/cloud/supabase_cloud_api.dart) |
 | `user_sign_out_sessions` | [20261121090000_review2_auth.sql](../supabase/migrations/20261121090000_review2_auth.sql) |  | [account_services.dart](../lib/services/account_services.dart) |
@@ -1605,6 +1610,7 @@ first (`p_token`) and checks access with `private.` helpers.
 - [20270125100000_grid_new_choices.sql](../supabase/migrations/20270125100000_grid_new_choices.sql): A tag that isn't there yet is made while a cell is filled in (docs/tables.md). Asked 2026-12-30: as in Airtable, for everyone who may change the table's records.
 - [20270125110000_grid_here.sql](../supabase/migrations/20270125110000_grid_here.sql): Who has a table open, and which cell they are in (docs/tables.md). Asked 2026-12-30: the whole team uses the tables, so each sees where the others are changing something.
 - [20270126090000_inbox.sql](../supabase/migrations/20270126090000_inbox.sql): The Inbox: chats between two people and groups (docs/inbox.md). * Only the people in a chat read it. There is no way round that for an admin: every function here starts from private.inbox_me.
+- [20270127090000_security_overview.sql](../supabase/migrations/20270127090000_security_overview.sql): Security (5.0 plan, batch L): * Someone signing in on a device they haven't used before is told so on the devices they are signed in on already ("new_device"). * Admins get one look at the accounts:
 
 ## Edge functions (`supabase/functions/`)
 
@@ -1719,6 +1725,7 @@ suites: `test/cloud_sync_test.dart` (a fake online database in memory,
 | [overview_cards_test.dart](../test/overview_cards_test.dart) | Tests: ranking helpers; rankCounts sorts by count then name and folds the rest; destinations map to flags only when the country is known |
 | [overview_week_picker_test.dart](../test/overview_week_picker_test.dart) | Picking a week in the Overview's header moves every dated card to it, not only the week's own card. |
 | [panel_walk_test.dart](../test/panel_walk_test.dart) | The task panel through a working day, as the staff use it: a task they were given, one that came back, one with the reviewer, one they help with, one they review, and a new one; |
+| [password_check_test.dart](../test/password_check_test.dart) | Tests: how strong: length first, runs and own names add nothing; leaked: only five letters of its SHA-1 are asked about |
 | [payment_parser_test.dart](../test/payment_parser_test.dart) | Tests: the example M-Pesa photo: amount received, not the balances; several messages in one photo, and OCR mistakes in numbers; personal M-Pesa  |
 | [pdf_pages_test.dart](../test/pdf_pages_test.dart) | Looking at a PDF takes little memory: only the pages on the screen are drawn, and none bigger than it needs to be. |
 | [perf/draw_cost_test.dart](../test/perf/draw_cost_test.dart) | What the speed check found slow to draw, kept from coming back: an Opacity layer on every dimmed tracker field, a fade over the whole page on every page change. |
@@ -1806,6 +1813,7 @@ suites: `test/cloud_sync_test.dart` (a fake online database in memory,
 | [notifications_sql_test.mjs](../tool/notifications_sql_test.mjs) | Notifications on their own: the accounts, tasks and tables they look at |
 | [review_server_sql_test.mjs](../tool/review_server_sql_test.mjs) | The server fixes of the whole-app review on their own: the tables and |
 | [security_audit_sql_test.mjs](../tool/security_audit_sql_test.mjs) | Real upsert path: a fast device cannot pin subsequent edits or rewrite history. |
+| [security_overview_sql_test.mjs](../tool/security_overview_sql_test.mjs) | A sign-in on a device that is new for someone, and the admins' look at |
 | [staff_profiles_sql_test.mjs](../tool/staff_profiles_sql_test.mjs) | Staff profiles and the welcome checklist on their own: the tables and |
 | [sync_groups_sql_test.mjs](../tool/sync_groups_sql_test.mjs) | sync_read_changed on its own: sync_read and the sign-in checks are |
 | [task_chat_sql_test.mjs](../tool/task_chat_sql_test.mjs) | A task's conversation on its own: files and voice messages, answers, |

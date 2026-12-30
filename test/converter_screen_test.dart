@@ -224,6 +224,19 @@ void main() {
 
   Finder key(String k) => find.byKey(ValueKey(k));
 
+  /// Taps a tool's card, opening the list of all of them when it's there.
+  Future<void> chooseTool(WidgetTester tester, Finder tool) async {
+    if (tool.evaluate().isEmpty) {
+      await tester.ensureVisible(key('converter-more-tools'));
+      await tester.pump();
+      await tester.tap(key('converter-more-tools'));
+      await tester.pump();
+    }
+    await tester.ensureVisible(tool);
+    await tester.pump();
+    await tester.tap(tool);
+  }
+
   group('page', () {
     testWidgets('empty: what it does, and that nothing is sent', (
       tester,
@@ -249,7 +262,14 @@ void main() {
       );
       expect(find.textContaining('Notes.txt: this kind'), findsOneWidget);
       expect(key('converter-tool-picture'), findsNothing);
-      expect(key('converter-tool-toPictures'), findsOneWidget);
+      // The likeliest first; the rest behind one button.
+      expect(key('converter-tool-pages'), findsOneWidget);
+      expect(key('converter-tool-toPictures'), findsNothing);
+      await chooseTool(tester, key('converter-tool-toPictures'));
+      await tester.pump();
+      expect(c.read(converterProvider).tool, ConverterTool.toPictures);
+      await chooseTool(tester, key('converter-tool-pages'));
+      await tester.pump();
       expect(find.text('5 pages'), findsOneWidget);
     });
 
@@ -351,7 +371,7 @@ void main() {
         ('Statement.docx', wordFile),
         ('Letter.pdf', letter),
       ]);
-      await tester.tap(key('converter-tool-word'));
+      await chooseTool(tester, key('converter-tool-word'));
       await tester.pump();
       expect(find.textContaining('not used here'), findsOneWidget);
       expect(find.text('Make 2 PDFs'), findsOneWidget);
@@ -402,7 +422,7 @@ void main() {
     ) async {
       final c = await show(tester);
       await add(tester, c, [('Letter.pdf', letter)]);
-      await tester.tap(key('converter-tool-shrink'));
+      await chooseTool(tester, key('converter-tool-shrink'));
       await tester.pump();
       await tester.tap(key('converter-preset-Under 500 KB'));
       await tester.pump();
@@ -440,7 +460,7 @@ void main() {
     ) async {
       final c = await show(tester);
       await add(tester, c, [('Letter.pdf', letter)]);
-      await tester.tap(key('converter-tool-shrink'));
+      await chooseTool(tester, key('converter-tool-shrink'));
       await tester.pump();
       final field = find.descendant(
         of: key('converter-limit'),
@@ -508,9 +528,7 @@ void main() {
       await add(tester, c, [('Letter.pdf', letter), ('Photo.jpg', portrait)]);
       for (final t in ['shrink', 'picture', 'pages']) {
         final tool = key('converter-tool-$t');
-        if (tool.evaluate().isEmpty) continue;
-        await seen(tester, tool);
-        await tester.tap(tool);
+        await chooseTool(tester, tool);
         await settle(tester);
         expect(tester.takeException(), isNull, reason: t);
       }
@@ -519,7 +537,7 @@ void main() {
     testWidgets('passport photo: dragged into place', (tester) async {
       final c = await show(tester);
       await add(tester, c, [('Photo.jpg', portrait)]);
-      await tester.tap(key('converter-tool-picture'));
+      await chooseTool(tester, key('converter-tool-picture'));
       await tester.pump();
       final n = c.read(converterProvider.notifier);
       n.setOptions(
@@ -566,6 +584,10 @@ void main() {
 
   group('the newer tools', () {
     Future<void> tap(WidgetTester tester, String k) async {
+      if (k.startsWith('converter-tool-')) {
+        await chooseTool(tester, key(k));
+        return settle(tester);
+      }
       if (find
           .descendant(
             of: key('converter-scroll'),

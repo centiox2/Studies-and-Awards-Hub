@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../design/app_icons.dart';
 import '../../design/app_theme.dart';
 import '../../services/app_diagnostic_log.dart';
 import '../../services/converter/converter_files.dart';
@@ -17,6 +18,7 @@ import '../../services/photo_text.dart' show photoDropSupported;
 import '../../widgets/app_layout.dart';
 import '../../widgets/clarity.dart';
 import '../../widgets/kept_pages.dart';
+import '../../widgets/parts/parts.dart';
 import 'converter_options.dart';
 import 'converter_results.dart';
 import 'more_options.dart';
@@ -223,7 +225,11 @@ class _ConverterScreenState extends ConsumerState<ConverterScreen> {
     final pad = clarityPagePadding(MediaQuery.sizeOf(context).width);
     final page = LayoutBuilder(
       builder: (context, box) {
-        final wide = _wide = box.maxWidth >= 1000;
+        // Before there's anything to show beside it, the tools have the
+        // whole width.
+        final wide = _wide =
+            box.maxWidth >= 1000 &&
+            (s.items.isNotEmpty || s.results.isNotEmpty);
         final body = Form(
           key: _form,
           child: Scaffold(
@@ -353,13 +359,13 @@ class _ConverterScreenState extends ConsumerState<ConverterScreen> {
             onScan: _scans ? _scan : null,
           ),
         ),
-        for (final g in ToolGroup.values)
-          box(_WhatItDoes(group: g, onPick: _start)),
+        box(_Tools(onPick: _start)),
       ];
     }
     return [
       ...results,
       ...problems,
+      box(const _Step(1, 'Your files'), gap: Dt.s12),
       box(
         _Files(
           state: s,
@@ -367,10 +373,16 @@ class _ConverterScreenState extends ConsumerState<ConverterScreen> {
           onAdd: _pick,
           onScan: _scans ? _scan : null,
         ),
+        gap: Dt.s24,
       ),
-      if (s.tools.isNotEmpty) box(_ToolPicker(state: s)),
-      if (s.tool != null && s.tool != ConverterTool.word)
+      if (s.tools.isNotEmpty) ...[
+        box(const _Step(2, 'What do you want to do?'), gap: Dt.s12),
+        box(_ToolPicker(state: s), gap: Dt.s24),
+      ],
+      if (s.tool != null && s.tool != ConverterTool.word) ...[
+        box(const _Step(3, 'Check the choices'), gap: Dt.s12),
         box(ConverterOptionsCard(state: s, thumbs: _thumbs)),
+      ],
       if (s.tool == ConverterTool.pages) PageGrid(state: s, thumbs: _thumbs),
     ];
   }
@@ -406,7 +418,7 @@ class _Welcome extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.symmetric(
             horizontal: Dt.s24,
-            vertical: Dt.s40,
+            vertical: Dt.s24,
           ),
           child: Column(
             children: [
@@ -433,16 +445,17 @@ class _Welcome extends StatelessWidget {
                 reading
                     ? 'Reading your files'
                     : photoDropSupported
-                    ? 'Drop files here'
+                    ? 'Drop a file here to start'
                     : onScan != null
                     ? 'Scan papers or choose files'
-                    : 'Choose files',
+                    : 'Choose a file to start',
                 textAlign: TextAlign.center,
                 style: theme.textTheme.titleLarge,
               ),
               const SizedBox(height: 6),
               Text(
-                'Word, Excel, PDF, JPG, PNG and iPhone HEIC photos. One or many.',
+                'Word, Excel, PDF or photos, one or many. Then say what to do '
+                'with them.',
                 textAlign: TextAlign.center,
                 style: theme.textTheme.bodyMedium?.copyWith(color: c.textMuted),
               ),
@@ -534,50 +547,184 @@ IconData converterToolIcon(ConverterTool t) => switch (t) {
   ConverterTool.picture => Icons.crop,
 };
 
-/// What can be done, each opening the file chooser for it.
-class _WhatItDoes extends StatelessWidget {
-  const _WhatItDoes({required this.group, required this.onPick});
-  final ToolGroup group;
+/// A numbered step: what this part of the page is for.
+class _Step extends StatelessWidget {
+  const _Step(this.number, this.text);
+  final int number;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final c = context.clarity;
+    return Semantics(
+      header: true,
+      label: 'Step $number: $text',
+      excludeSemantics: true,
+      child: Row(
+        children: [
+          Container(
+            width: 24,
+            height: 24,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(color: c.accent, shape: BoxShape.circle),
+            child: MediaQuery.withNoTextScaling(
+              child: Text(
+                '$number',
+                style: theme.textTheme.labelMedium?.copyWith(
+                  color: c.onAccent,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: Dt.s8),
+          Expanded(child: Text(text, style: theme.textTheme.titleMedium)),
+        ],
+      ),
+    );
+  }
+}
+
+/// A colour for each tool, so it's found again by eye.
+Tone _toneOf(ConverterTool t) => switch (t) {
+  ConverterTool.word || ConverterTool.toWord => Tone.blue,
+  ConverterTool.sheet || ConverterTool.text => Tone.green,
+  ConverterTool.pages ||
+  ConverterTool.stamp ||
+  ConverterTool.toPictures => Tone.red,
+  ConverterTool.sign || ConverterTool.fill => Tone.purple,
+  ConverterTool.shrink || ConverterTool.picture => Tone.amber,
+  ConverterTool.scan ||
+  ConverterTool.cover ||
+  ConverterTool.password => Tone.neutral,
+};
+
+class _ToolIcon extends StatelessWidget {
+  const _ToolIcon(this.tool, {this.size = 40});
+  final ConverterTool tool;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final tone = toneColors(_toneOf(tool), Theme.of(context));
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color: tone.bg,
+        borderRadius: BorderRadius.circular(Dt.rSm),
+      ),
+      child: Icon(converterToolIcon(tool), size: size / 2, color: tone.fg),
+    );
+  }
+}
+
+/// Nothing added yet: what people come for most, large; the rest in a list
+/// under it. Each opens the file chooser for it.
+class _Tools extends StatelessWidget {
+  const _Tools({required this.onPick});
   final void Function(ConverterTool tool) onPick;
 
   @override
   Widget build(BuildContext context) {
-    final phone = MediaQuery.sizeOf(context).width < 600;
+    final theme = Theme.of(context);
+    final rest = ConverterTool.byUse.skip(ConverterTool.popular.length);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          padding: const EdgeInsets.only(bottom: 10),
+          padding: const EdgeInsets.only(top: Dt.s8, bottom: Dt.s12),
           child: Text(
-            group.label,
-            style: Theme.of(context).textTheme.titleSmall,
+            'Or start with what you want to do',
+            style: theme.textTheme.titleMedium,
           ),
         ),
         _Cards(
           least: 2,
+          most: 3,
           children: [
-            for (final t in ConverterTool.values)
-              if (t.group == group)
-                _ToolCard(
-                  key: ValueKey('converter-start-${t.name}'),
-                  tool: t,
-                  chosen: false,
-                  brief: phone,
-                  onTap: () => onPick(t),
-                ),
+            for (final t in ConverterTool.popular)
+              _ToolCard(
+                key: ValueKey('converter-start-${t.name}'),
+                tool: t,
+                chosen: false,
+                onTap: () => onPick(t),
+              ),
           ],
+        ),
+        Padding(
+          padding: const EdgeInsets.only(top: Dt.s24, bottom: Dt.s12),
+          child: Text('More tools', style: theme.textTheme.titleMedium),
+        ),
+        ClarityCard(
+          padding: const EdgeInsets.all(Dt.s8),
+          child: LayoutBuilder(
+            builder: (context, box) {
+              final wide = MediaQuery.textScalerOf(context).scale(320);
+              final cols = box.maxWidth >= wide * 2 ? 2 : 1;
+              return Wrap(
+                children: [
+                  for (final t in rest)
+                    SizedBox(
+                      width: box.maxWidth / cols,
+                      child: _ToolRow(
+                        key: ValueKey('converter-start-${t.name}'),
+                        tool: t,
+                        onTap: () => onPick(t),
+                      ),
+                    ),
+                ],
+              );
+            },
+          ),
         ),
       ],
     );
   }
 }
 
+/// One of the tools used less.
+class _ToolRow extends StatelessWidget {
+  const _ToolRow({super.key, required this.tool, required this.onTap});
+  final ConverterTool tool;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(Dt.rSm),
+      child: Padding(
+        padding: const EdgeInsets.all(Dt.s8),
+        child: Row(
+          children: [
+            _ToolIcon(tool, size: 32),
+            const SizedBox(width: Dt.s12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(tool.label, style: theme.textTheme.titleSmall),
+                  Text(tool.detail, style: theme.textTheme.bodySmall),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 /// Equal cards, as many beside each other as fit.
 class _Cards extends StatelessWidget {
-  const _Cards({required this.children, this.least = 1});
+  const _Cards({required this.children, this.least = 1, this.most = 4});
 
   /// Beside each other even where it's narrow.
   final int least;
+  final int most;
   final List<Widget> children;
 
   @override
@@ -587,7 +734,7 @@ class _Cards extends StatelessWidget {
       final few = math.min(least, children.length);
       final n = (box.maxWidth / (190 * scale)).floor().clamp(
         few,
-        children.length,
+        math.max(few, math.min(most, children.length)),
       );
       // Not one alone on the last line.
       final per = children.length % n == 1 && n > 2 ? n - 1 : n;
@@ -623,11 +770,9 @@ class _ToolCard extends StatelessWidget {
     required this.tool,
     required this.chosen,
     required this.onTap,
-    this.brief = false,
   });
 
   final ConverterTool tool;
-  final bool brief;
   final bool chosen;
   final VoidCallback? onTap;
 
@@ -635,6 +780,8 @@ class _ToolCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final c = context.clarity;
+    // A phone: the picture over the words, which need the width.
+    final narrow = MediaQuery.sizeOf(context).width < 600;
     return Semantics(
       button: true,
       selected: chosen,
@@ -655,27 +802,25 @@ class _ToolCard extends StatelessWidget {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Padding(
-                  padding: const EdgeInsets.only(top: 1),
-                  child: Icon(
-                    converterToolIcon(tool),
-                    size: 20,
-                    color: chosen ? c.accent : c.textSecondary,
-                  ),
-                ),
-                const SizedBox(width: 10),
+                if (!narrow) ...[
+                  _ToolIcon(tool),
+                  const SizedBox(width: Dt.s12),
+                ],
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(tool.label, style: theme.textTheme.titleSmall),
-                      if (!brief) ...[
-                        const SizedBox(height: 2),
-                        Text(tool.detail, style: theme.textTheme.bodySmall),
+                      if (narrow) ...[
+                        _ToolIcon(tool, size: 32),
+                        const SizedBox(height: Dt.s8),
                       ],
+                      Text(tool.label, style: theme.textTheme.titleSmall),
+                      const SizedBox(height: 2),
+                      Text(tool.detail, style: theme.textTheme.bodySmall),
                     ],
                   ),
                 ),
+                if (chosen) Icon(AppIcons.chosen, size: 18, color: c.accent),
               ],
             ),
           ),
@@ -685,30 +830,65 @@ class _ToolCard extends StatelessWidget {
   }
 }
 
-/// What the files here can become; the best guess is chosen already.
-class _ToolPicker extends ConsumerWidget {
+/// What can be done with the files here: the likeliest few, the best guess
+/// chosen already, and the others a tap away.
+class _ToolPicker extends ConsumerStatefulWidget {
   const _ToolPicker({required this.state});
   final ConverterState state;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) => _Cards(
-    least: 2,
-    children: [
-      for (final t in state.tools)
-        _ToolCard(
-          key: ValueKey('converter-tool-${t.name}'),
-          tool: t,
-          chosen: t == state.tool,
-          // A phone: the names are enough, the choices are what's next.
-          // Many: the same, so they don't push the choices away.
-          brief:
-              state.tools.length > 6 || MediaQuery.sizeOf(context).width < 600,
-          onTap: state.busy
-              ? null
-              : () => ref.read(converterProvider.notifier).choose(t),
+  ConsumerState<_ToolPicker> createState() => _ToolPickerState();
+}
+
+class _ToolPickerState extends ConsumerState<_ToolPicker> {
+  static const _few = 4;
+  bool _all = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = widget.state;
+    final can = [
+      for (final t in ConverterTool.byUse)
+        if (s.tools.contains(t)) t,
+    ];
+    // One or two more show themselves, rather than a button for them.
+    final all = _all || can.length <= _few + 2;
+    var shown = all ? can : can.take(_few).toList();
+    if (s.tool case final t? when !shown.contains(t)) {
+      shown = [...shown.take(_few - 1), t];
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _Cards(
+          least: 2,
+          children: [
+            for (final t in shown)
+              _ToolCard(
+                key: ValueKey('converter-tool-${t.name}'),
+                tool: t,
+                chosen: t == s.tool,
+                onTap: s.busy
+                    ? null
+                    : () {
+                        ref.read(converterProvider.notifier).choose(t);
+                        setState(() => _all = false);
+                      },
+              ),
+          ],
         ),
-    ],
-  );
+        if (can.length > _few + 2) ...[
+          const SizedBox(height: Dt.s8),
+          AppButton(
+            _all ? 'Show fewer' : 'Show all ${can.length} tools',
+            key: const ValueKey('converter-more-tools'),
+            kind: ButtonKind.quiet,
+            onPressed: () => setState(() => _all = !_all),
+          ),
+        ],
+      ],
+    );
+  }
 }
 
 /// The files added, each with what it is and a cross.
