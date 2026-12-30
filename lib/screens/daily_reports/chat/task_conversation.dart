@@ -674,6 +674,7 @@ class _ChatConversationState extends ConsumerState<ChatConversation> {
       await WidgetsBinding.instance.endOfFrame;
     }
     for (var i = 0; i < 400 && mounted; i++) {
+      if (!mounted) return;
       final time = Motion.of(context, Motion.medium);
       final spot = _spots[id]?.currentContext;
       if (spot != null && spot.mounted) {

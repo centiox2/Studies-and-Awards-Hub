@@ -169,7 +169,7 @@ Reading and writing the device database.
 | File | What it is | Declares |
 | --- | --- | --- |
 | [bar_actions.dart](../lib/screens/bar_actions.dart) | One thing to do from a page's bottom-bar button. | BarAction, barActions(), showBarActions() |
-| [menu_stars.dart](../lib/screens/menu_stars.dart) | Something starred that opens from the menu: a page (or one of its tabs), a table or a report. | MenuStar, menuStarsProvider |
+| [menu_stars.dart](../lib/screens/menu_stars.dart) | Something starred that opens from the menu: a page (or one of its tabs), a table or a report. | MenuStar, starredEntriesProvider, menuStarsProvider |
 | [open_link.dart](../lib/screens/open_link.dart) | A whole S&A Hub link typed or pasted into a search box (a task's, a student's…): opens what it points to and empties the box. False when the text isn't one. | openTypedLink(), openAppLink() |
 | [screens.dart](../lib/screens/screens.dart) | Exports dashboard/dashboard_screen.dart, history/history_screen.dart, settings/settings_screen.dart, staff_management/staff_management_screen.dart, weekly_tracker/new_week_dialog.dart, weekly_tracker/time_off_dialog.dart, weekly_tracker/weekly_tracker_screen.dart. |  |
 

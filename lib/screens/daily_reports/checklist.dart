@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../design/app_theme.dart';
+import '../../design/tone.dart';
 import '../../widgets/app_dialog.dart';
 import 'chat/chat_style.dart' show ChatColors;
 import '../../state/app_state.dart';

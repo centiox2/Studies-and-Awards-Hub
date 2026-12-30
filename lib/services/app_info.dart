@@ -7,7 +7,7 @@ import 'package:flutter/foundation.dart'
 /// pubspec.yaml (a test checks), so Settings, the "What's new" window and
 /// the installers all say the same.
 abstract final class AppInfo {
-  static const version = '3.44.0';
+  static const version = '3.45.0';
 
   /// Who designed and built the app (Settings › Updates).
   static const developer = 'Mikiyas Welela';
@@ -42,6 +42,16 @@ abstract final class AppInfo {
 
   /// Newest first.
   static const releases = <Release>[
+    Release('3.45.0', 'December 2026', [
+      'Inbox: one Share window for tasks, records, revenue, news and pages, with a search that finds as you type. A single payment can be shared too.',
+      'Inbox: a message makes the app’s sound also when its chat is open. Under a name in the list you see who is typing, and typing @ offers everyone in the office.',
+      'Inbox: conversations of your tasks show among your chats. The dot goes as soon as a chat is opened, and a notification opens the message it’s about.',
+      'Notifications: a new card with who it’s from, and buttons to reply, open it or mark it as read.',
+      'Tasks: New task and Assign a task have a new look. A record, a payment or a file can be put on a checklist step, also while you type it.',
+      'Menu: a starred page shows once, under Starred. To-do comes after Team.',
+      'On phones: the keyboard opens and closes smoothly in chats, and the panel on Home and this page have more room.',
+      'Updates: checking no longer says you’re offline when GitHub is only busy. The opening window on Windows moves smoothly.',
+    ]),
     Release('3.44.0', 'December 2026', [
       'Tasks: on a phone each task is a slip of its own. The coloured band on top says how it stands and when it’s due, so you can see where one ends and the next begins.',
       'Menu: closed, rest the mouse on it to see the names over the page. Ctrl+B opens and closes it.',

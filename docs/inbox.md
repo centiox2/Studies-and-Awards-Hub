@@ -16,6 +16,14 @@ tasks under a filter of their own. Everyone with an account has it.
   card. The online database looks the card up for **each reader**: who can't
   open the thing itself sees only that something was shared.
 
+## What can be shared
+
+The + of the message box opens one window with a tab for each kind: tasks,
+records (of any table, those opened lately first), revenue (a period, or one
+payment), news and pages. Students, clients and whole tables have no tab of
+their own: a record of a table is the same thing. Links to them from before
+still open.
+
 ## How it's stored
 
 Words, file names and files are encrypted before they are written, with a key
@@ -35,6 +43,7 @@ message deletes its files.
 | What | Where |
 | --- | --- |
 | Tables, rules, functions (`inbox_…`) | `supabase/migrations/20270126090000_inbox.sql` |
+| Typing in the list, payments | `supabase/migrations/20270128090000_inbox_polish.sql` |
 | Their test | `tool/inbox_sql_test.mjs` |
 | What the server answers | `lib/models/inbox.dart` |
 | Asking the server | `lib/services/inbox_service.dart` |
@@ -49,6 +58,13 @@ A chat opens with its newest 60 messages and reads older ones as one scrolls
 back; closed, it starts from the newest again. Twenty chats at most are kept
 in memory. The list is only read while the Inbox is on screen; elsewhere the
 app only knows how many chats have something new.
+
+Who is typing shows in the list as well: a second bell rings when someone
+starts or stops, and the list asks where (`inbox_typing`) only while it's on
+screen.
+
+On phones the conversation is moved with the keyboard as a picture and laid
+out once, when the keyboard is there (`lib/widgets/keyboard_lift.dart`).
 
 The online database rings a bell for the people in a chat, saying only that
 something is new, not what or whose. A slow check every now and then is for
