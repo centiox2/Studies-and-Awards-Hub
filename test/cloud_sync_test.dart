@@ -6276,9 +6276,11 @@ void main() {
     var container = await pumpAccounts(tester, boss, size: phone);
     await signIn(tester, 'amina', 'amina-pass-1');
     await settle(tester);
-    // Search is a button until it's wanted.
+    // The tasks' own search is in ⋯ until it's wanted.
     expect(find.byKey(const ValueKey('phone-search')), findsOneWidget);
     expect(find.byKey(const ValueKey('task-search')), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('board-more')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('search-open')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('task-search')), findsOneWidget);
@@ -7055,14 +7057,15 @@ void main() {
     await signIn(tester, 'grace', 'grace-pass-1');
     await settle(tester);
     await openReportsTab(tester, 'Team');
-    await tester.tap(find.byKey(const ValueKey('team-tasks-tab')));
-    await settle(tester);
-    await tester.ensureVisible(find.byKey(const ValueKey('report-person')));
+    // A phone keeps the filters in one sheet.
+    await tester.tap(find.byKey(const ValueKey('team-filters')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('report-person')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Zawadi').last);
     await settle(tester);
+    await tester.tap(find.byKey(const ValueKey('phone-filters-done')));
+    await tester.pumpAndSettle();
     // The round button in the corner.
     await tester.tap(find.byKey(const ValueKey('assign-task-top')));
     await tester.pumpAndSettle();
@@ -7966,7 +7969,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('reports-refresh')));
     await settle(tester);
     expect(find.byKey(const ValueKey('board-card-92')), findsNothing);
-    expect(find.text('SNOOZED · 1'), findsOneWidget);
+    expect(find.text('Snoozed · 1'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('board-snoozed-section')));
     await settle(tester);
     expect(find.byKey(const ValueKey('board-snoozed-92')), findsOneWidget);
@@ -8225,11 +8228,11 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.keyK);
     await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
     await settle(tester);
-    expect(find.text('COMMANDS'), findsOneWidget);
+    expect(find.text('Commands'), findsOneWidget);
     await tester.enterText(find.byType(TextField).last, '> new task');
     await settle(tester);
     expect(find.text('Add a task to your board'), findsOneWidget);
-    expect(find.text('PAGES'), findsNothing);
+    expect(find.text('Pages'), findsNothing);
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await settle(tester);
     expect(container.read(navTabProvider), AppTab.dailyReports);

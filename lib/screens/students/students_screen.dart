@@ -2760,10 +2760,10 @@ class _StudentDialogState extends ConsumerState<_StudentDialog> {
       padding: const EdgeInsets.only(top: 16, bottom: 6),
       child: Row(
         children: [
-          Text(text, style: theme.textTheme.titleSmall),
+          Flexible(child: Text(text, style: theme.textTheme.titleSmall)),
           if (aside != null) ...[
             const SizedBox(width: 8),
-            Text(aside, style: muted),
+            Flexible(child: Text(aside, style: muted)),
           ],
         ],
       ),

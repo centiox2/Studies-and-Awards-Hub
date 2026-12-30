@@ -325,7 +325,7 @@ class _StudentStepsChartState extends State<StudentStepsChart> {
                           ),
                         ),
                         const SizedBox(width: 5),
-                        Text(name, style: label),
+                        Flexible(child: Text(name, style: label)),
                       ],
                     ),
                 ],

@@ -720,8 +720,12 @@ class _HomeShellState extends ConsumerState<HomeShell> {
       // Phones: the large title over every page.
       final actions = _headerActions(tab);
       return _ScrollEdgeHeader(
-        header: (tucked) =>
-            _PhoneHeader(tab: tab, collapsed: tucked, actions: actions),
+        header: (tucked) => _PhoneHeader(
+          tab: tab,
+          collapsed: tucked,
+          account: !_hasMore(),
+          actions: actions,
+        ),
         page: page,
       );
     }
@@ -786,6 +790,14 @@ class _HomeShellState extends ConsumerState<HomeShell> {
       ],
       _ => const [],
     };
+  }
+
+  /// Phones: some pages don't fit the bottom bar.
+  bool _hasMore() {
+    final bar = ref.watch(mobileBarProvider);
+    return ref
+        .watch(menuEntriesProvider)
+        .any((e) => !bar.any((b) => b.page == e.page));
   }
 
   /// The phone's "More" sheet: what's starred, then the pages that don't fit
@@ -916,6 +928,13 @@ class _HomeShellState extends ConsumerState<HomeShell> {
                           ],
                         ),
                     ],
+                    Divider(height: 17, color: c.borderSubtle),
+                    _AccountRow(
+                      onTap: () {
+                        Navigator.of(sheet).pop();
+                        _showAccountSheet(context, ref);
+                      },
+                    ),
                   ],
                 );
               },
@@ -2095,149 +2114,113 @@ class _UserRow extends ConsumerWidget {
   }
 }
 
-/// A phone page's header: a slim row (the S&A Hub mark, or the page's
-/// title once the page is scrolled) with sync, to-do, search, the bell and
-/// the account, over the page's title in large type and its buttons. The
-/// large title tucks into the row while the page is scrolled, so the
-/// content gets the room.
+/// A phone page's header: one row with the page's name in large type and
+/// at most two buttons. The name shrinks once the page is scrolled. The
+/// account is under More (here when there's no More), notifications on Home
+/// and Tasks; being offline or a failed sync has a line of its own above.
 class _PhoneHeader extends ConsumerWidget {
   const _PhoneHeader({
     required this.tab,
     required this.collapsed,
+    required this.account,
     this.actions = const [],
   });
 
   final AppTab tab;
 
-  /// The page is scrolled: the title sits in the slim row.
+  /// The page is scrolled: the name is small.
   final bool collapsed;
 
-  /// The page's own buttons, under its title.
+  /// The account's button is here: no More to have it under.
+  final bool account;
+
+  /// The page's own buttons, under its name.
   final List<Widget> actions;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final theme = Theme.of(context);
     final c = context.clarity;
     final title = menuEntryOf(ref.watch(menuEntriesProvider), tab).label;
     final motion = Motion.of(context, const Duration(milliseconds: 200));
-    final slim = AnimatedSwitcher(
-      duration: motion,
-      switchInCurve: Curves.easeOutCubic,
-      switchOutCurve: Curves.easeInCubic,
-      layoutBuilder: (current, previous) => Stack(
-        alignment: AlignmentDirectional.centerStart,
-        children: [...previous, ?current],
-      ),
-      child: collapsed
-          ? Text(
-              title,
-              key: const ValueKey('phone-title-slim'),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.w600,
-                color: c.text,
-              ),
-            )
-          : Row(
-              key: const ValueKey('phone-brand'),
-              children: [
-                const _BrandMark(size: 24),
-                const SizedBox(width: 8),
-                Flexible(
-                  child: Text(
-                    Dt.appName,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      fontWeight: FontWeight.w600,
-                      color: c.textMuted,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-    );
     final signedIn =
         ref.watch(accountsEnabledProvider) &&
         ref.watch(currentUserProvider) != null;
-    final top = SizedBox(
-      height: 52,
-      child: Row(
-        children: [
-          Expanded(child: slim),
-          const SyncStatusBadge(compact: true),
-          if (ref.watch(availableAppTabsProvider).contains(AppTab.todo))
-            const QuickTodoButton(compact: true),
-          IconButton(
-            key: const ValueKey('phone-search'),
-            tooltip: 'Search',
-            visualDensity: VisualDensity.compact,
-            onPressed: () => showQuickSearch(context),
-            icon: const Icon(Icons.search, size: 22),
-          ),
-          if (signedIn) const ReportBell(compact: true),
-          const SizedBox(width: 4),
-          const _AccountButton(),
-        ],
-      ),
-    );
-    final large = Padding(
-      padding: const EdgeInsets.only(top: 2, bottom: Dt.s12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Semantics(
-            header: true,
-            child: Text(
-              // Home greets the person; its name shows once scrolled.
-              tab == AppTab.start ? ref.watch(homeGreetingProvider) : title,
-              key: const ValueKey('phone-title'),
-              maxLines: 2,
-              // Already large: past ×1.3 it splits words on a phone.
-              textScaler: MediaQuery.textScalerOf(context)
-                  .clamp(maxScaleFactor: 1.3),
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.headlineMedium?.copyWith(
-                fontSize: 30,
-                height: 1.12,
-                fontWeight: FontWeight.w600,
-                letterSpacing: -0.6,
-                color: c.text,
-              ),
-            ),
-          ),
-          if (actions.isNotEmpty) ...[
-            const SizedBox(height: Dt.s12),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: actions,
-            ),
-          ],
-        ],
-      ),
-    );
+    final bell =
+        signedIn &&
+        (ref.watch(bellEverywhereProvider) ||
+            tab == AppTab.start ||
+            tab == AppTab.dailyReports ||
+            tab == AppTab.todo);
+    // Home greets the person; its name shows once scrolled.
+    final words = tab == AppTab.start && !collapsed
+        ? ref.watch(homeGreetingProvider)
+        : title;
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
+      padding: const EdgeInsetsDirectional.only(start: 16, end: 4),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
-          top,
-          ClipRect(
-            child: AnimatedSize(
-              duration: motion,
-              curve: Curves.easeOutCubic,
-              alignment: Alignment.topLeft,
-              child: collapsed
-                  ? const SizedBox(width: double.infinity)
-                  : SizedBox(width: double.infinity, child: large),
+          ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 56),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Semantics(
+                    header: true,
+                    child: AnimatedDefaultTextStyle(
+                      duration: motion,
+                      curve: Curves.easeOutCubic,
+                      style: (collapsed ? AppText.section : AppText.pagePhone)
+                          .copyWith(color: c.text),
+                      maxLines: collapsed ? 1 : 2,
+                      overflow: TextOverflow.ellipsis,
+                      child: Text(
+                        words,
+                        key: const ValueKey('phone-title'),
+                        // Already large: past ×1.3 it splits words.
+                        textScaler: MediaQuery.textScalerOf(context)
+                            .clamp(maxScaleFactor: 1.3),
+                      ),
+                    ),
+                  ),
+                ),
+                if (bell) const ReportBell(),
+                IconButton(
+                  key: const ValueKey('phone-search'),
+                  tooltip: 'Search',
+                  onPressed: () => showQuickSearch(context),
+                  icon: const Icon(AppIcons.search),
+                ),
+                if (account) const _AccountButton(),
+              ],
             ),
           ),
+          if (actions.isNotEmpty)
+            ClipRect(
+              child: AnimatedSize(
+                duration: motion,
+                curve: Curves.easeOutCubic,
+                alignment: Alignment.topLeft,
+                child: collapsed
+                    ? const SizedBox(width: double.infinity)
+                    : Padding(
+                        padding: const EdgeInsetsDirectional.only(
+                          end: 12,
+                          bottom: Dt.s8,
+                        ),
+                        child: SizedBox(
+                          width: double.infinity,
+                          child: Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: actions,
+                          ),
+                        ),
+                      ),
+              ),
+            ),
         ],
       ),
     );
@@ -2264,6 +2247,28 @@ class _AccountButton extends ConsumerWidget {
           child: Center(child: PersonFace(name, size: 34)),
         ),
       ),
+    );
+  }
+}
+
+/// Who's signed in, at the foot of More: opens the account sheet.
+class _AccountRow extends ConsumerWidget {
+  const _AccountRow({required this.onTap});
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = context.clarity;
+    final role = ref.watch(sessionProvider);
+    final user = ref.watch(currentUserProvider);
+    final name = user?.fullName ?? role?.label ?? '';
+    return AppListRow(
+      key: const ValueKey('more-account'),
+      onTap: onTap,
+      leading: PersonFace(name, size: 36),
+      title: name,
+      second: user == null ? 'Profile' : user.role.label,
+      trailing: [Icon(Icons.chevron_right, color: c.textMuted)],
     );
   }
 }

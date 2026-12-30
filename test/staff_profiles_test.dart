@@ -589,7 +589,7 @@ void main() {
       await tester.tap(find.text('open'));
       await tester.pumpAndSettle();
       expect(find.text('Otis Kamau'), findsOneWidget);
-      expect(find.text('ACTIVITY'), findsNothing);
+      expect(find.text('Activity'), findsNothing);
       expect(find.byKey(const ValueKey('person-profile-open')), findsNothing);
       await tester.tap(find.byKey(const ValueKey('person-profile-close')));
       await tester.pumpAndSettle();

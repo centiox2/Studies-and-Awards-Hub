@@ -405,6 +405,22 @@ class _DailyReportsScreenState extends ConsumerState<DailyReportsScreen> {
               ),
             ),
         ];
+        // Phones: behind the ⋯ of the page's one line.
+        final phoneTools = <PhoneMenuItem>[
+          (
+            key: const ValueKey('search-open'),
+            icon: Icons.search,
+            label: 'Search tasks',
+            onTap: _openSearch,
+          ),
+          if (tab == SectionTab.team)
+            (
+              key: const ValueKey('visa-board-open'),
+              icon: Icons.badge_outlined,
+              label: 'Visa checklists',
+              onTap: () => showVisaBoard(context, meta: meta),
+            ),
+        ];
         final tools = Wrap(
           crossAxisAlignment: WrapCrossAlignment.center,
           spacing: 6,
@@ -454,7 +470,12 @@ class _DailyReportsScreenState extends ConsumerState<DailyReportsScreen> {
               controller: _scroll,
               physics: const AlwaysScrollableScrollPhysics(),
               // Phones: room under the last task for the round button.
-              padding: EdgeInsets.fromLTRB(pad, 20, pad, fab == null ? 48 : 96),
+              padding: EdgeInsets.fromLTRB(
+                pad,
+                phone ? 4 : 20,
+                pad,
+                fab == null ? 48 : 96,
+              ),
               // Full width under the page title, as on the app's other pages.
               child: _Frame(
                 child: Column(
@@ -485,13 +506,13 @@ class _DailyReportsScreenState extends ConsumerState<DailyReportsScreen> {
                                 start: start,
                                 phone: phone,
                                 newTask: _newTask,
-                                phoneTools: actions,
+                                phoneTools: phoneTools,
                               ),
                               SectionTab.team => _TeamPage(
                                 meta: meta,
                                 phone: phone,
                                 toReview: waiting,
-                                phoneTools: actions,
+                                phoneTools: phoneTools,
                               ),
                               _ => Column(
                                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -565,7 +586,7 @@ class _TeamPage extends ConsumerWidget {
   final int toReview;
 
   /// Phones: the page's small buttons (search), beside the switch.
-  final List<Widget> phoneTools;
+  final List<PhoneMenuItem> phoneTools;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -574,20 +595,20 @@ class _TeamPage extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // Wider screens have it in the page header, beside search.
-        if (phone) ...[
-          Row(
-            children: [
-              const Expanded(
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: FittedBox(fit: BoxFit.scaleDown, child: _TeamSwitch()),
-                ),
+        // Wider screens have it in the page header, beside search; on the
+        // board's lists a phone has it in one line with their filters.
+        if (phone && layout == TeamLayout.people) ...[
+          _PhoneTeamChoice(
+            meta: meta,
+            toReview: toReview,
+            trailing: [
+              PhoneMoreMenu(
+                key: const ValueKey('team-more'),
+                items: phoneTools,
               ),
-              ...phoneTools,
             ],
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 8),
         ],
         switch (layout) {
           TeamLayout.people => TeamPeople(
@@ -598,11 +619,78 @@ class _TeamPage extends ConsumerWidget {
           TeamLayout.tasks => _TeamBoard(
             meta: meta,
             phone: phone,
-            reporting: false,
+            toReview: toReview,
+            phoneTools: phoneTools,
             onShowBoard: () {},
           ),
         },
       ],
+    );
+  }
+}
+
+/// Phones: which of the team's lists is open (null: not chosen yet; what
+/// waits for a decision, when there is any).
+final _phoneListProvider = NotifierProvider<_PhoneList, BoardColumn?>(
+  _PhoneList.new,
+);
+
+class _PhoneList extends Notifier<BoardColumn?> {
+  @override
+  BoardColumn? build() {
+    ref.watch(currentUserProvider.select((u) => u?.id));
+    return null;
+  }
+
+  void set(BoardColumn v) => state = v;
+}
+
+/// Phones: Team's one line, "To review 2" with the lists and the people in
+/// its menu, and what goes with them at the end.
+class _PhoneTeamChoice extends ConsumerWidget {
+  const _PhoneTeamChoice({
+    required this.meta,
+    required this.toReview,
+    this.list = BoardColumn.review,
+    this.trailing = const [],
+  });
+
+  final ReportsMeta meta;
+  final int toReview;
+
+  /// The list that's open.
+  final BoardColumn list;
+  final List<Widget> trailing;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final people = ref.watch(teamLayoutProvider) == TeamLayout.people;
+    return PhoneChoice<BoardColumn?>(
+      key: const ValueKey('team-switch'),
+      options: [
+        (
+          BoardColumn.review,
+          'To review',
+          const ValueKey('team-tasks-tab'),
+          toReview,
+        ),
+        (BoardColumn.toDo, 'To do', const ValueKey('team-list-toDo'), null),
+        (
+          BoardColumn.approved,
+          'Approved',
+          const ValueKey('team-list-approved'),
+          null,
+        ),
+        (null, 'People', const ValueKey('team-people-tab'), null),
+      ],
+      selected: people ? null : list,
+      onChanged: (v) {
+        ref
+            .read(teamLayoutProvider.notifier)
+            .set(v == null ? TeamLayout.people : TeamLayout.tasks);
+        if (v != null) ref.read(_phoneListProvider.notifier).set(v);
+      },
+      trailing: trailing,
     );
   }
 }
@@ -910,7 +998,7 @@ class _MyBoard extends ConsumerStatefulWidget {
   final ValueListenable<int> newTask;
 
   /// Phones: the page's small buttons (search), beside the switch.
-  final List<Widget> phoneTools;
+  final List<PhoneMenuItem> phoneTools;
 
   @override
   ConsumerState<_MyBoard> createState() => _MyBoardState();
@@ -1364,40 +1452,27 @@ class _MyBoardState extends ConsumerState<_MyBoard> {
             style: muted,
           )
         : null;
-    // Phones: Week/Board on the left, the other actions behind ⋯ (New
-    // task is the round button in the corner).
+    // Phones: what to see on the left, the other actions behind ⋯ (New task
+    // is the button in the corner).
     final phoneBar = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (note != null) ...[note, const SizedBox(height: 8)],
-        Row(
-          children: [
-            // Very large text: the switch shrinks to fit beside ⋯.
-            Expanded(
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: SoftSegments<MyWeekLayout>(
-                    key: const ValueKey('layout-switch'),
-                    options: const [
-                      (MyWeekLayout.week, 'Week', ValueKey('layout-week')),
-                      (MyWeekLayout.board, 'Board', ValueKey('layout-board')),
-                      (MyWeekLayout.month, 'Month', ValueKey('layout-month')),
-                    ],
-                    selected: layout,
-                    onChanged: (v) =>
-                        ref.read(myWeekLayoutProvider.notifier).set(v),
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(width: 8),
-            ...widget.phoneTools,
+        PhoneChoice<MyWeekLayout>(
+          key: const ValueKey('layout-switch'),
+          options: const [
+            (MyWeekLayout.week, 'Week', ValueKey('layout-week'), null),
+            (MyWeekLayout.board, 'Everything', ValueKey('layout-board'), null),
+            (MyWeekLayout.month, 'Month', ValueKey('layout-month'), null),
+          ],
+          selected: layout,
+          onChanged: ref.read(myWeekLayoutProvider.notifier).set,
+          trailing: [
             PhoneMoreMenu(
               key: const ValueKey('board-more'),
               tooltip: 'More task actions',
               items: [
+                ...widget.phoneTools,
                 if (meta.canAssign)
                   (
                     key: const ValueKey('assign-task-mine'),
@@ -1800,6 +1875,16 @@ class _TeamFilters {
       assignedByMe ||
       blocked;
 
+  /// How many are on.
+  int get count => [
+    departmentId != null,
+    userId != null,
+    urgency != null,
+    overdue,
+    assignedByMe,
+    blocked,
+  ].where((on) => on).length;
+
   void clear() {
     departmentId = null;
     userId = null;
@@ -1827,11 +1912,19 @@ class _TeamBoard extends ConsumerStatefulWidget {
     required this.meta,
     required this.phone,
     this.reporting = false,
+    this.toReview = 0,
+    this.phoneTools = const [],
     this.onShowBoard,
   });
 
   final ReportsMeta meta;
   final bool phone;
+
+  /// How many wait for this person's review.
+  final int toReview;
+
+  /// Phones: the page's other actions, for ⋯.
+  final List<PhoneMenuItem> phoneTools;
 
   /// The Reporting tab: who has reported, the figures and the exports,
   /// instead of the board.
@@ -2113,6 +2206,7 @@ class _TeamBoardState extends ConsumerState<_TeamBoard> {
 
   @override
   void dispose() {
+    _filtered.dispose();
     _timer?.cancel();
     super.dispose();
   }
@@ -2653,6 +2747,151 @@ class _TeamBoardState extends ConsumerState<_TeamBoard> {
     ];
   }
 
+  /// Phones: the sheet with the filters follows what's picked in it.
+  final _filtered = ValueNotifier(0);
+
+  @override
+  void setState(VoidCallback fn) {
+    super.setState(fn);
+    _filtered.value++;
+  }
+
+  /// Phones: which list, its filters and the rest behind ⋯, in one line.
+  Widget _phoneLine(BoardColumn list, List<ActivityReport> waiting) {
+    final roomy = MediaQuery.textScalerOf(context).scale(14) <= 16;
+    final approveAll = list == BoardColumn.review && waiting.length > 1
+        ? () => _approveAll(waiting)
+        : null;
+    return _PhoneTeamChoice(
+      meta: meta,
+      toReview: widget.toReview,
+      list: list,
+      trailing: [
+        if (approveAll != null && roomy)
+          TextButton(
+            key: const ValueKey('approve-all'),
+            onPressed: _busy.isNotEmpty ? null : approveAll,
+            child: const Text('Approve all'),
+          ),
+        PhoneFilterButton(
+          key: const ValueKey('team-filters'),
+          active: _f.count,
+          onPressed: _openFilters,
+        ),
+        PhoneMoreMenu(
+          key: const ValueKey('team-more'),
+          items: [
+            if (approveAll != null && !roomy)
+              (
+                key: const ValueKey('approve-all'),
+                icon: Icons.done_all,
+                label: 'Approve all',
+                onTap: approveAll,
+              ),
+            ...widget.phoneTools,
+            if (_columns != null &&
+                _chosen == null &&
+                ref.watch(mayDoProvider(ActionRight.bulkTasks)))
+              (
+                key: const ValueKey('team-select-mode'),
+                icon: Icons.checklist_rtl,
+                label: 'Select several',
+                onTap: () => setState(() => _chosen = {}),
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Future<void> _openFilters() => showPhoneFilters(
+    context,
+    changes: _filtered,
+    onClear: () => _f.any ? _clearFilters : null,
+    done: () {
+      if (_columns == null || _loading) return 'Show tasks';
+      final list = _phoneList;
+      final n = _columns![list]?.length ?? 0;
+      return 'Show $n task${n == 1 ? '' : 's'}';
+    },
+    build: (_) => [
+      if (meta.scope == ReportScope.all)
+        PhoneFilterRow<int?>(
+          key: const ValueKey('report-department'),
+          label: 'Department',
+          value: _departmentId,
+          items: {
+            null: 'All departments',
+            for (final d in meta.departments) d.id: d.name,
+          },
+          onChanged: _pickDepartment,
+        ),
+      if (meta.people.isNotEmpty)
+        PhoneFilterRow<int?>(
+          key: const ValueKey('report-person'),
+          label: 'Person',
+          value: _userId,
+          items: {
+            null: 'Everyone',
+            for (final p in meta.people)
+              if (_departmentId == null || p.departmentId == _departmentId)
+                p.id: p.fullName,
+          },
+          onChanged: _pickPerson,
+        ),
+      PhoneFilterRow<TaskUrgency?>(
+        key: const ValueKey('team-urgency'),
+        label: 'Urgency',
+        value: _urgency,
+        items: {
+          null: 'Any urgency',
+          for (final u in TaskUrgency.values) u: u.label,
+        },
+        keyFor: (u) => ValueKey('team-urgency-${u?.code ?? 'any'}'),
+        onChanged: (u) {
+          setState(() => _urgency = u);
+          _loadBoard();
+        },
+      ),
+      PhoneFilterSwitch(
+        key: const ValueKey('filter-overdue'),
+        label: 'Overdue only',
+        value: _overdue,
+        onChanged: (on) {
+          setState(() => _overdue = on);
+          _loadBoard();
+        },
+      ),
+      PhoneFilterSwitch(
+        key: const ValueKey('filter-blocked'),
+        label: 'Blocked only',
+        value: _blocked,
+        onChanged: (on) {
+          setState(() => _blocked = on);
+          _loadBoard();
+        },
+      ),
+      if (meta.canAssign)
+        PhoneFilterSwitch(
+          key: const ValueKey('filter-assigned-by-me'),
+          label: 'Assigned by me',
+          value: _assignedByMe,
+          onChanged: (on) {
+            setState(() => _assignedByMe = on);
+            _loadBoard();
+          },
+        ),
+    ],
+  );
+
+  /// Phones: the open list. What waits for this person first, else what's
+  /// still to do.
+  BoardColumn get _phoneList =>
+      ref.read(_phoneListProvider) ??
+      ((_columns?[BoardColumn.review] ?? const []).isEmpty
+          ? BoardColumn.toDo
+          : BoardColumn.review);
+
   Widget _toolbar(Clarity c) {
     final filters = <Widget>[
       ..._scopeFilters(),
@@ -2752,21 +2991,6 @@ class _TeamBoardState extends ConsumerState<_TeamBoard> {
             ),
           )
         : null;
-    if (widget.phone) {
-      // Assign a task is the round button in the corner; Select joins the
-      // filters' row.
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [...filters, ?select],
-          ),
-        ],
-      );
-    }
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -2813,11 +3037,18 @@ class _TeamBoardState extends ConsumerState<_TeamBoard> {
         ],
       );
     }
+    ref.watch(_phoneListProvider);
+    final phoneList = widget.phone ? _phoneList : null;
     return Column(
       key: const ValueKey('team-board-page'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        KeyedSubtree(key: _top, child: _toolbar(c)),
+        KeyedSubtree(
+          key: _top,
+          child: phoneList == null
+              ? _toolbar(c)
+              : _phoneLine(phoneList, waitingForMe),
+        ),
         if (_error != null) ...[
           const SizedBox(height: 8),
           Text(describeReportError(_error!), style: muted),
@@ -2850,7 +3081,7 @@ class _TeamBoardState extends ConsumerState<_TeamBoard> {
         else
           TaskBoard(
             key: const ValueKey('team-board'),
-            order: TaskBoard.teamBoard,
+            order: phoneList == null ? TaskBoard.teamBoard : [phoneList],
             team: true,
             columns: columns,
             meta: meta,
@@ -2873,7 +3104,7 @@ class _TeamBoardState extends ConsumerState<_TeamBoard> {
             ),
             onDelete: (t) => _deleteTask(context, ref, t),
             headerActions: {
-              if (waitingForMe.length > 1)
+              if (phoneList == null && waitingForMe.length > 1)
                 BoardColumn.review: TextButton(
                   key: const ValueKey('approve-all'),
                   style: TextButton.styleFrom(

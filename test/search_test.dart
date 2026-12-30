@@ -140,7 +140,7 @@ void main() {
     await openSearch(tester);
     await tester.enterText(find.byType(TextField).last, 'kamau');
     await tester.pumpAndSettle();
-    expect(find.text('STUDENTS'), findsOneWidget);
+    expect(find.text('Students'), findsOneWidget);
     expect(find.text('Wanjiru Kamau'), findsOneWidget);
     expect(find.text('Peter Otieno'), findsNothing);
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);

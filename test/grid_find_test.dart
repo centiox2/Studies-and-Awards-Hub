@@ -644,7 +644,7 @@ void main() {
       showQuickSearch(container.read(shellContextProvider)!).ignore();
       await tester.pumpAndSettle();
       await type(tester, 'quick-search-field', 'devon');
-      expect(find.text('TABLE RECORDS'), findsOneWidget);
+      expect(find.text('Table records'), findsOneWidget);
       expect(
         find.text('Applications Tracker · Phone: +254 700 555 010'),
         findsOneWidget,

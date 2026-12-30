@@ -49,7 +49,6 @@ class SectionTabs extends ConsumerWidget {
       selected: tab,
       badges: _badges(ref, tabs),
       trailing: trailing,
-      segmentedWithTrailing: true,
       onChanged: (t) {
         if (t == tab) return;
         final part = onPart;

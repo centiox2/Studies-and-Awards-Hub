@@ -517,7 +517,6 @@ class _Grid extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final c = Clarity.of(theme);
-    final dark = theme.brightness == Brightness.dark;
     final todayBg = c.noticeBg;
     final head = theme.textTheme.labelLarge?.copyWith(
       color: c.textMuted,

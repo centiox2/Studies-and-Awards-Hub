@@ -269,6 +269,16 @@ void main() {
             break;
           }
           if (label == 'All' && size.width >= 600) label = 'All transactions';
+          // Phones choose the view of Tasks from its one line.
+          if (size.width < 600 &&
+              tab == AppTab.dailyReports &&
+              const {'Board', 'Week', 'People', 'Tasks'}.contains(label)) {
+            await tester.tap(find.byWidgetPredicate((w) => w is PhoneChoice));
+            await tester.pumpAndSettle();
+            label =
+                const {'Board': 'Everything', 'Tasks': 'To review'}[label] ??
+                label;
+          }
           // Phones keep the Students tools behind ⋯: open it first.
           // (At large text it's below the fold: scroll the list to it.)
           final inMenu =

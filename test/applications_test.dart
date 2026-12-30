@@ -288,8 +288,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('handling-Ellis')));
     await tester.pumpAndSettle();
-    expect(find.text('HANDLING · 2'), findsOneWidget);
-    expect(find.text('UNASSIGNED · 1'), findsOneWidget);
+    expect(find.text('Handling · 2'), findsOneWidget);
+    expect(find.text('Unassigned · 1'), findsOneWidget);
     final dialog = find.byType(AlertDialog);
     for (final name in ['Amy One', 'Ben Two', 'Dee Four']) {
       expect(
@@ -317,7 +317,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('handling-No assignee')));
     await tester.pumpAndSettle();
     expect(find.text('Unassigned applications'), findsOneWidget);
-    expect(find.text('HANDLING · 2'), findsNothing);
+    expect(find.text('Handling · 2'), findsNothing);
     expect(
       find.descendant(
         of: find.byType(AlertDialog),

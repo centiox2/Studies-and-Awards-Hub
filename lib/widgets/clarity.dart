@@ -944,7 +944,6 @@ class UnderlineTabs<T> extends StatelessWidget {
     this.trailing,
     this.stackTrailingOnNarrow = false,
     this.wrapTabs = false,
-    this.segmentedWithTrailing = false,
     this.badges = const {},
   });
 
@@ -964,81 +963,10 @@ class UnderlineTabs<T> extends StatelessWidget {
   final bool stackTrailingOnNarrow;
   final bool wrapTabs;
 
-  /// The trailing widget is small (an icon button), so phones keep the
-  /// segmented control and put it beside.
-  final bool segmentedWithTrailing;
-
-  /// Phones: the tabs as one full-width segmented control (up to four,
-  /// with room for each label), as in the mobile design.
-  Widget? _segmented(BuildContext context) {
-    final width = MediaQuery.sizeOf(context).width;
-    if (width >= 600 || tabs.length > 4) return null;
-    if (trailing != null && !segmentedWithTrailing) return null;
-    if (MediaQuery.textScalerOf(context).scale(14) > 18) return null;
-    final theme = Theme.of(context);
-    final c = context.clarity;
-    return Container(
-      padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(
-        color: c.neutralBg,
-        borderRadius: BorderRadius.circular(Dt.rMd),
-      ),
-      child: Row(
-        children: [
-          for (final (value, label) in tabs)
-            Expanded(
-              child: Semantics(
-                selected: value == selected,
-                button: true,
-                child: Material(
-                  color: value != selected
-                      ? Colors.transparent
-                      : theme.brightness == Brightness.dark
-                      ? c.borderStrong
-                      : c.surface,
-                  borderRadius: BorderRadius.circular(Dt.rSm),
-                  clipBehavior: Clip.antiAlias,
-                  child: InkWell(
-                    key: ValueKey('tab-$label'),
-                    onTap: () => onChanged(value),
-                    child: Container(
-                      constraints: const BoxConstraints(minHeight: 36),
-                      alignment: Alignment.center,
-                      padding: const EdgeInsets.symmetric(horizontal: 6),
-                      child: Text(
-                        switch (badges[value]) {
-                          (final b, true) => '$label (${b.split(' ').first})',
-                          _ => label,
-                        },
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.labelLarge?.copyWith(
-                          fontWeight: FontWeight.w500,
-                          color: value == selected ? c.text : c.textMuted,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
-    if (_segmented(context) case final segmented?) {
-      if (trailing == null) return segmented;
-      return Row(
-        children: [
-          Expanded(child: segmented),
-          const SizedBox(width: 8),
-          trailing!,
-        ],
-      );
-    }
+    // Phones: the count alone; the words are for wider rows.
+    final short = MediaQuery.sizeOf(context).width < 600;
     final c = context.clarity;
     final buttons = [
       for (final (value, label) in tabs)
@@ -1048,7 +976,9 @@ class UnderlineTabs<T> extends StatelessWidget {
           child: _Tab(
             key: ValueKey('tab-$label'),
             label: label,
-            count: badges[value]?.$1,
+            count: short
+                ? badges[value]?.$1.split(' ').first
+                : badges[value]?.$1,
             on: value == selected,
             onTap: () => onChanged(value),
           ),

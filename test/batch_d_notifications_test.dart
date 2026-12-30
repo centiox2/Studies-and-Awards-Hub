@@ -475,7 +475,7 @@ void main() {
         findsOne,
       );
       expect(
-        find.descendant(of: centre, matching: find.text('YESTERDAY')),
+        find.descendant(of: centre, matching: find.text('Yesterday')),
         findsOne,
       );
       // Further down the list.

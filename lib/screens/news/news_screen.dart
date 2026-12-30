@@ -404,7 +404,6 @@ class _NewsScreenState extends ConsumerState<NewsScreen> {
                     ],
                     selected: query.view,
                     onChanged: (v) => _setQuery(query.copyWith(view: v)),
-                    segmentedWithTrailing: width < 600,
                     trailing: admin && width >= 600
                         ? OutlinedButton.icon(
                             key: const ValueKey('news-sources'),

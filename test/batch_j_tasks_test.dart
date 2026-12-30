@@ -685,6 +685,8 @@ void main() {
 
     testWidgets('phones: the month as a list by day', (tester) async {
       await pump(tester, size: const Size(390, 844));
+      await tester.tap(find.byKey(const ValueKey('layout-switch')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('layout-month')));
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('month-agenda')), findsOne);
@@ -905,9 +907,17 @@ void main() {
       await pump(tester, size: size, ratio: ratio, dark: dark);
       final phone = size.width / ratio < 600;
 
+      if (phone) {
+        await tester.tap(find.byKey(const ValueKey('layout-switch')));
+        await tester.pumpAndSettle();
+      }
       await tester.tap(find.byKey(const ValueKey('layout-month')));
       await tester.pumpAndSettle();
       await shot('month');
+      if (phone) {
+        await tester.tap(find.byKey(const ValueKey('layout-switch')));
+        await tester.pumpAndSettle();
+      }
       await tester.tap(find.byKey(const ValueKey('layout-board')));
       await tester.pumpAndSettle();
 

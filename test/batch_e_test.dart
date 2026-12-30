@@ -186,7 +186,7 @@ void main() {
     expect(recent.first.link.url, 'sahub://client/ben%20otieno');
 
     await openSearch(tester);
-    expect(find.text('RECENTLY VIEWED'), findsOneWidget);
+    expect(find.text('Recently viewed'), findsOneWidget);
     // (Home, behind, has them too.)
     Finder found(Finder f) =>
         find.descendant(of: find.byType(Dialog), matching: f);

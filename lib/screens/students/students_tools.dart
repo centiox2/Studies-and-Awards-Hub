@@ -284,6 +284,18 @@ class _DataCheckDialog extends ConsumerWidget {
       );
     }
 
+    final intro = Text(
+      issues.isEmpty
+          ? 'Nothing looks wrong in the ${data.students.length} '
+                'students read from Airtable.'
+          : 'What looks like a typo or a repeat in the '
+                '${data.students.length} students read from '
+                'Airtable${data.withFinished ? '' : ' (finished ones are checked when Finished is shown)'}. '
+                'Fix them in Airtable; this list updates after the '
+                'next read.',
+      style: muted,
+    );
+
     return AlertDialog(
       title: const Text('Check Airtable data'),
       insetPadding: phone
@@ -295,24 +307,16 @@ class _DataCheckDialog extends ConsumerWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(
-              issues.isEmpty
-                  ? 'Nothing looks wrong in the ${data.students.length} '
-                        'students read from Airtable.'
-                  : 'What looks like a typo or a repeat in the '
-                        '${data.students.length} students read from '
-                        'Airtable${data.withFinished ? '' : ' (finished ones are checked when Finished is shown)'}. '
-                        'Fix them in Airtable; this list updates after the '
-                        'next read.',
-              style: muted,
-            ),
+            if (issues.isEmpty) intro,
             if (issues.isNotEmpty) ...[
-              const SizedBox(height: 10),
               Flexible(
                 child: ListView(
                   key: const ValueKey('students-check-list'),
                   shrinkWrap: true,
                   children: [
+                    // Scrolls away with the list: at large text it would
+                    // leave it no room.
+                    intro,
                     for (final (i, issue) in issues.indexed) ...[
                       if (i == 0 || issues[i - 1].kind != issue.kind)
                         Padding(

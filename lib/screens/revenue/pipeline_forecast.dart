@@ -425,7 +425,8 @@ class _PipelineForecastPanelState extends ConsumerState<PipelineForecastPanel> {
             ),
             const SizedBox(height: 16),
             SizedBox(
-              height: 150,
+              // The words over and under the bars grow with the text.
+              height: 90 + MediaQuery.textScalerOf(context).scale(60),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
@@ -445,6 +446,8 @@ class _PipelineForecastPanelState extends ConsumerState<PipelineForecastPanel> {
                               f.cents(x) == null
                                   ? coes(x)
                                   : formatMoneyShort(f.cents(x)!, currency),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                               style: theme.textTheme.labelMedium?.copyWith(
                                 fontWeight: FontWeight.w600,
                               ),
@@ -478,6 +481,8 @@ class _PipelineForecastPanelState extends ConsumerState<PipelineForecastPanel> {
                               i == 0
                                   ? 'This month'
                                   : DateFormat('MMM y').format(month),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                               style: muted,
                             ),
                           ],

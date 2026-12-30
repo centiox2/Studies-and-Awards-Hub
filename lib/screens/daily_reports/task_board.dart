@@ -270,9 +270,11 @@ class _TaskBoardState extends State<TaskBoard> {
 
   Widget _column(BoardColumn col, double cardWidth, {bool stacked = false}) {
     final w = widget;
+    final alone = w.order.length == 1;
     return _Column(
       column: col,
-      folded: stacked && _folded.contains(col),
+      showHeading: !(stacked && alone),
+      folded: stacked && !alone && _folded.contains(col),
       onFold: stacked
           ? () => setState(
               () => _folded.contains(col)
@@ -403,6 +405,7 @@ class _Column extends StatelessWidget {
     required this.addLabel,
     required this.folded,
     required this.onShowAll,
+    this.showHeading = true,
     this.onFold,
     this.limit,
     this.onStatus,
@@ -461,6 +464,9 @@ class _Column extends StatelessWidget {
   final Set<int>? selected;
   final ValueChanged<ActivityReport>? onSelect;
 
+  /// Its name and count, unless the page already says what's shown.
+  final bool showHeading;
+
   /// Folded to its heading (a phone); tapping the heading opens it.
   final bool folded;
   final VoidCallback? onFold;
@@ -468,6 +474,9 @@ class _Column extends StatelessWidget {
   /// Cards shown before "Show N more"; null shows them all.
   final int? limit;
   final VoidCallback onShowAll;
+
+  /// Rows of a list across the page (a phone) instead of cards.
+  bool get _list => onFold != null;
 
   String get _empty => switch (column) {
     BoardColumn.toDo =>
@@ -497,136 +506,131 @@ class _Column extends StatelessWidget {
         return AnimatedContainer(
           key: ValueKey('board-${column.name}'),
           duration: const Duration(milliseconds: 120),
-          padding: const EdgeInsets.fromLTRB(10, 12, 10, 10),
+          // No box round the cards: they stand on the page. It shows only
+          // while a card is held over it.
+          padding: _list
+              ? EdgeInsets.zero
+              : const EdgeInsets.fromLTRB(8, 8, 8, 8),
           decoration: BoxDecoration(
-            color: hovering
-                ? c.accentSoft
-                : team && column == BoardColumn.review
-                ? toneColors(Tone.purple, theme).bg.withValues(alpha: 0.55)
-                : c.chrome,
-            border: Border.all(
-              color: hovering
-                  ? c.accent
-                  : team && column == BoardColumn.review
-                  ? StateColors.review(theme).withValues(alpha: 0.3)
-                  : c.borderSubtle,
-            ),
+            color: hovering ? c.selectedBg : c.selectedBg.withValues(alpha: 0),
             borderRadius: BorderRadius.circular(Dt.rLg),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Builder(
-                builder: (context) {
-                  // Narrow (a tablet held upright): a button beside the name
-                  // ("Approve all") would squeeze it, so it goes under it.
-                  // The width is known, not measured: the board's row asks
-                  // its columns for their height, and a LayoutBuilder can't
-                  // answer that.
-                  final below = cardWidth < 260 && headerAction != null;
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Semantics(
-                        header: true,
-                        child: InkWell(
-                          key: onFold == null
-                              ? null
-                              : ValueKey('board-fold-${column.name}'),
-                          onTap: onFold,
-                          borderRadius: BorderRadius.circular(Dt.rSm),
-                          child: Padding(
-                            padding: EdgeInsets.fromLTRB(
-                              6,
-                              0,
-                              0,
-                              folded ? 0 : 8,
-                            ),
-                            // The same height with or without a button.
-                            child: SizedBox(
-                              height: 32,
-                              child: Row(
-                                children: [
-                                  StateIcon(switch (column) {
-                                    BoardColumn.toDo => StateMark.toDo,
-                                    BoardColumn.review => StateMark.review,
-                                    BoardColumn.approved => StateMark.approved,
-                                  }, size: 14),
-                                  const SizedBox(width: 10),
-                                  // The name and count take the room; a button sits
-                                  // at the far end.
-                                  Expanded(
-                                    child: Row(
-                                      children: [
-                                        Flexible(
-                                          child: _maybeTip(
-                                            column == BoardColumn.approved
-                                                ? 'Approved in the last 7 days'
-                                                : null,
-                                            Text(
-                                              column.labelOn(team: team),
-                                              style: title,
-                                              overflow: TextOverflow.ellipsis,
+              if (showHeading)
+                Builder(
+                  builder: (context) {
+                    // Narrow (a tablet held upright): a button beside the name
+                    // ("Approve all") would squeeze it, so it goes under it.
+                    // The width is known, not measured: the board's row asks
+                    // its columns for their height, and a LayoutBuilder can't
+                    // answer that.
+                    final below = cardWidth < 260 && headerAction != null;
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Semantics(
+                          header: true,
+                          child: InkWell(
+                            key: onFold == null
+                                ? null
+                                : ValueKey('board-fold-${column.name}'),
+                            onTap: onFold,
+                            borderRadius: BorderRadius.circular(Dt.rSm),
+                            child: Padding(
+                              padding: EdgeInsets.fromLTRB(
+                                6,
+                                0,
+                                0,
+                                folded ? 0 : 8,
+                              ),
+                              // The same height with or without a button.
+                              child: SizedBox(
+                                height: 32,
+                                child: Row(
+                                  children: [
+                                    StateIcon(switch (column) {
+                                      BoardColumn.toDo => StateMark.toDo,
+                                      BoardColumn.review => StateMark.review,
+                                      BoardColumn.approved =>
+                                        StateMark.approved,
+                                    }, size: 14),
+                                    const SizedBox(width: 10),
+                                    // The name and count take the room; a button sits
+                                    // at the far end.
+                                    Expanded(
+                                      child: Row(
+                                        children: [
+                                          Flexible(
+                                            child: _maybeTip(
+                                              column == BoardColumn.approved
+                                                  ? 'Approved in the last 7 days'
+                                                  : null,
+                                              Text(
+                                                column.labelOn(team: team),
+                                                style: title,
+                                                overflow: TextOverflow.ellipsis,
+                                              ),
                                             ),
                                           ),
-                                        ),
-                                        const SizedBox(width: 8),
-                                        _Count(
-                                          tasks.length,
-                                          color: column.color(theme),
-                                          key: ValueKey(
-                                            'board-count-${column.name}',
+                                          const SizedBox(width: 8),
+                                          _Count(
+                                            tasks.length,
+                                            color: column.color(theme),
+                                            key: ValueKey(
+                                              'board-count-${column.name}',
+                                            ),
                                           ),
+                                        ],
+                                      ),
+                                    ),
+                                    if (!folded && !below) ?headerAction,
+                                    if (onFold != null)
+                                      Padding(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 6,
                                         ),
-                                      ],
-                                    ),
-                                  ),
-                                  if (!folded && !below) ?headerAction,
-                                  if (onFold != null)
-                                    Padding(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 6,
+                                        child: Icon(
+                                          folded
+                                              ? Icons.expand_more
+                                              : Icons.expand_less,
+                                          size: 18,
+                                          color: c.textMuted,
+                                        ),
                                       ),
-                                      child: Icon(
-                                        folded
-                                            ? Icons.expand_more
-                                            : Icons.expand_less,
-                                        size: 18,
-                                        color: c.textMuted,
+                                    if (onAdd != null && !folded)
+                                      IconButton(
+                                        key: const ValueKey('board-add'),
+                                        tooltip: addLabel,
+                                        padding: EdgeInsets.zero,
+                                        constraints:
+                                            const BoxConstraints.tightFor(
+                                              width: 32,
+                                              height: 32,
+                                            ),
+                                        onPressed: onAdd,
+                                        style: IconButton.styleFrom(
+                                          tapTargetSize:
+                                              MaterialTapTargetSize.shrinkWrap,
+                                        ),
+                                        icon: const Icon(Icons.add, size: 18),
                                       ),
-                                    ),
-                                  if (onAdd != null && !folded)
-                                    IconButton(
-                                      key: const ValueKey('board-add'),
-                                      tooltip: addLabel,
-                                      padding: EdgeInsets.zero,
-                                      constraints:
-                                          const BoxConstraints.tightFor(
-                                            width: 32,
-                                            height: 32,
-                                          ),
-                                      onPressed: onAdd,
-                                      style: IconButton.styleFrom(
-                                        tapTargetSize:
-                                            MaterialTapTargetSize.shrinkWrap,
-                                      ),
-                                      icon: const Icon(Icons.add, size: 18),
-                                    ),
-                                ],
+                                  ],
+                                ),
                               ),
                             ),
                           ),
                         ),
-                      ),
-                      if (below && !folded)
-                        Padding(
-                          padding: const EdgeInsets.only(left: 2, bottom: 8),
-                          child: headerAction,
-                        ),
-                    ],
-                  );
-                },
-              ),
+                        if (below && !folded)
+                          Padding(
+                            padding: const EdgeInsets.only(left: 2, bottom: 8),
+                            child: headerAction,
+                          ),
+                      ],
+                    );
+                  },
+                ),
               if (!folded) ..._body(theme, c),
             ],
           ),
@@ -716,7 +720,7 @@ class _Column extends StatelessWidget {
     );
   }
 
-  /// A small heading across the column ("NEW · 2", "EARLIER").
+  /// A small heading across the column ("New · 2", "Earlier").
   Widget _section(
     ThemeData theme,
     Clarity c,
@@ -728,14 +732,7 @@ class _Column extends StatelessWidget {
     padding: const EdgeInsets.fromLTRB(6, 2, 2, 8),
     child: Row(
       children: [
-        Text(
-          label,
-          style: theme.textTheme.labelSmall?.copyWith(
-            fontSize: 11,
-            fontWeight: FontWeight.w600,
-            color: color ?? c.textMuted,
-          ),
-        ),
+        Text(label, style: microLabel(theme, color: color)),
         const SizedBox(width: 8),
         Expanded(child: Divider(height: 1, color: c.borderSubtle)),
       ],
@@ -772,7 +769,7 @@ class _Column extends StatelessWidget {
           child: _dropAbove(
             t,
             Padding(
-              padding: const EdgeInsets.only(bottom: 8),
+              padding: EdgeInsets.only(bottom: _list ? 0 : 8),
               child: _draggable(t, _card(t)),
             ),
           ),
@@ -821,14 +818,7 @@ class _Column extends StatelessWidget {
               children: [
                 Icon(Icons.snooze, size: 14, color: c.textMuted),
                 const SizedBox(width: 6),
-                Text(
-                  'SNOOZED · ${snoozed.length}',
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                    color: c.textMuted,
-                  ),
-                ),
+                Text('Snoozed · ${snoozed.length}', style: microLabel(theme)),
                 const SizedBox(width: 8),
                 Expanded(child: Divider(height: 1, color: c.borderSubtle)),
                 Icon(
@@ -940,6 +930,7 @@ class _Column extends StatelessWidget {
     return _Card(
       task: t,
       narrow: cardWidth < 240,
+      row: _list,
       column: column,
       team: team,
       meta: meta,
@@ -1060,6 +1051,7 @@ class _Card extends StatelessWidget {
   const _Card({
     required this.task,
     required this.narrow,
+    required this.row,
     required this.column,
     required this.team,
     required this.meta,
@@ -1081,6 +1073,9 @@ class _Card extends StatelessWidget {
   /// A narrow column (a tablet held upright): the urgency goes with the
   /// labels so the title keeps its width, and Approve / Return stack.
   final bool narrow;
+
+  /// A row of a list (a phone): a line under it instead of a box round it.
+  final bool row;
   final ActivityReport task;
   final BoardColumn column;
   final bool team;
@@ -1178,7 +1173,7 @@ class _Card extends StatelessWidget {
           t.isSubmitted ? 'Not sent yet' : 'Not saved yet',
           dot: c.warningFg,
         ),
-      if (returned) _Label('Returned', dot: red.fg, strong: red.fg),
+      if (returned) _Label('Returned', dot: c.amber.solid, strong: c.amber.fg),
       // Started: with no Doing column, the card says so.
       if (column.isOpen && t.status == ReportStatus.inProgress && !returned)
         _Label(
@@ -1310,22 +1305,21 @@ class _Card extends StatelessWidget {
           )
         : titleText;
     final card = Material(
+      // What's wrong is said by its word, in red; the card stays calm.
       color: chosen == true
-          ? c.accentSoft
-          : returned
-          ? red.bg
+          ? c.selectedBg
+          : row
+          ? c.bg
           : c.surface,
-      shape: RoundedRectangleBorder(
-        side: BorderSide(
-          color: chosen == true
-              ? c.accent
-              : returned || blocked || t.isOverdue(today)
-              ? red.fg.withValues(alpha: .5)
-              : c.borderSubtle,
-          width: chosen == true ? 1.5 : 1,
-        ),
-        borderRadius: BorderRadius.circular(Dt.rLg),
-      ),
+      shape: row
+          ? Border(bottom: BorderSide(color: c.borderSubtle))
+          : RoundedRectangleBorder(
+              side: BorderSide(
+                color: chosen == true ? c.accent : c.border,
+                width: chosen == true ? 1.5 : 1,
+              ),
+              borderRadius: BorderRadius.circular(Dt.rMd),
+            ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         key: ValueKey('board-card-${t.id}'),
@@ -1343,7 +1337,9 @@ class _Card extends StatelessWidget {
               }
             : null,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 14, 14, 14),
+          padding: row
+              ? const EdgeInsets.symmetric(vertical: 14)
+              : const EdgeInsets.fromLTRB(16, 14, 14, 14),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -1443,7 +1439,7 @@ class _Card extends StatelessWidget {
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.bodySmall?.copyWith(
-                    color: waiting && !returned ? violet.fg : red.fg,
+                    color: c.textSecondary,
                   ),
                 ),
               ],
@@ -1452,8 +1448,6 @@ class _Card extends StatelessWidget {
                 Wrap(spacing: 6, runSpacing: 6, children: labels),
               ],
               if (decide) ...[
-                const SizedBox(height: 12),
-                Divider(height: 1, color: c.borderSubtle),
                 const SizedBox(height: 12),
                 Flex(
                   // Narrow: Approve on top, Return under it, full width.
@@ -1470,7 +1464,9 @@ class _Card extends StatelessWidget {
                         narrow,
                         OutlinedButton(
                           key: ValueKey('return-${t.id}'),
-                          style: quietOutline(theme).merge(_small),
+                          style: row
+                              ? quietOutline(theme)
+                              : quietOutline(theme).merge(_small),
                           onPressed: busy ? null : onReturn,
                           child: const Text('Return'),
                         ),
@@ -1482,7 +1478,9 @@ class _Card extends StatelessWidget {
                         narrow,
                         FilledButton.icon(
                           key: ValueKey('approve-${t.id}'),
-                          style: quietOutline(theme).merge(_small),
+                          style: row
+                              ? quietOutline(theme)
+                              : quietOutline(theme).merge(_small),
                           onPressed: busy ? null : onApprove,
                           icon: const Icon(Icons.check_rounded, size: 17),
                           label: const Text(

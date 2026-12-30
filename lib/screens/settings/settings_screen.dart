@@ -2074,25 +2074,33 @@ class _ProfilesSectionState extends ConsumerState<_ProfilesSection> {
                       dimension: 18,
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
-                  else ...[
-                    if (auth.isLocked(role))
-                      TextButton(
-                        key: ValueKey('profile-open-${role.name}'),
-                        onPressed: _saving != null
-                            ? null
-                            : () => _save(role, ''),
-                        child: const Text('Make open'),
-                      ),
-                    OutlinedButton(
-                      key: ValueKey('profile-set-${role.name}'),
-                      onPressed: _saving != null
-                          ? null
-                          : () => _setPassword(role),
-                      child: Text(
-                        auth.isLocked(role) ? 'Change' : 'Set password',
+                  else
+                    // Large text: one button under the other.
+                    Flexible(
+                      child: Wrap(
+                        alignment: WrapAlignment.end,
+                        spacing: 4,
+                        children: [
+                          if (auth.isLocked(role))
+                            TextButton(
+                              key: ValueKey('profile-open-${role.name}'),
+                              onPressed: _saving != null
+                                  ? null
+                                  : () => _save(role, ''),
+                              child: const Text('Make open'),
+                            ),
+                          OutlinedButton(
+                            key: ValueKey('profile-set-${role.name}'),
+                            onPressed: _saving != null
+                                ? null
+                                : () => _setPassword(role),
+                            child: Text(
+                              auth.isLocked(role) ? 'Change' : 'Set password',
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                  ],
                 ],
               ),
             ),

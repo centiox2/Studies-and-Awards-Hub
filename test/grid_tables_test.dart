@@ -1123,7 +1123,7 @@ void main() {
     await tap(tester, 'grid-heading-13');
     await tap(tester, 'grid-menu-group');
     expect(find.text('Grouped by Country'), findsOneWidget);
-    expect(find.text('COUNTRY'), findsWidgets);
+    expect(find.text('Country'), findsWidgets);
     final row = find.byKey(const ValueKey('grid-row-rec00000000000003'));
     expect(row, findsOneWidget);
     final low = tester.getSize(row).height;

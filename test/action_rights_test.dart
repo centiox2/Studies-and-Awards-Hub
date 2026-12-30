@@ -489,7 +489,7 @@ void main() {
       await pumpLog(tester);
       expect(filters.single, {'limit': 100});
       expect(find.text('Today'), findsOne);
-      expect(find.text('YESTERDAY'), findsOne);
+      expect(find.text('Yesterday'), findsOne);
       expect(find.text('changed payment'), findsOne);
       expect(find.textContaining('3 changes'), findsOne);
 
