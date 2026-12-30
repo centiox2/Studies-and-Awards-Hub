@@ -48,9 +48,14 @@ class UpdatesSection extends StatelessWidget {
 /// before are a press away.
 Future<void> showWhatsNew(BuildContext context) => showAppDialog<void>(
   context: context,
+  page: true,
   builder: (context) => AppDialog(
     key: const ValueKey('whats-new'),
-    title: Text('What’s new in ${Dt.appName} ${AppInfo.version}'),
+    title: Text(
+      PhonePageScope.here(context)
+          ? 'What’s new'
+          : 'What’s new in ${Dt.appName} ${AppInfo.version}',
+    ),
     content: SizedBox(
       width: 560,
       child: SingleChildScrollView(
@@ -247,7 +252,8 @@ class _PanelPainter extends CustomPainter {
     // whole, in the corner, when there isn't.
     final scale = wide
         ? (size.height * 1.3 / logoHeight).clamp(0.0, size.width * .56 / 290)
-        : 132 / logoWidth;
+        // (Never under the version.)
+        : (size.width * .36).clamp(72.0, 132.0) / logoWidth;
     final at = wide
         ? Offset(
             size.width - logoWidth * scale * .92,
@@ -338,6 +344,24 @@ final _looks = <(RegExp, IconData, Tone)>[
 
 /// What changed in [release], each with a picture, two beside each other
 /// where there's room.
+/// The changes, those under one heading together ("Inbox: …" twice).
+List<List<String>> releaseGroups(List<String> items) {
+  final out = <List<String>>[];
+  final byTitle = <String, List<String>>{};
+  for (final item in items) {
+    final title = releaseItem(item).title;
+    final had = title == null ? null : byTitle[title];
+    if (had != null) {
+      had.add(item);
+      continue;
+    }
+    final group = [item];
+    if (title != null) byTitle[title] = group;
+    out.add(group);
+  }
+  return out;
+}
+
 class ReleaseNews extends StatelessWidget {
   const ReleaseNews(this.release, {super.key});
 
@@ -352,10 +376,10 @@ class ReleaseNews extends StatelessWidget {
         spacing: Dt.s24,
         runSpacing: Dt.s16,
         children: [
-          for (final (i, item) in release.items.indexed)
+          for (final (i, items) in releaseGroups(release.items).indexed)
             SizedBox(
               width: width,
-              child: FadeSlideIn(index: i, child: _NewsItem(item)),
+              child: FadeSlideIn(index: i, child: _NewsItem(items)),
             ),
         ],
       );
@@ -364,15 +388,17 @@ class ReleaseNews extends StatelessWidget {
 }
 
 class _NewsItem extends StatelessWidget {
-  const _NewsItem(this.item);
-  final String item;
+  const _NewsItem(this.items);
+
+  /// One change, or several with the same heading.
+  final List<String> items;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final c = context.clarity;
-    final said = releaseItem(item);
-    final (icon, tone) = releaseLook(item);
+    final said = [for (final item in items) releaseItem(item)];
+    final (icon, tone) = releaseLook(items.first);
     final colours = c.tone(tone);
     return MergeSemantics(
       child: Row(
@@ -395,20 +421,26 @@ class _NewsItem extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                if (said.title case final title?) ...[
+                if (said.first.title case final title?) ...[
                   Text(title, style: theme.textTheme.titleSmall),
-                  const SizedBox(height: 2),
-                  Text(
-                    said.text,
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: c.textSecondary,
+                  for (final (i, change) in said.indexed)
+                    Padding(
+                      padding: EdgeInsets.only(top: i == 0 ? 2 : Dt.s6),
+                      child: Text(
+                        change.text,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: c.textSecondary,
+                        ),
+                      ),
                     ),
-                  ),
                 ] else
                   Padding(
                     // Level with the picture's middle when it's one line.
                     padding: const EdgeInsets.only(top: Dt.s8),
-                    child: Text(said.text, style: theme.textTheme.bodyMedium),
+                    child: Text(
+                      said.first.text,
+                      style: theme.textTheme.bodyMedium,
+                    ),
                   ),
               ],
             ),
