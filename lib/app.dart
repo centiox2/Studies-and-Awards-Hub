@@ -1495,7 +1495,7 @@ class _PhoneHeader extends ConsumerWidget {
           ),
           if (actions.isNotEmpty)
             ClipRect(
-              child: AnimatedSize(
+              child: SmoothSize(
                 duration: motion,
                 curve: Curves.easeOutCubic,
                 alignment: Alignment.topLeft,

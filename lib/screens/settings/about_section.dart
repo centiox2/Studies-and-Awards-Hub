@@ -554,8 +554,8 @@ class _AboutSectionState extends ConsumerState<AboutSection> {
                             ),
                           ),
                         ),
-                        AnimatedSize(
-                          duration: Motion.of(context, Motion.fast),
+                        SmoothSize(
+                          duration: Motion.fast,
                           curve: Motion.curve,
                           alignment: Alignment.topCenter,
                           child:

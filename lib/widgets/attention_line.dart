@@ -183,8 +183,8 @@ class AttentionLine extends ConsumerWidget {
     final all = ref.watch(attentionProvider);
     final theme = Theme.of(context);
     final c = context.clarity;
-    return AnimatedSize(
-      duration: Motion.of(context, const Duration(milliseconds: 180)),
+    return SmoothSize(
+      duration: const Duration(milliseconds: 180),
       alignment: Alignment.topCenter,
       child: all.isEmpty
           ? const SizedBox(width: double.infinity)

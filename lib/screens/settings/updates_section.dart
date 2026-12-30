@@ -723,8 +723,8 @@ class _VersionRow extends StatelessWidget {
               ),
             ),
           ),
-          AnimatedSize(
-            duration: Motion.of(context, Motion.medium),
+          SmoothSize(
+            duration: Motion.medium,
             curve: Motion.curve,
             alignment: Alignment.topCenter,
             child: open

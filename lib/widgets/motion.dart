@@ -27,6 +27,34 @@ abstract final class Motion {
       MediaQuery.maybeDisableAnimationsOf(context) ?? false ? Duration.zero : d;
 }
 
+/// Grows or shrinks with what's in it. With less motion asked for it's only
+/// the child: an [AnimatedSize] that takes no time fails while it's laid out.
+class SmoothSize extends StatelessWidget {
+  const SmoothSize({
+    super.key,
+    required this.child,
+    this.duration = Motion.fast,
+    this.curve = Motion.curve,
+    this.alignment = Alignment.topCenter,
+  });
+
+  final Widget child;
+  final Duration duration;
+  final Curve curve;
+  final AlignmentGeometry alignment;
+
+  @override
+  Widget build(BuildContext context) =>
+      Motion.of(context, duration) == Duration.zero
+      ? child
+      : AnimatedSize(
+          duration: duration,
+          curve: curve,
+          alignment: alignment,
+          child: child,
+        );
+}
+
 /// Cross-fades (with a slight rise) between pages or views. Give each child
 /// a distinct key.
 class FadeThroughSwitcher extends StatelessWidget {

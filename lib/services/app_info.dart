@@ -42,7 +42,7 @@ abstract final class AppInfo {
 
   /// Newest first.
   static const releases = <Release>[
-    Release('3.44.0', 'January 2027', [
+    Release('3.44.0', 'December 2026', [
       'Tasks: on a phone each task is a slip of its own. The coloured band on top says how it stands and when it’s due, so you can see where one ends and the next begins.',
       'Menu: closed, rest the mouse on it to see the names over the page. Ctrl+B opens and closes it.',
       'Menu: drag its edge to make it wider, fold the headings you don’t use, and drag what you starred into your own order. Starred pages and tables also show when it’s closed.',

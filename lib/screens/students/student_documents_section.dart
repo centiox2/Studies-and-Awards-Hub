@@ -396,7 +396,7 @@ class _DocumentEditorState extends ConsumerState<_DocumentEditor> {
                     ),
                 ],
               ),
-              AnimatedSize(
+              SmoothSize(
                 duration: Motion.fast,
                 alignment: Alignment.topCenter,
                 child: _kind == DocKind.other

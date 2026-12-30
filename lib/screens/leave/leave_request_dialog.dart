@@ -270,7 +270,7 @@ class _LeaveRequestDialogState extends ConsumerState<LeaveRequestDialog> {
                             '${DateFormat('EEE d MMM y').format(r.end)}',
                 ),
               ),
-              AnimatedSize(
+              SmoothSize(
                 duration: Motion.fast,
                 alignment: Alignment.topCenter,
                 child: r == null
