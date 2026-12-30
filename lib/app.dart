@@ -1300,6 +1300,8 @@ class _HomeShellState extends ConsumerState<HomeShell> {
     );
     return Scaffold(
       backgroundColor: c.chrome,
+      // The Inbox makes its own room for a tablet's keyboard (KeyboardLift).
+      resizeToAvoidBottomInset: tab != AppTab.inbox,
       body: Stack(
         children: [
           Consumer(

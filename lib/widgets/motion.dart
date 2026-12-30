@@ -387,11 +387,18 @@ Future<T?> showAppDialog<T>({
 /// title, content and buttons from the top, on the page colour (no card in
 /// a card). It slides up a little as it fades in.
 class PhonePageRoute<T> extends PageRoute<T> {
-  PhonePageRoute({required this.builder, this.animate = true})
-    : super(fullscreenDialog: true);
+  PhonePageRoute({
+    required this.builder,
+    this.animate = true,
+    this.steady = false,
+  }) : super(fullscreenDialog: true);
 
   final WidgetBuilder builder;
   final bool animate;
+
+  /// The page doesn't hear of the keyboard: what has to be over it is in a
+  /// [KeyboardLift].
+  final bool steady;
   final _bar = PhonePageBar();
 
   @override
@@ -440,7 +447,7 @@ class PhonePageRoute<T> extends PageRoute<T> {
       ),
       child: Builder(builder: builder),
     );
-    return Material(
+    final whole = Material(
       key: const ValueKey('phone-page'),
       color: c.bg,
       child: SafeArea(
@@ -469,6 +476,19 @@ class PhonePageRoute<T> extends PageRoute<T> {
           ),
         ),
       ),
+    );
+    if (!steady) return whole;
+    return Builder(
+      builder: (context) {
+        final media = MediaQuery.of(context);
+        return MediaQuery(
+          data: media.copyWith(
+            viewInsets: EdgeInsets.zero,
+            padding: media.viewPadding,
+          ),
+          child: whole,
+        );
+      },
     );
   }
 

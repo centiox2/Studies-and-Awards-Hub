@@ -10,6 +10,7 @@ import '../../state/app_state.dart';
 import '../../state/mobile_navigation.dart';
 import '../../widgets/app_dialog.dart';
 import '../../widgets/kept_pages.dart';
+import '../../widgets/keyboard_lift.dart';
 import '../../widgets/parts/parts.dart';
 import '../../widgets/phone_bits.dart';
 import '../daily_reports/chat/chat_composer.dart' show ChatShare;
@@ -380,14 +381,16 @@ class _ChatPaneState extends ConsumerState<ChatPane> {
                 ],
               ),
             )
-          : ChatConversation(
-              controller: _chat,
-              meta: _meta,
-              admin: _chat.chat?.info?.manager ?? false,
-              actions: _actions,
-              share: _share,
-              goTo: widget.message,
-              goToTurn: widget.turn,
+          : KeyboardLift(
+              child: ChatConversation(
+                controller: _chat,
+                meta: _meta,
+                admin: _chat.chat?.info?.manager ?? false,
+                actions: _actions,
+                share: _share,
+                goTo: widget.message,
+                goToTurn: widget.turn,
+              ),
             );
       if (widget.page) {
         return PhonePageFrame(

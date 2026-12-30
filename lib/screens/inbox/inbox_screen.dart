@@ -12,6 +12,7 @@ import '../../state/app_visibility.dart';
 import '../../state/mobile_navigation.dart';
 import '../../widgets/app_layout.dart';
 import '../../widgets/clarity.dart';
+import '../../widgets/keyboard_lift.dart';
 import '../../widgets/menu_row.dart';
 import '../../widgets/motion.dart';
 import '../../widgets/parts/parts.dart';
@@ -156,6 +157,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
     late final Route<void> page;
     page = PhonePageRoute<void>(
       animate: !(MediaQuery.maybeDisableAnimationsOf(context) ?? false),
+      steady: true,
       builder: (_) => ChatPane(
         key: ValueKey('chat-$chat'),
         chat: chat,
@@ -363,10 +365,12 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                 if (both)
                   SizedBox(
                     width: (box.maxWidth * .34).clamp(320.0, 420.0),
-                    child: _list(context),
+                    child: KeyboardLift(moves: false, child: _list(context)),
                   )
                 else if (pane == null)
-                  Expanded(child: _list(context)),
+                  Expanded(
+                    child: KeyboardLift(moves: false, child: _list(context)),
+                  ),
                 if (both) VerticalDivider(width: 1, color: c.border),
                 if (both || pane != null)
                   Expanded(
@@ -494,16 +498,17 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
             })
           c,
     ];
-    // (The newest first, as they came; those kept at the top before them.)
-    final rows = <InboxRow>[
-      ...chats.where((c) => c.pinned),
-      ...chats.where((c) => !c.pinned),
-    ];
     final tasks = [
       if (_filter == InboxFilter.tasks ||
-          (searching && _filter == InboxFilter.all))
+          _filter == InboxFilter.all && (searching || !_archive))
         for (final t in all.tasks)
           if (fits(t)) t,
+    ];
+    // Those kept at the top, then all of them, the newest first.
+    final rows = <InboxRow>[
+      ...chats.where((c) => c.pinned),
+      ...<InboxRow>[...chats.where((c) => !c.pinned), ...tasks]
+        ..sort((a, b) => b.at.compareTo(a.at)),
     ];
     final archived = searching || _archive || _filter == InboxFilter.tasks
         ? 0
@@ -530,10 +535,6 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
           onTap: () => setState(() => _archive = false),
         ),
       for (final r in rows) _row(r),
-      if (tasks.isNotEmpty) ...[
-        if (_filter != InboxFilter.tasks) heading('Tasks'),
-        for (final t in tasks) _row(t),
-      ],
       if (found.isNotEmpty) ...[
         heading('Messages'),
         for (final f in found)
@@ -555,7 +556,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
           onTap: () => setState(() => _archive = true),
         ),
     ];
-    final nothing = rows.isEmpty && tasks.isEmpty && found.isEmpty;
+    final nothing = rows.isEmpty && found.isEmpty;
     if (nothing && (archived == 0 || searching)) {
       return LayoutBuilder(
         builder: (context, box) => SingleChildScrollView(
