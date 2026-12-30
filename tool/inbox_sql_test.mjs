@@ -1,0 +1,463 @@
+import { PGlite } from "npm:@electric-sql/pglite@0.5.16";
+import { pgcrypto } from "npm:@electric-sql/pglite@0.5.16/contrib/pgcrypto";
+import { readFileSync } from "node:fs";
+import assert from "node:assert/strict";
+
+// The Inbox (20270126090000_inbox.sql): that only the people in a chat get
+// anything of it (an admin neither), that nothing written lies readable in
+// the database, groups and who manages them, what someone added later sees,
+// cards by each person's own rights, notifications, forwarding to and from
+// tasks, search, links and files. Accounts, tasks and tables are stand-ins;
+// the notification and conversation migrations are the real ones.
+const db = new PGlite({ extensions: { pgcrypto } });
+await db.exec(`
+create role anon; create role authenticated; create role service_role;
+create schema private; create schema extensions;
+create extension pgcrypto with schema extensions;
+create schema cron;
+create table cron.job(jobname text, jobid bigint generated always as identity);
+create function cron.schedule(p_name text, text, text) returns bigint language sql as
+  $$insert into cron.job(jobname) values (p_name) returning jobid$$;
+create function cron.unschedule(bigint) returns boolean language sql as $$select true$$;
+create schema vault;
+create table vault.secrets(id uuid default gen_random_uuid(), name text, decrypted_secret text);
+create view vault.decrypted_secrets as select * from vault.secrets;
+create function vault.create_secret(text, text, text default null) returns void language sql as
+  $$insert into vault.secrets(decrypted_secret, name) values ($1, $2)$$;
+create schema net;
+create function net.http_post(url text, headers jsonb, body jsonb, timeout_milliseconds int)
+  returns bigint language sql as $$select 1::bigint$$;
+create publication supabase_realtime;
+create table private.app_users(
+  id bigint primary key, full_name text, username text, active boolean default true, role text default 'team',
+  department_id bigint, pages text[], sees_transactions boolean default false,
+  notify_off text[] not null default '{}');
+create table private.admin_tokens(token_hash text primary key, user_id bigint,
+  expires_at timestamptz default now() + interval '1 day');
+create function private.token_user(p_token text) returns bigint language plpgsql as $$
+declare v bigint;
+begin
+  select u.id into v from private.app_users u join private.admin_tokens t on t.user_id = u.id
+   where t.token_hash = encode(extensions.digest(p_token, 'sha256'), 'hex') and u.active and t.expires_at > now();
+  if v is null then raise exception 'not_signed_in' using errcode = '28000'; end if;
+  return v;
+end $$;
+create function private.token_pages(p_token text) returns text[] language sql stable as
+  $$ select pages from private.app_users where id = private.token_user(p_token) $$;
+create function private.token_sees_money(p_token text) returns boolean language sql as
+  $$ select sees_transactions from private.app_users where id = private.token_user(p_token) $$;
+create function private.may_sync(p_pages text[], p_table text) returns boolean language sql as
+  $$ select p_pages is null or p_table = any (p_pages) $$;
+create function private.require_page(p_token text, p_page text) returns void language plpgsql as $$
+begin
+  if not private.may_sync(private.token_pages(p_token), p_page) then
+    raise exception 'not_allowed' using errcode = '42501';
+  end if;
+end $$;
+create table public.activity_reports(id bigint primary key, user_id bigint, assigned_by bigint, reviewed_by bigint,
+  reviewer_id bigint, more_reviewers bigint[], description text, due_date date, report_date date,
+  urgency text default 'normal', review text default 'none', status text default 'to_do');
+create table public.activity_collaborators(report_id bigint, user_id bigint);
+create function private.can_see_task(p_user bigint, r public.activity_reports) returns boolean language sql stable as
+  $$ select coalesce(r.user_id = p_user, false) or coalesce(r.reviewer_id = p_user, false)
+       or (select role from private.app_users where id = p_user) = 'admin' $$;
+create function private.can_review(p_user bigint, r public.activity_reports) returns boolean language sql as
+  $$ select coalesce(r.reviewer_id = p_user, false) $$;
+create function private.today() returns date language sql as $$ select current_date $$;
+create table public.report_comments (id bigint generated always as identity primary key,
+  report_id bigint not null references public.activity_reports(id) on delete cascade,
+  user_id bigint references private.app_users(id) on delete set null, kind text not null default 'comment',
+  body text not null constraint report_comments_body_check check (length(body) <= 1000), parent_id bigint,
+  created_at timestamptz not null default now());
+create table public.report_files (id bigint generated always as identity primary key,
+  report_id bigint not null references public.activity_reports(id) on delete cascade, user_id bigint not null,
+  name text not null, mime text not null, size int not null, data bytea, created_at timestamptz not null default now(),
+  drive_id text, linked boolean not null default false);
+create function private.report_json(r public.activity_reports) returns jsonb language sql stable as $$
+  select jsonb_build_object(
+    'comment_count', (select count(*) from public.report_comments c
+                      where c.report_id = r.id and c.kind = 'comment'),
+    'file_count', (select count(*) from public.report_files f
+                   where f.report_id = r.id));
+$$;
+create table private.report_comment_reactions(comment_id bigint, user_id bigint, emoji text);
+create function private.comment_reactions_json(bigint) returns jsonb language sql as $$ select '[]'::jsonb $$;
+create function private.report_file_json(f public.report_files) returns jsonb language sql stable as
+  $$ select jsonb_build_object('id', f.id, 'name', f.name, 'mime', f.mime, 'size', f.size) $$;
+create function private.risky_file_name(p_name text) returns boolean language sql immutable as $$ select p_name like '%.exe' $$;
+create function private.patch_function(p_function regprocedure, p_edits text[])
+returns void language plpgsql set search_path to '' as $$
+declare src text := pg_get_functiondef(p_function); i int;
+begin
+  for i in 1 .. array_length(p_edits, 1) loop
+    if position(p_edits[i][1] in src) = 0 then raise exception 'patch % of % no longer matches', i, p_function; end if;
+    src := replace(src, p_edits[i][1], p_edits[i][2]);
+  end loop;
+  execute src;
+end $$;
+create table public.report_notifications(id bigint generated always as identity primary key,
+  user_id bigint not null references private.app_users(id) on delete cascade, kind text not null,
+  report_id bigint references public.activity_reports(id) on delete cascade, actor_id bigint,
+  body text not null default '', dedupe text unique, created_at timestamptz not null default now(),
+  read_at timestamptz, student_id text,
+  constraint report_notifications_kind_check check (kind in ('assigned', 'comment', 'mention')));
+create function private.notify(p_user bigint, p_kind text, p_report bigint, p_actor bigint,
+  p_body text default '', p_dedupe text default null) returns void language sql as $$
+  insert into public.report_notifications (user_id, kind, report_id, actor_id, body, dedupe)
+  select p_user, p_kind, p_report, p_actor, p_body, p_dedupe where p_user is distinct from p_actor
+  on conflict (dedupe) do nothing;
+$$;
+create table private.grid_tables(id bigint primary key, name text, description text, source text, archived_at timestamptz);
+create table private.grid_rows(table_id bigint, rec text, cells jsonb, deleted_at timestamptz);
+create table private.grid_access(user_id bigint, table_id bigint, level int);
+create function private.grid_level(p_user bigint, p_table bigint) returns int language sql stable as
+  $$ select coalesce(max(level), 0) from private.grid_access where user_id = p_user and table_id = p_table $$;
+create function private.grid_told_level(p_user bigint, p_table bigint) returns int language sql stable as
+  $$ select private.grid_level(p_user, p_table) $$;
+create function private.grid_rec_name(p_table bigint, p_rec text, p_level int) returns text language sql stable as
+  $$ select cells->>'1' from private.grid_rows where table_id = p_table and rec = p_rec $$;
+create function private.grid_main_fields(bigint, int) returns jsonb language sql stable as
+  $$ select '[{"id": "1", "name": "Name", "type": "text"}]'::jsonb $$;
+create function private.grid_visible(p_table bigint, p_cells jsonb, p_level int) returns jsonb language sql as
+  $$ select case when p_level = 3 then p_cells else p_cells - '9' end $$;
+create function private.grid_row_json(r private.grid_rows, p_level int) returns jsonb language sql stable as
+  $$ select jsonb_build_object('rec', r.rec, 'cells', r.cells) $$;
+create table private.students(rec_id text primary key, name text, status text, department text, contact text);
+create function private.may_see_student(p_user bigint, p_rec text) returns boolean language sql as $$ select p_user = 1 $$;
+create table public.applications(id bigint primary key, student text, rto text, country text, status text, position int);
+create table private.news_sources(id bigint primary key, name text);
+create table private.news_articles(id bigint primary key, source_id bigint, url text, title text, summary text,
+  image_url text, published_at timestamptz, hidden boolean default false);
+create table public.revenue_entries(id bigint generated always as identity, date text, amount_cents bigint);
+
+insert into private.app_users(id, full_name, username, role, pages, sees_transactions) values
+  (1, 'Ellis Ndege', 'ellis', 'team', null, false), (2, 'Tori Wells', 'tori', 'team', null, true),
+  (3, 'Ada Admin', 'ada', 'admin', null, true), (4, 'Devon Moss', 'devon', 'team', '{todo}', false),
+  (5, 'Jem Fox', 'jem', 'team', null, false), (6, 'Gil Gone', 'gil', 'team', null, false);
+update private.app_users set active = false where id = 6;
+insert into private.admin_tokens(token_hash, user_id)
+  select encode(extensions.digest('t' || id, 'sha256'), 'hex'), id from private.app_users;
+insert into public.activity_reports(id, user_id, reviewer_id, description) values (10, 1, 2, 'Visa file'), (11, 5, null, 'Jem''s own');
+insert into private.grid_tables values (3, 'Enrolments', 'Who starts when', 'airtable', null);
+insert into private.grid_rows values (3, 'recAAAAAAAAAAAAAA', '{"1": "Grace Hill", "2": "x", "9": "private"}', null);
+insert into private.grid_access values (1, 3, 2);
+insert into private.students values ('recSTUDENT1', 'Amina Sole', 'Enrolled', 'Visa', 'Ellis');
+insert into public.applications values (1, 'Brian Ké Ott', 'A college', 'Australia', 'Offer', 1);
+insert into private.news_sources values (1, 'Home Affairs');
+insert into private.news_articles values (7, 1, 'https://example.com/n', 'New fees', 'They go up', null, now(), false), (8, 1, 'https://example.com/h', 'Hidden', '', null, now(), true);
+insert into public.revenue_entries(date, amount_cents) values ('2026-12-01', 5000), ('2026-12-07', 2500), ('2026-11-28', 1000), ('2026-12-08', 9);
+`);
+const run = (name) => db.exec(readFileSync(`supabase/migrations/${name}.sql`, "utf8"));
+for (const m of ["20261214090000_push_devices", "20261225090000_notification_settings", "20270114090000_notifications",
+  "20270122090000_task_conversation"]) await run(m);
+await run("20270126090000_inbox");
+await run("20270126090000_inbox");
+
+const scalar = async (q, args = []) => Object.values((await db.query(q, args)).rows[0] ?? { x: null })[0];
+const num = async (q, args) => Number(await scalar(q, args));
+const call = (fn, ...args) => scalar(`select public.${fn}(${args.map((_, i) => `$${i + 1}`).join(", ")})`, args);
+const fails = (work, code) => assert.rejects(work, (e) => { assert.match(e.message, new RegExp(code)); return true; });
+const read = (who, chat, o = {}) => call("inbox_chat", who, chat, o.known ?? null, o.seen ?? null, o.typing ?? null, o.count ?? 60);
+const send = (who, chat, body, o = {}) =>
+  call("inbox_send", who, chat, body, o.reply ?? null, o.files ?? null, o.key ?? null, o.card ?? null);
+const last = (c) => c.messages.at(-1);
+const b64 = (s) => Buffer.from(s).toString("base64");
+const list = async (who) => (await call("inbox_list", who)).chats;
+const bell = async (who) => (await call("report_notifications", who)).filter((n) => n.kind === "message");
+
+// ---- Two people
+const pair = Number(await call("inbox_direct", "t1", 2));
+assert.equal(Number(await call("inbox_direct", "t2", 1)), pair, "one chat for the two");
+await fails(call("inbox_direct", "t1", 1), "unknown_user");
+await fails(call("inbox_direct", "t1", 6), "unknown_user");
+assert.equal((await list("t1")).length, 0, "nothing written yet");
+let c = await send("t1", pair, "  The offer for Bartholomew came ");
+const first = last(c);
+assert.equal(first.body, "The offer for Bartholomew came");
+assert.deepEqual(c.people.map((p) => [p.id, p.upto === first.id]), [[1, true], [2, false]]);
+assert.equal((await list("t2"))[0].unread, 1);
+assert.equal((await list("t2"))[0].last.words, "The offer for Bartholomew came");
+assert.equal((await list("t1"))[0].last.seen, false);
+
+// Nobody else: not an admin, not by any door.
+for (const who of ["t3", "t4"]) {
+  await fails(read(who, pair), "unknown_chat");
+  await fails(send(who, pair, "Hi"), "unknown_chat");
+  await fails(call("inbox_mine", who, pair, true), "unknown_chat");
+  await fails(call("inbox_file", who, pair, "a.txt", "text/plain", b64("x")), "unknown_chat");
+  for (const f of ["inbox_delete", "inbox_page_ask", "inbox_page_picture"]) await fails(call(f, who, first.id), "unknown_comment");
+  await fails(call("inbox_edit", who, first.id, "x"), "unknown_comment");
+  await fails(call("inbox_react", who, first.id, "👍"), "unknown_comment");
+  await fails(call("inbox_forward", who, "chat", first.id, null, [10]), "unknown_comment");
+  assert.deepEqual(await call("inbox_search", who, "Bartholomew"), []);
+  assert.deepEqual(await list(who), []);
+}
+await fails(read("t6", pair), "not_signed_in");
+
+// Nothing written is readable in the database, with the notification.
+const anywhere = async (word) => {
+  const tables = (await db.query(`select table_schema || '.' || quote_ident(table_name) t from information_schema.tables
+    where table_schema in ('private', 'public') and table_type = 'BASE TABLE'`)).rows;
+  const hits = [];
+  for (const { t } of tables) {
+    // As text, and as bytes.
+    if (await num(`select count(*) from ${t} x where x::text like $1 or x::text like $2`,
+      [`%${word}%`, `%${Buffer.from(word).toString("hex")}%`])) hits.push(t);
+  }
+  return hits;
+};
+assert.deepEqual(await anywhere("Bartholomew"), []);
+const key = await scalar("select decrypted_secret from vault.secrets where name = 'inbox_key'");
+assert.match(key, /^[0-9a-f]{64}$/);
+assert.equal(await num("select count(*) from vault.secrets where name = 'inbox_key'"), 1, "run twice, the same key");
+
+// ---- Notifications: one for each chat, gone once it's seen
+let [n] = await bell("t2");
+assert.deepEqual([n.title, n.body, n.link], ["Ellis Ndege", "The offer for Bartholomew came", `sahub://chat/${pair}/${first.id}`]);
+c = await send("t1", pair, "Second", { key: "k1" });
+await send("t1", pair, "Second", { key: "k1" });
+assert.equal((await read("t1", pair)).messages.length, 2, "sent twice, there once");
+assert.deepEqual((await bell("t2")).map((x) => x.body), ["Second"]);
+let badge = await call("report_badge", "t2");
+assert.deepEqual([badge.unread, badge.messages, badge.inbox], [1, 1, 1]);
+assert.equal((await bell("t1")).length, 0);
+await read("t2", pair, { seen: first.id });
+assert.equal((await bell("t2")).length, 1, "not the newest yet");
+c = await read("t2", pair, { seen: 999999 });
+assert.equal(c.upto, last(c).id, "not past what there is");
+assert.equal((await bell("t2")).length, 0);
+badge = await call("report_badge", "t2");
+assert.deepEqual([badge.unread, badge.messages, badge.inbox], [0, 0, 0]);
+assert.equal((await list("t1"))[0].last.seen, true);
+// Older ones can no longer be read by someone taken out (below).
+
+// The same messages aren't sent again; how far they've read is.
+let known = (await read("t1", pair)).stamp;
+assert.equal((await read("t1", pair, { known })).messages, null);
+await read("t2", pair, { typing: true });
+c = await read("t1", pair, { known });
+assert.deepEqual([c.messages, c.typing.map((p) => p.name)], [null, ["Tori Wells"]]);
+await read("t2", pair, { typing: false });
+assert.deepEqual((await read("t1", pair)).typing, []);
+await call("inbox_react", "t2", first.id, "👍");
+c = await read("t1", pair, { known });
+assert.deepEqual(c.messages[0].reactions, [{ emoji: "👍", user_ids: [2], names: ["Tori Wells"] }]);
+await call("inbox_react", "t2", first.id, "👍");
+assert.deepEqual((await read("t1", pair)).messages[0].reactions, []);
+await fails(call("inbox_react", "t2", first.id, "x"), "bad_value");
+
+// ---- Answer, edit, delete
+c = await send("t2", pair, "Great", { reply: first.id });
+assert.equal(last(c).parent_id, first.id);
+await fails(send("t2", pair, "Hm", { reply: 9999 }), "unknown_comment");
+await fails(call("inbox_edit", "t2", first.id, "x"), "not_allowed");
+await fails(call("inbox_delete", "t2", first.id), "not_allowed");
+c = await call("inbox_edit", "t1", first.id, "The offer came");
+assert.deepEqual([c.messages[0].body, c.messages[0].edited_at !== null], ["The offer came", true]);
+await fails(send("t1", pair, " "), "description_required");
+await fails(send("t1", pair, "x".repeat(4001)), "comment_too_long");
+
+// ---- Files
+const f = await call("inbox_file", "t1", pair, "Passport Bartholomew.pdf", "application/pdf", b64("PDF of Bartholomew".repeat(9)));
+await fails(call("inbox_file_get", "t2", f.id), "unknown_file");
+c = await send("t1", pair, "", { files: [f.id] });
+const withFile = last(c);
+assert.equal(withFile.files[0].name, "Passport Bartholomew.pdf");
+const got = await call("inbox_file_get", "t2", f.id);
+assert.equal(Buffer.from(got.data, "base64").toString(), "PDF of Bartholomew".repeat(9));
+assert.ok(!got.data.includes("\n"));
+await fails(call("inbox_file_get", "t3", f.id), "unknown_file");
+assert.deepEqual(await anywhere("Bartholomew"), []);
+assert.equal((await bell("t2"))[0].body, "📎 Passport Bartholomew.pdf");
+await fails(send("t1", pair, "again", { files: [f.id] }), "unknown_file");
+await fails(call("inbox_file", "t1", pair, "a.exe", "", b64("x")), "blocked_file_type");
+const v = await call("inbox_file", "t1", pair, "Voice", "audio/mp4", b64("v"), 65000, [1, 200]);
+assert.deepEqual(v.wave, [1, 100]);
+c = await send("t1", pair, "", { files: [v.id] });
+assert.equal((await list("t2"))[0].last.words, "🎤 Voice message (1:05)");
+c = await call("inbox_delete", "t1", withFile.id);
+const gone = c.messages.find((m) => m.id === withFile.id);
+assert.deepEqual([gone.deleted, gone.body, gone.files], [true, "", []]);
+assert.equal(await num("select count(*) from private.inbox_files where id = $1", [f.id]), 0);
+await fails(call("inbox_edit", "t1", withFile.id, "x"), "not_a_comment");
+
+// ---- Paging
+for (let i = 0; i < 25; i++) await send("t1", pair, `Line ${i}`);
+c = await read("t1", pair, { count: 20 });
+assert.deepEqual([c.messages.length, c.more, last(c).body], [20, true, "Line 24"]);
+assert.equal((await read("t1", pair, { count: 200 })).more, false);
+assert.deepEqual((await call("inbox_search", "t2", "line 2")).map((x) => x.words).slice(0, 2), ["Line 24", "Line 23"]);
+assert.deepEqual(await call("inbox_search", "t2", "%"), []);
+
+// ---- Groups
+await fails(call("inbox_group", "t1", "  ", [2]), "group_name");
+await fails(call("inbox_group", "t1", "Visa team", [1, 6]), "group_empty");
+const g = Number(await call("inbox_group", "t1", " Visa  team ", [2, 5, 6]));
+c = await read("t2", g);
+assert.deepEqual([c.chat.name, c.chat.manager, last(c).kind, c.people.length], ["Visa team", false, "group_made", 3]);
+assert.equal((await list("t2")).find((x) => x.id === g).marked, true, "new to them");
+await read("t2", g, { seen: last(c).id });
+assert.equal((await list("t2")).find((x) => x.id === g).marked, false);
+await fails(read("t3", g), "unknown_chat");
+const old = last(await send("t1", g, "Only for the three of us"));
+await fails(call("inbox_group_change", "t2", g, "add", [4]), "not_allowed");
+await fails(call("inbox_group_change", "t3", g, "add", [3]), "unknown_chat");
+await fails(call("inbox_group_change", "t1", pair, "rename", null, "Ours"), "not_allowed");
+await call("inbox_group_change", "t1", g, "add", [4, 6]);
+c = await read("t4", g);
+assert.deepEqual(c.messages.map((m) => [m.kind, m.body]), [["group_added", "Devon Moss"]], "not what was before");
+await fails(call("inbox_react", "t4", old.id, "👍"), "unknown_comment");
+await fails(send("t4", g, "?", { reply: old.id }), "unknown_comment");
+assert.deepEqual(await call("inbox_search", "t4", "three of us"), []);
+// Muted: only when named.
+await call("inbox_mine", "t4", g, null, true);
+await db.exec("delete from public.report_notifications");
+await send("t1", g, "Morning");
+assert.equal((await bell("t4")).length, 0);
+assert.equal((await call("report_badge", "t4")).inbox, 0);
+await send("t1", g, "Morning @devon");
+assert.deepEqual((await bell("t4")).map((x) => [x.title, x.body]), [["Ellis Ndege · Visa team", "Morning @devon"]]);
+assert.deepEqual((await bell("t2")).map((x) => x.body), ["Morning @devon"]);
+// Switched off altogether.
+await db.exec("update private.app_users set notify_off = '{message}' where id = 5; delete from public.report_notifications");
+await send("t1", g, "Hello @jem");
+assert.equal((await bell("t5")).length, 0);
+// What the phones are sent.
+await db.exec(`
+  insert into private.push_devices(fcm_token, user_id, token_hash, platform)
+    select repeat('p', 30), 2, encode(extensions.digest('t2', 'sha256'), 'hex'), 'android'`);
+const pushed = await scalar("select public.push_claim((select decrypted_secret from vault.secrets where name = 'push_job_token'))");
+assert.deepEqual(pushed.map((x) => [x.user, x.title, x.body]), [[2, "Ellis Ndege · Visa team", "Hello @jem"]]);
+// Managers.
+await call("inbox_group_change", "t1", g, "manager", [2]);
+await call("inbox_group_change", "t2", g, "member", [1]);
+await fails(call("inbox_group_change", "t2", g, "member", [2]), "last_manager");
+await fails(call("inbox_group_change", "t2", g, "remove", [2]), "unknown_user");
+await call("inbox_group_change", "t2", g, "rename", null, "Visas");
+const jems = last(await send("t5", g, "Rude"));
+await fails(call("inbox_delete", "t1", jems.id), "not_allowed");
+await call("inbox_delete", "t2", jems.id);
+await call("inbox_group_change", "t2", g, "remove", [5]);
+await fails(read("t5", g), "unknown_chat");
+await db.query("select private.notify_open(5, 'message', 1, 'x', '', $1)", [`sahub://chat/${g}/${old.id}`]);
+await db.exec("update private.app_users set notify_off = '{}' where id = 5");
+await db.query("select private.notify_open(5, 'message', 1, 'x', '', $1)", [`sahub://chat/${g}/${old.id}`]);
+assert.equal((await bell("t5")).length, 0, "no longer theirs to see");
+await call("inbox_group_change", "t2", g, "leave");
+c = await read("t1", g);
+assert.deepEqual([c.chat.manager, c.messages.slice(-3).map((m) => m.kind)], [true, ["group_renamed", "comment", "group_removed", "group_left"].slice(-3)]);
+await call("inbox_group_change", "t4", g, "leave");
+await call("inbox_group_change", "t1", g, "leave");
+assert.equal(await num("select count(*) from private.inbox_chats where id = $1", [g]), 0);
+assert.equal(await num("select count(*) from private.inbox_messages where chat_id = $1", [g]), 0);
+
+// ---- What's shared: each by their own rights
+const team = Number(await call("inbox_group", "t1", "Team", [2, 3, 4]));
+const share = async (who, card) => last(await send(who, team, "", { card })).id;
+const seen = async (who, id) => (await read(who, team)).messages.find((m) => m.id === id).card;
+let id = await share("t1", "sahub://task/10");
+assert.equal((await seen("t2", id)).title, "Visa file");
+assert.deepEqual(await seen("t4", id), { link: "sahub://task/10", kind: "task", ok: false });
+known = (await read("t2", team)).stamp;
+await db.exec("update public.activity_reports set status = 'done' where id = 10");
+assert.equal((await read("t2", team, { known })).messages.at(-1).card.status, "done", "it shows how it is now");
+id = await share("t1", "sahub://table/3/recAAAAAAAAAAAAAA");
+let card = await seen("t1", id);
+assert.deepEqual([card.title, card.table.name, card.table.rows[0].cells], ["Grace Hill", "Enrolments", { 1: "Grace Hill" }]);
+assert.equal((await seen("t2", id)).ok, false);
+assert.equal((await bell("t2")).at(0).body, "📇 Record from Tables", "no name for those who may not see it");
+await fails(share("t2", "sahub://table/3/recAAAAAAAAAAAAAA"), "bad_card");
+id = await share("t1", "sahub://table/3");
+assert.equal((await seen("t1", id)).title, "Enrolments");
+id = await share("t1", "sahub://student/recSTUDENT1");
+assert.deepEqual([(await seen("t1", id)).title, (await seen("t3", id)).ok], ["Amina Sole", false]);
+id = await share("t2", "sahub://client/brian%20k%C3%A9%20ott");
+assert.deepEqual([(await seen("t2", id)).title, (await seen("t2", id)).applications[0].status], ["Brian Ké Ott", "Offer"]);
+id = await share("t1", "sahub://news/7");
+assert.deepEqual([(await seen("t2", id)).title, (await seen("t4", id)).ok], ["New fees", false]);
+await fails(share("t1", "sahub://news/8"), "bad_card");
+await fails(share("t1", "sahub://revenue/2026-12-01/2026-12-07"), "bad_card");
+id = await share("t2", "sahub://revenue/2026-12-01/2026-12-07");
+card = await seen("t2", id);
+assert.deepEqual([card.cents, card.count, card.before_cents].map(Number), [7500, 2, 1000]);
+assert.deepEqual(await seen("t1", id), { link: "sahub://revenue/2026-12-01/2026-12-07", kind: "revenue", ok: false });
+for (const bad of ["https://example.com", "sahub://chat/1", "sahub://task/x", "sahub://revenue/2026-13-01/2026-13-02",
+  "sahub://client/nobody", "sahub://task/999"]) await fails(share("t2", bad), "bad_card");
+
+// ---- Forwarding
+id = last(await send("t1", team, "The plan")).id;
+assert.equal(await call("inbox_forward", "t1", "chat", id, [pair], [10]), 2);
+c = await read("t2", pair);
+assert.deepEqual([last(c).body, last(c).forwarded, last(c).user_id], ["The plan", true, 1]);
+await fails(call("inbox_edit", "t1", last(c).id, "x"), "not_allowed");
+const said = (await call("task_chat", "t1", 10)).messages.at(-1);
+assert.deepEqual([said.body, said.forwarded], ["The plan", true]);
+await fails(call("inbox_forward", "t1", "chat", id, null, [11]), "not_allowed");
+await fails(call("inbox_forward", "t4", "chat", id, [pair], null), "unknown_chat");
+const tf = await call("task_chat_file", "t1", 10, "Offer.pdf", "application/pdf", b64("offer"));
+const tm = (await call("task_chat_send", "t1", 10, "See", null, [tf.id], null)).messages.at(-1);
+await call("inbox_forward", "t1", "task", tm.id, [team], null);
+const sent = last(await read("t2", team));
+assert.deepEqual([sent.body, sent.files[0].name], ["See", "Offer.pdf"]);
+assert.equal(Buffer.from((await call("inbox_file_get", "t2", sent.files[0].id)).data, "base64").toString(), "offer");
+await fails(call("inbox_forward", "t4", "task", tm.id, [team], null), "not_allowed");
+await call("inbox_forward", "t2", "chat", sent.id, null, [10]);
+assert.equal((await call("task_chat", "t1", 10)).messages.at(-1).files[0].name, "Offer.pdf");
+
+// ---- Tasks in the list
+let all = await call("inbox_list", "t1");
+assert.deepEqual(all.tasks.map((t) => [t.id, t.title, t.unread, t.last.words]), [[10, "Visa file", 1, "📎 Offer.pdf See"]]);
+assert.deepEqual((await call("inbox_list", "t4")).tasks, [], "Tasks isn't one of their pages");
+assert.deepEqual((await call("inbox_list", "t3")).tasks, [], "an admin isn't on it");
+assert.equal((await call("inbox_list", "t1", all.stamp)).chats, undefined, "the same as they have");
+
+// ---- One's own settings
+await call("inbox_mine", "t2", pair, true, null, true);
+let mine = (await list("t2")).find((x) => x.id === pair);
+assert.deepEqual([mine.pinned, mine.archived], [true, true]);
+assert.equal((await list("t1")).find((x) => x.id === pair).pinned, false);
+await send("t1", pair, "Back");
+assert.equal((await list("t2")).find((x) => x.id === pair).archived, false);
+await call("inbox_mine", "t2", pair, null, null, null, false);
+mine = (await list("t2")).find((x) => x.id === pair);
+assert.deepEqual([mine.unread, mine.marked], [0, false]);
+await call("inbox_mine", "t2", pair, null, null, null, true);
+assert.equal((await list("t2")).find((x) => x.id === pair).marked, true);
+
+// ---- Links
+const web = last(await send("t1", pair, "See https://example.com/a.")).id;
+assert.equal(await call("inbox_page_ask", "t2", web), "https://example.com/a");
+assert.equal(await call("inbox_page_ask", "t2", web), null, "asked already");
+await call("inbox_page_save", web, "https://example.com/a", "Deadlines", "For May", b64("img"), "image/png");
+c = await read("t2", pair);
+assert.deepEqual(last(c).link, { url: "https://example.com/a", title: "Deadlines", about: "For May", image: true });
+assert.equal(await call("inbox_page_picture", "t2", web), b64("img"));
+assert.deepEqual(await anywhere("Deadlines"), []);
+await call("inbox_edit", "t1", web, "See https://example.com/b");
+assert.equal(last(await read("t2", pair)).link, null);
+await call("inbox_page_save", web, "https://example.com/a", "Old", "");
+assert.equal(last(await read("t2", pair)).link, null);
+
+// ---- Someone leaves the office
+await db.exec("update private.app_users set active = false where id = 2");
+assert.equal((await read("t1", pair)).chat.closed, true);
+await fails(send("t1", pair, "Hi"), "person_left");
+assert.deepEqual((await call("inbox_staff", "t1")).map((p) => p.name), ["Ada Admin", "Devon Moss", "Jem Fox"]);
+
+// ---- Who may call what
+const open = (await db.query(`select p.proname n, n.nspname s,
+    has_function_privilege('anon', p.oid, 'execute') anon, has_function_privilege('service_role', p.oid, 'execute') svc
+  from pg_proc p join pg_namespace n on n.oid = p.pronamespace where p.proname like 'inbox\\_%'`)).rows;
+for (const x of open) {
+  const own = x.n === "inbox_page_ask" || x.n === "inbox_page_save";
+  assert.equal(x.anon, x.s === "public" && !own, x.n);
+  if (own) assert.ok(x.svc, x.n);
+}
+await db.exec("set role anon");
+for (const t of ["chats", "members", "messages", "files", "reactions"]) {
+  await fails(db.query(`select * from private.inbox_${t}`), "permission denied");
+}
+assert.equal((await db.query("select id from public.inbox_ping")).rows.length, 1);
+await fails(db.query("update public.inbox_ping set at = now()"), "permission denied");
+await db.exec("reset role");
+console.log("inbox: ok");

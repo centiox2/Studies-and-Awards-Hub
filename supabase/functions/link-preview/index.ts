@@ -1,4 +1,4 @@
-// link-preview: reads the page a message in a task links to, once, so its
+// link-preview: reads the page a message in a task or the Inbox links to, so its
 // title and picture show under the message. The app never visits the site.
 // Each request carries the person's own sign-in token; the database checks
 // it and names the address: only one really sent, to someone who may see it.
@@ -52,17 +52,21 @@ Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return json({ error: "bad_request" }, 405);
   try {
     const body = await req.json().catch(() => null);
-    if (typeof body?.token !== "string" || !Number.isSafeInteger(body?.comment)) {
+    if (typeof body?.token !== "string" ||
+      !(Number.isSafeInteger(body?.comment) || Number.isSafeInteger(body?.message))) {
       return json({ error: "bad_request" }, 400);
     }
-    const link = await rpc("link_preview_ask", {
+    // In the Inbox it's kept with the message itself.
+    const inbox = Number.isSafeInteger(body.message);
+    const link = await rpc(inbox ? "inbox_page_ask" : "link_preview_ask", {
       p_token: body.token,
-      p_comment: body.comment,
+      ...(inbox ? { p_message: body.message } : { p_comment: body.comment }),
     });
     // Read already (or none there).
     if (!link) return json({ read: false });
     const found = await preview(link);
-    await rpc("link_preview_save", {
+    await rpc(inbox ? "inbox_page_save" : "link_preview_save", {
+      ...(inbox ? { p_message: body.message } : {}),
       p_url: link,
       p_title: found.title,
       p_about: found.about,
