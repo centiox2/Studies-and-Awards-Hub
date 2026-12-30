@@ -29,22 +29,22 @@ import 'word/word_job.dart';
 
 /// What the converter can do with files.
 enum ConverterTool {
-  scan('Scan papers', 'Cut out, straight and clear'),
+  scan('Scan documents', 'Cut out, straight and clear'),
   word('Word to PDF', 'Ready to send, no Word needed'),
   sheet('Excel to PDF', 'A table that prints neatly'),
   pages(
-    'Join or split PDFs',
+    'Merge or split PDFs',
     'Put files together, move, turn or take out pages',
   ),
   sign('Sign a PDF', 'Your signature, text, date, ticks'),
-  fill('Fill in a form', 'Answer a PDF’s own fields'),
+  fill('Fill in a PDF form', 'Answer its own fields'),
   stamp('Page numbers and stamps', '“Certified copy”, page 1 of 9'),
-  cover('Black out details', 'Hidden for good, on every page'),
+  cover('Black out details', 'Redact: hidden for good, on every page'),
   password('PDF password', 'Put one on, or take it off'),
-  shrink('Make a file smaller', 'Under a portal’s limit'),
-  text('Copy the text out', 'Also from scans and photos'),
+  shrink('Compress a file', 'Smaller, under a portal’s limit'),
+  text('Extract text', 'From PDFs, scans and photos'),
   toWord('PDF to Word', 'Text and tables you can change'),
-  toPictures('PDF to pictures', 'A JPG or PNG of each page'),
+  toPictures('PDF to JPG or PNG', 'A picture of each page'),
   picture('Resize a picture', 'Passport photo, exact size, JPG or PNG');
 
   const ConverterTool(this.label, this.detail);

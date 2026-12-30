@@ -148,7 +148,7 @@ class _SendState extends ConsumerState<_Send> {
   }
 
   static String _tooBig(ConvertedFile f, int limit) =>
-      '${f.name} is over ${limit ~/ (1024 * 1024)} MB. Make it smaller first.';
+      '${f.name} is over ${limit ~/ (1024 * 1024)} MB. Compress it first.';
 
   Future<void> _send(({String id, String title, String detail}) to) async {
     if (_sent != null) return;

@@ -270,10 +270,10 @@ class _ConverterScreenState extends ConsumerState<ConverterScreen> {
           children: [
             Expanded(child: body),
             SizedBox(
-              width: box.maxWidth >= 1300 ? 440 : 380,
+              width: box.maxWidth >= 1300 ? 456 : 396,
               child: ListView(
                 key: const ValueKey('converter-side'),
-                padding: EdgeInsets.fromLTRB(0, 4, pad.right, pad.bottom),
+                padding: EdgeInsets.fromLTRB(Dt.gap, 4, pad.right, pad.bottom),
                 children: [
                   ConverterResults(
                     key: _results,
@@ -429,10 +429,7 @@ class _Welcome extends StatelessWidget {
                   shape: BoxShape.circle,
                 ),
                 child: reading
-                    ? const Padding(
-                        padding: EdgeInsets.all(17),
-                        child: CircularProgressIndicator(strokeWidth: 2.5),
-                      )
+                    ? const Center(child: LogoLoading(size: 24))
                     : Icon(
                         Icons.file_upload_outlined,
                         size: 26,
@@ -446,7 +443,7 @@ class _Welcome extends StatelessWidget {
                     : photoDropSupported
                     ? 'Drop a file here to start'
                     : onScan != null
-                    ? 'Scan papers or choose files'
+                    ? 'Scan documents or choose files'
                     : 'Choose a file to start',
                 textAlign: TextAlign.center,
                 style: theme.textTheme.titleLarge,
@@ -562,17 +559,22 @@ class _Step extends StatelessWidget {
       excludeSemantics: true,
       child: Row(
         children: [
-          Container(
-            width: 24,
-            height: 24,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(color: c.accent, shape: BoxShape.circle),
-            child: MediaQuery.withNoTextScaling(
-              child: Text(
-                '$number',
-                style: theme.textTheme.labelMedium?.copyWith(
-                  color: c.onAccent,
-                  fontWeight: FontWeight.w600,
+          SizedBox.square(
+            dimension: 24,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: c.accent,
+                shape: BoxShape.circle,
+              ),
+              child: Center(
+                child: MediaQuery.withNoTextScaling(
+                  child: Text(
+                    '$number',
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      color: c.onAccent,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -935,10 +937,7 @@ class _Files extends ConsumerWidget {
                 if (state.reading > 0)
                   const Padding(
                     padding: EdgeInsets.only(right: 12),
-                    child: SizedBox.square(
-                      dimension: 16,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    ),
+                    child: LogoLoading(),
                   ),
                 TextButton(
                   key: const ValueKey('converter-clear'),
@@ -1298,10 +1297,10 @@ class _RunBar extends ConsumerWidget {
                 o.password.isEmpty ? 'Type a password' : files,
               ),
       ConverterTool.shrink => (
-        'Make smaller',
+        'Compress',
         '$files, each under ${sizeInWords(o.limit)}',
       ),
-      ConverterTool.text => ('Get the text', files),
+      ConverterTool.text => ('Extract text', files),
       ConverterTool.toWord => (
         n == 1 ? 'Make Word file' : 'Make $n Word files',
         files,
@@ -1311,7 +1310,7 @@ class _RunBar extends ConsumerWidget {
         count(pages, 'page', 'pages'),
       ),
       ConverterTool.picture => (
-        n == 1 ? 'Change picture' : 'Change $n pictures',
+        n == 1 ? 'Resize picture' : 'Resize $n pictures',
         o.size == SizeWay.exact ? '${o.width} × ${o.height} pixels' : '',
       ),
     };
