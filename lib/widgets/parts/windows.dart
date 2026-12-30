@@ -187,3 +187,137 @@ Future<bool> askToDelete(
       ),
     ) ??
     false;
+
+/// The app is busy with something they asked for and they can only wait: a
+/// ring turning around [icon], what it's doing, and how far it got when
+/// that's known. Never for what's loading on a page (that's [AppLoading] or
+/// a skeleton).
+class WorkingWindow extends StatelessWidget {
+  const WorkingWindow({
+    super.key,
+    required this.title,
+    this.text,
+    this.icon,
+    this.done,
+    this.total = 1,
+    this.countKey,
+  });
+
+  final String title;
+
+  /// A line under the title: how long it takes, or what happens next.
+  final String? text;
+  final IconData? icon;
+
+  /// How many of [total] are done. With more than one, a bar shows it.
+  final int? done;
+  final int total;
+  final Key? countKey;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final c = context.clarity;
+    final done = this.done;
+    final counted = done != null && total > 1;
+    final quiet = theme.textTheme.bodyMedium?.copyWith(color: c.textMuted);
+    return PopScope(
+      // It closes itself; Back would close the page under it.
+      canPop: false,
+      child: Dialog(
+        insetPadding: const EdgeInsets.all(16),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minWidth: 280, maxWidth: 340),
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                SizedBox.square(
+                  dimension: 48,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      CircularProgressIndicator(
+                        strokeWidth: 3,
+                        backgroundColor: c.track,
+                        semanticsLabel: title,
+                      ),
+                      Icon(
+                        icon ?? AppIcons.time,
+                        size: 20,
+                        color: c.textSecondary,
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: Dt.s16),
+                Text(
+                  title,
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.titleMedium,
+                ),
+                if (text case final text?) ...[
+                  const SizedBox(height: Dt.s4),
+                  Text(text, textAlign: TextAlign.center, style: quiet),
+                ],
+                if (counted) ...[
+                  const SizedBox(height: Dt.s16),
+                  LinearProgressIndicator(value: done / total, minHeight: 6),
+                  const SizedBox(height: Dt.s8),
+                  Text(
+                    '$done of $total',
+                    key: countKey,
+                    style: Dt.tab(theme.textTheme.bodySmall!)
+                        .copyWith(color: c.textMuted),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Runs [work] under a [WorkingWindow] that closes itself when it's done
+/// (or fails: the error goes on to the caller). [work] is given a function
+/// to say how many of [total] are done.
+Future<T> whileWorking<T>(
+  BuildContext context, {
+  required String title,
+  String? text,
+  IconData? icon,
+  int total = 1,
+  Key? key,
+  Key? countKey,
+  required Future<T> Function(void Function(int done) tell) work,
+}) async {
+  final done = ValueNotifier(0);
+  final navigator = Navigator.of(context, rootNavigator: true);
+  var open = true;
+  showDialog<void>(
+    context: context,
+    barrierDismissible: false,
+    useRootNavigator: true,
+    builder: (_) => ValueListenableBuilder<int>(
+      valueListenable: done,
+      builder: (_, n, _) => WorkingWindow(
+        key: key,
+        title: title,
+        text: text,
+        icon: icon,
+        done: n,
+        total: total,
+        countKey: countKey,
+      ),
+    ),
+  ).whenComplete(() => open = false);
+  try {
+    return await work((n) => done.value = n);
+  } finally {
+    if (open) navigator.pop();
+    done.dispose();
+  }
+}

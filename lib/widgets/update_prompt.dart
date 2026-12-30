@@ -10,6 +10,7 @@ import '../services/update_check.dart';
 import '../services/uploads.dart';
 import 'app_dialog.dart';
 import 'motion.dart';
+import 'parts/windows.dart';
 import 'typed_text.dart';
 
 /// "Restart" (on Android "Update now", or "Install" where the phone asks):
@@ -98,39 +99,15 @@ class _Restarting extends StatelessWidget {
   const _Restarting();
 
   @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return PopScope(
-      canPop: false,
-      child: AppDialog(
-        key: const ValueKey('update-restarting'),
-        title: const Text('Updating ${Dt.appName}'),
-        content: SizedBox(
-          width: 360,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              ClipRRect(
-                borderRadius: BorderRadius.circular(Dt.rPill),
-                child: const LinearProgressIndicator(minHeight: 6),
-              ),
-              const SizedBox(height: 12),
-              Text(
-                defaultTargetPlatform == TargetPlatform.android
-                    ? 'It closes for a moment. If it doesn’t open again by '
-                          'itself, open it as usual.'
-                    : 'It closes now and opens again by itself in a moment.',
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: context.clarity.textMuted,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => WorkingWindow(
+    key: const ValueKey('update-restarting'),
+    title: 'Updating ${Dt.appName}',
+    icon: Icons.system_update_alt,
+    text: defaultTargetPlatform == TargetPlatform.android
+        ? 'It closes for a moment. If it doesn’t open again by itself, open '
+              'it as usual.'
+        : 'It closes now and opens again by itself in a moment.',
+  );
 }
 
 /// "25 MB".

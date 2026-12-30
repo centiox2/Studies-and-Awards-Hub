@@ -26,6 +26,7 @@ import 'user_sign_ins.dart';
 import '../../services/search_text.dart';
 import '../../widgets/app_select.dart';
 import '../../services/error_reporter.dart';
+import '../../widgets/parts/messages.dart';
 
 /// Settings › Users (admins only): everyone's account. The admin adds
 /// people with a temporary password, gives out roles, resets forgotten
@@ -473,10 +474,7 @@ class _UsersSectionState extends ConsumerState<UsersSection> {
             ),
             const SizedBox(height: 12),
             if (_loading && users == null)
-              const Padding(
-                padding: EdgeInsets.all(12),
-                child: Center(child: CircularProgressIndicator()),
-              )
+              const Padding(padding: EdgeInsets.all(12), child: AppLoading())
             else if (_error != null && users == null)
               Text(_error!, style: muted)
             else if (users != null) ...[

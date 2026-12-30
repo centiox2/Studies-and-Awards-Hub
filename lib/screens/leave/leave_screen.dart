@@ -13,6 +13,7 @@ import 'leave_allowances_dialog.dart';
 import 'leave_calendar.dart';
 import 'leave_request_dialog.dart';
 import 'leave_widgets.dart';
+import '../../widgets/parts/messages.dart';
 
 /// The parts of the Leave page.
 enum LeaveTab { calendar, mine, approvals }
@@ -271,7 +272,7 @@ class _LeaveDialogState extends ConsumerState<LeaveDialog> {
       body = Padding(
         padding: EdgeInsets.fromLTRB(hPad, 24, hPad, 32),
         child: _error == null
-            ? const Center(child: CircularProgressIndicator())
+            ? const AppLoading()
             : _ErrorLine(_error!, onRetry: _load),
       );
     } else {

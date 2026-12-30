@@ -9,6 +9,7 @@ import '../../../services/daily_reports_service.dart';
 import '../../../widgets/app_dialog.dart';
 import '../../../widgets/motion.dart';
 import '../report_style.dart';
+import '../../../widgets/parts/messages.dart';
 
 /// The most tasks a message is sent on to at once.
 const maxForward = 5;
@@ -131,7 +132,7 @@ class _ForwardDialogState extends ConsumerState<_ForwardDialog> {
               child: _error != null
                   ? note(_error!)
                   : found == null
-                  ? const Center(child: CircularProgressIndicator())
+                  ? const AppLoading()
                   : found.isEmpty
                   ? note('No tasks found.')
                   : ListView.builder(

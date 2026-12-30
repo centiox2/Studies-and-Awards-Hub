@@ -17,6 +17,7 @@ import '../../services/share_receiver.dart';
 import '../../state/app_state.dart';
 import 'revenue_screen.dart' show PickerBox, PurposeField;
 import '../../widgets/app_select.dart';
+import '../../widgets/parts/windows.dart';
 
 /// Image files that can be dropped or picked.
 const photoExtensions = {
@@ -121,50 +122,23 @@ Future<void> importPaymentPhotos(
     );
     return;
   }
-  // Reading takes a moment (a few seconds per photo): show progress.
-  final done = ValueNotifier(0);
-  final navigator = Navigator.of(context);
-  showAppDialog<void>(
-    context: context,
-    barrierDismissible: false,
-    // It closes itself once they're read; closed by Back before that, the
-    // page under it would be closed instead.
-    builder: (_) => PopScope(
-      canPop: false,
-      child: AppDialog(
-        content: ValueListenableBuilder<int>(
-          valueListenable: done,
-          builder: (_, n, _) => Row(
-            children: [
-              const SizedBox.square(
-                dimension: 22,
-                child: CircularProgressIndicator(strokeWidth: 2.5),
-              ),
-              const SizedBox(width: 16),
-              Flexible(
-                child: Text(
-                  photos.length == 1
-                      ? 'Reading the photo…'
-                      : 'Reading photo ${(n + 1).clamp(1, photos.length)} '
-                            'of ${photos.length}…',
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    ),
-  );
   try {
-    List<PhotoText> results;
+    final List<PhotoText> results;
     try {
-      results = await readPhotoTexts(photos, onProgress: (n) => done.value = n);
+      // Reading takes a few seconds for each photo.
+      results = await whileWorking(
+        context,
+        title: photos.length == 1 ? 'Reading the photo' : 'Reading the photos',
+        text: 'Looking for the amount, the sender and the date.',
+        icon: Icons.document_scanner_outlined,
+        total: photos.length,
+        key: const ValueKey('reading-photos'),
+        work: (tell) => readPhotoTexts(photos, onProgress: tell),
+      );
     } catch (e) {
-      navigator.pop();
       messenger.showSnackBar(SnackBar(content: Text('$e')));
       return;
     }
-    navigator.pop();
     if (!context.mounted) return;
     await reviewPhotoTexts(context, ref, day, results);
   } finally {

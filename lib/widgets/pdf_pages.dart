@@ -6,6 +6,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:printing/printing.dart';
 
+import 'parts/messages.dart';
+
 /// Draws pages of a PDF.
 typedef PdfDraw = Stream<PdfRaster> Function(
   Uint8List document, {
@@ -117,9 +119,7 @@ class _PdfPagesState extends State<PdfPages> {
   @override
   Widget build(BuildContext context) {
     if (_sizes.isEmpty) {
-      return _all
-          ? widget.empty
-          : const Center(child: CircularProgressIndicator());
+      return _all ? widget.empty : const AppLoading();
     }
     return ListView.separated(
       padding: const EdgeInsets.all(20),
@@ -127,7 +127,7 @@ class _PdfPagesState extends State<PdfPages> {
       separatorBuilder: (_, _) => const SizedBox(height: 16),
       itemBuilder: (context, i) {
         if (i == _sizes.length) {
-          return const Center(child: CircularProgressIndicator());
+          return const AppLoading();
         }
         final (w, h) = _sizes[i];
         return Center(

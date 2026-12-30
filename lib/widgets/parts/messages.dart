@@ -184,3 +184,27 @@ class EmptyMessage extends StatelessWidget {
     );
   }
 }
+
+/// Something is loading and there's no telling what shape it will have: one
+/// small ring in the middle of the room it gets. Where the shape is known, a
+/// `Skeleton` is better; inside a button, the button's own.
+class AppLoading extends StatelessWidget {
+  const AppLoading({super.key, this.what = 'Loading'});
+
+  /// For a screen reader.
+  final String what;
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: Padding(
+      padding: const EdgeInsets.all(Dt.s8),
+      child: SizedBox.square(
+        dimension: 24,
+        child: CircularProgressIndicator(
+          strokeWidth: 2.5,
+          semanticsLabel: what,
+        ),
+      ),
+    ),
+  );
+}

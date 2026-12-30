@@ -301,6 +301,7 @@ class AppDialog extends StatelessWidget {
     final heading = title;
     // A cross by the title; "Close" at the bottom would say it twice.
     final cross = heading != null && dismiss != null;
+    final shown = cross && dismiss.label == 'Close' ? others : actions;
     return AlertDialog(
       icon: icon,
       title: cross
@@ -320,7 +321,8 @@ class AppDialog extends StatelessWidget {
             )
           : heading,
       content: content,
-      actions: cross && dismiss.label == 'Close' ? others : actions,
+      // An empty row of buttons would still take its padding.
+      actions: shown.isEmpty ? null : shown,
       actionsAlignment: actionsAlignment,
       titlePadding:
           titlePadding ??

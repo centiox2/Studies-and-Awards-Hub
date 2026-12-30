@@ -53,6 +53,7 @@ import '../../services/student_documents.dart';
 import '../../repositories/application_repository.dart' show Application;
 import 'client_timeline.dart';
 import 'student_documents_section.dart';
+import '../../widgets/parts/messages.dart';
 
 /// Student tracker: the students in Airtable's STUDENT TRACKER, laid out
 /// like Applications: My students / All students, four counts that filter
@@ -3681,7 +3682,7 @@ class _ManageDialogState extends ConsumerState<_ManageDialog> {
               if (access == null && _error == null)
                 const Padding(
                   padding: EdgeInsets.symmetric(vertical: 24),
-                  child: Center(child: CircularProgressIndicator()),
+                  child: AppLoading(),
                 ),
               if (access != null) ...[
                 heading(

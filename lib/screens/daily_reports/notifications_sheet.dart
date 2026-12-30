@@ -13,6 +13,7 @@ import 'open_notification.dart';
 import 'report_editor.dart';
 import 'report_style.dart';
 import 'report_ui.dart';
+import '../../widgets/parts/messages.dart';
 
 /// The bell: the number of unread notifications. Opens the list.
 ///
@@ -422,7 +423,7 @@ class _NotificationsState extends ConsumerState<_Notifications> {
             child: Padding(
               padding: const EdgeInsets.all(24),
               child: _error == null
-                  ? const CircularProgressIndicator()
+                  ? const AppLoading()
                   : Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [

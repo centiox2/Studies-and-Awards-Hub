@@ -12,6 +12,7 @@ import '../../widgets/app_dialog.dart';
 import '../../widgets/app_select.dart';
 import '../../widgets/clarity.dart';
 import '../../widgets/motion.dart';
+import '../../widgets/parts/messages.dart';
 
 /// The parts of the app the activity log can be narrowed to, as (id,
 /// label, tables).
@@ -336,7 +337,7 @@ class _ActivityLogDialogState extends ConsumerState<ActivityLogDialog> {
         action: TextButton(onPressed: _reload, child: const Text('Try again')),
       );
     } else if (_entries.isEmpty && _loading) {
-      list = const Center(child: CircularProgressIndicator());
+      list = const AppLoading();
     } else if (_entries.isEmpty) {
       list = _Message(
         icon: Icons.history_toggle_off,

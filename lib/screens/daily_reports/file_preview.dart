@@ -8,6 +8,7 @@ import '../../services/photo_text_types.dart' show maxPhotoEdge;
 import '../../state/app_state.dart';
 import '../../widgets/motion.dart';
 import '../../widgets/pdf_pages.dart';
+import '../../widgets/parts/messages.dart';
 
 /// What a file can be looked at as, inside the app.
 enum PreviewKind { image, pdf, text, none }
@@ -295,7 +296,7 @@ class _PreviewState extends State<_Preview> {
       );
     }
     if (bytes == null) {
-      return const Center(child: CircularProgressIndicator());
+      return const AppLoading();
     }
     switch (_kind) {
       case PreviewKind.image:

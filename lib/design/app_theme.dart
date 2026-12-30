@@ -590,6 +590,8 @@ ThemeData buildAppTheme(Brightness brightness, {bool touch = false}) {
       color: c.accent,
       linearTrackColor: c.track,
       circularTrackColor: Colors.transparent,
+      strokeCap: StrokeCap.round,
+      borderRadius: BorderRadius.circular(Dt.rPill),
     ),
 
     appBarTheme: AppBarTheme(

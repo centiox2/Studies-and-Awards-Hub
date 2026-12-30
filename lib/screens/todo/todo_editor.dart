@@ -21,6 +21,7 @@ import '../settings/notifications_section.dart' show todoRemindersOn;
 import 'todo_client.dart';
 import 'todo_send.dart';
 import '../../services/spell_check.dart';
+import '../../widgets/parts/messages.dart';
 
 /// "Today", "Tomorrow", "Wed 18 Nov".
 String todoDayLabel(DateTime d) {
@@ -1001,7 +1002,7 @@ class _PeoplePickerState extends ConsumerState<_PeoplePicker> {
               child: _error != null
                   ? Center(child: Text(describeReportError(_error!)))
                   : _people == null
-                  ? const Center(child: CircularProgressIndicator())
+                  ? const AppLoading()
                   : ListView(
                       children: [
                         for (final p in people)

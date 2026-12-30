@@ -12,6 +12,7 @@ import '../../state/app_state.dart';
 import '../../state/cloud_sync.dart';
 import '../../widgets/panels.dart';
 import '../../services/spell_check.dart';
+import '../../widgets/parts/messages.dart';
 
 /// Bumped when departments or who is in them change here or in Users, so
 /// the other section shows it too.
@@ -314,9 +315,7 @@ class _DepartmentsSectionState extends ConsumerState<DepartmentsSection> {
             ),
             const SizedBox(height: 14),
             if (departments == null)
-              _error == null
-                  ? const Center(child: CircularProgressIndicator())
-                  : Text(_error!, style: muted)
+              _error == null ? const AppLoading() : Text(_error!, style: muted)
             else ...[
               if (departments.isEmpty)
                 Padding(

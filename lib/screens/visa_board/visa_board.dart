@@ -16,6 +16,7 @@ import '../daily_reports/task_countries.dart';
 import '../daily_reports/task_detail.dart' show showReportDetails;
 import '../daily_reports/visa_assign.dart' show visaCountryName;
 import 'visa_board_data.dart';
+import '../../widgets/parts/messages.dart';
 
 /// Opens the visa board: every open visa task the person may see, with
 /// how far each checklist has got.
@@ -109,7 +110,7 @@ class _VisaBoardState extends ConsumerState<VisaBoard> {
       loading: () => const Padding(
         key: ValueKey('visa-board-loading'),
         padding: EdgeInsets.all(48),
-        child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+        child: AppLoading(),
       ),
       error: (e, _) => EmptyState(
         key: const ValueKey('visa-board-error'),

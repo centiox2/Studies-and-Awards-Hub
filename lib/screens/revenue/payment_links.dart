@@ -12,6 +12,7 @@ import '../../widgets/app_dialog.dart';
 import '../../widgets/motion.dart';
 import '../daily_reports/task_detail.dart' show showReportDetails;
 import 'revenue_screen.dart' show payerOf;
+import '../../widgets/parts/messages.dart';
 
 /// Every transaction ↔ task link this person may see, by transaction id.
 /// Read again whenever a task changes (linking one counts).
@@ -258,7 +259,7 @@ class _LinkTaskDialogState extends ConsumerState<_LinkTaskDialog> {
               child: tasks == null
                   ? const Padding(
                       padding: EdgeInsets.all(24),
-                      child: Center(child: CircularProgressIndicator()),
+                      child: AppLoading(),
                     )
                   : tasks.isEmpty
                   ? Padding(

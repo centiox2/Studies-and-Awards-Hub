@@ -23,6 +23,7 @@ import 'chat_controller.dart';
 import 'chat_style.dart';
 import 'chat_wallpaper.dart';
 import 'forward_dialog.dart';
+import '../../../widgets/parts/messages.dart';
 
 /// "Mike", "Mike and Ian", "Mike, Ian and Ada".
 String namesText(List<String> names) => names.length < 2
@@ -678,7 +679,7 @@ class _TaskConversationState extends ConsumerState<TaskConversation> {
                   ],
                 ),
               )
-            : const CircularProgressIndicator(),
+            : const AppLoading(),
       );
     }
     final items = _items(waiting);

@@ -10,6 +10,7 @@ import '../../services/converter/converter_state.dart';
 import '../../services/converter/pictures.dart';
 import '../../widgets/motion.dart';
 import 'page_thumbs.dart';
+import '../../widgets/parts/messages.dart';
 
 /// A look at what was made, before it's saved or sent. Pages are drawn as
 /// they're scrolled to, so a long PDF is fine on a phone.
@@ -125,7 +126,7 @@ class _PreviewState extends ConsumerState<_Preview> {
                 : _problem != null
                 ? Center(child: Text(_problem!))
                 : item == null
-                ? const Center(child: CircularProgressIndicator())
+                ? const AppLoading()
                 : item.kind == FileKind.pdf
                 ? _pdf(item)
                 : item.whole

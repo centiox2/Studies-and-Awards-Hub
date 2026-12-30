@@ -10,6 +10,7 @@ import '../../state/app_state.dart';
 import '../../state/mobile_navigation.dart';
 import '../../widgets/app_dialog.dart';
 import '../../widgets/motion.dart';
+import '../../widgets/parts/messages.dart';
 
 /// Where this person may put what was made: only what works for them is
 /// offered (the online database checks again).
@@ -300,7 +301,7 @@ class _SendState extends ConsumerState<_Send> {
                   ? Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        const CircularProgressIndicator(),
+                        const AppLoading(),
                         const SizedBox(height: 14),
                         Text(
                           n == 1 ? 'Sending' : 'Sending ${_sent! + 1} of $n',
@@ -311,7 +312,7 @@ class _SendState extends ConsumerState<_Send> {
                   : list.isEmpty
                   ? Center(
                       child: _loading
-                          ? const CircularProgressIndicator()
+                          ? const AppLoading()
                           : Text(
                               _query.text.trim().isNotEmpty
                                   ? 'Nothing by that name'

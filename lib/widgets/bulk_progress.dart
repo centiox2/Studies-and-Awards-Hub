@@ -5,6 +5,7 @@ import '../design/app_theme.dart';
 import '../services/edit_queue.dart' show EditWaiting;
 import 'app_dialog.dart';
 import 'motion.dart';
+import 'parts/windows.dart';
 
 /// How a change made to many rows at once went.
 class BulkOutcome<T> {
@@ -127,62 +128,20 @@ Future<BulkOutcome<T>> runBulkWithProgress<T>(
   required List<T> items,
   required Future<void> Function(T) apply,
   required String Function(Object) describe,
-}) async {
-  final progress = ValueNotifier<int>(0);
-  final navigator = Navigator.of(context, rootNavigator: true);
-  var open = true;
-  showDialog<void>(
-    context: context,
-    barrierDismissible: false,
-    useRootNavigator: true,
-    builder: (context) => PopScope(
-      canPop: false,
-      child: AppDialog(
-        key: const ValueKey('bulk-progress'),
-        title: Text(title),
-        content: SizedBox(
-          width: 360,
-          child: ValueListenableBuilder<int>(
-            valueListenable: progress,
-            builder: (context, n, _) => Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(Dt.rPill),
-                  child: LinearProgressIndicator(
-                    value: items.isEmpty ? null : n / items.length,
-                    minHeight: 6,
-                  ),
-                ),
-                const SizedBox(height: 10),
-                Text(
-                  '$n of ${items.length}',
-                  key: const ValueKey('bulk-progress-count'),
-                  style: Dt.tab(Theme.of(context).textTheme.bodySmall!)
-                      .copyWith(color: context.clarity.textMuted),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    ),
-  ).whenComplete(() => open = false);
-  final BulkOutcome<T> outcome;
-  try {
-    outcome = await runBulk(
-      items,
-      apply: apply,
-      describe: describe,
-      onProgress: (n, _) => progress.value = n,
-    );
-  } finally {
-    if (open) navigator.pop();
-    progress.dispose();
-  }
-  return outcome;
-}
+}) => whileWorking(
+  context,
+  title: title,
+  icon: Icons.checklist,
+  total: items.length,
+  key: const ValueKey('bulk-progress'),
+  countKey: const ValueKey('bulk-progress-count'),
+  work: (tell) => runBulk(
+    items,
+    apply: apply,
+    describe: describe,
+    onProgress: (n, _) => tell(n),
+  ),
+);
 
 /// Which rows didn't go through, and why; and how many wait to be sent.
 Future<void> showBulkProblems<T>(

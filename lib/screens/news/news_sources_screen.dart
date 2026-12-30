@@ -12,6 +12,7 @@ import '../../widgets/empty_state.dart';
 import '../../widgets/panels.dart';
 import 'news_pictures.dart';
 import '../../widgets/app_select.dart';
+import '../../widgets/parts/messages.dart';
 
 Future<void> openNewsSources(BuildContext context) => Navigator.of(context)
     .push(MaterialPageRoute<void>(builder: (_) => const NewsSourcesScreen()));
@@ -82,7 +83,7 @@ class NewsSourcesScreen extends ConsumerWidget {
         label: const Text('Add source'),
       ),
       body: data.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
+        loading: () => const AppLoading(),
         error: (e, _) => EmptyState(
           icon: Icons.cloud_off_outlined,
           title: 'Sources couldn’t be loaded',

@@ -15,6 +15,7 @@ import '../../services/cloud/cloud_api.dart';
 import '../../state/app_state.dart';
 import '../../state/cloud_sync.dart';
 import '../../services/app_diagnostic_log.dart';
+import '../../widgets/parts/messages.dart';
 
 /// The first screen when nobody is signed in: username, password and
 /// "Remember me". A brand-new online database (no accounts yet) asks for the
@@ -91,7 +92,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   switch (_stage) {
                     _Stage.checking => const Padding(
                       padding: EdgeInsets.all(Dt.s24),
-                      child: Center(child: CircularProgressIndicator()),
+                      child: AppLoading(),
                     ),
                     _Stage.signIn => _SignInForm(
                       onTemporaryPassword: _needsNewPassword,

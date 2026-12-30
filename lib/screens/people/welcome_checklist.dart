@@ -15,6 +15,7 @@ import '../settings/about_section.dart' show showWhatsNew;
 import '../settings/tour_dialog.dart';
 import 'person_avatar.dart';
 import 'profile_sheet.dart';
+import '../../widgets/parts/messages.dart';
 
 /// The tour for someone new: a look around, not what changed lately.
 const newcomerTour = <TourPage>[
@@ -554,7 +555,7 @@ class WhosWhoDialog extends ConsumerWidget {
     } else if (people == null) {
       body = const Padding(
         padding: EdgeInsets.symmetric(vertical: 32),
-        child: Center(child: CircularProgressIndicator()),
+        child: AppLoading(),
       );
     } else if (dept == null || team.isEmpty) {
       body = Text(

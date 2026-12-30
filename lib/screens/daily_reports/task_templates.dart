@@ -11,6 +11,7 @@ import '../../widgets/motion.dart';
 import 'report_style.dart';
 import 'report_ui.dart';
 import 'week_view.dart' show clockText;
+import '../../widgets/parts/messages.dart';
 
 /// Task templates: pick one to fill in the task form ("Use a template"),
 /// keep a filled form as one ("Save as template"), and rename, change,
@@ -180,7 +181,7 @@ class _TemplatePickerState extends ConsumerState<_TemplatePicker> {
     if (list == null && _error == null) {
       body = const Padding(
         padding: EdgeInsets.symmetric(vertical: 40),
-        child: Center(child: CircularProgressIndicator()),
+        child: AppLoading(),
       );
     } else if (list == null) {
       body = Padding(

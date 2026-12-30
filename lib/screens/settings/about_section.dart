@@ -19,6 +19,7 @@ import '../quick_search/shortcuts_dialog.dart';
 import 'activity_log.dart';
 import 'tour_dialog.dart';
 import '../../widgets/app_select.dart';
+import '../../widgets/parts/messages.dart';
 
 String _when(DateTime? t) {
   if (t == null) return '—';
@@ -248,10 +249,7 @@ class _SessionsDialogState extends ConsumerState<_SessionsDialog> {
         child: _error != null
             ? Text(_error!, style: TextStyle(color: c.negativeFg))
             : sessions == null
-            ? const SizedBox(
-                height: 80,
-                child: Center(child: CircularProgressIndicator()),
-              )
+            ? const SizedBox(height: 80, child: AppLoading())
             : Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,

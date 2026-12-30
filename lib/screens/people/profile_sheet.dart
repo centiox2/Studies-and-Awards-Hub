@@ -18,6 +18,7 @@ import '../../services/leave_service.dart' show upcomingLeaveProvider;
 import 'person_avatar.dart';
 import 'profile_photo.dart';
 import 'welcome_checklist.dart';
+import '../../widgets/parts/messages.dart';
 
 /// "Away until 24 Dec" / "Away 2 – 5 Jan": their approved leave now or in
 /// the next four weeks, from what the Overview's "Who's away" reads. Null
@@ -126,7 +127,7 @@ class PersonProfileDialog extends ConsumerWidget {
     } else {
       body = const Padding(
         padding: EdgeInsets.symmetric(vertical: 48),
-        child: Center(child: CircularProgressIndicator()),
+        child: AppLoading(),
       );
     }
     return AppDialog(
