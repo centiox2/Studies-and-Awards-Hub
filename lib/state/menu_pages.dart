@@ -25,15 +25,10 @@ enum MenuGroup {
 /// the menu, the phone's bar and the page's title go by page.
 enum MenuPage {
   home('Home', Icons.home_outlined, MenuGroup.top, AppTab.start),
-  tasks(
-    'Tasks',
-    Icons.description_outlined,
-    MenuGroup.work,
-    AppTab.dailyReports,
-  ),
+  tasks('Tasks', Icons.task_alt, MenuGroup.work, AppTab.dailyReports),
   tracker(
     'Tracker',
-    Icons.calendar_today_outlined,
+    Icons.calendar_view_week_outlined,
     MenuGroup.work,
     AppTab.week,
   ),

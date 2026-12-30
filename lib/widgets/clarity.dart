@@ -8,6 +8,10 @@ import '../design/app_theme.dart';
 import '../state/app_state.dart';
 import 'card_board.dart';
 import 'motion.dart';
+import 'parts/buttons.dart';
+import 'parts/messages.dart';
+import 'parts/people.dart' show personLetters;
+import 'parts/tags.dart';
 
 /// Clarity building blocks (see the design kit): page header, KPI cards,
 /// status pills, meters, notices and list rows. Colours always come from
@@ -116,7 +120,7 @@ class ClarityCard extends StatelessWidget {
   const ClarityCard({
     super.key,
     required this.child,
-    this.padding = const EdgeInsets.fromLTRB(20, 18, 20, 18),
+    this.padding = const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
     this.color,
     this.borderColor,
     this.onTap,
@@ -153,6 +157,7 @@ class ClarityCard extends StatelessWidget {
         color: color ?? c.surface,
         border: Border.all(color: borderColor ?? c.border),
         borderRadius: radius,
+        boxShadow: c.shadowCard,
       ),
       child: child,
     );
@@ -192,6 +197,7 @@ class _TapCardState extends State<_TapCard> {
         color: widget.color,
         borderRadius: radius,
         border: Border.all(color: _hover ? widget.hoverBorder : widget.border),
+        boxShadow: context.clarity.shadowCard,
       ),
       child: Material(
         type: MaterialType.transparency,
@@ -250,8 +256,8 @@ class KpiCard extends StatelessWidget {
     return ClarityCard(
       onTap: onTap,
       padding: phone
-          ? const EdgeInsets.fromLTRB(14, 12, 14, 12)
-          : const EdgeInsets.fromLTRB(18, 14, 18, 14),
+          ? const EdgeInsets.symmetric(horizontal: 16, vertical: 12)
+          : const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
@@ -259,8 +265,8 @@ class KpiCard extends StatelessWidget {
           Row(
             children: [
               if (markerColor case final color?) ...[
-                MeaningDot(color),
-                const SizedBox(width: 6),
+                MeaningDot(color, size: 8),
+                const SizedBox(width: 8),
               ],
               Flexible(
                 child: Text(
@@ -287,9 +293,7 @@ class KpiCard extends StatelessWidget {
                     value,
                     style: Dt.tab(
                       phone
-                          ? theme.textTheme.headlineMedium!.copyWith(
-                              fontWeight: FontWeight.w700,
-                            )
+                          ? theme.textTheme.headlineMedium!
                           : theme.textTheme.displaySmall!,
                     ).copyWith(color: valueColor),
                   ),
@@ -317,13 +321,9 @@ class KpiCard extends StatelessWidget {
               caption!,
               maxLines: phone ? 2 : 3,
               overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.labelSmall?.copyWith(
-                color: switch (tone) {
-                  DeltaTone.down => c.negativeFg,
-                  DeltaTone.up => c.positiveFg,
-                  DeltaTone.neutral => c.textMuted,
-                },
-              ),
+              // Grey whichever way it went: the arrow says that, and fewer
+              // isn't a mistake.
+              style: Dt.tab(theme.textTheme.bodySmall!),
             ),
           ],
         ],
@@ -352,10 +352,9 @@ class KpiGrid extends ConsumerStatefulWidget {
   final List<Widget> children;
   final double minWidth;
 
-  /// Phones: the cards as cells of one card, with hairlines between them
-  /// (not many boxes with gaps). On by itself when every card is a
-  /// [KpiCard]; cards of another kind say so here and draw themselves
-  /// flat inside a group ([KpiGroupCell.of]).
+  /// Figures ([KpiCard]s) are cells of one card, with soft lines between
+  /// them, not a box for each. Cards of another kind can be so on phones:
+  /// they say it here and draw themselves flat ([KpiGroupCell.of]).
   final bool? groupOnPhone;
   final String? orderKey;
 
@@ -480,15 +479,19 @@ class _KpiGridState extends ConsumerState<KpiGrid> {
           );
         }
 
+        final figures = widget.children.every((w) => w is KpiCard);
         final grouped =
-            cols == 2 &&
-            MediaQuery.sizeOf(context).width < 600 &&
-            (widget.groupOnPhone ?? widget.children.every((w) => w is KpiCard));
+            n > 1 &&
+            (figures
+                ? widget.groupOnPhone != false
+                : widget.groupOnPhone == true &&
+                      cols == 2 &&
+                      MediaQuery.sizeOf(context).width < 600);
         if (grouped) {
-          final line = BorderSide(color: c.border);
+          final line = BorderSide(color: c.borderSubtle);
           final cells = <Widget>[];
-          for (var i = 0; i < n; i += 2) {
-            final row = order.sublist(i, (i + 2).clamp(0, n));
+          for (var i = 0; i < n; i += cols) {
+            final row = order.sublist(i, (i + cols).clamp(0, n));
             final top = i == 0 ? BorderSide.none : line;
             cells.add(
               IntrinsicHeight(
@@ -519,6 +522,7 @@ class _KpiGridState extends ConsumerState<KpiGrid> {
               color: c.surface,
               border: Border.all(color: c.border),
               borderRadius: BorderRadius.circular(Dt.rMd),
+              boxShadow: c.shadowCard,
             ),
             child: KpiGroupCell(
               child: Column(
@@ -565,8 +569,8 @@ class _KpiGridState extends ConsumerState<KpiGrid> {
   }
 }
 
-/// Inside a grouped [KpiGrid] (phones): a card draws itself flat, the
-/// group being its card.
+/// Inside a grouped [KpiGrid]: a card draws itself flat, the group being
+/// its card.
 class KpiGroupCell extends InheritedWidget {
   const KpiGroupCell({super.key, required super.child});
 
@@ -621,7 +625,16 @@ class MainAndSide extends StatelessWidget {
 }
 
 /// How a status reads.
-enum PillTone { positive, warning, neutral, negative, accent }
+enum PillTone {
+  positive(Tone.green),
+  warning(Tone.amber),
+  neutral(Tone.neutral),
+  negative(Tone.red),
+  accent(Tone.blue);
+
+  const PillTone(this.tone);
+  final Tone tone;
+}
 
 /// A status, spelled out: "Entered", "Due today", "Upcoming".
 class StatusPill extends StatelessWidget {
@@ -631,38 +644,10 @@ class StatusPill extends StatelessWidget {
   final PillTone tone;
 
   @override
-  Widget build(BuildContext context) {
-    final c = context.clarity;
-    final (bg, fg) = switch (tone) {
-      PillTone.positive => (c.positiveBg, c.positiveFg),
-      PillTone.warning => (c.warningBg, c.warningFg),
-      PillTone.neutral => (c.neutralBg, c.neutralFg),
-      PillTone.negative => (c.negativeFg.withValues(alpha: 0.12), c.negativeFg),
-      PillTone.accent => (c.accentSoft, c.accent),
-    };
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(Dt.rTag),
-      ),
-      child: Text(
-        label,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: TextStyle(
-          fontFamily: Dt.font,
-          fontSize: 12,
-          fontWeight: FontWeight.w500,
-          color: fg,
-          height: 1.3,
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => AppTag(label, tone: tone.tone);
 }
 
-/// A chip with an icon ("Synced 08:27").
+/// A status with an icon ("Synced 08:27"). Good news is the words alone.
 class StatusChip extends StatelessWidget {
   const StatusChip({
     super.key,
@@ -676,37 +661,11 @@ class StatusChip extends StatelessWidget {
   final PillTone tone;
 
   @override
-  Widget build(BuildContext context) {
-    final c = context.clarity;
-    final (bg, fg) = switch (tone) {
-      PillTone.positive => (c.positiveBg, c.positiveFg),
-      PillTone.warning => (c.warningBg, c.warningFg),
-      PillTone.neutral => (c.neutralBg, c.neutralFg),
-      PillTone.negative => (c.negativeFg.withValues(alpha: 0.12), c.negativeFg),
-      PillTone.accent => (c.accentSoft, c.accent),
-    };
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(Dt.rPill),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          // Good news is the label alone; anything else keeps its icon.
-          if (tone != PillTone.positive) ...[
-            Icon(icon, size: 15, color: fg),
-            const SizedBox(width: 6),
-          ],
-          Text(
-            label,
-            style: TextStyle(fontFamily: Dt.font, fontSize: 13, color: fg),
-          ),
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) => AppTag(
+    label,
+    tone: tone.tone,
+    icon: tone == PillTone.positive ? null : icon,
+  );
 }
 
 /// A label and number with a 6px bar under it (width = value ÷ highest).
@@ -848,61 +807,17 @@ class Meter extends StatelessWidget {
   final Color? color;
 
   @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final c = context.clarity;
-    final share = max <= 0 ? 0.0 : (value / max).clamp(0, 1).toDouble();
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.bodyMedium,
-              ),
-            ),
-            const SizedBox(width: 8),
-            Text(
-              valueLabel ?? '$value',
-              style: Dt.tab(theme.textTheme.bodyMedium!)
-                  .copyWith(fontWeight: FontWeight.w600),
-            ),
-          ],
-        ),
-        const SizedBox(height: 6),
-        ClipRRect(
-          borderRadius: BorderRadius.circular(3),
-          child: SizedBox(
-            height: 6,
-            child: Stack(
-              children: [
-                Positioned.fill(child: ColoredBox(color: c.track)),
-                FractionallySizedBox(
-                  widthFactor: share,
-                  heightFactor: 1,
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: color ?? c.accent,
-                      borderRadius: BorderRadius.circular(3),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ],
-    );
-  }
+  Widget build(BuildContext context) => ProgressLine(
+    label,
+    value: value,
+    of: max,
+    says: valueLabel ?? '$value',
+    color: color,
+  );
 }
 
-/// Something the person must act on: warm notice colours, a bold title, one
-/// sentence, and a full-width button. One per screen at most.
+/// Something the person must act on: a calm amber notice, a title, one
+/// sentence, and what to do. One per screen at most.
 class NoticeBox extends StatelessWidget {
   const NoticeBox({
     super.key,
@@ -918,63 +833,14 @@ class NoticeBox extends StatelessWidget {
   final VoidCallback? onAction;
 
   @override
-  Widget build(BuildContext context) {
-    final c = context.clarity;
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: c.noticeBg,
-        border: Border.all(color: c.noticeBorder),
-        borderRadius: BorderRadius.circular(10),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            title,
-            style: TextStyle(
-              fontFamily: Dt.font,
-              fontSize: 13,
-              fontWeight: FontWeight.w700,
-              color: c.noticeFg,
-            ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            message,
-            style: TextStyle(
-              fontFamily: Dt.font,
-              fontSize: 12,
-              height: 1.45,
-              color: c.noticeFg,
-            ),
-          ),
-          if (actionLabel != null) ...[
-            const SizedBox(height: 8),
-            SizedBox(
-              height: 36,
-              child: OutlinedButton(
-                onPressed: onAction,
-                style: OutlinedButton.styleFrom(
-                  backgroundColor: c.surface,
-                  foregroundColor: c.noticeFg,
-                  side: BorderSide(color: c.noticeBtnBorder),
-                  minimumSize: const Size(0, 36),
-                  textStyle: const TextStyle(
-                    fontFamily: Dt.font,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                child: Text(actionLabel!),
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) => AppNote(
+    title: title,
+    text: message,
+    tone: Tone.amber,
+    action: actionLabel == null
+        ? null
+        : AppButton(actionLabel!, size: ButtonSize.small, onPressed: onAction),
+  );
 }
 
 /// Label left, bold number right; rows divided by a subtle line.
@@ -1055,9 +921,10 @@ class ListRows extends StatelessWidget {
   );
 }
 
-/// A page's sections as underlined text tabs ("Day · All transactions ·
-/// Insights"): the current one in the accent with a 2px line under it, on a
-/// full-width subtle rule. Scrolls sideways if the tabs don't fit.
+/// The parts of a page as tabs ("Day · All transactions · Insights"): the
+/// open one's word at full strength with a line in the accent under it, on
+/// a soft rule. The letters keep their weight, so nothing shifts. Scrolls
+/// sideways if the tabs don't fit.
 class UnderlineTabs<T> extends StatelessWidget {
   const UnderlineTabs({
     super.key,
@@ -1103,8 +970,7 @@ class UnderlineTabs<T> extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
-        color: c.surface,
-        border: Border.all(color: c.border),
+        color: c.neutralBg,
         borderRadius: BorderRadius.circular(Dt.rMd),
       ),
       child: Row(
@@ -1115,7 +981,11 @@ class UnderlineTabs<T> extends StatelessWidget {
                 selected: value == selected,
                 button: true,
                 child: Material(
-                  color: value == selected ? c.selectedBg : Colors.transparent,
+                  color: value != selected
+                      ? Colors.transparent
+                      : theme.brightness == Brightness.dark
+                      ? c.borderStrong
+                      : c.surface,
                   borderRadius: BorderRadius.circular(Dt.rSm),
                   clipBehavior: Clip.antiAlias,
                   child: InkWell(
@@ -1159,82 +1029,18 @@ class UnderlineTabs<T> extends StatelessWidget {
         ],
       );
     }
-    final theme = Theme.of(context);
     final c = context.clarity;
     final buttons = [
       for (final (value, label) in tabs)
         Semantics(
           selected: value == selected,
           button: true,
-          child: InkWell(
+          child: _Tab(
             key: ValueKey('tab-$label'),
+            label: label,
+            count: badges[value]?.$1,
+            on: value == selected,
             onTap: () => onChanged(value),
-            hoverColor: c.text.withValues(alpha: 0.04),
-            child: Container(
-              constraints: const BoxConstraints(minHeight: 44),
-              alignment: Alignment.center,
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-              decoration: BoxDecoration(
-                border: Border(
-                  bottom: BorderSide(
-                    color: value == selected ? c.accent : Colors.transparent,
-                    width: 2,
-                  ),
-                ),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Flexible(
-                    child: Text(
-                      label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.labelLarge?.copyWith(
-                        fontWeight: value == selected
-                            ? FontWeight.w600
-                            : FontWeight.w500,
-                        color: value == selected ? c.text : c.textMuted,
-                      ),
-                    ),
-                  ),
-                  if (badges[value] case (final text, final strong)) ...[
-                    const SizedBox(width: 8),
-                    strong
-                        ? Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 7,
-                              vertical: 1,
-                            ),
-                            decoration: BoxDecoration(
-                              color: theme.brightness == Brightness.dark
-                                  ? const Color(0xFF2A2342)
-                                  : const Color(0xFFEFE9FE),
-                              borderRadius: BorderRadius.circular(Dt.rPill),
-                            ),
-                            child: Text(
-                              text,
-                              style: theme.textTheme.labelSmall?.copyWith(
-                                fontWeight: FontWeight.w600,
-                                color: theme.brightness == Brightness.dark
-                                    ? const Color(0xFFC9B8FF)
-                                    : const Color(0xFF6D28D9),
-                              ),
-                            ),
-                          )
-                        : Flexible(
-                            child: Text(
-                              text,
-                              maxLines: 1,
-                              style: theme.textTheme.labelMedium?.copyWith(
-                                color: c.textMuted,
-                              ),
-                            ),
-                          ),
-                  ],
-                ],
-              ),
-            ),
           ),
         ),
     ];
@@ -1246,7 +1052,7 @@ class UnderlineTabs<T> extends StatelessWidget {
           );
     return DecoratedBox(
       decoration: BoxDecoration(
-        border: Border(bottom: BorderSide(color: c.border)),
+        border: Border(bottom: BorderSide(color: c.borderSubtle)),
       ),
       child: LayoutBuilder(
         builder: (context, constraints) {
@@ -1273,6 +1079,95 @@ class UnderlineTabs<T> extends StatelessWidget {
           }
           return _TabsWithTools(tabs: row, tools: trailing!);
         },
+      ),
+    );
+  }
+}
+
+/// One tab: its word, and a count in a grey pill.
+class _Tab extends StatefulWidget {
+  const _Tab({
+    super.key,
+    required this.label,
+    required this.on,
+    required this.onTap,
+    this.count,
+  });
+
+  final String label;
+  final String? count;
+  final bool on;
+  final VoidCallback onTap;
+
+  @override
+  State<_Tab> createState() => _TabState();
+}
+
+class _TabState extends State<_Tab> {
+  bool _over = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.clarity;
+    final sizes = context.sizes;
+    final style = sizes.isTouch ? AppText.buttonTouch : AppText.label;
+    return Padding(
+      padding: const EdgeInsetsDirectional.only(end: 20),
+      child: InkWell(
+        onTap: widget.onTap,
+        onHover: (h) => setState(() => _over = h),
+        hoverColor: Colors.transparent,
+        borderRadius: BorderRadius.circular(Dt.rTag),
+        child: Container(
+          constraints: BoxConstraints(minHeight: sizes.isTouch ? 48 : 36),
+          alignment: Alignment.center,
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          decoration: BoxDecoration(
+            border: Border(
+              bottom: BorderSide(
+                color: widget.on ? c.accent : Colors.transparent,
+                width: 2,
+              ),
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Flexible(
+                child: Text(
+                  widget.label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: style.copyWith(
+                    color: widget.on || _over ? c.text : c.textMuted,
+                  ),
+                ),
+              ),
+              if (widget.count case final count?) ...[
+                const SizedBox(width: Dt.s6),
+                Container(
+                  constraints: const BoxConstraints(minWidth: 18),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 2,
+                  ),
+                  decoration: BoxDecoration(
+                    color: c.neutralBg,
+                    borderRadius: BorderRadius.circular(Dt.rPill),
+                  ),
+                  child: Text(
+                    count,
+                    maxLines: 1,
+                    textAlign: TextAlign.center,
+                    style: Dt.tab(
+                      AppText.smallest,
+                    ).copyWith(fontWeight: FontWeight.w600, color: c.neutralFg),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -1305,7 +1200,7 @@ class _TabRowState extends State<_TabRow> {
     super.didUpdateWidget(old);
     if (old.selected != widget.selected ||
         old.children.length != widget.children.length) {
-      _reveal(const Duration(milliseconds: 200));
+      _reveal(Motion.medium);
     }
   }
 
@@ -1467,39 +1362,16 @@ class _RenderTabsWithTools extends RenderBox
 }
 
 /// Two letters for an avatar: "Morgan" → "MO", "Admin" → "AD".
-String initialsOf(String name) {
-  final words = name
-      .split(RegExp(r'[\s/]+'))
-      .where((w) => w.isNotEmpty)
-      .toList();
-  if (words.isEmpty) return '';
-  if (words.length == 1) {
-    return words.first.characters.take(2).toString().toUpperCase();
-  }
-  return (words[0].characters.first + words[1].characters.first).toUpperCase();
-}
+String initialsOf(String name) =>
+    name.trim().isEmpty ? '' : personLetters(name);
 
 /// A small "You" tag beside the signed-in person's own name.
 class YouTag extends StatelessWidget {
   const YouTag({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    final c = context.clarity;
-    return Container(
-      key: const ValueKey('you-tag'),
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-      decoration: BoxDecoration(
-        color: c.accentSoft,
-        borderRadius: BorderRadius.circular(Dt.rSm),
-      ),
-      child: Text(
-        'You',
-        style: Theme.of(context).textTheme.labelSmall
-            ?.copyWith(color: c.accent, fontWeight: FontWeight.w600),
-      ),
-    );
-  }
+  Widget build(BuildContext context) =>
+      const AppTag('You', key: ValueKey('you-tag'), small: true);
 }
 
 /// A figure with a small label over it and a caption under.
@@ -1543,7 +1415,7 @@ class FigureStat extends StatelessWidget {
             value,
             style: Dt.tab(
               large
-                  ? theme.textTheme.displaySmall!.copyWith(fontSize: 28)
+                  ? theme.textTheme.displaySmall!
                   : theme.textTheme.titleLarge!,
             ).copyWith(color: valueColor),
           ),
@@ -1552,13 +1424,7 @@ class FigureStat extends StatelessWidget {
           Text(
             caption!,
             maxLines: 2,
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: switch (tone) {
-                DeltaTone.up => c.positiveFg,
-                DeltaTone.down => c.negativeFg,
-                DeltaTone.neutral => c.textMuted,
-              },
-            ),
+            style: Dt.tab(theme.textTheme.bodySmall!),
           ),
       ],
     );

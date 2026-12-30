@@ -731,7 +731,6 @@ class _ProfileEditorState extends ConsumerState<ProfileEditor> {
                     children: [
                       PersonAvatarFace(
                         name: p.fullName,
-                        seed: p.id,
                         size: 72,
                         photo: photo,
                       ),

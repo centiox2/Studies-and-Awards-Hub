@@ -176,10 +176,7 @@ void main() {
       findsOneWidget,
     );
     final icon = tester.widget<Icon>(
-      find.descendant(
-        of: find.byKey(const ValueKey('app-toast-icon')),
-        matching: find.byType(Icon),
-      ),
+      find.byKey(const ValueKey('app-toast-icon')),
     );
     expect(icon.icon, Icons.error_outline_rounded);
     if (capture) {

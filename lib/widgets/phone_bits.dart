@@ -2,17 +2,18 @@ import 'package:flutter/material.dart';
 
 import '../design/app_theme.dart';
 import 'menu_row.dart';
+import 'parts/buttons.dart';
 
-/// Phones: a page's main action as a round gold button in the bottom
-/// right corner, over the page (as in the My week design).
+/// Phones: a page's main action, floating over the bottom right corner.
 class PhoneFab extends StatelessWidget {
   const PhoneFab({
     super.key,
     required this.tooltip,
     required this.onPressed,
-    this.icon = Icons.add,
+    this.icon = AppIcons.add,
   });
 
+  /// What it does, written on it too.
   final String tooltip;
   final VoidCallback onPressed;
   final IconData icon;
@@ -20,21 +21,8 @@ class PhoneFab extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Tooltip(
     message: tooltip,
-    child: Material(
-      color: Dt.brandGold,
-      shape: const CircleBorder(),
-      elevation: 3,
-      shadowColor: Colors.black.withValues(alpha: .3),
-      child: InkWell(
-        customBorder: const CircleBorder(),
-        onTap: onPressed,
-        child: SizedBox(
-          width: 56,
-          height: 56,
-          child: Icon(icon, size: 28, color: const Color(0xFF1B1B1D)),
-        ),
-      ),
-    ),
+    excludeFromSemantics: true,
+    child: FloatingAction(tooltip, icon: icon, onPressed: onPressed),
   );
 }
 

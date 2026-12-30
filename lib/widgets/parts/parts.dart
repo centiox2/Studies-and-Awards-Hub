@@ -1,0 +1,12 @@
+/// Every part of the design system, for a page to import at once.
+/// Settings › Help › Design system shows them.
+library;
+
+export 'buttons.dart';
+export 'choices.dart';
+export 'fields.dart';
+export 'lists.dart';
+export 'messages.dart';
+export 'people.dart';
+export 'tags.dart';
+export 'windows.dart';

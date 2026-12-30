@@ -6,11 +6,20 @@ import 'app_layout.dart';
 /// The app's motion: short, quiet and purposeful. Everything here turns off
 /// when the device asks for reduced motion.
 abstract final class Motion {
-  static const fast = Duration(milliseconds: 160);
-  static const medium = Duration(milliseconds: 260);
-  static const slow = Duration(milliseconds: 650);
+  /// A press, a tick, a switch.
+  static const press = Duration(milliseconds: 100);
 
-  static const curve = Curves.easeOutCubic;
+  /// A highlight, a menu.
+  static const fast = Duration(milliseconds: 140);
+
+  /// A page, a window, a message.
+  static const medium = Duration(milliseconds: 200);
+
+  /// A bar growing, a number counting.
+  static const slow = Duration(milliseconds: 280);
+
+  /// Quick to start, soft to stop.
+  static const curve = Cubic(.23, 1, .32, 1);
 
   /// [d], or zero when the user has asked for less motion.
   static Duration of(BuildContext context, Duration d) =>
@@ -26,7 +35,7 @@ class FadeThroughSwitcher extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => AnimatedSwitcher(
-    duration: Motion.of(context, const Duration(milliseconds: 300)),
+    duration: Motion.of(context, Motion.medium),
     // A true fade-through: the old page is gone within the first third,
     // then the new one comes in. The two never show over each other.
     switchInCurve: const Interval(0.3, 1, curve: Motion.curve),
@@ -68,7 +77,7 @@ class FadeSlideIn extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final delay = (index.clamp(0, 8) * 0.06);
-    final duration = Motion.of(context, const Duration(milliseconds: 420));
+    final duration = Motion.of(context, Motion.slow);
     if (duration == Duration.zero) return child;
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0, end: 1),
@@ -338,8 +347,8 @@ Future<T?> showAppDialog<T>({
     animationStyle: off
         ? AnimationStyle.noAnimation
         : const AnimationStyle(
-            duration: Duration(milliseconds: 220),
-            reverseDuration: Duration(milliseconds: 140),
+            duration: Motion.medium,
+            reverseDuration: Motion.fast,
           ),
     builder: (context) => _DialogEntrance(child: builder(context)),
   );
@@ -368,12 +377,11 @@ class PhonePageRoute<T> extends PageRoute<T> {
   bool get opaque => true;
 
   @override
-  Duration get transitionDuration =>
-      animate ? const Duration(milliseconds: 260) : Duration.zero;
+  Duration get transitionDuration => animate ? Motion.medium : Duration.zero;
 
   @override
   Duration get reverseTransitionDuration =>
-      animate ? const Duration(milliseconds: 180) : Duration.zero;
+      animate ? Motion.fast : Duration.zero;
 
   @override
   Widget buildPage(
@@ -490,7 +498,7 @@ class LiftedDrag extends StatelessWidget {
           scale: 1 + 0.03 * t,
           child: DecoratedBox(
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: BorderRadius.circular(Dt.rMd),
               boxShadow: [
                 BoxShadow(
                   color: Colors.black.withValues(
@@ -550,10 +558,9 @@ class _SkeletonState extends State<Skeleton>
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final dark = theme.brightness == Brightness.dark;
-    final base = dark ? const Color(0xFF1C1D20) : const Color(0xFFEDEDEF);
-    final shine = dark ? const Color(0xFF26272B) : const Color(0xFFF7F7F8);
+    final c = context.clarity;
+    final base = c.track;
+    final shine = c.borderSubtle;
     Widget bar(double widthFactor, double height) => FractionallySizedBox(
       alignment: Alignment.centerLeft,
       widthFactor: widthFactor,

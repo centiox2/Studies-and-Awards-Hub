@@ -7,25 +7,20 @@ import 'package:intl/intl.dart';
 import '../../design/app_theme.dart';
 import '../../state/app_state.dart';
 import '../../widgets/clarity.dart';
+import '../../widgets/parts/parts.dart';
 
 /// The small building blocks the Daily reports pages share: tags, rows in a
 /// bordered list, summary tiles and filter pills.
 
 /// A tag's background and text colour.
-typedef TagColors = ({Color bg, Color fg});
+typedef TagColors = ToneSet;
 
-TagColors negativeTag(ThemeData theme) => theme.brightness == Brightness.dark
-    ? (bg: const Color(0xFF3A1B1E), fg: const Color(0xFFFFB4B4))
-    : (bg: const Color(0xFFFDEDED), fg: const Color(0xFFA82020));
+TagColors negativeTag(ThemeData theme) => Clarity.of(theme).red;
 
-TagColors doingTag(ThemeData theme) => theme.brightness == Brightness.dark
-    ? (bg: const Color(0xFF1B2A4A), fg: const Color(0xFFA9C3FF))
-    : (bg: const Color(0xFFE6ECF7), fg: const Color(0xFF0B2E6B));
+TagColors doingTag(ThemeData theme) => Clarity.of(theme).blue;
 
 /// Waiting on someone: a calm violet, apart from Blocked's red.
-TagColors waitingTag(ThemeData theme) => theme.brightness == Brightness.dark
-    ? (bg: const Color(0xFF2A2342), fg: const Color(0xFFC4B5FD))
-    : (bg: const Color(0xFFEFEBFB), fg: const Color(0xFF5B3FC4));
+TagColors waitingTag(ThemeData theme) => Clarity.of(theme).purple;
 
 /// "Blocked: no bank statement" or "Waiting on the visa office"; empty
 /// when neither (or no reason was given).
@@ -47,21 +42,21 @@ Color reasonColor(ActivityReport t, ThemeData theme) =>
 TagColors statusTag(ReportStatus s, ThemeData theme) {
   final c = Clarity.of(theme);
   return switch (s) {
-    ReportStatus.blocked => negativeTag(theme),
-    ReportStatus.waiting => waitingTag(theme),
-    ReportStatus.inProgress => doingTag(theme),
-    ReportStatus.toDo => (bg: c.neutralBg, fg: c.neutralFg),
-    ReportStatus.done => (bg: c.positiveBg, fg: c.positiveFg),
+    ReportStatus.blocked => c.red,
+    ReportStatus.waiting => c.purple,
+    ReportStatus.inProgress => c.blue,
+    ReportStatus.toDo => c.neutral,
+    ReportStatus.done => c.green,
   };
 }
 
 TagColors reviewTag(ReviewState r, ThemeData theme) {
   final c = Clarity.of(theme);
   return switch (r) {
-    ReviewState.submitted => (bg: c.warningBg, fg: c.warningFg),
-    ReviewState.approved => (bg: c.positiveBg, fg: c.positiveFg),
-    ReviewState.returned => negativeTag(theme),
-    ReviewState.none => (bg: c.neutralBg, fg: c.neutralFg),
+    ReviewState.submitted => c.purple,
+    ReviewState.approved => c.green,
+    ReviewState.returned => c.amber,
+    ReviewState.none => c.neutral,
   };
 }
 
@@ -87,11 +82,7 @@ class StatusTag extends StatelessWidget {
   /// The tag for where [task] is: its review once sent, else its status.
   factory StatusTag.of(ActivityReport task, ThemeData theme, {Key? key}) {
     if (task.pending && task.isSubmitted) {
-      final c = Clarity.of(theme);
-      return StatusTag('Not sent yet', (
-        bg: c.warningBg,
-        fg: c.warningFg,
-      ), key: key);
+      return StatusTag('Not sent yet', Clarity.of(theme).amber, key: key);
     }
     return task.review == ReviewState.none
         ? StatusTag(task.status.label, statusTag(task.status, theme), key: key)
@@ -110,39 +101,8 @@ class StatusTag extends StatelessWidget {
   final bool menu;
 
   @override
-  Widget build(BuildContext context) {
-    final label = Text(
-      text,
-      maxLines: 1,
-      textAlign: TextAlign.center,
-      style: TextStyle(
-        fontFamily: Dt.font,
-        fontSize: 12,
-        fontWeight: FontWeight.w500,
-        color: colors.fg,
-        height: 1.3,
-      ),
-    );
-    return Container(
-      constraints: BoxConstraints(minWidth: minWidth),
-      // The same size and type as the app's status pills.
-      padding: EdgeInsets.fromLTRB(8, 3, menu ? 2 : 8, 3),
-      decoration: BoxDecoration(
-        color: colors.bg,
-        borderRadius: BorderRadius.circular(Dt.rTag),
-      ),
-      child: menu
-          ? Row(
-              mainAxisSize: MainAxisSize.min,
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Flexible(child: label),
-                Icon(Icons.arrow_drop_down, size: 16, color: colors.fg),
-              ],
-            )
-          : label,
-    );
-  }
+  Widget build(BuildContext context) =>
+      AppTag(text, colors: colors, minWidth: minWidth, opensList: menu);
 }
 
 /// Urgency as signal bars, the same everywhere a task shows: one bar for
@@ -157,26 +117,17 @@ class UrgencyIcon extends StatelessWidget {
   /// False where the urgency's name is written beside it (a menu item).
   final bool labelled;
 
-  static (IconData, Color) look(TaskUrgency u, Clarity c) => switch (u) {
-    TaskUrgency.low => (Icons.signal_cellular_alt_1_bar, c.textMuted),
-    TaskUrgency.normal => (Icons.signal_cellular_alt_2_bar, c.textMuted),
-    TaskUrgency.high => (Icons.signal_cellular_alt, c.warningFg),
-    TaskUrgency.urgent => (Icons.signal_cellular_alt, c.negativeFg),
-  };
-
   @override
-  Widget build(BuildContext context) {
-    final (icon, color) = look(u, Clarity.of(Theme.of(context)));
-    final mark = Icon(
-      icon,
-      size: size,
-      color: color,
-      semanticLabel: labelled ? '${u.label} urgency' : null,
-    );
-    return labelled
-        ? Tooltip(message: '${u.label} urgency', child: mark)
-        : ExcludeSemantics(child: mark);
-  }
+  Widget build(BuildContext context) => UrgencyBars(
+    switch (u) {
+      TaskUrgency.low => 1,
+      TaskUrgency.normal => 2,
+      TaskUrgency.high => 3,
+      TaskUrgency.urgent => 4,
+    },
+    size: size * .75,
+    name: labelled ? '${u.label} urgency' : null,
+  );
 }
 
 /// The urgency bars before a title, in line with its first line.
@@ -344,19 +295,15 @@ class ListEmpty extends StatelessWidget {
   final String text;
 
   @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 28),
-      child: Text(
-        text,
-        textAlign: TextAlign.center,
-        style: theme.textTheme.bodyMedium?.copyWith(
-          color: Clarity.of(theme).textMuted,
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 28),
+    child: Text(
+      text,
+      textAlign: TextAlign.center,
+      style: Theme.of(context).textTheme.bodyMedium
+          ?.copyWith(color: context.clarity.textMuted),
+    ),
+  );
 }
 
 /// From this width a row's buttons sit beside its title.
@@ -560,14 +507,8 @@ class FilterPill extends StatelessWidget {
   final Widget? avatar;
 
   @override
-  Widget build(BuildContext context) => ChoiceChip(
-    // The app's filter chips: the chosen one tinted in the accent.
-    avatar: avatar,
-    label: Text(label),
-    selected: selected,
-    showCheckmark: false,
-    onSelected: (_) => onTap(),
-  );
+  Widget build(BuildContext context) =>
+      AppChip(label, selected: selected, onTap: onTap, leading: avatar);
 }
 
 /// Filter pills in a row that wraps.
@@ -606,13 +547,8 @@ class FilterPills<T> extends StatelessWidget {
 }
 
 /// An outlined button in the red of returning and deleting.
-ButtonStyle dangerOutline(ThemeData theme) {
-  final fg = negativeTag(theme).fg;
-  return OutlinedButton.styleFrom(
-    foregroundColor: fg,
-    side: BorderSide(color: Clarity.of(theme).negativeFg),
-  );
-}
+ButtonStyle dangerOutline(ThemeData theme) =>
+    buttonStyle(Clarity.of(theme), AppSizes.of(theme), ButtonKind.delete);
 
 /// A count with − and + buttons, and a box to type it.
 class CountStepper extends StatefulWidget {

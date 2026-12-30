@@ -272,76 +272,20 @@ Future<void> finishTask(
   }
 }
 
-/// A small coloured label.
-class TaskPill extends StatelessWidget {
-  const TaskPill(
-    this.text,
-    this.color, {
-    super.key,
-    this.icon,
-    this.filled,
-    this.trailingIcon,
-  });
-
-  final String text;
-  final Color color;
-  final IconData? icon;
-
-  /// After the text, e.g. a drop-down arrow on a pill that is a menu.
-  final IconData? trailingIcon;
-
-  /// A solid background (white text) for the loudest labels.
-  final bool? filled;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final solid = filled ?? false;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(
-        color: solid ? color : color.withValues(alpha: 0.13),
-        borderRadius: BorderRadius.circular(Dt.rPill),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (icon != null) ...[
-            Icon(icon, size: 12, color: solid ? Colors.white : color),
-            const SizedBox(width: 4),
-          ],
-          Text(
-            text,
-            maxLines: 1,
-            style: theme.textTheme.labelSmall?.copyWith(
-              color: solid ? Colors.white : color,
-              fontWeight: FontWeight.w600,
-              height: 1.2,
-            ),
-          ),
-          if (trailingIcon != null)
-            Icon(trailingIcon, size: 14, color: solid ? Colors.white : color),
-        ],
-      ),
-    );
-  }
-}
-
-/// The urgency as a pill: grey, blue, orange or red.
+/// The urgency as a tag: grey, amber for high, red for urgent.
 class UrgencyPill extends StatelessWidget {
   const UrgencyPill(this.urgency, {super.key});
   final TaskUrgency urgency;
 
   @override
-  Widget build(BuildContext context) {
-    final color = urgency.color(Theme.of(context).brightness);
-    return TaskPill(
-      urgency.label,
-      color,
-      icon: urgency == TaskUrgency.urgent ? Icons.priority_high : Icons.circle,
-      filled: urgency == TaskUrgency.urgent,
-    );
-  }
+  Widget build(BuildContext context) => AppTag(
+    urgency.label,
+    tone: switch (urgency) {
+      TaskUrgency.urgent => Tone.red,
+      TaskUrgency.high => Tone.amber,
+      _ => Tone.neutral,
+    },
+  );
 }
 
 // -------------------------------------------------------------- Editor ---

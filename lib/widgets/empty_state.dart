@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 
 import '../design/app_theme.dart';
+import 'parts/buttons.dart';
+import 'parts/messages.dart';
 
-/// Quiet empty state: faint icon in a hairline-bordered tile, short title,
-/// single primary action.
+/// A whole page with nothing in it: what would be here, and the button that
+/// starts it.
 class EmptyState extends StatelessWidget {
   const EmptyState({
     super.key,
@@ -27,59 +29,23 @@ class EmptyState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final theme = Theme.of(context);
-
+    final again = actionLabel?.toLowerCase().startsWith('try again') ?? false;
     return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(Dt.s32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 52,
-              height: 52,
-              decoration: BoxDecoration(
-                color: scheme.surfaceContainerLow,
-                shape: BoxShape.circle,
-                border: Border.all(color: scheme.outline),
-              ),
-              child: Icon(icon, size: 22, color: Dt.textFaint(theme)),
+      child: EmptyMessage(
+        icon: icon,
+        title: title,
+        text: message,
+        actions: [
+          if (actionLabel case final label?)
+            AppButton(
+              label,
+              // Trying again isn't what the page is for; adding the first
+              // one is.
+              kind: again ? ButtonKind.second : ButtonKind.main,
+              icon: actionIcon ?? (again ? AppIcons.refresh : AppIcons.add),
+              onPressed: onAction,
             ),
-            const SizedBox(height: Dt.s16),
-            Text(
-              title,
-              style: theme.textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.w600,
-              ),
-              textAlign: TextAlign.center,
-            ),
-            if (message != null) ...[
-              const SizedBox(height: Dt.s8),
-              Text(
-                message!,
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: Dt.textMuted(theme),
-                ),
-                textAlign: TextAlign.center,
-              ),
-            ],
-            if (actionLabel != null) ...[
-              const SizedBox(height: Dt.s20),
-              FilledButton.icon(
-                onPressed: onAction,
-                icon: Icon(
-                  actionIcon ??
-                      (actionLabel!.toLowerCase().startsWith('try again')
-                          ? Icons.refresh
-                          : Icons.add),
-                  size: 16,
-                ),
-                label: Text(actionLabel!),
-              ),
-            ],
-          ],
-        ),
+        ],
       ),
     );
   }
@@ -101,7 +67,7 @@ class InlineEmpty extends StatelessWidget {
       children: [
         Padding(
           padding: const EdgeInsets.only(top: 1),
-          child: Icon(icon, size: 16, color: Dt.textFaint(theme)),
+          child: Icon(icon, size: 16, color: context.clarity.faint),
         ),
         const SizedBox(width: 8),
         Expanded(
@@ -136,57 +102,17 @@ class PanelEmpty extends StatelessWidget {
   final List<(String, VoidCallback)> actions;
 
   @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 22),
-      child: Column(
-        children: [
-          Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              color: scheme.surfaceContainerLow,
-              shape: BoxShape.circle,
-              border: Border.all(color: scheme.outline),
-            ),
-            child: Icon(icon, size: 18, color: Dt.textFaint(theme)),
-          ),
-          const SizedBox(height: 10),
-          Text(
-            title,
-            textAlign: TextAlign.center,
-            style: theme.textTheme.titleSmall?.copyWith(
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          if (message != null) ...[
-            const SizedBox(height: 4),
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 380),
-              child: Text(
-                message!,
-                textAlign: TextAlign.center,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: Dt.textMuted(theme),
-                ),
-              ),
-            ),
-          ],
-          if (actions.isNotEmpty) ...[
-            const SizedBox(height: 8),
-            Wrap(
-              alignment: WrapAlignment.center,
-              spacing: 4,
-              children: [
-                for (final (label, onPressed) in actions)
-                  TextButton(onPressed: onPressed, child: Text(label)),
-              ],
-            ),
-          ],
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) => SizedBox(
+    width: double.infinity,
+    child: EmptyMessage(
+      compact: true,
+      icon: icon,
+      title: title,
+      text: message,
+      actions: [
+        for (final (label, onPressed) in actions)
+          AppButton(label, kind: ButtonKind.quiet, onPressed: onPressed),
+      ],
+    ),
+  );
 }

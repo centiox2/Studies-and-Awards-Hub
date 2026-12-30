@@ -1,0 +1,186 @@
+import 'package:flutter/material.dart';
+
+import '../../design/app_theme.dart';
+import '../../design/tone.dart';
+
+/// Something true for the whole page or window until it changes (offline, a
+/// file that couldn't be read), above what it's about. A calm tint; only
+/// its icon has the full colour. At most one on a page.
+class AppNote extends StatelessWidget {
+  const AppNote({
+    super.key,
+    required this.title,
+    this.text,
+    this.tone = Tone.blue,
+    this.icon,
+    this.action,
+  });
+
+  final String title;
+  final String? text;
+  final Tone tone;
+  final IconData? icon;
+
+  /// One small quiet button.
+  final Widget? action;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final c = context.clarity;
+    final sizes = context.sizes;
+    final words = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          title,
+          style: theme.textTheme.labelMedium?.copyWith(
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        if (text case final text?)
+          Text(
+            text,
+            style: theme.textTheme.labelMedium?.copyWith(
+              fontWeight: FontWeight.w400,
+              color: c.textSecondary,
+            ),
+          ),
+      ],
+    );
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      decoration: BoxDecoration(
+        color: c.note(tone),
+        borderRadius: BorderRadius.circular(Dt.rMd),
+      ),
+      child: LayoutBuilder(
+        builder: (context, box) {
+          // Its button goes under the words when there's little room.
+          final under =
+              action != null &&
+              (box.maxWidth < 360 ||
+                  MediaQuery.textScalerOf(context).scale(14) > 20);
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(
+                icon ??
+                    switch (tone) {
+                      Tone.red || Tone.amber => AppIcons.problem,
+                      Tone.green => AppIcons.chosen,
+                      _ => AppIcons.information,
+                    },
+                size: sizes.isTouch ? 20 : 18,
+                color: c.tone(tone).solid,
+              ),
+              const SizedBox(width: Dt.s12),
+              Expanded(
+                child: under
+                    ? Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          words,
+                          const SizedBox(height: Dt.s8),
+                          action!,
+                        ],
+                      )
+                    : words,
+              ),
+              if (action != null && !under) ...[
+                const SizedBox(width: Dt.s12),
+                action!,
+              ],
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// Nothing to show: a picture in a ring, what would be here, where it comes
+/// from, and what to do about it. Also for a problem ([tone] red) and for
+/// no access (a lock). The app's empty states are all drawn with it.
+class EmptyMessage extends StatelessWidget {
+  const EmptyMessage({
+    super.key,
+    required this.title,
+    this.icon,
+    this.text,
+    this.tone = Tone.neutral,
+    this.actions = const [],
+    this.compact = false,
+  });
+
+  final IconData? icon;
+  final String title;
+  final String? text;
+  final Tone tone;
+  final List<Widget> actions;
+
+  /// Inside a card, rather than for a whole page.
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final c = context.clarity;
+    final ring = compact ? 40.0 : 48.0;
+    return Padding(
+      padding: EdgeInsets.symmetric(
+        horizontal: 20,
+        vertical: compact ? 24 : 32,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (icon != null) ...[
+            Container(
+              width: ring,
+              height: ring,
+              decoration: BoxDecoration(
+                color: c.surface,
+                shape: BoxShape.circle,
+                border: Border.all(color: c.border),
+              ),
+              child: Icon(
+                icon,
+                size: compact ? 20 : 24,
+                color: tone == Tone.neutral ? c.textMuted : c.tone(tone).solid,
+              ),
+            ),
+            const SizedBox(height: Dt.s12),
+          ],
+          Text(
+            title,
+            textAlign: TextAlign.center,
+            style: theme.textTheme.titleMedium,
+          ),
+          if (text case final text?) ...[
+            const SizedBox(height: Dt.s4),
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 400),
+              child: Text(
+                text,
+                textAlign: TextAlign.center,
+                style: theme.textTheme.bodyMedium?.copyWith(color: c.textMuted),
+              ),
+            ),
+          ],
+          if (actions.isNotEmpty) ...[
+            const SizedBox(height: Dt.s16),
+            Wrap(
+              alignment: WrapAlignment.center,
+              spacing: Dt.s8,
+              runSpacing: Dt.s8,
+              children: actions,
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}

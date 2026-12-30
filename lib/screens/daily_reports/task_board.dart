@@ -1484,7 +1484,7 @@ class _Card extends StatelessWidget {
                         narrow,
                         FilledButton.icon(
                           key: ValueKey('approve-${t.id}'),
-                          style: approveButton(theme).merge(_small),
+                          style: quietOutline(theme).merge(_small),
                           onPressed: busy ? null : onApprove,
                           icon: const Icon(Icons.check_rounded, size: 17),
                           label: const Text(

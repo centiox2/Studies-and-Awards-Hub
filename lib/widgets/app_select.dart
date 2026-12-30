@@ -95,25 +95,27 @@ class _AppSelectState<T> extends State<AppSelect<T>> {
           PopupMenuItem<_Picked<T>>(
             value: _Picked(item.value),
             enabled: item.enabled,
-            height: Dt.menuRow,
-            padding: const EdgeInsets.symmetric(horizontal: 10),
+            height: context.sizes.menuRow,
+            padding: const EdgeInsets.symmetric(horizontal: 12),
             child: Row(
               children: [
-                SizedBox(
-                  width: 24,
-                  child: item.value == _value
-                      ? Icon(Icons.check, size: 16, color: c.accent)
-                      : null,
-                ),
                 Expanded(
                   child: DefaultTextStyle.merge(
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: item.value == _value
-                        ? const TextStyle(fontWeight: FontWeight.w600)
-                        : null,
                     child: item.child,
                   ),
+                ),
+                // The tick at the end; its place is kept, so the words of
+                // every row start and end alike.
+                SizedBox(
+                  width: 24,
+                  child: item.value == _value
+                      ? Align(
+                          alignment: AlignmentDirectional.centerEnd,
+                          child: Icon(AppIcons.chosen, size: 16, color: c.text),
+                        )
+                      : null,
                 ),
               ],
             ),
@@ -145,8 +147,8 @@ class _AppSelectState<T> extends State<AppSelect<T>> {
     );
     final arrow = Icon(
       _open ? Icons.expand_less : Icons.expand_more,
-      size: 20,
-      color: enabled ? c.textMuted : c.textMuted.withValues(alpha: 0.5),
+      size: context.sizes.isTouch ? 20 : 18,
+      color: enabled ? c.textMuted : c.faint,
     );
     final choice = DefaultTextStyle(
       style: style,

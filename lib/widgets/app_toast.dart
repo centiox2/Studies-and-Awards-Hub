@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../design/app_theme.dart';
-import '../screens/daily_reports/report_style.dart' show Tone, toneColors;
+import '../design/tone.dart';
 
 /// Every notice in the app (what pages show with `showSnackBar`) as a card
 /// in the app's style that slides in at the top left, with a ✕ to close
@@ -43,13 +43,21 @@ class ToastSnackBar extends SnackBar {
         key: key ?? s.key,
         content: s.content,
         action: s.action,
-        duration: s.duration,
+        // Longer when there's something to press, or something went wrong.
+        duration:
+            s.duration == _usual &&
+                (s.action != null || AppNotice.of(s.content).tone == Tone.red)
+            ? const Duration(seconds: 8)
+            : s.duration,
         // Flutter keeps a notice with a button up until it's tapped; here
         // each goes by itself after its time (the ✕ closes it sooner).
         persist: false,
         animation: animation ?? s.animation,
         onVisible: s.onVisible,
       );
+
+  /// How long Flutter shows one when the page doesn't say.
+  static const _usual = Duration(seconds: 4);
 
   @override
   SnackBar withAnimation(Animation<double> newAnimation, {Key? fallbackKey}) =>
@@ -129,12 +137,29 @@ class _ToastState extends State<SnackBar> {
     final curve = _curve!;
     final theme = Theme.of(context);
     final c = Clarity.of(theme);
-    final dark = theme.brightness == Brightness.dark;
     final mq = MediaQuery.of(context);
     final width = (mq.size.width - 24).clamp(0.0, 400.0);
     final action = widget.action;
     final notice = AppNotice.of(widget.content);
-    final tone = toneColors(notice.tone, theme);
+    // With little room its button goes under the words.
+    final under = width < 340 || mq.textScaler.scale(14) > 20;
+    final button = action == null
+        ? null
+        : TextButton(
+            // The action's own key (tests and links find it by it).
+            key: action.key ?? const ValueKey('app-toast-action'),
+            style: buttonStyle(
+              c,
+              AppSizes.of(theme),
+              ButtonKind.second,
+              size: ButtonSize.small,
+            ),
+            onPressed: () {
+              action.onPressed();
+              _close(SnackBarClosedReason.action);
+            },
+            child: Text(action.label),
+          );
     return Positioned(
       top: mq.padding.top + 12,
       left: 12,
@@ -147,131 +172,70 @@ class _ToastState extends State<SnackBar> {
         child: FadeTransition(
           opacity: curve,
           child: DecoratedBox(
-            // Lifted off the page like the app's menus: a close shadow and
-            // a wide soft one.
+            // Lifted off the page like the app's menus.
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(Dt.rLg),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: dark ? .35 : .06),
-                  blurRadius: 4,
-                  offset: const Offset(0, 1),
-                ),
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: dark ? .40 : .10),
-                  blurRadius: 24,
-                  offset: const Offset(0, 12),
-                ),
-              ],
+              borderRadius: BorderRadius.circular(Dt.rMd),
+              boxShadow: c.shadowFloat,
             ),
             child: Semantics(
               liveRegion: true,
               container: true,
               child: Material(
                 key: const ValueKey('app-toast'),
-                color: dark ? c.surfaceRaised : c.surface,
-                elevation: 0,
-                shape: RoundedRectangleBorder(
-                  side: BorderSide(color: c.border),
-                  borderRadius: BorderRadius.circular(Dt.rLg),
-                ),
+                color: c.surfaceRaised,
+                borderRadius: BorderRadius.circular(Dt.rMd),
                 clipBehavior: Clip.antiAlias,
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(14, 12, 6, 12),
+                  padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 8, 8),
                   child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       // What kind of notice, as in the notification list.
-                      Container(
+                      Icon(
+                        notice.icon,
                         key: const ValueKey('app-toast-icon'),
-                        width: 32,
-                        height: 32,
-                        decoration: BoxDecoration(
-                          color: tone.bg,
-                          shape: BoxShape.circle,
-                        ),
-                        child: Icon(notice.icon, size: 16, color: tone.fg),
+                        size: 18,
+                        color: c.tone(notice.tone).solid,
                       ),
                       const SizedBox(width: 12),
                       Expanded(
                         child: Padding(
-                          padding: EdgeInsets.only(
-                            top: notice.detail == null ? 6 : 0,
-                          ),
+                          padding: const EdgeInsets.symmetric(vertical: 4),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               DefaultTextStyle(
-                                style: theme.textTheme.bodyMedium!.copyWith(
-                                  color: c.text,
-                                  fontWeight: notice.detail == null
-                                      ? FontWeight.w500
-                                      : FontWeight.w600,
-                                  height: 1.35,
-                                ),
+                                style: theme.textTheme.labelMedium!,
                                 maxLines: 3,
                                 overflow: TextOverflow.ellipsis,
                                 child: notice.title,
                               ),
-                              if (notice.detail case final detail?) ...[
-                                const SizedBox(height: 2),
+                              if (notice.detail case final detail?)
                                 Text(
                                   detail,
                                   maxLines: 2,
                                   overflow: TextOverflow.ellipsis,
-                                  style: theme.textTheme.bodySmall?.copyWith(
-                                    color: c.textSecondary,
-                                    height: 1.35,
-                                  ),
+                                  style: theme.textTheme.bodySmall,
                                 ),
-                              ],
-                              if (action != null) ...[
+                              if (under && button != null) ...[
                                 const SizedBox(height: 8),
-                                TextButton(
-                                  // The action's own key (tests and links
-                                  // find it by it).
-                                  key:
-                                      action.key ??
-                                      const ValueKey('app-toast-action'),
-                                  style: TextButton.styleFrom(
-                                    foregroundColor: c.accent,
-                                    backgroundColor: c.accent.withValues(
-                                      alpha: dark ? .14 : .08,
-                                    ),
-                                    visualDensity: VisualDensity.compact,
-                                    minimumSize: const Size(0, 30),
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 12,
-                                    ),
-                                    textStyle: theme.textTheme.labelLarge
-                                        ?.copyWith(fontWeight: FontWeight.w600),
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(
-                                        Dt.rSm,
-                                      ),
-                                    ),
-                                  ),
-                                  onPressed: () {
-                                    action.onPressed();
-                                    _close(SnackBarClosedReason.action);
-                                  },
-                                  child: Text(action.label),
-                                ),
+                                button,
                               ],
                             ],
                           ),
                         ),
                       ),
+                      if (!under && button != null) ...[
+                        const SizedBox(width: 12),
+                        button,
+                      ],
                       const SizedBox(width: 4),
                       IconButton(
                         key: const ValueKey('app-toast-close'),
                         tooltip: 'Close',
-                        visualDensity: VisualDensity.compact,
                         iconSize: 16,
-                        color: c.textMuted,
                         onPressed: () => _close(SnackBarClosedReason.dismiss),
-                        icon: const Icon(Icons.close),
+                        icon: const Icon(AppIcons.close),
                       ),
                     ],
                   ),

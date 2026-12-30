@@ -5,11 +5,11 @@ import '../design/app_theme.dart';
 import 'motion.dart';
 import 'chart_tip.dart';
 
-/// A card's look: the usual surface, or the gold-tinted notice used for
-/// AI output and insights.
+/// A card's look: the usual surface, or the calm amber tint used for AI
+/// output and insights.
 enum PanelTone { normal, notice }
 
-/// A Clarity card with a header: title (14/600) and an optional subtitle on
+/// A Clarity card with a header: title and an optional subtitle on
 /// the left, a caption, legend or link on the right, flowing straight into
 /// the content (no rule under it). The app's standard container.
 class AppPanel extends StatelessWidget {
@@ -41,7 +41,7 @@ class AppPanel extends StatelessWidget {
   /// Keep short headings and a single icon action on one row.
   final bool compactHeader;
 
-  /// [PanelTone.notice]: gold-tinted surface and a gold title.
+  /// [PanelTone.notice]: on a calm amber tint.
   final PanelTone tone;
 
   @override
@@ -56,6 +56,7 @@ class AppPanel extends StatelessWidget {
           color: notice ? c.noticeBg : c.surface,
           border: Border.all(color: notice ? c.noticeBorder : c.border),
           borderRadius: BorderRadius.circular(Dt.rMd),
+          boxShadow: notice ? null : c.shadowCard,
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -76,12 +77,7 @@ class AppPanel extends StatelessWidget {
                     children: [
                       Semantics(
                         header: true,
-                        child: Text(
-                          title,
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            color: notice ? c.noticeFg : null,
-                          ),
-                        ),
+                        child: Text(title, style: theme.textTheme.titleMedium),
                       ),
                       if (subtitle != null) ...[
                         const SizedBox(height: 4),
@@ -294,7 +290,7 @@ class StackedDayChart extends StatelessWidget {
             builder: (context, box) {
               final barW = (box.maxWidth * (dense ? 0.64 : 0.56)).clamp(
                 4.0,
-                96.0,
+                40.0,
               );
               return Column(
                 mainAxisAlignment: MainAxisAlignment.end,
