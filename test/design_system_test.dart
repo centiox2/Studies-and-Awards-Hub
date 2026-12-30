@@ -475,6 +475,9 @@ void main() {
               )
               .first,
         );
+        // Clear of the page's heading.
+        await Scrollable.ensureVisible(tester.element(button), alignment: .5);
+        await tester.pump();
         await tester.tap(button);
         await tester.pump();
         await tester.pump(const Duration(seconds: 1));
@@ -491,6 +494,30 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets('figures keep their columns when the last row is short', (
+    tester,
+  ) async {
+    await pump(
+      tester,
+      page([
+        SizedBox(
+          width: 640,
+          child: KpiGrid(
+            columns: 3,
+            children: [
+              for (var i = 1; i <= 5; i++)
+                KpiCard(label: 'Card $i', value: '$i'),
+            ],
+          ),
+        ),
+      ]),
+    );
+    double left(int i) => tester.getTopLeft(find.text('Card $i')).dx;
+    expect(left(4), closeTo(left(1), .5));
+    expect(left(5), closeTo(left(2), 1));
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('the gallery switches its looks', (tester) async {
     await pump(tester, const DesignGallery());

@@ -229,7 +229,11 @@ class FloatingAction extends StatelessWidget {
           child: InkWell(
             onTap: onPressed,
             child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 52, minWidth: 52),
+              constraints: BoxConstraints(
+                minHeight: 52,
+                minWidth: 52,
+                maxWidth: MediaQuery.sizeOf(context).width - 32,
+              ),
               child: Padding(
                 padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 20, 8),
                 child: Row(
@@ -237,9 +241,13 @@ class FloatingAction extends StatelessWidget {
                   children: [
                     Icon(icon, size: 24, color: c.onAccent),
                     const SizedBox(width: Dt.s8),
-                    Text(
-                      label,
-                      style: AppText.title.copyWith(color: c.onAccent),
+                    Flexible(
+                      child: Text(
+                        label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppText.title.copyWith(color: c.onAccent),
+                      ),
                     ),
                   ],
                 ),

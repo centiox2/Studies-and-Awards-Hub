@@ -26,7 +26,8 @@ class AppListRow extends StatefulWidget {
   final String? second;
   final Widget? leading;
 
-  /// The facts at the end. With large text they go under the title.
+  /// The facts at the end. On a phone and with large text they go under
+  /// the title, which would have no room beside them.
   final List<Widget> trailing;
 
   /// Buttons that wait for the pointer or the keyboard. On a touch screen
@@ -51,6 +52,7 @@ class _AppListRowState extends State<AppListRow> {
     final c = context.clarity;
     final sizes = context.sizes;
     final large = MediaQuery.textScalerOf(context).scale(14) > 20;
+    final under = large || MediaQuery.sizeOf(context).width < 600;
     final second = widget.second;
     final facts = [
       for (final t in widget.trailing) ...[const SizedBox(width: Dt.s12), t],
@@ -74,7 +76,7 @@ class _AppListRowState extends State<AppListRow> {
             overflow: TextOverflow.ellipsis,
             style: theme.textTheme.bodySmall,
           ),
-        if (large && widget.trailing.isNotEmpty)
+        if (under && widget.trailing.isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(top: Dt.s4),
             child: Wrap(
@@ -117,7 +119,7 @@ class _AppListRowState extends State<AppListRow> {
                         const SizedBox(width: Dt.s12),
                       ],
                       Expanded(child: words),
-                      if (!large) ...facts,
+                      if (!under) ...facts,
                       if (widget.actions.isNotEmpty)
                         // Keeps its place, so nothing moves under the
                         // pointer, and stays reachable by keyboard.
@@ -239,6 +241,20 @@ class ChosenBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.clarity;
+    final large = MediaQuery.textScalerOf(context).scale(14) > 20;
+    final chosen = Semantics(
+      liveRegion: true,
+      child: Text(
+        '$count chosen',
+        style: Dt.tab(Theme.of(context).textTheme.titleSmall!),
+      ),
+    );
+    final clear = AppIconButton(
+      AppIcons.close,
+      name: 'Clear',
+      shortcut: 'Esc',
+      onPressed: onClear,
+    );
     return DecoratedBox(
       decoration: BoxDecoration(
         color: c.surfaceRaised,
@@ -249,27 +265,31 @@ class ChosenBar extends StatelessWidget {
         type: MaterialType.transparency,
         child: Padding(
           padding: const EdgeInsetsDirectional.fromSTEB(16, 6, 6, 6),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Semantics(
-                liveRegion: true,
-                child: Text(
-                  '$count chosen',
-                  style: Dt.tab(Theme.of(context).textTheme.titleSmall!),
+          child: large
+              // The buttons on a line of their own.
+              ? Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(child: chosen),
+                        clear,
+                      ],
+                    ),
+                    Wrap(children: actions),
+                  ],
+                )
+              : Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    chosen,
+                    const SizedBox(width: Dt.s8),
+                    Flexible(child: Wrap(children: actions)),
+                    const SizedBox(width: Dt.s4),
+                    clear,
+                  ],
                 ),
-              ),
-              const SizedBox(width: Dt.s8),
-              Flexible(child: Wrap(children: actions)),
-              const SizedBox(width: Dt.s4),
-              AppIconButton(
-                AppIcons.close,
-                name: 'Clear',
-                shortcut: 'Esc',
-                onPressed: onClear,
-              ),
-            ],
-          ),
         ),
       ),
     );

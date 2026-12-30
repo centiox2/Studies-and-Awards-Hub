@@ -493,6 +493,9 @@ class _KpiGridState extends ConsumerState<KpiGrid> {
           for (var i = 0; i < n; i += cols) {
             final row = order.sublist(i, (i + cols).clamp(0, n));
             final top = i == 0 ? BorderSide.none : line;
+            // One row fills the card, as does the odd one of two; more keep their
+            // columns under those above.
+            final places = cols == 2 || n < cols ? row.length : cols;
             cells.add(
               IntrinsicHeight(
                 child: Row(
@@ -507,7 +510,14 @@ class _KpiGridState extends ConsumerState<KpiGrid> {
                               left: j == 0 ? BorderSide.none : line,
                             ),
                           ),
-                          child: cell(id, box.maxWidth / row.length),
+                          child: cell(id, box.maxWidth / places),
+                        ),
+                      ),
+                    if (places > row.length)
+                      Expanded(
+                        flex: places - row.length,
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(border: Border(top: top)),
                         ),
                       ),
                   ],
@@ -1111,6 +1121,13 @@ class _TabState extends State<_Tab> {
     final c = context.clarity;
     final sizes = context.sizes;
     final style = sizes.isTouch ? AppText.buttonTouch : AppText.label;
+    // Phones too, whose controls are still a computer's elsewhere.
+    final finger =
+        sizes.isTouch ||
+        switch (Theme.of(context).platform) {
+          TargetPlatform.android || TargetPlatform.iOS => true,
+          _ => false,
+        };
     return Padding(
       padding: const EdgeInsetsDirectional.only(end: 20),
       child: InkWell(
@@ -1119,7 +1136,7 @@ class _TabState extends State<_Tab> {
         hoverColor: Colors.transparent,
         borderRadius: BorderRadius.circular(Dt.rTag),
         child: Container(
-          constraints: BoxConstraints(minHeight: sizes.isTouch ? 48 : 36),
+          constraints: BoxConstraints(minHeight: finger ? 48 : 36),
           alignment: Alignment.center,
           padding: const EdgeInsets.symmetric(vertical: 8),
           decoration: BoxDecoration(

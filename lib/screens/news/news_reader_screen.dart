@@ -306,7 +306,7 @@ class _Block extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final c = context.clarity;
-    final body = theme.textTheme.bodyLarge?.copyWith(height: 1.6);
+    final body = AppText.bodyTouch.copyWith(color: c.text, height: 1.6);
     final b = block;
     switch (b.kind) {
       case ReaderBlockKind.heading:
@@ -342,7 +342,7 @@ class _Block extends ConsumerWidget {
                   width: 24,
                   child: Text(
                     marker,
-                    style: body?.copyWith(color: c.textMuted),
+                    style: body.copyWith(color: c.textMuted),
                   ),
                 ),
               Expanded(child: Text(b.text, style: body)),
@@ -358,7 +358,7 @@ class _Block extends ConsumerWidget {
           ),
           child: Text(
             b.text,
-            style: body?.copyWith(
+            style: body.copyWith(
               fontStyle: FontStyle.italic,
               color: c.textSecondary,
             ),

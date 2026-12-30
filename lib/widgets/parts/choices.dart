@@ -134,6 +134,8 @@ class AppChip extends StatelessWidget {
     final c = context.clarity;
     final tap = onTap;
     return RawChip(
+      // Windows would make it lower than the controls beside it.
+      visualDensity: VisualDensity.standard,
       avatar: leading,
       showCheckmark: false,
       selected: selected,
