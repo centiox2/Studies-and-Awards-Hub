@@ -1,4 +1,5 @@
 import '../../widgets/app_dialog.dart';
+import '../../widgets/app_layout.dart';
 import '../../widgets/parts/choices.dart' show AppChip;
 import '../../widgets/phone_bits.dart';
 import '../../widgets/motion.dart';
@@ -697,11 +698,13 @@ class _ApplicationsScreenState extends ConsumerState<ApplicationsScreen> {
 
     // Phones: the counts are chips over the list, and the stages its
     // headings.
-    if (phone) {
+    // (Tablets held upright too.)
+    final slim = phone || AppLayout.portraitTablet(context);
+    if (slim) {
       return [
         header,
-        const SizedBox(height: 4),
-        ..._listPanel(context, apps, phone),
+        SizedBox(height: phone ? 4 : 10),
+        ..._listPanel(context, apps, phone, slim: true),
       ];
     }
     return [
@@ -1676,7 +1679,12 @@ class _ApplicationsScreenState extends ConsumerState<ApplicationsScreen> {
     ],
   );
 
-  Widget _phoneLine(List<Application> apps, List<Application> shown) {
+  /// [menu]: with the page's other actions (a tablet has them above).
+  Widget _phoneLine(
+    List<Application> apps,
+    List<Application> shown, {
+    required bool menu,
+  }) {
     final now = DateTime.now();
     List<String> options(String Function(Application) f) =>
         (apps.map(f).where((v) => v.isNotEmpty).toSet().toList()
@@ -1812,7 +1820,7 @@ class _ApplicationsScreenState extends ConsumerState<ApplicationsScreen> {
                 onClear: () => _isFiltered ? _clearFilters : null,
               ),
             ),
-            _phoneMenu(apps),
+            if (menu) _phoneMenu(apps),
           ],
         ),
         if (shown.isEmpty) ...[
@@ -1839,8 +1847,9 @@ class _ApplicationsScreenState extends ConsumerState<ApplicationsScreen> {
   List<Widget> _listPanel(
     BuildContext context,
     List<Application> apps,
-    bool phone,
-  ) {
+    bool phone, {
+    bool slim = false,
+  }) {
     final theme = Theme.of(context);
     final muted = Dt.textMuted(theme);
     final shown = _filter(apps);
@@ -1874,8 +1883,8 @@ class _ApplicationsScreenState extends ConsumerState<ApplicationsScreen> {
 
     final filtered = _isFiltered;
     return [
-      if (phone)
-        _phoneLine(apps, shown)
+      if (slim)
+        _phoneLine(apps, shown, menu: phone)
       else
         AppPanel(
           title: 'Applications',

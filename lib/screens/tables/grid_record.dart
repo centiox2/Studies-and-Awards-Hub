@@ -184,6 +184,16 @@ class _RecordDialogState extends ConsumerState<_RecordDialog> {
     // Looked at each time: the right to change it may have gone.
     final editing = data?.mayEdit ?? false ? _editing : null;
     _words = ref.watch(gridWordsProvider(widget.table));
+    final page = PhonePageScope.here(context);
+    // Following it. On a phone's page beside the tabs, so the name has
+    // the room.
+    final bell = data == null || row == null
+        ? null
+        : GridRecordButtons(
+            table: widget.table,
+            rec: _rec,
+            say: (text) => setState(() => _note = text),
+          );
 
     final Widget body;
     if (data == null || row == null) {
@@ -210,36 +220,51 @@ class _RecordDialogState extends ConsumerState<_RecordDialog> {
               ),
             ),
           QueuedEditsBox(area: EditArea.grid, target: '${widget.table}/$_rec'),
-          Align(
-            alignment: Alignment.centerLeft,
-            // Smaller rather than cut off, with large text on a small phone.
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: SoftSegments<String>(
-                selected: _talk
-                    ? 'comments'
-                    : _history
-                    ? 'history'
-                    : 'details',
-                options: [
-                  ('details', 'Details', const ValueKey('grid-record-details')),
-                  (
-                    'comments',
-                    gridCommentsLabel(ref, widget.table, _rec),
-                    const ValueKey('grid-record-comments'),
+          Row(
+            children: [
+              Expanded(
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  // Smaller rather than cut off, with large text on a small phone.
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: SoftSegments<String>(
+                      selected: _talk
+                          ? 'comments'
+                          : _history
+                          ? 'history'
+                          : 'details',
+                      options: [
+                        (
+                          'details',
+                          'Details',
+                          const ValueKey('grid-record-details'),
+                        ),
+                        (
+                          'comments',
+                          gridCommentsLabel(ref, widget.table, _rec),
+                          const ValueKey('grid-record-comments'),
+                        ),
+                        (
+                          'history',
+                          'History',
+                          const ValueKey('grid-record-history'),
+                        ),
+                      ],
+                      onChanged: (v) {
+                        setState(() {
+                          _talk = v == 'comments';
+                          _history = v == 'history';
+                        });
+                        // Again each time: something may have been changed here.
+                        if (_history) _load();
+                      },
+                    ),
                   ),
-                  ('history', 'History', const ValueKey('grid-record-history')),
-                ],
-                onChanged: (v) {
-                  setState(() {
-                    _talk = v == 'comments';
-                    _history = v == 'history';
-                  });
-                  // Again each time: something may have been changed here.
-                  if (_history) _load();
-                },
+                ),
               ),
-            ),
+              if (page) ?bell,
+            ],
           ),
           const SizedBox(height: 14),
           if (_talk)
@@ -272,117 +297,112 @@ class _RecordDialogState extends ConsumerState<_RecordDialog> {
         ],
       );
     }
-    // On a phone the buttons are under the name, which then has the width.
-    Widget titled(List<Widget> buttons) {
-      final name = Text(
-        data == null || row == null ? 'Record' : _words.name(data, row),
-        maxLines: 3,
-        overflow: TextOverflow.ellipsis,
-      );
-      return phone
-          ? Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                name,
-                Wrap(
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: buttons,
+    final name = Text(
+      data == null || row == null ? 'Record' : _words.name(data, row),
+      maxLines: page ? 2 : 3,
+      overflow: TextOverflow.ellipsis,
+    );
+    void remove(GridRow row) {
+      Navigator.pop(context);
+      _editing.delete(row);
+    }
+
+    final buttons = <Widget>[
+      if (_among.length > 1)
+        for (final (key, tip, icon, step) in const [
+          ('prev', 'Record before', Icons.keyboard_arrow_up, -1),
+          ('next', 'Next record', Icons.keyboard_arrow_down, 1),
+        ])
+          IconButton(
+            key: ValueKey('grid-record-$key'),
+            tooltip: tip,
+            visualDensity: VisualDensity.compact,
+            onPressed: switch (_beside(data, step)) {
+              final rec? => () => _go(rec),
+              null => null,
+            },
+            icon: Icon(icon, size: 22),
+          ),
+      if (!page) ?bell,
+      if (data != null && row != null)
+        PhoneMoreMenu(
+          key: const ValueKey('grid-record-more'),
+          outlined: false,
+          items: [
+            (
+              key: const ValueKey('grid-record-copy'),
+              icon: Icons.copy_outlined,
+              label: 'Copy as text',
+              onTap: () {
+                Clipboard.setData(
+                  ClipboardData(text: _editing.recordText(row)),
+                );
+                setState(() => _note = 'Copied');
+              },
+            ),
+            (
+              key: const ValueKey('grid-record-link'),
+              icon: Icons.link_rounded,
+              label: 'Copy link',
+              onTap: () {
+                copyGridLink(widget.table, _rec);
+                setState(() => _note = gridLinkCopied);
+              },
+            ),
+            if (data.fromAirtable)
+              (
+                key: const ValueKey('grid-record-airtable'),
+                icon: Icons.open_in_new,
+                label: 'Open in Airtable',
+                onTap: () =>
+                    openGridInAirtable(context, ref, widget.table, _rec),
+              ),
+            if (ref.watch(mayDoProvider(ActionRight.exportStudents)))
+              (
+                key: const ValueKey('grid-record-print'),
+                icon: Icons.print_outlined,
+                label: 'Print or save as PDF',
+                onTap: () => _print(data, row),
+              ),
+            if (editing != null)
+              (
+                key: const ValueKey('grid-record-duplicate'),
+                icon: Icons.library_add_outlined,
+                label: 'Duplicate record',
+                onTap: () => _add(
+                  () => editing.duplicate(row),
+                  'This is the copy. Files stay with the first one.',
                 ),
-              ],
-            )
+              ),
+            if (page && editing != null && data.mayDelete)
+              (
+                key: const ValueKey('grid-record-delete'),
+                icon: Icons.delete_outline,
+                label: 'Delete record',
+                onTap: () => remove(row),
+              ),
+            if (editing != null && data.fromAirtable)
+              (
+                key: const ValueKey('grid-record-delete-there'),
+                icon: Icons.delete_outline,
+                label: 'Delete record…',
+                onTap: () => editing.tellDelete(context),
+              ),
+          ],
+        ),
+    ];
+
+    return AppDialog(
+      key: const ValueKey('grid-record-dialog'),
+      title: page
+          ? name
           : Row(
               children: [
                 Expanded(child: name),
                 ...buttons,
               ],
-            );
-    }
-
-    return AppDialog(
-      key: const ValueKey('grid-record-dialog'),
-      title: titled([
-        if (_among.length > 1)
-          for (final (key, tip, icon, step) in const [
-            ('prev', 'Record before', Icons.keyboard_arrow_up, -1),
-            ('next', 'Next record', Icons.keyboard_arrow_down, 1),
-          ])
-            IconButton(
-              key: ValueKey('grid-record-$key'),
-              tooltip: tip,
-              visualDensity: VisualDensity.compact,
-              onPressed: switch (_beside(data, step)) {
-                final rec? => () => _go(rec),
-                null => null,
-              },
-              icon: Icon(icon, size: 22),
             ),
-        if (data != null && row != null)
-          GridRecordButtons(
-            table: widget.table,
-            rec: _rec,
-            say: (text) => setState(() => _note = text),
-          ),
-        if (data != null && row != null)
-          PhoneMoreMenu(
-            key: const ValueKey('grid-record-more'),
-            outlined: false,
-            items: [
-              (
-                key: const ValueKey('grid-record-copy'),
-                icon: Icons.copy_outlined,
-                label: 'Copy as text',
-                onTap: () {
-                  Clipboard.setData(
-                    ClipboardData(text: _editing.recordText(row)),
-                  );
-                  setState(() => _note = 'Copied');
-                },
-              ),
-              (
-                key: const ValueKey('grid-record-link'),
-                icon: Icons.link_rounded,
-                label: 'Copy link',
-                onTap: () {
-                  copyGridLink(widget.table, _rec);
-                  setState(() => _note = gridLinkCopied);
-                },
-              ),
-              if (data.fromAirtable)
-                (
-                  key: const ValueKey('grid-record-airtable'),
-                  icon: Icons.open_in_new,
-                  label: 'Open in Airtable',
-                  onTap: () =>
-                      openGridInAirtable(context, ref, widget.table, _rec),
-                ),
-              if (ref.watch(mayDoProvider(ActionRight.exportStudents)))
-                (
-                  key: const ValueKey('grid-record-print'),
-                  icon: Icons.print_outlined,
-                  label: 'Print or save as PDF',
-                  onTap: () => _print(data, row),
-                ),
-              if (editing != null)
-                (
-                  key: const ValueKey('grid-record-duplicate'),
-                  icon: Icons.library_add_outlined,
-                  label: 'Duplicate record',
-                  onTap: () => _add(
-                    () => editing.duplicate(row),
-                    'This is the copy. Files stay with the first one.',
-                  ),
-                ),
-              if (editing != null && data.fromAirtable)
-                (
-                  key: const ValueKey('grid-record-delete-there'),
-                  icon: Icons.delete_outline,
-                  label: 'Delete record…',
-                  onTap: () => editing.tellDelete(context),
-                ),
-            ],
-          ),
-      ]),
+      tools: page ? buttons : const [],
       insetPadding: phone
           ? const EdgeInsets.symmetric(horizontal: 16, vertical: 24)
           : null,
@@ -397,14 +417,12 @@ class _RecordDialogState extends ConsumerState<_RecordDialog> {
         ),
       ),
       actions: [
-        if (editing != null && row != null && data!.mayDelete)
+        // On a phone's page it's in the ⋯ menu.
+        if (!page && editing != null && row != null && data!.mayDelete)
           TextButton.icon(
             key: const ValueKey('grid-record-delete'),
             style: TextButton.styleFrom(foregroundColor: c.negativeFg),
-            onPressed: () {
-              Navigator.pop(context);
-              editing.delete(row);
-            },
+            onPressed: () => remove(row),
             icon: const Icon(Icons.delete_outline, size: 18),
             label: const Text('Delete'),
           ),

@@ -353,6 +353,14 @@ void main() {
                   .first,
             );
           }
+          if (label == 'New week' && find.text(label).evaluate().isEmpty) {
+            // Phones have it in the calendar's menu.
+            await tester.tap(find.byKey(const ValueKey('week-picker')));
+            await tester.pumpAndSettle();
+            await tester.tap(find.byKey(const ValueKey('new-week-menu')));
+            await tester.pumpAndSettle();
+            continue;
+          }
           await tester.ensureVisible(target);
           await tester.pumpAndSettle();
           if (name == 'report-staff-dialog') {

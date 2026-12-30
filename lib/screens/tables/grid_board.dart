@@ -722,7 +722,7 @@ class _GridBoardState extends State<GridBoard> {
     return ListView.builder(
       key: const ValueKey('grid-cards'),
       physics: const AlwaysScrollableScrollPhysics(),
-      padding: EdgeInsets.fromLTRB(pad, 12, pad, 28),
+      padding: EdgeInsets.fromLTRB(pad, 4, pad, 88),
       itemCount: rows.length + 1,
       itemBuilder: (context, i) => i == 0 ? head : _card(rows[i - 1], fields),
     );

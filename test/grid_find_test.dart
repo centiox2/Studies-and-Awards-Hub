@@ -508,6 +508,7 @@ void main() {
   Finder key(String k) => find.byKey(ValueKey(k));
 
   Future<void> tap(WidgetTester tester, String k) async {
+    await slideTo(tester, k);
     await tester.tap(key(k));
     await tester.pumpAndSettle();
   }

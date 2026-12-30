@@ -495,9 +495,6 @@ class _TableViewState extends ConsumerState<_TableView> {
   /// Phones: groups folded away, by what they're grouped by and their key.
   final _foldedCards = <String>{};
 
-  /// Phones: down the list, where adding a record needs a button of its own.
-  bool _far = false;
-
   /// The saved view open, and how the table is shown now (which may have
   /// changed since the view was saved).
   int? _view;
@@ -1661,65 +1658,76 @@ class _TableViewState extends ConsumerState<_TableView> {
           );
 
     if (widget.phone) {
+      // The ⋯ menu is always the last of them.
+      final tools = _tools(data, words, columns, shown.rows, tight: true);
+      final more = tools.removeLast();
+      // Add is where the thumb is, over the records.
+      Widget withAdd(Widget page) => WithPhoneFab(
+        page: page,
+        fab: editable
+            ? PhoneFab(
+                key: const ValueKey('grid-add'),
+                tooltip: 'Add record',
+                onPressed: () => _add(data, null),
+              )
+            : null,
+      );
       final top = Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
-          _title(data),
-          const SizedBox(height: 12),
+          _title(data, more: more),
+          const SizedBox(height: 8),
           _searchBox(),
-          const SizedBox(height: 10),
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              if (editable)
-                FilledButton.icon(
-                  key: const ValueKey('grid-add'),
-                  onPressed: () => _add(data, null),
-                  icon: const Icon(Icons.add, size: 18),
-                  label: const Text('Add record'),
-                ),
-              _viewMenu(data),
-              ..._tools(data, words, columns, shown.rows),
-            ],
+          const SizedBox(height: 8),
+          // Its view and tools in one line, sliding sideways.
+          PhoneListLine(
+            key: const ValueKey('grid-phone-tools'),
+            chips: [_viewMenu(data), ...tools],
+            trailing: const [],
           ),
-          const SizedBox(height: 10),
-          _count(data, shown.rows),
+          Wrap(
+            spacing: 12,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [_count(data, shown.rows), ?_source(data)],
+          ),
           ?error,
-          const SizedBox(height: 12),
+          const SizedBox(height: 8),
         ],
       );
       if (calendar != null) {
-        return RefreshIndicator(
-          onRefresh: _refresh,
-          child: ListView(
-            key: const ValueKey('grid-cards'),
-            physics: const AlwaysScrollableScrollPhysics(),
-            padding: EdgeInsets.fromLTRB(pad, 12, pad, 28),
-            children: [
-              top,
-              _calendarOf(data, calendar, shown.rows, words, open),
-            ],
+        return withAdd(
+          RefreshIndicator(
+            onRefresh: _refresh,
+            child: ListView(
+              key: const ValueKey('grid-cards'),
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: EdgeInsets.fromLTRB(pad, 4, pad, editable ? 88 : 28),
+              children: [
+                top,
+                _calendarOf(data, calendar, shown.rows, words, open),
+              ],
+            ),
           ),
         );
       }
       if (board != null) {
-        return RefreshIndicator(
-          onRefresh: _refresh,
-          child: _boardOf(
-            data,
-            board,
-            shown.rows,
-            words,
-            open,
-            top: top,
-            empty:
-                shown.rows.isEmpty &&
-                    (narrowed || mine || _config.boardHideEmpty)
-                ? empty
-                : null,
+        return withAdd(
+          RefreshIndicator(
+            onRefresh: _refresh,
+            child: _boardOf(
+              data,
+              board,
+              shown.rows,
+              words,
+              open,
+              top: top,
+              empty:
+                  shown.rows.isEmpty &&
+                      (narrowed || mine || _config.boardHideEmpty)
+                  ? empty
+                  : null,
+            ),
           ),
         );
       }
@@ -1740,7 +1748,7 @@ class _TableViewState extends ConsumerState<_TableView> {
           // The last card can be moved clear of the round button.
           padding: EdgeInsets.fromLTRB(
             pad,
-            12,
+            4,
             pad,
             editable || steps != null ? 88 : 28,
           ),
@@ -1767,26 +1775,7 @@ class _TableViewState extends ConsumerState<_TableView> {
                 },
         ),
       );
-      return WithPhoneFab(
-        page: NotificationListener<ScrollNotification>(
-          onNotification: (n) {
-            final far = n.metrics.pixels > 240;
-            if (n.metrics.axis == Axis.vertical && far != _far) {
-              setState(() => _far = far);
-            }
-            return false;
-          },
-          child: GridStepsOver(steps: steps, child: list),
-        ),
-        // At the top there's a button for it already.
-        fab: editable && _far
-            ? PhoneFab(
-                key: const ValueKey('grid-add-round'),
-                tooltip: 'Add a record',
-                onPressed: () => _add(data, null),
-              )
-            : null,
-      );
+      return withAdd(GridStepsOver(steps: steps, child: list));
     }
 
     final scaler = MediaQuery.textScalerOf(context);
@@ -2240,7 +2229,8 @@ class _TableViewState extends ConsumerState<_TableView> {
 
   /// Phones: the table's name, whether it can be changed here, and
   /// refreshing it.
-  Widget _title(GridData? data) => Row(
+  /// [more] is the ⋯ menu.
+  Widget _title(GridData? data, {Widget? more}) => Row(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
       if (widget.onBack != null) ...[
@@ -2269,12 +2259,12 @@ class _TableViewState extends ConsumerState<_TableView> {
               if (data?.fromAirtable ?? widget.table.fromAirtable)
                 _airtablePill(data?.mayEdit ?? widget.table.level >= 2),
               if (widget.table.practiceOf != null) _practicePill,
-              ?_source(data),
             ],
           ),
         ),
       ),
       _refreshButton(data),
+      ?more,
     ],
   );
 
@@ -2747,7 +2737,6 @@ class _TableViewState extends ConsumerState<_TableView> {
           [] => const SizedBox.shrink(),
           final items => PhoneMoreMenu(
             key: const ValueKey('grid-more'),
-            outlined: widget.phone,
             items: items,
           ),
         },

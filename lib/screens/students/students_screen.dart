@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../widgets/app_dialog.dart';
+import '../../widgets/app_layout.dart';
 import '../../widgets/parts/choices.dart' show AppChip;
 import '../../widgets/phone_bits.dart';
 import '../../design/airtable_tags.dart';
@@ -514,7 +515,12 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
         final phone = viewport.maxWidth < 600;
         final pad = clarityHPad(context);
         _pageHeight = viewport.maxHeight;
-        final items = _content(context, data, phone);
+        final items = _content(
+          context,
+          data,
+          phone,
+          slim: phone || AppLayout.portraitTablet(context),
+        );
         // Every item the page's full width (up to the content width): a
         // student row stacked on a tablet is otherwise only as wide as its
         // text, and the rows' edges no longer line up.
@@ -540,7 +546,14 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
     );
   }
 
-  List<Widget> _content(BuildContext context, StudentsData data, bool phone) {
+  /// [slim] (phones, and tablets held upright): one line of chips over the
+  /// list, its filters in a sheet.
+  List<Widget> _content(
+    BuildContext context,
+    StudentsData data,
+    bool phone, {
+    required bool slim,
+  }) {
     final tab = _tabSaved ?? (data.mine.isEmpty ? _Tab.all : _Tab.mine);
     _copyChosen = null;
     final header = _header(context, data, tab, phone);
@@ -659,7 +672,7 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
           s,
     ];
 
-    final chips = !phone
+    final chips = !slim
         ? const <Widget>[]
         : [
             AppChip(
@@ -768,7 +781,7 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
         ),
         const SizedBox(height: 12),
       ],
-      if (!phone) ...[
+      if (!slim) ...[
         LayoutBuilder(
           builder: (context, box) => KpiGrid(
             orderKey: 'students',
@@ -783,7 +796,17 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
         ),
         const SizedBox(height: 12),
       ],
-      _filtersPanel(context, data, tab, scope, byStatus, shown, chips, phone),
+      _filtersPanel(
+        context,
+        data,
+        tab,
+        scope,
+        byStatus,
+        shown,
+        chips,
+        phone,
+        slim: slim,
+      ),
       ..._rows(context, data, tab, shown, phone, today),
     ];
   }
@@ -936,8 +959,9 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
     Map<String, int> byStatus,
     List<Student> shown,
     List<Widget> chips,
-    bool phone,
-  ) {
+    bool phone, {
+    required bool slim,
+  }) {
     final theme = Theme.of(context);
     final c = context.clarity;
 
@@ -1043,6 +1067,26 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
           label: 'Download Excel',
           onTap: () => _download(data, tab, shown),
         ),
+      // (A phone's screen is too narrow for a table.)
+      if (slim && !phone) ...[
+        (
+          key: const ValueKey('students-view-other'),
+          icon: _view == _View.table
+              ? Icons.view_agenda_outlined
+              : Icons.table_chart_outlined,
+          label: _view == _View.table ? 'Show as a list' : 'Show as a table',
+          onTap: () => setState(
+            () => _view = _view == _View.table ? _View.list : _View.table,
+          ),
+        ),
+        if (_view == _View.table && shown.isNotEmpty)
+          (
+            key: const ValueKey('students-columns'),
+            icon: Icons.view_column_outlined,
+            label: 'Columns',
+            onTap: () => _chooseColumns(data, tab, shown),
+          ),
+      ],
       if (phone && (ref.watch(driveStatusProvider).value?.ready ?? false))
         (
           key: const ValueKey('students-drive-search'),
@@ -1091,7 +1135,7 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
       decoration: InputDecoration(
         prefixIcon: const Icon(Icons.search, size: 18),
         hintText: 'Name, status, department, note…',
-        isDense: !phone,
+        isDense: !slim,
         suffixIcon: _search.text.isEmpty
             ? null
             : IconButton(
@@ -1108,7 +1152,7 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
       style: theme.textTheme.bodySmall?.copyWith(color: c.textMuted),
     );
 
-    if (phone) {
+    if (slim) {
       PhoneFilterRow<String?> row(
         String key,
         String label,

@@ -20,4 +20,11 @@ abstract final class AppLayout {
   /// A tablet: the icon rail beside the page, the full menu opening over it.
   static bool railOverPage(BuildContext context) =>
       sidebar(context) && MediaQuery.sizeOf(context).width < desktopWidth;
+
+  /// A tablet held upright: pages use a phone's one line of filters, not
+  /// rows of boxes.
+  static bool portraitTablet(BuildContext context) {
+    final s = MediaQuery.sizeOf(context);
+    return sidebar(context) && s.width < 900 && s.height > s.width;
+  }
 }

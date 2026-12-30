@@ -797,6 +797,60 @@ class _Toolbar extends ConsumerWidget {
             label: const Text('Edit in tracker'),
           );
 
+    // Phones have everything in it; tablets the files and the way to the
+    // tracker.
+    final more = PhoneMoreMenu(
+      key: const ValueKey('reports-more'),
+      items: [
+        if (phone && !isCurrent)
+          (
+            key: const ValueKey('reports-today'),
+            icon: Icons.today_outlined,
+            label: 'Back to today',
+            onTap: onToday,
+          ),
+        if (phone && period != ReportPeriod.year) ...[
+          (
+            key: const ValueKey('reports-against'),
+            icon: Icons.compare_arrows,
+            label: vsLastYear
+                ? 'Compare with the previous $unit'
+                : 'Compare with the same $unit last year',
+            onTap: () => onVsLastYear(!vsLastYear),
+          ),
+          if (onSideBySide != null)
+            (
+              key: const ValueKey('reports-side-by-side'),
+              icon: Icons.vertical_split_outlined,
+              label: 'Side by side with any dates…',
+              onTap: onSideBySide!,
+            ),
+        ],
+        if (editWeekId != null)
+          (
+            key: const ValueKey('reports-edit'),
+            icon: Icons.edit_outlined,
+            label: 'Edit in tracker',
+            onTap: () => ref
+                .read(appActionsProvider)
+                .selectTab(AppTab.week, weekId: editWeekId),
+          ),
+        if (forClients)
+          for (final (kind, icon, text) in const [
+            ('xlsx', Icons.table_view_outlined, 'Save as Excel'),
+            ('pdf', Icons.picture_as_pdf_outlined, 'Save as PDF'),
+            ('print', Icons.print_outlined, 'Printable page'),
+          ])
+            (
+              key: ValueKey('reports-$kind'),
+              icon: icon,
+              label: text,
+              onTap: () =>
+                  _downloadReport(context, ref, kind, report, label, previous),
+            ),
+      ],
+    );
+
     // Phones: one line. The length of time, the dates between their
     // arrows, and everything else behind the dots.
     if (phone) {
@@ -845,63 +899,7 @@ class _Toolbar extends ConsumerWidget {
           Expanded(
             child: Align(alignment: Alignment.centerRight, child: navigator),
           ),
-          PhoneMoreMenu(
-            key: const ValueKey('reports-more'),
-            items: [
-              if (!isCurrent)
-                (
-                  key: const ValueKey('reports-today'),
-                  icon: Icons.today_outlined,
-                  label: 'Back to today',
-                  onTap: onToday,
-                ),
-              if (period != ReportPeriod.year) ...[
-                (
-                  key: const ValueKey('reports-against'),
-                  icon: Icons.compare_arrows,
-                  label: vsLastYear
-                      ? 'Compare with the previous $unit'
-                      : 'Compare with the same $unit last year',
-                  onTap: () => onVsLastYear(!vsLastYear),
-                ),
-                if (onSideBySide != null)
-                  (
-                    key: const ValueKey('reports-side-by-side'),
-                    icon: Icons.vertical_split_outlined,
-                    label: 'Side by side with any dates…',
-                    onTap: onSideBySide!,
-                  ),
-              ],
-              if (editWeekId != null)
-                (
-                  key: const ValueKey('reports-edit'),
-                  icon: Icons.edit_outlined,
-                  label: 'Edit in tracker',
-                  onTap: () => ref
-                      .read(appActionsProvider)
-                      .selectTab(AppTab.week, weekId: editWeekId),
-                ),
-              if (forClients)
-                for (final (kind, icon, text) in const [
-                  ('xlsx', Icons.table_view_outlined, 'Save as Excel'),
-                  ('pdf', Icons.picture_as_pdf_outlined, 'Save as PDF'),
-                  ('print', Icons.print_outlined, 'Printable page'),
-                ])
-                  (
-                    key: ValueKey('reports-$kind'),
-                    icon: icon,
-                    label: text,
-                    onTap: () => _downloadReport(
-                      context,
-                      ref,
-                      kind,
-                      report,
-                      label,
-                      previous,
-                    ),
-                  ),
-            ],
-          ),
+          more,
         ],
       );
     }
@@ -915,30 +913,21 @@ class _Toolbar extends ConsumerWidget {
           Align(alignment: Alignment.centerLeft, child: segments),
           const SizedBox(height: 8),
           SizedBox(
-            height: 44,
-            child: Row(children: [Expanded(child: navigator)]),
-          ),
-          SizedBox(
-            height: 36,
+            height: 48,
             child: Row(
               children: [
-                Expanded(child: lastEntry ?? const SizedBox()),
+                Expanded(child: navigator),
                 ?compare,
+                if (forClients) more,
               ],
             ),
           ),
-          if (forClients) ...[
-            const SizedBox(height: 6),
-            // Two equal halves: the same height whether or not "Edit in
-            // tracker" is offered, and never too wide for a phone.
-            Row(
-              children: [
-                Expanded(child: download),
-                const SizedBox(width: 10),
-                Expanded(child: edit ?? const SizedBox()),
-              ],
+          // The same height with and without it: the page stays put.
+          if (forClients)
+            SizedBox(
+              height: MediaQuery.textScalerOf(context).scale(20),
+              child: lastEntry,
             ),
-          ],
         ],
       );
     }

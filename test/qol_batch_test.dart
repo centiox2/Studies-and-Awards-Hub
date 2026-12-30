@@ -444,14 +444,10 @@ void main() {
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
         final y = tester
-            .getTopLeft(
-              size.width < 600
-                  ? find.byKey(const ValueKey('reports-more'))
-                  : find.text('Download'),
-            )
+            .getTopLeft(find.byKey(const ValueKey('reports-more')))
             .dy;
         tops[p] = y;
-        expect(y, tops.values.first, reason: '$p moved the Download button');
+        expect(y, tops.values.first, reason: '$p moved the menu');
       }
     });
   }

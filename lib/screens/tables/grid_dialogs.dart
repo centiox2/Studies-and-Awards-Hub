@@ -14,7 +14,7 @@ import 'grid_cells.dart';
 import 'grid_editing.dart' show showGridNear;
 
 /// What a tool's panel does with a change: shown at once, as in Airtable.
-/// None (phones): a dialog of its own, with Apply.
+/// None (phones): a page of its own, with Apply.
 typedef GridLive = ({Rect near, ValueChanged<GridViewConfig> onChanged});
 
 Future<GridViewConfig?> _tool(
@@ -24,6 +24,7 @@ Future<GridViewConfig?> _tool(
   Widget Function(ValueChanged<GridViewConfig>? live) build,
 ) => live == null
     ? showAppDialog<GridViewConfig>(
+        page: true,
         context: context,
         builder: (_) => build(null),
       )

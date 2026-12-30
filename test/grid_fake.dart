@@ -462,7 +462,21 @@ Future<ProviderContainer> pumpGrid(
 
 Finder byKey(String key) => find.byKey(ValueKey(key));
 
+/// A phone's line of tools slides sideways: the one under [key] into sight.
+Future<void> slideTo(WidgetTester tester, String key) async {
+  final at = find.descendant(
+    of: find.byKey(const ValueKey('grid-phone-tools')),
+    matching: find.byKey(ValueKey(key)),
+  );
+  if (at.evaluate().length != 1 || at.hitTestable().evaluate().isNotEmpty) {
+    return;
+  }
+  await tester.ensureVisible(at);
+  await tester.pumpAndSettle();
+}
+
 Future<void> tapKey(WidgetTester tester, String key) async {
+  await slideTo(tester, key);
   await tester.tap(byKey(key));
   await tester.pumpAndSettle();
 }
