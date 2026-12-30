@@ -12,10 +12,12 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../design/app_theme.dart';
 import '../../repositories/auth_repository.dart';
 import '../../services/cloud/cloud_api.dart';
+import '../../services/password_check.dart';
 import '../../state/app_state.dart';
 import '../../state/cloud_sync.dart';
 import '../../services/app_diagnostic_log.dart';
 import '../../widgets/parts/messages.dart';
+import '../../widgets/password_strength.dart';
 
 /// The first screen when nobody is signed in: username, password and
 /// "Remember me". A brand-new online database (no accounts yet) asks for the
@@ -598,11 +600,23 @@ class _SetupFormState extends ConsumerState<_SetupForm> {
       error = 'Use at least ${AppUser.minPasswordLength} characters.';
     } else if (_password.text != _confirm.text) {
       error = 'The passwords don’t match.';
+    } else {
+      error = weakPasswordProblem(_password.text, [name, username]);
     }
     setState(() => _error = error);
     if (error != null || _busy) return;
     setState(() => _busy = true);
     final sync = ref.read(cloudSyncProvider.notifier);
+    if (await passwordLeaked(_password.text, ref.read(leakLookupProvider))) {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _error = passwordLeakedText;
+        });
+      }
+      return;
+    }
+    if (!mounted) return;
     try {
       final signIn = await sync.setupFirstAdmin(username, name, _password.text);
       sync.completeSignIn(signIn, _password.text, remember: false);
@@ -669,6 +683,7 @@ class _SetupFormState extends ConsumerState<_SetupForm> {
           label: 'Password',
           newPassword: true,
         ),
+        PasswordStrengthLine(controller: _password),
         const SizedBox(height: Dt.s12),
         PasswordField(
           key: const ValueKey('setup-confirm'),
@@ -712,6 +727,10 @@ class _NewPasswordForm extends ConsumerStatefulWidget {
 }
 
 class _NewPasswordFormState extends ConsumerState<_NewPasswordForm> {
+  List<String> get _about => [
+    widget.signIn.user.fullName,
+    widget.signIn.user.username,
+  ];
   final _password = TextEditingController();
   final _confirm = TextEditingController();
   bool _busy = false;
@@ -730,10 +749,21 @@ class _NewPasswordFormState extends ConsumerState<_NewPasswordForm> {
     if (error == null && next == widget.temporary) {
       error = 'Choose a password different from the temporary one.';
     }
+    error ??= weakPasswordProblem(next, _about);
     setState(() => _error = error);
     if (error != null || _busy) return;
     setState(() => _busy = true);
     final sync = ref.read(cloudSyncProvider.notifier);
+    if (await passwordLeaked(next, ref.read(leakLookupProvider))) {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _error = passwordLeakedText;
+        });
+      }
+      return;
+    }
+    if (!mounted) return;
     try {
       final signIn = await sync.replaceTemporaryPassword(
         widget.signIn,
@@ -784,6 +814,7 @@ class _NewPasswordFormState extends ConsumerState<_NewPasswordForm> {
           autofocus: true,
           newPassword: true,
         ),
+        PasswordStrengthLine(controller: _password, about: _about),
         const SizedBox(height: Dt.s12),
         PasswordField(
           key: const ValueKey('new-password-again'),
@@ -818,6 +849,12 @@ String? newPasswordProblem(String password, String again) {
   return null;
 }
 
+/// Said when [password] is easy to guess. [about]: the person's own names.
+String? weakPasswordProblem(String password, Iterable<String> about) =>
+    passwordStrength(password, about: about) == PasswordStrength.weak
+    ? passwordWeakText
+    : null;
+
 /// The signed-in person changes their own password (account menu).
 Future<void> showChangeOwnPassword(BuildContext context) async {
   final changed = await showAppDialog<bool>(
@@ -846,6 +883,11 @@ class _ChangeOwnPasswordDialog extends ConsumerStatefulWidget {
 
 class _ChangeOwnPasswordDialogState
     extends ConsumerState<_ChangeOwnPasswordDialog> {
+  List<String> get _about {
+    final me = ref.read(currentUserProvider);
+    return [?me?.fullName, ?me?.username];
+  }
+
   final _current = TextEditingController();
   final _password = TextEditingController();
   final _confirm = TextEditingController();
@@ -863,10 +905,21 @@ class _ChangeOwnPasswordDialogState
   Future<void> _submit() async {
     var error = _current.text.isEmpty
         ? 'Enter your current password.'
-        : newPasswordProblem(_password.text, _confirm.text);
+        : newPasswordProblem(_password.text, _confirm.text) ??
+              weakPasswordProblem(_password.text, _about);
     setState(() => _error = error);
     if (error != null || _busy) return;
     setState(() => _busy = true);
+    if (await passwordLeaked(_password.text, ref.read(leakLookupProvider))) {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _error = passwordLeakedText;
+        });
+      }
+      return;
+    }
+    if (!mounted) return;
     try {
       await ref
           .read(cloudSyncProvider.notifier)
@@ -912,6 +965,7 @@ class _ChangeOwnPasswordDialogState
             label: 'New password',
             newPassword: true,
           ),
+          PasswordStrengthLine(controller: _password, about: _about),
           const SizedBox(height: 10),
           PasswordField(
             key: const ValueKey('own-new-again'),
