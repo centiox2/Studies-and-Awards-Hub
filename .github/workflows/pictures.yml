@@ -44,6 +44,7 @@ jobs:
           ASKED: ${{ inputs.test }}
           MESSAGE: ${{ github.event.head_commit.message }}
         run: |
+          mkdir -p tool/shots/review
           name="$ASKED"
           if [ -z "$name" ]; then
             name=$(printf '%s' "$MESSAGE" | grep -oE '\[pictures [a-z0-9_]+\]' | head -1 | sed -E 's/\[pictures (.*)\]/\1/')
