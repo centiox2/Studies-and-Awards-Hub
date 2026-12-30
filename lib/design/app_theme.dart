@@ -1,35 +1,50 @@
 import 'package:flutter/material.dart';
 
+import 'app_sizes.dart';
+import 'app_text.dart';
+import 'button_styles.dart';
+import 'clarity.dart';
+
+export 'app_icons.dart';
+export 'app_sizes.dart';
+export 'app_text.dart';
+export 'button_styles.dart';
+export 'clarity.dart';
+
 /// Design system for S&A Hub: "Clarity".
 ///
-/// Calm and data-focused: quiet navigation beside a neutral workspace, the
-/// Studies and Awards navy as the one accent (the logo's gold in dark mode),
-/// an orange/blue pair for data and
-/// plain status colours. The rules every screen follows:
+/// Calm and data-focused: a quiet menu beside a warm neutral page, one
+/// accent, and colour kept for data and for what needs a person. The parts
+/// live in lib/widgets/parts; Settings › Help › Design system shows every
+/// one of them. The rules each page follows:
 ///
 ///  1. **Numbers first.** The key figure on a card is the biggest thing on
 ///     it; labels are small and grey. Numbers use tabular figures ([Dt.tab]).
-///  2. **One accent.** [Clarity.accent] is the only brand colour: the
-///     primary button, the active menu item, links and simple meters.
+///  2. **One accent.** [Clarity.accent] fills the one main button, and marks
+///     the open tab, ticks and simple bars. Nothing else.
 ///  3. **Data colours mean data.** Orange is always new clients, blue is
-///     always existing clients — never decoration.
-///  4. **Status is spelled out.** A coloured status always has a word too
-///     ([StatusPill]).
-///  5. **Empty is not zero.** A day not yet entered shows "—".
-///  6. **Quiet chrome.** 1px borders, no shadows, no gradients.
+///     always existing clients, never decoration.
+///  4. **Status is spelled out.** A colour always has a word beside it. In
+///     lists it is a dot and a word; a tint is kept for what stops until a
+///     person acts.
+///  5. **Empty is not zero.** A day not yet entered shows "–".
+///  6. **Only what floats has a shadow**: menus, windows, messages.
 abstract final class Dt {
-  // ---- Radius -------------------------------------------------------------
-  static const double rSm = 6; // buttons, inputs, menu items
-  static const double rMd = 8; // cards
-  static const double rLg = 12; // dialogs, menus' outer edge
-  static const double rTag = 4; // tags, chips, status labels
+  // ---- Corners ------------------------------------------------------------
+  static const double rTag = 4; // tags, tick boxes
+  static const double rInner = 6; // small buttons, inside a switch
+  static const double rSm = 8; // buttons, fields, menu rows
+  static const double rMd = 12; // cards, menus, bubbles
+  static const double rLg = 16; // windows, sheets, the floating button
+  static const double rPill = 999; // chips, people, counts
 
   /// A menu row: compact, as in desktop apps.
   static const double menuRow = 34;
-  static const double rPill = 999; // pills and chips
 
   // ---- Spacing (4px grid) -------------------------------------------------
+  static const double s2 = 2;
   static const double s4 = 4;
+  static const double s6 = 6;
   static const double s8 = 8;
   static const double s12 = 12;
   static const double s16 = 16;
@@ -38,6 +53,7 @@ abstract final class Dt {
   static const double s32 = 32;
   static const double s40 = 40;
   static const double s44 = 44;
+  static const double s48 = 48;
 
   /// Gap between cards.
   static const double gap = 16;
@@ -60,22 +76,20 @@ abstract final class Dt {
   static const String logoAsset = 'assets/branding/logo-square.png';
 
   /// The typeface (bundled).
-  static const String font = 'Inter';
+  static const String font = AppText.font;
 
   // ---- Brand ----------------------------------------------------------------
 
   /// Studies and Awards Limited navy and gold, from the logo (for the logo
   /// and exported documents; screens use [Clarity.accent]).
   static const Color brandNavy = Color(0xFF001A45);
-  static const Color brandGold = Color(0xFFF5B400);
+  static const Color brandGold = Clarity.gold;
 
   /// The accent: the brand navy on light, the brand gold on dark.
   static Color brand(Brightness b) => Clarity.forBrightness(b).accent;
 
-  /// Money: revenue bars and figures. A clear "cash" green that reads on
-  /// both the light and the dark page.
-  static Color money(Brightness b) =>
-      b == Brightness.dark ? const Color(0xFF2FD4A0) : const Color(0xFF0E9F75);
+  /// Money: revenue bars and figures.
+  static Color money(Brightness b) => Clarity.forBrightness(b).seriesThird;
 
   /// Text and icons on [brand].
   static Color onBrand(Brightness b) => Clarity.forBrightness(b).onAccent;
@@ -139,229 +153,9 @@ abstract final class Dt {
   /// Labels, captions, dates, empty cells.
   static Color textMuted(ThemeData theme) => Clarity.of(theme).textMuted;
 
-  /// The faintest text (placeholders, disabled).
-  static Color textFaint(ThemeData theme) =>
-      Clarity.of(theme).textMuted.withValues(alpha: 0.75);
-}
-
-/// The Clarity colour tokens, light and dark (see the design kit's
-/// tokens.css). Read with `Clarity.of(Theme.of(context))` or
-/// `context.clarity`.
-@immutable
-class Clarity extends ThemeExtension<Clarity> {
-  const Clarity({
-    required this.bg,
-    required this.chrome,
-    required this.surface,
-    required this.surfaceRaised,
-    required this.border,
-    required this.borderSubtle,
-    required this.borderStrong,
-    required this.text,
-    required this.textSecondary,
-    required this.textMuted,
-    required this.accent,
-    required this.accentHover,
-    required this.accentSoft,
-    required this.onAccent,
-    required this.seriesNew,
-    required this.seriesExisting,
-    required this.seriesThird,
-    required this.seriesFourth,
-    required this.track,
-    required this.gridline,
-    required this.positiveBg,
-    required this.positiveFg,
-    required this.warningBg,
-    required this.warningFg,
-    required this.noticeBg,
-    required this.noticeBorder,
-    required this.noticeFg,
-    required this.noticeBtnBorder,
-    required this.neutralBg,
-    required this.neutralFg,
-    required this.negativeFg,
-    required this.focus,
-    required this.brandGold,
-    required this.selectedBg,
-  });
-
-  final Color bg;
-  final Color chrome;
-  final Color surface;
-  final Color surfaceRaised;
-  final Color border;
-  final Color borderSubtle;
-  final Color borderStrong;
-  final Color text;
-  final Color textSecondary;
-  final Color textMuted;
-  final Color accent;
-  final Color accentHover;
-  final Color accentSoft;
-  final Color onAccent;
-  final Color seriesNew;
-  final Color seriesExisting;
-  final Color seriesThird;
-  final Color seriesFourth;
-  final Color track;
-  final Color gridline;
-  final Color positiveBg;
-  final Color positiveFg;
-  final Color warningBg;
-  final Color warningFg;
-  final Color noticeBg;
-  final Color noticeBorder;
-  final Color noticeFg;
-  final Color noticeBtnBorder;
-  final Color neutralBg;
-  final Color neutralFg;
-  final Color negativeFg;
-
-  /// The focus ring.
-  final Color focus;
-
-  /// The logo's gold (snackbar actions; the dark theme's accent).
-  final Color brandGold;
-
-  /// The chosen segment of a segmented control.
-  final Color selectedBg;
-
-  /// The light counterpart of [dark]: white surfaces on a pale grey page,
-  /// the same hairline borders and data colours, and the brand navy as the
-  /// accent (gold text is unreadable on white).
-  static const light = Clarity(
-    bg: Color(0xFFFAFAFA),
-    chrome: Color(0xFFF3F3F4),
-    surface: Color(0xFFFFFFFF),
-    surfaceRaised: Color(0xFFFFFFFF),
-    border: Color(0xFFE6E6E9),
-    borderSubtle: Color(0xFFEFEFF1),
-    borderStrong: Color(0xFFD9D9DD),
-    text: Color(0xFF1F2023),
-    textSecondary: Color(0xFF3C4149),
-    textMuted: Color(0xFF66656E),
-    accent: Color(0xFF001A45),
-    accentHover: Color(0xFF0B2E6B),
-    accentSoft: Color(0xFFFFF3CC),
-    onAccent: Color(0xFFFFFFFF),
-    seriesNew: Color(0xFFE5873E),
-    seriesExisting: Color(0xFF5468F0),
-    seriesThird: Color(0xFF0E9F75),
-    seriesFourth: Color(0xFFE0517A),
-    track: Color(0xFFEDEDEF),
-    gridline: Color(0xFFF1F1F3),
-    positiveBg: Color(0xFFE6F6EE),
-    positiveFg: Color(0xFF16794A),
-    warningBg: Color(0xFFFFF4D6),
-    warningFg: Color(0xFF8A5A00),
-    noticeBg: Color(0xFFFFF9E8),
-    noticeBorder: Color(0xFFF1DE9F),
-    noticeFg: Color(0xFF7A5200),
-    noticeBtnBorder: Color(0xFFE3CB7E),
-    neutralBg: Color(0xFFF0F0F2),
-    neutralFg: Color(0xFF4B4D55),
-    negativeFg: Color(0xFFC42B2B),
-    focus: Color(0x40001A45),
-    brandGold: Color(0xFFF5B400),
-    selectedBg: Color(0xFFE8E8EB),
-  );
-
-  /// The redesign's palette (designs/SA-Hub-designs): near-black
-  /// blue-grey surfaces separated by hairline borders, the logo's gold as
-  /// the one accent, and colour kept for data and status.
-  static const dark = Clarity(
-    bg: Color(0xFF101112),
-    chrome: Color(0xFF08090A),
-    surface: Color(0xFF161718),
-    surfaceRaised: Color(0xFF1C1C1F),
-    border: Color(0xFF26282C),
-    borderSubtle: Color(0xFF1E1F22),
-    borderStrong: Color(0xFF34343A),
-    text: Color(0xFFF7F8F8),
-    textSecondary: Color(0xFFD0D6E0),
-    textMuted: Color(0xFF8A8F98),
-    accent: Color(0xFFF5B400),
-    accentHover: Color(0xFFFFC62E),
-    accentSoft: Color(0xFF2A2410),
-    onAccent: Color(0xFF101112),
-    seriesNew: Color(0xFFF0A15E),
-    seriesExisting: Color(0xFF7B8CFF),
-    seriesThird: Color(0xFF2FD4A0),
-    seriesFourth: Color(0xFFFF9DB6),
-    track: Color(0xFF232326),
-    gridline: Color(0xFF1C1D1F),
-    positiveBg: Color(0xFF12271F),
-    positiveFg: Color(0xFF4CC38A),
-    warningBg: Color(0xFF2A2410),
-    warningFg: Color(0xFFF5B400),
-    noticeBg: Color(0xFF17150D),
-    noticeBorder: Color(0xFF3A3114),
-    noticeFg: Color(0xFFF5B400),
-    noticeBtnBorder: Color(0xFF3A3114),
-    neutralBg: Color(0xFF1F2023),
-    neutralFg: Color(0xFFD0D6E0),
-    negativeFg: Color(0xFFEF6A6A),
-    focus: Color(0x59F5B400),
-    brandGold: Color(0xFFF5B400),
-    selectedBg: Color(0xFF26272B),
-  );
-
-  static Clarity forBrightness(Brightness b) =>
-      b == Brightness.light ? light : dark;
-
-  static Clarity of(ThemeData theme) =>
-      theme.extension<Clarity>() ?? forBrightness(theme.brightness);
-
-  @override
-  Clarity copyWith() => this;
-
-  @override
-  Clarity lerp(ThemeExtension<Clarity>? other, double t) {
-    if (other is! Clarity) return this;
-    Color c(Color a, Color b) => Color.lerp(a, b, t)!;
-    return Clarity(
-      bg: c(bg, other.bg),
-      chrome: c(chrome, other.chrome),
-      surface: c(surface, other.surface),
-      surfaceRaised: c(surfaceRaised, other.surfaceRaised),
-      border: c(border, other.border),
-      borderSubtle: c(borderSubtle, other.borderSubtle),
-      borderStrong: c(borderStrong, other.borderStrong),
-      text: c(text, other.text),
-      textSecondary: c(textSecondary, other.textSecondary),
-      textMuted: c(textMuted, other.textMuted),
-      accent: c(accent, other.accent),
-      accentHover: c(accentHover, other.accentHover),
-      accentSoft: c(accentSoft, other.accentSoft),
-      onAccent: c(onAccent, other.onAccent),
-      seriesNew: c(seriesNew, other.seriesNew),
-      seriesExisting: c(seriesExisting, other.seriesExisting),
-      seriesThird: c(seriesThird, other.seriesThird),
-      seriesFourth: c(seriesFourth, other.seriesFourth),
-      track: c(track, other.track),
-      gridline: c(gridline, other.gridline),
-      positiveBg: c(positiveBg, other.positiveBg),
-      positiveFg: c(positiveFg, other.positiveFg),
-      warningBg: c(warningBg, other.warningBg),
-      warningFg: c(warningFg, other.warningFg),
-      noticeBg: c(noticeBg, other.noticeBg),
-      noticeBorder: c(noticeBorder, other.noticeBorder),
-      noticeFg: c(noticeFg, other.noticeFg),
-      noticeBtnBorder: c(noticeBtnBorder, other.noticeBtnBorder),
-      neutralBg: c(neutralBg, other.neutralBg),
-      neutralFg: c(neutralFg, other.neutralFg),
-      negativeFg: c(negativeFg, other.negativeFg),
-      focus: c(focus, other.focus),
-      brandGold: c(brandGold, other.brandGold),
-      selectedBg: c(selectedBg, other.selectedBg),
-    );
-  }
-}
-
-extension ClarityContext on BuildContext {
-  /// The Clarity tokens for the current theme.
-  Clarity get clarity => Clarity.of(Theme.of(this));
+  /// The faintest words (placeholders, a zero): still readable. For a
+  /// decorating icon use [Clarity.faint].
+  static Color textFaint(ThemeData theme) => Clarity.of(theme).textMuted;
 }
 
 /// A small coloured dot before a label.
@@ -381,26 +175,89 @@ class MeaningDot extends StatelessWidget {
   }
 }
 
-/// Section label: 11px, 600, UPPERCASE in use, lightly tracked, muted.
-TextStyle microLabel(ThemeData theme, {Color? color}) => TextStyle(
-  fontFamily: Dt.font,
-  fontSize: 11,
-  fontWeight: FontWeight.w600,
-  letterSpacing: 0.66,
-  color: color ?? Dt.textMuted(theme),
-);
+/// A small heading over a group. Never in capitals.
+TextStyle microLabel(ThemeData theme, {Color? color}) =>
+    AppText.micro.copyWith(color: color ?? Dt.textMuted(theme));
 
-/// Builds the Clarity theme for [brightness].
-ThemeData buildAppTheme(Brightness brightness) {
+/// A field's edge while it's typed in: the accent, with a soft ring round.
+class FieldRing extends OutlineInputBorder {
+  const FieldRing({
+    super.borderSide,
+    super.borderRadius,
+    super.gapPadding,
+    required this.ring,
+  });
+
+  final Color ring;
+  static const _width = 3.0;
+
+  @override
+  FieldRing copyWith({
+    BorderSide? borderSide,
+    BorderRadius? borderRadius,
+    double? gapPadding,
+  }) => FieldRing(
+    borderSide: borderSide ?? this.borderSide,
+    borderRadius: borderRadius ?? this.borderRadius,
+    gapPadding: gapPadding ?? this.gapPadding,
+    ring: ring,
+  );
+
+  /// The ring comes in with the edge.
+  @override
+  ShapeBorder? lerpFrom(ShapeBorder? a, double t) {
+    final edge = super.lerpFrom(a, t);
+    if (edge is! OutlineInputBorder) return edge;
+    return FieldRing(
+      borderSide: edge.borderSide,
+      borderRadius: edge.borderRadius,
+      gapPadding: edge.gapPadding,
+      ring: ring.withValues(alpha: ring.a * t),
+    );
+  }
+
+  @override
+  void paint(
+    Canvas canvas,
+    Rect rect, {
+    double? gapStart,
+    double gapExtent = 0.0,
+    double gapPercentage = 0.0,
+    TextDirection? textDirection,
+  }) {
+    final outer = borderRadius.resolve(textDirection).toRRect(rect);
+    canvas.drawDRRect(outer.inflate(_width), outer, Paint()..color = ring);
+    super.paint(
+      canvas,
+      rect,
+      gapStart: gapStart,
+      gapExtent: gapExtent,
+      gapPercentage: gapPercentage,
+      textDirection: textDirection,
+    );
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is FieldRing && super == other && other.ring == ring;
+
+  @override
+  int get hashCode => Object.hash(super.hashCode, ring);
+}
+
+/// The app's theme for [brightness]: Flutter's own widgets in the design
+/// system's looks. [touch] makes everything big enough for a finger.
+ThemeData buildAppTheme(Brightness brightness, {bool touch = false}) {
   final light = brightness == Brightness.light;
   final c = Clarity.forBrightness(brightness);
+  final z = touch ? AppSizes.touch : AppSizes.computer;
 
   final scheme = ColorScheme(
     brightness: brightness,
     primary: c.accent,
     onPrimary: c.onAccent,
-    primaryContainer: c.accentSoft,
-    onPrimaryContainer: c.accent,
+    primaryContainer: c.selectedBg,
+    onPrimaryContainer: c.text,
     secondary: c.textSecondary,
     onSecondary: c.surface,
     secondaryContainer: c.neutralBg,
@@ -409,18 +266,18 @@ ThemeData buildAppTheme(Brightness brightness) {
     onTertiary: c.surface,
     tertiaryContainer: c.neutralBg,
     onTertiaryContainer: c.text,
-    error: c.negativeFg,
-    onError: light ? const Color(0xFFFFFFFF) : const Color(0xFF2A0A05),
-    errorContainer: light ? const Color(0xFFFEF3F2) : const Color(0xFF3A1714),
-    onErrorContainer: c.negativeFg,
+    error: c.red.fg,
+    onError: light ? c.surface : c.bg,
+    errorContainer: c.red.bg,
+    onErrorContainer: c.red.fg,
     // The page; cards sit on surfaceContainerLow.
     surface: c.bg,
     onSurface: c.text,
     onSurfaceVariant: c.textMuted,
     outline: c.border,
     outlineVariant: c.borderSubtle,
-    shadow: const Color(0xFF000000),
-    scrim: const Color(0xFF000000),
+    shadow: Colors.black,
+    scrim: Colors.black,
     inverseSurface: c.text,
     onInverseSurface: c.surface,
     inversePrimary: c.accent,
@@ -432,158 +289,68 @@ ThemeData buildAppTheme(Brightness brightness) {
     surfaceContainerHighest: c.neutralBg,
   );
 
-  // The sizes below build on the styles that already carry Inter and the
-  // text colours (built on the plain Material ones they'd lose both).
-  final baseText = (light ? ThemeData.light() : ThemeData.dark()).textTheme
-      .apply(
-        bodyColor: c.text,
-        displayColor: c.text,
-        fontFamily: Dt.font,
-        fontFamilyFallback: const [
-          'Segoe UI',
-          'Roboto',
-          'Helvetica Neue',
-          'Arial',
-          'sans-serif',
-        ],
-      );
-  final textTheme = baseText.copyWith(
-    displayLarge: baseText.displayLarge?.copyWith(
-      fontSize: 56,
-      fontWeight: FontWeight.w700,
-      height: 1.05,
-      letterSpacing: -1.1,
-    ),
-    displayMedium: baseText.displayMedium?.copyWith(
-      fontSize: 44,
-      fontWeight: FontWeight.w700,
-      height: 1.05,
-      letterSpacing: -0.9,
-    ),
-    // KPI number.
-    displaySmall: baseText.displaySmall?.copyWith(
-      fontSize: 30,
-      fontWeight: FontWeight.w600,
-      height: 1.1,
-      letterSpacing: -0.9,
-    ),
-    headlineLarge: baseText.headlineLarge?.copyWith(
-      fontSize: 32,
-      fontWeight: FontWeight.w700,
-      height: 1.15,
-      letterSpacing: -0.64,
-    ),
-    // Page title.
-    headlineMedium: baseText.headlineMedium?.copyWith(
-      fontSize: 24,
-      fontWeight: FontWeight.w600,
-      height: 1.2,
-      letterSpacing: -0.6,
-    ),
-    headlineSmall: baseText.headlineSmall?.copyWith(
-      fontSize: 22,
-      fontWeight: FontWeight.w700,
-      height: 1.2,
-      letterSpacing: -0.3,
-    ),
-    titleLarge: baseText.titleLarge?.copyWith(
-      fontSize: 18,
-      fontWeight: FontWeight.w600,
-      letterSpacing: -0.2,
-    ),
-    // Card title.
-    titleMedium: baseText.titleMedium?.copyWith(
-      fontSize: 14,
-      fontWeight: FontWeight.w600,
-      letterSpacing: -0.07,
-    ),
-    titleSmall: baseText.titleSmall?.copyWith(
-      letterSpacing: 0,
-      fontSize: 14,
-      fontWeight: FontWeight.w600,
-    ),
-    bodyLarge: baseText.bodyLarge?.copyWith(
-      letterSpacing: 0,
-      fontSize: 15,
-      height: 1.45,
-    ),
-    bodyMedium: baseText.bodyMedium?.copyWith(
-      letterSpacing: 0,
-      fontSize: 14,
-      height: 1.45,
-    ),
-    bodySmall: baseText.bodySmall?.copyWith(
-      letterSpacing: 0,
-      fontSize: 12,
-      height: 1.4,
-      color: c.textMuted,
-    ),
-    labelLarge: baseText.labelLarge?.copyWith(
-      letterSpacing: 0,
-      fontSize: 14,
-      fontWeight: FontWeight.w600,
-    ),
-    labelMedium: baseText.labelMedium?.copyWith(
-      letterSpacing: 0,
-      fontSize: 13,
-      fontWeight: FontWeight.w500,
-    ),
-    labelSmall: baseText.labelSmall?.copyWith(
-      fontSize: 12,
-      fontWeight: FontWeight.w500,
-      letterSpacing: 0,
-    ),
+  final textTheme = AppText.theme(
+    text: c.text,
+    muted: c.textMuted,
+    touch: touch,
   );
+  final body = textTheme.bodyMedium!;
+  final fieldText = touch ? AppText.fieldTouch : AppText.field;
+  final label = touch ? AppText.labelTouch : AppText.label;
+  final button = touch ? AppText.buttonTouch : AppText.label;
 
-  OutlineInputBorder fieldBorder({Color? color, double width = 1}) =>
+  RoundedRectangleBorder rounded(double r, [Color? edge]) =>
+      RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(r),
+        side: edge == null ? BorderSide.none : BorderSide(color: edge),
+      );
+  OutlineInputBorder fieldBorder(Color color, {double width = 1}) =>
       OutlineInputBorder(
-        borderRadius: BorderRadius.circular(Dt.rSm),
-        borderSide: BorderSide(color: color ?? c.borderStrong, width: width),
+        borderRadius: BorderRadius.circular(z.radius),
+        borderSide: BorderSide(color: color, width: width),
       );
+  FieldRing fieldRing(Color color, Color ring) => FieldRing(
+    borderRadius: BorderRadius.circular(z.radius),
+    borderSide: BorderSide(color: color),
+    ring: ring,
+  );
 
-  const buttonText = TextStyle(
-    fontFamily: Dt.font,
-    fontSize: 13.5,
-    fontWeight: FontWeight.w600,
+  // What floats: a soft, wide shadow and a hairline edge.
+  final floatShadow = Colors.black.withValues(alpha: light ? 0.12 : 0.5);
+  final floatEdge = light ? c.border : c.borderStrong;
+  final menuShape = rounded(Dt.rMd, floatEdge);
+  final menuStyle = MenuStyle(
+    backgroundColor: WidgetStatePropertyAll(c.surfaceRaised),
+    surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
+    elevation: const WidgetStatePropertyAll(8),
+    shadowColor: WidgetStatePropertyAll(floatShadow),
+    shape: WidgetStatePropertyAll(menuShape),
+    padding: const WidgetStatePropertyAll(EdgeInsets.all(4)),
   );
-  // Menus: soft, wide shadows and a hairline edge, a little inset between
-  // the edge and the rows.
-  final menuShadow = Colors.black.withValues(alpha: light ? 0.12 : 0.5);
-  final menuShape = RoundedRectangleBorder(
-    borderRadius: BorderRadius.circular(Dt.rMd),
-    side: BorderSide(color: light ? c.border : c.borderStrong),
-  );
-  const menuText = TextStyle(fontFamily: Dt.font, fontSize: 13.5);
-  final buttonShape = RoundedRectangleBorder(
-    borderRadius: BorderRadius.circular(Dt.rSm),
-  );
-  // Keyboard focus: a clear 2px ring (not only a faint tint), so it can
-  // be seen where focus is.
+  // Keyboard focus: a clear 2 px ring, so it can be seen where focus is.
   final focusRing = WidgetStateProperty.resolveWith<BorderSide?>(
     (s) => s.contains(WidgetState.focused)
         ? BorderSide(color: c.accent, width: 2)
         : null,
   );
-  final controlOverlay = WidgetStateProperty.resolveWith<Color?>((states) {
-    if (states.contains(WidgetState.focused)) return c.focus;
-    if (states.contains(WidgetState.pressed)) {
-      return c.text.withValues(alpha: 0.08);
-    }
-    return null;
-  });
+  bool on(Set<WidgetState> s) => s.contains(WidgetState.selected);
+  bool off(Set<WidgetState> s) => s.contains(WidgetState.disabled);
 
   return ThemeData(
     useMaterial3: true,
     brightness: brightness,
-    fontFamily: Dt.font,
+    fontFamily: AppText.font,
+    fontFamilyFallback: AppText.fallback,
     colorScheme: scheme,
     textTheme: textTheme,
-    extensions: [c],
+    extensions: [c, z],
+    visualDensity: touch ? VisualDensity.standard : null,
+    materialTapTargetSize: touch ? MaterialTapTargetSize.padded : null,
     scaffoldBackgroundColor: c.bg,
     canvasColor: c.surface,
     splashFactory: NoSplash.splashFactory,
-    hoverColor: c.text.withValues(alpha: 0.04),
-    highlightColor: c.text.withValues(alpha: 0.06),
+    hoverColor: c.hover,
+    highlightColor: c.press,
     focusColor: c.focus,
     splashColor: Colors.transparent,
     // Pages pushed on top (a task, an article) slide in a little and fade,
@@ -601,38 +368,24 @@ ThemeData buildAppTheme(Brightness brightness) {
       color: c.surface,
       surfaceTintColor: Colors.transparent,
       margin: EdgeInsets.zero,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(Dt.rMd),
-        side: BorderSide(color: c.border),
-      ),
+      shape: rounded(Dt.rMd, c.border),
     ),
 
     dialogTheme: DialogThemeData(
       backgroundColor: c.surfaceRaised,
-      elevation: 0,
+      elevation: 24,
+      shadowColor: Colors.black.withValues(alpha: light ? 0.2 : 0.6),
       surfaceTintColor: Colors.transparent,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(Dt.rLg),
-        side: BorderSide(color: c.border),
-      ),
-      titleTextStyle: TextStyle(
-        fontFamily: Dt.font,
-        fontSize: 18,
-        fontWeight: FontWeight.w600,
-        letterSpacing: -0.2,
-        color: c.text,
-      ),
-      contentTextStyle: TextStyle(
-        fontFamily: Dt.font,
-        fontSize: 14,
-        height: 1.45,
-        color: c.textSecondary,
-      ),
+      barrierColor: c.scrim,
+      shape: rounded(Dt.rLg, floatEdge),
+      titleTextStyle: AppText.section.copyWith(color: c.text),
+      contentTextStyle: body.copyWith(color: c.textSecondary),
     ),
 
     bottomSheetTheme: BottomSheetThemeData(
       backgroundColor: c.surfaceRaised,
       surfaceTintColor: Colors.transparent,
+      modalBarrierColor: c.scrim,
       elevation: 0,
       dragHandleColor: c.borderStrong,
       shape: const RoundedRectangleBorder(
@@ -641,236 +394,194 @@ ThemeData buildAppTheme(Brightness brightness) {
     ),
 
     inputDecorationTheme: InputDecorationTheme(
+      visualDensity: VisualDensity.standard,
       isDense: true,
       filled: true,
-      // Fields are sunk into the card on dark (the page colour), white on
-      // light.
-      fillColor: light ? c.surface : c.bg,
-      hintStyle: TextStyle(
-        fontFamily: Dt.font,
-        fontSize: 14,
-        color: c.textMuted,
-      ),
-      labelStyle: TextStyle(
-        fontFamily: Dt.font,
-        fontSize: 14,
-        color: c.textMuted,
-      ),
+      fillColor: c.sunk,
+      hoverColor: c.hover,
+      hintStyle: fieldText.copyWith(color: c.textMuted),
+      labelStyle: fieldText.copyWith(color: c.textMuted),
+      helperStyle: textTheme.bodySmall,
+      errorStyle: textTheme.bodySmall!.copyWith(color: c.red.fg),
       // Grey, in the accent only while the field is being typed in.
       floatingLabelStyle: WidgetStateTextStyle.resolveWith(
-        (states) => TextStyle(
-          fontFamily: Dt.font,
-          fontSize: 14,
-          color: states.contains(WidgetState.error)
-              ? c.negativeFg
-              : states.contains(WidgetState.focused)
+        (s) => fieldText.copyWith(
+          color: s.contains(WidgetState.error)
+              ? c.red.fg
+              : s.contains(WidgetState.focused)
               ? c.accent
               : c.textMuted,
         ),
       ),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      border: fieldBorder(),
-      enabledBorder: fieldBorder(color: c.border),
-      focusedBorder: fieldBorder(color: c.accent, width: 1.5),
-      errorBorder: fieldBorder(color: c.negativeFg),
-      focusedErrorBorder: fieldBorder(color: c.negativeFg, width: 1.5),
-      disabledBorder: fieldBorder(color: c.borderSubtle),
+      prefixIconColor: c.textMuted,
+      suffixIconColor: c.textMuted,
+      prefixIconConstraints: BoxConstraints(
+        minWidth: z.control,
+        minHeight: z.control,
+      ),
+      suffixIconConstraints: BoxConstraints(
+        minWidth: z.control,
+        minHeight: z.control,
+      ),
+      contentPadding: touch
+          ? const EdgeInsets.symmetric(horizontal: 16, vertical: 13)
+          : const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      border: fieldBorder(c.control),
+      enabledBorder: fieldBorder(c.control),
+      focusedBorder: fieldRing(c.accent, c.focus),
+      errorBorder: fieldBorder(c.red.solid),
+      focusedErrorBorder: fieldRing(c.red.solid, c.red.bg),
+      disabledBorder: fieldBorder(c.border),
     ),
 
-    // The main action: one per screen.
     filledButtonTheme: FilledButtonThemeData(
+      style: buttonStyle(c, z, ButtonKind.main),
+    ),
+    elevatedButtonTheme: ElevatedButtonThemeData(
+      style: buttonStyle(c, z, ButtonKind.second),
+    ),
+    outlinedButtonTheme: OutlinedButtonThemeData(
+      style: buttonStyle(c, z, ButtonKind.second),
+    ),
+    textButtonTheme: TextButtonThemeData(
+      style: buttonStyle(c, z, ButtonKind.quiet),
+    ),
+    iconButtonTheme: IconButtonThemeData(
       style: ButtonStyle(
+        foregroundColor: WidgetStateProperty.resolveWith(
+          (s) => off(s)
+              ? c.faint
+              : on(s) || s.contains(WidgetState.hovered)
+              ? c.text
+              : c.textMuted,
+        ),
         backgroundColor: WidgetStateProperty.resolveWith(
-          (s) => s.contains(WidgetState.disabled)
-              ? c.neutralBg
-              : s.contains(WidgetState.hovered) ||
-                    s.contains(WidgetState.pressed)
-              ? c.accentHover
-              : c.accent,
+          (s) => on(s) ? c.selectedBg : null,
+        ),
+        overlayColor: WidgetStateProperty.resolveWith(
+          (s) =>
+              s.contains(WidgetState.pressed) || s.contains(WidgetState.hovered)
+              ? c.press
+              : Colors.transparent,
+        ),
+        iconSize: WidgetStatePropertyAll(z.iconButton),
+        minimumSize: WidgetStatePropertyAll(Size.square(z.control)),
+        shape: WidgetStatePropertyAll(rounded(z.radius)),
+        side: focusRing,
+      ),
+    ),
+
+    // A grey track with the chosen part raised in it. Its letters keep
+    // their weight, so nothing moves.
+    segmentedButtonTheme: SegmentedButtonThemeData(
+      style: ButtonStyle(
+        visualDensity: VisualDensity.standard,
+        elevation: const WidgetStatePropertyAll(0),
+        side: WidgetStatePropertyAll(BorderSide(color: c.neutralBg, width: 3)),
+        shape: WidgetStatePropertyAll(rounded(z.radius)),
+        backgroundColor: WidgetStateProperty.resolveWith(
+          (s) => on(s) ? (light ? c.surface : c.borderStrong) : c.neutralBg,
         ),
         foregroundColor: WidgetStateProperty.resolveWith(
-          (s) => s.contains(WidgetState.disabled) ? c.textMuted : c.onAccent,
+          (s) => on(s) ? c.text : c.textMuted,
         ),
         overlayColor: WidgetStateProperty.resolveWith(
           (s) => s.contains(WidgetState.focused)
-              ? c.onAccent.withValues(alpha: 0.18)
+              ? c.focus
+              : s.contains(WidgetState.pressed)
+              ? c.press
               : null,
         ),
-        side: WidgetStateProperty.resolveWith(
-          (s) => s.contains(WidgetState.focused)
-              ? BorderSide(color: c.onAccent, width: 2)
-              : BorderSide.none,
-        ),
-        elevation: const WidgetStatePropertyAll(0),
-        minimumSize: const WidgetStatePropertyAll(Size(0, 36)),
-        padding: const WidgetStatePropertyAll(
-          EdgeInsets.symmetric(horizontal: 14),
-        ),
-        shape: WidgetStatePropertyAll(buttonShape),
-        textStyle: const WidgetStatePropertyAll(buttonText),
-        iconSize: const WidgetStatePropertyAll(16),
-      ),
-    ),
-    // Secondary: Export, date pickers, filters.
-    outlinedButtonTheme: OutlinedButtonThemeData(
-      style: ButtonStyle(
-        backgroundColor: WidgetStateProperty.resolveWith(
-          (s) => s.contains(WidgetState.hovered)
-              ? c.neutralBg
-              : Colors.transparent,
-        ),
-        foregroundColor: WidgetStateProperty.resolveWith(
-          (s) => s.contains(WidgetState.disabled) ? c.textMuted : c.text,
-        ),
-        overlayColor: controlOverlay,
-        elevation: const WidgetStatePropertyAll(0),
-        minimumSize: const WidgetStatePropertyAll(Size(0, 36)),
+        textStyle: WidgetStatePropertyAll(button),
+        minimumSize: WidgetStatePropertyAll(Size(0, z.control)),
         padding: const WidgetStatePropertyAll(
           EdgeInsets.symmetric(horizontal: 12),
         ),
-        side: WidgetStateProperty.resolveWith(
-          (s) => BorderSide(
-            color: s.contains(WidgetState.focused)
-                ? c.accent
-                : s.contains(WidgetState.disabled)
-                ? c.border
-                : c.borderStrong,
-          ),
-        ),
-        shape: WidgetStatePropertyAll(buttonShape),
-        textStyle: const WidgetStatePropertyAll(
-          TextStyle(
-            fontFamily: Dt.font,
-            fontSize: 13.5,
-            fontWeight: FontWeight.w500,
-          ),
-        ),
-        iconSize: const WidgetStatePropertyAll(16),
-      ),
-    ),
-    textButtonTheme: TextButtonThemeData(
-      style: TextButton.styleFrom(
-        foregroundColor: c.accent,
-        minimumSize: const Size(0, 34),
-        padding: const EdgeInsets.symmetric(horizontal: 10),
-        shape: buttonShape,
-        textStyle: const TextStyle(
-          fontFamily: Dt.font,
-          fontSize: 13.5,
-          fontWeight: FontWeight.w600,
-        ),
-      ).copyWith(side: focusRing),
-    ),
-    iconButtonTheme: IconButtonThemeData(
-      style: IconButton.styleFrom(
-        foregroundColor: c.textMuted,
-        iconSize: 18,
-        minimumSize: const Size(36, 36),
-        shape: buttonShape,
-      ).copyWith(side: focusRing),
-    ),
-
-    // A soft pill group: a grey track, the chosen option a white chip.
-    segmentedButtonTheme: SegmentedButtonThemeData(
-      style: ButtonStyle(
-        elevation: const WidgetStatePropertyAll(0),
-        // A card-coloured track with the chosen segment raised inside it.
-        side: WidgetStatePropertyAll(BorderSide(color: c.surface, width: 3)),
-        shape: WidgetStatePropertyAll(buttonShape),
-        backgroundColor: WidgetStateProperty.resolveWith(
-          (s) => s.contains(WidgetState.selected) ? c.selectedBg : c.surface,
-        ),
-        foregroundColor: WidgetStateProperty.resolveWith(
-          (s) => s.contains(WidgetState.selected) ? c.text : c.textMuted,
-        ),
-        overlayColor: controlOverlay,
-        textStyle: WidgetStateProperty.resolveWith(
-          (s) => TextStyle(
-            fontFamily: Dt.font,
-            fontSize: 13.5,
-            fontWeight: s.contains(WidgetState.selected)
-                ? FontWeight.w600
-                : FontWeight.w500,
-          ),
-        ),
-        minimumSize: const WidgetStatePropertyAll(Size(0, 34)),
-        padding: const WidgetStatePropertyAll(
-          EdgeInsets.symmetric(horizontal: 14),
-        ),
       ),
     ),
 
+    // The chosen one: a strong edge and word on grey, so it doesn't rely
+    // on colour. No tick, which would push the others aside.
     chipTheme: ChipThemeData(
-      backgroundColor: c.surface,
-      selectedColor: c.selectedBg,
-      side: BorderSide(color: c.border),
+      showCheckmark: false,
+      color: WidgetStateProperty.resolveWith(
+        (s) => on(s) ? c.selectedBg : c.surface,
+      ),
+      side: WidgetStateBorderSide.resolveWith(
+        (s) => BorderSide(
+          color: off(s)
+              ? c.border
+              : on(s)
+              ? c.text
+              : c.borderStrong,
+        ),
+      ),
       shape: const StadiumBorder(),
-      labelStyle: TextStyle(
-        fontFamily: Dt.font,
-        fontSize: 13,
-        fontWeight: FontWeight.w500,
-        color: c.textSecondary,
+      labelStyle: label.copyWith(
+        color: WidgetStateColor.resolveWith(
+          (s) => off(s)
+              ? c.textMuted
+              : on(s)
+              ? c.text
+              : c.textSecondary,
+        ),
       ),
-      secondaryLabelStyle: TextStyle(
-        fontFamily: Dt.font,
-        fontSize: 13,
-        fontWeight: FontWeight.w600,
-        color: c.text,
-      ),
-      checkmarkColor: c.text,
-      padding: const EdgeInsets.symmetric(horizontal: 4),
+      secondaryLabelStyle: label.copyWith(color: c.text),
+      deleteIconColor: c.textMuted,
+      iconTheme: IconThemeData(size: 16, color: c.textMuted),
+      padding: EdgeInsets.symmetric(horizontal: 4, vertical: touch ? 7 : 8),
     ),
 
     checkboxTheme: CheckboxThemeData(
       fillColor: WidgetStateProperty.resolveWith(
-        (s) => s.contains(WidgetState.selected) ? c.accent : Colors.transparent,
+        (s) => off(s)
+            ? c.neutralBg
+            : on(s)
+            ? c.accent
+            : c.sunk,
       ),
-      checkColor: WidgetStatePropertyAll(c.onAccent),
-      side: BorderSide(color: c.borderStrong, width: 1.5),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+      checkColor: WidgetStateProperty.resolveWith(
+        (s) => off(s) ? c.textMuted : c.onAccent,
+      ),
+      side: BorderSide(color: c.control, width: 1.5),
+      shape: rounded(Dt.rTag),
     ),
     switchTheme: SwitchThemeData(
       thumbColor: WidgetStateProperty.resolveWith(
-        (s) => s.contains(WidgetState.selected) ? c.onAccent : c.borderStrong,
+        (s) => on(s) && !off(s) ? c.onAccent : c.control,
       ),
       trackColor: WidgetStateProperty.resolveWith(
-        (s) => s.contains(WidgetState.selected) ? c.accent : c.track,
+        (s) => on(s) && !off(s) ? c.accent : c.track,
       ),
       trackOutlineColor: WidgetStateProperty.resolveWith(
-        (s) => s.contains(WidgetState.selected) ? c.accent : c.borderStrong,
+        (s) => off(s)
+            ? c.borderStrong
+            : on(s)
+            ? c.accent
+            : c.control,
       ),
     ),
     radioTheme: RadioThemeData(
       fillColor: WidgetStateProperty.resolveWith(
-        (s) => s.contains(WidgetState.selected) ? c.accent : c.borderStrong,
+        (s) => on(s) && !off(s) ? c.accent : c.control,
       ),
     ),
 
+    // The bottom bar: the open page's icon on a grey pill, its word at full
+    // strength.
     navigationBarTheme: NavigationBarThemeData(
       backgroundColor: c.bg,
-      // The open page: ink on a soft pill (as in the My week design).
       indicatorColor: c.selectedBg,
       indicatorShape: const StadiumBorder(),
       surfaceTintColor: Colors.transparent,
       elevation: 0,
-      height: 66,
+      height: 64,
       labelPadding: const EdgeInsets.only(top: 2),
       labelTextStyle: WidgetStateProperty.resolveWith(
-        (s) => TextStyle(
-          fontFamily: Dt.font,
-          fontSize: 11.5,
-          height: 1.2,
-          fontWeight: s.contains(WidgetState.selected)
-              ? FontWeight.w600
-              : FontWeight.w500,
-          color: s.contains(WidgetState.selected) ? c.text : c.textMuted,
-        ),
+        (s) => AppText.smallest.copyWith(color: on(s) ? c.text : c.textMuted),
       ),
       iconTheme: WidgetStateProperty.resolveWith(
-        (s) => IconThemeData(
-          size: 22,
-          color: s.contains(WidgetState.selected) ? c.text : c.textMuted,
-        ),
+        (s) => IconThemeData(size: 24, color: on(s) ? c.text : c.textMuted),
       ),
     ),
 
@@ -886,65 +597,52 @@ ThemeData buildAppTheme(Brightness brightness) {
       scrolledUnderElevation: 0,
       surfaceTintColor: Colors.transparent,
       centerTitle: false,
-      titleTextStyle: TextStyle(
-        fontFamily: Dt.font,
-        fontSize: 16,
-        fontWeight: FontWeight.w600,
-        color: c.text,
-      ),
-      iconTheme: IconThemeData(size: 20, color: c.textMuted),
+      titleTextStyle: AppText.section.copyWith(color: c.text),
+      iconTheme: IconThemeData(size: z.iconButton, color: c.textMuted),
     ),
 
     listTileTheme: ListTileThemeData(
       iconColor: c.textMuted,
-      selectedColor: c.accent,
+      selectedColor: c.text,
+      selectedTileColor: c.selectedBg,
       contentPadding: const EdgeInsets.symmetric(horizontal: Dt.s12),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(Dt.rSm),
-      ),
+      minTileHeight: touch ? 52 : null,
+      shape: rounded(Dt.rSm),
     ),
 
     popupMenuTheme: PopupMenuThemeData(
       color: c.surfaceRaised,
-      elevation: 6,
-      shadowColor: menuShadow,
+      elevation: 8,
+      shadowColor: floatShadow,
       surfaceTintColor: Colors.transparent,
       shape: menuShape,
       menuPadding: const EdgeInsets.symmetric(vertical: 4),
-      textStyle: menuText.copyWith(color: c.text),
+      textStyle: button.copyWith(fontWeight: FontWeight.w400, color: c.text),
       labelTextStyle: WidgetStateProperty.resolveWith(
-        (s) => menuText.copyWith(
-          color: s.contains(WidgetState.disabled) ? c.textMuted : c.text,
+        (s) => button.copyWith(
+          fontWeight: FontWeight.w400,
+          color: off(s) ? c.textMuted : c.text,
         ),
       ),
     ),
-    menuTheme: MenuThemeData(
-      style: MenuStyle(
-        backgroundColor: WidgetStatePropertyAll(c.surfaceRaised),
-        surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
-        elevation: const WidgetStatePropertyAll(6),
-        shadowColor: WidgetStatePropertyAll(menuShadow),
-        shape: WidgetStatePropertyAll(menuShape),
-        padding: const WidgetStatePropertyAll(EdgeInsets.all(4)),
-      ),
-    ),
+    menuTheme: MenuThemeData(style: menuStyle),
     // A menu's rows: compact, a rounded highlight inside the menu's edge,
     // muted icons.
     menuButtonTheme: MenuButtonThemeData(
       style: ButtonStyle(
-        minimumSize: const WidgetStatePropertyAll(Size(0, Dt.menuRow)),
+        minimumSize: WidgetStatePropertyAll(Size(0, touch ? 48 : Dt.menuRow)),
         padding: const WidgetStatePropertyAll(
-          EdgeInsets.symmetric(horizontal: 10),
+          EdgeInsets.symmetric(horizontal: 8),
         ),
-        shape: WidgetStatePropertyAll(
-          RoundedRectangleBorder(borderRadius: BorderRadius.circular(Dt.rSm)),
+        shape: WidgetStatePropertyAll(rounded(Dt.rSm)),
+        textStyle: WidgetStatePropertyAll(
+          button.copyWith(fontWeight: FontWeight.w400),
         ),
-        textStyle: const WidgetStatePropertyAll(menuText),
         foregroundColor: WidgetStateProperty.resolveWith(
-          (s) => s.contains(WidgetState.disabled) ? c.textMuted : c.text,
+          (s) => off(s) ? c.textMuted : c.text,
         ),
         iconColor: WidgetStatePropertyAll(c.textMuted),
-        iconSize: const WidgetStatePropertyAll(16),
+        iconSize: WidgetStatePropertyAll(z.icon),
         backgroundColor: WidgetStateProperty.resolveWith(
           (s) =>
               s.contains(WidgetState.hovered) || s.contains(WidgetState.focused)
@@ -954,25 +652,13 @@ ThemeData buildAppTheme(Brightness brightness) {
         overlayColor: const WidgetStatePropertyAll(Colors.transparent),
       ),
     ),
-    dropdownMenuTheme: DropdownMenuThemeData(
-      menuStyle: MenuStyle(
-        backgroundColor: WidgetStatePropertyAll(c.surfaceRaised),
-        surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
-        elevation: const WidgetStatePropertyAll(6),
-        shadowColor: WidgetStatePropertyAll(menuShadow),
-        shape: WidgetStatePropertyAll(menuShape),
-        padding: const WidgetStatePropertyAll(EdgeInsets.all(4)),
-      ),
-    ),
+    dropdownMenuTheme: DropdownMenuThemeData(menuStyle: menuStyle),
 
     datePickerTheme: DatePickerThemeData(
       backgroundColor: c.surfaceRaised,
       surfaceTintColor: Colors.transparent,
       elevation: 0,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(Dt.rLg),
-        side: BorderSide(color: c.border),
-      ),
+      shape: rounded(Dt.rLg, floatEdge),
       headerBackgroundColor: c.surfaceRaised,
       headerForegroundColor: c.text,
       todayBorder: BorderSide(color: c.accent),
@@ -982,21 +668,16 @@ ThemeData buildAppTheme(Brightness brightness) {
       behavior: SnackBarBehavior.floating,
       elevation: 0,
       backgroundColor: c.text,
-      contentTextStyle: TextStyle(
-        fontFamily: Dt.font,
-        fontSize: 14,
-        color: c.surface,
-      ),
+      contentTextStyle: AppText.body.copyWith(color: c.surface),
       actionTextColor: c.brandGold,
       closeIconColor: c.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(Dt.rSm),
-      ),
+      shape: rounded(Dt.rMd),
     ),
 
     badgeTheme: BadgeThemeData(
       backgroundColor: c.accent,
       textColor: c.onAccent,
+      textStyle: AppText.smallest.copyWith(fontWeight: FontWeight.w600),
     ),
 
     dividerTheme: DividerThemeData(
@@ -1014,66 +695,16 @@ ThemeData buildAppTheme(Brightness brightness) {
 
     tooltipTheme: TooltipThemeData(
       decoration: BoxDecoration(
-        color: light ? c.text : c.surfaceRaised,
-        borderRadius: BorderRadius.circular(Dt.rSm),
-        border: light ? null : Border.all(color: c.borderStrong),
+        color: c.tipBg,
+        borderRadius: BorderRadius.circular(Dt.rInner),
       ),
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-      textStyle: TextStyle(
-        fontFamily: Dt.font,
-        fontSize: 12,
-        fontWeight: FontWeight.w500,
-        color: light ? c.surface : c.text,
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      textStyle: AppText.caption.copyWith(color: c.tipFg),
       waitDuration: const Duration(milliseconds: 400),
     ),
   );
 }
 
-/// Tablets (touch, not a mouse): every button, menu row and list row tall
-/// enough for a finger (44 points or more, as Apple and Google advise),
-/// with the same look.
-ThemeData touchTargets(ThemeData t) {
-  const tall = WidgetStatePropertyAll(Size(0, 44));
-  ButtonStyle? taller(ButtonStyle? s) =>
-      (s ?? const ButtonStyle()).copyWith(minimumSize: tall);
-  return t.copyWith(
-    visualDensity: VisualDensity.standard,
-    materialTapTargetSize: MaterialTapTargetSize.padded,
-    filledButtonTheme: FilledButtonThemeData(
-      style: taller(t.filledButtonTheme.style),
-    ),
-    elevatedButtonTheme: ElevatedButtonThemeData(
-      style: taller(t.elevatedButtonTheme.style),
-    ),
-    outlinedButtonTheme: OutlinedButtonThemeData(
-      style: taller(t.outlinedButtonTheme.style),
-    ),
-    textButtonTheme: TextButtonThemeData(
-      style: taller(t.textButtonTheme.style),
-    ),
-    iconButtonTheme: IconButtonThemeData(
-      style: (t.iconButtonTheme.style ?? const ButtonStyle()).copyWith(
-        minimumSize: const WidgetStatePropertyAll(Size(44, 44)),
-        iconSize: const WidgetStatePropertyAll(20),
-      ),
-    ),
-    menuButtonTheme: MenuButtonThemeData(
-      style: taller(t.menuButtonTheme.style),
-    ),
-    segmentedButtonTheme: SegmentedButtonThemeData(
-      style: taller(t.segmentedButtonTheme.style),
-      selectedIcon: t.segmentedButtonTheme.selectedIcon,
-    ),
-    listTileTheme: t.listTileTheme.copyWith(minTileHeight: 52),
-    checkboxTheme: t.checkboxTheme.copyWith(
-      materialTapTargetSize: MaterialTapTargetSize.padded,
-    ),
-    switchTheme: t.switchTheme.copyWith(
-      materialTapTargetSize: MaterialTapTargetSize.padded,
-    ),
-    radioTheme: t.radioTheme.copyWith(
-      materialTapTargetSize: MaterialTapTargetSize.padded,
-    ),
-  );
-}
+/// [t] with everything big enough for a finger (48 points for a button or a
+/// field), with the same look.
+ThemeData touchTargets(ThemeData t) => buildAppTheme(t.brightness, touch: true);

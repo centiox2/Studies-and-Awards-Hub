@@ -48,9 +48,9 @@ void main() {
   test('the Clarity tokens, light and dark', () {
     final light = buildAppTheme(Brightness.light);
     final dark = buildAppTheme(Brightness.dark);
-    expect(light.scaffoldBackgroundColor, const Color(0xFFFAFAFA));
-    expect(dark.scaffoldBackgroundColor, const Color(0xFF101112));
-    expect(Clarity.of(light).seriesNew, const Color(0xFFE5873E));
+    expect(light.scaffoldBackgroundColor, Clarity.light.bg);
+    expect(dark.scaffoldBackgroundColor, Clarity.dark.bg);
+    expect(Clarity.of(light).seriesNew, const Color(0xFFD4691C));
     expect(Clarity.of(light).seriesExisting, const Color(0xFF5468F0));
     // The brand: navy accent on light, gold on dark.
     expect(Clarity.of(light).accent, Dt.brandNavy);
