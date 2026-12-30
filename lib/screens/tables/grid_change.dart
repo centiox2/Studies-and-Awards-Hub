@@ -39,7 +39,8 @@ Future<bool> showGridChange(
     );
     return false;
   }
-  final picked = await showAppDialog<(page: true,GridField, Object?)>(
+  final picked = await showAppDialog<(GridField, Object?)>(
+    page: true,
     context: context,
     builder: (_) => _ChangeDialog(
       fields: fields,
