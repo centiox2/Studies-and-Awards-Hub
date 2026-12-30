@@ -50,6 +50,7 @@ class MainActivity : FlutterActivity() {
         UpdateInstall.register(this, flutterEngine.dartExecutor.binaryMessenger)
         ShareOut.register(this, flutterEngine.dartExecutor.binaryMessenger)
         ScanPages.register(this, flutterEngine.dartExecutor.binaryMessenger)
+        DeviceUnlock.register(this, flutterEngine.dartExecutor.binaryMessenger)
         channel = MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
             "client_tracker/share",
@@ -145,6 +146,7 @@ class MainActivity : FlutterActivity() {
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         if (ScanPages.returned(this, requestCode, resultCode, data)) return
+        if (DeviceUnlock.returned(requestCode, resultCode)) return
         super.onActivityResult(requestCode, resultCode, data)
     }
 

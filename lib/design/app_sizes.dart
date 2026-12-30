@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
-/// How big controls are: [computer] for a mouse, [touch] for a finger. The
+/// How big controls are: [computer] (or [compact]) for a mouse, [touch] for
+/// a finger. The
 /// shared parts read it with `context.sizes`, so one part serves both; which
 /// one applies is set once, by the theme (`touchTargets`).
 @immutable
@@ -57,6 +58,23 @@ class AppSizes extends ThemeExtension<AppSizes> {
     listRow: 48,
     tag: 22,
     tick: 18,
+    radius: 8,
+    smallRadius: 6,
+    icon: 16,
+    iconButton: 18,
+  );
+
+  /// For a mouse, with more on the screen (Settings › Appearance).
+  static const compact = AppSizes._(
+    isTouch: false,
+    small: 26,
+    control: 32,
+    large: 40,
+    chip: 30,
+    menuRow: 30,
+    listRow: 40,
+    tag: 20,
+    tick: 16,
     radius: 8,
     smallRadius: 6,
     icon: 16,

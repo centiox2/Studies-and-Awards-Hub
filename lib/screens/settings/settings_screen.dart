@@ -49,6 +49,7 @@ import 'import_dialog.dart';
 import 'departments_section.dart';
 import 'design_gallery.dart';
 import 'diagnostics_section.dart';
+import '../auth/lock_screen.dart' show AppLockSwitch;
 import '../people/profile_sheet.dart' show MyProfileCard;
 import 'security_section.dart';
 import 'table_access_section.dart';
@@ -57,6 +58,7 @@ import 'users_section.dart';
 import 'navigation_section.dart';
 import 'notifications_section.dart';
 import '../../widgets/app_select.dart';
+import '../../widgets/detail_pane.dart' show isTouchDevice;
 
 class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
@@ -199,7 +201,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       _Entry(
         'theme',
         'Theme and text size',
-        'dark light mode colour font bigger smaller zoom read',
+        'dark light mode colour font bigger smaller zoom read compact '
+            'comfortable density row height more on screen',
         _Section(
           title: 'Theme and text size',
           icon: Icons.palette_outlined,
@@ -220,6 +223,18 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     ref.read(themeModeProvider.notifier).set(s.first),
               ),
               const TextSizePicker(),
+              if (!isTouchDevice)
+                SegmentedButton<bool>(
+                  key: const ValueKey('row-height'),
+                  segments: const [
+                    ButtonSegment(value: false, label: Text('Comfortable')),
+                    ButtonSegment(value: true, label: Text('Compact')),
+                  ],
+                  selected: {ref.watch(compactProvider)},
+                  showSelectedIcon: false,
+                  onSelectionChanged: (s) =>
+                      ref.read(compactProvider.notifier).set(s.first),
+                ),
             ],
           ),
         ),
@@ -504,7 +519,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             _Entry(
               'account',
               'Your account',
-              'password sessions devices sign out record profile me',
+              'password sessions devices sign out record profile me lock '
+                  'fingerprint face pin windows hello',
               _YouSection(),
             ),
             _Entry(
@@ -1860,6 +1876,7 @@ class _YouSection extends ConsumerWidget {
                 ),
               ],
             ),
+            const AppLockSwitch(),
           ],
         ),
       ),

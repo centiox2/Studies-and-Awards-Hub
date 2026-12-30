@@ -12,6 +12,8 @@
     <!-- Android's download service fetches the new version, quietly. -->
     <uses-permission android:name="android.permission.DOWNLOAD_WITHOUT_NOTIFICATION"/>
     <!-- Voice messages in a task: asked for the first time one is recorded. -->
+    <!-- Asking who it is when the app opens (Settings, off to begin with). -->
+    <uses-permission android:name="android.permission.USE_BIOMETRIC"/>
     <uses-permission android:name="android.permission.RECORD_AUDIO"/>
     <uses-feature android:name="android.hardware.microphone" android:required="false"/>
     <application

@@ -61,6 +61,7 @@ import 'services/auto_backup.dart';
 import 'services/error_reporter.dart';
 import 'services/app_diagnostic_log.dart';
 import 'services/memory_saver.dart';
+import 'screens/auth/lock_screen.dart' show AppLockCover;
 import 'screens/settings/about_section.dart';
 import 'screens/settings/navigation_section.dart' show maybeAskBottomBar;
 import 'screens/people/welcome_checklist.dart' show maybeShowWelcome;
@@ -74,6 +75,7 @@ import 'widgets/app_page_header.dart';
 import 'widgets/clarity.dart';
 import 'services/converter/converter_state.dart' show converterProvider;
 import 'services/export_actions.dart';
+import 'services/export_mark.dart';
 import 'services/change_history.dart';
 import 'services/grid_tables.dart' show gridTablesProvider;
 import 'screens/recent_changes/recent_changes_dialog.dart';
@@ -99,6 +101,9 @@ class ClientTrackerApp extends ConsumerWidget {
   // uses it.
   static final _light = buildAppTheme(Brightness.light);
   static final _dark = buildAppTheme(Brightness.dark);
+  // Made only when that's chosen.
+  static final _lightCompact = buildAppTheme(Brightness.light, compact: true);
+  static final _darkCompact = buildAppTheme(Brightness.dark, compact: true);
   static final _touch = Expando<ThemeData>();
   static ThemeData _forTouch(ThemeData t) => _touch[t] ??= touchTargets(t);
 
@@ -110,16 +115,21 @@ class ClientTrackerApp extends ConsumerWidget {
     ref.listen(currentUserProvider.select((u) => u?.id), (before, after) {
       if (before != null && after != before) _closeOpenRoutes(ref);
     });
+    // On every list and report taken out of the app (the person's own name,
+    // also while they preview a role).
+    ExportMark.by =
+        ref.watch(currentUserProvider.select((u) => u?.fullName)) ?? '';
     final themeMode = ref.watch(themeModeProvider);
     final scale = ref.watch(textScaleProvider);
+    final compact = !isTouchDevice && ref.watch(compactProvider);
     // Windows: the tray, from the sign-in page on.
     ref.watch(desktopShellProvider);
     return MaterialApp(
       navigatorKey: rootNavigator,
       title: '${Dt.appName} · ${Dt.companyName}',
       debugShowCheckedModeBanner: false,
-      theme: _light,
-      darkTheme: _dark,
+      theme: compact ? _lightCompact : _light,
+      darkTheme: compact ? _darkCompact : _dark,
       themeMode: themeMode,
       // Light ⇄ dark switches at once. The default 200 ms fade rebuilds the
       // whole app with in-between colours on every frame, which made the
@@ -132,8 +142,9 @@ class ClientTrackerApp extends ConsumerWidget {
         // Phones and tablets: everything big enough for a finger.
         // Notices: a card at the top left (widgets/app_toast.dart).
         // An admin previewing a role: the banner with the way back.
-        final notices = AppToastMessenger(
-          child: RolePreviewBanner(child: child!),
+        // Locked (Settings › Your account): nothing of it shows.
+        final notices = AppLockCover(
+          child: AppToastMessenger(child: RolePreviewBanner(child: child!)),
         );
         final app = isTouchDevice
             ? Theme(data: _forTouch(Theme.of(context)), child: notices)

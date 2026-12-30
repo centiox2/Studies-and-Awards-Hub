@@ -114,7 +114,7 @@ Design tokens: sizes, colours, the light and dark palettes.
 | --- | --- | --- |
 | [airtable_tags.dart](../lib/design/airtable_tags.dart) | The tag colours used in the Airtable "Applications Tracker", so a status, school (RTO), country or assignee looks the same in the app as it does there. Values not listed get a steady colour of their own. | AirtableTags, TagChip |
 | [app_icons.dart](../lib/design/app_icons.dart) | One icon for each meaning, the same on every page. Outlined, except a star that is on. | AppIcons |
-| [app_sizes.dart](../lib/design/app_sizes.dart) | How big controls are: [computer] for a mouse, [touch] for a finger. The shared parts read it with `context.sizes`, so one part serves both; which one applies is set once, by the theme (`touchTargets`). | AppSizes, AppSizesContext, WindowWidth |
+| [app_sizes.dart](../lib/design/app_sizes.dart) | How big controls are: [computer] (or [compact]) for a mouse, [touch] for a finger. The shared parts read it with `context.sizes`, so one part serves both; which one applies is set once, by the theme (`touchTargets`). | AppSizes, AppSizesContext, WindowWidth |
 | [app_text.dart](../lib/design/app_text.dart) | The type scale: Geist in three weights (400, 500, 600), each size with its line height and the spacing that suits it. Pages reach it through the theme's TextTheme, named beside each style. | AppText |
 | [app_theme.dart](../lib/design/app_theme.dart) | Design system for S&A Hub: "Clarity". Calm and data-focused: a quiet menu beside a warm neutral page, one accent, and colour kept for data and for what needs a person. The parts live in lib/widgets/parts; | Dt, MeaningDot, microLabel(), FieldRing, buildAppTheme(), touchTargets() |
 | [button_styles.dart](../lib/design/button_styles.dart) | How much a button matters. | ButtonKind, ButtonSize, buttonStyle() |
@@ -196,6 +196,7 @@ Reading and writing the device database.
 
 | File | What it is | Declares |
 | --- | --- | --- |
+| [lock_screen.dart](../lib/screens/auth/lock_screen.dart) | Covers the whole app, windows and menus too, while it's locked. What's under it stays as it was, out of sight and out of reach. | AppLockCover, AppLockSwitch |
 | [login_screen.dart](../lib/screens/auth/login_screen.dart) | The first screen when nobody is signed in: username, password and "Remember me". A brand-new online database (no accounts yet) asks for the first admin account instead; | LoginScreen, PasswordField, newPasswordProblem(), weakPasswordProblem(), showChangeOwnPassword() |
 | [profile_picker.dart](../lib/screens/auth/profile_picker.dart) | The first screen at every launch: who is using the app. Admin opens the admin portal (its password); the other profiles open straight away, or with the password the admin gave them. | ProfilePickerScreen |
 | [sign_in_screen.dart](../lib/screens/auth/sign_in_screen.dart) | Admin sign-in for the workspace. The first time (no admin password yet) it asks you to create one instead. | showAdminSignIn(), SignInScreen |
@@ -547,6 +548,7 @@ Work that isn't UI: online calls, sync, notifications, logs, exports.
 | [desktop_shell.dart](../lib/services/desktop_shell.dart) | Windows: the tray icon, closing to the tray and starting with Windows. The work is done by the app's window (windows/runner/flutter_window.cpp) over this channel. | keepInTrayOn(), startWithWindowsOn(), DesktopShell, desktopShellProvider |
 | [desktop_toast_io.dart](../lib/services/desktop_toast_io.dart) | Windows: notifications in the corner of the screen (and the Action Centre). Null elsewhere, or when Windows refuses them. [onTap]: one was clicked while the app runs, with its link. | openDesktopToaster(), toastXml(), clearDesktopToasts() |
 | [desktop_toast_stub.dart](../lib/services/desktop_toast_stub.dart) | Browsers: no desktop notifications. | openDesktopToaster(), clearDesktopToasts() |
+| [device_unlock.dart](../lib/services/device_unlock.dart) | The device's own way to know its person: fingerprint, face, PIN or Windows Hello. The app never sees any of it, only the answer. | UnlockAnswer, DeviceUnlock, deviceUnlockProvider |
 | [diagnostic_trail.dart](../lib/services/diagnostic_trail.dart) | What someone did just before a problem, kept in the diagnostic log: | DiagnosticTrail, DiagnosticRouteObserver |
 | [drafts.dart](../lib/services/drafts.dart) | Unfinished text, kept on this device until it's sent or saved: the new-task form, a task's comment box, the to-do editor. | DraftStore, Draft, draftsProvider, DraftKeeper |
 | [drive_service.dart](../lib/services/drive_service.dart) | The office Google Drive, through the google-drive server function. The server holds Google's keys and checks each person's sign-in. | DriveStatus, DriveItem, DriveBrowse, DriveFolder, StudentDrive, DriveService, VisaFolder, driveProvider, driveStatusProvider, describeDriveError() |
@@ -554,6 +556,7 @@ Work that isn't UI: online calls, sync, notifications, logs, exports.
 | [error_reporter.dart](../lib/services/error_reporter.dart) | Catches unexpected errors anywhere in the app and sends them online (Settings › Problems), so they're seen before anyone has to report them. The same error isn't sent twice in a session, and at most 20 a session. | ErrorReporter |
 | [excel_import.dart](../lib/services/excel_import.dart) | Thrown when the file can't be read as a workbook at all. | ImportEntry, ImportDay, ExcelImport, ExcelImportException, parseExcelImport(), ImportTarget, MatchStaff, AddFormerStaff, SkipName, suggestTarget(), ImportOutcome, applyExcelImport() |
 | [export_actions.dart](../lib/services/export_actions.dart) | Saves [bytes] as [fileName] (save dialog on desktop, download on the web) and reports the outcome in a snackbar. True when it was saved. | deliverFile(), backupToFile(), onlinePartOf(), exportWeekToFile() |
+| [export_mark.dart](../lib/services/export_mark.dart) | Who takes data out of the app, on every file it makes for the office: lists and reports as Excel or PDF. (Receipts and the File converter's files are for clients: they carry nothing.) | ExportMark, exportedWorkbook() |
 | [export_service.dart](../lib/services/export_service.dart) | Exports a week to `.xlsx`, generated from database data (no template). Layout mirrors the user's original spreadsheet: | ExportResult, ExportService |
 | [favourites_service.dart](../lib/services/favourites_service.dart) | The signed-in person's favourites online (they follow them to every device). | FavouriteKind, Favourite, FavouritesService, favouritesServiceProvider, favouritesAvailableProvider, favouritesProvider, FavouritesNotifier, favouriteRefsProvider, describeFavouriteError() |
 | [file_delivery.dart](../lib/services/file_delivery.dart) | Exports file_delivery_stub.dart. |  |
@@ -748,7 +751,8 @@ App-wide Riverpod providers.
 
 | File | What it is | Declares |
 | --- | --- | --- |
-| [app_state.dart](../lib/state/app_state.dart) | App-wide providers: the open page (AppTab, navTabProvider), the session and role, data version, staff list. | dataVersionProvider, DataVersionNotifier, newPaymentRequestProvider, staffListProvider, accountsEnabledProvider, currentUserProvider, CurrentUserNotifier, rolePreviewProvider, RolePreviewNotifier, blockedActionsProvider, mayDoProvider, linkedStaffProvider, phoneSettingsPartProvider, PhoneSettingsPart +65 more |
+| [app_lock.dart](../lib/state/app_lock.dart) | Whether this device asks who it is, and whether the app is covered now. | AppLockState, appLockProvider, AppLock |
+| [app_state.dart](../lib/state/app_state.dart) | App-wide providers: the open page (AppTab, navTabProvider), the session and role, data version, staff list. | dataVersionProvider, DataVersionNotifier, newPaymentRequestProvider, staffListProvider, accountsEnabledProvider, currentUserProvider, CurrentUserNotifier, rolePreviewProvider, RolePreviewNotifier, blockedActionsProvider, mayDoProvider, linkedStaffProvider, phoneSettingsPartProvider, PhoneSettingsPart +67 more |
 | [app_visibility.dart](../lib/state/app_visibility.dart) | Whether the app's window can be seen: false while it is minimised or hidden (or the phone app is in the background). | appVisibleProvider, AppVisibility, appInFrontProvider, AppInFront |
 | [cloud_sync.dart](../lib/state/cloud_sync.dart) | The connection to the online database: signing in, syncing the device data, and calling online functions as the signed-in person (CloudSyncController.callAsUser). | SyncPhase, CloudLink, CloudSyncState, cloudApiFactoryProvider, cloudSyncProvider, CloudSyncController, inboxRingProvider, InboxRing |
 | [menu_pages.dart](../lib/state/menu_pages.dart) | The menu's headings. Home and the Inbox stand above them and Settings at the foot. | MenuGroup, MenuPage, menuPageOf(), MenuEntry, menuEntriesFor(), menuEntriesProvider, menuEntryOf(), openMenuEntry(), SectionTab, sectionTabsProvider, openSectionTab(), starredTableRef(), starredTablesProvider, openStarredTable() |
@@ -1645,6 +1649,7 @@ suites: `test/cloud_sync_test.dart` (a fake online database in memory,
 | [airtable_timeout_guard_test.dart](../test/airtable_timeout_guard_test.dart) | Sync now reads Airtable page by page and needs more than the database's 3-second limit for app requests; 20270102090000 gave it 80 seconds with ALTER FUNCTION. |
 | [alerts_test.dart](../test/alerts_test.dart) | What's new is said once, in the right place, with one sound. |
 | [app_diagnostic_log_test.dart](../test/app_diagnostic_log_test.dart) | Tests: keeps recent events and errors and preserves safe request metadata; a type mismatch keeps its types, where it happened and its ; an error inside Flutter names what it was notifying and where |
+| [app_lock_test.dart](../test/app_lock_test.dart) | Settings › Your account › Ask who it is: what covers the app, and when. |
 | [app_select_test.dart](../test/app_select_test.dart) | Choices open the app's own menu (as on every other menu), not Flutter's older dropdown list. |
 | [app_smoke_test.dart](../test/app_smoke_test.dart) | Tests: dashboard shows week stats and staff count on first launch; wide overview retains only requested areas without clipping; Refresh reloads data added since the screen was opened |
 | [app_toast_test.dart](../test/app_toast_test.dart) | Notices are a card that slides in at the top left, with a ✕. |
@@ -1697,6 +1702,7 @@ suites: `test/cloud_sync_test.dart` (a fake online database in memory,
 | [diagnostic_trail_test.dart](../test/diagnostic_trail_test.dart) | The more detailed diagnostic log: routine checks summed up instead of filling the log, what was tapped and opened, errors people were shown, and problem reports that come with what led to them. |
 | [drive_links_test.dart](../test/drive_links_test.dart) | The google-drive function for linking: the whole office Drive (My Drive with an Office folder, a shared drive), search, and task links. |
 | [error_clear_test.dart](../test/error_clear_test.dart) | Tests: failed clear keeps reports and can be retried at width $width; clearing is disabled while the request is pending |
+| [export_mark_test.dart](../test/export_mark_test.dart) | Lists taken out of the app say who took them, and when. |
 | [fast_dates_test.dart](../test/fast_dates_test.dart) | The quick date readers must give exactly what DateTime.parse gives. |
 | [fast_reads_test.dart](../test/fast_reads_test.dart) | The quicker reads (History's totals in one go, the report's dates and cells) give exactly what the old, slower ones gave. |
 | [features_test.dart](../test/features_test.dart) | Future-day guard, daily summary, comparisons, staff profiles, Trends, year reports, change history, automatic backups, Excel import and the brand colours. |

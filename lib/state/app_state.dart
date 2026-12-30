@@ -1279,6 +1279,24 @@ class TextScaleNotifier extends Notifier<double> {
   }
 }
 
+/// More on the screen: lower rows and buttons, on this computer. Phones and
+/// tablets keep everything big enough for a finger.
+final compactProvider = NotifierProvider<CompactNotifier, bool>(
+  CompactNotifier.new,
+);
+
+class CompactNotifier extends Notifier<bool> {
+  static const _key = 'compact';
+
+  @override
+  bool build() => ref.read(uiPrefProvider).get(_key) == '1';
+
+  void set(bool on) {
+    ref.read(uiPrefProvider).set(_key, on ? '1' : '0');
+    state = on;
+  }
+}
+
 /// Small per-device remembered choices (a page's last tab, sort…), kept in
 /// the local sync_state table under "ui." plus the name. Never synced.
 /// Bumped when card orders are reset, so every grid reloads its order.

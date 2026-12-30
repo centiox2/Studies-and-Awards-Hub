@@ -246,11 +246,20 @@ class FieldRing extends OutlineInputBorder {
 }
 
 /// The app's theme for [brightness]: Flutter's own widgets in the design
-/// system's looks. [touch] makes everything big enough for a finger.
-ThemeData buildAppTheme(Brightness brightness, {bool touch = false}) {
+/// system's looks. [touch] makes everything big enough for a finger;
+/// [compact] fits more on a computer's screen.
+ThemeData buildAppTheme(
+  Brightness brightness, {
+  bool touch = false,
+  bool compact = false,
+}) {
   final light = brightness == Brightness.light;
   final c = Clarity.forBrightness(brightness);
-  final z = touch ? AppSizes.touch : AppSizes.computer;
+  final z = touch
+      ? AppSizes.touch
+      : compact
+      ? AppSizes.compact
+      : AppSizes.computer;
 
   final scheme = ColorScheme(
     brightness: brightness,
@@ -633,7 +642,7 @@ ThemeData buildAppTheme(Brightness brightness, {bool touch = false}) {
     // muted icons.
     menuButtonTheme: MenuButtonThemeData(
       style: ButtonStyle(
-        minimumSize: WidgetStatePropertyAll(Size(0, touch ? 48 : Dt.menuRow)),
+        minimumSize: WidgetStatePropertyAll(Size(0, touch ? 48 : z.menuRow)),
         padding: const WidgetStatePropertyAll(
           EdgeInsets.symmetric(horizontal: 8),
         ),
