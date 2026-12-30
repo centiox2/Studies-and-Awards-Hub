@@ -32,7 +32,7 @@ class _NotificationSoundSectionState
   void _choose(AlertSound sound) {
     final prefs = ref.read(uiPrefProvider);
     setState(
-      () => sound == AlertSound.chime
+      () => sound == AlertSound.system
           ? prefs.remove(alertSoundPref)
           : prefs.set(alertSoundPref, sound.name),
     );

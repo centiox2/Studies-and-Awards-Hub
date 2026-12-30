@@ -334,6 +334,9 @@ void main() {
     );
     await tap(tester, 'notify-sound-chime');
     expect(alertSoundOf(prefs), AlertSound.chime);
+    await tap(tester, 'notify-sound-system');
+    expect(prefs.get(alertSoundPref), isNull);
+    expect(alertSoundOf(prefs), AlertSound.system);
   });
 
   testWidgets('Send a test on Windows says what is in the way', (tester) async {
@@ -370,7 +373,7 @@ void main() {
       find.text('Windows has notifications from S&A Hub switched off.'),
       findsNothing,
     );
-    expect(played, [AlertSound.chime]);
+    expect(played, [AlertSound.system]);
   });
 
   for (final (mode, size, ratio, text, dark) in [

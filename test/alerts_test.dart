@@ -282,7 +282,8 @@ void main() {
       expect(peak(half), closeTo(8192, 100));
       expect(peak(wav), closeTo(16383, 200), reason: 'the original stays');
     }
-    expect(AlertSound.of('gone'), AlertSound.chime);
+    expect(AlertSound.of('gone'), AlertSound.system);
+    expect(AlertSound.of(null), AlertSound.system);
     // The names push-sender and the database accept.
     for (final s in AlertSound.values) {
       expect(s.channel, matches(RegExp(r'^sahub_[a-z0-9_]{1,40}$')));

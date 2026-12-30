@@ -31,7 +31,7 @@ import io.flutter.plugin.common.MethodChannel
 object PushSetup {
     /** Every channel with a sound starts with this. */
     private const val CHANNELS = "sahub_alerts"
-    private const val FIRST_CHANNEL = "sahub_alerts_v2_chime"
+    private const val FIRST_CHANNEL = "sahub_alerts_v2_system"
 
     /** To the app, while it's open. */
     private var channel: MethodChannel? = null
@@ -53,7 +53,7 @@ object PushSetup {
             ).apply {
                 description = "Tasks given to you or returned, @mentions and to-do reminders."
                 setSound(
-                    Uri.parse("android.resource://${context.packageName}/raw/sahub_chime"),
+                    Settings.System.DEFAULT_NOTIFICATION_URI,
                     AudioAttributes.Builder()
                         .setUsage(AudioAttributes.USAGE_NOTIFICATION)
                         .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
@@ -80,14 +80,21 @@ object PushSetup {
 
     /** A notification's sound with the app open (closed: the channel's). */
     private fun play(context: Context, name: String, volume: Float): Boolean {
+        // "system": the phone's own.
+        val own = name == "system"
         val id = context.resources.getIdentifier("sahub_$name", "raw", context.packageName)
-        if (id == 0) return false
+        if (id == 0 && !own) return false
         player?.release()
         player = null
-        val file = context.resources.openRawResourceFd(id) ?: return false
         val next = MediaPlayer()
         return try {
-            file.use { next.setDataSource(it.fileDescriptor, it.startOffset, it.length) }
+            if (own) {
+                next.setDataSource(context, Settings.System.DEFAULT_NOTIFICATION_URI)
+            } else {
+                context.resources.openRawResourceFd(id).use {
+                    next.setDataSource(it.fileDescriptor, it.startOffset, it.length)
+                }
+            }
             next.setAudioAttributes(
                 AudioAttributes.Builder()
                     .setUsage(AudioAttributes.USAGE_NOTIFICATION)

@@ -17,7 +17,9 @@ std::string WhatHoldsNotifications();
 bool SoundTurnedOffInWindows();
 
 // Plays a WAV without waiting for it, at the volume of Windows' own
-// notification sounds. One at a time: a new one takes the last one's place.
+// notification sounds; an empty one: the sound chosen in Windows for
+// notifications. One at a time: a new one takes the last one's place. False
+// when there's nothing to play it on.
 bool PlayAlertSound(std::vector<uint8_t> wav);
 
 #endif  // RUNNER_ALERT_SOUND_H_

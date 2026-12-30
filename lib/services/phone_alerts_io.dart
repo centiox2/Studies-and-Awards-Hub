@@ -71,9 +71,11 @@ NotificationDetails phoneDetails(
         ),
 );
 
-AndroidNotificationSound? _soundOf(AlertSound sound) => sound == AlertSound.off
-    ? null
-    : RawResourceAndroidNotificationSound('sahub_${sound.name}');
+/// Null: the phone's own.
+AndroidNotificationSound? _soundOf(AlertSound sound) => switch (sound) {
+  AlertSound.off || AlertSound.system => null,
+  _ => RawResourceAndroidNotificationSound('sahub_${sound.name}'),
+};
 
 Future<AlertSound> _chosenSound() async => AlertSound.of(
   await SharedPreferencesAsync().getString(PhoneAlerts.soundKey),

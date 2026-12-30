@@ -5,6 +5,9 @@
 #include <mmsystem.h>
 #include <shellapi.h>
 
+#include <atomic>
+#include <mutex>
+#include <thread>
 #include <utility>
 
 namespace {
@@ -82,15 +85,73 @@ bool SoundTurnedOffInWindows() {
          sound[0] == L'\0';
 }
 
+namespace {
+
+// Almost nothing (one step up and down, which nobody hears), for as long as
+// speakers and headsets take to wake up: without it they miss the start of a
+// short sound.
+std::vector<uint8_t> WakingUp() {
+  constexpr uint32_t kRate = 44100;
+  constexpr uint32_t kSamples = kRate * 7 / 10;
+  constexpr uint32_t kBytes = kSamples * 2;
+  std::vector<uint8_t> wav;
+  wav.reserve(44 + kBytes);
+  const auto text = [&wav](const char* s) { wav.insert(wav.end(), s, s + 4); };
+  const auto number = [&wav](uint32_t v, int bytes) {
+    for (int i = 0; i < bytes; i++) {
+      wav.push_back(static_cast<uint8_t>(v >> (8 * i)));
+    }
+  };
+  text("RIFF");
+  number(36 + kBytes, 4);
+  text("WAVE");
+  text("fmt ");
+  number(16, 4);
+  number(1, 2);  // PCM
+  number(1, 2);  // one channel
+  number(kRate, 4);
+  number(kRate * 2, 4);
+  number(2, 2);
+  number(16, 2);
+  text("data");
+  number(kBytes, 4);
+  for (uint32_t i = 0; i < kSamples; i++) {
+    number(i % 2 == 0 ? 1u : 0xFFFFu, 2);
+  }
+  return wav;
+}
+
+}  // namespace
+
 bool PlayAlertSound(std::vector<uint8_t> wav) {
-  // Windows reads it from here while it plays, so it stays until the next.
-  static std::vector<uint8_t> playing;
-  if (wav.size() < 44) {
+  if ((!wav.empty() && wav.size() < 44) || ::waveOutGetNumDevs() == 0) {
     return false;
   }
-  ::PlaySoundW(nullptr, nullptr, 0);
-  playing = std::move(wav);
-  return ::PlaySoundW(reinterpret_cast<LPCWSTR>(playing.data()), nullptr,
-                      SND_MEMORY | SND_ASYNC | SND_NODEFAULT | SND_SYSTEM) ==
-         TRUE;
+  static std::atomic<uint32_t> latest{0};
+  const uint32_t mine = ++latest;
+  // One after the other on a thread of its own: each is played to its end
+  // before the next starts.
+  std::thread([wav = std::move(wav), mine] {
+    static std::mutex& one_at_a_time = *new std::mutex;
+    const std::lock_guard<std::mutex> lock(one_at_a_time);
+    if (mine != latest) {
+      return;
+    }
+    // (Never freed: the app may close while it plays.)
+    static const std::vector<uint8_t>& waking =
+        *new std::vector<uint8_t>(WakingUp());
+    ::PlaySoundW(reinterpret_cast<LPCWSTR>(waking.data()), nullptr,
+                 SND_MEMORY | SND_SYNC | SND_NODEFAULT | SND_SYSTEM);
+    if (mine != latest) {
+      return;
+    }
+    if (wav.empty()) {
+      ::PlaySoundW(L"Notification.Default", nullptr,
+                   SND_ALIAS | SND_SYNC | SND_SYSTEM);
+    } else {
+      ::PlaySoundW(reinterpret_cast<LPCWSTR>(wav.data()), nullptr,
+                   SND_MEMORY | SND_SYNC | SND_NODEFAULT | SND_SYSTEM);
+    }
+  }).detach();
+  return true;
 }

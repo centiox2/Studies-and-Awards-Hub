@@ -14,9 +14,12 @@ Future<bool> playAlertSound(
 }) async {
   switch (defaultTargetPlatform) {
     case TargetPlatform.windows:
-      final wav = await rootBundle.load(sound.asset);
+      // Nothing sent: Windows' own, as loud as Windows plays it.
+      final wav = sound == AlertSound.system
+          ? Uint8List(0)
+          : Uint8List.sublistView(await rootBundle.load(sound.asset));
       return await DesktopShell.channel.invokeMethod<bool>('playSound', {
-            'wav': atVolume(Uint8List.sublistView(wav), volume),
+            'wav': atVolume(wav, volume),
             'anyway': anyway,
           }) ??
           false;

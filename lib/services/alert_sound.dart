@@ -14,10 +14,12 @@ import 'alert_sound_native.dart'
     if (dart.library.js_interop) 'alert_sound_web.dart'
     as impl;
 
-/// The sounds, made by tool/make_sounds.dart: assets/sounds/NAME.wav and
+/// The device's own notification sound, as every other app's, or one of
+/// ours, made by tool/make_sounds.dart: assets/sounds/NAME.wav and
 /// Android's res/raw/sahub_NAME.wav. Android keeps the sound a channel was
 /// made with, so to change one, add it under a new name.
 enum AlertSound {
+  system('System sound'),
   chime('Chime'),
   marimba('Marimba'),
   bell('Bell'),
@@ -27,14 +29,15 @@ enum AlertSound {
   const AlertSound(this.label);
   final String label;
 
-  String get asset => 'assets/sounds/$name.wav';
+  /// (A browser has no notification sound of its own.)
+  String get asset => 'assets/sounds/${this == system ? chime.name : name}.wav';
 
   /// Android's channel for notifications with this sound (push-sender sends
   /// to it once this phone has registered it).
   String get channel => 'sahub_alerts_v2_$name';
 
   static AlertSound of(String? name) =>
-      values.where((s) => s.name == name).firstOrNull ?? chime;
+      values.where((s) => s.name == name).firstOrNull ?? system;
 }
 
 /// Android: the second and later ones of a burst, and to-dos due in quiet
