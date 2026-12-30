@@ -50,14 +50,13 @@ class RevenueDownloadButton extends StatelessWidget {
       await savePrintable(
         context,
         fileName: '$_base.pdf',
-        build: (regular, bold) => revenueToPdf(
+        build: (fonts) => revenueToPdf(
           list,
           title: title,
           from: from,
           to: to,
           currency: currency,
-          regular: regular,
-          bold: bold,
+          fonts: fonts,
         ),
       );
     }

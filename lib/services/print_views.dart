@@ -1,7 +1,6 @@
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show rootBundle;
 import 'package:intl/intl.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
@@ -11,6 +10,7 @@ import '../repositories/report_repository.dart';
 import '../repositories/revenue_repository.dart';
 import 'app_info.dart';
 import 'export_actions.dart' show deliverFile;
+import 'print_fonts.dart';
 
 // Printable pages (A4 PDFs, in the brand colours): one week, one month's
 // report, one student's application. Open the saved file to print it.
@@ -26,19 +26,12 @@ String _n(num v) => _num.format(v);
 String _d(DateTime? t) => t == null ? '—' : DateFormat('d MMM y').format(t);
 
 class _Doc {
-  _Doc(
-    this.title,
-    this.subtitle, {
-    required ByteData regular,
-    required ByteData bold,
-  }) : doc = pw.Document(
-         title: title,
-         creator: 'S&A Hub ${AppInfo.version}',
-         theme: pw.ThemeData.withFont(
-           base: pw.Font.ttf(regular),
-           bold: pw.Font.ttf(bold),
-         ),
-       );
+  _Doc(this.title, this.subtitle, {required PrintFonts fonts})
+    : doc = pw.Document(
+        title: title,
+        creator: 'S&A Hub ${AppInfo.version}',
+        theme: fonts.theme,
+      );
 
   final String title;
   final String subtitle;
@@ -204,17 +197,12 @@ pw.Widget _table(
 }
 
 /// One week: everyone's New / Existing for each day, the totals and notes.
-Future<Uint8List> weekToPdf(
-  Report r, {
-  required ByteData regular,
-  required ByteData bold,
-}) async {
+Future<Uint8List> weekToPdf(Report r, {required PrintFonts fonts}) async {
   final title = 'Week of ${DateFormat('d MMMM y').format(r.from)}';
   final doc = _Doc(
     title,
     '${DateFormat('EEE d MMM').format(r.from)} – ${DateFormat('EEE d MMM y').format(r.to)}',
-    regular: regular,
-    bold: bold,
+    fonts: fonts,
   );
   final staff = [...r.staff]
     ..sort((a, b) => a.displayOrder.compareTo(b.displayOrder));
@@ -279,15 +267,9 @@ Future<Uint8List> weekToPdf(
 Future<Uint8List> reportToPdf(
   Report r, {
   required String title,
-  required ByteData regular,
-  required ByteData bold,
+  required PrintFonts fonts,
 }) async {
-  final doc = _Doc(
-    title,
-    '${_d(r.from)} – ${_d(r.to)}',
-    regular: regular,
-    bold: bold,
-  );
+  final doc = _Doc(title, '${_d(r.from)} – ${_d(r.to)}', fonts: fonts);
   final weeks = r.weeks;
   doc.page([
     _stats([
@@ -351,14 +333,12 @@ Future<Uint8List> reportToPdf(
 Future<Uint8List> applicationToPdf(
   Application a,
   List<ApplicationChange> history, {
-  required ByteData regular,
-  required ByteData bold,
+  required PrintFonts fonts,
 }) async {
   final doc = _Doc(
     a.student.isEmpty ? 'Application' : a.student,
     a.status.isEmpty ? 'Application' : a.status,
-    regular: regular,
-    bold: bold,
+    fonts: fonts,
   );
   pw.Widget field(String label, String value) => pw.Padding(
     padding: const pw.EdgeInsets.symmetric(vertical: 4),
@@ -428,16 +408,10 @@ Future<Uint8List> revenueToPdf(
   required DateTime from,
   required DateTime to,
   required String currency,
-  required ByteData regular,
-  required ByteData bold,
+  required PrintFonts fonts,
 }) async {
   String money(int c) => formatMoney(c, currency);
-  final doc = _Doc(
-    title,
-    '${_d(from)} – ${_d(to)}',
-    regular: regular,
-    bold: bold,
-  );
+  final doc = _Doc(title, '${_d(from)} – ${_d(to)}', fonts: fonts);
   final payments = [
     for (final e in entries)
       if (!e.isRefund) e,
@@ -508,14 +482,11 @@ Future<Uint8List> revenueToPdf(
 Future<void> savePrintable(
   BuildContext context, {
   required String fileName,
-  required Future<Uint8List> Function(ByteData regular, ByteData bold) build,
+  required Future<Uint8List> Function(PrintFonts fonts) build,
 }) async {
   final messenger = ScaffoldMessenger.of(context);
   try {
-    // One at a time: waiting on both together came back empty in tests.
-    final regular = await rootBundle.load('assets/fonts/Inter-400.ttf');
-    final bold = await rootBundle.load('assets/fonts/Inter-700.ttf');
-    final bytes = await build(regular, bold);
+    final bytes = await build(await PrintFonts.load());
     if (!context.mounted) return;
     await deliverFile(
       context,

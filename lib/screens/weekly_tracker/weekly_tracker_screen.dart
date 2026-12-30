@@ -597,7 +597,7 @@ Future<void> _runWeekAction(
       await savePrintable(
         context,
         fileName: 'week_${DateFormat('yyyy_MM_dd').format(week.startDate)}',
-        build: (r, b) => weekToPdf(report, regular: r, bold: b),
+        build: (fonts) => weekToPdf(report, fonts: fonts),
       );
     case _WeekAction.changes:
       await showChangeHistory(

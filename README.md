@@ -36,7 +36,7 @@ Values are **cumulative per day**: if Ellis has `New = 3` at 10 AM and you type 
 
 Calm, light-first and data-focused: white cards on a soft grey page, with the Studies and Awards **navy** (`Dt.brandNavy`, `#001A45`) as the one accent and the logo's **gold** (`Dt.brandGold`, `#FBBA00`) taking its place in dark mode. All tokens live in `lib/design/app_theme.dart` (`Dt` for sizes and fixed colours, `Clarity` for the light and dark palettes); shared building blocks (cards, KPI tiles, pills, meters, page headers) live in `lib/widgets/clarity.dart` and `lib/widgets/app_page_header.dart`. No screen hardcodes colours or spacing.
 
-- **Type**: *Inter* (400–700) for everything, with tabular figures for numbers. Bundled in `assets/fonts/` (SIL Open Font License, `Inter-LICENSE.txt`) and registered in `pubspec.yaml`.
+- **Type**: *Geist* (400–700) for everything, with tabular figures for numbers, and *Inter* for the few letters and signs Geist doesn't have. Bundled in `assets/fonts/` (SIL Open Font License, `Geist-LICENSE.txt` and `Inter-LICENSE.txt`) and registered in `pubspec.yaml`.
 - **Numbers first**: the key figure on a card is the biggest thing on it; labels are small and grey.
 - **Data colours mean data**: new clients are always **orange** (`seriesNew`, read through `Dt.newGreen`, a name kept from the first design) and existing clients always **blue** (`seriesExisting`, `Dt.existingBlue`), never used as decoration.
 - **Status is spelled out**: a coloured status always has a word too (`StatusPill`). No coloured strips on card edges.

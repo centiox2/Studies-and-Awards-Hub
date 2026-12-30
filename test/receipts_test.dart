@@ -115,11 +115,11 @@ void main() {
   );
   setUpAll(() async {
     if (!capture) return;
-    final inter = FontLoader('Inter');
+    final geist = FontLoader('Geist');
     for (final weight in [400, 500, 600, 700]) {
-      inter.addFont(rootBundle.load('assets/fonts/Inter-$weight.ttf'));
+      geist.addFont(rootBundle.load('assets/fonts/Geist-$weight.ttf'));
     }
-    await inter.load();
+    await geist.load();
     final root =
         Platform.environment['FLUTTER_ROOT'] ??
         File(Platform.resolvedExecutable).parent.parent.parent.parent.path;
@@ -464,11 +464,7 @@ void main() {
     });
 
     test('the logo is optional', () async {
-      final bare = ReceiptAssets(
-        regular: assets.regular,
-        medium: assets.medium,
-        bold: assets.bold,
-      );
+      final bare = ReceiptAssets(fonts: assets.fonts);
       final pdf = await receiptToPdf(data(), const ReceiptDetails(), bare);
       expect(latin1.decode(pdf.sublist(0, 5)), '%PDF-');
     });

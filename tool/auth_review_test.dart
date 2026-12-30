@@ -16,9 +16,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   setUpAll(() async {
-    final font = FontLoader('Inter');
+    final font = FontLoader('Geist');
     for (final weight in [400, 500, 600, 700]) {
-      font.addFont(rootBundle.load('assets/fonts/Inter-$weight.ttf'));
+      font.addFont(rootBundle.load('assets/fonts/Geist-$weight.ttf'));
     }
     await font.load();
     final root = Platform.environment['FLUTTER_ROOT']!;

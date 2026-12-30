@@ -1,6 +1,3 @@
-import 'dart:io';
-import 'dart:typed_data';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -16,6 +13,7 @@ import 'package:client_tracker/services/print_views.dart';
 import 'package:client_tracker/services/students_service.dart';
 import 'package:client_tracker/state/app_state.dart';
 
+import 'print_fonts_files.dart';
 import 'test_helpers.dart';
 
 /// 2.9.4: Revenue (one summary card, PDF download, lazy list, codes
@@ -181,9 +179,6 @@ void main() {
   });
 
   test('a period’s payments as a PDF', () async {
-    ByteData font(String w) => ByteData.sublistView(
-      File('assets/fonts/Inter-$w.ttf').readAsBytesSync(),
-    );
     final bytes = await revenueToPdf(
       [
         RevenueEntry(
@@ -206,8 +201,7 @@ void main() {
       from: DateTime(2026, 11, 1),
       to: DateTime(2026, 11, 30),
       currency: 'KSh',
-      regular: font('400'),
-      bold: font('700'),
+      fonts: filePrintFonts(),
     );
     expect(String.fromCharCodes(bytes.take(4)), '%PDF');
   });

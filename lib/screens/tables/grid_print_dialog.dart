@@ -10,6 +10,7 @@ import '../../widgets/app_dialog.dart';
 import '../../design/app_theme.dart';
 import '../../services/export_actions.dart' show deliverFile;
 import '../../services/grid_print.dart';
+import '../../services/print_fonts.dart';
 import '../../widgets/app_layout.dart';
 import '../../widgets/app_select.dart';
 import '../../widgets/empty_state.dart';
@@ -32,7 +33,7 @@ class GridPrintOutput {
   const GridPrintOutput();
 
   Future<GridPrinted> make(GridPrintJob job, GridPrintLayout layout) async =>
-      gridPrintPdf(job, layout, await GridPrintFonts.load());
+      gridPrintPdf(job, layout, await PrintFonts.load());
 
   /// The first [pages] pages as pictures, one by one.
   Stream<Uint8List> preview(Uint8List pdf, int pages) => Printing.raster(

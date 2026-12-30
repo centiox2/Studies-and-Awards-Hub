@@ -103,7 +103,7 @@ void main() {
         t.labelSmall,
         AppText.smallest,
       ]) {
-        expect(s!.fontFamily, 'Inter');
+        expect(s!.fontFamily, 'Geist');
         expect(
           s.fontWeight,
           isIn([FontWeight.w400, FontWeight.w500, FontWeight.w600]),

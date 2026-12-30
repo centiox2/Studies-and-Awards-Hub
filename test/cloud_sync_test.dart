@@ -37,6 +37,7 @@ import 'package:client_tracker/services/cloud/sync_engine.dart';
 import 'package:client_tracker/state/app_state.dart';
 import 'package:client_tracker/state/cloud_sync.dart';
 
+import 'print_fonts_files.dart';
 import 'test_helpers.dart';
 
 /// An in-memory stand-in for the Supabase functions (same rules: anyone
@@ -4624,13 +4625,7 @@ void main() {
     expect(entries.rows[1][0]?.value.toString(), '#1');
     expect(entries.rows[1][2]?.value.toString(), 'Otieno');
 
-    ByteData font(String f) =>
-        ByteData.sublistView(File('assets/fonts/$f').readAsBytesSync());
-    final pdf = await operationsReportToPdf(
-      report,
-      regular: font('Inter-400.ttf'),
-      bold: font('Inter-700.ttf'),
-    );
+    final pdf = await operationsReportToPdf(report, fonts: filePrintFonts());
     expect(String.fromCharCodes(pdf.take(5)), '%PDF-');
     expect(pdf.length, greaterThan(2000));
   });

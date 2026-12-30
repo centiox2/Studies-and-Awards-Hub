@@ -2313,7 +2313,7 @@ Future<void> showApplicationDetails(
         context,
         fileName:
             'application_${a.student.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '_')}',
-        build: (r, b) => applicationToPdf(a, history, regular: r, bold: b),
+        build: (fonts) => applicationToPdf(a, history, fonts: fonts),
       );
       return AppDialog(
         title: Row(

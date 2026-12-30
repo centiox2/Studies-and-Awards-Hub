@@ -25,11 +25,11 @@ import '../test/test_helpers.dart';
 Future<void> _loadFonts() async {
   Future<ByteData> f(String path) async =>
       ByteData.sublistView(File(path).readAsBytesSync());
-  final inter = FontLoader('Inter');
+  final geist = FontLoader('Geist');
   for (final w in [400, 500, 600, 700]) {
-    inter.addFont(f('assets/fonts/Inter-$w.ttf'));
+    geist.addFont(f('assets/fonts/Geist-$w.ttf'));
   }
-  await inter.load();
+  await geist.load();
   final flutterRoot =
       Platform.environment['FLUTTER_ROOT'] ??
       File(Platform.resolvedExecutable).parent.parent.parent.parent.parent.path;

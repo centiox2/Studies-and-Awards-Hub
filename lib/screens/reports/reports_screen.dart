@@ -1850,7 +1850,7 @@ void _downloadReport(
     savePrintable(
       context,
       fileName: 'client_report_$slug',
-      build: (r, b) => reportToPdf(report, title: title, regular: r, bold: b),
+      build: (fonts) => reportToPdf(report, title: title, fonts: fonts),
     );
   } else if (kind == 'xlsx') {
     deliverFile(

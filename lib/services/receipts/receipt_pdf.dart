@@ -7,6 +7,7 @@ import 'package:pdf/widgets.dart' as pw;
 
 import '../../design/app_theme.dart';
 import '../../repositories/revenue_repository.dart';
+import '../print_fonts.dart';
 import '../todo_model.dart' show cutText;
 import 'amount_words.dart';
 import 'receipt_details.dart';
@@ -99,23 +100,13 @@ class ReceiptData {
 
 /// The app's fonts and logo, loaded once for every receipt.
 class ReceiptAssets {
-  const ReceiptAssets({
-    required this.regular,
-    required this.medium,
-    required this.bold,
-    this.logo,
-  });
+  const ReceiptAssets({required this.fonts, this.logo});
 
-  final ByteData regular;
-  final ByteData medium;
-  final ByteData bold;
+  final PrintFonts fonts;
   final Uint8List? logo;
 
   static Future<ReceiptAssets> load() async {
-    // One at a time: loading them together came back empty in tests.
-    final regular = await rootBundle.load('assets/fonts/Inter-400.ttf');
-    final medium = await rootBundle.load('assets/fonts/Inter-500.ttf');
-    final bold = await rootBundle.load('assets/fonts/Inter-700.ttf');
+    final fonts = await PrintFonts.load();
     // The logo is a nice-to-have: without it the receipt still prints.
     Uint8List? logo;
     try {
@@ -123,16 +114,11 @@ class ReceiptAssets {
     } catch (_) {
       logo = null;
     }
-    return ReceiptAssets(
-      regular: regular,
-      medium: medium,
-      bold: bold,
-      logo: logo,
-    );
+    return ReceiptAssets(fonts: fonts, logo: logo);
   }
 }
 
-/// Whether the receipt's font (Inter, as bundled) can draw every letter of
+/// Whether the receipt's fonts (Geist, then Inter) can draw every letter of
 /// [text]: Latin with its accented letters, punctuation and currency
 /// signs. Names in other scripts (Arabic, Chinese, Amharic…) can't be
 /// printed.
@@ -175,15 +161,12 @@ Future<Uint8List> receiptToPdf(
   // A5 is the A4 layout at about 70%: every size scales together.
   final k = a4 ? 1.0 : 0.78;
   double s(double v) => v * k;
-  final medium = pw.Font.ttf(assets.medium);
+  final medium = pw.Font.ttf(assets.fonts.medium);
   final doc = pw.Document(
     title: 'Receipt ${r.number}',
     author: details.displayName,
     creator: Dt.appName,
-    theme: pw.ThemeData.withFont(
-      base: pw.Font.ttf(assets.regular),
-      bold: pw.Font.ttf(assets.bold),
-    ),
+    theme: assets.fonts.theme,
   );
   // Long texts are cut (and lines limited) so the page never pushes the
   // signature and closing line off the bottom.

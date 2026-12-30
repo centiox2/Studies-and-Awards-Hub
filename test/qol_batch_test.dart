@@ -19,6 +19,7 @@ import 'package:client_tracker/state/app_state.dart';
 
 import 'package:client_tracker/widgets/card_board.dart';
 
+import 'print_fonts_files.dart';
 import 'test_helpers.dart';
 
 /// Version, undo after deleting, printable PDFs, keyboard shortcuts,
@@ -135,12 +136,7 @@ void main() {
   });
 
   test('printable week, report and application PDFs are made', () async {
-    final regular = ByteData.sublistView(
-      File('assets/fonts/Inter-400.ttf').readAsBytesSync(),
-    );
-    final bold = ByteData.sublistView(
-      File('assets/fonts/Inter-700.ttf').readAsBytesSync(),
-    );
+    final fonts = filePrintFonts();
     final weeks = WeekRepository(db);
     final week = weeks.createWeekFor(DateTime(2026, 9, 28));
     ClientCountRepository(db).saveCount(
@@ -152,19 +148,9 @@ void main() {
     final report = ReportRepository(db).report(week.startDate, week.endDate);
     bool isPdf(Uint8List b) => String.fromCharCodes(b.take(5)) == '%PDF-';
 
+    expect(isPdf(await weekToPdf(report, fonts: fonts)), isTrue);
     expect(
-      isPdf(await weekToPdf(report, regular: regular, bold: bold)),
-      isTrue,
-    );
-    expect(
-      isPdf(
-        await reportToPdf(
-          report,
-          title: 'September 2026',
-          regular: regular,
-          bold: bold,
-        ),
-      ),
+      isPdf(await reportToPdf(report, title: 'September 2026', fonts: fonts)),
       isTrue,
     );
     expect(
@@ -178,8 +164,7 @@ void main() {
             appDate: DateTime(2026, 9, 1),
           ),
           const [],
-          regular: regular,
-          bold: bold,
+          fonts: fonts,
         ),
       ),
       isTrue,

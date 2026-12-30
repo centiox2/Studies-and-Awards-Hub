@@ -56,7 +56,7 @@ void main() {
     expect(Clarity.of(light).accent, Dt.brandNavy);
     expect(Clarity.of(dark).accent, Dt.brandGold);
     // Text styles carry Inter (not Roboto falling back to the system font).
-    expect(light.textTheme.bodyMedium!.fontFamily, 'Inter');
+    expect(light.textTheme.bodyMedium!.fontFamily, 'Geist');
     expect(light.textTheme.headlineMedium!.fontSize, 24);
 
     for (final theme in [light, dark]) {

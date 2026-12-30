@@ -271,11 +271,11 @@ void main() {
 
   // Real fonts, so the review screenshots are readable.
   setUpAll(() async {
-    final inter = FontLoader('Inter');
+    final geist = FontLoader('Geist');
     for (final weight in [400, 500, 600, 700]) {
-      inter.addFont(rootBundle.load('assets/fonts/Inter-$weight.ttf'));
+      geist.addFont(rootBundle.load('assets/fonts/Geist-$weight.ttf'));
     }
-    await inter.load();
+    await geist.load();
     final root =
         Platform.environment['FLUTTER_ROOT'] ??
         File(Platform.resolvedExecutable)

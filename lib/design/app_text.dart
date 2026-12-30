@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
 
-/// The type scale: Inter in three weights (400, 500, 600), each size with
+/// The type scale: Geist in three weights (400, 500, 600), each size with
 /// its line height and the spacing that suits it. Pages reach it through
 /// the theme's TextTheme, named beside each style.
 abstract final class AppText {
-  static const String font = 'Inter';
+  static const String font = 'Geist';
+
+  /// Inter has the letters and signs Geist doesn't (₦, ₵, ✓, Vietnamese).
   static const List<String> fallback = [
+    'Inter',
     'Segoe UI',
     'Roboto',
     'Helvetica Neue',

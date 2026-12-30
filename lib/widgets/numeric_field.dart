@@ -327,7 +327,8 @@ class _NumericFieldState extends State<NumericField> {
         : (widget.valueColor ?? scheme.onSurface);
     TextStyle digits(Color color, FontWeight weight) => Dt.tab(
       TextStyle(
-        fontFamily: 'Inter',
+        fontFamily: AppText.font,
+        fontFamilyFallback: AppText.fallback,
         fontSize: widget.fontSize,
         fontWeight: weight,
         color: color,

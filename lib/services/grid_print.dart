@@ -1,7 +1,6 @@
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart' show compute;
-import 'package:flutter/services.dart' show ByteData, rootBundle;
 import 'package:intl/intl.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
@@ -10,6 +9,7 @@ import '../design/airtable_tags.dart';
 import 'app_info.dart';
 import 'grid_tables.dart';
 import 'grid_view_config.dart';
+import 'print_fonts.dart';
 import 'receipts/receipt_pdf.dart' show printableOnReceipt;
 
 /// A table's view, or one record of it, as a PDF to print or keep. What
@@ -256,17 +256,6 @@ class GridPrintLayout {
   );
 }
 
-/// The letters the pages are set in.
-class GridPrintFonts {
-  const GridPrintFonts(this.regular, this.bold);
-  final ByteData regular, bold;
-
-  static Future<GridPrintFonts> load() async => GridPrintFonts(
-    await rootBundle.load('assets/fonts/Inter-400.ttf'),
-    await rootBundle.load('assets/fonts/Inter-700.ttf'),
-  );
-}
-
 /// A PDF, and how many pages it has.
 typedef GridPrinted = ({List<int> bytes, int pages});
 
@@ -274,7 +263,7 @@ typedef GridPrinted = ({List<int> bytes, int pages});
 Future<GridPrinted> gridPrintPdf(
   GridPrintJob job,
   GridPrintLayout layout,
-  GridPrintFonts fonts,
+  PrintFonts fonts,
 ) => compute(gridPrintPages, (job, layout, fonts));
 
 const _navy = PdfColor.fromInt(0xFF001A45);
@@ -388,16 +377,13 @@ pw.Widget _tags(
 
 /// Makes the pages (away from the screen: see [gridPrintPdf]).
 Future<GridPrinted> gridPrintPages(
-  (GridPrintJob, GridPrintLayout, GridPrintFonts) args,
+  (GridPrintJob, GridPrintLayout, PrintFonts) args,
 ) async {
   final (job, layout, fonts) = args;
   final doc = pw.Document(
     title: '${job.table} · ${job.view}',
     creator: 'S&A Hub ${AppInfo.version}',
-    theme: pw.ThemeData.withFont(
-      base: pw.Font.ttf(fonts.regular),
-      bold: pw.Font.ttf(fonts.bold),
-    ),
+    theme: fonts.theme,
   );
   final format = layout.format;
   final room = format.width - _margin * 2;

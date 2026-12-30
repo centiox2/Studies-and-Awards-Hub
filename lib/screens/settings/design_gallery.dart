@@ -53,7 +53,7 @@ class _DesignGalleryState extends State<DesignGallery> {
       'One accent. A tint is kept for what needs a person.',
       _Colours(),
     ),
-    ('Text', 'Inter, in three weights. Never in capitals.', _TextStyles()),
+    ('Text', 'Geist, in three weights. Never in capitals.', _TextStyles()),
     ('Corners and spacing', 'Smaller things, smaller corners.', _Shapes()),
     ('Icons', 'One icon for each meaning, outlined.', _Icons()),
     (

@@ -15,6 +15,7 @@ import 'package:pdf/pdf.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'grid_fake.dart';
+import 'print_fonts_files.dart';
 import 'test_helpers.dart';
 
 /// Printing a table's view or one record (docs/tables.md).
@@ -98,13 +99,6 @@ void main() {
       groups: groups,
       words: const GridWords(),
     );
-  }
-
-  GridPrintFonts fonts() {
-    ByteData font(String w) => ByteData.sublistView(
-      File('assets/fonts/Inter-$w.ttf').readAsBytesSync(),
-    );
-    return GridPrintFonts(font('400'), font('700'));
   }
 
   test('what is printed: words, pale options, groups, and not without end', () {
@@ -211,7 +205,7 @@ void main() {
           final made = await gridPrintPages((
             job(cloud, groups: groups),
             layout,
-            fonts(),
+            filePrintFonts(),
           ));
           expect(ascii.decode(made.bytes.take(4).toList()), '%PDF');
           expect(made.pages, greaterThan(1));
@@ -226,7 +220,7 @@ void main() {
               empty: true,
             ),
             layout,
-            fonts(),
+            filePrintFonts(),
           ));
           expect(record.pages, greaterThan(1));
         }
@@ -236,7 +230,7 @@ void main() {
       final none = await gridPrintPages((
         job(FakeGrid(records: 0)),
         const GridPrintLayout(),
-        fonts(),
+        filePrintFonts(),
       ));
       expect(none.pages, 1);
     },
@@ -349,7 +343,7 @@ void main() {
     final cloud = FakeGrid(records: 90);
     final data = _data(cloud);
     Future<void> keep(String name, GridPrintJob job, GridPrintLayout l) async {
-      final made = await gridPrintPages((job, l, fonts()));
+      final made = await gridPrintPages((job, l, filePrintFonts()));
       File('tool/shots/review/$name.pdf')
         ..createSync(recursive: true)
         ..writeAsBytesSync(made.bytes);

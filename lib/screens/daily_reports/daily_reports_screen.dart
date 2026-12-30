@@ -17,6 +17,7 @@ import '../../services/daily_report_export.dart';
 import '../../services/daily_reports_service.dart';
 import '../../services/edit_queue.dart';
 import '../../services/export_actions.dart';
+import '../../services/print_fonts.dart';
 import '../../state/menu_pages.dart';
 import '../../state/app_state.dart';
 import '../../state/app_visibility.dart';
@@ -2568,12 +2569,9 @@ class _TeamBoardState extends ConsumerState<_TeamBoard> {
         entries: results[1] as List<ActivityReport>,
         departments: meta.departments,
       );
-      final regular = await rootBundle.load('assets/fonts/Inter-400.ttf');
-      final bold = await rootBundle.load('assets/fonts/Inter-700.ttf');
       final bytes = await operationsReportToPdf(
         report,
-        regular: regular,
-        bold: bold,
+        fonts: await PrintFonts.load(),
       );
       if (!mounted) return;
       await deliverFile(
@@ -2640,12 +2638,9 @@ class _TeamBoardState extends ConsumerState<_TeamBoard> {
       );
       final Uint8List bytes;
       if (pdf) {
-        final regular = await rootBundle.load('assets/fonts/Inter-400.ttf');
-        final bold = await rootBundle.load('assets/fonts/Inter-700.ttf');
         bytes = await operationsReportToPdf(
           report,
-          regular: regular,
-          bold: bold,
+          fonts: await PrintFonts.load(),
         );
       } else {
         bytes = operationsReportToExcel(report);

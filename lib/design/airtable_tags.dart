@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'app_text.dart';
+
 /// The tag colours used in the Airtable "Applications Tracker", so a status,
 /// school (RTO), country or assignee looks the same in the app as it does
 /// there. Values not listed get a steady colour of their own.
@@ -356,7 +358,8 @@ class TagChip extends StatelessWidget {
         overflow: wrap ? null : TextOverflow.ellipsis,
         style: TextStyle(
           color: fg,
-          fontFamily: 'Inter',
+          fontFamily: AppText.font,
+          fontFamilyFallback: AppText.fallback,
           fontSize: dense ? 12 : 13,
           fontWeight: FontWeight.w500,
           height: 1.35,

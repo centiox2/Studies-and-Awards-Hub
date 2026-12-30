@@ -507,11 +507,11 @@ final captureShots = Platform.environment['UI_REVIEW_CAPTURE'] == '1';
 /// The app's letters and icons, for pictures.
 Future<void> loadShotFonts() async {
   if (!captureShots) return;
-  final inter = FontLoader('Inter');
+  final geist = FontLoader('Geist');
   for (final weight in [400, 500, 600, 700]) {
-    inter.addFont(rootBundle.load('assets/fonts/Inter-$weight.ttf'));
+    geist.addFont(rootBundle.load('assets/fonts/Geist-$weight.ttf'));
   }
-  await inter.load();
+  await geist.load();
   final root =
       Platform.environment['FLUTTER_ROOT'] ??
       File(Platform.resolvedExecutable).parent.parent.parent.parent.path;

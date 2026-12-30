@@ -8,6 +8,7 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
 import '../models/daily_report.dart';
+import 'print_fonts.dart';
 
 /// One exported operations report: the period, the filters it was made
 /// with, the dashboard's figures and every entry. Every figure comes from
@@ -241,18 +242,13 @@ Uint8List operationsReportToExcel(OperationsReport report) {
 /// app's font files, so any name or symbol prints correctly.
 Future<Uint8List> operationsReportToPdf(
   OperationsReport report, {
-  required ByteData regular,
-  required ByteData bold,
+  required PrintFonts fonts,
 }) async {
-  final theme = pw.ThemeData.withFont(
-    base: pw.Font.ttf(regular),
-    bold: pw.Font.ttf(bold),
-  );
   final doc = pw.Document(
     title: report.title,
     author: report.generatedBy,
     creator: 'S&A Hub',
-    theme: theme,
+    theme: fonts.theme,
   );
   const navy = PdfColor.fromInt(0xFF001A45);
   const grey = PdfColor.fromInt(0xFF5F6670);
