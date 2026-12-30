@@ -1,7 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:local_auth_windows/local_auth_windows.dart';
 
 /// What came of asking the device who it is.
 enum UnlockAnswer {
@@ -19,53 +18,38 @@ enum UnlockAnswer {
 class DeviceUnlock {
   const DeviceUnlock();
 
-  static const _android = MethodChannel('sahub/unlock');
-
-  static bool get _onAndroid =>
-      !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
-  static bool get _onWindows =>
-      !kIsWeb && defaultTargetPlatform == TargetPlatform.windows;
+  /// DeviceUnlock.kt on Android, unlock.cpp on Windows.
+  static const _device = MethodChannel('sahub/unlock');
 
   /// Whether there is one here at all.
-  bool get here => _onAndroid || _onWindows;
+  bool get here =>
+      !kIsWeb &&
+      (defaultTargetPlatform == TargetPlatform.android ||
+          defaultTargetPlatform == TargetPlatform.windows);
 
   /// Whether it's set up on this device.
   Future<bool> available() async {
+    if (!here) return false;
     try {
-      if (_onAndroid) {
-        return await _android.invokeMethod<bool>('available') ?? false;
-      }
-      if (_onWindows) return await LocalAuthWindows().isDeviceSupported();
+      return await _device.invokeMethod<String>('available') == 'yes';
     } catch (_) {
-      // Then it can't be used.
+      return false;
     }
-    return false;
   }
 
   /// Asks, with [title] over it.
   Future<UnlockAnswer> ask(String title) async {
+    if (!here) return UnlockAnswer.cannot;
     try {
-      if (_onAndroid) {
-        final said = await _android.invokeMethod<String>('ask', {
-          'title': title,
-        });
-        return switch (said) {
-          'yes' => UnlockAnswer.yes,
-          'no' => UnlockAnswer.no,
-          _ => UnlockAnswer.cannot,
-        };
-      }
-      if (_onWindows) {
-        final ok = await LocalAuthWindows().authenticate(
-          localizedReason: title,
-          authMessages: const [],
-        );
-        return ok ? UnlockAnswer.yes : UnlockAnswer.no;
-      }
+      final said = await _device.invokeMethod<String>('ask', {'title': title});
+      return switch (said) {
+        'yes' => UnlockAnswer.yes,
+        'no' => UnlockAnswer.no,
+        _ => UnlockAnswer.cannot,
+      };
     } catch (_) {
       return UnlockAnswer.cannot;
     }
-    return UnlockAnswer.cannot;
   }
 }
 

@@ -120,6 +120,8 @@ bool FlutterWindow::OnCreate() {
   SetUpLinks();
   spell_ = std::make_unique<SpellCheckChannel>(
       flutter_controller_->engine()->messenger());
+  unlock_ = std::make_unique<UnlockChannel>(
+      flutter_controller_->engine()->messenger(), GetHandle());
   // Started with Windows: the tray icon at once, so the window can always
   // be opened (the app's settings follow once it has started).
   if (start_hidden_) {
@@ -337,6 +339,7 @@ void FlutterWindow::OnDestroy() {
     channel_ = nullptr;
     links_ = nullptr;
     spell_ = nullptr;
+    unlock_ = nullptr;
     flutter_controller_ = nullptr;
   }
 
@@ -378,6 +381,11 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
       }
       break;
     }
+    case UnlockChannel::kAnswered:
+      if (unlock_) {
+        unlock_->Answered(wparam);
+      }
+      return 0;
     case kTrayMessage:
       switch (LOWORD(lparam)) {
         case WM_LBUTTONUP:

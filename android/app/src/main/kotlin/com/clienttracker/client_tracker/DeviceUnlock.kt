@@ -24,7 +24,7 @@ object DeviceUnlock {
     fun register(activity: Activity, messenger: BinaryMessenger) {
         MethodChannel(messenger, "sahub/unlock").setMethodCallHandler { call, result ->
             when (call.method) {
-                "available" -> result.success(keyguard(activity).isDeviceSecure)
+                "available" -> result.success(if (keyguard(activity).isDeviceSecure) "yes" else "no")
                 "ask" -> ask(activity, call.argument<String>("title") ?: "S&A Hub", result)
                 else -> result.notImplemented()
             }

@@ -14,6 +14,7 @@
 #include <utility>
 
 #include "spell_check.h"
+#include "unlock.h"
 #include "win32_window.h"
 
 // A window that hosts a Flutter view, with S&A Hub's tray icon: closing the
@@ -71,6 +72,7 @@ class FlutterWindow : public Win32Window {
   std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>> channel_;
   std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>> links_;
   std::unique_ptr<SpellCheckChannel> spell_;
+  std::unique_ptr<UnlockChannel> unlock_;
 
   // The link it was opened with, until the app asks for it.
   std::string initial_link_;

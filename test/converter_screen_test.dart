@@ -303,6 +303,7 @@ void main() {
       await add(tester, c, [('Letter.pdf', letter), ('Form.pdf', form)]);
       expect(c.read(converterProvider).slots, hasLength(7));
       await tester.ensureVisible(key('converter-turn-1'));
+      await tester.pump();
       await tester.tap(key('converter-turn-1'));
       await tester.pump();
       await tester.tap(key('converter-out-2'));

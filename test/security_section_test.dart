@@ -1,6 +1,5 @@
 // Settings › People › Security: what an admin sees about the accounts.
 import 'package:client_tracker/design/app_theme.dart';
-import 'package:client_tracker/models/notification_kind.dart';
 import 'package:client_tracker/screens/settings/security_section.dart';
 import 'package:client_tracker/services/account_services.dart';
 import 'package:flutter/material.dart';

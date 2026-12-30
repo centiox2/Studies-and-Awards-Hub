@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../design/app_theme.dart';
 import '../../design/logo_shapes.dart';
-import '../../design/tone.dart';
 import '../../services/app_info.dart';
 import '../../services/update_check.dart';
 import '../../state/app_state.dart';
