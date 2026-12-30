@@ -26,6 +26,11 @@ void moveSidebar(WidgetRef ref, {required bool collapsed}) {
   if (ref.read(sidebarCollapsedProvider) == collapsed) return;
   // Closed from the keyboard in the middle of dragging its edge.
   ref.read(sidebarDraggedProvider.notifier).set(false);
+  if (Motion.of(ref.context, AppSidebar.duration) == Duration.zero) {
+    // Nothing moves: it's there at once.
+    ref.read(sidebarCollapsedProvider.notifier).set(collapsed);
+    return;
+  }
   final moving = ref.read(sidebarMovingProvider.notifier)..set(true);
   ref.read(sidebarCollapsedProvider.notifier).set(collapsed);
   // In case the move's end is never heard (no animation at all).
