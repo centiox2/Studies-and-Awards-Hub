@@ -515,8 +515,10 @@ void main() {
       }
 
       await ctrl(LogicalKeyboardKey.digit2);
-      expect(container.read(navTabProvider), AppTab.dailyReports);
+      expect(container.read(navTabProvider), AppTab.inbox);
       await ctrl(LogicalKeyboardKey.digit3);
+      expect(container.read(navTabProvider), AppTab.dailyReports);
+      await ctrl(LogicalKeyboardKey.digit4);
       expect(container.read(navTabProvider), AppTab.week);
       await ctrl(LogicalKeyboardKey.digit1);
       expect(container.read(navTabProvider), AppTab.start);
@@ -873,7 +875,7 @@ void main() {
           .toggle(FavouriteKind.page, AppTab.history.name);
       await tester.pumpAndSettle();
       final star = tester.getCenter(key('home-page-revenue'));
-      final next = tester.getCenter(key('home-page-dailyReports'));
+      final next = tester.getCenter(key('home-page-inbox'));
       expect(star.dy, next.dy);
       expect(star.dx, lessThan(next.dx));
       await tap(tester, 'home-page-history');

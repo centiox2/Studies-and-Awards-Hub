@@ -159,8 +159,8 @@ List<MenuEntry> _entries(List<MenuEntry> menu, Iterable<MenuPage> pages) => [
 ];
 
 /// The bar before anyone has chosen: four pages for the role, what that kind
-/// of work opens most. Only pages the person may open; the rest filled from
-/// their other pages.
+/// of work opens most (the fifth for someone without one of them). Only
+/// pages the person may open; the rest filled from their other pages.
 List<MenuEntry> suggestedMobileBar(List<MenuEntry> menu, UserRole? role) {
   final byRole = switch (role) {
     UserRole.admin => [
@@ -168,21 +168,29 @@ List<MenuEntry> suggestedMobileBar(List<MenuEntry> menu, UserRole? role) {
       MenuPage.tasks,
       MenuPage.inbox,
       MenuPage.revenue,
+      MenuPage.reports,
     ],
     UserRole.adminTeam => [
       MenuPage.home,
       MenuPage.tasks,
       MenuPage.inbox,
       MenuPage.tracker,
+      MenuPage.applications,
     ],
     UserRole.director => [
       MenuPage.home,
       MenuPage.tasks,
       MenuPage.inbox,
       MenuPage.reports,
+      MenuPage.revenue,
     ],
-    UserRole.team ||
-    null => [MenuPage.home, MenuPage.tasks, MenuPage.inbox, MenuPage.students],
+    UserRole.team || null => [
+      MenuPage.home,
+      MenuPage.tasks,
+      MenuPage.inbox,
+      MenuPage.students,
+      MenuPage.applications,
+    ],
   };
   return _firstFour(menu, byRole);
 }

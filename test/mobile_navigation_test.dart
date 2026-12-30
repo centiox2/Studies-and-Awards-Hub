@@ -335,11 +335,16 @@ void main() {
             pages: {},
           ),
         );
-    // Home and Settings are everyone's, and the File converter: it works on
-    // the device itself.
-    const own = [AppTab.start, AppTab.converter, AppTab.settings];
+    // Home, the Inbox and Settings are everyone's, and the File converter:
+    // it works on the device itself.
+    const own = [AppTab.start, AppTab.inbox, AppTab.converter, AppTab.settings];
     expect(container.read(availableAppTabsProvider), own);
-    expect(bar(), [MenuPage.home, MenuPage.converter, MenuPage.settings]);
+    expect(bar(), [
+      MenuPage.home,
+      MenuPage.inbox,
+      MenuPage.converter,
+      MenuPage.settings,
+    ]);
 
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
@@ -403,7 +408,7 @@ void main() {
         find.byKey(const ValueKey('nav-add-week')),
       );
       expect(add().onPressed, isNull);
-      await tapKey('nav-remove-reports');
+      await tapKey('nav-remove-inbox');
       expect(find.textContaining('3 of 4'), findsOneWidget);
       expect(
         find.textContaining('Add a page to put it in the bar'),
