@@ -3,7 +3,7 @@ import { pgcrypto } from "npm:@electric-sql/pglite@0.5.16/contrib/pgcrypto";
 import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 
-// The Inbox (20270126090000_inbox.sql): that only the people in a chat get
+// The Inbox (20270126090000_inbox.sql, 20270128090000_inbox_polish.sql): that only the people in a chat get
 // anything of it (an admin neither), that nothing written lies readable in
 // the database, groups and who manages them, what someone added later sees,
 // cards by each person's own rights, notifications, forwarding to and from
@@ -128,7 +128,8 @@ create table public.applications(id bigint primary key, student text, rto text, 
 create table private.news_sources(id bigint primary key, name text);
 create table private.news_articles(id bigint primary key, source_id bigint, url text, title text, summary text,
   image_url text, published_at timestamptz, hidden boolean default false);
-create table public.revenue_entries(id bigint generated always as identity, date text, amount_cents bigint);
+create table public.revenue_entries(id bigint generated always as identity, date text, amount_cents bigint,
+  note text not null default '', purpose text, created_at text not null default '');
 
 insert into private.app_users(id, full_name, username, role, pages, sees_transactions) values
   (1, 'Ellis Ndege', 'ellis', 'team', null, false), (2, 'Tori Wells', 'tori', 'team', null, true),
@@ -152,6 +153,8 @@ for (const m of ["20261214090000_push_devices", "20261225090000_notification_set
   "20270122090000_task_conversation"]) await run(m);
 await run("20270126090000_inbox");
 await run("20270126090000_inbox");
+await run("20270128090000_inbox_polish");
+await run("20270128090000_inbox_polish");
 
 const scalar = async (q, args = []) => Object.values((await db.query(q, args)).rows[0] ?? { x: null })[0];
 const num = async (q, args) => Number(await scalar(q, args));
@@ -234,10 +237,25 @@ assert.equal((await list("t1"))[0].last.seen, true);
 // The same messages aren't sent again; how far they've read is.
 let known = (await read("t1", pair)).stamp;
 assert.equal((await read("t1", pair, { known })).messages, null);
+// Starting and stopping rings the second bell, going on writing doesn't.
+const bellAt = (id) => scalar("select at::text from public.inbox_ping where id = $1", [id]);
+let quiet = await bellAt(2);
+await read("t1", pair);
+await read("t2", pair, { typing: false });
+assert.equal(await bellAt(2), quiet);
 await read("t2", pair, { typing: true });
+assert.notEqual(await bellAt(2), quiet, "started");
+quiet = await bellAt(2);
+await read("t2", pair, { typing: true });
+assert.equal(await bellAt(2), quiet, "still writing");
+assert.deepEqual(await call("inbox_typing", "t1"), [{ chat: pair, names: ["Tori Wells"] }]);
+assert.deepEqual(await call("inbox_typing", "t2"), [], "not oneself");
+assert.deepEqual(await call("inbox_typing", "t3"), [], "only in one's own chats");
 c = await read("t1", pair, { known });
 assert.deepEqual([c.messages, c.typing.map((p) => p.name)], [null, ["Tori Wells"]]);
 await read("t2", pair, { typing: false });
+assert.notEqual(await bellAt(2), quiet, "stopped");
+assert.deepEqual(await call("inbox_typing", "t1"), []);
 assert.deepEqual((await read("t1", pair)).typing, []);
 await call("inbox_react", "t2", first.id, "👍");
 c = await read("t1", pair, { known });
@@ -383,7 +401,16 @@ id = await share("t2", "sahub://revenue/2026-12-01/2026-12-07");
 card = await seen("t2", id);
 assert.deepEqual([card.cents, card.count, card.before_cents].map(Number), [7500, 2, 1000]);
 assert.deepEqual(await seen("t1", id), { link: "sahub://revenue/2026-12-01/2026-12-07", kind: "revenue", ok: false });
-for (const bad of ["https://example.com", "sahub://chat/1", "sahub://task/x", "sahub://revenue/2026-13-01/2026-13-02",
+// One payment, by those who see money.
+await db.exec("update public.revenue_entries set note = 'M-Pesa · Grace Hill', purpose = 'Application fee', created_at = '2026-12-01T09:30:00' where id = 1");
+await fails(share("t1", "sahub://payment/1"), "bad_card");
+id = await share("t2", "sahub://payment/1");
+card = await seen("t2", id);
+assert.deepEqual([card.ok, card.title, card.about, Number(card.cents), card.date], [true, "M-Pesa · Grace Hill", "Application fee", 5000, "2026-12-01"]);
+assert.deepEqual(await seen("t1", id), { link: "sahub://payment/1", kind: "payment", ok: false });
+assert.equal((await list("t1")).find((x) => x.id === team).last.words, "💳 Payment", "nothing of it for the others");
+await fails(share("t2", "sahub://payment/99"), "bad_card");
+for (const bad of ["https://example.com", "sahub://payment/x", "sahub://chat/1", "sahub://task/x", "sahub://revenue/2026-13-01/2026-13-02",
   "sahub://client/nobody", "sahub://task/999"]) await fails(share("t2", bad), "bad_card");
 
 // ---- Forwarding
@@ -459,7 +486,7 @@ await db.exec("set role anon");
 for (const t of ["chats", "members", "messages", "files", "reactions"]) {
   await fails(db.query(`select * from private.inbox_${t}`), "permission denied");
 }
-assert.equal((await db.query("select id from public.inbox_ping")).rows.length, 1);
+assert.equal((await db.query("select id from public.inbox_ping")).rows.length, 2);
 await fails(db.query("update public.inbox_ping set at = now()"), "permission denied");
 await db.exec("reset role");
 console.log("inbox: ok");
