@@ -331,7 +331,10 @@ class _TaskBoardState extends State<TaskBoard> {
     final order = widget.order;
     return LayoutBuilder(
       builder: (context, box) {
-        const gap = 12.0;
+        // A line runs down the middle of it, from the headings to the end
+        // of the longest column.
+        const gap = 17.0;
+        final between = Clarity.of(Theme.of(context)).border;
         // A phone: one column above the other, each the full width. On
         // the team board, what's waiting for review comes first.
         if (box.maxWidth < TaskBoard.stackBelow) {
@@ -345,7 +348,7 @@ class _TaskBoardState extends State<TaskBoard> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               for (final col in stacked) ...[
-                if (col != stacked.first) const SizedBox(height: gap),
+                if (col != stacked.first) Divider(height: 25, color: between),
                 _column(col, box.maxWidth - 16, stacked: true),
               ],
             ],
@@ -365,7 +368,13 @@ class _TaskBoardState extends State<TaskBoard> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 for (final col in order) ...[
-                  if (col != order.first) const SizedBox(width: gap),
+                  if (col != order.first)
+                    VerticalDivider(
+                      key: ValueKey('board-line-${col.name}'),
+                      width: gap,
+                      thickness: 1,
+                      color: between,
+                    ),
                   SizedBox(width: width, child: _column(col, width - 16)),
                 ],
               ],

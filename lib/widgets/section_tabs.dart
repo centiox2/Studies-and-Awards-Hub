@@ -37,6 +37,9 @@ class SectionTabs extends ConsumerWidget {
   /// Under the page's title, above whatever scrolls.
   static const top = 4.0;
 
+  /// The row's, with the tallest tools it's given.
+  static const height = 48.0;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final tabs = ref.watch(sectionTabsProvider(tab.view));
@@ -48,7 +51,7 @@ class SectionTabs extends ConsumerWidget {
       return const SizedBox.shrink();
     }
     final pad = clarityHPad(context);
-    final row = UnderlineTabs<SectionTab>(
+    final tabRow = UnderlineTabs<SectionTab>(
       key: const ValueKey('section-tabs'),
       tabs: [for (final t in tabs) (t, t.label)],
       selected: tab,
@@ -63,6 +66,14 @@ class SectionTabs extends ConsumerWidget {
           openSectionTab(ref, t);
         }
       },
+    );
+    // As tall with a view's tools beside the tabs as without them: the tabs
+    // stay where they are, whichever is opened.
+    final row = ConstrainedBox(
+      constraints: BoxConstraints(
+        minHeight: AppLayout.sidebar(context) ? height : 0,
+      ),
+      child: tabRow,
     );
     return Padding(
       padding: EdgeInsets.fromLTRB(pad, top, pad, 0),

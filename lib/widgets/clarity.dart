@@ -1016,7 +1016,7 @@ class UnderlineTabs<T> extends StatelessWidget {
             );
           }
           if (trailing == null) {
-            return Align(alignment: Alignment.centerLeft, child: row);
+            return Align(alignment: Alignment.bottomLeft, child: row);
           }
           return _TabsWithTools(tabs: row, tools: trailing!);
         },
@@ -1231,7 +1231,9 @@ class _RenderTabsWithTools extends RenderBox
         _tabs,
         BoxConstraints(maxWidth: width - _gap - tools.width),
       );
-      final height = math.max(tabs.height, tools.height + _below);
+      final height = constraints.constrainHeight(
+        math.max(tabs.height, tools.height + _below),
+      );
       place?.call(
         Offset(0, height - tabs.height),
         Offset(width - tools.width, height - _below - tools.height),

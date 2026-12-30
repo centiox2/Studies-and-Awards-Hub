@@ -780,9 +780,13 @@ class _HomeShellState extends ConsumerState<HomeShell> {
       // (Phones: in the calendar's menu.)
       AppTab.history => [if (canEdit && AppLayout.sidebar(context)) newWeek()],
       // Desktop only: narrower windows have the bell in the top bar.
-      AppTab.dailyReports when AppLayout.sidebar(context) => [
-        const ReportBell(labelled: true),
-      ],
+      // To-do is another of its tabs, so the header stays the same.
+      AppTab.dailyReports || AppTab.todo
+          when AppLayout.sidebar(context) &&
+              ref
+                  .watch(availableAppTabsProvider)
+                  .contains(AppTab.dailyReports) =>
+        [const ReportBell(labelled: true)],
       AppTab.revenue when !narrow && ref.watch(seesRevenueProvider) => [
         OutlinedButton.icon(
           key: const ValueKey('header-change-log'),

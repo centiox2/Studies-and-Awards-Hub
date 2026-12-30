@@ -79,7 +79,7 @@ class _AppPageHeaderState extends ConsumerState<AppPageHeader> {
     final sync =
         ref.watch(cloudSyncProvider.select((s) => s.phase)) != SyncPhase.off &&
         AppLayout.sidebar(context);
-    return PageHeader(
+    final header = PageHeader(
       subtitle: ref.watch(pageSublineProvider((widget.tab, today))),
       title: widget.title ?? widget.tab.label,
       actions: [
@@ -92,6 +92,16 @@ class _AppPageHeaderState extends ConsumerState<AppPageHeader> {
         if (sync) const SyncStatusBadge(),
         ...widget.actions,
       ],
+    );
+    // The same height whichever buttons a page has: what's under it stays put
+    // when another of its tabs is opened.
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 56),
+      child: Align(
+        alignment: AlignmentDirectional.centerStart,
+        heightFactor: 1,
+        child: header,
+      ),
     );
   }
 }
